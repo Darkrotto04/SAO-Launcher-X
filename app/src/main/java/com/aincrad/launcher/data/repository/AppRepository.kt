@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
-import com.aincrad.launcher.domain.model.AppCategory
+import com.aincrad.launcher.domain.model.BuiltInCategories as C
 import com.aincrad.launcher.domain.model.AppInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -112,12 +112,13 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
                 val activity = info.activityInfo
                 val appInfo = activity.applicationInfo
                 val key = "${activity.packageName}/${activity.name}"
+                val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { activity.packageName }
                 AppInfo(
                     packageName = activity.packageName,
                     activityName = activity.name,
-                    label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { activity.packageName },
+                    label = label,
                     icon = iconCache.get(key) ?: loadIcon(info).also { iconCache.put(key, it) },
-                    category = categorize(appInfo),
+                    autoCategory = categorize(appInfo, label),
                     isSystemApp = isSystemApp(appInfo),
                 )
             }
@@ -140,25 +141,42 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
         (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
             (info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
 
-    private fun categorize(info: ApplicationInfo): AppCategory {
+    private fun categorize(info: ApplicationInfo, label: String): String {
         val pkg = info.packageName.lowercase()
-        if (SOCIAL_HINTS.any { pkg.contains(it) }) return AppCategory.SOCIAL
+        val name = label.lowercase()
+        fun hit(hints: List<String>) = hints.any { pkg.contains(it) || name.contains(it) }
+
+        // Kata kunci lebih spesifik daripada kategori dari developer.
+        when {
+            hit(FINANCE_HINTS) -> return C.FINANCE
+            hit(SOCIAL_HINTS) -> return C.SOCIAL
+            hit(SHOPPING_HINTS) -> return C.SHOPPING
+        }
 
         @Suppress("DEPRECATION")
-        if ((info.flags and ApplicationInfo.FLAG_IS_GAME) != 0) return AppCategory.GAMES
+        if ((info.flags and ApplicationInfo.FLAG_IS_GAME) != 0) return C.GAMES
 
-        return when (info.category) {
-            ApplicationInfo.CATEGORY_GAME -> AppCategory.GAMES
-            ApplicationInfo.CATEGORY_SOCIAL,
-            ApplicationInfo.CATEGORY_NEWS -> AppCategory.SOCIAL
-            ApplicationInfo.CATEGORY_PRODUCTIVITY,
-            ApplicationInfo.CATEGORY_MAPS,
-            ApplicationInfo.CATEGORY_IMAGE -> AppCategory.TOOLS
-            else -> when {
-                GAME_HINTS.any { pkg.contains(it) } -> AppCategory.GAMES
-                TOOL_HINTS.any { pkg.contains(it) } -> AppCategory.TOOLS
-                else -> AppCategory.OTHER
-            }
+        when (info.category) {
+            ApplicationInfo.CATEGORY_GAME -> return C.GAMES
+            ApplicationInfo.CATEGORY_SOCIAL -> return C.SOCIAL
+            ApplicationInfo.CATEGORY_AUDIO,
+            ApplicationInfo.CATEGORY_VIDEO,
+            ApplicationInfo.CATEGORY_IMAGE -> return C.MEDIA
+            ApplicationInfo.CATEGORY_NEWS -> return C.MEDIA
+            ApplicationInfo.CATEGORY_MAPS -> return C.TRAVEL
+            ApplicationInfo.CATEGORY_PRODUCTIVITY -> return C.WORK
+        }
+
+        return when {
+            hit(GAME_HINTS) -> C.GAMES
+            hit(MEDIA_HINTS) -> C.MEDIA
+            hit(TRAVEL_HINTS) -> C.TRAVEL
+            hit(WORK_HINTS) -> C.WORK
+            hit(EDUCATION_HINTS) -> C.EDUCATION
+            hit(HEALTH_HINTS) -> C.HEALTH
+            hit(TOOL_HINTS) -> C.TOOLS
+            isSystemApp(info) || pkg.startsWith("com.android.") || pkg.startsWith("com.miui.") || pkg.startsWith("com.xiaomi.") -> C.SYSTEM
+            else -> C.OTHER
         }
     }
 
@@ -169,12 +187,32 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
             "whatsapp", "telegram", "instagram", "facebook", "twitter", "tiktok", "musically",
             "ugc.trill", "discord", "jp.naver.line", "snapchat", "orca", "thoughtcrime.securesms",
             "reddit", "linkedin", "barcelona", "messaging", "mms", "wechat", "tencent.mm", "viber",
+            "truecaller", "threads", "michat", "messenger",
         )
-        val GAME_HINTS = listOf(".game", "games", "mobile.legends", "moonton", "mihoyo", "hoyoverse", "supercell", "garena", "tencent.ig", "pubg", "roblox")
+        val FINANCE_HINTS = listOf(
+            "bank", "bca", "bri", "bni", "mandiri", "livin", "brimo", "jenius", "jago", "blu", "seabank",
+            "cimb", "danamon", "permata", "btn", "bsi", "ovo", "dana", "gopay", "linkaja", "shopeepay",
+            "flip", "wallet", "pay", "finance", "invest", "bibit", "ajaib", "stockbit", "pluang", "crypto",
+            "indodax", "tokocrypto", "kredivo", "akulaku", "pajak", "bpjs", "money", "trading",
+        )
+        val SHOPPING_HINTS = listOf(
+            "shopee", "tokopedia", "lazada", "blibli", "bukalapak", "tiktokshop", "amazon", "alibaba",
+            "aliexpress", "zalora", "shop", "store.app", "mall", "market", "alfagift", "indomaret", "olx",
+        )
+        val GAME_HINTS = listOf(".game", "games", "mobile.legends", "moonton", "mihoyo", "hoyoverse", "supercell", "garena", "tencent.ig", "pubg", "roblox", "freefire", "dts.freefire")
+        val MEDIA_HINTS = listOf(
+            "youtube", "netflix", "spotify", "music", "video", "player", "gallery", "photos", "camera",
+            "vidio", "disney", "hotstar", "viu", "wetv", "iqiyi", "joox", "podcast", "showhub", "radio",
+            "news", "detik", "kompas", "recorder",
+        )
+        val TRAVEL_HINTS = listOf("maps", "gojek", "grab", "maxim", "traveloka", "tiket", "agoda", "booking", "airbnb", "kai", "krl", "transjakarta", "waze", "uber", "nusuk", "flight")
+        val WORK_HINTS = listOf("office", "docs", "sheets", "slides", "drive", "gmail", "outlook", "mail", "teams", "zoom", "meet", "slack", "notion", "trello", "calendar", "keep", "notes", "word", "excel", "pdf", "scanner", "adobe", "canva", "hik-connect", "hikvision")
+        val EDUCATION_HINTS = listOf("quran", "muslim", "duolingo", "ruangguru", "zenius", "edu", "learn", "classroom", "kamus", "dictionary", "translate", "brainly", "book", "kindle")
+        val HEALTH_HINTS = listOf("health", "fit", "halodoc", "alodokter", "satusehat", "pedulilindungi", "sehat", "workout", "step", "sleep", "medis", "doctor")
         val TOOL_HINTS = listOf(
-            "calculator", "calendar", "clock", "settings", "camera", "files", "filemanager", "myfiles",
-            "notes", "keep", "drive", "docs", "contacts", "dialer", "gallery", "photos", "chrome",
-            "browser", "maps", "vending", "translate", "recorder", "weather", "compass", "scanner",
+            "calculator", "clock", "settings", "files", "filemanager", "myfiles", "contacts", "dialer",
+            "chrome", "browser", "compass", "weather", "vpn", "cleaner", "security", "remote", "home",
+            "smartthings", "mi.home", "authenticator", "google",
         )
     }
 }

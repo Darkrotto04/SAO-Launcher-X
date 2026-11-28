@@ -9,6 +9,10 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.aincrad.launcher.domain.model.AppCategoryDef
+import com.aincrad.launcher.domain.model.DefaultGestureMap
+import com.aincrad.launcher.domain.model.GestureAction
+import com.aincrad.launcher.domain.model.HomeGesture
 import com.aincrad.launcher.ui.theme.SaoThemeId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -24,6 +28,15 @@ data class SettingsSnapshot(
     val sfxMuted: Boolean = false,
     /** Panjang selalu [FAVORITE_SLOTS]; null = slot kosong. Isi = AppInfo.key. */
     val favoriteKeys: List<String?> = List(FAVORITE_SLOTS) { null },
+    /** Kategori buatan pengguna, berurutan. */
+    val customCategories: List<AppCategoryDef> = emptyList(),
+    /** Nama baru untuk kategori bawaan (id → nama). */
+    val categoryRenames: Map<String, String> = emptyMap(),
+    /** Kategori manual per aplikasi (AppInfo.key → id kategori). */
+    val appCategoryOverrides: Map<String, String> = emptyMap(),
+    val gestures: Map<HomeGesture, GestureAction> = DefaultGestureMap,
+    val hideNavBar: Boolean = false,
+    val hideStatusBar: Boolean = false,
 )
 
 const val FAVORITE_SLOTS = 6
@@ -44,6 +57,16 @@ class LauncherSettings(context: Context) {
                 sfxVolume = (prefs[KEY_SFX_VOLUME] ?: 0.8f).coerceIn(0f, 1f),
                 sfxMuted = prefs[KEY_SFX_MUTED] ?: false,
                 favoriteKeys = decodeFavorites(prefs[KEY_FAVORITES]),
+                customCategories = decodePairs(prefs[KEY_CUSTOM_CATS]).map { (id, name) -> AppCategoryDef(id, name, isCustom = true) },
+                categoryRenames = decodePairs(prefs[KEY_CAT_RENAMES]).toMap(),
+                appCategoryOverrides = decodePairs(prefs[KEY_APP_CATS]).toMap(),
+                gestures = DefaultGestureMap + decodePairs(prefs[KEY_GESTURES]).mapNotNull { (g, a) ->
+                    val gesture = HomeGesture.entries.firstOrNull { it.name == g } ?: return@mapNotNull null
+                    val action = GestureAction.entries.firstOrNull { it.name == a } ?: return@mapNotNull null
+                    gesture to action
+                },
+                hideNavBar = prefs[KEY_HIDE_NAV] ?: false,
+                hideStatusBar = prefs[KEY_HIDE_STATUS] ?: false,
             )
         }
 
@@ -76,6 +99,79 @@ class LauncherSettings(context: Context) {
         }
     }
 
+    // ---------------- Kategori ----------------
+
+    /** @return id kategori baru. */
+    suspend fun addCategory(name: String): String {
+        val id = "c_${System.currentTimeMillis()}"
+        store.edit { prefs ->
+            val list = decodePairs(prefs[KEY_CUSTOM_CATS]) + (id to cleanName(name))
+            prefs[KEY_CUSTOM_CATS] = encodePairs(list)
+        }
+        return id
+    }
+
+    suspend fun renameCategory(id: String, name: String) {
+        val clean = cleanName(name)
+        store.edit { prefs ->
+            val custom = decodePairs(prefs[KEY_CUSTOM_CATS])
+            if (custom.any { it.first == id }) {
+                prefs[KEY_CUSTOM_CATS] = encodePairs(custom.map { if (it.first == id) id to clean else it })
+            } else {
+                val renames = decodePairs(prefs[KEY_CAT_RENAMES]).toMap().toMutableMap()
+                renames[id] = clean
+                prefs[KEY_CAT_RENAMES] = encodePairs(renames.toList())
+            }
+        }
+    }
+
+    /** Hapus kategori buatan; aplikasi di dalamnya kembali ke kategori otomatis. */
+    suspend fun deleteCategory(id: String) {
+        store.edit { prefs ->
+            prefs[KEY_CUSTOM_CATS] = encodePairs(decodePairs(prefs[KEY_CUSTOM_CATS]).filter { it.first != id })
+            prefs[KEY_APP_CATS] = encodePairs(decodePairs(prefs[KEY_APP_CATS]).filter { it.second != id })
+        }
+    }
+
+    /** categoryId null = kembali ke kategori otomatis. */
+    suspend fun setAppCategory(appKey: String, categoryId: String?) {
+        store.edit { prefs ->
+            val map = decodePairs(prefs[KEY_APP_CATS]).toMap().toMutableMap()
+            if (categoryId == null) map.remove(appKey) else map[appKey] = categoryId
+            prefs[KEY_APP_CATS] = encodePairs(map.toList())
+        }
+    }
+
+    // ---------------- Gesture & tampilan ----------------
+
+    suspend fun setGesture(gesture: HomeGesture, action: GestureAction) {
+        store.edit { prefs ->
+            val map = decodePairs(prefs[KEY_GESTURES]).toMap().toMutableMap()
+            map[gesture.name] = action.name
+            prefs[KEY_GESTURES] = encodePairs(map.toList())
+        }
+    }
+
+    suspend fun setHideNavBar(hide: Boolean) {
+        store.edit { it[KEY_HIDE_NAV] = hide }
+    }
+
+    suspend fun setHideStatusBar(hide: Boolean) {
+        store.edit { it[KEY_HIDE_STATUS] = hide }
+    }
+
+    private fun cleanName(name: String): String =
+        name.replace(PAIR_SEP, "").replace(KV_SEP, "").trim().take(MAX_CATEGORY_LENGTH).ifBlank { "Kategori" }
+
+    private fun decodePairs(raw: String?): List<Pair<String, String>> =
+        raw.orEmpty().split(PAIR_SEP).mapNotNull { part ->
+            val idx = part.indexOf(KV_SEP)
+            if (idx <= 0) null else part.substring(0, idx) to part.substring(idx + KV_SEP.length)
+        }
+
+    private fun encodePairs(list: List<Pair<String, String>>): String =
+        list.joinToString(PAIR_SEP) { "${it.first}$KV_SEP${it.second}" }
+
     private fun decodeFavorites(raw: String?): List<String?> {
         val parts = raw?.split(SEPARATOR).orEmpty()
         return List(FAVORITE_SLOTS) { i -> parts.getOrNull(i)?.takeIf { it.isNotBlank() } }
@@ -87,6 +183,15 @@ class LauncherSettings(context: Context) {
     private companion object {
         const val SEPARATOR = "|"
         const val MAX_NAME_LENGTH = 16
+        const val MAX_CATEGORY_LENGTH = 14
+        const val PAIR_SEP = "\u001E"
+        const val KV_SEP = "\u001F"
+        val KEY_CUSTOM_CATS = stringPreferencesKey("custom_categories")
+        val KEY_CAT_RENAMES = stringPreferencesKey("category_renames")
+        val KEY_APP_CATS = stringPreferencesKey("app_category_overrides")
+        val KEY_GESTURES = stringPreferencesKey("gestures")
+        val KEY_HIDE_NAV = booleanPreferencesKey("hide_nav_bar")
+        val KEY_HIDE_STATUS = booleanPreferencesKey("hide_status_bar")
         val KEY_PLAYER_NAME = stringPreferencesKey("player_name")
         val KEY_THEME = stringPreferencesKey("theme_id")
         val KEY_SFX_VOLUME = floatPreferencesKey("sfx_volume")

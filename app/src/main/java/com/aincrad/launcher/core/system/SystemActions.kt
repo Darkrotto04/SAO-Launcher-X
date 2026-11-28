@@ -1,6 +1,5 @@
 package com.aincrad.launcher.core.system
 
-import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -155,42 +154,6 @@ class SystemActions(context: Context) {
 
     fun uninstall(packageName: String): Boolean =
         start(Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")))
-
-    // ---------------- Aksi global (via Accessibility Service) ----------------
-
-    /** true bila layanan "SAO Launcher X: System Commands" sudah diaktifkan user. */
-    fun isAccessibilityEnabled(): Boolean {
-        if (SaoAccessibilityService.isRunning) return true
-        val enabled = Settings.Secure.getString(
-            appContext.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-        val component = ComponentName(appContext, SaoAccessibilityService::class.java)
-        return enabled.split(':').any {
-            ComponentName.unflattenFromString(it) == component
-        }
-    }
-
-    fun openAccessibilitySettings(): Boolean = start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-
-    /** Buka panel notifikasi. Coba API tersembunyi dulu, lalu Accessibility Service. */
-    @SuppressLint("WrongConstant")
-    fun expandNotifications(): Boolean {
-        if (SaoAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)) return true
-        return runCatching {
-            val service = appContext.getSystemService("statusbar")
-            Class.forName("android.app.StatusBarManager")
-                .getMethod("expandNotificationsPanel")
-                .invoke(service)
-        }.isSuccess && Build.VERSION.SDK_INT < Build.VERSION_CODES.P
-    }
-
-    fun openQuickSettings(): Boolean =
-        SaoAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
-
-    fun lockScreen(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-            SaoAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
 
     // ---------------- Launcher default ----------------
 

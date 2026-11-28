@@ -277,7 +277,7 @@ fun CharacterContent(
 
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "EXP didapat dari login harian dan membuka aplikasi. Mini game segera hadir.",
+                text = "EXP: login SAO World (bonus harian), Hunt monster di SAO World, dan membuka aplikasi (+2, maks 100/hari).",
                 style = SaoTypography.itemCaption,
                 color = colors.textSecondary,
             )

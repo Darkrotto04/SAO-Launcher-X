@@ -9,10 +9,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [ full, no-accessibility ]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,18 +30,6 @@ jobs:
       - name: Generate SFX
         run: python3 tools/generate_sao_sfx.py
 
-      - name: Remove accessibility service (test variant)
-        if: matrix.variant == 'no-accessibility'
-        run: |
-          python3 - <<'PY'
-          import re
-          p = 'app/src/main/AndroidManifest.xml'
-          s = open(p).read()
-          s = re.sub(r'\s*<!-- Aksi global.*?</service>', '', s, flags=re.S)
-          assert 'SaoAccessibilityService' not in s
-          open(p, 'w').write(s)
-          PY
-
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
@@ -59,6 +43,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: sao-launcher-${{ matrix.variant }}
+          name: sao-launcher-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

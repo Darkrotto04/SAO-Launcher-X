@@ -1,0 +1,154 @@
+package com.aincrad.launcher.domain.model
+
+import androidx.compose.runtime.Immutable
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+@Immutable
+data class MonsterDef(
+    val id: String,
+    val name: String,
+    val level: Int,
+    val maxHp: Int,
+    val attack: Int,
+    val defense: Int,
+    val exp: Long,
+    val col: Long,
+    val dropItemId: String? = null,
+    val dropChance: Float = 0f,
+    val isBoss: Boolean = false,
+)
+
+/** Monster lantai 1 (nama orisinal). */
+object Bestiary {
+    val floor1 = listOf(
+        MonsterDef("boar", "Wild Boar", 1, 60, 10, 3, 20, 15),
+        MonsterDef("slime", "Blue Slime", 2, 75, 12, 2, 28, 18),
+        MonsterDef("wolf", "Dire Wolf", 3, 95, 15, 5, 40, 25, "travel_boots", 0.05f),
+        MonsterDef("hornet", "Giant Hornet", 4, 110, 18, 6, 55, 30, "silver_ring", 0.06f),
+        MonsterDef("kobold", "Kobold Scout", 5, 140, 21, 8, 70, 40, "steel_rapier", 0.10f),
+        MonsterDef("treant", "Little Treant", 7, 200, 25, 11, 110, 60, "sage_pendant", 0.10f),
+        MonsterDef("chief", "Kobold Chieftain", 9, 380, 32, 14, 260, 180, "iron_helm", 0.35f, isBoss = true),
+    )
+
+    /** Monster acak yang sesuai level pemain (tanpa boss). */
+    fun randomFor(level: Int, random: Random = Random): MonsterDef {
+        val pool = floor1.filter { !it.isBoss && it.level <= level + 2 }
+        return pool.random(random)
+    }
+
+    val boss: MonsterDef get() = floor1.first { it.isBoss }
+}
+
+enum class BattleAction { ATTACK, SWORD_SKILL, POTION, FLEE }
+
+enum class BattleResult { ONGOING, VICTORY, DEFEAT, FLED }
+
+@Immutable
+data class BattleState(
+    val monster: MonsterDef,
+    val monsterHp: Int,
+    val playerHp: Int,
+    val playerMaxHp: Int,
+    val playerMp: Int,
+    val playerMaxMp: Int,
+    val potions: Int = 3,
+    val log: List<String> = emptyList(),
+    val result: BattleResult = BattleResult.ONGOING,
+    val droppedItemId: String? = null,
+    val turn: Int = 1,
+)
+
+/** Pertarungan giliran sederhana. Fungsi murni: state lama → state baru. */
+object BattleEngine {
+    const val SKILL_MP_COST = 12
+    const val SKILL_MULTIPLIER = 2.2f
+
+    fun start(character: CharacterState, monster: MonsterDef): BattleState = BattleState(
+        monster = monster,
+        monsterHp = monster.maxHp,
+        playerHp = character.maxHp,
+        playerMaxHp = character.maxHp,
+        playerMp = character.maxMp,
+        playerMaxMp = character.maxMp,
+        log = listOf("${monster.name} (LV ${monster.level}) muncul!"),
+    )
+
+    fun act(state: BattleState, character: CharacterState, action: BattleAction, random: Random = Random): BattleState {
+        if (state.result != BattleResult.ONGOING) return state
+        val log = state.log.toMutableList()
+        var s = state
+
+        when (action) {
+            BattleAction.ATTACK -> {
+                val crit = random.nextFloat() < critChance(character)
+                val dmg = damage(character.attack, state.monster.defense, random) * (if (crit) 2 else 1)
+                s = s.copy(monsterHp = max(0, s.monsterHp - dmg))
+                log += if (crit) "CRITICAL! Kamu menebas $dmg damage." else "Kamu menyerang: $dmg damage."
+            }
+            BattleAction.SWORD_SKILL -> {
+                if (s.playerMp < SKILL_MP_COST) {
+                    log += "MP tidak cukup untuk Sword Skill."
+                    return s.copy(log = log.takeLast(MAX_LOG))
+                }
+                val dmg = (damage(character.attack, state.monster.defense, random) * SKILL_MULTIPLIER).roundToInt()
+                s = s.copy(monsterHp = max(0, s.monsterHp - dmg), playerMp = s.playerMp - SKILL_MP_COST)
+                log += "Sword Skill: Horizontal Arc! $dmg damage."
+            }
+            BattleAction.POTION -> {
+                if (s.potions <= 0) {
+                    log += "Potion habis."
+                    return s.copy(log = log.takeLast(MAX_LOG))
+                }
+                val heal = (s.playerMaxHp * 0.4f).roundToInt()
+                s = s.copy(playerHp = minOf(s.playerMaxHp, s.playerHp + heal), potions = s.potions - 1)
+                log += "Minum potion: +$heal HP."
+            }
+            BattleAction.FLEE -> {
+                val chance = 0.5f + character.totalOf(StatType.AGI) * 0.02f
+                if (random.nextFloat() < chance) {
+                    log += "Berhasil kabur."
+                    return s.copy(result = BattleResult.FLED, log = log.takeLast(MAX_LOG))
+                }
+                log += "Gagal kabur!"
+            }
+        }
+
+        if (s.monsterHp <= 0) {
+            val drop = state.monster.dropItemId?.takeIf { random.nextFloat() < state.monster.dropChance + character.totalOf(StatType.LUK) * 0.005f }
+            log += "${state.monster.name} dikalahkan! +${state.monster.exp} EXP, +${state.monster.col} COL."
+            if (drop != null) log += "Item drop: ${ItemCatalog.get(drop)?.name ?: drop}!"
+            return s.copy(result = BattleResult.VICTORY, droppedItemId = drop, log = log.takeLast(MAX_LOG))
+        }
+
+        // Giliran monster
+        val dodge = random.nextFloat() < dodgeChance(character)
+        if (dodge) {
+            log += "Kamu menghindari serangan ${state.monster.name}."
+        } else {
+            val dmg = damage(state.monster.attack, character.defense, random)
+            s = s.copy(playerHp = max(0, s.playerHp - dmg))
+            log += "${state.monster.name} menyerang: $dmg damage."
+        }
+        // Regenerasi MP kecil tiap giliran
+        s = s.copy(playerMp = minOf(s.playerMaxMp, s.playerMp + 2), turn = s.turn + 1)
+
+        if (s.playerHp <= 0) {
+            log += "HP habis... Kamu kembali ke Town of Beginnings."
+            return s.copy(result = BattleResult.DEFEAT, log = log.takeLast(MAX_LOG))
+        }
+        return s.copy(log = log.takeLast(MAX_LOG))
+    }
+
+    private fun damage(attack: Int, defense: Int, random: Random): Int {
+        val variance = 0.85f + random.nextFloat() * 0.3f
+        return max(1, (attack * variance - defense * 0.5f).roundToInt())
+    }
+
+    private fun critChance(c: CharacterState) = (0.05f + c.totalOf(StatType.DEX) * 0.01f).coerceAtMost(0.4f)
+
+    private fun dodgeChance(c: CharacterState) = (0.03f + c.totalOf(StatType.AGI) * 0.01f).coerceAtMost(0.35f)
+
+    private const val MAX_LOG = 6
+}

@@ -31,13 +31,15 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Notifications
@@ -75,6 +77,8 @@ import com.aincrad.launcher.core.audio.SaoSfx
 import com.aincrad.launcher.core.system.HomeApp
 import com.aincrad.launcher.domain.model.BatteryStatus
 import com.aincrad.launcher.domain.model.DeviceInfo
+import com.aincrad.launcher.domain.model.GestureAction
+import com.aincrad.launcher.domain.model.HomeGesture
 import com.aincrad.launcher.domain.model.PartyMember
 import com.aincrad.launcher.ui.theme.SaoPalette
 import com.aincrad.launcher.ui.theme.SaoTheme
@@ -103,14 +107,43 @@ fun SaoProfilePanel(
     onOpenUsageAccess: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    onLoginWorld: () -> Unit,
+    onOpenCharacter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = SaoTheme.colors
     SaoPanelFrame(title = "Player", icon = SaoMenuCategory.PROFILE.icon, modifier = modifier) {
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RowShape)
+                    .background(colors.accent)
+                    .clickable {
+                        onPlaySound(SaoSfx.CLICK)
+                        onLoginWorld()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Public, contentDescription = null, tint = colors.textOnAccent, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("LOGIN · SAO WORLD", style = SaoTypography.chip, color = colors.textOnAccent)
+                    Text("Link Start, battle, naik level", style = SaoTypography.itemCaption, color = colors.textOnAccent.copy(alpha = 0.8f))
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.textOnAccent)
+            }
+            Spacer(Modifier.height(6.dp))
+            SaoActionRow(Icons.Filled.Person, "Character Status", "Stat, equipment, bonus harian") {
+                onPlaySound(SaoSfx.CLICK)
+                onOpenCharacter()
+            }
+            Spacer(Modifier.height(10.dp))
             PanelSectionLabel("Character")
             Spacer(Modifier.height(6.dp))
             PlayerNameField(name = playerName, onCommit = onNameChange)
@@ -606,10 +639,15 @@ fun SaoSystemPanel(
     onOpenAndroidSettings: () -> Unit,
     onExitLauncher: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
-    accessibilityEnabled: Boolean,
-    onOpenAccessibility: () -> Unit,
     otherLaunchers: List<HomeApp>,
     onOpenLauncher: (HomeApp) -> Unit,
+    gestures: Map<HomeGesture, GestureAction>,
+    onGestureClick: (HomeGesture) -> Unit,
+    hideNavBar: Boolean,
+    hideStatusBar: Boolean,
+    onHideNavBarChange: (Boolean) -> Unit,
+    onHideStatusBarChange: (Boolean) -> Unit,
+    onSystemGestureGuide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = SaoTheme.colors
@@ -655,27 +693,51 @@ fun SaoSystemPanel(
                     modifier = Modifier.width(40.dp),
                 )
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("MUTE SFX", style = SaoTypography.chip, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = sfxMuted,
-                    onCheckedChange = {
-                        if (!it) onPlaySound(SaoSfx.CLICK)
-                        onMutedChange(it)
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = colors.textOnAccent,
-                        checkedTrackColor = colors.accent,
-                        uncheckedThumbColor = colors.textSecondary,
-                        uncheckedTrackColor = colors.fieldBackground,
-                        uncheckedBorderColor = colors.separator,
-                    ),
-                )
+            SaoSwitchRow("Mute SFX", null, sfxMuted) {
+                if (!it) onPlaySound(SaoSfx.CLICK)
+                onMutedChange(it)
+            }
+
+            Spacer(Modifier.height(10.dp))
+            PanelSectionLabel("Personalize")
+            Spacer(Modifier.height(6.dp))
+            SaoSwitchRow("Sembunyikan Nav Bar", "Di layar launcher. Swipe dari tepi bawah untuk memunculkan.", hideNavBar) {
+                onPlaySound(SaoSfx.CLICK)
+                onHideNavBarChange(it)
+            }
+            SaoSwitchRow("Sembunyikan Status Bar", "Mode layar penuh ala First-Person POV.", hideStatusBar) {
+                onPlaySound(SaoSfx.CLICK)
+                onHideStatusBarChange(it)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("GESTURE LAYAR UTAMA", style = SaoTypography.itemCaption, color = colors.textSecondary)
+            Spacer(Modifier.height(4.dp))
+            HomeGesture.entries.forEach { gesture ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp)
+                        .clip(RowShape)
+                        .background(colors.fieldBackground)
+                        .clickable {
+                            onPlaySound(SaoSfx.CLICK)
+                            onGestureClick(gesture)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(gesture.label.uppercase(), style = SaoTypography.itemCaption, color = colors.textSecondary, modifier = Modifier.weight(1f))
+                    Text(
+                        (gestures[gesture] ?: GestureAction.NONE).label,
+                        style = SaoTypography.chip,
+                        color = colors.accent,
+                        maxLines = 1,
+                    )
+                }
+            }
+            SaoActionRow(Icons.Filled.Swipe, "Gesture di aplikasi lain", "Cara aktifkan Back/Home swipe") {
+                onPlaySound(SaoSfx.CLICK)
+                onSystemGestureGuide()
             }
 
             Spacer(Modifier.height(10.dp))
@@ -685,17 +747,7 @@ fun SaoSystemPanel(
                 onPlaySound(SaoSfx.CLICK)
                 onChangeWallpaper()
             }
-            SaoActionRow(
-                icon = Icons.Filled.Accessibility,
-                title = if (accessibilityEnabled) "System Commands: ON" else "Aktifkan System Commands",
-                subtitle = if (accessibilityEnabled) "Notifikasi, Quick Settings, Kunci layar siap" else "Wajib agar panel notifikasi bisa dibuka",
-                tint = if (accessibilityEnabled) SaoPalette.HpGreen else null,
-                onClick = {
-                    onPlaySound(SaoSfx.CLICK)
-                    onOpenAccessibility()
-                },
-            )
-            SaoActionRow(Icons.Filled.Notifications, "Panel Notifikasi", "Buka status bar") {
+            SaoActionRow(Icons.Filled.Notifications, "Panel Notifikasi", "Usap dari tepi atas layar") {
                 onPlaySound(SaoSfx.CLICK)
                 onOpenNotifications()
             }
@@ -734,6 +786,33 @@ fun SaoSystemPanel(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
+    }
+}
+
+@Composable
+private fun SaoSwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = SaoTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title.uppercase(), style = SaoTypography.chip, color = colors.textPrimary)
+            if (subtitle != null) Text(subtitle, style = SaoTypography.itemCaption, color = colors.textSecondary)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.textOnAccent,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.textSecondary,
+                uncheckedTrackColor = colors.fieldBackground,
+                uncheckedBorderColor = colors.separator,
+            ),
+        )
     }
 }
 

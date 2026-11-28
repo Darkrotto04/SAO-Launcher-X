@@ -11,34 +11,47 @@ import com.aincrad.launcher.core.audio.SaoSfx
 import com.aincrad.launcher.core.audio.SoundManager
 import com.aincrad.launcher.core.system.HomeApp
 import com.aincrad.launcher.core.system.SystemActions
-import com.aincrad.launcher.data.repository.CharacterRepository
-import com.aincrad.launcher.data.repository.ExpResult
 import com.aincrad.launcher.data.repository.AppRepository
+import com.aincrad.launcher.data.repository.CharacterRepository
 import com.aincrad.launcher.data.repository.ContactsRepository
 import com.aincrad.launcher.data.repository.DeviceStatusRepository
+import com.aincrad.launcher.data.repository.ExpResult
 import com.aincrad.launcher.data.settings.FAVORITE_SLOTS
 import com.aincrad.launcher.data.settings.LauncherSettings
 import com.aincrad.launcher.data.settings.SettingsSnapshot
-import com.aincrad.launcher.domain.model.AppCategory
+import com.aincrad.launcher.domain.model.AppCategoryDef
 import com.aincrad.launcher.domain.model.AppInfo
+import com.aincrad.launcher.domain.model.BattleAction
+import com.aincrad.launcher.domain.model.BattleEngine
+import com.aincrad.launcher.domain.model.BattleResult
 import com.aincrad.launcher.domain.model.BatteryStatus
+import com.aincrad.launcher.domain.model.Bestiary
+import com.aincrad.launcher.domain.model.BuiltInCategories
 import com.aincrad.launcher.domain.model.CharacterState
-import com.aincrad.launcher.domain.model.EquipSlot
-import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.domain.model.DeviceInfo
+import com.aincrad.launcher.domain.model.EquipSlot
+import com.aincrad.launcher.domain.model.GestureAction
+import com.aincrad.launcher.domain.model.HomeGesture
+import com.aincrad.launcher.domain.model.ItemCatalog
+import com.aincrad.launcher.domain.model.MonsterDef
 import com.aincrad.launcher.domain.model.NetworkStatus
 import com.aincrad.launcher.domain.model.PartyMember
 import com.aincrad.launcher.domain.model.PlayerHudState
 import com.aincrad.launcher.domain.model.QuickSkill
 import com.aincrad.launcher.domain.model.QuickSkillState
+import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.ui.components.SaoDialogType
 import com.aincrad.launcher.ui.components.SaoMenuCategory
 import com.aincrad.launcher.ui.theme.SaoThemeId
+import com.aincrad.launcher.ui.world.BOSS_MIN_LEVEL
+import com.aincrad.launcher.ui.world.WorldStage
+import com.aincrad.launcher.ui.world.WorldState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -47,11 +60,9 @@ import kotlinx.coroutines.withContext
 
 /** Aksi yang dijalankan saat tombol O pada dialog ditekan. */
 sealed interface DialogAction {
-    data class AddToSlot(val appKey: String) : DialogAction
     data class RemoveFromSlot(val slot: Int) : DialogAction
     data class Uninstall(val packageName: String) : DialogAction
     data object ExitLauncher : DialogAction
-    data object OpenAccessibility : DialogAction
     data object Dismiss : DialogAction
 }
 
@@ -63,14 +74,27 @@ data class SaoDialogState(
     val action: DialogAction,
 )
 
+/** Action sheet yang sedang terbuka. */
+sealed interface SheetState {
+    data class AppActions(val app: AppInfo) : SheetState
+    data class PickCategory(val app: AppInfo) : SheetState
+    data class PickGestureAction(val gesture: HomeGesture) : SheetState
+}
+
 data class LauncherUiState(
     val hud: PlayerHudState = PlayerHudState(),
     val battery: BatteryStatus = BatteryStatus(),
     val isMenuOpen: Boolean = false,
     val selectedCategory: SaoMenuCategory? = null,
     val query: String = "",
-    val inventoryTab: AppCategory = AppCategory.ALL,
+    val inventoryTabs: List<AppCategoryDef> = emptyList(),
+    val inventoryTab: String = BuiltInCategories.ALL,
     val inventoryApps: List<AppInfo> = emptyList(),
+    val categoryNames: Map<String, String> = emptyMap(),
+    /** Kategori yang bisa diisi aplikasi (tanpa All/Recent). */
+    val assignableCategories: List<AppCategoryDef> = emptyList(),
+    val categoryAppCounts: Map<String, Int> = emptyMap(),
+    val recentNeedsPermission: Boolean = false,
     val isLoadingApps: Boolean = true,
     val skills: List<QuickSkillState> = emptyList(),
     val favorites: List<AppInfo?> = List(FAVORITE_SLOTS) { null },
@@ -85,15 +109,20 @@ data class LauncherUiState(
     val screenTimeTodayMillis: Long? = null,
     val hasUsageAccess: Boolean = false,
     val dialog: SaoDialogState? = null,
-    /** Bertambah setiap kali kolom search harus difokuskan (Swipe Up). */
+    val sheet: SheetState? = null,
+    val isCategoryManagerOpen: Boolean = false,
+    /** Bertambah setiap kali kolom search harus difokuskan. */
     val searchFocusToken: Int = 0,
     val character: CharacterState = CharacterState(),
     val isCharacterOpen: Boolean = false,
     val contacts: List<PartyMember> = emptyList(),
     val contactsTotal: Int = 0,
     val contactsQuery: String = "",
-    val accessibilityEnabled: Boolean = false,
     val otherLaunchers: List<HomeApp> = emptyList(),
+    val gestures: Map<HomeGesture, GestureAction> = emptyMap(),
+    val hideNavBar: Boolean = false,
+    val hideStatusBar: Boolean = false,
+    val world: WorldState? = null,
 )
 
 /** State lokal UI yang tidak berasal dari repository. */
@@ -101,9 +130,11 @@ private data class LocalState(
     val isMenuOpen: Boolean = false,
     val selectedCategory: SaoMenuCategory? = null,
     val query: String = "",
-    val inventoryTab: AppCategory = AppCategory.ALL,
+    val inventoryTab: String = BuiltInCategories.ALL,
     val pendingSlot: Int? = null,
     val dialog: SaoDialogState? = null,
+    val sheet: SheetState? = null,
+    val isCategoryManagerOpen: Boolean = false,
     val searchFocusToken: Int = 0,
     val wifiEnabled: Boolean = false,
     val bluetoothEnabled: Boolean = false,
@@ -112,11 +143,12 @@ private data class LocalState(
     val deviceInfo: DeviceInfo? = null,
     val screenTimeTodayMillis: Long? = null,
     val hasUsageAccess: Boolean = false,
+    val recentPackages: List<String> = emptyList(),
     val isCharacterOpen: Boolean = false,
     val allContacts: List<PartyMember> = emptyList(),
     val contactsQuery: String = "",
-    val accessibilityEnabled: Boolean = false,
     val otherLaunchers: List<HomeApp> = emptyList(),
+    val world: WorldState? = null,
 )
 
 private data class DeviceSnapshot(
@@ -170,24 +202,28 @@ class LauncherViewModel(
 
     fun playSound(sfx: SaoSfx) = soundManager.play(sfx)
 
-    // ------------------------------------------------------------------ menu & gesture
+    // ------------------------------------------------------------------ menu
 
     fun openMenu(category: SaoMenuCategory? = null) {
         local.update { it.copy(isMenuOpen = true, selectedCategory = category ?: it.selectedCategory) }
-        if (category == SaoMenuCategory.PROFILE) refreshProfileData()
-        if (category == SaoMenuCategory.PARTY) refreshParty()
-        if (category == SaoMenuCategory.CONTACTS) refreshContacts()
+        category?.let { refreshFor(it) }
     }
 
-    /** Swipe Up: buka Inventory dan fokuskan search. */
+    /** Buka Inventory dan fokuskan search. */
     fun openSearch() {
         local.update {
             it.copy(
                 isMenuOpen = true,
                 selectedCategory = SaoMenuCategory.INVENTORY,
+                inventoryTab = BuiltInCategories.ALL,
                 searchFocusToken = it.searchFocusToken + 1,
             )
         }
+    }
+
+    fun openRecentApps() {
+        local.update { it.copy(isMenuOpen = true, selectedCategory = SaoMenuCategory.INVENTORY, inventoryTab = BuiltInCategories.RECENT, query = "") }
+        refreshRecent()
     }
 
     fun closeMenu() {
@@ -199,13 +235,35 @@ class LauncherViewModel(
             val next = if (it.selectedCategory == category) null else category
             it.copy(selectedCategory = next, pendingSlot = if (next == SaoMenuCategory.INVENTORY) it.pendingSlot else null)
         }
+        refreshFor(category)
+    }
+
+    private fun refreshFor(category: SaoMenuCategory) {
         when (category) {
             SaoMenuCategory.PROFILE -> refreshProfileData()
+            SaoMenuCategory.INVENTORY -> refreshRecent()
             SaoMenuCategory.PARTY -> refreshParty()
-            SaoMenuCategory.SKILLS -> refreshSystemState()
+            SaoMenuCategory.SKILLS, SaoMenuCategory.SYSTEM -> refreshSystemState()
             SaoMenuCategory.CONTACTS -> refreshContacts()
-            SaoMenuCategory.SYSTEM -> refreshSystemState()
-            else -> Unit
+        }
+    }
+
+    /** Gesture di layar utama (saat menu tertutup). */
+    fun onHomeGesture(gesture: HomeGesture) {
+        val action = uiState.value.gestures[gesture] ?: GestureAction.NONE
+        when (action) {
+            GestureAction.NONE -> Unit
+            GestureAction.OPEN_MENU -> openMenu()
+            GestureAction.OPEN_SEARCH -> openSearch()
+            GestureAction.RECENT_APPS -> openRecentApps()
+            GestureAction.CHARACTER -> openCharacter()
+            GestureAction.SAO_WORLD -> openWorld()
+            GestureAction.SKILLS -> openMenu(SaoMenuCategory.SKILLS)
+            GestureAction.PARTY -> openMenu(SaoMenuCategory.PARTY)
+            GestureAction.CONTACTS -> openMenu(SaoMenuCategory.CONTACTS)
+            GestureAction.SYSTEM -> openMenu(SaoMenuCategory.SYSTEM)
+            GestureAction.FLASHLIGHT -> if (!systemActions.toggleTorch()) showInfo("Senter tidak tersedia.")
+            GestureAction.CAMERA -> if (!systemActions.openCamera()) showInfo("Kamera tidak tersedia.")
         }
     }
 
@@ -214,7 +272,10 @@ class LauncherViewModel(
         val s = local.value
         when {
             s.dialog != null -> local.update { it.copy(dialog = null) }
+            s.sheet != null -> local.update { it.copy(sheet = null) }
+            s.isCategoryManagerOpen -> local.update { it.copy(isCategoryManagerOpen = false) }
             s.isCharacterOpen -> local.update { it.copy(isCharacterOpen = false) }
+            s.world != null -> onWorldBack(s.world)
             s.pendingSlot != null -> local.update { it.copy(pendingSlot = null, selectedCategory = SaoMenuCategory.SKILLS) }
             s.selectedCategory != null -> local.update { it.copy(selectedCategory = null, query = "") }
             s.isMenuOpen -> closeMenu()
@@ -224,22 +285,23 @@ class LauncherViewModel(
 
     /** Tombol Home ditekan saat launcher sudah di depan. */
     fun onHomePressed() {
-        local.update { it.copy(dialog = null, isCharacterOpen = false) }
+        local.update { it.copy(dialog = null, sheet = null, isCharacterOpen = false, isCategoryManagerOpen = false) }
         closeMenu()
     }
 
     fun onResume() {
         refreshSystemState()
-        if (local.value.selectedCategory == SaoMenuCategory.PROFILE) refreshProfileData()
-        if (local.value.selectedCategory == SaoMenuCategory.PARTY) refreshParty()
-        if (local.value.selectedCategory == SaoMenuCategory.CONTACTS) refreshContacts()
+        local.value.selectedCategory?.let { refreshFor(it) }
     }
 
     // ------------------------------------------------------------------ inventory
 
     fun onQueryChange(query: String) = local.update { it.copy(query = query) }
 
-    fun onTabSelect(tab: AppCategory) = local.update { it.copy(inventoryTab = tab) }
+    fun onTabSelect(tab: String) {
+        local.update { it.copy(inventoryTab = tab) }
+        if (tab == BuiltInCategories.RECENT) refreshRecent()
+    }
 
     fun onAppClick(app: AppInfo) {
         val slot = local.value.pendingSlot
@@ -251,22 +313,73 @@ class LauncherViewModel(
         launchApp(app)
     }
 
-    fun onAppLongClick(app: AppInfo) {
-        showDialog(
-            type = SaoDialogType.MESSAGE,
-            title = "Item",
-            message = "${app.label}\n\nPasang ke slot Sword Skill?",
-            action = DialogAction.AddToSlot(app.key),
-        )
+    fun onAppLongClick(app: AppInfo) = local.update { it.copy(sheet = SheetState.AppActions(app)) }
+
+    fun dismissSheet() = local.update { it.copy(sheet = null) }
+
+    /** Pilihan dari action sheet. */
+    fun onSheetSelect(optionId: String) {
+        when (val sheet = local.value.sheet) {
+            is SheetState.AppActions -> onAppAction(sheet.app, optionId)
+            is SheetState.PickCategory -> {
+                local.update { it.copy(sheet = null) }
+                val target = if (optionId == OPTION_AUTO) null else optionId
+                viewModelScope.launch { settings.setAppCategory(sheet.app.key, target) }
+            }
+            is SheetState.PickGestureAction -> {
+                local.update { it.copy(sheet = null) }
+                val action = GestureAction.entries.firstOrNull { it.name == optionId } ?: return
+                viewModelScope.launch { settings.setGesture(sheet.gesture, action) }
+            }
+            null -> Unit
+        }
     }
 
-    fun requestUninstall(app: AppInfo) {
-        showDialog(
-            type = SaoDialogType.ALERT,
-            title = "Alert",
-            message = "Buang item \"${app.label}\" dari Inventory?\n(uninstall aplikasi)",
-            action = DialogAction.Uninstall(app.packageName),
-        )
+    private fun onAppAction(app: AppInfo, optionId: String) {
+        when (optionId) {
+            OPTION_OPEN -> {
+                local.update { it.copy(sheet = null) }
+                launchApp(app)
+            }
+            OPTION_SLOT -> {
+                local.update { it.copy(sheet = null) }
+                assignToFirstEmptySlot(app.key)
+            }
+            OPTION_CATEGORY -> local.update { it.copy(sheet = SheetState.PickCategory(app)) }
+            OPTION_INFO -> {
+                local.update { it.copy(sheet = null) }
+                requireAvailable(systemActions.openAppInfo(app.packageName))
+            }
+            OPTION_UNINSTALL -> {
+                local.update { it.copy(sheet = null) }
+                showDialog(
+                    type = SaoDialogType.ALERT,
+                    title = "Alert",
+                    message = "Buang item \"${app.label}\" dari Inventory?\n(uninstall aplikasi)",
+                    action = DialogAction.Uninstall(app.packageName),
+                )
+            }
+        }
+    }
+
+    fun openCategoryManager() = local.update { it.copy(isCategoryManagerOpen = true) }
+
+    fun closeCategoryManager() = local.update { it.copy(isCategoryManagerOpen = false) }
+
+    fun addCategory(name: String) {
+        viewModelScope.launch {
+            val id = settings.addCategory(name)
+            local.update { it.copy(inventoryTab = id) }
+        }
+    }
+
+    fun renameCategory(id: String, name: String) {
+        viewModelScope.launch { settings.renameCategory(id, name) }
+    }
+
+    fun deleteCategory(id: String) {
+        viewModelScope.launch { settings.deleteCategory(id) }
+        local.update { if (it.inventoryTab == id) it.copy(inventoryTab = BuiltInCategories.ALL) else it }
     }
 
     // ------------------------------------------------------------------ skills
@@ -279,13 +392,8 @@ class LauncherViewModel(
             QuickSkill.CAMERA -> systemActions.openCamera().also { if (it) closeMenu() }
             QuickSkill.CALCULATOR -> systemActions.openCalculator().also { if (it) closeMenu() }
             QuickSkill.MUSIC -> systemActions.openMusic().also { if (it) closeMenu() }
-            QuickSkill.NOTIFICATIONS -> return openNotifications()
-            QuickSkill.QUICK_SETTINGS -> return runGlobal { systemActions.openQuickSettings() }
-            QuickSkill.LOCK_SCREEN -> return runGlobal { systemActions.lockScreen() }
         }
-        if (!ok) {
-            showInfo("Skill \"${skill.label}\" belum bisa digunakan di perangkat ini.")
-        }
+        if (!ok) showInfo("Skill \"${skill.label}\" belum bisa digunakan di perangkat ini.")
         refreshSystemState()
     }
 
@@ -302,17 +410,19 @@ class LauncherViewModel(
 
     /** Slot kosong ditekan: buka Inventory dalam mode pilih item. */
     fun onEmptySlotClick(slot: Int) {
-        local.update { it.copy(pendingSlot = slot, selectedCategory = SaoMenuCategory.INVENTORY, query = "") }
+        local.update { it.copy(pendingSlot = slot, selectedCategory = SaoMenuCategory.INVENTORY, inventoryTab = BuiltInCategories.ALL, query = "") }
     }
 
-    // ------------------------------------------------------------------ party
+    // ------------------------------------------------------------------ party & contacts
 
     fun onContactsPermissionResult(granted: Boolean) {
         local.update { it.copy(hasContactsPermission = granted) }
         if (granted) {
             refreshParty()
             refreshContacts()
-        } else showInfo("Tanpa izin kontak, Party tidak bisa menampilkan anggota.")
+        } else {
+            showInfo("Tanpa izin kontak, Party dan Contacts tidak bisa menampilkan daftar.")
+        }
     }
 
     fun callMember(member: PartyMember) {
@@ -338,6 +448,12 @@ class LauncherViewModel(
         if (ok) closeMenu() else showInfo("$name tidak terpasang.")
     }
 
+    fun onContactsQueryChange(query: String) = local.update { it.copy(contactsQuery = query) }
+
+    fun openContactsApp() = requireAvailable(systemActions.openContactsApp())
+
+    fun addNewContact() = requireAvailable(systemActions.addNewContact())
+
     // ------------------------------------------------------------------ profile & system
 
     fun setPlayerName(name: String) {
@@ -358,31 +474,39 @@ class LauncherViewModel(
         viewModelScope.launch { settings.setSfxMuted(muted) }
     }
 
+    fun setHideNavBar(hide: Boolean) {
+        viewModelScope.launch { settings.setHideNavBar(hide) }
+    }
+
+    fun setHideStatusBar(hide: Boolean) {
+        viewModelScope.launch { settings.setHideStatusBar(hide) }
+    }
+
+    fun onGestureSettingClick(gesture: HomeGesture) = local.update { it.copy(sheet = SheetState.PickGestureAction(gesture)) }
+
     fun openUsageAccess() = requireAvailable(systemActions.openUsageAccessSettings())
     fun openBatterySettings() = requireAvailable(systemActions.openBatterySettings())
     fun openWallpaperPicker() = requireAvailable(systemActions.openWallpaperPicker())
     fun openAndroidSettings() = requireAvailable(systemActions.openAndroidSettings())
 
-    fun openNotifications() = runGlobal { systemActions.expandNotifications() }
-
-    /** Aksi global butuh Accessibility Service; bila belum aktif, tampilkan panduan. */
-    private fun runGlobal(action: () -> Boolean) {
-        if (action()) {
-            closeMenu()
-            return
-        }
-        refreshSystemState()
-        showDialog(
-            type = SaoDialogType.ALERT,
-            title = "System Commands",
-            message = "Android hanya mengizinkan launcher membuka notifikasi lewat Aksesibilitas.\n\n" +
-                "Tekan O, lalu buka \"Aplikasi terinstal\" → \"SAO Launcher X: System Commands\" → aktifkan.\n\n" +
-                "Jika tombolnya abu-abu (Android 13+): Info aplikasi SAO Launcher X → menu ⋮ → \"Izinkan setelan terbatas\", lalu ulangi.",
-            action = DialogAction.OpenAccessibility,
+    fun openNotifications() {
+        showInfo(
+            "Android tidak mengizinkan launcher pihak ketiga membuka panel notifikasi.\n\n" +
+                "Usap dari tepi paling atas layar untuk membuka notifikasi " +
+                "(jika status bar disembunyikan, usap 2x).",
         )
     }
 
-    fun openAccessibilitySettings() = requireAvailable(systemActions.openAccessibilitySettings())
+    fun showSystemGestureGuide() {
+        showInfo(
+            "HyperOS mengunci gesture layar penuh ke launcher bawaan Xiaomi.\n\n" +
+                "Tanpa root:\n" +
+                "1. Pasang aplikasi gesture dari Play Store (mis. Edge Gestures / Ubikitouch) untuk Back dan Home di semua aplikasi.\n" +
+                "2. Di SAO Launcher, aktifkan \"Sembunyikan Nav Bar\" agar layar utama penuh.\n\n" +
+                "Menyembunyikan nav bar di semua aplikasi butuh perintah ADB " +
+                "(settings put global force_fsg_nav_bar 1) dan Developer Options; matikan lagi setelahnya agar aplikasi bank tetap aman.",
+        )
+    }
 
     fun requestExitLauncher() {
         showDialog(
@@ -398,15 +522,7 @@ class LauncherViewModel(
         if (systemActions.openLauncher(app)) closeMenu() else showInfo("Gagal membuka ${app.label}.")
     }
 
-    // ------------------------------------------------------------------ contacts
-
-    fun onContactsQueryChange(query: String) = local.update { it.copy(contactsQuery = query) }
-
-    fun openContactsApp() = requireAvailable(systemActions.openContactsApp())
-
-    fun addNewContact() = requireAvailable(systemActions.addNewContact())
-
-    // ------------------------------------------------------------------ character (RPG)
+    // ------------------------------------------------------------------ character
 
     fun openCharacter() = local.update { it.copy(isCharacterOpen = true) }
 
@@ -439,17 +555,113 @@ class LauncherViewModel(
 
     private fun announceLevelUp(result: ExpResult?) {
         if (result == null || result.levelsGained <= 0) return
+        soundManager.play(SaoSfx.ALERT)
         showDialog(
             type = SaoDialogType.MESSAGE,
             title = "Level Up",
-            message = "Selamat! Kamu naik ke LV ${result.newLevel}.\n+${result.levelsGained * CharacterState.POINTS_PER_LEVEL} stat points.\n\nTap HUD untuk membagi poin.",
+            message = "Selamat! Kamu naik ke LV ${result.newLevel}.\n+${result.levelsGained * CharacterState.POINTS_PER_LEVEL} stat points.\n\nBuka Character Status untuk membagi poin.",
             action = DialogAction.Dismiss,
             showCancel = false,
         )
     }
 
-    private fun requireAvailable(ok: Boolean) {
-        if (!ok) showInfo("Pengaturan ini tidak tersedia di perangkat ini.")
+    // ------------------------------------------------------------------ SAO World
+
+    fun openWorld() {
+        closeMenu()
+        local.update { it.copy(world = WorldState(stage = WorldStage.LOGIN)) }
+    }
+
+    fun worldLinkStart() = updateWorld { it.copy(stage = WorldStage.LINKING) }
+
+    /** Animasi Link Start selesai: klaim bonus login harian otomatis. */
+    fun worldLinked() {
+        viewModelScope.launch {
+            val reward = characterRepo.claimDailyBonus()
+            val banner = when {
+                reward == null -> "Selamat datang kembali di Aincrad."
+                reward.levelsGained > 0 -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} COL. LEVEL UP! LV ${reward.newLevel}"
+                else -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} COL."
+            }
+            updateWorld { it.copy(stage = WorldStage.HUB, banner = banner) }
+        }
+    }
+
+    fun worldHunt() {
+        viewModelScope.launch {
+            val c = characterRepo.character.first()
+            startBattle(c, Bestiary.randomFor(c.level))
+        }
+    }
+
+    fun worldBoss() {
+        viewModelScope.launch {
+            val c = characterRepo.character.first()
+            if (c.level < BOSS_MIN_LEVEL) {
+                showInfo("Floor Boss butuh LV $BOSS_MIN_LEVEL. Hunt dulu untuk naik level.")
+                return@launch
+            }
+            startBattle(c, Bestiary.boss)
+        }
+    }
+
+    private fun startBattle(c: CharacterState, monster: MonsterDef) {
+        updateWorld { it.copy(stage = WorldStage.BATTLE, battle = BattleEngine.start(c, monster), banner = null) }
+    }
+
+    fun worldBattleAction(action: BattleAction) {
+        viewModelScope.launch {
+            val c = characterRepo.character.first()
+            val battle = local.value.world?.battle ?: return@launch
+            val next = BattleEngine.act(battle, c, action)
+            updateWorld { it.copy(battle = next) }
+            if (battle.result == BattleResult.ONGOING && next.result == BattleResult.VICTORY) {
+                soundManager.play(SaoSfx.ALERT)
+                characterRepo.addCol(next.monster.col)
+                next.droppedItemId?.let { characterRepo.grantItem(it) }
+                announceLevelUp(characterRepo.addExp(next.monster.exp))
+            }
+        }
+    }
+
+    fun worldBattleFinish(huntAgain: Boolean) {
+        val battle = local.value.world?.battle
+        val banner = if (battle == null) null else when (battle.result) {
+            BattleResult.VICTORY -> buildString {
+                append("Menang melawan ${battle.monster.name}: +${battle.monster.exp} EXP, +${battle.monster.col} COL.")
+                battle.droppedItemId?.let { append(" Drop: ${ItemCatalog.get(it)?.name}. Pasang di STATUS.") }
+            }
+            BattleResult.DEFEAT -> "Kalah... Perkuat stat & equipment sebelum mencoba lagi."
+            BattleResult.FLED -> "Kamu kabur ke kota."
+            else -> null
+        }
+        if (huntAgain) {
+            worldHunt()
+        } else {
+            updateWorld { it.copy(stage = WorldStage.HUB, battle = null, banner = banner) }
+        }
+    }
+
+    fun worldComingSoon(feature: String) = showInfo("$feature segera hadir di update berikutnya.")
+
+    fun worldOpenStatus() = openCharacter()
+
+    fun closeWorld() = local.update { it.copy(world = null) }
+
+    private fun onWorldBack(world: WorldState) {
+        when (world.stage) {
+            WorldStage.BATTLE -> if (world.battle?.result == BattleResult.ONGOING) {
+                worldBattleAction(BattleAction.FLEE)
+            } else {
+                worldBattleFinish(false)
+            }
+            WorldStage.LINKING -> Unit
+            else -> closeWorld()
+        }
+    }
+
+    private fun updateWorld(transform: (WorldState) -> WorldState) {
+        local.update { s -> s.world?.let { s.copy(world = transform(it)) } ?: s }
     }
 
     // ------------------------------------------------------------------ dialog
@@ -458,14 +670,12 @@ class LauncherViewModel(
         val dialog = local.value.dialog ?: return
         local.update { it.copy(dialog = null) }
         when (val action = dialog.action) {
-            is DialogAction.AddToSlot -> assignToFirstEmptySlot(action.appKey)
             is DialogAction.RemoveFromSlot -> viewModelScope.launch { settings.setFavorite(action.slot, null) }
             is DialogAction.Uninstall -> requireAvailable(systemActions.uninstall(action.packageName))
             DialogAction.ExitLauncher -> {
                 closeMenu()
                 requireAvailable(systemActions.openDefaultLauncherSettings())
             }
-            DialogAction.OpenAccessibility -> requireAvailable(systemActions.openAccessibilitySettings())
             DialogAction.Dismiss -> Unit
         }
     }
@@ -478,6 +688,10 @@ class LauncherViewModel(
         val slot = favorites.indexOfFirst { it == null }
         if (slot < 0) return showInfo("Semua slot Sword Skill penuh. Tekan lama sebuah slot untuk melepasnya.")
         viewModelScope.launch { settings.setFavorite(slot, appKey) }
+    }
+
+    private fun requireAvailable(ok: Boolean) {
+        if (!ok) showInfo("Pengaturan ini tidak tersedia di perangkat ini.")
     }
 
     private fun showInfo(message: String) {
@@ -512,12 +726,22 @@ class LauncherViewModel(
                 wifiEnabled = systemActions.isWifiEnabled(),
                 bluetoothEnabled = systemActions.isBluetoothEnabled(),
                 hasContactsPermission = contacts.hasPermission(),
-                accessibilityEnabled = systemActions.isAccessibilityEnabled(),
+                hasUsageAccess = deviceStatus.hasUsageAccess(),
             )
         }
         viewModelScope.launch {
             val launchers = withContext(Dispatchers.IO) { runCatching { systemActions.otherLaunchers() }.getOrDefault(emptyList()) }
             local.update { it.copy(otherLaunchers = launchers) }
+        }
+    }
+
+    private fun refreshRecent() {
+        viewModelScope.launch {
+            val (access, recent) = withContext(Dispatchers.IO) {
+                val has = deviceStatus.hasUsageAccess()
+                has to if (has) deviceStatus.recentPackages() else emptyList()
+            }
+            local.update { it.copy(hasUsageAccess = access, recentPackages = recent) }
         }
     }
 
@@ -548,22 +772,44 @@ class LauncherViewModel(
 
     private fun buildState(
         l: LocalState,
-        apps: List<AppInfo>,
+        rawApps: List<AppInfo>,
         loaded: Boolean,
         s: SettingsSnapshot,
         c: CharacterState,
         d: DeviceSnapshot,
     ): LauncherUiState {
+        // Kategori efektif per aplikasi
+        val customIds = s.customCategories.map { it.id }.toSet()
+        val apps = rawApps.map { app ->
+            val override = s.appCategoryOverrides[app.key]
+            val valid = override != null && (override in customIds || BuiltInCategories.defaults.any { it.id == override })
+            if (valid) app.copy(category = override!!) else app
+        }
+        val counts = apps.groupingBy { it.category }.eachCount()
+
+        val builtIns = BuiltInCategories.defaults.map { def -> def.copy(name = s.categoryRenames[def.id] ?: def.name) }
+        val categoryNames = (builtIns + s.customCategories).associate { it.id to it.name }
+        val assignable = builtIns.filter { it.id !in BuiltInCategories.virtual } + s.customCategories
+        val tabs = builtIns.filter { it.id in BuiltInCategories.virtual || (counts[it.id] ?: 0) > 0 } + s.customCategories
+        val tab = if (tabs.any { it.id == l.inventoryTab }) l.inventoryTab else BuiltInCategories.ALL
+
         val q = l.query.trim()
-        val filtered = apps
+        val base = when (tab) {
+            BuiltInCategories.ALL -> apps
+            BuiltInCategories.RECENT -> {
+                val byPkg = apps.groupBy { it.packageName }
+                l.recentPackages.mapNotNull { byPkg[it]?.firstOrNull() }
+            }
+            else -> apps.filter { it.category == tab }
+        }
+        val filtered = base
             .asSequence()
-            .filter { l.inventoryTab == AppCategory.ALL || it.category == l.inventoryTab }
             .filter { q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
             .let { seq -> if (q.isEmpty()) seq.toList() else seq.sortedByDescending { it.label.startsWith(q, ignoreCase = true) }.toList() }
 
         val byKey = apps.associateBy { it.key }
         val favorites = List(FAVORITE_SLOTS) { i -> s.favoriteKeys.getOrNull(i)?.let(byKey::get) }
-        val level = c.level
+
         val cq = l.contactsQuery.trim()
         val contactList = if (cq.isEmpty()) {
             l.allContacts
@@ -578,7 +824,7 @@ class LauncherViewModel(
         return LauncherUiState(
             hud = PlayerHudState(
                 playerName = s.playerName,
-                level = level,
+                level = c.level,
                 batteryPercent = d.battery.percent,
                 isCharging = d.battery.isCharging,
                 ramUsageFraction = d.ramUsage,
@@ -590,8 +836,13 @@ class LauncherViewModel(
             isMenuOpen = l.isMenuOpen,
             selectedCategory = l.selectedCategory,
             query = l.query,
-            inventoryTab = l.inventoryTab,
+            inventoryTabs = tabs,
+            inventoryTab = tab,
             inventoryApps = filtered,
+            categoryNames = categoryNames,
+            assignableCategories = assignable,
+            categoryAppCounts = counts,
+            recentNeedsPermission = !l.hasUsageAccess,
             isLoadingApps = !loaded,
             skills = listOf(
                 QuickSkillState(QuickSkill.WIFI, isActive = l.wifiEnabled || d.network.isWifi),
@@ -600,9 +851,6 @@ class LauncherViewModel(
                 QuickSkillState(QuickSkill.CAMERA),
                 QuickSkillState(QuickSkill.CALCULATOR),
                 QuickSkillState(QuickSkill.MUSIC),
-                QuickSkillState(QuickSkill.NOTIFICATIONS),
-                QuickSkillState(QuickSkill.QUICK_SETTINGS),
-                QuickSkillState(QuickSkill.LOCK_SCREEN, isAvailable = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P),
             ),
             favorites = favorites,
             pendingSlot = l.pendingSlot,
@@ -616,18 +864,30 @@ class LauncherViewModel(
             screenTimeTodayMillis = l.screenTimeTodayMillis,
             hasUsageAccess = l.hasUsageAccess,
             dialog = l.dialog,
+            sheet = l.sheet,
+            isCategoryManagerOpen = l.isCategoryManagerOpen,
             searchFocusToken = l.searchFocusToken,
             character = c.copy(name = s.playerName),
             isCharacterOpen = l.isCharacterOpen,
             contacts = contactList,
             contactsTotal = l.allContacts.size,
             contactsQuery = l.contactsQuery,
-            accessibilityEnabled = l.accessibilityEnabled,
             otherLaunchers = l.otherLaunchers,
+            gestures = s.gestures,
+            hideNavBar = s.hideNavBar,
+            hideStatusBar = s.hideStatusBar,
+            world = l.world,
         )
     }
 
     companion object {
+        const val OPTION_OPEN = "open"
+        const val OPTION_SLOT = "slot"
+        const val OPTION_CATEGORY = "category"
+        const val OPTION_INFO = "info"
+        const val OPTION_UNINSTALL = "uninstall"
+        const val OPTION_AUTO = "__auto__"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as SaoLauncherApp

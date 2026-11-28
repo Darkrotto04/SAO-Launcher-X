@@ -119,6 +119,23 @@ class DeviceStatusRepository(context: Context) {
         }.getOrNull()
     }
 
+    /** Paket aplikasi yang terakhir dipakai (terbaru dulu), dari UsageStats 3 hari terakhir. */
+    fun recentPackages(limit: Int = 20): List<String> {
+        if (!hasUsageAccess()) return emptyList()
+        val usm = appContext.getSystemService(UsageStatsManager::class.java) ?: return emptyList()
+        val end = System.currentTimeMillis()
+        val start = end - 3L * 24 * 60 * 60 * 1000
+        return runCatching {
+            usm.queryUsageStats(UsageStatsManager.INTERVAL_BEST, start, end)
+                .filter { it.lastTimeUsed > 0 && it.packageName != appContext.packageName }
+                .groupBy { it.packageName }
+                .map { (pkg, stats) -> pkg to stats.maxOf { it.lastTimeUsed } }
+                .sortedByDescending { it.second }
+                .map { it.first }
+                .take(limit)
+        }.getOrDefault(emptyList())
+    }
+
     // ---------------------------------------------------------------------
 
     private fun parseBattery(intent: Intent): BatteryStatus {

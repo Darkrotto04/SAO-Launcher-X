@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -46,9 +48,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashlightOn
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
@@ -83,7 +83,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aincrad.launcher.core.audio.SaoSfx
-import com.aincrad.launcher.domain.model.AppCategory
+import com.aincrad.launcher.domain.model.AppCategoryDef
+import com.aincrad.launcher.domain.model.BuiltInCategories
 import com.aincrad.launcher.domain.model.AppInfo
 import com.aincrad.launcher.domain.model.QuickSkill
 import com.aincrad.launcher.domain.model.QuickSkillState
@@ -241,15 +242,20 @@ fun SaoInventoryPanel(
     apps: List<AppInfo>,
     query: String,
     onQueryChange: (String) -> Unit,
-    selectedTab: AppCategory,
-    onTabSelect: (AppCategory) -> Unit,
+    tabs: List<AppCategoryDef>,
+    selectedTab: String,
+    onTabSelect: (String) -> Unit,
+    categoryNames: Map<String, String>,
     onAppClick: (AppInfo) -> Unit,
     onAppLongClick: (AppInfo) -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    onManageCategories: () -> Unit,
     modifier: Modifier = Modifier,
     title: String = "Items",
     subtitle: String? = null,
     searchFocusRequester: FocusRequester? = null,
+    recentNeedsPermission: Boolean = false,
+    onGrantUsageAccess: () -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     val cascade = rememberSaoCascadeState(selectedTab, query)
@@ -268,6 +274,20 @@ fun SaoInventoryPanel(
                 text = "${apps.size} ITEMS",
                 style = SaoTypography.itemCaption,
                 color = colors.textSecondary,
+            )
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Filled.Tune,
+                contentDescription = "Atur kategori",
+                tint = colors.accent,
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(50))
+                    .clickable {
+                        onPlaySound(SaoSfx.CLICK)
+                        onManageCategories()
+                    }
+                    .padding(3.dp),
             )
         },
     ) {
@@ -288,6 +308,7 @@ fun SaoInventoryPanel(
         )
         Spacer(Modifier.height(8.dp))
         InventoryTabs(
+            tabs = tabs,
             selected = selectedTab,
             onSelect = {
                 if (it != selectedTab) {
@@ -298,7 +319,26 @@ fun SaoInventoryPanel(
         )
         Spacer(Modifier.height(8.dp))
 
-        if (apps.isEmpty()) {
+        if (selectedTab == BuiltInCategories.RECENT && recentNeedsPermission) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ItemShape)
+                    .background(colors.fieldBackground)
+                    .clickable {
+                        onPlaySound(SaoSfx.CLICK)
+                        onGrantUsageAccess()
+                    }
+                    .padding(12.dp),
+            ) {
+                Text("IZINKAN USAGE ACCESS", style = SaoTypography.chip, color = colors.accent)
+                Text(
+                    "Recent Apps butuh izin Usage Access. Ketuk, cari SAO Launcher X, lalu aktifkan.",
+                    style = SaoTypography.itemCaption,
+                    color = colors.textSecondary,
+                )
+            }
+        } else if (apps.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -323,6 +363,7 @@ fun SaoInventoryPanel(
                 itemsIndexed(items = apps, key = { _, app -> app.key }) { index, app ->
                     InventoryItemRow(
                         app = app,
+                        categoryName = categoryNames[app.category] ?: app.category,
                         modifier = Modifier.saoCascadeItem(cascade, app.key, index),
                         showDivider = index < apps.lastIndex,
                         onClick = {
@@ -400,14 +441,20 @@ private fun InventorySearchField(
 }
 
 @Composable
-private fun InventoryTabs(selected: AppCategory, onSelect: (AppCategory) -> Unit) {
+private fun InventoryTabs(tabs: List<AppCategoryDef>, selected: String, onSelect: (String) -> Unit) {
     val colors = SaoTheme.colors
-    Row(
+    val rowState = rememberLazyListState()
+    LaunchedEffect(selected, tabs.size) {
+        val index = tabs.indexOfFirst { it.id == selected }
+        if (index >= 0) rowState.animateScrollToItem(index)
+    }
+    LazyRow(
+        state = rowState,
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        AppCategory.inventoryTabs.forEach { tab ->
-            val isSelected = tab == selected
+        items(tabs, key = { it.id }) { tab ->
+            val isSelected = tab.id == selected
             val bg by animateColorAsState(
                 targetValue = if (isSelected) colors.accent else colors.fieldBackground,
                 animationSpec = tween(180),
@@ -420,15 +467,14 @@ private fun InventoryTabs(selected: AppCategory, onSelect: (AppCategory) -> Unit
             )
             Box(
                 modifier = Modifier
-                    .weight(1f)
                     .clip(RoundedCornerShape(50))
                     .background(bg)
                     .border(1.dp, colors.accent.copy(alpha = if (isSelected) 0f else 0.4f), RoundedCornerShape(50))
-                    .clickable { onSelect(tab) }
-                    .padding(vertical = 5.dp),
+                    .clickable { onSelect(tab.id) }
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = tab.label.uppercase(), style = SaoTypography.chip, color = fg, maxLines = 1)
+                Text(text = tab.name.uppercase(), style = SaoTypography.chip, color = fg, maxLines = 1)
             }
         }
     }
@@ -438,6 +484,7 @@ private fun InventoryTabs(selected: AppCategory, onSelect: (AppCategory) -> Unit
 @Composable
 private fun InventoryItemRow(
     app: AppInfo,
+    categoryName: String,
     showDivider: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -464,7 +511,7 @@ private fun InventoryItemRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = app.category.label.uppercase(),
+                    text = categoryName.uppercase(),
                     style = SaoTypography.itemCaption,
                     color = colors.textSecondary,
                     maxLines = 1,
@@ -501,9 +548,6 @@ val QuickSkill.icon: ImageVector
         QuickSkill.CAMERA -> Icons.Filled.PhotoCamera
         QuickSkill.CALCULATOR -> Icons.Filled.Calculate
         QuickSkill.MUSIC -> Icons.Filled.MusicNote
-        QuickSkill.NOTIFICATIONS -> Icons.Filled.Notifications
-        QuickSkill.QUICK_SETTINGS -> Icons.Filled.Tune
-        QuickSkill.LOCK_SCREEN -> Icons.Filled.Lock
     }
 
 /**
