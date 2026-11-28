@@ -26,6 +26,43 @@ class ContactsRepository(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    /** Semua kontak yang punya nomor telepon (untuk menu Contacts). */
+    suspend fun loadAllContacts(limit: Int = 2000): List<PartyMember> = withContext(Dispatchers.IO) {
+        if (!hasPermission()) return@withContext emptyList()
+        runCatching { queryAllWithPhones(limit) }.getOrDefault(emptyList())
+    }
+
+    /** Satu query ke tabel Phone: jauh lebih cepat daripada query per kontak. */
+    private fun queryAllWithPhones(limit: Int): List<PartyMember> {
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY,
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI,
+        )
+        val seen = HashSet<Long>()
+        val result = mutableListOf<PartyMember>()
+        appContext.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            projection,
+            null,
+            null,
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY} COLLATE NOCASE ASC",
+        )?.use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
+            val nameIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY)
+            val numIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            val photoIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI)
+            while (cursor.moveToNext() && result.size < limit) {
+                val id = cursor.getLong(idIdx)
+                if (!seen.add(id)) continue
+                val name = cursor.getString(nameIdx) ?: continue
+                result += PartyMember(id, name, cursor.getString(numIdx), cursor.getString(photoIdx))
+            }
+        }
+        return result
+    }
+
     private fun queryContacts(selection: String, limit: Int): List<PartyMember> {
         val resolver = appContext.contentResolver
         val projection = arrayOf(

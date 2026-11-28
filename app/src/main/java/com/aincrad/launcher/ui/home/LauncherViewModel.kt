@@ -9,7 +9,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.aincrad.launcher.SaoLauncherApp
 import com.aincrad.launcher.core.audio.SaoSfx
 import com.aincrad.launcher.core.audio.SoundManager
+import com.aincrad.launcher.core.system.HomeApp
 import com.aincrad.launcher.core.system.SystemActions
+import com.aincrad.launcher.data.repository.CharacterRepository
+import com.aincrad.launcher.data.repository.ExpResult
 import com.aincrad.launcher.data.repository.AppRepository
 import com.aincrad.launcher.data.repository.ContactsRepository
 import com.aincrad.launcher.data.repository.DeviceStatusRepository
@@ -19,6 +22,9 @@ import com.aincrad.launcher.data.settings.SettingsSnapshot
 import com.aincrad.launcher.domain.model.AppCategory
 import com.aincrad.launcher.domain.model.AppInfo
 import com.aincrad.launcher.domain.model.BatteryStatus
+import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.EquipSlot
+import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.domain.model.DeviceInfo
 import com.aincrad.launcher.domain.model.NetworkStatus
 import com.aincrad.launcher.domain.model.PartyMember
@@ -45,6 +51,7 @@ sealed interface DialogAction {
     data class RemoveFromSlot(val slot: Int) : DialogAction
     data class Uninstall(val packageName: String) : DialogAction
     data object ExitLauncher : DialogAction
+    data object OpenAccessibility : DialogAction
     data object Dismiss : DialogAction
 }
 
@@ -80,6 +87,13 @@ data class LauncherUiState(
     val dialog: SaoDialogState? = null,
     /** Bertambah setiap kali kolom search harus difokuskan (Swipe Up). */
     val searchFocusToken: Int = 0,
+    val character: CharacterState = CharacterState(),
+    val isCharacterOpen: Boolean = false,
+    val contacts: List<PartyMember> = emptyList(),
+    val contactsTotal: Int = 0,
+    val contactsQuery: String = "",
+    val accessibilityEnabled: Boolean = false,
+    val otherLaunchers: List<HomeApp> = emptyList(),
 )
 
 /** State lokal UI yang tidak berasal dari repository. */
@@ -98,6 +112,11 @@ private data class LocalState(
     val deviceInfo: DeviceInfo? = null,
     val screenTimeTodayMillis: Long? = null,
     val hasUsageAccess: Boolean = false,
+    val isCharacterOpen: Boolean = false,
+    val allContacts: List<PartyMember> = emptyList(),
+    val contactsQuery: String = "",
+    val accessibilityEnabled: Boolean = false,
+    val otherLaunchers: List<HomeApp> = emptyList(),
 )
 
 private data class DeviceSnapshot(
@@ -114,6 +133,7 @@ class LauncherViewModel(
     private val contacts: ContactsRepository,
     private val settings: LauncherSettings,
     private val systemActions: SystemActions,
+    private val characterRepo: CharacterRepository,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(LocalState())
@@ -125,13 +145,15 @@ class LauncherViewModel(
         systemActions.torchOn,
     ) { battery, ram, network, torch -> DeviceSnapshot(battery, ram, network, torch) }
 
+    private val profile = combine(settings.settings, characterRepo.character) { s, c -> s to c }
+
     val uiState: StateFlow<LauncherUiState> = combine(
         local,
         appRepository.apps,
         appRepository.isLoaded,
-        settings.settings,
+        profile,
         device,
-    ) { l, apps, loaded, s, d -> buildState(l, apps, loaded, s, d) }
+    ) { l, apps, loaded, (s, c), d -> buildState(l, apps, loaded, s, c, d) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LauncherUiState())
 
     init {
@@ -154,6 +176,7 @@ class LauncherViewModel(
         local.update { it.copy(isMenuOpen = true, selectedCategory = category ?: it.selectedCategory) }
         if (category == SaoMenuCategory.PROFILE) refreshProfileData()
         if (category == SaoMenuCategory.PARTY) refreshParty()
+        if (category == SaoMenuCategory.CONTACTS) refreshContacts()
     }
 
     /** Swipe Up: buka Inventory dan fokuskan search. */
@@ -168,7 +191,7 @@ class LauncherViewModel(
     }
 
     fun closeMenu() {
-        local.update { it.copy(isMenuOpen = false, selectedCategory = null, query = "", pendingSlot = null) }
+        local.update { it.copy(isMenuOpen = false, selectedCategory = null, query = "", pendingSlot = null, contactsQuery = "") }
     }
 
     fun onSelectCategory(category: SaoMenuCategory) {
@@ -180,6 +203,8 @@ class LauncherViewModel(
             SaoMenuCategory.PROFILE -> refreshProfileData()
             SaoMenuCategory.PARTY -> refreshParty()
             SaoMenuCategory.SKILLS -> refreshSystemState()
+            SaoMenuCategory.CONTACTS -> refreshContacts()
+            SaoMenuCategory.SYSTEM -> refreshSystemState()
             else -> Unit
         }
     }
@@ -189,6 +214,7 @@ class LauncherViewModel(
         val s = local.value
         when {
             s.dialog != null -> local.update { it.copy(dialog = null) }
+            s.isCharacterOpen -> local.update { it.copy(isCharacterOpen = false) }
             s.pendingSlot != null -> local.update { it.copy(pendingSlot = null, selectedCategory = SaoMenuCategory.SKILLS) }
             s.selectedCategory != null -> local.update { it.copy(selectedCategory = null, query = "") }
             s.isMenuOpen -> closeMenu()
@@ -198,7 +224,7 @@ class LauncherViewModel(
 
     /** Tombol Home ditekan saat launcher sudah di depan. */
     fun onHomePressed() {
-        local.update { it.copy(dialog = null) }
+        local.update { it.copy(dialog = null, isCharacterOpen = false) }
         closeMenu()
     }
 
@@ -206,6 +232,7 @@ class LauncherViewModel(
         refreshSystemState()
         if (local.value.selectedCategory == SaoMenuCategory.PROFILE) refreshProfileData()
         if (local.value.selectedCategory == SaoMenuCategory.PARTY) refreshParty()
+        if (local.value.selectedCategory == SaoMenuCategory.CONTACTS) refreshContacts()
     }
 
     // ------------------------------------------------------------------ inventory
@@ -252,6 +279,9 @@ class LauncherViewModel(
             QuickSkill.CAMERA -> systemActions.openCamera().also { if (it) closeMenu() }
             QuickSkill.CALCULATOR -> systemActions.openCalculator().also { if (it) closeMenu() }
             QuickSkill.MUSIC -> systemActions.openMusic().also { if (it) closeMenu() }
+            QuickSkill.NOTIFICATIONS -> return openNotifications()
+            QuickSkill.QUICK_SETTINGS -> return runGlobal { systemActions.openQuickSettings() }
+            QuickSkill.LOCK_SCREEN -> return runGlobal { systemActions.lockScreen() }
         }
         if (!ok) {
             showInfo("Skill \"${skill.label}\" belum bisa digunakan di perangkat ini.")
@@ -279,7 +309,10 @@ class LauncherViewModel(
 
     fun onContactsPermissionResult(granted: Boolean) {
         local.update { it.copy(hasContactsPermission = granted) }
-        if (granted) refreshParty() else showInfo("Tanpa izin kontak, Party tidak bisa menampilkan anggota.")
+        if (granted) {
+            refreshParty()
+            refreshContacts()
+        } else showInfo("Tanpa izin kontak, Party tidak bisa menampilkan anggota.")
     }
 
     fun callMember(member: PartyMember) {
@@ -330,17 +363,88 @@ class LauncherViewModel(
     fun openWallpaperPicker() = requireAvailable(systemActions.openWallpaperPicker())
     fun openAndroidSettings() = requireAvailable(systemActions.openAndroidSettings())
 
-    fun openNotifications() {
-        if (systemActions.expandNotifications()) closeMenu()
-        else showInfo("Perangkat ini tidak mengizinkan membuka panel notifikasi dari launcher.")
+    fun openNotifications() = runGlobal { systemActions.expandNotifications() }
+
+    /** Aksi global butuh Accessibility Service; bila belum aktif, tampilkan panduan. */
+    private fun runGlobal(action: () -> Boolean) {
+        if (action()) {
+            closeMenu()
+            return
+        }
+        refreshSystemState()
+        showDialog(
+            type = SaoDialogType.ALERT,
+            title = "System Commands",
+            message = "Android hanya mengizinkan launcher membuka notifikasi lewat Aksesibilitas.\n\n" +
+                "Tekan O, lalu buka \"Aplikasi terinstal\" → \"SAO Launcher X: System Commands\" → aktifkan.\n\n" +
+                "Jika tombolnya abu-abu (Android 13+): Info aplikasi SAO Launcher X → menu ⋮ → \"Izinkan setelan terbatas\", lalu ulangi.",
+            action = DialogAction.OpenAccessibility,
+        )
     }
+
+    fun openAccessibilitySettings() = requireAvailable(systemActions.openAccessibilitySettings())
 
     fun requestExitLauncher() {
         showDialog(
             type = SaoDialogType.ALERT,
             title = "Logout",
-            message = "Keluar dari Aincrad dan kembali ke launcher bawaan?",
+            message = "Keluar dari Aincrad?\n\nTekan O untuk membuka pengaturan Launcher/Aplikasi Home default, " +
+                "lalu pilih launcher bawaan HP kamu.",
             action = DialogAction.ExitLauncher,
+        )
+    }
+
+    fun openOtherLauncher(app: HomeApp) {
+        if (systemActions.openLauncher(app)) closeMenu() else showInfo("Gagal membuka ${app.label}.")
+    }
+
+    // ------------------------------------------------------------------ contacts
+
+    fun onContactsQueryChange(query: String) = local.update { it.copy(contactsQuery = query) }
+
+    fun openContactsApp() = requireAvailable(systemActions.openContactsApp())
+
+    fun addNewContact() = requireAvailable(systemActions.addNewContact())
+
+    // ------------------------------------------------------------------ character (RPG)
+
+    fun openCharacter() = local.update { it.copy(isCharacterOpen = true) }
+
+    fun closeCharacter() = local.update { it.copy(isCharacterOpen = false) }
+
+    fun allocateStat(stat: StatType) {
+        viewModelScope.launch { characterRepo.allocateStat(stat) }
+    }
+
+    fun equipItem(itemId: String) {
+        viewModelScope.launch { characterRepo.equip(itemId)?.let { showInfo(it) } }
+    }
+
+    fun unequip(slot: EquipSlot) {
+        viewModelScope.launch { characterRepo.unequip(slot) }
+    }
+
+    fun claimDailyBonus() {
+        viewModelScope.launch {
+            val reward = characterRepo.claimDailyBonus()
+            if (reward == null) {
+                showInfo("Bonus harian sudah diklaim. Kembali besok!")
+            } else {
+                soundManager.play(SaoSfx.ALERT)
+                val levelText = if (reward.levelsGained > 0) "\n\nLEVEL UP!  LV ${reward.newLevel}" else ""
+                showInfo("Daily Login Bonus\n+${reward.exp} EXP  ·  +${reward.col} COL$levelText")
+            }
+        }
+    }
+
+    private fun announceLevelUp(result: ExpResult?) {
+        if (result == null || result.levelsGained <= 0) return
+        showDialog(
+            type = SaoDialogType.MESSAGE,
+            title = "Level Up",
+            message = "Selamat! Kamu naik ke LV ${result.newLevel}.\n+${result.levelsGained * CharacterState.POINTS_PER_LEVEL} stat points.\n\nTap HUD untuk membagi poin.",
+            action = DialogAction.Dismiss,
+            showCancel = false,
         )
     }
 
@@ -359,8 +463,9 @@ class LauncherViewModel(
             is DialogAction.Uninstall -> requireAvailable(systemActions.uninstall(action.packageName))
             DialogAction.ExitLauncher -> {
                 closeMenu()
-                requireAvailable(systemActions.exitToDefaultLauncher())
+                requireAvailable(systemActions.openDefaultLauncherSettings())
             }
+            DialogAction.OpenAccessibility -> requireAvailable(systemActions.openAccessibilitySettings())
             DialogAction.Dismiss -> Unit
         }
     }
@@ -394,6 +499,7 @@ class LauncherViewModel(
     private fun launchApp(app: AppInfo) {
         if (appRepository.launchApp(app)) {
             closeMenu()
+            viewModelScope.launch { announceLevelUp(characterRepo.onAppLaunched()) }
         } else {
             showInfo("Gagal membuka ${app.label}.")
             appRepository.refresh()
@@ -406,7 +512,20 @@ class LauncherViewModel(
                 wifiEnabled = systemActions.isWifiEnabled(),
                 bluetoothEnabled = systemActions.isBluetoothEnabled(),
                 hasContactsPermission = contacts.hasPermission(),
+                accessibilityEnabled = systemActions.isAccessibilityEnabled(),
             )
+        }
+        viewModelScope.launch {
+            val launchers = withContext(Dispatchers.IO) { runCatching { systemActions.otherLaunchers() }.getOrDefault(emptyList()) }
+            local.update { it.copy(otherLaunchers = launchers) }
+        }
+    }
+
+    private fun refreshContacts() {
+        viewModelScope.launch {
+            val granted = contacts.hasPermission()
+            val all = if (granted) contacts.loadAllContacts() else emptyList()
+            local.update { it.copy(hasContactsPermission = granted, allContacts = all) }
         }
     }
 
@@ -432,6 +551,7 @@ class LauncherViewModel(
         apps: List<AppInfo>,
         loaded: Boolean,
         s: SettingsSnapshot,
+        c: CharacterState,
         d: DeviceSnapshot,
     ): LauncherUiState {
         val q = l.query.trim()
@@ -443,8 +563,17 @@ class LauncherViewModel(
 
         val byKey = apps.associateBy { it.key }
         val favorites = List(FAVORITE_SLOTS) { i -> s.favoriteKeys.getOrNull(i)?.let(byKey::get) }
-        val userApps = apps.count { !it.isSystemApp }
-        val level = (userApps / 3 + 1).coerceIn(1, 99)
+        val level = c.level
+        val cq = l.contactsQuery.trim()
+        val contactList = if (cq.isEmpty()) {
+            l.allContacts
+        } else {
+            val digits = cq.filter { it.isDigit() }
+            l.allContacts.filter { m ->
+                m.name.contains(cq, ignoreCase = true) ||
+                    (digits.isNotEmpty() && m.phone?.filter { it.isDigit() }?.contains(digits) == true)
+            }
+        }
 
         return LauncherUiState(
             hud = PlayerHudState(
@@ -471,6 +600,9 @@ class LauncherViewModel(
                 QuickSkillState(QuickSkill.CAMERA),
                 QuickSkillState(QuickSkill.CALCULATOR),
                 QuickSkillState(QuickSkill.MUSIC),
+                QuickSkillState(QuickSkill.NOTIFICATIONS),
+                QuickSkillState(QuickSkill.QUICK_SETTINGS),
+                QuickSkillState(QuickSkill.LOCK_SCREEN, isAvailable = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P),
             ),
             favorites = favorites,
             pendingSlot = l.pendingSlot,
@@ -485,6 +617,13 @@ class LauncherViewModel(
             hasUsageAccess = l.hasUsageAccess,
             dialog = l.dialog,
             searchFocusToken = l.searchFocusToken,
+            character = c.copy(name = s.playerName),
+            isCharacterOpen = l.isCharacterOpen,
+            contacts = contactList,
+            contactsTotal = l.allContacts.size,
+            contactsQuery = l.contactsQuery,
+            accessibilityEnabled = l.accessibilityEnabled,
+            otherLaunchers = l.otherLaunchers,
         )
     }
 
@@ -500,6 +639,7 @@ class LauncherViewModel(
                     contacts = c.contactsRepository,
                     settings = c.settings,
                     systemActions = c.systemActions,
+                    characterRepo = c.characterRepository,
                 )
             }
         }

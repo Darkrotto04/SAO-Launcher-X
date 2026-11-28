@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Backpack
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -62,6 +63,7 @@ enum class SaoMenuCategory(val label: String, val icon: ImageVector) {
     INVENTORY("Items", Icons.Filled.Backpack),
     SKILLS("Skills", Icons.AutoMirrored.Filled.DirectionsRun),
     PARTY("Party", Icons.Filled.Groups),
+    CONTACTS("Contacts", Icons.Filled.Contacts),
     SYSTEM("System", Icons.Filled.Settings),
 }
 
@@ -78,8 +80,8 @@ fun SaoCircularMenu(
     onPlaySound: (SaoSfx) -> Unit,
     modifier: Modifier = Modifier,
     categories: List<SaoMenuCategory> = SaoMenuCategory.entries,
-    buttonSize: Dp = 60.dp,
-    spacing: Dp = 16.dp,
+    buttonSize: Dp = 56.dp,
+    spacing: Dp = 12.dp,
     playOpenSound: Boolean = true,
 ) {
     val colors = SaoTheme.colors

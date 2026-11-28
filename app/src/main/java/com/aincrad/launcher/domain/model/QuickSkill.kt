@@ -13,6 +13,9 @@ enum class QuickSkill(val label: String, val isToggle: Boolean) {
     CAMERA("Camera", false),
     CALCULATOR("Calc", false),
     MUSIC("Music", false),
+    NOTIFICATIONS("Notif", false),
+    QUICK_SETTINGS("Quick Set", false),
+    LOCK_SCREEN("Lock", false),
 }
 
 @Immutable

@@ -1,0 +1,209 @@
+package com.aincrad.launcher.data.repository
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.EquipSlot
+import com.aincrad.launcher.domain.model.ItemCatalog
+import com.aincrad.launcher.domain.model.StatType
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+import java.time.LocalDate
+
+private val Context.characterStore: DataStore<Preferences> by preferencesDataStore(name = "sao_character")
+
+/** Hasil penambahan EXP: berapa level yang naik. */
+data class ExpResult(val levelsGained: Int, val newLevel: Int)
+
+data class DailyReward(val exp: Long, val col: Long, val levelsGained: Int, val newLevel: Int)
+
+/**
+ * Penyimpanan karakter RPG (level, EXP, Col, stat, equipment, item).
+ * API publik ini juga yang nanti dipakai mini game:
+ * [addExp], [addCol], [grantItem].
+ */
+class CharacterRepository(context: Context) {
+
+    private val store = context.applicationContext.characterStore
+
+    val character: Flow<CharacterState> = store.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { decode(it) }
+
+    suspend fun addExp(amount: Long): ExpResult {
+        var result = ExpResult(0, 1)
+        store.edit { prefs -> result = applyExp(prefs, amount) }
+        return result
+    }
+
+    suspend fun addCol(amount: Long) {
+        store.edit { it[KEY_COL] = ((it[KEY_COL] ?: 0L) + amount).coerceAtLeast(0L) }
+    }
+
+    suspend fun grantItem(itemId: String): Boolean {
+        if (ItemCatalog.get(itemId) == null) return false
+        var added = false
+        store.edit { prefs ->
+            val owned = decodeOwned(prefs)
+            if (itemId !in owned) {
+                prefs[KEY_OWNED] = (owned + itemId).joinToString(",")
+                added = true
+            }
+        }
+        return added
+    }
+
+    suspend fun allocateStat(stat: StatType): Boolean {
+        var ok = false
+        store.edit { prefs ->
+            val points = prefs[KEY_POINTS] ?: 0
+            if (points > 0) {
+                prefs[KEY_POINTS] = points - 1
+                prefs[statKey(stat)] = (prefs[statKey(stat)] ?: BASE_STAT) + 1
+                ok = true
+            }
+        }
+        return ok
+    }
+
+    /** @return pesan error, atau null bila berhasil. */
+    suspend fun equip(itemId: String): String? {
+        val item = ItemCatalog.get(itemId) ?: return "Item tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val level = prefs[KEY_LEVEL] ?: 1
+            when {
+                itemId !in decodeOwned(prefs) -> error = "Item ini belum dimiliki."
+                level < item.requiredLevel -> error = "Butuh LV ${item.requiredLevel} untuk memakai ${item.name}."
+                else -> {
+                    val equipped = decodeEquipped(prefs).toMutableMap()
+                    equipped[item.slot] = itemId
+                    prefs[KEY_EQUIPPED] = encodeEquipped(equipped)
+                }
+            }
+        }
+        return error
+    }
+
+    suspend fun unequip(slot: EquipSlot) {
+        store.edit { prefs ->
+            val equipped = decodeEquipped(prefs).toMutableMap()
+            equipped.remove(slot)
+            prefs[KEY_EQUIPPED] = encodeEquipped(equipped)
+        }
+    }
+
+    /** Bonus login harian: +50 EXP & +100 Col sekali per hari. null bila sudah diklaim. */
+    suspend fun claimDailyBonus(): DailyReward? {
+        val today = LocalDate.now().toEpochDay()
+        var reward: DailyReward? = null
+        store.edit { prefs ->
+            if ((prefs[KEY_LAST_DAILY] ?: -1L) != today) {
+                prefs[KEY_LAST_DAILY] = today
+                prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + DAILY_COL
+                val exp = applyExp(prefs, DAILY_EXP)
+                reward = DailyReward(DAILY_EXP, DAILY_COL, exp.levelsGained, exp.newLevel)
+            }
+        }
+        return reward
+    }
+
+    /** Setiap membuka aplikasi: +2 EXP, maksimal 100 EXP per hari. */
+    suspend fun onAppLaunched(): ExpResult? {
+        val today = LocalDate.now().toEpochDay()
+        var result: ExpResult? = null
+        store.edit { prefs ->
+            val sameDay = (prefs[KEY_LAUNCH_DAY] ?: -1L) == today
+            val earned = if (sameDay) prefs[KEY_LAUNCH_EXP] ?: 0 else 0
+            if (earned < LAUNCH_EXP_DAILY_CAP) {
+                prefs[KEY_LAUNCH_DAY] = today
+                prefs[KEY_LAUNCH_EXP] = earned + LAUNCH_EXP
+                result = applyExp(prefs, LAUNCH_EXP.toLong())
+            }
+        }
+        return result
+    }
+
+    // ------------------------------------------------------------------
+
+    private fun applyExp(prefs: MutablePreferences, amount: Long): ExpResult {
+        var level = prefs[KEY_LEVEL] ?: 1
+        var exp = (prefs[KEY_EXP] ?: 0L) + amount.coerceAtLeast(0L)
+        var gained = 0
+        while (level < CharacterState.MAX_LEVEL && exp >= CharacterState.expForLevel(level)) {
+            exp -= CharacterState.expForLevel(level)
+            level++
+            gained++
+        }
+        if (level >= CharacterState.MAX_LEVEL) exp = 0
+        prefs[KEY_LEVEL] = level
+        prefs[KEY_EXP] = exp
+        if (gained > 0) {
+            prefs[KEY_POINTS] = (prefs[KEY_POINTS] ?: 0) + gained * CharacterState.POINTS_PER_LEVEL
+        }
+        return ExpResult(gained, level)
+    }
+
+    private fun decode(prefs: Preferences): CharacterState {
+        val today = LocalDate.now().toEpochDay()
+        return CharacterState(
+            level = prefs[KEY_LEVEL] ?: 1,
+            exp = prefs[KEY_EXP] ?: 0L,
+            col = prefs[KEY_COL] ?: 0L,
+            statPoints = prefs[KEY_POINTS] ?: 0,
+            baseStats = StatType.entries.associateWith { prefs[statKey(it)] ?: BASE_STAT },
+            equipped = decodeEquipped(prefs),
+            ownedItems = decodeOwned(prefs),
+            dailyBonusClaimedToday = (prefs[KEY_LAST_DAILY] ?: -1L) == today,
+        )
+    }
+
+    private fun decodeOwned(prefs: Preferences): List<String> =
+        prefs[KEY_OWNED]?.split(",")?.filter { it.isNotBlank() } ?: ItemCatalog.starterItems
+
+    /** Belum pernah disimpan = pakai set awal. */
+    private fun decodeEquipped(prefs: Preferences): Map<EquipSlot, String> {
+        val raw = prefs[KEY_EQUIPPED]
+            ?: return ItemCatalog.starterItems.mapNotNull { id -> ItemCatalog.get(id)?.let { it.slot to id } }.toMap()
+        return raw.split("|")
+            .mapNotNull { part ->
+                val (slotName, id) = part.split("=").takeIf { it.size == 2 } ?: return@mapNotNull null
+                val slot = EquipSlot.entries.firstOrNull { it.name == slotName } ?: return@mapNotNull null
+                if (ItemCatalog.get(id) == null) null else slot to id
+            }
+            .toMap()
+    }
+
+    private fun encodeEquipped(map: Map<EquipSlot, String>): String =
+        map.entries.joinToString("|") { "${it.key.name}=${it.value}" }
+
+    private fun statKey(stat: StatType) = intPreferencesKey("stat_${stat.name}")
+
+    private companion object {
+        const val BASE_STAT = 5
+        const val DAILY_EXP = 50L
+        const val DAILY_COL = 100L
+        const val LAUNCH_EXP = 2
+        const val LAUNCH_EXP_DAILY_CAP = 100
+
+        val KEY_LEVEL = intPreferencesKey("level")
+        val KEY_EXP = longPreferencesKey("exp")
+        val KEY_COL = longPreferencesKey("col")
+        val KEY_POINTS = intPreferencesKey("stat_points")
+        val KEY_EQUIPPED = stringPreferencesKey("equipped")
+        val KEY_OWNED = stringPreferencesKey("owned_items")
+        val KEY_LAST_DAILY = longPreferencesKey("last_daily_bonus")
+        val KEY_LAUNCH_DAY = longPreferencesKey("launch_exp_day")
+        val KEY_LAUNCH_EXP = intPreferencesKey("launch_exp_today")
+    }
+}

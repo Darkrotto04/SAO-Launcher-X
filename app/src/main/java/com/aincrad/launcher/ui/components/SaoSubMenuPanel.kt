@@ -46,9 +46,12 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -498,6 +501,9 @@ val QuickSkill.icon: ImageVector
         QuickSkill.CAMERA -> Icons.Filled.PhotoCamera
         QuickSkill.CALCULATOR -> Icons.Filled.Calculate
         QuickSkill.MUSIC -> Icons.Filled.MusicNote
+        QuickSkill.NOTIFICATIONS -> Icons.Filled.Notifications
+        QuickSkill.QUICK_SETTINGS -> Icons.Filled.Tune
+        QuickSkill.LOCK_SCREEN -> Icons.Filled.Lock
     }
 
 /**

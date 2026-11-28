@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SAO Launcher</string>
+    <string name="app_name">SAO Launcher X</string>
+    <string name="accessibility_label">SAO Launcher X: System Commands</string>
+    <string name="accessibility_description">Dipakai SAO Launcher X hanya untuk membuka panel notifikasi, Quick Settings, dan mengunci layar dari menu launcher. Layanan ini tidak membaca atau menyimpan isi layar.</string>
 </resources>

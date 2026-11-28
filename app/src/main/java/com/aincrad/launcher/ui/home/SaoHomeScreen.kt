@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.aincrad.launcher.ui.components.PlayerStatusHud
+import com.aincrad.launcher.ui.components.SaoCharacterDialog
 import com.aincrad.launcher.ui.components.SaoCircularMenu
+import com.aincrad.launcher.ui.components.SaoContactsPanel
 import com.aincrad.launcher.ui.components.SaoDialogAlert
 import com.aincrad.launcher.ui.components.SaoDialogType
 import com.aincrad.launcher.ui.components.SaoInventoryPanel
@@ -56,7 +58,7 @@ import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
 import kotlinx.coroutines.delay
 
-private val MenuButtonSize = 60.dp
+private val MenuButtonSize = 56.dp
 private val EdgePadding = 16.dp
 private val PanelGap = 12.dp
 private val MaxPanelWidth = 320.dp
@@ -153,7 +155,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
                 .padding(start = EdgePadding, top = 12.dp, end = EdgePadding),
-            onClick = { viewModel.openMenu(SaoMenuCategory.PROFILE) },
+            onClick = { viewModel.openCharacter() },
         )
 
         AnimatedVisibility(
@@ -250,6 +252,22 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         modifier = panelModifier,
                     )
 
+                    SaoMenuCategory.CONTACTS -> SaoContactsPanel(
+                        contacts = state.contacts,
+                        totalCount = state.contactsTotal,
+                        query = state.contactsQuery,
+                        onQueryChange = viewModel::onContactsQueryChange,
+                        hasPermission = state.hasContactsPermission,
+                        onRequestPermission = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) },
+                        onCall = viewModel::callMember,
+                        onMessage = viewModel::messageMember,
+                        onWhatsApp = viewModel::whatsAppMember,
+                        onOpenContactsApp = viewModel::openContactsApp,
+                        onAddContact = viewModel::addNewContact,
+                        onPlaySound = viewModel::playSound,
+                        modifier = panelModifier,
+                    )
+
                     SaoMenuCategory.SYSTEM -> SaoSystemPanel(
                         sfxVolume = state.sfxVolume,
                         sfxMuted = state.sfxMuted,
@@ -260,6 +278,10 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         onOpenAndroidSettings = viewModel::openAndroidSettings,
                         onExitLauncher = viewModel::requestExitLauncher,
                         onPlaySound = viewModel::playSound,
+                        accessibilityEnabled = state.accessibilityEnabled,
+                        onOpenAccessibility = viewModel::openAccessibilitySettings,
+                        otherLaunchers = state.otherLaunchers,
+                        onOpenLauncher = viewModel::openOtherLauncher,
                         modifier = panelModifier,
                     )
                 }
@@ -275,6 +297,18 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 buttonSize = MenuButtonSize,
             )
         }
+
+        SaoCharacterDialog(
+            visible = state.isCharacterOpen,
+            character = state.character,
+            playerName = state.playerName,
+            onDismiss = viewModel::closeCharacter,
+            onAllocateStat = viewModel::allocateStat,
+            onEquip = viewModel::equipItem,
+            onUnequip = viewModel::unequip,
+            onClaimDaily = viewModel::claimDailyBonus,
+            onPlaySound = viewModel::playSound,
+        )
 
         val dialog = state.dialog
         SaoDialogAlert(

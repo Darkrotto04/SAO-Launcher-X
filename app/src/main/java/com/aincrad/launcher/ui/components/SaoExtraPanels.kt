@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,10 +31,15 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sms
@@ -65,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.aincrad.launcher.BuildConfig
 import com.aincrad.launcher.core.audio.SaoSfx
+import com.aincrad.launcher.core.system.HomeApp
 import com.aincrad.launcher.domain.model.BatteryStatus
 import com.aincrad.launcher.domain.model.DeviceInfo
 import com.aincrad.launcher.domain.model.PartyMember
@@ -444,6 +452,146 @@ private fun SmallRoundIcon(icon: ImageVector, description: String, onClick: () -
 }
 
 // ---------------------------------------------------------------------------
+// Contacts
+// ---------------------------------------------------------------------------
+
+@Composable
+fun SaoContactsPanel(
+    contacts: List<PartyMember>,
+    totalCount: Int,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    hasPermission: Boolean,
+    onRequestPermission: () -> Unit,
+    onCall: (PartyMember) -> Unit,
+    onMessage: (PartyMember) -> Unit,
+    onWhatsApp: (PartyMember) -> Unit,
+    onOpenContactsApp: () -> Unit,
+    onAddContact: () -> Unit,
+    onPlaySound: (SaoSfx) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SaoTheme.colors
+    val cascade = rememberSaoCascadeState(query, hasPermission)
+
+    SaoPanelFrame(
+        title = "Contacts",
+        icon = SaoMenuCategory.CONTACTS.icon,
+        modifier = modifier,
+        headerTrailing = {
+            Text("$totalCount", style = SaoTypography.itemCaption, color = colors.textSecondary)
+        },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChannelTile("Buka Kontak", Icons.Filled.Contacts, Modifier.weight(1f)) {
+                onPlaySound(SaoSfx.CLICK)
+                onOpenContactsApp()
+            }
+            ChannelTile("Kontak Baru", Icons.Filled.PersonAdd, Modifier.weight(1f)) {
+                onPlaySound(SaoSfx.CLICK)
+                onAddContact()
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        if (!hasPermission) {
+            SaoActionRow(
+                icon = Icons.Filled.Contacts,
+                title = "Izinkan Akses Kontak",
+                subtitle = "Untuk menampilkan daftar kontak",
+                onClick = {
+                    onPlaySound(SaoSfx.CLICK)
+                    onRequestPermission()
+                },
+            )
+            return@SaoPanelFrame
+        }
+
+        ContactSearchField(query = query, onQueryChange = onQueryChange)
+        Spacer(Modifier.height(6.dp))
+
+        if (contacts.isEmpty()) {
+            Text(
+                text = if (query.isBlank()) "Belum ada kontak dengan nomor telepon." else "Kontak \"$query\" tidak ditemukan.",
+                style = SaoTypography.itemCaption,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(vertical = 16.dp),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false),
+            ) {
+                itemsIndexed(contacts, key = { _, c -> c.id }) { index, member ->
+                    PartyMemberRow(
+                        member = member,
+                        modifier = Modifier.saoCascadeItem(cascade, member.id, index),
+                        onCall = {
+                            onPlaySound(SaoSfx.CLICK)
+                            onCall(member)
+                        },
+                        onMessage = {
+                            onPlaySound(SaoSfx.CLICK)
+                            onMessage(member)
+                        },
+                        onWhatsApp = {
+                            onPlaySound(SaoSfx.CLICK)
+                            onWhatsApp(member)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContactSearchField(query: String, onQueryChange: (String) -> Unit) {
+    val colors = SaoTheme.colors
+    val focusManager = LocalFocusManager.current
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        textStyle = SaoTypography.field.copy(color = colors.textPrimary),
+        cursorBrush = SolidColor(colors.accent),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        modifier = Modifier.fillMaxWidth(),
+        decorationBox = { inner ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RowShape)
+                    .background(colors.fieldBackground)
+                    .border(1.dp, colors.accent.copy(alpha = 0.45f), RowShape)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Search, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Text("Cari nama atau nomor…", style = SaoTypography.field, color = colors.textSecondary)
+                    inner()
+                }
+                if (query.isNotEmpty()) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "Clear",
+                        tint = colors.textSecondary,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .clickable { onQueryChange("") },
+                    )
+                }
+            }
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------
 // System / Settings
 // ---------------------------------------------------------------------------
 
@@ -458,6 +606,10 @@ fun SaoSystemPanel(
     onOpenAndroidSettings: () -> Unit,
     onExitLauncher: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    accessibilityEnabled: Boolean,
+    onOpenAccessibility: () -> Unit,
+    otherLaunchers: List<HomeApp>,
+    onOpenLauncher: (HomeApp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = SaoTheme.colors
@@ -533,6 +685,16 @@ fun SaoSystemPanel(
                 onPlaySound(SaoSfx.CLICK)
                 onChangeWallpaper()
             }
+            SaoActionRow(
+                icon = Icons.Filled.Accessibility,
+                title = if (accessibilityEnabled) "System Commands: ON" else "Aktifkan System Commands",
+                subtitle = if (accessibilityEnabled) "Notifikasi, Quick Settings, Kunci layar siap" else "Wajib agar panel notifikasi bisa dibuka",
+                tint = if (accessibilityEnabled) SaoPalette.HpGreen else null,
+                onClick = {
+                    onPlaySound(SaoSfx.CLICK)
+                    onOpenAccessibility()
+                },
+            )
             SaoActionRow(Icons.Filled.Notifications, "Panel Notifikasi", "Buka status bar") {
                 onPlaySound(SaoSfx.CLICK)
                 onOpenNotifications()
@@ -541,10 +703,22 @@ fun SaoSystemPanel(
                 onPlaySound(SaoSfx.CLICK)
                 onOpenAndroidSettings()
             }
+            if (otherLaunchers.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                PanelSectionLabel("Launcher Lain")
+                Spacer(Modifier.height(6.dp))
+                otherLaunchers.forEach { app ->
+                    SaoActionRow(Icons.Filled.Home, app.label, "Buka sekali (default tidak berubah)") {
+                        onPlaySound(SaoSfx.CLICK)
+                        onOpenLauncher(app)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
             SaoActionRow(
                 icon = Icons.AutoMirrored.Filled.Logout,
                 title = "Logout",
-                subtitle = "Exit to Default Launcher",
+                subtitle = "Ganti launcher default",
                 tint = SaoPalette.CancelRed,
                 onClick = {
                     onPlaySound(SaoSfx.CLICK)

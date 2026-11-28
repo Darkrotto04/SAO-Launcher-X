@@ -1,11 +1,15 @@
 package com.aincrad.launcher.core.system
 
+import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.Uri
@@ -13,6 +17,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +28,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * Semua aksi sistem Android yang dipanggil dari menu (Skills, Party, System).
  * Setiap fungsi mengembalikan true bila aksi berhasil dijalankan.
  */
+data class HomeApp(val packageName: String, val activityName: String, val label: String)
+
 class SystemActions(context: Context) {
 
     private val appContext = context.applicationContext
@@ -149,31 +156,100 @@ class SystemActions(context: Context) {
     fun uninstall(packageName: String): Boolean =
         start(Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")))
 
-    /** Memakai API tersembunyi StatusBarManager; bisa gagal di sebagian ROM. */
+    // ---------------- Aksi global (via Accessibility Service) ----------------
+
+    /** true bila layanan "SAO Launcher X: System Commands" sudah diaktifkan user. */
+    fun isAccessibilityEnabled(): Boolean {
+        if (SaoAccessibilityService.isRunning) return true
+        val enabled = Settings.Secure.getString(
+            appContext.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ) ?: return false
+        val component = ComponentName(appContext, SaoAccessibilityService::class.java)
+        return enabled.split(':').any {
+            ComponentName.unflattenFromString(it) == component
+        }
+    }
+
+    fun openAccessibilitySettings(): Boolean = start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+
+    /** Buka panel notifikasi. Coba API tersembunyi dulu, lalu Accessibility Service. */
     @SuppressLint("WrongConstant")
-    fun expandNotifications(): Boolean = runCatching {
-        val service = appContext.getSystemService("statusbar")
-        Class.forName("android.app.StatusBarManager")
-            .getMethod("expandNotificationsPanel")
-            .invoke(service)
-    }.isSuccess
+    fun expandNotifications(): Boolean {
+        if (SaoAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)) return true
+        return runCatching {
+            val service = appContext.getSystemService("statusbar")
+            Class.forName("android.app.StatusBarManager")
+                .getMethod("expandNotificationsPanel")
+                .invoke(service)
+        }.isSuccess && Build.VERSION.SDK_INT < Build.VERSION_CODES.P
+    }
+
+    fun openQuickSettings(): Boolean =
+        SaoAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+
+    fun lockScreen(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            SaoAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+
+    // ---------------- Launcher default ----------------
+
+    /** Launcher lain yang terpasang (selain SAO Launcher X). */
+    fun otherLaunchers(): List<HomeApp> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        }
+        return resolved
+            .filter { it.activityInfo.packageName != appContext.packageName }
+            // Activity "fallback home" milik sistem (Settings) bukan launcher sungguhan.
+            .filterNot { it.activityInfo.packageName == "com.android.settings" }
+            .map {
+                HomeApp(
+                    packageName = it.activityInfo.packageName,
+                    activityName = it.activityInfo.name,
+                    label = it.loadLabel(pm)?.toString() ?: it.activityInfo.packageName,
+                )
+            }
+            .distinctBy { it.packageName }
+    }
+
+    /** Buka launcher lain sekali (tanpa mengubah default). */
+    fun openLauncher(app: HomeApp): Boolean = start(
+        Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .setComponent(ComponentName(app.packageName, app.activityName)),
+    )
 
     /**
-     * Exit to Default Launcher: lepas status default lalu buka pilihan aplikasi Home.
+     * Exit to Default Launcher: buka halaman pengaturan "Aplikasi Home/Launcher default".
+     * Tiap merek HP memakai halaman berbeda, jadi dicoba berurutan.
      */
-    fun exitToDefaultLauncher(): Boolean {
+    fun openDefaultLauncherSettings(): Boolean {
         runCatching {
             @Suppress("DEPRECATION")
             pm.clearPackagePreferredActivities(appContext.packageName)
         }
         return start(Intent(Settings.ACTION_HOME_SETTINGS)) ||
-            start(
-                Intent.createChooser(
-                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-                    "Pilih Launcher",
-                ),
-            )
+            start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) ||
+            start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${appContext.packageName}")))
     }
+
+    // ---------------- Kontak ----------------
+
+    fun openContactsApp(): Boolean =
+        start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)) ||
+            start(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI))
+
+    fun addNewContact(): Boolean =
+        start(Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE))
+
+    fun openContact(contactId: Long): Boolean = start(
+        Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)),
+    )
 
     // ---------------- Helper ----------------
 
