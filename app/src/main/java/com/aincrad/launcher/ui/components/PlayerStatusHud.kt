@@ -11,6 +11,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -120,8 +122,19 @@ fun PlayerStatusHud(
                 contentDescription = "${state.playerName}, level ${state.level}, HP $battery persen"
             },
     ) {
-        // Baris 1: plat nama + HP bar
+        // Baris 1: potret + plat nama + HP bar
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(colors.hudBarTrack)
+                    .border(1.5.dp, hpColor, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                SaoAvatarPortrait(state.avatar, 38.dp, accent = colors.accent)
+            }
+            Spacer(Modifier.width(6.dp))
             Box(
                 modifier = Modifier
                     .clip(SlantedPlateShape)

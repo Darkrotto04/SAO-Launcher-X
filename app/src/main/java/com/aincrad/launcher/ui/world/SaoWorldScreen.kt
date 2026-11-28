@@ -64,17 +64,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aincrad.launcher.core.audio.SaoSfx
 import com.aincrad.launcher.domain.model.BattleAction
-import com.aincrad.launcher.domain.model.BattleEngine
 import com.aincrad.launcher.domain.model.BattleResult
 import com.aincrad.launcher.domain.model.BattleState
+import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.ui.components.SaoAvatarPortrait
 import com.aincrad.launcher.ui.components.hudBarPath
 import com.aincrad.launcher.ui.theme.SaoPalette
 import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
 import com.aincrad.launcher.ui.theme.hpColorFor
 
-enum class WorldStage { LOGIN, LINKING, HUB, BATTLE }
+enum class WorldStage { LOGIN, LINKING, CREATE, HUB, BATTLE }
 
 @Immutable
 data class WorldState(
@@ -82,6 +83,8 @@ data class WorldState(
     val battle: BattleState? = null,
     /** Pesan sekali tampil di hub (bonus login, hasil battle). */
     val banner: String? = null,
+    /** true = dibuka dari Character Status hanya untuk ubah avatar (tutup setelah simpan). */
+    val createOnly: Boolean = false,
 )
 
 /** Level minimum untuk menantang Floor Boss. */
@@ -107,6 +110,8 @@ fun SaoWorldScreen(
     onOpenStatus: () -> Unit,
     onComingSoon: (String) -> Unit,
     onLogout: () -> Unit,
+    onSaveAvatar: (AvatarLook) -> Unit,
+    onCancelCreate: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     Box(
@@ -128,8 +133,16 @@ fun SaoWorldScreen(
             when (stage) {
                 WorldStage.LOGIN -> LoginStage(playerName, character, onLinkStart, onLogout, onPlaySound)
                 WorldStage.LINKING -> LinkStartStage(onLinked, onPlaySound)
+                WorldStage.CREATE -> SaoCharacterCreator(
+                    initial = character.look,
+                    playerName = playerName,
+                    isFirstTime = !character.hasCreatedCharacter,
+                    onConfirm = onSaveAvatar,
+                    onCancel = onCancelCreate,
+                    onPlaySound = onPlaySound,
+                )
                 WorldStage.HUB -> HubStage(state, character, playerName, onHunt, onBoss, onOpenStatus, onComingSoon, onLogout, onPlaySound)
-                WorldStage.BATTLE -> state.battle?.let { BattleStage(it, onBattleAction, onBattleFinish, onPlaySound) }
+                WorldStage.BATTLE -> state.battle?.let { BattleStage(it, character.charClass.skillName, character.charClass.skillMpCost, onBattleAction, onBattleFinish, onPlaySound) }
             }
         }
     }
@@ -309,7 +322,12 @@ private fun HubStage(
                 .padding(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(playerName.uppercase(), style = SaoTypography.itemTitle, color = Color.White, modifier = Modifier.weight(1f))
+                SaoAvatarPortrait(character.look, 48.dp, accent = colors.accent)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(playerName.uppercase(), style = SaoTypography.itemTitle, color = Color.White)
+                    Text("${character.race.label} · ${character.charClass.label}".uppercase(), style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+                }
                 Text("LV ${character.level}", style = SaoTypography.itemTitle, color = colors.accent)
             }
             Spacer(Modifier.height(6.dp))
@@ -400,6 +418,8 @@ private fun HubTileView(tile: HubTile, modifier: Modifier, onClick: () -> Unit) 
 @Composable
 private fun BattleStage(
     battle: BattleState,
+    skillName: String,
+    skillCost: Int,
     onAction: (BattleAction) -> Unit,
     onFinish: (Boolean) -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
@@ -476,9 +496,9 @@ private fun BattleStage(
                     onAction(BattleAction.ATTACK)
                 }
                 ActionButton(
-                    "Skill ${BattleEngine.SKILL_MP_COST}MP",
+                    "$skillName ${skillCost}MP",
                     Icons.Filled.AutoAwesome,
-                    if (battle.playerMp >= BattleEngine.SKILL_MP_COST) Color(0xFFB388FF) else Color.Gray,
+                    if (battle.playerMp >= skillCost) Color(0xFFB388FF) else Color.Gray,
                     Modifier.weight(1f),
                 ) {
                     onPlaySound(SaoSfx.CLICK)

@@ -21,6 +21,7 @@ import com.aincrad.launcher.data.settings.LauncherSettings
 import com.aincrad.launcher.data.settings.SettingsSnapshot
 import com.aincrad.launcher.domain.model.AppCategoryDef
 import com.aincrad.launcher.domain.model.AppInfo
+import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.BattleAction
 import com.aincrad.launcher.domain.model.BattleEngine
 import com.aincrad.launcher.domain.model.BattleResult
@@ -577,13 +578,42 @@ class LauncherViewModel(
     /** Animasi Link Start selesai: klaim bonus login harian otomatis. */
     fun worldLinked() {
         viewModelScope.launch {
+            val created = characterRepo.character.first().hasCreatedCharacter
             val reward = characterRepo.claimDailyBonus()
             val banner = when {
                 reward == null -> "Selamat datang kembali di Aincrad."
                 reward.levelsGained > 0 -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} COL. LEVEL UP! LV ${reward.newLevel}"
                 else -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} COL."
             }
-            updateWorld { it.copy(stage = WorldStage.HUB, banner = banner) }
+            updateWorld { it.copy(stage = if (created) WorldStage.HUB else WorldStage.CREATE, banner = banner) }
+        }
+    }
+
+    /** Dari Character Status: buka Character Creation saja. */
+    fun editAvatar() {
+        closeMenu()
+        local.update { it.copy(isCharacterOpen = false, world = WorldState(stage = WorldStage.CREATE, createOnly = true)) }
+    }
+
+    fun saveAvatar(look: AvatarLook) {
+        val createOnly = local.value.world?.createOnly == true
+        viewModelScope.launch {
+            characterRepo.saveAvatar(look)
+            if (createOnly) {
+                closeWorld()
+                openCharacter()
+            } else {
+                updateWorld { it.copy(stage = WorldStage.HUB) }
+            }
+        }
+    }
+
+    fun cancelCreate() {
+        if (local.value.world?.createOnly == true) {
+            closeWorld()
+            openCharacter()
+        } else {
+            updateWorld { it.copy(stage = WorldStage.HUB) }
         }
     }
 
@@ -656,6 +686,7 @@ class LauncherViewModel(
                 worldBattleFinish(false)
             }
             WorldStage.LINKING -> Unit
+            WorldStage.CREATE -> if (world.createOnly) cancelCreate() else Unit
             else -> closeWorld()
         }
     }
@@ -831,6 +862,7 @@ class LauncherViewModel(
                 signalLevel = d.network.signalLevel,
                 isWifiConnected = d.network.isWifi,
                 networkLabel = d.network.label,
+                avatar = c.look,
             ),
             battery = d.battery,
             isMenuOpen = l.isMenuOpen,

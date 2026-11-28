@@ -1,0 +1,108 @@
+package com.aincrad.launcher.domain.model
+
+import androidx.compose.runtime.Immutable
+
+/** Ras karakter: bonus stat + kemampuan pasif. */
+enum class Race(
+    val label: String,
+    val description: String,
+    val bonus: Map<StatType, Int>,
+    val passive: String,
+) {
+    HUMAN(
+        "Human", "Serba bisa, cepat belajar.",
+        mapOf(StatType.STR to 1, StatType.AGI to 1, StatType.VIT to 1, StatType.INT to 1, StatType.DEX to 1, StatType.LUK to 1),
+        "+10% EXP dari semua sumber",
+    ),
+    ELF(
+        "Elf", "Lincah dan kuat sihir, tubuh rapuh.",
+        mapOf(StatType.AGI to 3, StatType.INT to 3, StatType.DEX to 2, StatType.VIT to -1),
+        "+15% MP maksimum",
+    ),
+    DWARF(
+        "Dwarf", "Kokoh seperti batu, lambat.",
+        mapOf(StatType.STR to 3, StatType.VIT to 4, StatType.AGI to -1),
+        "+10% DEF",
+    ),
+    BEASTKIN(
+        "Beastkin", "Insting pemburu, refleks tinggi.",
+        mapOf(StatType.AGI to 4, StatType.STR to 2, StatType.DEX to 2, StatType.INT to -1),
+        "+6% peluang menghindar",
+    ),
+    DEMON(
+        "Demon", "Kekuatan gelap yang buas.",
+        mapOf(StatType.STR to 4, StatType.INT to 3, StatType.LUK to -1),
+        "+10% ATK",
+    ),
+    ANGEL(
+        "Angel", "Berkah cahaya dan keberuntungan.",
+        mapOf(StatType.INT to 3, StatType.VIT to 2, StatType.LUK to 3),
+        "Potion menyembuhkan 55% (bukan 40%)",
+    ),
+}
+
+/** Class karakter: bonus stat + Sword Skill unik. */
+enum class CharClass(
+    val label: String,
+    val description: String,
+    val bonus: Map<StatType, Int>,
+    val skillName: String,
+    val skillDescription: String,
+    val skillMpCost: Int,
+) {
+    SWORDSMAN(
+        "Swordsman", "Petarung pedang seimbang.",
+        mapOf(StatType.STR to 2, StatType.VIT to 1),
+        "Horizontal Arc", "Tebasan 2.4x damage", 12,
+    ),
+    KNIGHT(
+        "Knight", "Tank berperisai, +15% DEF.",
+        mapOf(StatType.VIT to 3),
+        "Shield Bash", "1.8x damage + musuh pingsan 1 giliran", 12,
+    ),
+    ASSASSIN(
+        "Assassin", "Serangan cepat & kritikal, +10% crit.",
+        mapOf(StatType.AGI to 2, StatType.DEX to 2),
+        "Shadow Strike", "Pasti kritikal 2.6x damage", 12,
+    ),
+    MAGE(
+        "Mage", "Penyihir, skill berbasis INT, +20% MP.",
+        mapOf(StatType.INT to 4),
+        "Fire Bolt", "Damage sihir INT x4, tembus setengah DEF", 10,
+    ),
+    ARCHER(
+        "Archer", "Penembak jitu, +5% crit.",
+        mapOf(StatType.DEX to 3, StatType.AGI to 1),
+        "Piercing Arrow", "2.2x damage, abaikan DEF", 12,
+    ),
+    CLERIC(
+        "Cleric", "Penyembuh cahaya.",
+        mapOf(StatType.INT to 2, StatType.VIT to 2),
+        "Holy Light", "Pulihkan 35% HP + damage INT x2", 12,
+    ),
+}
+
+enum class Gender(val label: String) { MALE("Pria"), FEMALE("Wanita") }
+
+/** Palet warna yang bisa dipilih (ARGB). */
+object AvatarPalette {
+    val hair = listOf(
+        0xFF1C1C22, 0xFF5D3A1A, 0xFFE8C66A, 0xFFC9CED6,
+        0xFFB3261E, 0xFF2F6FD6, 0xFFF48FB1, 0xFF2E7D32,
+    )
+    val outfit = listOf(
+        0xFF22262E, 0xFF1E3A6B, 0xFF8E1B1B, 0xFF2E5E3A,
+        0xFFE8E8EC, 0xFF5B2A86, 0xFFB8860B, 0xFF00838F,
+    )
+    val skin = listOf(0xFFFFE0C7, 0xFFF1C27D, 0xFFC68642, 0xFF8D5524)
+}
+
+@Immutable
+data class AvatarLook(
+    val race: Race = Race.HUMAN,
+    val charClass: CharClass = CharClass.SWORDSMAN,
+    val gender: Gender = Gender.MALE,
+    val hairColor: Int = 0,
+    val outfitColor: Int = 0,
+    val skinTone: Int = 0,
+)

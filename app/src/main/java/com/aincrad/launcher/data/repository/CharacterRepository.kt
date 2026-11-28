@@ -4,13 +4,19 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.aincrad.launcher.domain.model.AvatarLook
+import com.aincrad.launcher.domain.model.AvatarPalette
+import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.Gender
+import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.EquipSlot
 import com.aincrad.launcher.domain.model.ItemCatalog
 import com.aincrad.launcher.domain.model.StatType
@@ -103,6 +109,19 @@ class CharacterRepository(context: Context) {
         }
     }
 
+    /** Simpan tampilan, ras, dan class. Menandai Character Creation selesai. */
+    suspend fun saveAvatar(look: AvatarLook) {
+        store.edit { prefs ->
+            prefs[KEY_RACE] = look.race.name
+            prefs[KEY_CLASS] = look.charClass.name
+            prefs[KEY_GENDER] = look.gender.name
+            prefs[KEY_HAIR] = look.hairColor
+            prefs[KEY_OUTFIT] = look.outfitColor
+            prefs[KEY_SKIN] = look.skinTone
+            prefs[KEY_CREATED] = true
+        }
+    }
+
     /** Bonus login harian: +50 EXP & +100 Col sekali per hari. null bila sudah diklaim. */
     suspend fun claimDailyBonus(): DailyReward? {
         val today = LocalDate.now().toEpochDay()
@@ -138,7 +157,9 @@ class CharacterRepository(context: Context) {
 
     private fun applyExp(prefs: MutablePreferences, amount: Long): ExpResult {
         var level = prefs[KEY_LEVEL] ?: 1
-        var exp = (prefs[KEY_EXP] ?: 0L) + amount.coerceAtLeast(0L)
+        // Pasif Human: +10% EXP
+        val gain = if (prefs[KEY_RACE] == Race.HUMAN.name || prefs[KEY_RACE] == null) (amount * 1.1).toLong() else amount
+        var exp = (prefs[KEY_EXP] ?: 0L) + gain.coerceAtLeast(0L)
         var gained = 0
         while (level < CharacterState.MAX_LEVEL && exp >= CharacterState.expForLevel(level)) {
             exp -= CharacterState.expForLevel(level)
@@ -165,6 +186,15 @@ class CharacterRepository(context: Context) {
             equipped = decodeEquipped(prefs),
             ownedItems = decodeOwned(prefs),
             dailyBonusClaimedToday = (prefs[KEY_LAST_DAILY] ?: -1L) == today,
+            look = AvatarLook(
+                race = Race.entries.firstOrNull { it.name == prefs[KEY_RACE] } ?: Race.HUMAN,
+                charClass = CharClass.entries.firstOrNull { it.name == prefs[KEY_CLASS] } ?: CharClass.SWORDSMAN,
+                gender = Gender.entries.firstOrNull { it.name == prefs[KEY_GENDER] } ?: Gender.MALE,
+                hairColor = (prefs[KEY_HAIR] ?: 0).coerceIn(0, AvatarPalette.hair.lastIndex),
+                outfitColor = (prefs[KEY_OUTFIT] ?: 0).coerceIn(0, AvatarPalette.outfit.lastIndex),
+                skinTone = (prefs[KEY_SKIN] ?: 0).coerceIn(0, AvatarPalette.skin.lastIndex),
+            ),
+            hasCreatedCharacter = prefs[KEY_CREATED] ?: false,
         )
     }
 
@@ -205,5 +235,12 @@ class CharacterRepository(context: Context) {
         val KEY_LAST_DAILY = longPreferencesKey("last_daily_bonus")
         val KEY_LAUNCH_DAY = longPreferencesKey("launch_exp_day")
         val KEY_LAUNCH_EXP = intPreferencesKey("launch_exp_today")
+        val KEY_RACE = stringPreferencesKey("race")
+        val KEY_CLASS = stringPreferencesKey("char_class")
+        val KEY_GENDER = stringPreferencesKey("gender")
+        val KEY_HAIR = intPreferencesKey("hair_color")
+        val KEY_OUTFIT = intPreferencesKey("outfit_color")
+        val KEY_SKIN = intPreferencesKey("skin_tone")
+        val KEY_CREATED = booleanPreferencesKey("character_created")
     }
 }

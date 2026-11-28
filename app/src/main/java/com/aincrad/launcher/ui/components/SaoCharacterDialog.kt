@@ -90,6 +90,7 @@ fun SaoCharacterDialog(
     onEquip: (String) -> Unit,
     onUnequip: (EquipSlot) -> Unit,
     onClaimDaily: () -> Unit,
+    onEditAvatar: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     if (!visible) return
@@ -120,6 +121,10 @@ fun SaoCharacterDialog(
                 onPlaySound(SaoSfx.CLICK)
                 onClaimDaily()
             },
+            onEditAvatar = {
+                onPlaySound(SaoSfx.CLICK)
+                onEditAvatar()
+            },
             onShown = { onPlaySound(SaoSfx.MENU_OPEN) },
         )
     }
@@ -134,6 +139,7 @@ fun CharacterContent(
     onEquip: (String) -> Unit,
     onUnequip: (EquipSlot) -> Unit,
     onClaimDaily: () -> Unit,
+    onEditAvatar: () -> Unit = {},
     onShown: () -> Unit = {},
 ) {
     val colors = SaoTheme.colors
@@ -158,6 +164,7 @@ fun CharacterContent(
                 scaleY = 0.8f + 0.2f * p
             }
             .clip(CardShape)
+            .background(if (colors.isDark) Color(0xFF0B0F14) else Color(0xFFEEF0F3))
             .background(Brush.verticalGradient(listOf(colors.panelBackground, colors.panelBackgroundAlt)))
             .border(1.dp, colors.panelBorder, CardShape),
     ) {
@@ -199,6 +206,7 @@ fun CharacterContent(
                 Column(Modifier.weight(1f)) {
                     Text(playerName.uppercase(), style = SaoTypography.panelTitle, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("LV ${character.level}", style = SaoTypography.itemTitle, color = colors.accent)
+                    Text("${character.race.label} · ${character.charClass.label}".uppercase(), style = SaoTypography.itemCaption, color = colors.textSecondary)
                     Spacer(Modifier.height(4.dp))
                     GaugeBar(
                         label = "EXP",
@@ -219,6 +227,28 @@ fun CharacterContent(
 
             Spacer(Modifier.height(10.dp))
             DailyBonusRow(claimed = character.dailyBonusClaimedToday, onClaim = onClaimDaily)
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CellShape)
+                    .background(colors.fieldBackground)
+                    .border(1.dp, colors.accent.copy(alpha = 0.5f), CellShape)
+                    .clickable(onClick = onEditAvatar)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("UBAH AVATAR / RAS / CLASS", style = SaoTypography.chip, color = colors.textPrimary)
+                    Text(
+                        "Pasif: ${character.race.passive}  ·  Skill: ${character.charClass.skillName}",
+                        style = SaoTypography.itemCaption,
+                        color = colors.textSecondary,
+                        maxLines = 2,
+                    )
+                }
+                Text("EDIT", style = SaoTypography.chip, color = colors.accent)
+            }
 
             // Stat
             Spacer(Modifier.height(12.dp))
@@ -300,35 +330,13 @@ private fun CharacterFigure(
             .background(colors.fieldBackground)
             .border(1.dp, colors.accent.copy(alpha = 0.35f), CellShape),
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            val body = colors.textSecondary.copy(alpha = 0.55f)
-            // Kepala
-            drawCircle(body, radius = w * 0.11f, center = Offset(w * 0.5f, h * 0.17f))
-            // Badan
-            val torso = Path().apply {
-                moveTo(w * 0.36f, h * 0.28f)
-                lineTo(w * 0.64f, h * 0.28f)
-                lineTo(w * 0.60f, h * 0.58f)
-                lineTo(w * 0.40f, h * 0.58f)
-                close()
-            }
-            drawPath(torso, body)
-            // Lengan
-            drawLine(body, Offset(w * 0.37f, h * 0.31f), Offset(w * 0.22f, h * 0.52f), strokeWidth = w * 0.06f)
-            drawLine(body, Offset(w * 0.63f, h * 0.31f), Offset(w * 0.78f, h * 0.52f), strokeWidth = w * 0.06f)
-            // Kaki
-            drawLine(body, Offset(w * 0.45f, h * 0.58f), Offset(w * 0.41f, h * 0.88f), strokeWidth = w * 0.07f)
-            drawLine(body, Offset(w * 0.55f, h * 0.58f), Offset(w * 0.59f, h * 0.88f), strokeWidth = w * 0.07f)
-            // Lingkar dasar
-            drawRoundRect(
-                color = colors.accent.copy(alpha = 0.25f),
-                topLeft = Offset(w * 0.25f, h * 0.9f),
-                size = Size(w * 0.5f, h * 0.05f),
-                cornerRadius = CornerRadius(h * 0.03f),
-            )
-        }
+        SaoAvatar(
+            look = character.look,
+            accent = colors.accent,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(width = maxHeight * 0.92f * AVATAR_ASPECT, height = maxHeight * 0.92f),
+        )
 
         // Posisi slot relatif terhadap figur (x, y dalam fraksi).
         val positions = mapOf(
@@ -448,9 +456,13 @@ private fun StatCell(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stat.short, style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.width(32.dp))
-        Text("${base + bonus}", style = SaoTypography.itemTitle, color = colors.textPrimary)
-        if (bonus > 0) {
-            Text(" +$bonus", style = SaoTypography.itemCaption, color = SaoPalette.HpGreen)
+        Text("${(base + bonus).coerceAtLeast(1)}", style = SaoTypography.itemTitle, color = colors.textPrimary)
+        if (bonus != 0) {
+            Text(
+                if (bonus > 0) " +$bonus" else " $bonus",
+                style = SaoTypography.itemCaption,
+                color = if (bonus > 0) SaoPalette.HpGreen else SaoPalette.CancelRed,
+            )
         }
         Spacer(Modifier.weight(1f))
         if (canAdd) {

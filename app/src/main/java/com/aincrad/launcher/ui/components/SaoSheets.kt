@@ -91,6 +91,7 @@ private fun SaoSheetFrame(
                 scaleY = 0.85f + 0.15f * p
             }
             .clip(SheetShape)
+            .background(if (colors.isDark) Color(0xFF0B0F14) else Color(0xFFEEF0F3))
             .background(Brush.verticalGradient(listOf(colors.panelBackground, colors.panelBackgroundAlt)))
             .border(1.dp, colors.panelBorder, SheetShape),
     ) {

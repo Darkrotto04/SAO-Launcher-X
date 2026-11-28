@@ -62,9 +62,6 @@ data class BattleState(
 
 /** Pertarungan giliran sederhana. Fungsi murni: state lama → state baru. */
 object BattleEngine {
-    const val SKILL_MP_COST = 12
-    const val SKILL_MULTIPLIER = 2.2f
-
     fun start(character: CharacterState, monster: MonsterDef): BattleState = BattleState(
         monster = monster,
         monsterHp = monster.maxHp,
@@ -79,6 +76,7 @@ object BattleEngine {
         if (state.result != BattleResult.ONGOING) return state
         val log = state.log.toMutableList()
         var s = state
+        var stunned = false
 
         when (action) {
             BattleAction.ATTACK -> {
@@ -88,20 +86,59 @@ object BattleEngine {
                 log += if (crit) "CRITICAL! Kamu menebas $dmg damage." else "Kamu menyerang: $dmg damage."
             }
             BattleAction.SWORD_SKILL -> {
-                if (s.playerMp < SKILL_MP_COST) {
-                    log += "MP tidak cukup untuk Sword Skill."
+                val cls = character.charClass
+                if (s.playerMp < cls.skillMpCost) {
+                    log += "MP tidak cukup untuk ${cls.skillName}."
                     return s.copy(log = log.takeLast(MAX_LOG))
                 }
-                val dmg = (damage(character.attack, state.monster.defense, random) * SKILL_MULTIPLIER).roundToInt()
-                s = s.copy(monsterHp = max(0, s.monsterHp - dmg), playerMp = s.playerMp - SKILL_MP_COST)
-                log += "Sword Skill: Horizontal Arc! $dmg damage."
+                s = s.copy(playerMp = s.playerMp - cls.skillMpCost)
+                val def = state.monster.defense
+                val base = damage(character.attack, def, random)
+                when (cls) {
+                    CharClass.SWORDSMAN -> {
+                        val dmg = (base * 2.4f).roundToInt()
+                        s = s.copy(monsterHp = max(0, s.monsterHp - dmg))
+                        log += "${cls.skillName}! $dmg damage."
+                    }
+                    CharClass.KNIGHT -> {
+                        val dmg = (base * 1.8f).roundToInt()
+                        s = s.copy(monsterHp = max(0, s.monsterHp - dmg))
+                        stunned = true
+                        log += "${cls.skillName}! $dmg damage, musuh pingsan."
+                    }
+                    CharClass.ASSASSIN -> {
+                        val dmg = (base * 2.6f).roundToInt()
+                        s = s.copy(monsterHp = max(0, s.monsterHp - dmg))
+                        log += "${cls.skillName}! CRITICAL $dmg damage."
+                    }
+                    CharClass.MAGE -> {
+                        val dmg = max(1, (character.totalOf(StatType.INT) * 4 * (0.9f + random.nextFloat() * 0.2f) - def * 0.25f).roundToInt())
+                        s = s.copy(monsterHp = max(0, s.monsterHp - dmg))
+                        log += "${cls.skillName}! $dmg damage sihir."
+                    }
+                    CharClass.ARCHER -> {
+                        val dmg = (damage(character.attack, 0, random) * 2.2f).roundToInt()
+                        s = s.copy(monsterHp = max(0, s.monsterHp - dmg))
+                        log += "${cls.skillName}! $dmg damage menembus armor."
+                    }
+                    CharClass.CLERIC -> {
+                        val heal = (s.playerMaxHp * 0.35f).roundToInt()
+                        val dmg = max(1, character.totalOf(StatType.INT) * 2)
+                        s = s.copy(
+                            playerHp = minOf(s.playerMaxHp, s.playerHp + heal),
+                            monsterHp = max(0, s.monsterHp - dmg),
+                        )
+                        log += "${cls.skillName}! +$heal HP, $dmg damage."
+                    }
+                }
             }
             BattleAction.POTION -> {
                 if (s.potions <= 0) {
                     log += "Potion habis."
                     return s.copy(log = log.takeLast(MAX_LOG))
                 }
-                val heal = (s.playerMaxHp * 0.4f).roundToInt()
+                val ratio = if (character.race == Race.ANGEL) 0.55f else 0.4f
+                val heal = (s.playerMaxHp * ratio).roundToInt()
                 s = s.copy(playerHp = minOf(s.playerMaxHp, s.playerHp + heal), potions = s.potions - 1)
                 log += "Minum potion: +$heal HP."
             }
@@ -124,7 +161,9 @@ object BattleEngine {
 
         // Giliran monster
         val dodge = random.nextFloat() < dodgeChance(character)
-        if (dodge) {
+        if (stunned) {
+            log += "${state.monster.name} pingsan dan tidak bisa menyerang."
+        } else if (dodge) {
             log += "Kamu menghindari serangan ${state.monster.name}."
         } else {
             val dmg = damage(state.monster.attack, character.defense, random)
@@ -146,9 +185,19 @@ object BattleEngine {
         return max(1, (attack * variance - defense * 0.5f).roundToInt())
     }
 
-    private fun critChance(c: CharacterState) = (0.05f + c.totalOf(StatType.DEX) * 0.01f).coerceAtMost(0.4f)
+    private fun critChance(c: CharacterState): Float {
+        val classBonus = when (c.charClass) {
+            CharClass.ASSASSIN -> 0.10f
+            CharClass.ARCHER -> 0.05f
+            else -> 0f
+        }
+        return (0.05f + classBonus + c.totalOf(StatType.DEX) * 0.01f).coerceAtMost(0.5f)
+    }
 
-    private fun dodgeChance(c: CharacterState) = (0.03f + c.totalOf(StatType.AGI) * 0.01f).coerceAtMost(0.35f)
+    private fun dodgeChance(c: CharacterState): Float {
+        val raceBonus = if (c.race == Race.BEASTKIN) 0.06f else 0f
+        return (0.03f + raceBonus + c.totalOf(StatType.AGI) * 0.01f).coerceAtMost(0.4f)
+    }
 
     private const val MAX_LOG = 6
 }

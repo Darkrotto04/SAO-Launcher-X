@@ -365,6 +365,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 onOpenStatus = viewModel::worldOpenStatus,
                 onComingSoon = viewModel::worldComingSoon,
                 onLogout = viewModel::closeWorld,
+                onSaveAvatar = viewModel::saveAvatar,
+                onCancelCreate = viewModel::cancelCreate,
                 onPlaySound = viewModel::playSound,
             )
         }
@@ -378,6 +380,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             onEquip = viewModel::equipItem,
             onUnequip = viewModel::unequip,
             onClaimDaily = viewModel::claimDailyBonus,
+            onEditAvatar = viewModel::editAvatar,
             onPlaySound = viewModel::playSound,
         )
 

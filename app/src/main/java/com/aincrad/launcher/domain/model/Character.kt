@@ -83,24 +83,48 @@ data class CharacterState(
     val equipped: Map<EquipSlot, String> = emptyMap(),
     val ownedItems: List<String> = ItemCatalog.starterItems,
     val dailyBonusClaimedToday: Boolean = false,
+    val look: AvatarLook = AvatarLook(),
+    /** false = pemain belum melewati Character Creation. */
+    val hasCreatedCharacter: Boolean = false,
 ) {
+    val race: Race get() = look.race
+    val charClass: CharClass get() = look.charClass
+
     val expToNext: Long get() = expForLevel(level)
 
     val expFraction: Float get() = (exp.toFloat() / expToNext.toFloat()).coerceIn(0f, 1f)
 
     val equippedItems: List<ItemDef> get() = equipped.values.mapNotNull { ItemCatalog.get(it) }
 
-    fun bonusOf(stat: StatType): Int = equippedItems.sumOf { it.bonus[stat] ?: 0 }
+    /** Bonus dari equipment + ras + class (bisa negatif). */
+    fun bonusOf(stat: StatType): Int =
+        equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0)
 
-    fun totalOf(stat: StatType): Int = (baseStats[stat] ?: 0) + bonusOf(stat)
+    fun totalOf(stat: StatType): Int = ((baseStats[stat] ?: 0) + bonusOf(stat)).coerceAtLeast(1)
 
-    val attack: Int get() = totalOf(StatType.STR) * 2 + totalOf(StatType.DEX) + equippedItems.sumOf { it.attack }
+    val attack: Int
+        get() {
+            val raw = totalOf(StatType.STR) * 2 + totalOf(StatType.DEX) + equippedItems.sumOf { it.attack }
+            return if (race == Race.DEMON) (raw * 1.1f).toInt() else raw
+        }
 
-    val defense: Int get() = totalOf(StatType.VIT) + totalOf(StatType.AGI) / 2 + equippedItems.sumOf { it.defense }
+    val defense: Int
+        get() {
+            var raw = (totalOf(StatType.VIT) + totalOf(StatType.AGI) / 2 + equippedItems.sumOf { it.defense }).toFloat()
+            if (race == Race.DWARF) raw *= 1.1f
+            if (charClass == CharClass.KNIGHT) raw *= 1.15f
+            return raw.toInt()
+        }
 
     val maxHp: Int get() = 100 + (level - 1) * 20 + totalOf(StatType.VIT) * 10
 
-    val maxMp: Int get() = 30 + (level - 1) * 5 + totalOf(StatType.INT) * 6
+    val maxMp: Int
+        get() {
+            var raw = (30 + (level - 1) * 5 + totalOf(StatType.INT) * 6).toFloat()
+            if (race == Race.ELF) raw *= 1.15f
+            if (charClass == CharClass.MAGE) raw *= 1.2f
+            return raw.toInt()
+        }
 
     fun ownedFor(slot: EquipSlot): List<ItemDef> = ownedItems.mapNotNull { ItemCatalog.get(it) }.filter { it.slot == slot }
 

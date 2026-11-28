@@ -19,4 +19,5 @@ data class PlayerHudState(
     val isWifiConnected: Boolean = false,
     /** Label singkat jaringan, mis. "WI-FI", "4G", "OFFLINE". */
     val networkLabel: String = "OFFLINE",
+    val avatar: AvatarLook = AvatarLook(),
 )
