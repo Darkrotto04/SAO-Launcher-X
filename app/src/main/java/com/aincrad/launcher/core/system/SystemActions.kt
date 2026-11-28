@@ -47,9 +47,10 @@ class SystemActions(context: Context) {
 
     init {
         val id = torchCameraId
-        if (id != null && cameraManager != null) {
+        val manager = cameraManager
+        if (id != null && manager != null) {
             runCatching {
-                cameraManager.registerTorchCallback(
+                manager.registerTorchCallback(
                     object : CameraManager.TorchCallback() {
                         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
                             if (cameraId == id) _torchOn.value = enabled
