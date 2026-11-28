@@ -12,12 +12,27 @@ android {
         applicationId = "com.aincrad.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-alpha"
+        // Naik otomatis di setiap build GitHub Actions agar update selalu diterima.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}-alpha"
         vectorDrawables { useSupportLibrary = true }
     }
 
+    signingConfigs {
+        // Keystore debug tetap (ada di repo) agar setiap build bertanda tangan sama
+        // dan APK baru bisa dipasang di atas versi lama. Jangan dipakai untuk rilis Play Store.
+        getByName("debug") {
+            storeFile = file("sao-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
