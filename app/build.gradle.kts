@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.aincrad.launcher"
+        applicationId = "com.aincrad.saolauncherx"
         minSdk = 26
         targetSdk = 35
         // Naik otomatis di setiap build GitHub Actions agar update selalu diterima.
