@@ -66,6 +66,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aincrad.launcher.core.audio.SaoSfx
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.CharacterState
@@ -310,14 +311,15 @@ fun SaoFieldScreen(
                     .size(200.dp),
             ) {
                 ActionButton(
-                    icon = Icons.Filled.Whatshot,
+                    glyph = SkillGlyph.CROSSED_SWORDS,
+                    label = "SERANG",
                     size = 78.dp,
                     tint = colors.accent,
                     modifier = Modifier.align(Alignment.BottomEnd),
                 ) { engine.pressAttack() }
-                SkillButton(engine, FieldSkill.CLASS_SKILL, Icons.Filled.AutoAwesome, character.charClass.skillName, Modifier.align(Alignment.BottomEnd).offset(x = (-92).dp, y = (-4).dp), onPlaySound)
-                SkillButton(engine, FieldSkill.WHIRL, Icons.Filled.Sync, "Spin", Modifier.align(Alignment.BottomEnd).offset(x = (-74).dp, y = (-72).dp), onPlaySound)
-                SkillButton(engine, FieldSkill.FIRST_AID, Icons.Filled.Healing, "Heal", Modifier.align(Alignment.BottomEnd).offset(x = (-8).dp, y = (-94).dp), onPlaySound)
+                SkillButton(engine, FieldSkill.CLASS_SKILL, character.charClass.skillGlyph(), "ULTI", Modifier.align(Alignment.BottomEnd).offset(x = (-92).dp, y = (-4).dp), onPlaySound)
+                SkillButton(engine, FieldSkill.WHIRL, SkillGlyph.SPIN, "PUTAR", Modifier.align(Alignment.BottomEnd).offset(x = (-74).dp, y = (-72).dp), onPlaySound)
+                SkillButton(engine, FieldSkill.FIRST_AID, SkillGlyph.HEAL, "PULIH", Modifier.align(Alignment.BottomEnd).offset(x = (-8).dp, y = (-94).dp), onPlaySound)
                 // AUTO
                 Text(
                     "AUTO",
@@ -542,17 +544,23 @@ private fun PotionSlot(color: Color, count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ActionButton(icon: ImageVector, size: Dp, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun ActionButton(glyph: SkillGlyph, label: String, size: Dp, tint: Color, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Brush.radialGradient(listOf(Color(0xCC2B3A4A), Color(0xCC0E141B))))
-            .border(2.dp, tint, CircleShape)
+            .background(Brush.radialGradient(listOf(Color(0xE63A2A1A), Color(0xE6140E08))))
+            .border(3.dp, Brush.verticalGradient(listOf(Color(0xFFFFE082), tint)), CircleShape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = "Serang", tint = Color.White, modifier = Modifier.size(size * 0.45f))
+        SkillGlyphIcon(glyph, Modifier.size(size * 0.56f).offset(y = (-6).dp))
+        Text(
+            label,
+            style = SaoTypography.chip.copy(fontSize = 10.sp),
+            color = Color.White,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp),
+        )
     }
 }
 
@@ -560,7 +568,7 @@ private fun ActionButton(icon: ImageVector, size: Dp, tint: Color, modifier: Mod
 private fun SkillButton(
     engine: FieldEngine,
     skill: FieldSkill,
-    icon: ImageVector,
+    glyph: SkillGlyph,
     label: String,
     modifier: Modifier,
     onPlaySound: (SaoSfx) -> Unit,
@@ -571,15 +579,21 @@ private fun SkillButton(
         modifier = modifier
             .size(56.dp)
             .clip(CircleShape)
-            .background(Brush.radialGradient(listOf(Color(0xCC3E5A3A), Color(0xCC14200F))))
-            .border(2.dp, Color(0xFFAED581), CircleShape)
+            .background(Brush.radialGradient(listOf(Color(0xE62B3A4A), Color(0xE60E141B))))
+            .border(2.dp, Color(0xFF80DEEA), CircleShape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 if (cd <= 0f) onPlaySound(SaoSfx.CLICK)
                 engine.pressSkill(skill)
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(26.dp))
+        SkillGlyphIcon(glyph, Modifier.size(30.dp).offset(y = (-4).dp))
+        Text(
+            label,
+            style = SaoTypography.chip.copy(fontSize = 8.sp),
+            color = Color.White,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
+        )
         if (fraction > 0f) {
             Canvas(Modifier.fillMaxSize()) {
                 drawArc(Color(0xAA000000), -90f, 360f * fraction, useCenter = true)

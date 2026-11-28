@@ -1,6 +1,13 @@
 package com.aincrad.launcher.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -64,6 +71,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -117,9 +128,26 @@ fun SaoSubMenuHost(
         targetState = category,
         modifier = modifier,
         transitionSpec = {
-            (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 4 } +
-                fadeIn(tween(200))) togetherWith
-                (slideOutHorizontally(tween(160)) { it / 6 } + fadeOut(tween(150)))
+            val from = initialState
+            val to = targetState
+            when {
+                // Buka pertama: panel "terbentang" dari penunjuk (kiri), ala jendela SAO.
+                from == null && to != null ->
+                    (scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.6f, transformOrigin = TransformOrigin(0f, 0.5f)) +
+                        expandVertically(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.CenterVertically) +
+                        fadeIn(tween(180))) togetherWith fadeOut(tween(90))
+                // Tutup: menyusut kembali ke penunjuk.
+                to == null ->
+                    fadeIn(tween(1)) togetherWith
+                        (scaleOut(tween(160), targetScale = 0.7f, transformOrigin = TransformOrigin(0f, 0.5f)) + fadeOut(tween(150)))
+                // Pindah kategori: geser vertikal searah urutan tombol.
+                else -> {
+                    val down = (to?.ordinal ?: 0) > (from?.ordinal ?: 0)
+                    (slideInVertically(tween(240, easing = FastOutSlowInEasing)) { h -> if (down) h / 5 else -h / 5 } +
+                        fadeIn(tween(200, delayMillis = 40))) togetherWith
+                        (slideOutVertically(tween(180)) { h -> if (down) -h / 6 else h / 6 } + fadeOut(tween(140)))
+                }
+            }.using(SizeTransform(clip = false))
         },
         label = "saoSubMenu",
     ) { target ->
@@ -190,9 +218,30 @@ fun SaoPanelFrame(
                 ),
         )
         Spacer(Modifier.height(10.dp))
-        content()
+        Column(Modifier.weight(1f, fill = false).saoFadingEdges().padding(vertical = 5.dp)) {
+            content()
+        }
     }
 }
+
+/** Tepi atas/bawah memudar (efek daftar SAO): konten seolah menghilang di ujung panel. */
+fun Modifier.saoFadingEdges(edge: Dp = 14.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val e = edge.toPx().coerceAtMost(size.height / 4f)
+        drawRect(
+            brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = e),
+            size = Size(size.width, e),
+            blendMode = BlendMode.DstIn,
+        )
+        drawRect(
+            brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - e, endY = size.height),
+            topLeft = Offset(0f, size.height - e),
+            size = Size(size.width, e),
+            blendMode = BlendMode.DstIn,
+        )
+    }
 
 // ---------------------------------------------------------------------------
 // Animasi cascading item

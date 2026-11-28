@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
@@ -83,6 +85,7 @@ fun SaoCircularMenu(
     buttonSize: Dp = 56.dp,
     spacing: Dp = 12.dp,
     playOpenSound: Boolean = true,
+    onButtonCenterY: ((SaoMenuCategory, Float) -> Unit)? = null,
 ) {
     val colors = SaoTheme.colors
     val haptics = LocalHapticFeedback.current
@@ -138,14 +141,20 @@ fun SaoCircularMenu(
                 isSelected = category == selected,
                 enabled = visible,
                 size = buttonSize,
-                modifier = Modifier.graphicsLayer {
-                    val p = anim.value
-                    alpha = p.coerceIn(0f, 1f)
-                    translationY = (1f - p) * -48.dp.toPx()
-                    val s = 0.6f + 0.4f * p
-                    scaleX = s
-                    scaleY = s
-                },
+                modifier = Modifier
+                    .onGloballyPositioned { coords ->
+                        onButtonCenterY?.invoke(category, coords.positionInRoot().y + coords.size.height / 2f)
+                    }
+                    .graphicsLayer {
+                        val p = anim.value
+                        alpha = p.coerceIn(0f, 1f)
+                        // Muncul berurutan: jatuh dari atas sambil berputar kecil, ala menu SAO.
+                        translationY = (1f - p) * -56.dp.toPx()
+                        rotationZ = (1f - p) * -90f
+                        val s = 0.5f + 0.5f * p
+                        scaleX = s
+                        scaleY = s
+                    },
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onPlaySound(SaoSfx.CLICK)
@@ -247,7 +256,25 @@ fun SaoCircleButton(
                     listOf(lerp(background, Color.White, 0.35f), background, lerp(background, Color.Black, 0.12f)),
                 ),
             )
-            .border(width = 1.5.dp, color = colors.buttonBorder, shape = CircleShape)
+            .border(width = 2.dp, color = colors.buttonBorder, shape = CircleShape)
+            .drawBehind {
+                // Cincin dalam tipis (gaya tombol menu SAO)
+                drawCircle(
+                    color = if (isSelected) Color.White.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.18f),
+                    radius = this.size.minDimension / 2f - 5.dp.toPx(),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                // Kilau atas
+                drawArc(
+                    color = Color.White.copy(alpha = 0.55f),
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(this.size.width * 0.16f, this.size.height * 0.1f),
+                    size = androidx.compose.ui.geometry.Size(this.size.width * 0.68f, this.size.height * 0.5f),
+                    style = Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+            }
             .semantics { selected = isSelected }
             .clickable(
                 interactionSource = interaction,

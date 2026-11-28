@@ -25,6 +25,16 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -102,9 +112,9 @@ import com.aincrad.launcher.ui.world.SaoWorldScreen
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-private val MenuButtonSize = 56.dp
+private val MenuButtonSize = 60.dp
 private val EdgePadding = 16.dp
-private val PanelGap = 12.dp
+private val PanelGap = 18.dp
 private val MaxPanelWidth = 320.dp
 
 /**
@@ -124,6 +134,9 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
     val swipeThresholdPx = with(density) { 72.dp.toPx() }
     val menuOpen by rememberUpdatedState(state.isMenuOpen)
     val overlayOpen by rememberUpdatedState(state.world != null)
+
+    val buttonCenters = remember { mutableStateMapOf<SaoMenuCategory, Float>() }
+    var panelBounds by remember { mutableStateOf(Rect.Zero) }
 
     val contactsPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -252,19 +265,36 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
 
         Row(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
+                .align(Alignment.CenterStart)
                 .fillMaxHeight()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(end = EdgePadding, top = 8.dp, bottom = 8.dp),
+                .padding(start = EdgePadding, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            SaoCircularMenu(
+                visible = state.isMenuOpen,
+                selected = state.selectedCategory,
+                onSelect = viewModel::onSelectCategory,
+                onPlaySound = viewModel::playSound,
+                buttonSize = MenuButtonSize,
+                onButtonCenterY = { cat, y -> buttonCenters[cat] = y },
+                modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
+            )
+
+            Spacer(Modifier.width(PanelGap))
+
             SaoSubMenuHost(
                 category = if (state.isMenuOpen) state.selectedCategory else null,
                 onPlaySound = viewModel::playSound,
                 // Tap di dalam panel tidak boleh menutup menu.
-                modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
+                modifier = Modifier
+                    .onGloballyPositioned { c ->
+                        val p = c.positionInRoot()
+                        panelBounds = Rect(p.x, p.y, p.x + c.size.width, p.y + c.size.height)
+                    }
+                    .pointerInput(Unit) { detectTapGestures { } },
             ) { category ->
                 val panelModifier = Modifier
                     .width(panelWidth)
@@ -382,16 +412,39 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 }
             }
 
-            Spacer(Modifier.width(PanelGap))
+        }
 
-            SaoCircularMenu(
-                visible = state.isMenuOpen,
-                selected = state.selectedCategory,
-                onSelect = viewModel::onSelectCategory,
-                onPlaySound = viewModel::playSound,
-                buttonSize = MenuButtonSize,
-                modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
-            )
+        // Penunjuk segitiga + garis tulang panel yang menghubungkan tombol aktif ke panelnya.
+        val selectedY = state.selectedCategory?.let { buttonCenters[it] }
+        val pointerVisible = state.isMenuOpen && state.selectedCategory != null && selectedY != null && panelBounds.height > 0f
+        val pointerAlpha by animateFloatAsState(if (pointerVisible) 1f else 0f, tween(if (pointerVisible) 260 else 120), label = "pointerAlpha")
+        val pointerY by animateFloatAsState(
+            targetValue = selectedY ?: 0f,
+            animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f),
+            label = "pointerY",
+        )
+        if (pointerAlpha > 0.01f) {
+            Canvas(Modifier.fillMaxSize()) {
+                val b = panelBounds
+                val y = pointerY.coerceIn(b.top + 18.dp.toPx(), b.bottom - 18.dp.toPx())
+                val left = b.left - 1.dp.toPx()
+                val tip = 12.dp.toPx()
+                val half = 11.dp.toPx()
+                // garis tulang vertikal di kiri panel
+                drawLine(
+                    Brush.verticalGradient(listOf(Color.Transparent, colors.panelBorder, colors.panelBorder, Color.Transparent), startY = b.top, endY = b.bottom),
+                    Offset(left - 3.dp.toPx(), b.top), Offset(left - 3.dp.toPx(), b.bottom),
+                    strokeWidth = 2.dp.toPx(), alpha = pointerAlpha * 0.9f,
+                )
+                val tri = Path().apply {
+                    moveTo(left - tip, y)
+                    lineTo(left, y - half)
+                    lineTo(left, y + half)
+                    close()
+                }
+                drawPath(tri, colors.panelBackground, alpha = pointerAlpha)
+                drawCircle(colors.accent, radius = 2.5.dp.toPx(), center = Offset(left - tip * 0.45f, y), alpha = pointerAlpha)
+            }
         }
 
         // Jendela SAO World (layar penuh)
