@@ -129,8 +129,11 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     val robe = cls == CharClass.MAGE || cls == CharClass.CLERIC
     val trim = lerp(outfit, Color(0xFFE8D9A8), 0.6f)
 
-    fun vgrad(y0: Float, y1: Float, vararg c: Color) = Brush.verticalGradient(c.toList(), startY = y0, endY = y1)
-    fun hgrad(x0: Float, x1: Float, vararg c: Color) = Brush.horizontalGradient(c.toList(), startX = x0, endX = x1)
+    fun cols(a: Color, b: Color, c: Color, d: Color) = listOf(a, b, c, d).filter { it != Color.Unspecified }
+    fun vgrad(y0: Float, y1: Float, a: Color, b: Color, c: Color = Color.Unspecified, d: Color = Color.Unspecified) =
+        Brush.verticalGradient(cols(a, b, c, d), startY = y0, endY = y1)
+    fun hgrad(x0: Float, x1: Float, a: Color, b: Color, c: Color = Color.Unspecified, d: Color = Color.Unspecified) =
+        Brush.horizontalGradient(cols(a, b, c, d), startX = x0, endX = x1)
     fun fillOutB(p: Path, b: Brush) { drawPath(p, b); drawPath(p, Outline, style = stroke) }
     fun fillOut(p: Path, c: Color) { drawPath(p, c); drawPath(p, Outline, style = stroke) }
     fun shade(clip: Path, p: Path, c: Color) { clipPath(clip) { drawPath(p, c) } }
