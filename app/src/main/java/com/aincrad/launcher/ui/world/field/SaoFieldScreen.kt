@@ -32,7 +32,9 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
@@ -67,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import com.aincrad.launcher.core.audio.SaoSfx
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.CharacterState
-import com.aincrad.launcher.domain.model.MonsterDef
 import com.aincrad.launcher.ui.components.SaoAvatarPortrait
 import com.aincrad.launcher.ui.theme.SaoPalette
 import com.aincrad.launcher.ui.theme.SaoTheme
@@ -85,48 +86,18 @@ private val PanelShape = RoundedCornerShape(8.dp)
  */
 @Composable
 fun SaoFieldScreen(
+    engine: FieldEngine,
     character: CharacterState,
     playerName: String,
     notice: String?,
     noticeId: Int,
-    onKill: (MonsterDef, String?) -> Unit,
-    onGather: (String) -> Unit,
-    onConsume: (String) -> Unit,
-    onDeath: () -> Unit,
-    onExit: () -> Unit,
+    onOpenMap: () -> Unit,
+    onOpenShop: () -> Unit,
     onOpenStatus: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
-    val kill by rememberUpdatedState(onKill)
-    val gather by rememberUpdatedState(onGather)
-    val consume by rememberUpdatedState(onConsume)
-    val death by rememberUpdatedState(onDeath)
-
-    val engine = remember {
-        lateinit var ref: FieldEngine
-        val events = object : FieldEvents {
-            override fun onKill(monster: MonsterDef, dropItemId: String?) = kill(monster, dropItemId)
-            override fun onGather(nodeType: String) = gather(nodeType)
-            override fun onUsePotion(itemId: String): Boolean {
-                val count = ref.character.bag[itemId] ?: 0
-                if (count <= 0) return false
-                // Kurangi lokal dulu agar responsif; ViewModel menyimpan permanen.
-                ref.character = ref.character.copy(bag = ref.character.bag + (itemId to count - 1))
-                consume(itemId)
-                return true
-            }
-            override fun onDeath() = death()
-        }
-        FieldEngine(events).also {
-            ref = it
-            it.character = character
-            it.hp = character.maxHp
-            it.mp = character.maxMp
-        }
-    }
-    LaunchedEffect(character) { engine.character = character }
 
     val camera = remember { FieldCamera() }
     val textMeasurer = rememberTextMeasurer(cacheSize = 64)
@@ -261,9 +232,13 @@ fun SaoFieldScreen(
                         onPlaySound(SaoSfx.CLICK)
                         onOpenStatus()
                     }
-                    SmallButton(Icons.AutoMirrored.Filled.ExitToApp, "Kota") {
+                    SmallButton(Icons.Filled.Store, "Shop") {
                         onPlaySound(SaoSfx.CLICK)
-                        onExit()
+                        onOpenShop()
+                    }
+                    SmallButton(Icons.Filled.Map, "Map") {
+                        onPlaySound(SaoSfx.CLICK)
+                        onOpenMap()
                     }
                 }
                 Spacer(Modifier.height(6.dp))

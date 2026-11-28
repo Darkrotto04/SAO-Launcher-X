@@ -2,6 +2,25 @@ package com.aincrad.launcher.ui.home
 
 import android.Manifest
 import android.app.Activity
+import android.content.pm.ActivityInfo
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import com.aincrad.launcher.core.audio.SaoSfx
+import com.aincrad.launcher.data.settings.MAX_HOME_SHORTCUTS
+import com.aincrad.launcher.domain.model.AppInfo
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -112,7 +131,9 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
 
     BackHandler(enabled = true) { viewModel.onBack() }
 
-    ImmersiveBars(hideNavBar = state.hideNavBar, hideStatusBar = state.hideStatusBar)
+    val worldOpen = state.world != null
+    ImmersiveBars(hideNavBar = state.hideNavBar || worldOpen, hideStatusBar = state.hideStatusBar || worldOpen)
+    WorldOrientation(landscape = worldOpen)
 
     LaunchedEffect(state.isMenuOpen) {
         if (!state.isMenuOpen) {
@@ -202,13 +223,31 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 20.dp),
+                .padding(bottom = 12.dp),
         ) {
-            Text(
-                text = hintText(state.gestures),
-                style = SaoTypography.hudLabel,
-                color = colors.hudText.copy(alpha = 0.65f),
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                HomeShortcutDock(
+                    apps = state.homeShortcuts,
+                    onClick = {
+                        viewModel.playSound(SaoSfx.CLICK)
+                        viewModel.onHomeShortcutClick(it)
+                    },
+                    onLongClick = {
+                        viewModel.playSound(SaoSfx.CLICK)
+                        viewModel.onHomeShortcutLongClick(it)
+                    },
+                    onAdd = {
+                        viewModel.playSound(SaoSfx.CLICK)
+                        viewModel.startAddHomeShortcut()
+                    },
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = hintText(state.gestures),
+                    style = SaoTypography.hudLabel,
+                    color = colors.hudText.copy(alpha = 0.65f),
+                )
+            }
         }
 
         Row(
@@ -261,8 +300,13 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         onAppLongClick = viewModel::onAppLongClick,
                         onPlaySound = viewModel::playSound,
                         onManageCategories = viewModel::openCategoryManager,
-                        title = if (state.pendingSlot != null) "Pilih Skill" else "Items",
+                        title = when {
+                            state.pendingHomeAdd -> "Pilih Shortcut"
+                            state.pendingSlot != null -> "Pilih Skill"
+                            else -> "Items"
+                        },
                         subtitle = when {
+                            state.pendingHomeAdd -> "Ketuk aplikasi untuk dipasang di Home Screen"
                             state.pendingSlot != null -> "Pilih item untuk Sword Skill slot ${state.pendingSlot + 1}"
                             state.isLoadingApps -> "Memindai Inventory…"
                             else -> null
@@ -356,24 +400,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 state = world,
                 character = state.character,
                 playerName = state.playerName,
-                onLinkStart = viewModel::worldLinkStart,
-                onLinked = viewModel::worldLinked,
-                onHunt = viewModel::worldHunt,
-                onBoss = viewModel::worldBoss,
-                onBattleAction = viewModel::worldBattleAction,
-                onBattleFinish = viewModel::worldBattleFinish,
-                onOpenStatus = viewModel::worldOpenStatus,
-                onComingSoon = viewModel::worldComingSoon,
-                onLogout = viewModel::closeWorld,
-                onSaveAvatar = viewModel::saveAvatar,
-                onCancelCreate = viewModel::cancelCreate,
-                onEnterField = viewModel::worldEnterField,
-                onExitField = viewModel::worldExitField,
-                onFieldKill = viewModel::fieldKill,
-                onFieldGather = viewModel::fieldGather,
-                onFieldConsume = viewModel::fieldConsume,
-                onFieldDeath = viewModel::fieldDeath,
-                onPlaySound = viewModel::playSound,
+                actions = viewModel,
             )
         }
 
@@ -426,6 +453,7 @@ private fun SheetHost(state: LauncherUiState, viewModel: LauncherViewModel) {
             "Kategori: ${state.categoryNames[sheet.app.category] ?: sheet.app.category}",
             listOf(
                 SheetOption(LauncherViewModel.OPTION_OPEN, "Buka", Icons.AutoMirrored.Filled.OpenInNew),
+                SheetOption(LauncherViewModel.OPTION_HOME, "Pasang di Home Screen", Icons.Filled.Home),
                 SheetOption(LauncherViewModel.OPTION_SLOT, "Pasang ke Sword Skill", Icons.Filled.Star),
                 SheetOption(LauncherViewModel.OPTION_CATEGORY, "Pindah kategori", Icons.AutoMirrored.Filled.Label),
                 SheetOption(LauncherViewModel.OPTION_INFO, "Info aplikasi", Icons.Filled.Info),
@@ -444,6 +472,15 @@ private fun SheetHost(state: LauncherUiState, viewModel: LauncherViewModel) {
             ) + state.assignableCategories.map {
                 SheetOption(it.id, it.name, selected = it.id == sheet.app.category && sheet.app.category != sheet.app.autoCategory)
             },
+        )
+        is SheetState.HomeShortcutActions -> Triple(
+            sheet.app.label,
+            "Shortcut Home Screen",
+            listOf(
+                SheetOption(LauncherViewModel.OPTION_OPEN, "Buka", Icons.AutoMirrored.Filled.OpenInNew),
+                SheetOption(LauncherViewModel.OPTION_INFO, "Info aplikasi", Icons.Filled.Info),
+                SheetOption(LauncherViewModel.OPTION_REMOVE_HOME, "Lepas dari Home", Icons.Filled.Delete, danger = true),
+            ),
         )
         is SheetState.PickGestureAction -> Triple(
             sheet.gesture.label,
@@ -496,5 +533,80 @@ private fun ImmersiveBars(hideNavBar: Boolean, hideStatusBar: Boolean) {
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+}
+
+/** Dock shortcut aplikasi di layar utama (maks 10, 5 per baris). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeShortcutDock(
+    apps: List<AppInfo>,
+    onClick: (AppInfo) -> Unit,
+    onLongClick: (AppInfo) -> Unit,
+    onAdd: () -> Unit,
+) {
+    val colors = SaoTheme.colors
+    val cells: List<AppInfo?> = if (apps.size < MAX_HOME_SHORTCUTS) apps + null else apps
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black.copy(alpha = 0.28f))
+            .border(1.dp, colors.hudBarBorder.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        cells.chunked(5).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { app ->
+                    Column(
+                        modifier = Modifier
+                            .width(58.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .combinedClickable(
+                                onClick = { if (app != null) onClick(app) else onAdd() },
+                                onLongClick = { if (app != null) onLongClick(app) },
+                            )
+                            .padding(vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (app != null) {
+                            Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(46.dp))
+                            Text(
+                                app.label,
+                                style = SaoTypography.itemCaption,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(CircleShape)
+                                    .border(1.5.dp, colors.hudBarBorder, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = "Tambah shortcut", tint = Color.White)
+                            }
+                            Text("TAMBAH", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.8f), maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Paksa landscape saat SAO World terbuka; kembali bebas setelah ditutup. */
+@Composable
+private fun WorldOrientation(landscape: Boolean) {
+    val activity = LocalContext.current as? Activity
+    DisposableEffect(landscape) {
+        activity?.requestedOrientation = if (landscape) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        onDispose { }
     }
 }

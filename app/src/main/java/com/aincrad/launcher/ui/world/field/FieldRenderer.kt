@@ -156,13 +156,12 @@ fun DrawScope.renderField(
                 fontSize = ((if (f.big) 20f else 14f) / s).sp,
                 color = f.color.copy(alpha = alpha),
             )
+            // Selalu pakai layout yang sudah diukur: varian drawText(textMeasurer, …) menghitung lebar
+            // dari ukuran kanvas dikurangi topLeft, sehingga crash bila posisi dunia di luar lebar layar.
             val layout = textMeasurer.measure(f.text, style)
-            drawText(
-                textMeasurer, f.text,
-                topLeft = Offset(f.x - layout.size.width / 2f + 2f, f.y + 2f),
-                style = style.copy(color = Color.Black.copy(alpha = alpha * 0.6f)),
-            )
-            drawText(layout, topLeft = Offset(f.x - layout.size.width / 2f, f.y))
+            val tl = Offset(f.x - layout.size.width / 2f, f.y)
+            drawText(layout, color = Color.Black.copy(alpha = alpha * 0.6f), topLeft = tl + Offset(2f, 2f))
+            drawText(layout, topLeft = tl)
         }
     }
 }

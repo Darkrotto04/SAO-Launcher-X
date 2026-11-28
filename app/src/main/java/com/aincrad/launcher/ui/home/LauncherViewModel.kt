@@ -49,7 +49,14 @@ import com.aincrad.launcher.ui.components.SaoMenuCategory
 import com.aincrad.launcher.ui.theme.SaoThemeId
 import com.aincrad.launcher.ui.world.BOSS_MIN_LEVEL
 import com.aincrad.launcher.ui.world.WorldStage
+import com.aincrad.launcher.ui.world.WorldActions
+import com.aincrad.launcher.ui.world.WorldArea
 import com.aincrad.launcher.ui.world.WorldState
+import com.aincrad.launcher.ui.world.field.FieldEngine
+import com.aincrad.launcher.ui.world.field.FieldEvents
+import com.aincrad.launcher.domain.model.QuestBook
+import com.aincrad.launcher.domain.model.RedeemKind
+import com.aincrad.launcher.domain.model.TopUpPack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,6 +90,7 @@ sealed interface SheetState {
     data class AppActions(val app: AppInfo) : SheetState
     data class PickCategory(val app: AppInfo) : SheetState
     data class PickGestureAction(val gesture: HomeGesture) : SheetState
+    data class HomeShortcutActions(val app: AppInfo) : SheetState
 }
 
 data class LauncherUiState(
@@ -127,6 +135,8 @@ data class LauncherUiState(
     val hideNavBar: Boolean = false,
     val hideStatusBar: Boolean = false,
     val world: WorldState? = null,
+    val homeShortcuts: List<AppInfo> = emptyList(),
+    val pendingHomeAdd: Boolean = false,
 )
 
 /** State lokal UI yang tidak berasal dari repository. */
@@ -153,6 +163,7 @@ private data class LocalState(
     val contactsQuery: String = "",
     val otherLaunchers: List<HomeApp> = emptyList(),
     val world: WorldState? = null,
+    val pendingHomeAdd: Boolean = false,
 )
 
 private data class DeviceSnapshot(
@@ -170,9 +181,10 @@ class LauncherViewModel(
     private val settings: LauncherSettings,
     private val systemActions: SystemActions,
     private val characterRepo: CharacterRepository,
-) : ViewModel() {
+) : ViewModel(), WorldActions, FieldEvents {
 
     private val local = MutableStateFlow(LocalState())
+    private var engine: FieldEngine? = null
 
     private val device = combine(
         deviceStatus.battery.onStart { emit(BatteryStatus()) },
@@ -194,6 +206,9 @@ class LauncherViewModel(
 
     init {
         viewModelScope.launch {
+            characterRepo.character.collect { c -> engine?.character = c }
+        }
+        viewModelScope.launch {
             settings.settings.collect {
                 soundManager.masterVolume = it.sfxVolume
                 soundManager.isMuted = it.sfxMuted
@@ -204,7 +219,7 @@ class LauncherViewModel(
 
     // ------------------------------------------------------------------ audio
 
-    fun playSound(sfx: SaoSfx) = soundManager.play(sfx)
+    override fun playSound(sfx: SaoSfx) = soundManager.play(sfx)
 
     // ------------------------------------------------------------------ menu
 
@@ -231,7 +246,7 @@ class LauncherViewModel(
     }
 
     fun closeMenu() {
-        local.update { it.copy(isMenuOpen = false, selectedCategory = null, query = "", pendingSlot = null, contactsQuery = "") }
+        local.update { it.copy(isMenuOpen = false, selectedCategory = null, query = "", pendingSlot = null, contactsQuery = "", pendingHomeAdd = false) }
     }
 
     fun onSelectCategory(category: SaoMenuCategory) {
@@ -308,6 +323,12 @@ class LauncherViewModel(
     }
 
     fun onAppClick(app: AppInfo) {
+        if (local.value.pendingHomeAdd) {
+            local.update { it.copy(pendingHomeAdd = false) }
+            addHomeShortcut(app)
+            closeMenu()
+            return
+        }
         val slot = local.value.pendingSlot
         if (slot != null) {
             viewModelScope.launch { settings.setFavorite(slot, app.key) }
@@ -330,6 +351,14 @@ class LauncherViewModel(
                 val target = if (optionId == OPTION_AUTO) null else optionId
                 viewModelScope.launch { settings.setAppCategory(sheet.app.key, target) }
             }
+            is SheetState.HomeShortcutActions -> {
+                local.update { it.copy(sheet = null) }
+                when (optionId) {
+                    OPTION_OPEN -> launchApp(sheet.app)
+                    OPTION_REMOVE_HOME -> viewModelScope.launch { settings.removeHomeShortcut(sheet.app.key) }
+                    OPTION_INFO -> requireAvailable(systemActions.openAppInfo(sheet.app.packageName))
+                }
+            }
             is SheetState.PickGestureAction -> {
                 local.update { it.copy(sheet = null) }
                 val action = GestureAction.entries.firstOrNull { it.name == optionId } ?: return
@@ -349,6 +378,10 @@ class LauncherViewModel(
                 local.update { it.copy(sheet = null) }
                 assignToFirstEmptySlot(app.key)
             }
+            OPTION_HOME -> {
+                local.update { it.copy(sheet = null) }
+                addHomeShortcut(app)
+            }
             OPTION_CATEGORY -> local.update { it.copy(sheet = SheetState.PickCategory(app)) }
             OPTION_INFO -> {
                 local.update { it.copy(sheet = null) }
@@ -362,6 +395,27 @@ class LauncherViewModel(
                     message = "Buang item \"${app.label}\" dari Inventory?\n(uninstall aplikasi)",
                     action = DialogAction.Uninstall(app.packageName),
                 )
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ shortcut layar utama
+
+    fun onHomeShortcutClick(app: AppInfo) = launchApp(app)
+
+    fun onHomeShortcutLongClick(app: AppInfo) = local.update { it.copy(sheet = SheetState.HomeShortcutActions(app)) }
+
+    /** Tombol + di dock: buka Inventory untuk memilih aplikasi. */
+    fun startAddHomeShortcut() {
+        local.update {
+            it.copy(isMenuOpen = true, selectedCategory = SaoMenuCategory.INVENTORY, inventoryTab = BuiltInCategories.ALL, query = "", pendingHomeAdd = true, pendingSlot = null)
+        }
+    }
+
+    private fun addHomeShortcut(app: AppInfo) {
+        viewModelScope.launch {
+            if (!settings.addHomeShortcut(app.key)) {
+                showInfo("Shortcut sudah ada atau penuh (maks ${com.aincrad.launcher.data.settings.MAX_HOME_SHORTCUTS}). Tekan lama shortcut untuk melepas.")
             }
         }
     }
@@ -552,7 +606,7 @@ class LauncherViewModel(
             } else {
                 soundManager.play(SaoSfx.ALERT)
                 val levelText = if (reward.levelsGained > 0) "\n\nLEVEL UP!  LV ${reward.newLevel}" else ""
-                showInfo("Daily Login Bonus\n+${reward.exp} EXP  ·  +${reward.col} COL$levelText")
+                showInfo("Daily Login Bonus\n+${reward.exp} EXP  ·  +${reward.col} Gold$levelText")
             }
         }
     }
@@ -576,19 +630,19 @@ class LauncherViewModel(
         local.update { it.copy(world = WorldState(stage = WorldStage.LOGIN)) }
     }
 
-    fun worldLinkStart() = updateWorld { it.copy(stage = WorldStage.LINKING) }
+    override fun worldLinkStart() = updateWorld { it.copy(stage = WorldStage.LINKING) }
 
     /** Animasi Link Start selesai: klaim bonus login harian otomatis. */
-    fun worldLinked() {
+    override fun worldLinked() {
         viewModelScope.launch {
             val created = characterRepo.character.first().hasCreatedCharacter
             val reward = characterRepo.claimDailyBonus()
             val banner = when {
                 reward == null -> "Selamat datang kembali di Aincrad."
-                reward.levelsGained > 0 -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} COL. LEVEL UP! LV ${reward.newLevel}"
-                else -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} COL."
+                reward.levelsGained > 0 -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} Gold. LEVEL UP! LV ${reward.newLevel}"
+                else -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} Gold."
             }
-            updateWorld { it.copy(stage = if (created) WorldStage.HUB else WorldStage.CREATE, banner = banner) }
+            updateWorld { it.copy(stage = if (created) WorldStage.MAP else WorldStage.CREATE, banner = banner) }
         }
     }
 
@@ -598,7 +652,7 @@ class LauncherViewModel(
         local.update { it.copy(isCharacterOpen = false, world = WorldState(stage = WorldStage.CREATE, createOnly = true)) }
     }
 
-    fun saveAvatar(look: AvatarLook) {
+    override fun saveAvatar(look: AvatarLook) {
         val createOnly = local.value.world?.createOnly == true
         viewModelScope.launch {
             characterRepo.saveAvatar(look)
@@ -606,28 +660,28 @@ class LauncherViewModel(
                 closeWorld()
                 openCharacter()
             } else {
-                updateWorld { it.copy(stage = WorldStage.HUB) }
+                updateWorld { it.copy(stage = WorldStage.MAP) }
             }
         }
     }
 
-    fun cancelCreate() {
+    override fun cancelCreate() {
         if (local.value.world?.createOnly == true) {
             closeWorld()
             openCharacter()
         } else {
-            updateWorld { it.copy(stage = WorldStage.HUB) }
+            updateWorld { it.copy(stage = WorldStage.MAP) }
         }
     }
 
-    fun worldHunt() {
+    override fun worldHunt() {
         viewModelScope.launch {
             val c = characterRepo.character.first()
             startBattle(c, Bestiary.randomFor(c.level))
         }
     }
 
-    fun worldBoss() {
+    override fun worldBoss() {
         viewModelScope.launch {
             val c = characterRepo.character.first()
             if (c.level < BOSS_MIN_LEVEL) {
@@ -642,7 +696,7 @@ class LauncherViewModel(
         updateWorld { it.copy(stage = WorldStage.BATTLE, battle = BattleEngine.start(c, monster), banner = null) }
     }
 
-    fun worldBattleAction(action: BattleAction) {
+    override fun worldBattleAction(action: BattleAction) {
         viewModelScope.launch {
             val c = characterRepo.character.first()
             val battle = local.value.world?.battle ?: return@launch
@@ -657,11 +711,11 @@ class LauncherViewModel(
         }
     }
 
-    fun worldBattleFinish(huntAgain: Boolean) {
+    override fun worldBattleFinish(huntAgain: Boolean) {
         val battle = local.value.world?.battle
         val banner = if (battle == null) null else when (battle.result) {
             BattleResult.VICTORY -> buildString {
-                append("Menang melawan ${battle.monster.name}: +${battle.monster.exp} EXP, +${battle.monster.col} COL.")
+                append("Menang melawan ${battle.monster.name}: +${battle.monster.exp} EXP, +${battle.monster.col} Gold.")
                 battle.droppedItemId?.let { append(" Drop: ${ItemCatalog.get(it)?.name}. Pasang di STATUS.") }
             }
             BattleResult.DEFEAT -> "Kalah... Perkuat stat & equipment sebelum mencoba lagi."
@@ -671,15 +725,105 @@ class LauncherViewModel(
         if (huntAgain) {
             worldHunt()
         } else {
-            updateWorld { it.copy(stage = WorldStage.HUB, battle = null, banner = banner) }
+            updateWorld { it.copy(stage = WorldStage.MAP, battle = null, banner = banner) }
         }
     }
 
-    // ---------------- Field real-time ----------------
+    // ---------------- World Map, Field, Shop ----------------
 
-    fun worldEnterField() = updateWorld { it.copy(stage = WorldStage.FIELD, banner = null) }
+    override fun worldOpenMap() = updateWorld { it.copy(stage = WorldStage.MAP, battle = null) }
 
-    fun worldExitField() = updateWorld { it.copy(stage = WorldStage.HUB, banner = "Kembali ke Town of Beginnings.") }
+    override fun worldGo(area: WorldArea) {
+        when (area) {
+            WorldArea.TOWN -> updateWorld { it.copy(stage = WorldStage.HUB) }
+            WorldArea.MARKET -> worldOpenShop()
+            WorldArea.ARENA -> worldHunt()
+            WorldArea.FLOOR2 -> showInfo(
+                if (uiState.value.character.questIndex >= QuestBook.main.size) "Floor 2 segera hadir di update berikutnya."
+                else "Kalahkan Kobold Chieftain di Kobold Lair untuk membuka Floor 2.",
+            )
+            else -> {
+                val e = fieldEngine()
+                area.spawn?.let { (x, y) -> e.teleport(x, y) }
+                updateWorld { it.copy(stage = WorldStage.FIELD, banner = null) }
+            }
+        }
+    }
+
+    override fun worldOpenShop() = updateWorld {
+        it.copy(stage = WorldStage.SHOP, shopReturn = if (it.stage == WorldStage.SHOP) it.shopReturn else it.stage)
+    }
+
+    override fun shopClose() = updateWorld { it.copy(stage = it.shopReturn) }
+
+    override fun fieldEngine(): FieldEngine = engine ?: FieldEngine(this).also { e ->
+        e.character = uiState.value.character
+        e.hp = e.maxHp
+        e.mp = e.maxMp
+        engine = e
+    }
+
+    override fun shopBuyEquipment(itemId: String, withDiamond: Boolean) {
+        viewModelScope.launch {
+            val error = characterRepo.buyEquipment(itemId, withDiamond)
+            if (error != null) showInfo(error) else soundManager.play(SaoSfx.ALERT)
+        }
+    }
+
+    override fun shopSellEquipment(itemId: String) {
+        viewModelScope.launch {
+            if (characterRepo.sellEquipment(itemId) == null) showInfo("Item ini tidak bisa dijual (sedang dipakai?).")
+        }
+    }
+
+    override fun shopBuyGood(goodId: String, qty: Int) {
+        viewModelScope.launch { characterRepo.buyGood(goodId, qty)?.let { showInfo(it) } }
+    }
+
+    override fun shopSellGood(goodId: String, qty: Int) {
+        viewModelScope.launch {
+            if (characterRepo.sellGood(goodId, qty) == null) showInfo("Stok tidak cukup.")
+        }
+    }
+
+    override fun shopExchange(diamonds: Long) {
+        viewModelScope.launch {
+            if (!characterRepo.exchangeDiamond(diamonds)) showInfo("Diamond tidak cukup.")
+        }
+    }
+
+    override fun shopRedeem(code: String, kind: RedeemKind) {
+        viewModelScope.launch {
+            val message = characterRepo.redeem(code, kind)
+            if (message.startsWith("Berhasil")) soundManager.play(SaoSfx.ALERT)
+            showInfo(message)
+        }
+    }
+
+    override fun shopTopUp(pack: TopUpPack) {
+        showInfo(
+            "Pembelian ${pack.diamonds} Diamond (${pack.priceLabel}) belum tersedia: " +
+                "pembayaran dalam aplikasi belum dipasang di versi ini.\n\nGunakan kode kupon di bagian atas tab Top Up.",
+        )
+    }
+
+    // FieldEvents ------------------------------------------------------
+
+    override fun onKill(monster: MonsterDef, dropItemId: String?) = fieldKill(monster, dropItemId)
+
+    override fun onGather(nodeType: String) = fieldGather(nodeType)
+
+    override fun onUsePotion(itemId: String): Boolean {
+        val e = engine ?: return false
+        val count = e.character.bag[itemId] ?: 0
+        if (count <= 0) return false
+        // Kurangi lokal dulu agar responsif; repository menyimpan permanen.
+        e.character = e.character.copy(bag = e.character.bag + (itemId to count - 1))
+        fieldConsume(itemId)
+        return true
+    }
+
+    override fun onDeath() = fieldDeath()
 
     private fun fieldNotice(text: String) = updateWorld { it.copy(notice = text, noticeId = it.noticeId + 1) }
 
@@ -693,8 +837,18 @@ class LauncherViewModel(
         viewModelScope.launch {
             characterRepo.addCol(monster.col)
             val exp = characterRepo.addExp(monster.exp)
-            if (dropItemId != null && characterRepo.grantItem(dropItemId)) {
-                fieldNotice("Item drop: ${ItemCatalog.get(dropItemId)?.name}! Pasang di Status.")
+            if (dropItemId != null) {
+                val item = ItemCatalog.get(dropItemId)
+                if (characterRepo.grantItem(dropItemId)) {
+                    fieldNotice("Item drop: ${item?.name}! Pasang di Status.")
+                } else if (item != null) {
+                    // Sudah dimiliki: otomatis dijual
+                    characterRepo.addCol(item.sellPrice)
+                    fieldNotice("Drop ${item.name} (duplikat) dijual: +${item.sellPrice} Gold")
+                }
+            }
+            BagItems.monsterMaterial[monster.id]?.let { (materialId, chance) ->
+                if (kotlin.random.Random.nextFloat() < chance) characterRepo.changeBag(materialId, 1)
             }
             fieldLevelUp(exp)
             handleQuest(characterRepo.reportQuestAction(QuestType.KILL, monster.id))
@@ -723,16 +877,19 @@ class LauncherViewModel(
                 update.quest.rewardItemId?.let { append(" + ${ItemCatalog.get(it)?.name}") }
                 update.quest.rewardBag.forEach { (id, n) -> append(" + ${n}x ${BagItems.names[id]}") }
             }
-            fieldNotice("QUEST SELESAI: ${update.quest.title}\n+${update.quest.rewardExp} EXP, +${update.quest.rewardCol} COL$extra")
+            fieldNotice("QUEST SELESAI: ${update.quest.title}\n+${update.quest.rewardExp} EXP, +${update.quest.rewardCol} Gold$extra")
             fieldLevelUp(update.exp)
         }
     }
 
-    fun worldComingSoon(feature: String) = showInfo("$feature segera hadir di update berikutnya.")
+    override fun worldComingSoon(feature: String) = showInfo("$feature segera hadir di update berikutnya.")
 
-    fun worldOpenStatus() = openCharacter()
+    override fun worldOpenStatus() = openCharacter()
 
-    fun closeWorld() = local.update { it.copy(world = null) }
+    override fun closeWorld() {
+        engine = null
+        local.update { it.copy(world = null) }
+    }
 
     private fun onWorldBack(world: WorldState) {
         when (world.stage) {
@@ -742,7 +899,9 @@ class LauncherViewModel(
                 worldBattleFinish(false)
             }
             WorldStage.LINKING -> Unit
-            WorldStage.FIELD -> worldExitField()
+            WorldStage.FIELD, WorldStage.HUB -> worldOpenMap()
+            WorldStage.SHOP -> shopClose()
+            WorldStage.MAP -> closeWorld()
             WorldStage.CREATE -> if (world.createOnly) cancelCreate() else Unit
             else -> closeWorld()
         }
@@ -966,6 +1125,8 @@ class LauncherViewModel(
             hideNavBar = s.hideNavBar,
             hideStatusBar = s.hideStatusBar,
             world = l.world,
+            homeShortcuts = s.homeShortcuts.mapNotNull { byKey[it] },
+            pendingHomeAdd = l.pendingHomeAdd,
         )
     }
 
@@ -976,6 +1137,8 @@ class LauncherViewModel(
         const val OPTION_INFO = "info"
         const val OPTION_UNINSTALL = "uninstall"
         const val OPTION_AUTO = "__auto__"
+        const val OPTION_HOME = "home"
+        const val OPTION_REMOVE_HOME = "remove_home"
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

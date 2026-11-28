@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -77,75 +78,102 @@ fun SaoCharacterCreator(
         look = transform(look)
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(12.dp),
     ) {
-        // Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(if (isFirstTime) "CHARACTER CREATION" else "UBAH KARAKTER", style = SaoTypography.panelTitle, color = Color.White)
-                Text(playerName.uppercase(), style = SaoTypography.itemCaption, color = colors.accent)
-            }
-            if (!isFirstTime) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.1f))
-                        .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
-                        .clickable {
-                            onPlaySound(SaoSfx.CLICK)
-                            onCancel()
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Batal", tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-
+        // Kiri: pratinjau + info + tombol
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
+                .width(250.dp)
+                .fillMaxHeight(),
         ) {
-            // Preview
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (isFirstTime) "CHARACTER CREATION" else "UBAH KARAKTER", style = SaoTypography.chip, color = Color.White)
+                    Text(playerName.uppercase(), style = SaoTypography.itemCaption, color = colors.accent)
+                }
+                if (!isFirstTime) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.1f))
+                            .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                            .clickable {
+                                onPlaySound(SaoSfx.CLICK)
+                                onCancel()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = "Batal", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.weight(1f)) {
                 Box(
                     modifier = Modifier
-                        .size(width = 150.dp, height = 150.dp / AVATAR_ASPECT)
+                        .fillMaxHeight()
+                        .width(110.dp)
                         .clip(BoxShape)
-                        .background(
-                            Brush.verticalGradient(listOf(colors.accent.copy(alpha = 0.25f), Color.Transparent)),
-                        )
+                        .background(Brush.verticalGradient(listOf(colors.accent.copy(alpha = 0.25f), Color.Transparent)))
                         .border(1.dp, colors.accent.copy(alpha = 0.5f), BoxShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    SaoAvatar(look, Modifier.size(width = 140.dp, height = 140.dp / AVATAR_ASPECT), accent = colors.accent)
+                    SaoAvatar(look, Modifier.size(width = 104.dp, height = 104.dp / AVATAR_ASPECT), accent = colors.accent)
                 }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
+                Spacer(Modifier.width(8.dp))
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                ) {
                     Text("${look.race.label} · ${look.charClass.label}".uppercase(), style = SaoTypography.chip, color = colors.accent)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     BonusLine("Ras", look.race.bonus)
                     Text(look.race.passive, style = SaoTypography.itemCaption, color = SaoPalette.HpGreen)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     BonusLine("Class", look.charClass.bonus)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text("SKILL: ${look.charClass.skillName}", style = SaoTypography.itemCaption, color = Color.White)
                     Text(look.charClass.skillDescription, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
                 }
             }
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(BoxShape)
+                    .background(colors.accent)
+                    .clickable {
+                        onPlaySound(SaoSfx.ALERT)
+                        onConfirm(look)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (isFirstTime) "CREATE CHARACTER" else "SIMPAN",
+                    style = SaoTypography.chip,
+                    color = colors.textOnAccent,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
 
+        Spacer(Modifier.width(14.dp))
+
+        // Kanan: pilihan
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState()),
+        ) {
             Section("Gender")
             ChipRow(Gender.entries, look.gender, { it.label }) { g -> update { it.copy(gender = g) } }
 
@@ -168,30 +196,7 @@ fun SaoCharacterCreator(
 
             Section("Warna Pakaian")
             ColorRow(AvatarPalette.outfit, look.outfitColor) { i -> update { it.copy(outfitColor = i) } }
-
-            Spacer(Modifier.height(16.dp))
-        }
-
-        // Tombol konfirmasi
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp)
-                .height(54.dp)
-                .clip(BoxShape)
-                .background(colors.accent)
-                .clickable {
-                    onPlaySound(SaoSfx.ALERT)
-                    onConfirm(look)
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                if (isFirstTime) "CREATE CHARACTER" else "SIMPAN",
-                style = SaoTypography.dialogTitle,
-                color = colors.textOnAccent,
-                textAlign = TextAlign.Center,
-            )
+            Spacer(Modifier.height(12.dp))
         }
     }
 }

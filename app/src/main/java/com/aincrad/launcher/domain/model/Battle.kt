@@ -154,7 +154,7 @@ object BattleEngine {
 
         if (s.monsterHp <= 0) {
             val drop = state.monster.dropItemId?.takeIf { random.nextFloat() < state.monster.dropChance + character.totalOf(StatType.LUK) * 0.005f }
-            log += "${state.monster.name} dikalahkan! +${state.monster.exp} EXP, +${state.monster.col} COL."
+            log += "${state.monster.name} dikalahkan! +${state.monster.exp} EXP, +${state.monster.col} Gold."
             if (drop != null) log += "Item drop: ${ItemCatalog.get(drop)?.name ?: drop}!"
             return s.copy(result = BattleResult.VICTORY, droppedItemId = drop, log = log.takeLast(MAX_LOG))
         }

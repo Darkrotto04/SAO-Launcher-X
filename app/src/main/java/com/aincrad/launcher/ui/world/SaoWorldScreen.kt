@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,7 +69,10 @@ import com.aincrad.launcher.domain.model.BattleResult
 import com.aincrad.launcher.domain.model.BattleState
 import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.CharacterState
-import com.aincrad.launcher.domain.model.MonsterDef
+import com.aincrad.launcher.domain.model.RedeemKind
+import com.aincrad.launcher.domain.model.TopUpPack
+import com.aincrad.launcher.domain.model.formatAmount
+import com.aincrad.launcher.ui.world.field.FieldEngine
 import com.aincrad.launcher.ui.world.field.SaoFieldScreen
 import com.aincrad.launcher.ui.components.SaoAvatarPortrait
 import com.aincrad.launcher.ui.components.hudBarPath
@@ -77,7 +81,7 @@ import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
 import com.aincrad.launcher.ui.theme.hpColorFor
 
-enum class WorldStage { LOGIN, LINKING, CREATE, HUB, BATTLE, FIELD }
+enum class WorldStage { LOGIN, LINKING, CREATE, MAP, HUB, BATTLE, FIELD, SHOP }
 
 @Immutable
 data class WorldState(
@@ -90,6 +94,8 @@ data class WorldState(
     /** Notifikasi singkat di field (quest, drop, level up). */
     val notice: String? = null,
     val noticeId: Int = 0,
+    /** Stage tujuan saat Shop ditutup. */
+    val shopReturn: WorldStage = WorldStage.MAP,
 )
 
 /** Level minimum untuk menantang Floor Boss. */
@@ -97,40 +103,52 @@ const val BOSS_MIN_LEVEL = 5
 
 private val CardShape = RoundedCornerShape(6.dp)
 
+/** Semua aksi SAO World; diimplementasikan oleh LauncherViewModel. */
+interface WorldActions {
+    fun worldLinkStart()
+    fun worldLinked()
+    fun worldHunt()
+    fun worldBoss()
+    fun worldBattleAction(action: BattleAction)
+    fun worldBattleFinish(huntAgain: Boolean)
+    fun worldOpenStatus()
+    fun worldComingSoon(feature: String)
+    fun closeWorld()
+    fun saveAvatar(look: AvatarLook)
+    fun cancelCreate()
+    fun worldGo(area: WorldArea)
+    fun worldOpenMap()
+    fun worldOpenShop()
+    fun shopBuyEquipment(itemId: String, withDiamond: Boolean)
+    fun shopSellEquipment(itemId: String)
+    fun shopBuyGood(goodId: String, qty: Int)
+    fun shopSellGood(goodId: String, qty: Int)
+    fun shopExchange(diamonds: Long)
+    fun shopRedeem(code: String, kind: RedeemKind)
+    fun shopTopUp(pack: TopUpPack)
+    fun shopClose()
+    fun fieldEngine(): FieldEngine
+    fun playSound(sfx: SaoSfx)
+}
+
 /**
- * Jendela SAO World: layar penuh di atas launcher.
- * Login → animasi Link Start → Town of Beginnings (hub) → Battle.
+ * Jendela SAO World: layar penuh (landscape) di atas launcher.
+ * Login → Link Start → (Character Creation) → World Map → Town / Field / Market / Arena.
  */
 @Composable
 fun SaoWorldScreen(
     state: WorldState,
     character: CharacterState,
     playerName: String,
-    onLinkStart: () -> Unit,
-    onLinked: () -> Unit,
-    onHunt: () -> Unit,
-    onBoss: () -> Unit,
-    onBattleAction: (BattleAction) -> Unit,
-    onBattleFinish: (huntAgain: Boolean) -> Unit,
-    onOpenStatus: () -> Unit,
-    onComingSoon: (String) -> Unit,
-    onLogout: () -> Unit,
-    onSaveAvatar: (AvatarLook) -> Unit,
-    onCancelCreate: () -> Unit,
-    onEnterField: () -> Unit,
-    onExitField: () -> Unit,
-    onFieldKill: (MonsterDef, String?) -> Unit,
-    onFieldGather: (String) -> Unit,
-    onFieldConsume: (String) -> Unit,
-    onFieldDeath: () -> Unit,
-    onPlaySound: (SaoSfx) -> Unit,
+    actions: WorldActions,
 ) {
+    val sound: (SaoSfx) -> Unit = actions::playSound
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xF0050A12), Color(0xF00B1626), Color(0xF0050A12)),
+                    listOf(Color(0xFA050A12), Color(0xFA0B1626), Color(0xFA050A12)),
                 ),
             )
             // Tangkap semua sentuhan agar tidak tembus ke layar utama.
@@ -142,31 +160,61 @@ fun SaoWorldScreen(
             label = "worldStage",
         ) { stage ->
             when (stage) {
-                WorldStage.LOGIN -> LoginStage(playerName, character, onLinkStart, onLogout, onPlaySound)
-                WorldStage.LINKING -> LinkStartStage(onLinked, onPlaySound)
+                WorldStage.LOGIN -> LoginStage(playerName, character, actions::worldLinkStart, actions::closeWorld, sound)
+                WorldStage.LINKING -> LinkStartStage(actions::worldLinked, sound)
                 WorldStage.CREATE -> SaoCharacterCreator(
                     initial = character.look,
                     playerName = playerName,
                     isFirstTime = !character.hasCreatedCharacter,
-                    onConfirm = onSaveAvatar,
-                    onCancel = onCancelCreate,
-                    onPlaySound = onPlaySound,
+                    onConfirm = actions::saveAvatar,
+                    onCancel = actions::cancelCreate,
+                    onPlaySound = sound,
                 )
-                WorldStage.HUB -> HubStage(state, character, playerName, onEnterField, onHunt, onBoss, onOpenStatus, onComingSoon, onLogout, onPlaySound)
+                WorldStage.MAP -> SaoWorldMapScreen(
+                    character = character,
+                    playerName = playerName,
+                    onGo = actions::worldGo,
+                    onOpenStatus = actions::worldOpenStatus,
+                    onLogout = actions::closeWorld,
+                    onPlaySound = sound,
+                )
+                WorldStage.HUB -> HubStage(
+                    state, character, playerName,
+                    onEnterField = { actions.worldGo(WorldArea.PLAINS) },
+                    onHunt = actions::worldHunt,
+                    onBoss = actions::worldBoss,
+                    onOpenStatus = actions::worldOpenStatus,
+                    onOpenShop = actions::worldOpenShop,
+                    onOpenMap = actions::worldOpenMap,
+                    onComingSoon = actions::worldComingSoon,
+                    onPlaySound = sound,
+                )
                 WorldStage.FIELD -> SaoFieldScreen(
+                    engine = actions.fieldEngine(),
                     character = character,
                     playerName = playerName,
                     notice = state.notice,
                     noticeId = state.noticeId,
-                    onKill = onFieldKill,
-                    onGather = onFieldGather,
-                    onConsume = onFieldConsume,
-                    onDeath = onFieldDeath,
-                    onExit = onExitField,
-                    onOpenStatus = onOpenStatus,
-                    onPlaySound = onPlaySound,
+                    onOpenMap = actions::worldOpenMap,
+                    onOpenShop = actions::worldOpenShop,
+                    onOpenStatus = actions::worldOpenStatus,
+                    onPlaySound = sound,
                 )
-                WorldStage.BATTLE -> state.battle?.let { BattleStage(it, character.charClass.skillName, character.charClass.skillMpCost, onBattleAction, onBattleFinish, onPlaySound) }
+                WorldStage.SHOP -> SaoShopScreen(
+                    character = character,
+                    onBuyEquipment = actions::shopBuyEquipment,
+                    onSellEquipment = actions::shopSellEquipment,
+                    onBuyGood = actions::shopBuyGood,
+                    onSellGood = actions::shopSellGood,
+                    onExchange = actions::shopExchange,
+                    onRedeem = actions::shopRedeem,
+                    onTopUp = actions::shopTopUp,
+                    onClose = actions::shopClose,
+                    onPlaySound = sound,
+                )
+                WorldStage.BATTLE -> state.battle?.let {
+                    BattleStage(it, character.charClass.skillName, character.charClass.skillMpCost, actions::worldBattleAction, actions::worldBattleFinish, sound)
+                }
             }
         }
     }
@@ -185,64 +233,68 @@ private fun LoginStage(
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     val colors = SaoTheme.colors
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.weight(1f))
-            CloseButton {
-                onPlaySound(SaoSfx.CLICK)
-                onClose()
+        Column(Modifier.weight(1f)) {
+            Text("SAO WORLD", style = SaoTypography.hudClock, color = colors.accent)
+            Text("AINCRAD · FLOOR 1", style = SaoTypography.hudDate, color = Color.White.copy(alpha = 0.7f))
+            Spacer(Modifier.height(16.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CardShape)
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(1.dp, colors.accent.copy(alpha = 0.5f), CardShape)
+                    .padding(14.dp),
+            ) {
+                Text("LOGIN", style = SaoTypography.sectionLabel, color = colors.accent)
+                Spacer(Modifier.height(8.dp))
+                LoginRow("ACCOUNT", playerName.uppercase())
+                LoginRow("LEVEL", "LV ${character.level}")
+                LoginRow("GOLD", formatAmount(character.col))
+                LoginRow("DIAMOND", formatAmount(character.diamond))
+                LoginRow("DAILY BONUS", if (character.dailyBonusClaimedToday) "Sudah diklaim" else "Tersedia saat login")
             }
         }
-        Spacer(Modifier.weight(1f))
-        Text("SAO WORLD", style = SaoTypography.hudClock, color = colors.accent)
-        Text("AINCRAD · FLOOR 1", style = SaoTypography.hudDate, color = Color.White.copy(alpha = 0.7f))
-        Spacer(Modifier.height(36.dp))
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(CardShape)
-                .background(Color.White.copy(alpha = 0.06f))
-                .border(1.dp, colors.accent.copy(alpha = 0.5f), CardShape)
-                .padding(18.dp),
-        ) {
-            Text("LOGIN", style = SaoTypography.sectionLabel, color = colors.accent)
-            Spacer(Modifier.height(10.dp))
-            LoginRow("ACCOUNT", playerName.uppercase())
-            LoginRow("LEVEL", "LV ${character.level}")
-            LoginRow("COL", "%,d".format(character.col))
-            LoginRow("DAILY BONUS", if (character.dailyBonusClaimedToday) "Sudah diklaim" else "Tersedia saat login")
+        Spacer(Modifier.width(24.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(150.dp)
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = 0.55f), colors.accent.copy(alpha = 0.1f))))
+                    .border(2.dp, colors.accent, CircleShape)
+                    .clickable {
+                        onPlaySound(SaoSfx.MENU_OPEN)
+                        onLinkStart()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("LINK\nSTART", style = SaoTypography.dialogTitle, color = Color.White, textAlign = TextAlign.Center)
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.1f))
+                    .clickable {
+                        onPlaySound(SaoSfx.CLICK)
+                        onClose()
+                    }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("KEMBALI KE LAUNCHER", style = SaoTypography.chip, color = Color.White)
+            }
         }
-
-        Spacer(Modifier.height(32.dp))
-        Box(
-            modifier = Modifier
-                .size(140.dp)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = 0.55f), colors.accent.copy(alpha = 0.1f))))
-                .border(2.dp, colors.accent, CircleShape)
-                .clickable {
-                    onPlaySound(SaoSfx.MENU_OPEN)
-                    onLinkStart()
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("LINK\nSTART", style = SaoTypography.dialogTitle, color = Color.White, textAlign = TextAlign.Center)
-        }
-        Spacer(Modifier.weight(1.2f))
-        Text(
-            "Nama akun mengikuti nama Player di panel Player.",
-            style = SaoTypography.itemCaption,
-            color = Color.White.copy(alpha = 0.5f),
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -312,8 +364,9 @@ private fun HubStage(
     onHunt: () -> Unit,
     onBoss: () -> Unit,
     onOpenStatus: () -> Unit,
+    onOpenShop: () -> Unit,
+    onOpenMap: () -> Unit,
     onComingSoon: (String) -> Unit,
-    onLogout: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     val colors = SaoTheme.colors
@@ -332,7 +385,7 @@ private fun HubStage(
             }
             CloseButton {
                 onPlaySound(SaoSfx.CLICK)
-                onLogout()
+                onOpenMap()
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -362,7 +415,7 @@ private fun HubStage(
                 Text("HP ${character.maxHp}", style = SaoTypography.itemCaption, color = SaoPalette.HpGreen, modifier = Modifier.weight(1f))
                 Text("ATK ${character.attack}", style = SaoTypography.itemCaption, color = Color.White, modifier = Modifier.weight(1f))
                 Text("DEF ${character.defense}", style = SaoTypography.itemCaption, color = Color.White, modifier = Modifier.weight(1f))
-                Text("COL %,d".format(character.col), style = SaoTypography.itemCaption, color = SaoPalette.HpYellow)
+                Text("GOLD ${formatAmount(character.col)}", style = SaoTypography.itemCaption, color = SaoPalette.HpYellow)
             }
             if (character.statPoints > 0) {
                 Spacer(Modifier.height(6.dp))
@@ -419,10 +472,10 @@ private fun HubStage(
             HubTile("Floor Boss", if (bossUnlocked) "Tantang penguasa lantai" else "Butuh LV $BOSS_MIN_LEVEL", Icons.Filled.LocalFireDepartment, bossUnlocked) { onBoss() },
             HubTile("Status", "Stat & equipment", Icons.Filled.Person, true) { onOpenStatus() },
             HubTile("Quest", "Segera hadir", Icons.Filled.Flag, true) { onComingSoon("Quest Board") },
-            HubTile("Shop", "Segera hadir", Icons.Filled.Storefront, true) { onComingSoon("Item Shop") },
-            HubTile("Logout", "Kembali ke launcher", Icons.AutoMirrored.Filled.Logout, true) { onLogout() },
+            HubTile("Market", "Beli, jual, top up", Icons.Filled.Storefront, true) { onOpenShop() },
+            HubTile("World Map", "Pilih tujuan", Icons.AutoMirrored.Filled.Logout, true) { onOpenMap() },
         )
-        tiles.chunked(2).forEach { row ->
+        tiles.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { tile ->
                     HubTileView(tile, Modifier.weight(1f)) {
@@ -449,7 +502,7 @@ private fun HubTileView(tile: HubTile, modifier: Modifier, onClick: () -> Unit) 
     val colors = SaoTheme.colors
     Column(
         modifier = modifier
-            .aspectRatio(1.4f)
+            .aspectRatio(1.9f)
             .clip(CardShape)
             .background(if (tile.enabled) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.03f))
             .border(1.dp, colors.accent.copy(alpha = if (tile.enabled) 0.6f else 0.2f), CardShape)
@@ -487,105 +540,110 @@ private fun BattleStage(
         }
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(18.dp),
+            .padding(14.dp),
     ) {
-        Text(if (monster.isBoss) "FLOOR BOSS" else "ENCOUNTER", style = SaoTypography.sectionLabel, color = if (monster.isBoss) SaoPalette.CancelRed else colors.accent)
-        Spacer(Modifier.height(8.dp))
-
-        // Monster
+        // Kiri: monster
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
+                .fillMaxHeight()
                 .clip(CardShape)
                 .background(Color.White.copy(alpha = 0.06f))
                 .border(1.dp, (if (monster.isBoss) SaoPalette.CancelRed else colors.accent).copy(alpha = 0.6f), CardShape)
                 .padding(14.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
+            Text(if (monster.isBoss) "FLOOR BOSS" else "ENCOUNTER", style = SaoTypography.sectionLabel, color = if (monster.isBoss) SaoPalette.CancelRed else colors.accent)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(monster.name.uppercase(), style = SaoTypography.panelTitle, color = Color.White, modifier = Modifier.weight(1f))
                 Text("LV ${monster.level}", style = SaoTypography.chip, color = SaoPalette.CancelRed)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             MonsterSilhouette(isBoss = monster.isBoss, shake = shake.value)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             WorldBar("HP", battle.monsterHp / monster.maxHp.toFloat(), "${battle.monsterHp} / ${monster.maxHp}", SaoPalette.CancelRed)
         }
 
-        Spacer(Modifier.height(12.dp))
-        // Pemain
-        WorldBar("HP", battle.playerHp / battle.playerMaxHp.toFloat(), "${battle.playerHp} / ${battle.playerMaxHp}", hpColorFor((battle.playerHp * 100f / battle.playerMaxHp).toInt()))
-        Spacer(Modifier.height(6.dp))
-        WorldBar("MP", battle.playerMp / battle.playerMaxMp.toFloat(), "${battle.playerMp} / ${battle.playerMaxMp}", colors.mpBar)
+        Spacer(Modifier.width(12.dp))
 
-        Spacer(Modifier.height(12.dp))
-        // Log
+        // Kanan: pemain, log, aksi
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(CardShape)
-                .background(Color.Black.copy(alpha = 0.35f))
-                .padding(10.dp),
+                .weight(1.2f)
+                .fillMaxHeight(),
         ) {
-            battle.log.forEachIndexed { i, line ->
-                Text(
-                    "› $line",
-                    style = SaoTypography.itemCaption,
-                    color = Color.White.copy(alpha = 0.45f + 0.55f * (i + 1) / battle.log.size),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        if (battle.result == BattleResult.ONGOING) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton("Attack", Icons.Filled.Whatshot, colors.accent, Modifier.weight(1f)) {
-                    onPlaySound(SaoSfx.CLICK)
-                    onAction(BattleAction.ATTACK)
-                }
-                ActionButton(
-                    "$skillName ${skillCost}MP",
-                    Icons.Filled.AutoAwesome,
-                    if (battle.playerMp >= skillCost) Color(0xFFB388FF) else Color.Gray,
-                    Modifier.weight(1f),
-                ) {
-                    onPlaySound(SaoSfx.CLICK)
-                    onAction(BattleAction.SWORD_SKILL)
+            WorldBar("HP", battle.playerHp / battle.playerMaxHp.toFloat(), "${battle.playerHp} / ${battle.playerMaxHp}", hpColorFor((battle.playerHp * 100f / battle.playerMaxHp).toInt()))
+            Spacer(Modifier.height(4.dp))
+            WorldBar("MP", battle.playerMp / battle.playerMaxMp.toFloat(), "${battle.playerMp} / ${battle.playerMaxMp}", colors.mpBar)
+            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(CardShape)
+                    .background(Color.Black.copy(alpha = 0.35f))
+                    .padding(8.dp),
+            ) {
+                battle.log.takeLast(4).forEachIndexed { i, line ->
+                    Text(
+                        "› $line",
+                        style = SaoTypography.itemCaption,
+                        color = Color.White.copy(alpha = 0.5f + 0.5f * (i + 1) / 4f),
+                        maxLines = 1,
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton("Potion x${battle.potions}", Icons.Filled.Favorite, if (battle.potions > 0) SaoPalette.HpGreen else Color.Gray, Modifier.weight(1f)) {
-                    onPlaySound(SaoSfx.CLICK)
-                    onAction(BattleAction.POTION)
-                }
-                ActionButton("Flee", Icons.AutoMirrored.Filled.DirectionsRun, SaoPalette.HpYellow, Modifier.weight(1f)) {
-                    onPlaySound(SaoSfx.CLICK)
-                    onAction(BattleAction.FLEE)
-                }
-            }
-        } else {
-            val (title, tint) = when (battle.result) {
-                BattleResult.VICTORY -> "VICTORY" to SaoPalette.HpGreen
-                BattleResult.DEFEAT -> "DEFEATED" to SaoPalette.CancelRed
-                else -> "ESCAPED" to SaoPalette.HpYellow
-            }
-            Text(title, style = SaoTypography.hudClock, color = tint, modifier = Modifier.align(Alignment.CenterHorizontally))
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton("Kembali ke Kota", Icons.Filled.Flag, colors.accent, Modifier.weight(1f)) {
-                    onPlaySound(SaoSfx.CLICK)
-                    onFinish(false)
-                }
-                if (battle.result != BattleResult.DEFEAT && !monster.isBoss) {
-                    ActionButton("Hunt Lagi", Icons.Filled.Whatshot, SaoPalette.HpGreen, Modifier.weight(1f)) {
+            if (battle.result == BattleResult.ONGOING) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ActionButton("Attack", Icons.Filled.Whatshot, colors.accent, Modifier.weight(1f)) {
                         onPlaySound(SaoSfx.CLICK)
-                        onFinish(true)
+                        onAction(BattleAction.ATTACK)
+                    }
+                    ActionButton(
+                        "$skillName ${skillCost}MP",
+                        Icons.Filled.AutoAwesome,
+                        if (battle.playerMp >= skillCost) Color(0xFFB388FF) else Color.Gray,
+                        Modifier.weight(1f),
+                    ) {
+                        onPlaySound(SaoSfx.CLICK)
+                        onAction(BattleAction.SWORD_SKILL)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ActionButton("Potion x${battle.potions}", Icons.Filled.Favorite, if (battle.potions > 0) SaoPalette.HpGreen else Color.Gray, Modifier.weight(1f)) {
+                        onPlaySound(SaoSfx.CLICK)
+                        onAction(BattleAction.POTION)
+                    }
+                    ActionButton("Flee", Icons.AutoMirrored.Filled.DirectionsRun, SaoPalette.HpYellow, Modifier.weight(1f)) {
+                        onPlaySound(SaoSfx.CLICK)
+                        onAction(BattleAction.FLEE)
+                    }
+                }
+            } else {
+                val (title, tint) = when (battle.result) {
+                    BattleResult.VICTORY -> "VICTORY" to SaoPalette.HpGreen
+                    BattleResult.DEFEAT -> "DEFEATED" to SaoPalette.CancelRed
+                    else -> "ESCAPED" to SaoPalette.HpYellow
+                }
+                Text(title, style = SaoTypography.panelTitle, color = tint, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ActionButton("Kembali", Icons.Filled.Flag, colors.accent, Modifier.weight(1f)) {
+                        onPlaySound(SaoSfx.CLICK)
+                        onFinish(false)
+                    }
+                    if (battle.result != BattleResult.DEFEAT && !monster.isBoss) {
+                        ActionButton("Lagi", Icons.Filled.Whatshot, SaoPalette.HpGreen, Modifier.weight(1f)) {
+                            onPlaySound(SaoSfx.CLICK)
+                            onFinish(true)
+                        }
                     }
                 }
             }

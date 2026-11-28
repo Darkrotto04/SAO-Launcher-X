@@ -221,7 +221,8 @@ fun CharacterContent(
                     Spacer(Modifier.height(8.dp))
                     MiniStat("ATK", character.attack.toString())
                     MiniStat("DEF", character.defense.toString())
-                    MiniStat("COL", "%,d".format(character.col))
+                    MiniStat("GOLD", com.aincrad.launcher.domain.model.formatAmount(character.col))
+                    MiniStat("DIA", com.aincrad.launcher.domain.model.formatAmount(character.diamond))
                 }
             }
 
@@ -428,7 +429,7 @@ private fun DailyBonusRow(claimed: Boolean, onClaim: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text("DAILY LOGIN BONUS", style = SaoTypography.chip, color = colors.textPrimary)
-            Text("+50 EXP  ·  +100 COL", style = SaoTypography.itemCaption, color = colors.textSecondary)
+            Text("+50 EXP  ·  +100 GOLD", style = SaoTypography.itemCaption, color = colors.textSecondary)
         }
         Text(
             text = if (claimed) "CLAIMED" else "CLAIM",

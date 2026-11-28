@@ -212,6 +212,19 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         spawn("chief", 1, 560f, 470f, 10f)
     }
 
+    /** Pindah ke titik masuk area (dari World Map). */
+    fun teleport(x: Float, y: Float) {
+        px = x.coerceIn(30f, worldW - 30f)
+        py = y.coerceIn(60f, worldH - 20f)
+        petX = px - 40f
+        petY = py + 10f
+        targetId = null
+        gathering = null
+        auto = false
+        joyX = 0f
+        joyY = 0f
+    }
+
     // ---------------- Input ----------------
 
     fun pressAttack() {

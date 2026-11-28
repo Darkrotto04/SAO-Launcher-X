@@ -80,6 +80,7 @@
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.SAOLauncher">
 

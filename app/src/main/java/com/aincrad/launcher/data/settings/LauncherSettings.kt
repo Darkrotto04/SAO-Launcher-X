@@ -37,10 +37,13 @@ data class SettingsSnapshot(
     val gestures: Map<HomeGesture, GestureAction> = DefaultGestureMap,
     val hideNavBar: Boolean = false,
     val hideStatusBar: Boolean = false,
+    /** Shortcut aplikasi di layar utama (AppInfo.key), berurutan. */
+    val homeShortcuts: List<String> = emptyList(),
 )
 
 const val FAVORITE_SLOTS = 6
 const val DEFAULT_PLAYER_NAME = "Player"
+const val MAX_HOME_SHORTCUTS = 10
 
 /** Pengaturan launcher yang persisten (DataStore Preferences). */
 class LauncherSettings(context: Context) {
@@ -67,6 +70,7 @@ class LauncherSettings(context: Context) {
                 },
                 hideNavBar = prefs[KEY_HIDE_NAV] ?: false,
                 hideStatusBar = prefs[KEY_HIDE_STATUS] ?: false,
+                homeShortcuts = prefs[KEY_HOME_SHORTCUTS]?.split(PAIR_SEP)?.filter { it.isNotBlank() }.orEmpty(),
             )
         }
 
@@ -160,6 +164,28 @@ class LauncherSettings(context: Context) {
         store.edit { it[KEY_HIDE_STATUS] = hide }
     }
 
+    // ---------------- Shortcut layar utama ----------------
+
+    /** @return false bila sudah penuh atau sudah ada. */
+    suspend fun addHomeShortcut(appKey: String): Boolean {
+        var ok = false
+        store.edit { prefs ->
+            val list = prefs[KEY_HOME_SHORTCUTS]?.split(PAIR_SEP)?.filter { it.isNotBlank() }.orEmpty()
+            if (appKey !in list && list.size < MAX_HOME_SHORTCUTS) {
+                prefs[KEY_HOME_SHORTCUTS] = (list + appKey).joinToString(PAIR_SEP)
+                ok = true
+            }
+        }
+        return ok
+    }
+
+    suspend fun removeHomeShortcut(appKey: String) {
+        store.edit { prefs ->
+            val list = prefs[KEY_HOME_SHORTCUTS]?.split(PAIR_SEP)?.filter { it.isNotBlank() }.orEmpty()
+            prefs[KEY_HOME_SHORTCUTS] = (list - appKey).joinToString(PAIR_SEP)
+        }
+    }
+
     private fun cleanName(name: String): String =
         name.replace(PAIR_SEP, "").replace(KV_SEP, "").trim().take(MAX_CATEGORY_LENGTH).ifBlank { "Kategori" }
 
@@ -192,6 +218,7 @@ class LauncherSettings(context: Context) {
         val KEY_GESTURES = stringPreferencesKey("gestures")
         val KEY_HIDE_NAV = booleanPreferencesKey("hide_nav_bar")
         val KEY_HIDE_STATUS = booleanPreferencesKey("hide_status_bar")
+        val KEY_HOME_SHORTCUTS = stringPreferencesKey("home_shortcuts")
         val KEY_PLAYER_NAME = stringPreferencesKey("player_name")
         val KEY_THEME = stringPreferencesKey("theme_id")
         val KEY_SFX_VOLUME = floatPreferencesKey("sfx_volume")

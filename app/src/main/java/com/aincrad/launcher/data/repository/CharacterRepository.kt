@@ -14,6 +14,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.QuestBook
+import com.aincrad.launcher.domain.model.RedeemCodes
+import com.aincrad.launcher.domain.model.RedeemKind
 import com.aincrad.launcher.domain.model.QuestDef
 import com.aincrad.launcher.domain.model.QuestType
 import com.aincrad.launcher.domain.model.AvatarPalette
@@ -120,6 +122,127 @@ class CharacterRepository(context: Context) {
             equipped.remove(slot)
             prefs[KEY_EQUIPPED] = encodeEquipped(equipped)
         }
+    }
+
+    // ---------------- Ekonomi: Gold, Diamond, Shop ----------------
+
+    suspend fun addDiamond(amount: Long) {
+        store.edit { it[KEY_DIAMOND] = ((it[KEY_DIAMOND] ?: 0L) + amount).coerceAtLeast(0L) }
+    }
+
+    /** Beli equipment. @return pesan error, atau null bila berhasil. */
+    suspend fun buyEquipment(itemId: String, withDiamond: Boolean): String? {
+        val item = ItemCatalog.get(itemId) ?: return "Item tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val owned = decodeOwned(prefs)
+            if (itemId in owned) {
+                error = "Kamu sudah memiliki ${item.name}."
+                return@edit
+            }
+            if (withDiamond) {
+                val bal = prefs[KEY_DIAMOND] ?: 0L
+                if (item.diamondPrice <= 0 || bal < item.diamondPrice) {
+                    error = "Diamond tidak cukup."
+                    return@edit
+                }
+                prefs[KEY_DIAMOND] = bal - item.diamondPrice
+            } else {
+                val bal = prefs[KEY_COL] ?: 0L
+                if (item.price <= 0 || bal < item.price) {
+                    error = "Gold tidak cukup."
+                    return@edit
+                }
+                prefs[KEY_COL] = bal - item.price
+            }
+            prefs[KEY_OWNED] = (owned + itemId).joinToString(",")
+        }
+        return error
+    }
+
+    /** Jual equipment yang tidak sedang dipakai. @return Gold yang didapat, atau null bila gagal. */
+    suspend fun sellEquipment(itemId: String): Long? {
+        val item = ItemCatalog.get(itemId) ?: return null
+        var gained: Long? = null
+        store.edit { prefs ->
+            val owned = decodeOwned(prefs)
+            if (itemId !in owned || itemId in decodeEquipped(prefs).values) return@edit
+            prefs[KEY_OWNED] = (owned - itemId).joinToString(",")
+            prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + item.sellPrice
+            gained = item.sellPrice
+        }
+        return gained
+    }
+
+    /** Beli potion. @return pesan error, atau null bila berhasil. */
+    suspend fun buyGood(goodId: String, qty: Int): String? {
+        val good = BagItems.get(goodId) ?: return "Item tidak dikenal."
+        if (good.buyPrice <= 0 || qty <= 0) return "Item ini tidak dijual."
+        val cost = good.buyPrice * qty
+        var error: String? = null
+        store.edit { prefs ->
+            val bal = prefs[KEY_COL] ?: 0L
+            if (bal < cost) {
+                error = "Gold tidak cukup."
+                return@edit
+            }
+            prefs[KEY_COL] = bal - cost
+            val bag = decodeBag(prefs).toMutableMap()
+            bag[goodId] = (bag[goodId] ?: 0) + qty
+            prefs[KEY_BAG] = encodeBag(bag)
+        }
+        return error
+    }
+
+    /** Jual material/potion. @return Gold yang didapat, atau null bila stok kurang. */
+    suspend fun sellGood(goodId: String, qty: Int): Long? {
+        val good = BagItems.get(goodId) ?: return null
+        var gained: Long? = null
+        store.edit { prefs ->
+            val bag = decodeBag(prefs).toMutableMap()
+            val have = bag[goodId] ?: 0
+            if (qty <= 0 || have < qty) return@edit
+            if (have == qty) bag.remove(goodId) else bag[goodId] = have - qty
+            prefs[KEY_BAG] = encodeBag(bag)
+            val total = good.sellPrice * qty
+            prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + total
+            gained = total
+        }
+        return gained
+    }
+
+    /** Tukar Diamond ke Gold (1 Diamond = 1.000 Gold). */
+    suspend fun exchangeDiamond(diamonds: Long): Boolean {
+        var ok = false
+        store.edit { prefs ->
+            val bal = prefs[KEY_DIAMOND] ?: 0L
+            if (diamonds <= 0 || bal < diamonds) return@edit
+            prefs[KEY_DIAMOND] = bal - diamonds
+            prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + diamonds * DIAMOND_TO_GOLD
+            ok = true
+        }
+        return ok
+    }
+
+    /** Klaim kode kupon. @return pesan hasil untuk ditampilkan. */
+    suspend fun redeem(code: String, kind: RedeemKind): String {
+        val match = RedeemCodes.find(code, kind) ?: return "Kode ${kind.label} tidak valid."
+        var message = ""
+        store.edit { prefs ->
+            val claimed = prefs[KEY_REDEEMED]?.split(",")?.toSet().orEmpty()
+            val tag = "${kind.name}:${match.sha256.take(16)}"
+            if (tag in claimed) {
+                message = "Kode ini sudah pernah diklaim."
+                return@edit
+            }
+            when (kind) {
+                RedeemKind.DIAMOND -> prefs[KEY_DIAMOND] = (prefs[KEY_DIAMOND] ?: 0L) + match.amount
+                RedeemKind.GOLD -> prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + match.amount
+            }
+            prefs[KEY_REDEEMED] = (claimed + tag).joinToString(",")
+            message = "Berhasil! +${"%,d".format(match.amount)} ${kind.label}."
+        }
+        return message
     }
 
     // ---------------- Tas ----------------
@@ -266,6 +389,7 @@ class CharacterRepository(context: Context) {
             bag = decodeBag(prefs),
             questIndex = prefs[KEY_QUEST_INDEX] ?: 0,
             questProgress = prefs[KEY_QUEST_PROGRESS] ?: 0,
+            diamond = prefs[KEY_DIAMOND] ?: 0L,
         )
     }
 
@@ -325,6 +449,9 @@ class CharacterRepository(context: Context) {
         val KEY_SKIN = intPreferencesKey("skin_tone")
         val KEY_HAIRSTYLE = stringPreferencesKey("hair_style")
         val KEY_BAG = stringPreferencesKey("bag")
+        val KEY_DIAMOND = longPreferencesKey("diamond")
+        val KEY_REDEEMED = stringPreferencesKey("redeemed_codes")
+        const val DIAMOND_TO_GOLD = 1_000L
         val KEY_QUEST_INDEX = intPreferencesKey("quest_index")
         val KEY_QUEST_PROGRESS = intPreferencesKey("quest_progress")
         val KEY_CREATED = booleanPreferencesKey("character_created")

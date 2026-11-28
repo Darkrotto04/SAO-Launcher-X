@@ -4,6 +4,19 @@ import androidx.compose.runtime.Immutable
 
 enum class QuestType { KILL, GATHER }
 
+enum class GoodKind { POTION, MATERIAL }
+
+@Immutable
+data class GoodDef(
+    val id: String,
+    val name: String,
+    val kind: GoodKind,
+    /** Harga beli di Shop (0 = tidak dijual). */
+    val buyPrice: Long,
+    val sellPrice: Long,
+    val description: String,
+)
+
 /** Material & consumable di tas. */
 object BagItems {
     const val HP_POTION = "hp_potion"
@@ -11,11 +24,34 @@ object BagItems {
     const val HERB = "herb"
     const val COPPER_ORE = "copper_ore"
 
-    val names = mapOf(
-        HP_POTION to "HP Potion",
-        MP_POTION to "MP Potion",
-        HERB to "Herbal",
-        COPPER_ORE to "Bijih Tembaga",
+    val goods: List<GoodDef> = listOf(
+        GoodDef(HP_POTION, "HP Potion", GoodKind.POTION, 40, 10, "Memulihkan 40% HP."),
+        GoodDef(MP_POTION, "MP Potion", GoodKind.POTION, 50, 12, "Memulihkan 50% MP."),
+        GoodDef(HERB, "Herbal", GoodKind.MATERIAL, 0, 15, "Tanaman obat dari padang."),
+        GoodDef(COPPER_ORE, "Bijih Tembaga", GoodKind.MATERIAL, 0, 25, "Bahan tempa dasar."),
+        GoodDef("boar_hide", "Kulit Babi Hutan", GoodKind.MATERIAL, 0, 12, "Drop Wild Boar."),
+        GoodDef("slime_jelly", "Jeli Slime", GoodKind.MATERIAL, 0, 10, "Drop Blue Slime."),
+        GoodDef("wolf_fang", "Taring Serigala", GoodKind.MATERIAL, 0, 30, "Drop Dire Wolf."),
+        GoodDef("hornet_stinger", "Sengat Tawon", GoodKind.MATERIAL, 0, 40, "Drop Giant Hornet."),
+        GoodDef("kobold_badge", "Lencana Kobold", GoodKind.MATERIAL, 0, 60, "Drop Kobold Scout."),
+        GoodDef("treant_branch", "Ranting Treant", GoodKind.MATERIAL, 0, 90, "Drop Little Treant."),
+        GoodDef("chief_crown", "Mahkota Chieftain", GoodKind.MATERIAL, 0, 1_500, "Drop langka Kobold Chieftain."),
+    )
+    private val byId = goods.associateBy { it.id }
+
+    fun get(id: String): GoodDef? = byId[id]
+
+    val names: Map<String, String> = goods.associate { it.id to it.name }
+
+    /** Drop material per monster: id monster → (id material, peluang). */
+    val monsterMaterial: Map<String, Pair<String, Float>> = mapOf(
+        "boar" to ("boar_hide" to 0.6f),
+        "slime" to ("slime_jelly" to 0.6f),
+        "wolf" to ("wolf_fang" to 0.5f),
+        "hornet" to ("hornet_stinger" to 0.5f),
+        "kobold" to ("kobold_badge" to 0.45f),
+        "treant" to ("treant_branch" to 0.5f),
+        "chief" to ("chief_crown" to 0.5f),
     )
 
     val starter = mapOf(HP_POTION to 10, MP_POTION to 5)
