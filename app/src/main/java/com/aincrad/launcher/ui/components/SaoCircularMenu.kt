@@ -1,0 +1,266 @@
+package com.aincrad.launcher.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.Backpack
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.aincrad.launcher.core.audio.SaoSfx
+import com.aincrad.launcher.ui.theme.SaoTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** 5 kategori menu utama (pemetaan fungsi HP ke fitur game). */
+enum class SaoMenuCategory(val label: String, val icon: ImageVector) {
+    PROFILE("Player", Icons.Filled.Person),
+    INVENTORY("Items", Icons.Filled.Backpack),
+    SKILLS("Skills", Icons.AutoMirrored.Filled.DirectionsRun),
+    PARTY("Party", Icons.Filled.Groups),
+    SYSTEM("System", Icons.Filled.Settings),
+}
+
+/**
+ * Menu utama vertikal berisi tombol lingkaran.
+ * Saat [visible] menjadi true: tombol muncul berurutan (cascade) dari atas
+ * dengan spring, dan [SaoSfx.MENU_OPEN] diputar.
+ */
+@Composable
+fun SaoCircularMenu(
+    visible: Boolean,
+    selected: SaoMenuCategory?,
+    onSelect: (SaoMenuCategory) -> Unit,
+    onPlaySound: (SaoSfx) -> Unit,
+    modifier: Modifier = Modifier,
+    categories: List<SaoMenuCategory> = SaoMenuCategory.entries,
+    buttonSize: Dp = 60.dp,
+    spacing: Dp = 16.dp,
+    playOpenSound: Boolean = true,
+) {
+    val colors = SaoTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val inPreview = LocalInspectionMode.current
+    val progress = remember(categories) {
+        categories.map { Animatable(if (inPreview && visible) 1f else 0f) }
+    }
+
+    LaunchedEffect(visible, categories) {
+        if (visible) {
+            if (playOpenSound) onPlaySound(SaoSfx.MENU_OPEN)
+            progress.forEachIndexed { index, anim ->
+                launch {
+                    delay(index * 55L)
+                    anim.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 380f))
+                }
+            }
+        } else {
+            progress.asReversed().forEachIndexed { index, anim ->
+                launch {
+                    delay(index * 25L)
+                    anim.animateTo(0f, tween(durationMillis = 140))
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier.drawBehind {
+            // "Tulang punggung" tipis yang menghubungkan tombol-tombol.
+            if (progress.isEmpty()) return@drawBehind
+            val lineAlpha = progress.last().value.coerceIn(0f, 1f) * 0.55f
+            if (lineAlpha <= 0f) return@drawBehind
+            val half = buttonSize.toPx() / 2f
+            drawLine(
+                brush = Brush.verticalGradient(
+                    listOf(Color.Transparent, colors.buttonBorder, colors.buttonBorder, Color.Transparent),
+                ),
+                start = Offset(size.width / 2f, half * 0.4f),
+                end = Offset(size.width / 2f, size.height - half * 0.4f),
+                strokeWidth = 1.5.dp.toPx(),
+                alpha = lineAlpha,
+            )
+        },
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        categories.forEachIndexed { index, category ->
+            val anim = progress[index]
+            SaoCircleButton(
+                icon = category.icon,
+                contentDescription = category.label,
+                isSelected = category == selected,
+                enabled = visible,
+                size = buttonSize,
+                modifier = Modifier.graphicsLayer {
+                    val p = anim.value
+                    alpha = p.coerceIn(0f, 1f)
+                    translationY = (1f - p) * -48.dp.toPx()
+                    val s = 0.6f + 0.4f * p
+                    scaleX = s
+                    scaleY = s
+                },
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onPlaySound(SaoSfx.CLICK)
+                    onSelect(category)
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Tombol lingkaran SAO: abu-abu metalik saat idle, oranye-emas bercahaya
+ * dengan pantulan spring + cincin pulsa saat aktif.
+ */
+@Composable
+fun SaoCircleButton(
+    icon: ImageVector,
+    contentDescription: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    size: Dp = 60.dp,
+) {
+    val colors = SaoTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+
+    val background by animateColorAsState(
+        targetValue = if (isSelected) colors.buttonActive else colors.buttonIdle,
+        animationSpec = tween(durationMillis = 180),
+        label = "circleBg",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isSelected) colors.buttonActiveIcon else colors.buttonIdleIcon,
+        animationSpec = tween(durationMillis = 180),
+        label = "circleIcon",
+    )
+    val selectScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "circleSelectScale",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        label = "circlePressScale",
+    )
+    val glow by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "circleGlow",
+    )
+
+    val pulseTransition = rememberInfiniteTransition(label = "circlePulse")
+    val pulse by pulseTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+        label = "circlePulseValue",
+    )
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                val s = selectScale * pressScale
+                scaleX = s
+                scaleY = s
+            }
+            .drawBehind {
+                val radius = this.size.minDimension / 2f
+                if (glow > 0f) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(colors.buttonActiveGlow.copy(alpha = 0.65f * glow), Color.Transparent),
+                            center = center,
+                            radius = radius * 1.7f,
+                        ),
+                        radius = radius * 1.7f,
+                    )
+                    drawCircle(
+                        color = colors.buttonActiveGlow,
+                        radius = radius * (1f + 0.4f * pulse),
+                        alpha = (1f - pulse) * 0.6f * glow,
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                } else {
+                    drawCircle(
+                        color = Color.Black.copy(alpha = 0.18f),
+                        radius = radius,
+                        center = center + Offset(0f, 2.dp.toPx()),
+                    )
+                }
+            }
+            .clip(CircleShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(lerp(background, Color.White, 0.35f), background, lerp(background, Color.Black, 0.12f)),
+                ),
+            )
+            .border(width = 1.5.dp, color = colors.buttonBorder, shape = CircleShape)
+            .semantics { selected = isSelected }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = iconTint,
+            modifier = Modifier.size(size * 0.46f),
+        )
+    }
+}
