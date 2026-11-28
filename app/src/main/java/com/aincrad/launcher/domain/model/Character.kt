@@ -86,7 +86,13 @@ data class CharacterState(
     val look: AvatarLook = AvatarLook(),
     /** false = pemain belum melewati Character Creation. */
     val hasCreatedCharacter: Boolean = false,
+    /** Isi tas: id → jumlah (potion & material). */
+    val bag: Map<String, Int> = BagItems.starter,
+    val questIndex: Int = 0,
+    val questProgress: Int = 0,
 ) {
+    val currentQuest: QuestDef? get() = QuestBook.get(questIndex)
+
     val race: Race get() = look.race
     val charClass: CharClass get() = look.charClass
 

@@ -367,6 +367,12 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 onLogout = viewModel::closeWorld,
                 onSaveAvatar = viewModel::saveAvatar,
                 onCancelCreate = viewModel::cancelCreate,
+                onEnterField = viewModel::worldEnterField,
+                onExitField = viewModel::worldExitField,
+                onFieldKill = viewModel::fieldKill,
+                onFieldGather = viewModel::fieldGather,
+                onFieldConsume = viewModel::fieldConsume,
+                onFieldDeath = viewModel::fieldDeath,
                 onPlaySound = viewModel::playSound,
             )
         }

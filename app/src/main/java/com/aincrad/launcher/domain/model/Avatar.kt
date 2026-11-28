@@ -84,6 +84,14 @@ enum class CharClass(
 
 enum class Gender(val label: String) { MALE("Pria"), FEMALE("Wanita") }
 
+enum class HairStyle(val label: String) {
+    SHORT("Pendek"),
+    SPIKY("Jabrik"),
+    LONG("Panjang"),
+    TWIN_TAILS("Twin-tail"),
+    PONYTAIL("Kuncir"),
+}
+
 /** Palet warna yang bisa dipilih (ARGB). */
 object AvatarPalette {
     val hair = listOf(
@@ -105,4 +113,5 @@ data class AvatarLook(
     val hairColor: Int = 0,
     val outfitColor: Int = 0,
     val skinTone: Int = 0,
+    val hairStyle: HairStyle = HairStyle.SPIKY,
 )

@@ -68,6 +68,8 @@ import com.aincrad.launcher.domain.model.BattleResult
 import com.aincrad.launcher.domain.model.BattleState
 import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.MonsterDef
+import com.aincrad.launcher.ui.world.field.SaoFieldScreen
 import com.aincrad.launcher.ui.components.SaoAvatarPortrait
 import com.aincrad.launcher.ui.components.hudBarPath
 import com.aincrad.launcher.ui.theme.SaoPalette
@@ -75,7 +77,7 @@ import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
 import com.aincrad.launcher.ui.theme.hpColorFor
 
-enum class WorldStage { LOGIN, LINKING, CREATE, HUB, BATTLE }
+enum class WorldStage { LOGIN, LINKING, CREATE, HUB, BATTLE, FIELD }
 
 @Immutable
 data class WorldState(
@@ -85,6 +87,9 @@ data class WorldState(
     val banner: String? = null,
     /** true = dibuka dari Character Status hanya untuk ubah avatar (tutup setelah simpan). */
     val createOnly: Boolean = false,
+    /** Notifikasi singkat di field (quest, drop, level up). */
+    val notice: String? = null,
+    val noticeId: Int = 0,
 )
 
 /** Level minimum untuk menantang Floor Boss. */
@@ -112,6 +117,12 @@ fun SaoWorldScreen(
     onLogout: () -> Unit,
     onSaveAvatar: (AvatarLook) -> Unit,
     onCancelCreate: () -> Unit,
+    onEnterField: () -> Unit,
+    onExitField: () -> Unit,
+    onFieldKill: (MonsterDef, String?) -> Unit,
+    onFieldGather: (String) -> Unit,
+    onFieldConsume: (String) -> Unit,
+    onFieldDeath: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     Box(
@@ -141,7 +152,20 @@ fun SaoWorldScreen(
                     onCancel = onCancelCreate,
                     onPlaySound = onPlaySound,
                 )
-                WorldStage.HUB -> HubStage(state, character, playerName, onHunt, onBoss, onOpenStatus, onComingSoon, onLogout, onPlaySound)
+                WorldStage.HUB -> HubStage(state, character, playerName, onEnterField, onHunt, onBoss, onOpenStatus, onComingSoon, onLogout, onPlaySound)
+                WorldStage.FIELD -> SaoFieldScreen(
+                    character = character,
+                    playerName = playerName,
+                    notice = state.notice,
+                    noticeId = state.noticeId,
+                    onKill = onFieldKill,
+                    onGather = onFieldGather,
+                    onConsume = onFieldConsume,
+                    onDeath = onFieldDeath,
+                    onExit = onExitField,
+                    onOpenStatus = onOpenStatus,
+                    onPlaySound = onPlaySound,
+                )
                 WorldStage.BATTLE -> state.battle?.let { BattleStage(it, character.charClass.skillName, character.charClass.skillMpCost, onBattleAction, onBattleFinish, onPlaySound) }
             }
         }
@@ -284,6 +308,7 @@ private fun HubStage(
     state: WorldState,
     character: CharacterState,
     playerName: String,
+    onEnterField: () -> Unit,
     onHunt: () -> Unit,
     onBoss: () -> Unit,
     onOpenStatus: () -> Unit,
@@ -360,9 +385,37 @@ private fun HubStage(
         }
 
         Spacer(Modifier.height(16.dp))
+        // Tombol utama: masuk field
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .clip(CardShape)
+                .background(Brush.horizontalGradient(listOf(Color(0xFF558B2F), Color(0xFF33691E))))
+                .border(1.dp, Color(0xFFAED581), CardShape)
+                .clickable {
+                    onPlaySound(SaoSfx.MENU_OPEN)
+                    onEnterField()
+                }
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Flag, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("KE FIELD: VERDANT PLAINS", style = SaoTypography.chip, color = Color.White)
+                Text(
+                    character.currentQuest?.let { "Quest: ${it.title} (${character.questProgress}/${it.count})" } ?: "Jelajah bebas, gather, auto-hunt",
+                    style = SaoTypography.itemCaption,
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
         val bossUnlocked = character.level >= BOSS_MIN_LEVEL
         val tiles = listOf(
-            HubTile("Hunt", "Lawan monster acak", Icons.Filled.Whatshot, true) { onHunt() },
+            HubTile("Arena", "Duel giliran cepat", Icons.Filled.Whatshot, true) { onHunt() },
             HubTile("Floor Boss", if (bossUnlocked) "Tantang penguasa lantai" else "Butuh LV $BOSS_MIN_LEVEL", Icons.Filled.LocalFireDepartment, bossUnlocked) { onBoss() },
             HubTile("Status", "Stat & equipment", Icons.Filled.Person, true) { onOpenStatus() },
             HubTile("Quest", "Segera hadir", Icons.Filled.Flag, true) { onComingSoon("Quest Board") },

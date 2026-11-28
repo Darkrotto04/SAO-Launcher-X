@@ -1,0 +1,615 @@
+package com.aincrad.launcher.ui.world.field
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Healing
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.aincrad.launcher.core.audio.SaoSfx
+import com.aincrad.launcher.domain.model.BagItems
+import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.MonsterDef
+import com.aincrad.launcher.ui.components.SaoAvatarPortrait
+import com.aincrad.launcher.ui.theme.SaoPalette
+import com.aincrad.launcher.ui.theme.SaoTheme
+import com.aincrad.launcher.ui.theme.SaoTypography
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+private val Panel = Color(0xB3101820)
+private val PanelShape = RoundedCornerShape(8.dp)
+
+/**
+ * Field real-time "Verdant Plains" (Floor 1):
+ * joystick kiri, tombol serang + skill + AUTO kanan bawah, minimap, quest tracker,
+ * bar HP/MP/EXP, slot potion, gather herbal & bijih.
+ */
+@Composable
+fun SaoFieldScreen(
+    character: CharacterState,
+    playerName: String,
+    notice: String?,
+    noticeId: Int,
+    onKill: (MonsterDef, String?) -> Unit,
+    onGather: (String) -> Unit,
+    onConsume: (String) -> Unit,
+    onDeath: () -> Unit,
+    onExit: () -> Unit,
+    onOpenStatus: () -> Unit,
+    onPlaySound: (SaoSfx) -> Unit,
+) {
+    val colors = SaoTheme.colors
+    val density = LocalDensity.current
+    val kill by rememberUpdatedState(onKill)
+    val gather by rememberUpdatedState(onGather)
+    val consume by rememberUpdatedState(onConsume)
+    val death by rememberUpdatedState(onDeath)
+
+    val engine = remember {
+        lateinit var ref: FieldEngine
+        val events = object : FieldEvents {
+            override fun onKill(monster: MonsterDef, dropItemId: String?) = kill(monster, dropItemId)
+            override fun onGather(nodeType: String) = gather(nodeType)
+            override fun onUsePotion(itemId: String): Boolean {
+                val count = ref.character.bag[itemId] ?: 0
+                if (count <= 0) return false
+                // Kurangi lokal dulu agar responsif; ViewModel menyimpan permanen.
+                ref.character = ref.character.copy(bag = ref.character.bag + (itemId to count - 1))
+                consume(itemId)
+                return true
+            }
+            override fun onDeath() = death()
+        }
+        FieldEngine(events).also {
+            ref = it
+            it.character = character
+            it.hp = character.maxHp
+            it.mp = character.maxMp
+        }
+    }
+    LaunchedEffect(character) { engine.character = character }
+
+    val camera = remember { FieldCamera() }
+    val textMeasurer = rememberTextMeasurer(cacheSize = 64)
+    var frame by remember { mutableLongStateOf(0L) }
+    var hudTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(engine) {
+        var last = withFrameNanos { it }
+        var hudAcc = 0f
+        while (true) {
+            withFrameNanos { now ->
+                val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                last = now
+                engine.update(dt)
+                frame = now
+                hudAcc += dt
+                if (hudAcc > 0.1f) {
+                    hudAcc = 0f
+                    hudTick++
+                }
+            }
+        }
+    }
+
+    // Joystick
+    var joyCenter by remember { mutableStateOf<Offset?>(null) }
+    var joyKnob by remember { mutableStateOf(Offset.Zero) }
+    val joyRadius = with(density) { 56.dp.toPx() }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Skala: pemain (120 unit) ≈ 78dp tinggi di layar
+        camera.scale = with(density) { 78.dp.toPx() } / 120f
+
+        Canvas(Modifier.fillMaxSize()) {
+            frame // baca agar redraw tiap frame
+            renderField(engine, camera, character.look, colors.accent, playerName, textMeasurer)
+        }
+
+        // Area joystick (setengah kiri layar)
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(maxWidth * 0.55f)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { p ->
+                            joyCenter = p
+                            joyKnob = Offset.Zero
+                        },
+                        onDrag = { change, drag ->
+                            change.consume()
+                            var k = joyKnob + drag
+                            val len = hypot(k.x, k.y)
+                            if (len > joyRadius) k = k * (joyRadius / len)
+                            joyKnob = k
+                            engine.joyX = k.x / joyRadius
+                            engine.joyY = k.y / joyRadius
+                        },
+                        onDragEnd = {
+                            joyCenter = null
+                            engine.joyX = 0f
+                            engine.joyY = 0f
+                        },
+                        onDragCancel = {
+                            joyCenter = null
+                            engine.joyX = 0f
+                            engine.joyY = 0f
+                        },
+                    )
+                },
+        ) {
+            joyCenter?.let { c ->
+                Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(Color.White.copy(alpha = 0.12f), radius = joyRadius, center = c)
+                    drawCircle(Color.White.copy(alpha = 0.5f), radius = joyRadius, center = c, style = Stroke(width = 3f))
+                    drawCircle(Color.White.copy(alpha = 0.7f), radius = joyRadius * 0.42f, center = c + joyKnob)
+                }
+            }
+        }
+
+        // ---------------- HUD ----------------
+        hudTick.let { _ ->
+            // Kiri atas: area + minimap
+            Column(
+                Modifier
+                    .statusBarsPadding()
+                    .padding(10.dp),
+            ) {
+                Text(
+                    "VERDANT PLAINS · F1",
+                    style = SaoTypography.itemCaption,
+                    color = Color.White,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                        .background(Panel)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+                Minimap(engine, Modifier.size(112.dp))
+            }
+
+            // Tengah atas: target
+            engine.target?.let { t ->
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 8.dp)
+                        .widthIn(max = 220.dp)
+                        .clip(PanelShape)
+                        .background(Panel)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        "Lv.${t.def.level} ${t.def.name}" + if (t.def.isBoss) "  [BOSS]" else "",
+                        style = SaoTypography.chip,
+                        color = if (t.def.isBoss) Color(0xFFFF8A80) else Color.White,
+                    )
+                    Bar(t.hp / t.def.maxHp.toFloat(), Color(0xFFE53935), "${t.hp} / ${t.def.maxHp}", 160.dp)
+                }
+            }
+
+            // Kanan atas: quest + tombol
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(10.dp),
+                horizontalAlignment = Alignment.End,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SmallButton(Icons.Filled.Person, "Status") {
+                        onPlaySound(SaoSfx.CLICK)
+                        onOpenStatus()
+                    }
+                    SmallButton(Icons.AutoMirrored.Filled.ExitToApp, "Kota") {
+                        onPlaySound(SaoSfx.CLICK)
+                        onExit()
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                QuestTracker(character)
+            }
+
+            // Notifikasi (quest selesai, drop, level up)
+            if (notice != null) {
+                NoticeBanner(notice, noticeId, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 70.dp))
+            }
+
+            // Bawah tengah: avatar + HP/MP
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(PanelShape)
+                        .background(Panel)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                ) {
+                    Box(contentAlignment = Alignment.BottomCenter) {
+                        SaoAvatarPortrait(character.look, 36.dp, accent = colors.accent)
+                        Text(
+                            "${character.level}",
+                            style = SaoTypography.chip,
+                            color = Color.White,
+                            modifier = Modifier
+                                .offset(y = 6.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent)
+                                .padding(horizontal = 5.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Bar(engine.hp / engine.maxHp.toFloat(), SaoPalette.HpGreen, "${engine.hp} / ${engine.maxHp}", 150.dp)
+                        Spacer(Modifier.height(3.dp))
+                        Bar(engine.mp / engine.maxMp.toFloat(), Color(0xFF42A5F5), "${engine.mp} / ${engine.maxMp}", 150.dp)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Bar(character.expFraction, Color(0xFFFFD54F), "EXP ${(character.expFraction * 100).roundToInt()}%", 220.dp, thin = true)
+            }
+
+            // Kiri bawah: potion
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PotionSlot(Color(0xFFE91E63), engine.character.bag[BagItems.HP_POTION] ?: 0) { engine.usePotion(BagItems.HP_POTION) }
+                PotionSlot(Color(0xFF2196F3), engine.character.bag[BagItems.MP_POTION] ?: 0) { engine.usePotion(BagItems.MP_POTION) }
+            }
+
+            // Kanan bawah: serang, skill, auto, gather
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 14.dp, bottom = 14.dp)
+                    .size(200.dp),
+            ) {
+                ActionButton(
+                    icon = Icons.Filled.Whatshot,
+                    size = 78.dp,
+                    tint = colors.accent,
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                ) { engine.pressAttack() }
+                SkillButton(engine, FieldSkill.CLASS_SKILL, Icons.Filled.AutoAwesome, character.charClass.skillName, Modifier.align(Alignment.BottomEnd).offset(x = (-92).dp, y = (-4).dp), onPlaySound)
+                SkillButton(engine, FieldSkill.WHIRL, Icons.Filled.Sync, "Spin", Modifier.align(Alignment.BottomEnd).offset(x = (-74).dp, y = (-72).dp), onPlaySound)
+                SkillButton(engine, FieldSkill.FIRST_AID, Icons.Filled.Healing, "Heal", Modifier.align(Alignment.BottomEnd).offset(x = (-8).dp, y = (-94).dp), onPlaySound)
+                // AUTO
+                Text(
+                    "AUTO",
+                    style = SaoTypography.chip,
+                    color = if (engine.auto) Color.Black else Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(y = (-6).dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (engine.auto) Color(0xFFFFD54F) else Panel)
+                        .border(1.dp, Color(0xFFFFD54F), RoundedCornerShape(50))
+                        .clickable {
+                            onPlaySound(SaoSfx.CLICK)
+                            engine.auto = !engine.auto
+                        }
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+
+            // Gather
+            engine.nearbyNode()?.let { node ->
+                if (engine.gathering == null) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 120.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xE6FFF59D))
+                            .clickable {
+                                onPlaySound(SaoSfx.CLICK)
+                                engine.startGather()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Spa, contentDescription = null, tint = Color(0xFF33691E), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (node.type == NodeType.HERB) "PETIK ${node.type.label.uppercase()}" else "TAMBANG ${node.type.label.uppercase()}", style = SaoTypography.chip, color = Color(0xFF33691E))
+                    }
+                }
+            }
+            engine.gathering?.let { node ->
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 120.dp)
+                        .clip(PanelShape)
+                        .background(Panel)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(if (node.type == NodeType.HERB) "Memetik..." else "Menambang...", style = SaoTypography.chip, color = Color.White)
+                    Spacer(Modifier.height(4.dp))
+                    Bar(engine.gatherProgress, Color(0xFF9CCC65), "", 160.dp, thin = true)
+                }
+            }
+
+            if (engine.dead) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0x99000000)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("YOU DIED", style = SaoTypography.hudClock, color = SaoPalette.CancelRed)
+                        Text("Bangkit di gerbang kota dalam ${engine.respawnTimer.coerceAtLeast(0f).roundToInt()}...", style = SaoTypography.itemTitle, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Komponen HUD
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun Bar(fraction: Float, color: Color, text: String, width: Dp, thin: Boolean = false) {
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(if (thin) 8.dp else 14.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color.Black.copy(alpha = 0.55f)),
+    ) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f).compositeOver(color), color))),
+        )
+        if (text.isNotEmpty() && !thin) {
+            Text(text, style = SaoTypography.itemCaption, color = Color.White, modifier = Modifier.align(Alignment.Center))
+        }
+    }
+}
+
+private fun Color.compositeOver(background: Color): Color {
+    val a = alpha
+    return Color(
+        red = red * a + background.red * (1 - a),
+        green = green * a + background.green * (1 - a),
+        blue = blue * a + background.blue * (1 - a),
+        alpha = 1f,
+    )
+}
+
+@Composable
+private fun Minimap(engine: FieldEngine, modifier: Modifier) {
+    Canvas(
+        modifier
+            .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp))
+            .background(Color(0xCC33691E))
+            .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp)),
+    ) {
+        val k = size.width / engine.worldW
+        engine.paths.forEach { p ->
+            val path = Path().apply {
+                moveTo(p.first().x * k, p.first().y * k)
+                p.drop(1).forEach { lineTo(it.x * k, it.y * k) }
+            }
+            drawPath(path, Color(0xFFD7C79A), style = Stroke(width = 4f))
+        }
+        val (c, r) = engine.pond
+        drawOval(Color(0xFF29B6F6), topLeft = Offset((c.x - r.x) * k, (c.y - r.y) * k), size = Size(r.x * 2 * k, r.y * 2 * k))
+        engine.nodes.forEach { if (it.available) drawCircle(Color(0xFFFFF176), radius = 2f, center = Offset(it.x * k, it.y * k)) }
+        engine.monsters.forEach {
+            if (it.alive) drawCircle(if (it.def.isBoss) Color(0xFFFF1744) else Color(0xFFFF8A80), radius = if (it.def.isBoss) 5f else 2.2f, center = Offset(it.x * k, it.y * k))
+        }
+        drawCircle(Color.White, radius = 4.5f, center = Offset(engine.px * k, engine.py * k))
+        drawCircle(Color(0xFF29B6F6), radius = 3f, center = Offset(engine.px * k, engine.py * k))
+    }
+}
+
+@Composable
+private fun QuestTracker(character: CharacterState) {
+    val quest = character.currentQuest
+    Column(
+        modifier = Modifier
+            .widthIn(max = 190.dp)
+            .clip(PanelShape)
+            .background(Color(0xCCB36B00))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Flag, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(if (quest == null) "[Main] Selesai" else "[Main] ${quest.title}", style = SaoTypography.chip, color = Color.White, maxLines = 1)
+        }
+        if (quest != null) {
+            Text(quest.description, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.85f), maxLines = 2)
+            Text("${character.questProgress} / ${quest.count}", style = SaoTypography.chip, color = Color(0xFFFFF59D))
+        } else {
+            Text("Semua quest Floor 1 selesai!", style = SaoTypography.itemCaption, color = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun NoticeBanner(text: String, id: Int, modifier: Modifier) {
+    var visible by remember(id) { mutableStateOf(true) }
+    LaunchedEffect(id) {
+        kotlinx.coroutines.delay(3500)
+        visible = false
+    }
+    if (!visible) return
+    Text(
+        text,
+        style = SaoTypography.chip,
+        color = Color.White,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .widthIn(max = 300.dp)
+            .clip(PanelShape)
+            .background(Color(0xE6006064))
+            .border(1.dp, Color(0xFF80DEEA), PanelShape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun SmallButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .clip(PanelShape)
+            .background(Panel)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text(label, style = SaoTypography.itemCaption, color = Color.White)
+    }
+}
+
+@Composable
+private fun PotionSlot(color: Color, count: Int, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(46.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Panel)
+            .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Favorite, contentDescription = null, tint = if (count > 0) color else Color.Gray, modifier = Modifier.size(26.dp))
+        Text(
+            "$count",
+            style = SaoTypography.itemCaption,
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 3.dp),
+        )
+    }
+}
+
+@Composable
+private fun ActionButton(icon: ImageVector, size: Dp, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Brush.radialGradient(listOf(Color(0xCC2B3A4A), Color(0xCC0E141B))))
+            .border(2.dp, tint, CircleShape)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = "Serang", tint = Color.White, modifier = Modifier.size(size * 0.45f))
+    }
+}
+
+@Composable
+private fun SkillButton(
+    engine: FieldEngine,
+    skill: FieldSkill,
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier,
+    onPlaySound: (SaoSfx) -> Unit,
+) {
+    val cd = engine.skillCd[skill.ordinal]
+    val fraction = if (cd > 0f) cd / skill.cooldown else 0f
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(Brush.radialGradient(listOf(Color(0xCC3E5A3A), Color(0xCC14200F))))
+            .border(2.dp, Color(0xFFAED581), CircleShape)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                if (cd <= 0f) onPlaySound(SaoSfx.CLICK)
+                engine.pressSkill(skill)
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(26.dp))
+        if (fraction > 0f) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawArc(Color(0xAA000000), -90f, 360f * fraction, useCenter = true)
+            }
+            Text("${cd.roundToInt().coerceAtLeast(1)}", style = SaoTypography.itemTitle, color = Color.White)
+        }
+    }
+}

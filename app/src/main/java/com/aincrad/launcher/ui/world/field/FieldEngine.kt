@@ -1,0 +1,635 @@
+package com.aincrad.launcher.ui.world.field
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import com.aincrad.launcher.domain.model.BagItems
+import com.aincrad.launcher.domain.model.Bestiary
+import com.aincrad.launcher.domain.model.CharClass
+import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.MonsterDef
+import com.aincrad.launcher.domain.model.Race
+import com.aincrad.launcher.domain.model.StatType
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** Callback dari engine ke ViewModel (persistensi EXP, item, quest). */
+interface FieldEvents {
+    fun onKill(monster: MonsterDef, dropItemId: String?)
+    fun onGather(nodeType: String)
+    /** @return true bila potion tersedia & terpakai. */
+    fun onUsePotion(itemId: String): Boolean
+    fun onDeath()
+}
+
+enum class DecorType { TREE, PINE, ROCK, BUSH, FLOWER, GRASS }
+
+class Decor(val type: DecorType, val x: Float, val y: Float, val size: Float, val variant: Int)
+
+enum class NodeType(val id: String, val label: String, val bagItem: String) {
+    HERB("herb", "Herbal", BagItems.HERB),
+    ORE("ore", "Bijih Tembaga", BagItems.COPPER_ORE),
+}
+
+class GatherNode(val id: Int, val type: NodeType, val x: Float, val y: Float) {
+    var respawn = 0f
+    val available get() = respawn <= 0f
+}
+
+enum class MonsterMode { IDLE, WANDER, CHASE, RETURN, DEAD }
+
+class FieldMonster(val id: Int, val def: MonsterDef, val homeX: Float, val homeY: Float) {
+    var x = homeX
+    var y = homeY
+    var hp = def.maxHp
+    var mode = MonsterMode.IDLE
+    var timer = 0f
+    var targetX = homeX
+    var targetY = homeY
+    var attackCd = 0f
+    var hitFlash = 0f
+    var respawn = 0f
+    var facingLeft = false
+    var animPhase = Random.nextFloat() * 6f
+    val alive get() = mode != MonsterMode.DEAD
+}
+
+class FloatText(val text: String, var x: Float, var y: Float, val color: Color, val big: Boolean) {
+    var life = 1f
+}
+
+enum class EffectType { SLASH, RING, HEAL, BURST, LEVEL }
+
+class Effect(val type: EffectType, val x: Float, val y: Float, val color: Color, val radius: Float, val duration: Float, val angle: Float = 0f) {
+    var t = 0f
+}
+
+/** Skill di bar kanan bawah. */
+enum class FieldSkill(val label: String, val cooldown: Float, val mpCost: Int) {
+    CLASS_SKILL("Skill", 5f, 12),
+    WHIRL("Spin", 7f, 10),
+    FIRST_AID("Heal", 15f, 15),
+}
+
+/**
+ * Logika game field real-time: gerak pemain, AI monster, combat, skill, gather, auto-hunt.
+ * Tidak memakai state Compose; layar memicu redraw lewat frame clock.
+ */
+class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
+
+    val worldW = 3000f
+    val worldH = 3000f
+    val spawnX = 1500f
+    val spawnY = 2780f
+
+    var character: CharacterState = CharacterState()
+        set(value) {
+            val oldMax = field.maxHp
+            field = value
+            maxHp = value.maxHp
+            maxMp = value.maxMp
+            if (oldMax != value.maxHp && hp > 0) hp = min(hp + (value.maxHp - oldMax).coerceAtLeast(0), maxHp)
+        }
+
+    // ---------------- Pemain ----------------
+    var px = spawnX
+    var py = spawnY
+    var facingLeft = false
+    var walking = false
+    var walkPhase = 0f
+    var maxHp = 150
+    var maxMp = 60
+    var hp = 150
+    var mp = 60
+    var attackAnim = 0f
+    var dead = false
+    var respawnTimer = 0f
+    var auto = false
+    var targetId: Int? = null
+    var attackCd = 0f
+    val skillCd = FloatArray(FieldSkill.entries.size)
+    var gathering: GatherNode? = null
+    var gatherProgress = 0f
+    var regenTimer = 0f
+    var time = 0f
+
+    // Pet pengikut
+    var petX = spawnX - 40f
+    var petY = spawnY + 10f
+
+    /** Vektor joystick -1..1 (diisi layar). */
+    var joyX = 0f
+    var joyY = 0f
+
+    val monsters = mutableListOf<FieldMonster>()
+    val nodes = mutableListOf<GatherNode>()
+    val decor = mutableListOf<Decor>()
+    val floats = mutableListOf<FloatText>()
+    val effects = mutableListOf<Effect>()
+    val paths: List<List<Offset>>
+    val pond = Offset(2250f, 1900f) to Offset(380f, 230f)
+
+    private val rnd = Random(seed)
+    private var nextId = 0
+
+    init {
+        paths = listOf(
+            listOf(Offset(1500f, 3000f), Offset(1480f, 2500f), Offset(1350f, 2000f), Offset(1450f, 1500f), Offset(1300f, 1000f), Offset(900f, 650f), Offset(560f, 480f)),
+            listOf(Offset(1450f, 1500f), Offset(1900f, 1350f), Offset(2400f, 1200f), Offset(2800f, 1100f)),
+            listOf(Offset(1350f, 2000f), Offset(800f, 2100f), Offset(300f, 2300f)),
+        )
+        generateDecor()
+        generateNodes()
+        generateMonsters()
+    }
+
+    // ---------------- Generator dunia ----------------
+
+    private fun nearPath(x: Float, y: Float, dist: Float): Boolean = paths.any { p ->
+        p.zipWithNext().any { (a, b) -> distToSegment(x, y, a, b) < dist }
+    }
+
+    private fun inPond(x: Float, y: Float, pad: Float = 0f): Boolean {
+        val (c, r) = pond
+        val dx = (x - c.x) / (r.x + pad)
+        val dy = (y - c.y) / (r.y + pad)
+        return dx * dx + dy * dy < 1f
+    }
+
+    private fun generateDecor() {
+        repeat(260) {
+            val x = rnd.nextFloat() * worldW
+            val y = rnd.nextFloat() * worldH
+            if (nearPath(x, y, 90f) || inPond(x, y, 80f)) return@repeat
+            if (hypot(x - spawnX, y - spawnY) < 200f) return@repeat
+            val r = rnd.nextFloat()
+            val type = when {
+                r < 0.45f -> DecorType.TREE
+                r < 0.6f -> DecorType.PINE
+                r < 0.75f -> DecorType.BUSH
+                else -> DecorType.ROCK
+            }
+            decor += Decor(type, x, y, 0.8f + rnd.nextFloat() * 0.5f, rnd.nextInt(3))
+        }
+        // Kumpulan batu timur (area tambang)
+        repeat(30) {
+            val x = 2350f + rnd.nextFloat() * 500f
+            val y = 2300f + rnd.nextFloat() * 450f
+            decor += Decor(DecorType.ROCK, x, y, 0.8f + rnd.nextFloat() * 0.7f, rnd.nextInt(3))
+        }
+        repeat(500) {
+            val x = rnd.nextFloat() * worldW
+            val y = rnd.nextFloat() * worldH
+            if (inPond(x, y, 10f)) return@repeat
+            decor += Decor(if (rnd.nextFloat() < 0.35f) DecorType.FLOWER else DecorType.GRASS, x, y, 0.7f + rnd.nextFloat() * 0.6f, rnd.nextInt(4))
+        }
+    }
+
+    private fun generateNodes() {
+        val herbAreas = listOf(Offset(1100f, 2450f), Offset(1800f, 2300f), Offset(800f, 1800f), Offset(1700f, 1600f))
+        herbAreas.forEach { a -> repeat(3) { nodes += GatherNode(nextId++, NodeType.HERB, a.x + rnd.nextFloat() * 260f - 130f, a.y + rnd.nextFloat() * 200f - 100f) } }
+        repeat(8) { nodes += GatherNode(nextId++, NodeType.ORE, 2400f + rnd.nextFloat() * 420f, 2340f + rnd.nextFloat() * 380f) }
+    }
+
+    private fun generateMonsters() {
+        fun spawn(id: String, count: Int, cx: Float, cy: Float, spread: Float) {
+            val def = Bestiary.floor1.first { it.id == id }
+            repeat(count) {
+                monsters += FieldMonster(nextId++, def, cx + rnd.nextFloat() * spread * 2 - spread, cy + rnd.nextFloat() * spread * 2 - spread)
+            }
+        }
+        spawn("boar", 6, 1250f, 2350f, 260f)
+        spawn("slime", 6, 1850f, 2450f, 240f)
+        spawn("wolf", 5, 900f, 1700f, 260f)
+        spawn("hornet", 5, 1900f, 1550f, 260f)
+        spawn("kobold", 6, 1350f, 850f, 300f)
+        spawn("treant", 3, 2300f, 700f, 200f)
+        spawn("chief", 1, 560f, 470f, 10f)
+    }
+
+    // ---------------- Input ----------------
+
+    fun pressAttack() {
+        if (dead) return
+        gathering = null
+        val target = acquireTarget(attackRange() + 160f) ?: return
+        targetId = target.id
+        tryAttack(target)
+    }
+
+    fun pressSkill(skill: FieldSkill) {
+        if (dead) return
+        val i = skill.ordinal
+        if (skillCd[i] > 0f) return
+        val cost = if (skill == FieldSkill.CLASS_SKILL) character.charClass.skillMpCost else skill.mpCost
+        if (mp < cost) {
+            floats += FloatText("MP kurang", px, py - 110f, Color(0xFF64B5F6), false)
+            return
+        }
+        when (skill) {
+            FieldSkill.CLASS_SKILL -> {
+                val target = acquireTarget(attackRange() + 120f)
+                if (target == null && character.charClass != CharClass.CLERIC) return
+                castClassSkill(target)
+            }
+            FieldSkill.WHIRL -> {
+                effects += Effect(EffectType.RING, px, py - 20f, Color(0xFFFFD54F), 150f, 0.45f)
+                monsters.filter { it.alive && dist(it.x, it.y, px, py) < 150f }.forEach {
+                    damageMonster(it, (rollDamage(character.attack, it.def.defense) * 1.5f).roundToInt(), false)
+                    aggro(it)
+                }
+            }
+            FieldSkill.FIRST_AID -> {
+                val heal = (maxHp * 0.25f).roundToInt()
+                hp = min(maxHp, hp + heal)
+                effects += Effect(EffectType.HEAL, px, py - 40f, Color(0xFF69F0AE), 70f, 0.8f)
+                floats += FloatText("+$heal", px, py - 120f, Color(0xFF69F0AE), true)
+            }
+        }
+        mp -= cost
+        skillCd[i] = skill.cooldown
+        attackAnim = 1f
+    }
+
+    fun usePotion(itemId: String) {
+        if (dead) return
+        val isHp = itemId == BagItems.HP_POTION
+        if (isHp && hp >= maxHp) return
+        if (!isHp && mp >= maxMp) return
+        if (!events.onUsePotion(itemId)) {
+            floats += FloatText("Potion habis", px, py - 110f, Color.White, false)
+            return
+        }
+        val ratio = if (isHp && character.race == Race.ANGEL) 0.55f else 0.4f
+        if (isHp) {
+            val heal = (maxHp * ratio).roundToInt()
+            hp = min(maxHp, hp + heal)
+            floats += FloatText("+$heal", px, py - 120f, Color(0xFF69F0AE), true)
+        } else {
+            val gain = (maxMp * 0.5f).roundToInt()
+            mp = min(maxMp, mp + gain)
+            floats += FloatText("+$gain MP", px, py - 120f, Color(0xFF64B5F6), true)
+        }
+        effects += Effect(EffectType.HEAL, px, py - 40f, if (isHp) Color(0xFFFF8A80) else Color(0xFF82B1FF), 60f, 0.6f)
+    }
+
+    /** Node gather terdekat yang bisa dikerjakan (untuk tombol Gather). */
+    fun nearbyNode(): GatherNode? = nodes.filter { it.available && dist(it.x, it.y, px, py) < 80f }.minByOrNull { dist(it.x, it.y, px, py) }
+
+    fun startGather() {
+        if (dead) return
+        val node = nearbyNode() ?: return
+        gathering = node
+        gatherProgress = 0f
+    }
+
+    val target: FieldMonster? get() = targetId?.let { id -> monsters.firstOrNull { it.id == id && it.alive } }
+
+    // ---------------- Update ----------------
+
+    fun update(dt: Float) {
+        time += dt
+        floats.forEach { it.life -= dt; it.y -= 60f * dt }
+        floats.removeAll { it.life <= 0f }
+        effects.forEach { it.t += dt }
+        effects.removeAll { it.t >= it.duration }
+        attackAnim = max(0f, attackAnim - dt * 4f)
+        for (i in skillCd.indices) skillCd[i] = max(0f, skillCd[i] - dt)
+        attackCd = max(0f, attackCd - dt)
+
+        if (dead) {
+            respawnTimer -= dt
+            if (respawnTimer <= 0f) respawn()
+            updateMonsters(dt)
+            return
+        }
+
+        // Regenerasi pelan di luar combat
+        regenTimer += dt
+        if (regenTimer > 2f) {
+            regenTimer = 0f
+            val inCombat = monsters.any { it.mode == MonsterMode.CHASE }
+            if (!inCombat) {
+                hp = min(maxHp, hp + max(1, maxHp / 40))
+                mp = min(maxMp, mp + max(1, maxMp / 30))
+            } else {
+                mp = min(maxMp, mp + 1)
+            }
+        }
+
+        // Gerak manual
+        val joyLen = hypot(joyX, joyY)
+        var moved = false
+        if (joyLen > 0.15f) {
+            gathering = null
+            val speed = playerSpeed() * min(1f, joyLen)
+            moveBy(joyX / joyLen * speed * dt, joyY / joyLen * speed * dt)
+            moved = true
+        } else if (auto) {
+            moved = autoStep(dt)
+        } else {
+            target?.let { t -> if (attackCd <= 0f && dist(t.x, t.y, px, py) <= attackRange()) tryAttack(t) }
+        }
+        walking = moved
+        if (moved) walkPhase += dt * 11f
+
+        // Gathering
+        gathering?.let { node ->
+            if (!node.available || dist(node.x, node.y, px, py) > 90f) {
+                gathering = null
+            } else {
+                gatherProgress += dt / GATHER_TIME
+                if (gatherProgress >= 1f) {
+                    node.respawn = 25f
+                    gathering = null
+                    floats += FloatText("+1 ${node.type.label}", px, py - 120f, Color(0xFFFFF176), true)
+                    effects += Effect(EffectType.BURST, node.x, node.y - 20f, Color(0xFFFFF176), 50f, 0.5f)
+                    events.onGather(node.type.id)
+                }
+            }
+        }
+        nodes.forEach { if (it.respawn > 0f) it.respawn -= dt }
+
+        updateMonsters(dt)
+
+        // Pet mengikuti
+        val pTargetX = px + (if (facingLeft) 46f else -46f)
+        val pTargetY = py - 10f
+        petX += (pTargetX - petX) * min(1f, dt * 4f)
+        petY += (pTargetY - petY) * min(1f, dt * 4f)
+    }
+
+    private fun autoStep(dt: Float): Boolean {
+        // Pakai potion otomatis
+        if (hp < maxHp * 0.35f && (character.bag[BagItems.HP_POTION] ?: 0) > 0) usePotion(BagItems.HP_POTION)
+        if (hp < maxHp * 0.5f && skillCd[FieldSkill.FIRST_AID.ordinal] <= 0f && mp >= FieldSkill.FIRST_AID.mpCost) pressSkill(FieldSkill.FIRST_AID)
+
+        val t = target ?: monsters
+            .filter { it.alive && !it.def.isBoss && dist(it.x, it.y, px, py) < 700f }
+            .minByOrNull { dist(it.x, it.y, px, py) }
+            ?.also { targetId = it.id }
+            ?: return false
+        val d = dist(t.x, t.y, px, py)
+        return if (d > attackRange() * 0.9f) {
+            val speed = playerSpeed()
+            moveBy((t.x - px) / d * speed * dt, (t.y - py) / d * speed * dt)
+            true
+        } else {
+            facingLeft = t.x < px
+            if (skillCd[FieldSkill.CLASS_SKILL.ordinal] <= 0f && mp >= character.charClass.skillMpCost) {
+                pressSkill(FieldSkill.CLASS_SKILL)
+            } else if (attackCd <= 0f) {
+                tryAttack(t)
+            }
+            false
+        }
+    }
+
+    private fun updateMonsters(dt: Float) {
+        monsters.forEach { m ->
+            m.hitFlash = max(0f, m.hitFlash - dt * 4f)
+            m.attackCd = max(0f, m.attackCd - dt)
+            m.animPhase += dt * (if (m.mode == MonsterMode.CHASE) 9f else 4f)
+            if (m.mode == MonsterMode.DEAD) {
+                m.respawn -= dt
+                if (m.respawn <= 0f) {
+                    m.hp = m.def.maxHp
+                    m.x = m.homeX
+                    m.y = m.homeY
+                    m.mode = MonsterMode.IDLE
+                }
+                return@forEach
+            }
+            val dPlayer = dist(m.x, m.y, px, py)
+            val aggroRange = if (m.def.isBoss) 320f else 200f
+            when (m.mode) {
+                MonsterMode.IDLE -> {
+                    m.timer -= dt
+                    if (!dead && dPlayer < aggroRange && m.def.level >= 3) m.mode = MonsterMode.CHASE
+                    else if (m.timer <= 0f) {
+                        m.mode = MonsterMode.WANDER
+                        m.targetX = (m.homeX + rnd.nextFloat() * 240f - 120f).coerceIn(40f, worldW - 40f)
+                        m.targetY = (m.homeY + rnd.nextFloat() * 240f - 120f).coerceIn(40f, worldH - 40f)
+                        m.timer = 2f + rnd.nextFloat() * 3f
+                    }
+                }
+                MonsterMode.WANDER -> {
+                    if (!dead && dPlayer < aggroRange && m.def.level >= 3) {
+                        m.mode = MonsterMode.CHASE
+                    } else if (stepToward(m, m.targetX, m.targetY, 45f * dt)) {
+                        m.mode = MonsterMode.IDLE
+                        m.timer = 1.5f + rnd.nextFloat() * 2.5f
+                    }
+                }
+                MonsterMode.CHASE -> {
+                    val leash = dist(m.x, m.y, m.homeX, m.homeY)
+                    if (dead || leash > 650f) {
+                        m.mode = MonsterMode.RETURN
+                    } else {
+                        val reach = if (m.def.isBoss) 85f else 55f
+                        if (dPlayer > reach) {
+                            stepToward(m, px, py, (if (m.def.isBoss) 95f else 115f) * dt)
+                        } else if (m.attackCd <= 0f) {
+                            m.attackCd = if (m.def.isBoss) 1.6f else 1.4f
+                            monsterAttack(m)
+                        }
+                    }
+                }
+                MonsterMode.RETURN -> {
+                    m.hp = min(m.def.maxHp, m.hp + (m.def.maxHp * dt * 0.5f).toInt() + 1)
+                    if (stepToward(m, m.homeX, m.homeY, 160f * dt)) m.mode = MonsterMode.IDLE
+                }
+                MonsterMode.DEAD -> Unit
+            }
+        }
+    }
+
+    // ---------------- Combat ----------------
+
+    fun attackRange(): Float = when (character.charClass) {
+        CharClass.ARCHER -> 280f
+        CharClass.MAGE -> 240f
+        CharClass.CLERIC -> 120f
+        else -> 75f
+    }
+
+    private fun playerSpeed(): Float = 210f + character.totalOf(StatType.AGI) * 2f
+
+    private fun acquireTarget(range: Float): FieldMonster? {
+        target?.let { if (dist(it.x, it.y, px, py) <= range) return it }
+        return monsters.filter { it.alive && dist(it.x, it.y, px, py) <= range }.minByOrNull { dist(it.x, it.y, px, py) }
+    }
+
+    private fun tryAttack(t: FieldMonster) {
+        val d = dist(t.x, t.y, px, py)
+        facingLeft = t.x < px
+        if (d > attackRange()) {
+            targetId = t.id
+            return
+        }
+        if (attackCd > 0f) return
+        attackCd = 0.65f
+        attackAnim = 1f
+        val critChance = 0.05f + character.totalOf(StatType.DEX) * 0.01f + when (character.charClass) {
+            CharClass.ASSASSIN -> 0.10f
+            CharClass.ARCHER -> 0.05f
+            else -> 0f
+        }
+        val crit = rnd.nextFloat() < critChance
+        val dmg = rollDamage(character.attack, t.def.defense) * (if (crit) 2 else 1)
+        val angle = atan2(t.y - py, t.x - px)
+        effects += Effect(EffectType.SLASH, t.x, t.y - 30f, Color.White, 46f, 0.22f, angle)
+        damageMonster(t, dmg, crit)
+        aggro(t)
+    }
+
+    private fun castClassSkill(t: FieldMonster?) {
+        val cls = character.charClass
+        val color = when (cls) {
+            CharClass.MAGE -> Color(0xFFFF7043)
+            CharClass.CLERIC -> Color(0xFFFFF59D)
+            CharClass.ASSASSIN -> Color(0xFFB388FF)
+            CharClass.ARCHER -> Color(0xFF80DEEA)
+            CharClass.KNIGHT -> Color(0xFF90CAF9)
+            CharClass.SWORDSMAN -> Color(0xFF4FC3F7)
+        }
+        floats += FloatText(cls.skillName, px, py - 130f, color, false)
+        if (cls == CharClass.CLERIC) {
+            val heal = (maxHp * 0.35f).roundToInt()
+            hp = min(maxHp, hp + heal)
+            effects += Effect(EffectType.HEAL, px, py - 40f, color, 90f, 0.9f)
+            floats += FloatText("+$heal", px, py - 110f, Color(0xFF69F0AE), true)
+            t?.let { damageMonster(it, max(1, character.totalOf(StatType.INT) * 2), false); aggro(it) }
+            return
+        }
+        t ?: return
+        facingLeft = t.x < px
+        val base = rollDamage(character.attack, t.def.defense)
+        val dmg = when (cls) {
+            CharClass.SWORDSMAN -> (base * 2.4f).roundToInt()
+            CharClass.KNIGHT -> (base * 1.8f).roundToInt()
+            CharClass.ASSASSIN -> (base * 2.6f).roundToInt()
+            CharClass.MAGE -> max(1, (character.totalOf(StatType.INT) * 4 * (0.9f + rnd.nextFloat() * 0.2f) - t.def.defense * 0.25f).roundToInt())
+            CharClass.ARCHER -> (rollDamage(character.attack, 0) * 2.2f).roundToInt()
+            CharClass.CLERIC -> 0
+        }
+        effects += Effect(EffectType.BURST, t.x, t.y - 30f, color, 70f, 0.5f)
+        if (cls == CharClass.SWORDSMAN || cls == CharClass.ASSASSIN) {
+            effects += Effect(EffectType.SLASH, t.x, t.y - 30f, color, 70f, 0.3f, atan2(t.y - py, t.x - px))
+        }
+        damageMonster(t, dmg, cls == CharClass.ASSASSIN)
+        if (cls == CharClass.KNIGHT) t.attackCd = 2.5f
+        aggro(t)
+    }
+
+    private fun aggro(m: FieldMonster) {
+        if (m.alive) m.mode = MonsterMode.CHASE
+        targetId = m.id
+    }
+
+    private fun damageMonster(m: FieldMonster, dmg: Int, crit: Boolean) {
+        if (!m.alive) return
+        m.hp = max(0, m.hp - dmg)
+        m.hitFlash = 1f
+        floats += FloatText(if (crit) "$dmg!" else "$dmg", m.x + rnd.nextFloat() * 20f - 10f, m.y - 70f, if (crit) Color(0xFFFFAB00) else Color.White, crit)
+        if (m.hp <= 0) {
+            m.mode = MonsterMode.DEAD
+            m.respawn = if (m.def.isBoss) 60f else 10f
+            if (targetId == m.id) targetId = null
+            val luck = character.totalOf(StatType.LUK) * 0.005f
+            val drop = m.def.dropItemId?.takeIf { rnd.nextFloat() < m.def.dropChance + luck }
+            floats += FloatText("+${m.def.exp} EXP", m.x, m.y - 100f, Color(0xFFB2FF59), false)
+            effects += Effect(EffectType.BURST, m.x, m.y - 20f, Color(0xFFFFFFFF), 60f, 0.4f)
+            events.onKill(m.def, drop)
+        }
+    }
+
+    private fun monsterAttack(m: FieldMonster) {
+        val dodgeBonus = if (character.race == Race.BEASTKIN) 0.06f else 0f
+        if (rnd.nextFloat() < 0.03f + dodgeBonus + character.totalOf(StatType.AGI) * 0.01f) {
+            floats += FloatText("MISS", px, py - 90f, Color(0xFFB0BEC5), false)
+            return
+        }
+        val dmg = rollDamage(m.def.attack, character.defense)
+        hp = max(0, hp - dmg)
+        floats += FloatText("-$dmg", px, py - 90f, Color(0xFFFF5252), false)
+        gathering = null
+        if (targetId == null) targetId = m.id
+        if (hp <= 0) {
+            dead = true
+            respawnTimer = 4f
+            auto = false
+            events.onDeath()
+        }
+    }
+
+    private fun respawn() {
+        dead = false
+        px = spawnX
+        py = spawnY
+        hp = maxHp
+        mp = maxMp
+        targetId = null
+        monsters.filter { it.mode == MonsterMode.CHASE }.forEach { it.mode = MonsterMode.RETURN }
+    }
+
+    private fun rollDamage(attack: Int, defense: Int): Int {
+        val v = 0.85f + rnd.nextFloat() * 0.3f
+        return max(1, (attack * v - defense * 0.5f).roundToInt())
+    }
+
+    // ---------------- Util ----------------
+
+    private fun moveBy(dx: Float, dy: Float) {
+        var nx = (px + dx).coerceIn(30f, worldW - 30f)
+        var ny = (py + dy).coerceIn(60f, worldH - 20f)
+        if (inPond(nx, ny, 20f)) {
+            // Geser sepanjang tepi kolam
+            if (!inPond(nx, py, 20f)) ny = py else if (!inPond(px, ny, 20f)) nx = px else return
+        }
+        if (dx != 0f) facingLeft = dx < 0f
+        px = nx
+        py = ny
+    }
+
+    /** @return true bila sampai tujuan. */
+    private fun stepToward(m: FieldMonster, tx: Float, ty: Float, step: Float): Boolean {
+        val d = dist(m.x, m.y, tx, ty)
+        if (d <= step || d < 4f) {
+            m.x = tx
+            m.y = ty
+            return true
+        }
+        val nx = m.x + (tx - m.x) / d * step
+        val ny = m.y + (ty - m.y) / d * step
+        if (!inPond(nx, ny, 10f)) {
+            m.facingLeft = tx < m.x
+            m.x = nx
+            m.y = ny
+        }
+        return false
+    }
+
+    companion object {
+        const val GATHER_TIME = 2.2f
+
+        fun dist(x1: Float, y1: Float, x2: Float, y2: Float) = hypot(x1 - x2, y1 - y2)
+
+        fun distToSegment(x: Float, y: Float, a: Offset, b: Offset): Float {
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val len2 = dx * dx + dy * dy
+            if (len2 == 0f) return hypot(x - a.x, y - a.y)
+            val t = (((x - a.x) * dx + (y - a.y) * dy) / len2).coerceIn(0f, 1f)
+            return hypot(x - (a.x + t * dx), y - (a.y + t * dy))
+        }
+
+        @Suppress("unused")
+        private fun angleOf(x: Float, y: Float) = atan2(y, x).let { cos(it) to sin(it) }
+    }
+}

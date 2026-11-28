@@ -22,6 +22,9 @@ import com.aincrad.launcher.data.settings.SettingsSnapshot
 import com.aincrad.launcher.domain.model.AppCategoryDef
 import com.aincrad.launcher.domain.model.AppInfo
 import com.aincrad.launcher.domain.model.AvatarLook
+import com.aincrad.launcher.domain.model.BagItems
+import com.aincrad.launcher.domain.model.QuestType
+import com.aincrad.launcher.data.repository.QuestUpdate
 import com.aincrad.launcher.domain.model.BattleAction
 import com.aincrad.launcher.domain.model.BattleEngine
 import com.aincrad.launcher.domain.model.BattleResult
@@ -672,6 +675,59 @@ class LauncherViewModel(
         }
     }
 
+    // ---------------- Field real-time ----------------
+
+    fun worldEnterField() = updateWorld { it.copy(stage = WorldStage.FIELD, banner = null) }
+
+    fun worldExitField() = updateWorld { it.copy(stage = WorldStage.HUB, banner = "Kembali ke Town of Beginnings.") }
+
+    private fun fieldNotice(text: String) = updateWorld { it.copy(notice = text, noticeId = it.noticeId + 1) }
+
+    private fun fieldLevelUp(result: ExpResult?) {
+        if (result == null || result.levelsGained <= 0) return
+        soundManager.play(SaoSfx.ALERT)
+        fieldNotice("LEVEL UP!  LV ${result.newLevel}  ·  +${result.levelsGained * CharacterState.POINTS_PER_LEVEL} stat points")
+    }
+
+    fun fieldKill(monster: MonsterDef, dropItemId: String?) {
+        viewModelScope.launch {
+            characterRepo.addCol(monster.col)
+            val exp = characterRepo.addExp(monster.exp)
+            if (dropItemId != null && characterRepo.grantItem(dropItemId)) {
+                fieldNotice("Item drop: ${ItemCatalog.get(dropItemId)?.name}! Pasang di Status.")
+            }
+            fieldLevelUp(exp)
+            handleQuest(characterRepo.reportQuestAction(QuestType.KILL, monster.id))
+        }
+    }
+
+    fun fieldGather(nodeType: String) {
+        val item = if (nodeType == "herb") BagItems.HERB else BagItems.COPPER_ORE
+        viewModelScope.launch {
+            characterRepo.changeBag(item, 1)
+            handleQuest(characterRepo.reportQuestAction(QuestType.GATHER, nodeType))
+        }
+    }
+
+    fun fieldConsume(itemId: String) {
+        viewModelScope.launch { characterRepo.changeBag(itemId, -1) }
+    }
+
+    fun fieldDeath() = fieldNotice("HP habis! Kamu akan bangkit di gerbang kota.")
+
+    private fun handleQuest(update: QuestUpdate?) {
+        update ?: return
+        if (update.completed) {
+            soundManager.play(SaoSfx.ALERT)
+            val extra = buildString {
+                update.quest.rewardItemId?.let { append(" + ${ItemCatalog.get(it)?.name}") }
+                update.quest.rewardBag.forEach { (id, n) -> append(" + ${n}x ${BagItems.names[id]}") }
+            }
+            fieldNotice("QUEST SELESAI: ${update.quest.title}\n+${update.quest.rewardExp} EXP, +${update.quest.rewardCol} COL$extra")
+            fieldLevelUp(update.exp)
+        }
+    }
+
     fun worldComingSoon(feature: String) = showInfo("$feature segera hadir di update berikutnya.")
 
     fun worldOpenStatus() = openCharacter()
@@ -686,6 +742,7 @@ class LauncherViewModel(
                 worldBattleFinish(false)
             }
             WorldStage.LINKING -> Unit
+            WorldStage.FIELD -> worldExitField()
             WorldStage.CREATE -> if (world.createOnly) cancelCreate() else Unit
             else -> closeWorld()
         }

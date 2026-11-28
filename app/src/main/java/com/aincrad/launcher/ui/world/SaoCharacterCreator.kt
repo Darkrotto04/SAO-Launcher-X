@@ -45,6 +45,7 @@ import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.AvatarPalette
 import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.Gender
+import com.aincrad.launcher.domain.model.HairStyle
 import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.ui.components.AVATAR_ASPECT
@@ -155,6 +156,9 @@ fun SaoCharacterCreator(
             Section("Class")
             ChipRow(CharClass.entries, look.charClass, { it.label }) { c -> update { it.copy(charClass = c) } }
             Text(look.charClass.description, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
+
+            Section("Gaya Rambut")
+            ChipRow(HairStyle.entries, look.hairStyle, { it.label }) { st -> update { it.copy(hairStyle = st) } }
 
             Section("Warna Rambut")
             ColorRow(AvatarPalette.hair, look.hairColor) { i -> update { it.copy(hairColor = i) } }

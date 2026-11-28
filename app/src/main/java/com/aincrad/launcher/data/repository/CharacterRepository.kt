@@ -12,10 +12,15 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aincrad.launcher.domain.model.AvatarLook
+import com.aincrad.launcher.domain.model.BagItems
+import com.aincrad.launcher.domain.model.QuestBook
+import com.aincrad.launcher.domain.model.QuestDef
+import com.aincrad.launcher.domain.model.QuestType
 import com.aincrad.launcher.domain.model.AvatarPalette
 import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.Gender
+import com.aincrad.launcher.domain.model.HairStyle
 import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.EquipSlot
 import com.aincrad.launcher.domain.model.ItemCatalog
@@ -30,6 +35,14 @@ private val Context.characterStore: DataStore<Preferences> by preferencesDataSto
 
 /** Hasil penambahan EXP: berapa level yang naik. */
 data class ExpResult(val levelsGained: Int, val newLevel: Int)
+
+/** Hasil progres quest. completed != null bila quest baru saja selesai. */
+data class QuestUpdate(
+    val quest: QuestDef,
+    val progress: Int,
+    val completed: Boolean,
+    val exp: ExpResult? = null,
+)
 
 data class DailyReward(val exp: Long, val col: Long, val levelsGained: Int, val newLevel: Int)
 
@@ -109,6 +122,59 @@ class CharacterRepository(context: Context) {
         }
     }
 
+    // ---------------- Tas ----------------
+
+    /** Tambah/kurangi isi tas. @return jumlah baru, atau -1 bila stok tidak cukup. */
+    suspend fun changeBag(itemId: String, delta: Int): Int {
+        var result = -1
+        store.edit { prefs ->
+            val bag = decodeBag(prefs).toMutableMap()
+            val next = (bag[itemId] ?: 0) + delta
+            if (next >= 0) {
+                if (next == 0) bag.remove(itemId) else bag[itemId] = next
+                prefs[KEY_BAG] = encodeBag(bag)
+                result = next
+            }
+        }
+        return result
+    }
+
+    // ---------------- Quest ----------------
+
+    /**
+     * Catat aksi pemain (bunuh monster / gather). Bila cocok dengan quest aktif,
+     * progres naik; saat target tercapai hadiah diberikan dan quest berikutnya aktif.
+     */
+    suspend fun reportQuestAction(type: QuestType, targetId: String): QuestUpdate? {
+        var update: QuestUpdate? = null
+        store.edit { prefs ->
+            val index = prefs[KEY_QUEST_INDEX] ?: 0
+            val quest = QuestBook.get(index) ?: return@edit
+            if (quest.type != type || quest.targetId != targetId) return@edit
+            val progress = (prefs[KEY_QUEST_PROGRESS] ?: 0) + 1
+            if (progress >= quest.count) {
+                prefs[KEY_QUEST_INDEX] = index + 1
+                prefs[KEY_QUEST_PROGRESS] = 0
+                prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + quest.rewardCol
+                if (quest.rewardBag.isNotEmpty()) {
+                    val bag = decodeBag(prefs).toMutableMap()
+                    quest.rewardBag.forEach { (id, n) -> bag[id] = (bag[id] ?: 0) + n }
+                    prefs[KEY_BAG] = encodeBag(bag)
+                }
+                quest.rewardItemId?.let { item ->
+                    val owned = decodeOwned(prefs)
+                    if (item !in owned) prefs[KEY_OWNED] = (owned + item).joinToString(",")
+                }
+                val exp = applyExp(prefs, quest.rewardExp)
+                update = QuestUpdate(quest, quest.count, completed = true, exp = exp)
+            } else {
+                prefs[KEY_QUEST_PROGRESS] = progress
+                update = QuestUpdate(quest, progress, completed = false)
+            }
+        }
+        return update
+    }
+
     /** Simpan tampilan, ras, dan class. Menandai Character Creation selesai. */
     suspend fun saveAvatar(look: AvatarLook) {
         store.edit { prefs ->
@@ -118,6 +184,7 @@ class CharacterRepository(context: Context) {
             prefs[KEY_HAIR] = look.hairColor
             prefs[KEY_OUTFIT] = look.outfitColor
             prefs[KEY_SKIN] = look.skinTone
+            prefs[KEY_HAIRSTYLE] = look.hairStyle.name
             prefs[KEY_CREATED] = true
         }
     }
@@ -193,10 +260,25 @@ class CharacterRepository(context: Context) {
                 hairColor = (prefs[KEY_HAIR] ?: 0).coerceIn(0, AvatarPalette.hair.lastIndex),
                 outfitColor = (prefs[KEY_OUTFIT] ?: 0).coerceIn(0, AvatarPalette.outfit.lastIndex),
                 skinTone = (prefs[KEY_SKIN] ?: 0).coerceIn(0, AvatarPalette.skin.lastIndex),
+                hairStyle = HairStyle.entries.firstOrNull { it.name == prefs[KEY_HAIRSTYLE] } ?: HairStyle.SPIKY,
             ),
             hasCreatedCharacter = prefs[KEY_CREATED] ?: false,
+            bag = decodeBag(prefs),
+            questIndex = prefs[KEY_QUEST_INDEX] ?: 0,
+            questProgress = prefs[KEY_QUEST_PROGRESS] ?: 0,
         )
     }
+
+    private fun decodeBag(prefs: Preferences): Map<String, Int> {
+        val raw = prefs[KEY_BAG] ?: return BagItems.starter
+        return raw.split("|").mapNotNull { part ->
+            val (id, n) = part.split("=").takeIf { it.size == 2 } ?: return@mapNotNull null
+            n.toIntOrNull()?.let { id to it }
+        }.toMap()
+    }
+
+    private fun encodeBag(bag: Map<String, Int>): String =
+        bag.entries.joinToString("|") { "${it.key}=${it.value}" }
 
     private fun decodeOwned(prefs: Preferences): List<String> =
         prefs[KEY_OWNED]?.split(",")?.filter { it.isNotBlank() } ?: ItemCatalog.starterItems
@@ -241,6 +323,10 @@ class CharacterRepository(context: Context) {
         val KEY_HAIR = intPreferencesKey("hair_color")
         val KEY_OUTFIT = intPreferencesKey("outfit_color")
         val KEY_SKIN = intPreferencesKey("skin_tone")
+        val KEY_HAIRSTYLE = stringPreferencesKey("hair_style")
+        val KEY_BAG = stringPreferencesKey("bag")
+        val KEY_QUEST_INDEX = intPreferencesKey("quest_index")
+        val KEY_QUEST_PROGRESS = intPreferencesKey("quest_progress")
         val KEY_CREATED = booleanPreferencesKey("character_created")
     }
 }
