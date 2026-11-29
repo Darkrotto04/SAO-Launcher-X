@@ -1,0 +1,312 @@
+package com.aincrad.launcher.apps
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import coil.ImageLoader
+import coil.compose.AsyncImage
+import coil.decode.VideoFrameDecoder
+import com.aincrad.launcher.ui.theme.SaoTheme
+import com.aincrad.launcher.ui.theme.SaoTypography
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+data class MediaEntry(val uri: Uri, val name: String, val bucket: String, val date: Long, val video: Boolean, val duration: Long)
+
+/** Ambil foto & video terbaru dari MediaStore. */
+fun loadMedia(ctx: Context, limit: Int = 3000): List<MediaEntry> {
+    val out = ArrayList<MediaEntry>()
+    fun query(base: Uri, video: Boolean) {
+        val proj = buildList {
+            add(MediaStore.MediaColumns._ID)
+            add(MediaStore.MediaColumns.DISPLAY_NAME)
+            add(MediaStore.MediaColumns.DATE_ADDED)
+            add(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+            if (video) add(MediaStore.Video.VideoColumns.DURATION)
+        }.toTypedArray()
+        runCatching {
+            ctx.contentResolver.query(base, proj, null, null, "${MediaStore.MediaColumns.DATE_ADDED} DESC")?.use { c ->
+                var n = 0
+                while (c.moveToNext() && n < limit) {
+                    val id = c.getLong(0)
+                    out += MediaEntry(
+                        ContentUris.withAppendedId(base, id),
+                        c.getString(1).orEmpty(),
+                        c.getString(3) ?: "Lainnya",
+                        c.getLong(2),
+                        video,
+                        if (video) c.getLong(4) else 0L,
+                    )
+                    n++
+                }
+            }
+        }
+    }
+    query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false)
+    query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
+    return out.sortedByDescending { it.date }
+}
+
+fun mediaPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= 33) {
+    arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+} else {
+    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+}
+
+/** Galeri bergaya SAO: grid foto/video, album, penampil dengan zoom & geser. */
+class SaoGalleryActivity : SaoAppActivity() {
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    override fun AppContent() {
+        val ctx = LocalContext.current
+        val loader = remember { ImageLoader.Builder(ctx).components { add(VideoFrameDecoder.Factory()) }.crossfade(true).build() }
+        val external = remember { intent?.data?.takeIf { intent?.action == Intent.ACTION_VIEW } }
+        if (external != null) {
+            val video = remember { intent?.type?.startsWith("video") == true }
+            Viewer(listOf(MediaEntry(external, external.lastPathSegment.orEmpty(), "", 0L, video, 0L)), 0, loader) { finish() }
+            return
+        }
+        val (granted, request) = rememberPermissions(*mediaPermissions())
+        var items by remember { mutableStateOf<List<MediaEntry>?>(null) }
+        var tab by remember { mutableIntStateOf(0) }
+        var album by remember { mutableStateOf<String?>(null) }
+        var viewing by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(granted) { if (granted) items = withContext(Dispatchers.IO) { loadMedia(ctx) } }
+
+        val shown = items.orEmpty().filter { album == null || it.bucket == album }
+        BackHandler {
+            when {
+                viewing != null -> viewing = null
+                album != null -> album = null
+                else -> finish()
+            }
+        }
+        Column(Modifier.fillMaxSize()) {
+            SaoAppHeader(
+                title = album ?: "Galeri",
+                icon = Icons.Filled.Collections,
+                subtitle = items?.let { "${shown.size} item" },
+                onBack = { if (album != null) album = null else finish() },
+            )
+            PermissionGate(granted, "Galeri butuh izin membaca foto & video di HP.", request) { Column(Modifier.fillMaxSize()) {
+                if (album == null) SaoTabs(listOf("Semua", "Album"), tab, { tab = it })
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    val list = items
+                    when {
+                        list == null -> SaoEmpty("Memuat…")
+                        list.isEmpty() -> SaoEmpty("Belum ada foto atau video.")
+                        tab == 1 && album == null -> AlbumGrid(list, loader) { album = it }
+                        else -> MediaGrid(shown, loader) { viewing = it }
+                    }
+                }
+            } }
+        }
+        viewing?.let { idx -> Viewer(shown, idx, loader) { viewing = null } }
+    }
+}
+
+@Composable
+private fun MediaGrid(list: List<MediaEntry>, loader: ImageLoader, onOpen: (Int) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(104.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items(list.size, key = { list[it].uri.toString() }) { i ->
+            val m = list[i]
+            Box(
+                Modifier
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(SaoAppColors.Panel)
+                    .clickable { onOpen(i) },
+            ) {
+                AsyncImage(model = m.uri, imageLoader = loader, contentDescription = m.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (m.video) {
+                    Row(
+                        Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x99000000)).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                        Spacer(Modifier.width(2.dp))
+                        Text(formatDuration(m.duration), style = SaoTypography.itemCaption, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumGrid(list: List<MediaEntry>, loader: ImageLoader, onOpen: (String) -> Unit) {
+    val albums = remember(list) { list.groupBy { it.bucket }.entries.sortedByDescending { it.value.size } }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(150.dp),
+        modifier = Modifier.fillMaxSize().padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(albums, key = { it.key }) { (name, media) ->
+            Column(
+                Modifier
+                    .clip(SaoCard)
+                    .background(SaoAppColors.Panel)
+                    .border(1.dp, SaoAppColors.Line, SaoCard)
+                    .clickable { onOpen(name) }
+                    .padding(6.dp),
+            ) {
+                AsyncImage(
+                    model = media.first().uri, imageLoader = loader, contentDescription = name, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp)),
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Folder, contentDescription = null, tint = SaoTheme.colors.accent, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(name, style = SaoTypography.chip, color = SaoAppColors.Text, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text("${media.size}", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                }
+            }
+        }
+    }
+}
+
+/** Penampil layar penuh: geser kiri/kanan, cubit untuk zoom, ketuk 2x untuk zoom cepat. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val pager = rememberPagerState(initialPage = start) { list.size }
+    var chrome by remember { mutableStateOf(true) }
+    BackHandler(onBack = onClose)
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { list[it].uri.toString() }) { page ->
+            val m = list[page]
+            if (m.video) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { c ->
+                        VideoView(c).apply {
+                            setMediaController(MediaController(c).also { it.setAnchorView(this) })
+                            setVideoURI(m.uri)
+                            setOnPreparedListener { start() }
+                        }
+                    },
+                )
+            } else {
+                var scale by remember { mutableFloatStateOf(1f) }
+                var offset by remember { mutableStateOf(Offset.Zero) }
+                AsyncImage(
+                    model = m.uri,
+                    imageLoader = loader,
+                    contentDescription = m.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = { chrome = !chrome },
+                                onDoubleTap = { scale = if (scale > 1f) 1f else 2.5f; offset = Offset.Zero },
+                            )
+                        }
+                        .pointerInput(Unit) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                scale = (scale * zoom).coerceIn(1f, 6f)
+                                offset = if (scale > 1f) offset + pan else Offset.Zero
+                            }
+                        }
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offset.x
+                            translationY = offset.y
+                        },
+                )
+            }
+        }
+        if (chrome) {
+            val cur = list.getOrNull(pager.currentPage)
+            Row(
+                Modifier.fillMaxWidth().background(Color(0x99000000)).statusBarsPadding().padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SaoRoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onClick = onClose)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(cur?.name.orEmpty(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
+                    Text("${pager.currentPage + 1} / ${list.size}", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                }
+                SaoRoundButton(Icons.Filled.Share, "Bagikan") {
+                    cur?.let {
+                        val send = Intent(Intent.ACTION_SEND)
+                            .setType(if (it.video) "video/*" else "image/*")
+                            .putExtra(Intent.EXTRA_STREAM, it.uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        ctx.startActivity(Intent.createChooser(send, "Bagikan"))
+                    }
+                }
+            }
+        }
+    }
+}

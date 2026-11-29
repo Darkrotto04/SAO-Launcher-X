@@ -107,7 +107,7 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
         }
 
         return resolved.asSequence()
-            .filter { it.activityInfo.packageName != appContext.packageName }
+            .filter { it.activityInfo.packageName != appContext.packageName || it.activityInfo.name.contains(".apps.") }
             .map { info ->
                 val activity = info.activityInfo
                 val appInfo = activity.applicationInfo

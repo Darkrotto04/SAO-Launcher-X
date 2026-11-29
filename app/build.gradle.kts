@@ -92,6 +92,15 @@ dependencies {
 
     // Image loading (wallpaper/avatar)
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("io.coil-kt:coil-video:2.7.0")
+
+    // Aplikasi SAO: kamera & musik
+    val cameraX = "1.4.1"
+    implementation("androidx.camera:camera-core:$cameraX")
+    implementation("androidx.camera:camera-camera2:$cameraX")
+    implementation("androidx.camera:camera-lifecycle:$cameraX")
+    implementation("androidx.camera:camera-view:$cameraX")
+    implementation("androidx.media:media:1.7.0")
 
     // Penyimpanan pengaturan launcher (nama player, tema, volume SFX, favorit)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
