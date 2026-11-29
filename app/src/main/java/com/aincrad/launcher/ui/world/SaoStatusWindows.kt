@@ -66,6 +66,7 @@ import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.ui.components.SaoAvatar
 import com.aincrad.launcher.ui.components.AVATAR_ASPECT
 import com.aincrad.launcher.ui.components.color
+import com.aincrad.launcher.ui.components.displayName
 import com.aincrad.launcher.ui.theme.SaoTypography
 import com.aincrad.launcher.ui.world.field.SkillGlyph
 import com.aincrad.launcher.ui.world.field.SkillGlyphIcon
@@ -116,10 +117,10 @@ fun SaoStatusWindows(
                 .fillMaxHeight(0.96f),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Window("Character Information (C)", Modifier.width(300.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
+            Window("Info Karakter", Modifier.width(300.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
                 CharacterInfo(character, playerName, onAllocate = { onPlaySound(SaoSfx.CLICK); onAllocate(it) }, onEditAvatar = { onPlaySound(SaoSfx.CLICK); onEditAvatar() })
             }
-            Window("Inventory (I)", Modifier.width(330.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
+            Window("Inventori", Modifier.width(330.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
                 Inventory(
                     character,
                     onEquip = { onPlaySound(SaoSfx.CLICK); onEquip(it) },
@@ -225,29 +226,29 @@ private fun CharacterInfo(character: CharacterState, playerName: String, onAlloc
         }
         Spacer(Modifier.width(6.dp))
         Column(Modifier.weight(1f)) {
-            InfoRow("Name", playerName)
+            InfoRow("Nama", playerName)
             InfoRow("Level", "${character.level}  (${(character.expFraction * 100).toInt()}%)")
-            InfoRow("Race", character.race.label)
+            InfoRow("Ras", character.race.label)
             InfoRow("Class", character.charClass.label)
-            InfoRow("Mount", character.mountDef?.name ?: "-")
+            InfoRow("Tunggangan", character.mountDef?.name ?: "-")
             InfoRow("Gold", formatAmount(character.col), Color(0xFFFFD54F))
         }
     }
     Spacer(Modifier.height(6.dp))
-    SectionTab("ABILITY")
+    SectionTab("ATRIBUT")
     Column(
         Modifier
             .fillMaxWidth()
             .border(1.dp, Line.copy(alpha = 0.5f), CellShape)
             .padding(6.dp),
     ) {
-        StatType.entries.chunked(2).forEach { pair ->
+        StatType.entries.chunked(1).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 pair.forEach { st ->
                     val base = character.baseStats[st] ?: 0
                     val bonus = character.bonusOf(st)
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(st.short, style = SaoTypography.chip, color = Label, modifier = Modifier.width(30.dp))
+                        Text(st.displayName(), style = SaoTypography.itemCaption.copy(fontSize = 10.sp, letterSpacing = 0.3.sp), color = Label, modifier = Modifier.width(66.dp), maxLines = 1)
                         Text(
                             "$base" + if (bonus != 0) (if (bonus > 0) "+$bonus" else "$bonus") else "",
                             style = SaoTypography.chip,
@@ -267,7 +268,7 @@ private fun CharacterInfo(character: CharacterState, playerName: String, onAlloc
                                     .background(Color(0xFFFFB300))
                                     .clickable { onAllocate(st) },
                                 contentAlignment = Alignment.Center,
-                            ) { Icon(Icons.Filled.Add, contentDescription = "Tambah ${st.short}", tint = Color.Black, modifier = Modifier.size(16.dp)) }
+                            ) { Icon(Icons.Filled.Add, contentDescription = "Tambah ${st.displayName()}", tint = Color.Black, modifier = Modifier.size(16.dp)) }
                         }
                     }
                 }
@@ -275,7 +276,7 @@ private fun CharacterInfo(character: CharacterState, playerName: String, onAlloc
             Spacer(Modifier.height(3.dp))
         }
         Text(
-            "POINT  ${character.statPoints}",
+            "Poin atribut: ${character.statPoints}",
             style = SaoTypography.chip,
             color = if (character.statPoints > 0) Color(0xFFFFD54F) else Label,
             textAlign = TextAlign.Center,
@@ -297,9 +298,9 @@ private fun CharacterInfo(character: CharacterState, playerName: String, onAlloc
         val crit = 5 + character.totalOf(StatType.DEX)
         val speed = 100 + character.totalOf(StatType.AGI) + ((character.mountDef?.speedBonus ?: 0f) * 100).toInt()
         listOf(
-            "Physical ATK" to "${character.attack}", "Physical DEF" to "${character.defense}",
-            "Max HP" to "${character.maxHp}", "Max MP" to "${character.maxMp}",
-            "Critical" to "$crit%", "Move Speed" to "$speed%",
+            "Serangan" to "${character.attack}", "Pertahanan" to "${character.defense}",
+            "HP maks" to "${character.maxHp}", "MP maks" to "${character.maxMp}",
+            "Kritikal" to "$crit%", "Kecepatan" to "$speed%",
         ).chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 pair.forEach { (l, v) ->
@@ -313,7 +314,7 @@ private fun CharacterInfo(character: CharacterState, playerName: String, onAlloc
         }
     }
     Spacer(Modifier.height(6.dp))
-    SectionTab("BUFF  ${character.buffs.size}/${character.buffSlots}")
+    SectionTab("BUFF ${character.buffs.size}/${character.buffSlots}")
     Row(
         Modifier
             .fillMaxWidth()
@@ -334,7 +335,7 @@ private fun CharacterInfo(character: CharacterState, playerName: String, onAlloc
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    buff != null -> Text(buff.name.take(2).uppercase(), style = SaoTypography.chip.copy(fontSize = 10.sp), color = Color.Black)
+                    buff != null -> Icon(Icons.Filled.Add, contentDescription = buff.name, tint = Color.Black.copy(alpha = 0.7f), modifier = Modifier.size(12.dp))
                     !unlocked -> Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.White.copy(alpha = 0.3f), modifier = Modifier.size(12.dp))
                 }
             }
@@ -488,7 +489,7 @@ private fun Inventory(
                 Text("Level limit: ${it.requiredLevel}", style = SaoTypography.itemCaption, color = if (character.level >= it.requiredLevel) Color.White else Color(0xFFFF8A80))
                 if (it.attack > 0) Text("Attack +${it.attack}", style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
                 if (it.defense > 0) Text("Defense +${it.defense}", style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
-                it.bonus.forEach { (st, v) -> Text("${st.label} +$v", style = SaoTypography.itemCaption, color = Color(0xFF9CFF9C)) }
+                it.bonus.forEach { (st, v) -> Text("${st.displayName()} +$v", style = SaoTypography.itemCaption, color = Color(0xFF9CFF9C)) }
                 Text("Harga jual: ${formatAmount(it.sellPrice)} Gold", style = SaoTypography.itemCaption, color = Label)
                 Spacer(Modifier.height(4.dp))
                 Box(

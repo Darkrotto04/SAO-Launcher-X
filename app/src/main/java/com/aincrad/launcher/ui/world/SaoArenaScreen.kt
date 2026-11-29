@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,23 +106,30 @@ fun SaoArenaScreen(
     var combo by remember { mutableIntStateOf(0) }
     val monster = remember(battle.monster.id) { FieldMonster(0, battle.monster, 0f, 0f).apply { facingLeft = true } }
 
+    var animating by remember { mutableStateOf(false) }
     LaunchedEffect(battle) {
+        // Reset dulu: animasi sebelumnya bisa terpotong saat state berganti (mis. "Lawan Lagi").
+        pAtk.snapTo(0f)
+        mAtk.snapTo(0f)
         val mDelta = lastMonsterHp - battle.monsterHp
         val pDelta = lastPlayerHp - battle.playerHp
         lastMonsterHp = battle.monsterHp
         lastPlayerHp = battle.playerHp
-        if (mDelta > 0) {
-            dmgOnMonster = mDelta
-            combo++
-            pAtk.snapTo(0f)
-            pAtk.animateTo(1f, tween(520, easing = LinearEasing))
-            pAtk.snapTo(0f)
-        }
-        if (pDelta > 0) {
-            dmgOnPlayer = pDelta
-            mAtk.snapTo(0f)
-            mAtk.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
-            mAtk.snapTo(0f)
+        animating = true
+        try {
+            if (mDelta > 0) {
+                dmgOnMonster = mDelta
+                combo++
+                pAtk.animateTo(1f, tween(520, easing = LinearEasing))
+                pAtk.snapTo(0f)
+            }
+            if (pDelta > 0) {
+                dmgOnPlayer = pDelta
+                mAtk.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
+                mAtk.snapTo(0f)
+            }
+        } finally {
+            animating = false
         }
     }
 
@@ -139,7 +147,7 @@ fun SaoArenaScreen(
             val mDash = if (ma > 0f) sin(ma * PI.toFloat()) else 0f
             val monsterX = w * 0.70f - mDash * w * 0.22f
             val hurtPlayer = if (ma in 0.35f..0.75f) 1f - abs(ma - 0.55f) * 5f else 0f
-            val avatarH = h * 0.40f
+            val avatarH = h * 0.52f
 
             // Monster
             monster.animPhase = time * (if (mDash > 0f) 10f else 4f)
@@ -280,7 +288,7 @@ fun SaoArenaScreen(
                 .padding(12.dp),
         ) {
             if (battle.result == BattleResult.ONGOING) {
-                val busy = pAtk.value > 0f || mAtk.value > 0f
+                val busy = animating
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                     ArenaButton(SkillGlyph.HEAL, "POTION ${battle.potions}", 56.dp, battle.potions > 0 && !busy) { onPlaySound(SaoSfx.CLICK); onAction(BattleAction.POTION) }
                     ArenaButton(character.charClass.skillGlyph(), "ULTI ${character.charClass.skillMpCost}MP", 62.dp, battle.playerMp >= character.charClass.skillMpCost && !busy) { onPlaySound(SaoSfx.CLICK); onAction(BattleAction.SWORD_SKILL) }

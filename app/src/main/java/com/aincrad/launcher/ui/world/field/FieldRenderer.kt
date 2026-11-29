@@ -28,6 +28,9 @@ import kotlin.math.sin
 
 private val Ink = Color(0xE61A1622)
 
+/** Tinggi avatar pemain di field (unit dunia). */
+const val PLAYER_HEIGHT = 150f
+
 /**
  * Kamera field: skala dasar (density) × zoom pemain, mengikuti pemain dengan halus.
  */
@@ -148,12 +151,12 @@ fun DrawScope.renderField(
                     )
                     if (mount == null) {
                         drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(engine.px - 28f, engine.py - 8f), size = Size(56f, 16f))
-                        drawAvatarAt(look, accent, Offset(engine.px, engine.py), 120f, pose, engine.facing)
+                        drawAvatarAt(look, accent, Offset(engine.px, engine.py), PLAYER_HEIGHT, pose, engine.facing)
                     } else {
                         val saddle = engine.py - mount.kind.saddleHeight()
                         val bounce = if (engine.walking) kotlin.math.abs(sin(engine.walkPhase)) * 4f else 0f
                         drawMount(mount.kind, engine.px, engine.py, dir, engine.walkPhase, engine.walking, engine.time, accent)
-                        drawAvatarAt(look, accent, Offset(engine.px - dir * 4f, saddle - bounce + 36f), 120f, pose, engine.facing)
+                        drawAvatarAt(look, accent, Offset(engine.px - dir * 4f, saddle - bounce + PLAYER_HEIGHT * 0.53f), PLAYER_HEIGHT, pose, engine.facing)
                         drawRiderLeg(engine.px - dir * 4f, saddle - bounce + 4f, dir, Color(0xFF263238))
                     }
                 }
@@ -177,7 +180,7 @@ fun DrawScope.renderField(
                 label(textMeasurer, n.type.label, n.x, n.y - 64f, Color(0xFFFFF59D), s)
             }
         }
-        val nameY = engine.py - 140f - (engine.character.mountDef?.kind?.saddleHeight()?.minus(20f) ?: 0f)
+        val nameY = engine.py - PLAYER_HEIGHT - 20f - (engine.character.mountDef?.kind?.saddleHeight()?.minus(20f) ?: 0f)
         if (!engine.dead) label(textMeasurer, playerName, engine.px, nameY, Color.White, s)
         label(textMeasurer, "Pet", engine.petX, engine.petY - 52f, Color(0xFFB2EBF2), s, small = true)
 

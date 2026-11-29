@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -124,7 +125,7 @@ fun SaoCharacterCreator(
                         .border(1.dp, colors.accent.copy(alpha = 0.5f), BoxShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    SaoAvatar(look, Modifier.size(width = 104.dp, height = 104.dp / AVATAR_ASPECT), accent = colors.accent)
+                    SaoAvatar(look, Modifier.fillMaxHeight(0.96f).aspectRatio(AVATAR_ASPECT, matchHeightConstraintsFirst = true), accent = colors.accent)
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(

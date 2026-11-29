@@ -55,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.aincrad.launcher.core.audio.SaoSfx
@@ -127,27 +129,76 @@ fun SaoWorldMapScreen(
             val w = maxWidth
             val h = maxHeight
             Canvas(Modifier.fillMaxSize()) {
-                // Laut
-                drawRect(Brush.radialGradient(listOf(Color(0xFF1E88E5), Color(0xFF0D47A1), Color(0xFF071B3A)), center = center, radius = size.maxDimension * 0.8f))
-                // Pulau
-                val island = Path().apply {
-                    moveTo(size.width * 0.12f, size.height * 0.30f)
-                    cubicTo(size.width * 0.18f, size.height * 0.02f, size.width * 0.62f, size.height * 0.0f, size.width * 0.85f, size.height * 0.14f)
-                    cubicTo(size.width * 0.98f, size.height * 0.30f, size.width * 0.96f, size.height * 0.80f, size.width * 0.82f, size.height * 0.95f)
-                    cubicTo(size.width * 0.60f, size.height * 1.02f, size.width * 0.20f, size.height * 0.98f, size.width * 0.10f, size.height * 0.78f)
-                    cubicTo(size.width * 0.02f, size.height * 0.60f, size.width * 0.06f, size.height * 0.42f, size.width * 0.12f, size.height * 0.30f)
+                val W = size.width
+                val H = size.height
+                // Perkamen + awan
+                drawRect(Brush.radialGradient(listOf(Color(0xFFEDE3CC), Color(0xFFCDBF9E), Color(0xFFA89878)), center = center, radius = size.maxDimension * 0.75f))
+                var gx = 0f
+                while (gx < W) { drawLine(Color(0x14000000), Offset(gx, 0f), Offset(gx, H), strokeWidth = 1f); gx += W / 24f }
+                var gy = 0f
+                while (gy < H) { drawLine(Color(0x14000000), Offset(0f, gy), Offset(W, gy), strokeWidth = 1f); gy += W / 24f }
+                listOf(0.08f to 0.82f, 0.86f to 0.86f, 0.12f to 0.14f, 0.55f to 0.95f).forEach { (cx, cy) ->
+                    for (i in 0 until 4) drawCircle(Color.White.copy(alpha = 0.55f), radius = W * (0.05f + i * 0.012f), center = Offset(W * (cx + i * 0.035f), H * cy - i * 4f))
+                }
+                // Pulau melayang: sisi tebing di bawah
+                fun island(dy: Float) = Path().apply {
+                    moveTo(W * 0.10f, H * 0.30f + dy)
+                    cubicTo(W * 0.16f, H * 0.06f + dy, W * 0.60f, H * 0.04f + dy, W * 0.86f, H * 0.18f + dy)
+                    cubicTo(W * 0.97f, H * 0.30f + dy, W * 0.95f, H * 0.66f + dy, W * 0.82f, H * 0.78f + dy)
+                    cubicTo(W * 0.60f, H * 0.86f + dy, W * 0.22f, H * 0.84f + dy, W * 0.09f, H * 0.66f + dy)
+                    cubicTo(W * 0.03f, H * 0.52f + dy, W * 0.05f, H * 0.40f + dy, W * 0.10f, H * 0.30f + dy)
                     close()
                 }
-                drawPath(island, Color(0xFFE6D5A8))
-                drawPath(island, Brush.verticalGradient(listOf(Color(0xFF2E7D32), Color(0xFF7CB342), Color(0xFF9CCC65))), alpha = 0.92f)
-                drawPath(island, Color(0xFF3E2723).copy(alpha = 0.5f), style = Stroke(width = 4f))
-                // Hutan & bukit
-                listOf(0.36f to 0.40f, 0.44f to 0.36f, 0.32f to 0.46f, 0.22f to 0.22f, 0.30f to 0.16f).forEach { (x, y) ->
-                    drawCircle(Color(0xFF1B5E20).copy(alpha = 0.6f), radius = size.minDimension * 0.06f, center = Offset(size.width * x, size.height * y))
+                val top = island(0f)
+                val cliff = island(H * 0.10f)
+                drawPath(cliff, Brush.verticalGradient(listOf(Color(0xFF6E6A66), Color(0xFF3E3B38)), startY = H * 0.2f, endY = H * 0.95f))
+                // Stalaktit batu di bawah pulau
+                for (i in 0 until 9) {
+                    val x0 = W * (0.18f + i * 0.08f)
+                    val y0 = H * (0.86f - kotlin.math.abs(i - 4) * 0.012f)
+                    drawPath(Path().apply { moveTo(x0 - W * 0.03f, y0 - H * 0.04f); lineTo(x0, y0 + H * (0.05f + (i % 3) * 0.02f)); lineTo(x0 + W * 0.03f, y0 - H * 0.04f); close() }, Color(0xFF4A4642))
                 }
-                listOf(0.78f to 0.66f, 0.84f to 0.72f).forEach { (x, y) ->
-                    drawCircle(Color(0xFF8D6E63).copy(alpha = 0.7f), radius = size.minDimension * 0.05f, center = Offset(size.width * x, size.height * y))
+                drawPath(top, Color(0xFFB9D27A))
+                // Wilayah berwarna (dipotong bentuk pulau)
+                clipPath(top) {
+                    fun region(x: Float, y: Float, r: Float, c: Color) = drawCircle(c, radius = W * r, center = Offset(W * x, H * y))
+                    region(0.50f, 0.70f, 0.20f, Color(0xFFC9DE8A))   // padang
+                    region(0.42f, 0.42f, 0.16f, Color(0xFF7FAE5A))   // hutan
+                    region(0.26f, 0.20f, 0.14f, Color(0xFFC8826A))   // sarang kobold
+                    region(0.80f, 0.68f, 0.12f, Color(0xFFE2B86A))   // perbukitan tembaga
+                    region(0.88f, 0.40f, 0.10f, Color(0xFFEFE0B0))   // pantai pelabuhan
+                    region(0.14f, 0.50f, 0.11f, Color(0xFFA9A7B8))   // benteng
+                    region(0.50f, 0.86f, 0.08f, Color(0xFFF1E6C8))   // kota awal
+                    // Garis aliran sungai
+                    drawPath(Path().apply {
+                        moveTo(W * 0.62f, H * 0.08f); cubicTo(W * 0.58f, H * 0.3f, W * 0.66f, H * 0.45f, W * 0.60f, H * 0.62f)
+                        cubicTo(W * 0.56f, H * 0.72f, W * 0.62f, H * 0.82f, W * 0.66f, H * 0.95f)
+                    }, Color(0xFF64B5F6), style = Stroke(width = W * 0.008f))
+                    // Hutan: simbol pohon
+                    listOf(0.36f to 0.38f, 0.42f to 0.33f, 0.47f to 0.41f, 0.38f to 0.47f, 0.33f to 0.44f, 0.45f to 0.49f).forEach { (x, y) ->
+                        val px = W * x; val py = H * y; val r = W * 0.012f
+                        drawLine(Color(0xFF4E342E), Offset(px, py), Offset(px, py + r * 1.4f), strokeWidth = r * 0.4f)
+                        drawCircle(Color(0xFF2E5E2E), radius = r, center = Offset(px, py))
+                    }
+                    // Gunung: perbukitan & sarang
+                    listOf(0.76f to 0.66f, 0.83f to 0.70f, 0.22f to 0.18f, 0.30f to 0.15f, 0.18f to 0.25f).forEach { (x, y) ->
+                        val px = W * x; val py = H * y; val r = W * 0.025f
+                        drawPath(Path().apply { moveTo(px - r, py + r * 0.6f); lineTo(px, py - r * 0.9f); lineTo(px + r, py + r * 0.6f); close() }, Color(0xFF6D4C41))
+                        drawPath(Path().apply { moveTo(px - r * 0.3f, py - r * 0.4f); lineTo(px, py - r * 0.9f); lineTo(px + r * 0.3f, py - r * 0.4f); close() }, Color.White)
+                    }
                 }
+                drawPath(top, Color(0xFF3E2723).copy(alpha = 0.55f), style = Stroke(width = 4f))
+                // Pulau kecil Floor 2 (melayang terpisah)
+                val ix = W * 0.70f
+                val iy = H * 0.10f
+                drawOval(Color(0xFF4A4642), topLeft = Offset(ix - W * 0.07f, iy - H * 0.01f), size = Size(W * 0.14f, H * 0.09f))
+                drawOval(Color(0xFFD7DCE6), topLeft = Offset(ix - W * 0.07f, iy - H * 0.05f), size = Size(W * 0.14f, H * 0.08f))
+                // Kompas
+                val cc = Offset(W * 0.93f, H * 0.12f)
+                val cr = W * 0.035f
+                drawCircle(Color(0x553E2723), radius = cr, center = cc, style = Stroke(width = 2f))
+                drawPath(Path().apply { moveTo(cc.x, cc.y - cr * 1.3f); lineTo(cc.x + cr * 0.25f, cc.y); lineTo(cc.x, cc.y + cr * 1.3f); lineTo(cc.x - cr * 0.25f, cc.y); close() }, Color(0xAA3E2723))
+                drawPath(Path().apply { moveTo(cc.x - cr * 1.3f, cc.y); lineTo(cc.x, cc.y + cr * 0.25f); lineTo(cc.x + cr * 1.3f, cc.y); lineTo(cc.x, cc.y - cr * 0.25f); close() }, Color(0x773E2723))
                 // Jalur antar lokasi
                 val links = listOf(
                     WorldArea.TOWN to WorldArea.PLAINS, WorldArea.TOWN to WorldArea.ARENA,
@@ -156,7 +207,7 @@ fun SaoWorldMapScreen(
                 )
                 links.forEach { (a, b) ->
                     drawLine(
-                        Color(0xFFFFF8E1).copy(alpha = 0.85f),
+                        Color(0xFF5D4037).copy(alpha = 0.75f),
                         Offset(size.width * a.mapX, size.height * a.mapY),
                         Offset(size.width * b.mapX, size.height * b.mapY),
                         strokeWidth = 4f,
@@ -166,7 +217,7 @@ fun SaoWorldMapScreen(
                 // Penanda terpilih
                 val sx = size.width * selected.mapX
                 val sy = size.height * selected.mapY
-                drawCircle(Color.White.copy(alpha = 1f - pulse), radius = 22f + pulse * 30f, center = Offset(sx, sy), style = Stroke(width = 4f))
+                drawCircle(Color(0xFFE53935).copy(alpha = 1f - pulse), radius = 22f + pulse * 30f, center = Offset(sx, sy), style = Stroke(width = 4f))
             }
             WorldArea.entries.forEach { area ->
                 val locked = area == WorldArea.FLOOR2
@@ -200,7 +251,7 @@ fun SaoWorldMapScreen(
                 )
             }
             Text(
-                "AINCRAD · FLOOR 1",
+                "WORLD MAP · AINCRAD F1",
                 style = SaoTypography.panelTitle,
                 color = Color.White,
                 modifier = Modifier

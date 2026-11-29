@@ -1,6 +1,40 @@
 package com.aincrad.launcher.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.Hardware
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import com.aincrad.launcher.domain.model.ItemCatalog
+import com.aincrad.launcher.domain.model.formatAmount
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -132,6 +166,68 @@ fun SaoCharacterDialog(
     }
 }
 
+/** Nama atribut lengkap (tanpa kode huruf). */
+fun StatType.displayName(): String = when (this) {
+    StatType.STR -> "Kekuatan"
+    StatType.AGI -> "Kelincahan"
+    StatType.VIT -> "Vitalitas"
+    StatType.INT -> "Kecerdasan"
+    StatType.DEX -> "Ketangkasan"
+    StatType.LUK -> "Keberuntungan"
+}
+
+fun StatType.effect(): String = when (this) {
+    StatType.STR -> "Serangan fisik"
+    StatType.AGI -> "Kecepatan & menghindar"
+    StatType.VIT -> "HP & pertahanan"
+    StatType.INT -> "MP & sihir"
+    StatType.DEX -> "Peluang kritikal"
+    StatType.LUK -> "Drop item langka"
+}
+
+fun StatType.icon(): ImageVector = when (this) {
+    StatType.STR -> Icons.Filled.FitnessCenter
+    StatType.AGI -> Icons.AutoMirrored.Filled.DirectionsRun
+    StatType.VIT -> Icons.Filled.Favorite
+    StatType.INT -> Icons.Filled.Psychology
+    StatType.DEX -> Icons.Filled.GpsFixed
+    StatType.LUK -> Icons.Filled.Casino
+}
+
+private fun StatType.tint(): Color = when (this) {
+    StatType.STR -> Color(0xFFFF7043)
+    StatType.AGI -> Color(0xFF26C6DA)
+    StatType.VIT -> Color(0xFF66BB6A)
+    StatType.INT -> Color(0xFF7E57C2)
+    StatType.DEX -> Color(0xFFFFCA28)
+    StatType.LUK -> Color(0xFFEC407A)
+}
+
+fun EquipSlot.displayName(): String = when (this) {
+    EquipSlot.HEAD -> "Kepala"
+    EquipSlot.WEAPON -> "Senjata"
+    EquipSlot.ARMOR -> "Zirah"
+    EquipSlot.SHIELD -> "Perisai"
+    EquipSlot.ACCESSORY -> "Aksesori"
+    EquipSlot.BOOTS -> "Sepatu"
+}
+
+private fun EquipSlot.icon(): ImageVector = when (this) {
+    EquipSlot.HEAD -> Icons.Filled.Face
+    EquipSlot.WEAPON -> Icons.Filled.Hardware
+    EquipSlot.ARMOR -> Icons.Filled.Checkroom
+    EquipSlot.SHIELD -> Icons.Filled.Shield
+    EquipSlot.ACCESSORY -> Icons.Filled.Diamond
+    EquipSlot.BOOTS -> Icons.AutoMirrored.Filled.DirectionsWalk
+}
+
+private enum class StatusSection(val title: String, val icon: ImageVector) {
+    ATTR("Atribut", Icons.Filled.AutoAwesome),
+    COMBAT("Statistik Tempur", Icons.Filled.Bolt),
+    GEAR("Perlengkapan", Icons.Filled.Shield),
+    BUFF("Buff Aktif", Icons.Filled.Star),
+}
+
 @Composable
 fun CharacterContent(
     character: CharacterState,
@@ -149,367 +245,415 @@ fun CharacterContent(
     val inPreview = LocalInspectionMode.current
     val appear = remember { Animatable(if (inPreview) 1f else 0f) }
     var openSlot by remember { mutableStateOf<EquipSlot?>(null) }
+    var expanded by rememberSaveable { mutableStateOf(setOf(StatusSection.ATTR.name, StatusSection.GEAR.name)) }
+    fun toggle(s: StatusSection) {
+        expanded = if (s.name in expanded) expanded - s.name else expanded + s.name
+    }
 
     LaunchedEffect(Unit) {
         onShown()
-        appear.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 380f))
+        appear.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 380f))
     }
 
+    val bg = if (colors.isDark) Color(0xFF0E1218) else Color(0xFFF3F5F8)
+    val card = if (colors.isDark) Color(0xFF161C25) else Color.White
     Column(
         modifier = Modifier
-            .width((config.screenWidthDp * 0.94f).dp)
+            .width((config.screenWidthDp * 0.94f).coerceAtMost(520f).dp)
             .heightIn(max = (config.screenHeightDp * 0.9f).dp)
             .graphicsLayer {
                 val p = appear.value
                 alpha = p.coerceIn(0f, 1f)
-                scaleX = 0.9f + 0.1f * p
-                scaleY = 0.8f + 0.2f * p
+                translationY = (1f - p) * 60f
+                scaleX = 0.95f + 0.05f * p
+                scaleY = 0.95f + 0.05f * p
             }
-            .clip(CardShape)
-            .background(if (colors.isDark) Color(0xFF0B0F14) else Color(0xFFEEF0F3))
-            .background(Brush.verticalGradient(listOf(colors.panelBackground, colors.panelBackgroundAlt)))
-            .border(1.dp, colors.panelBorder, CardShape),
+            .shadow(16.dp, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(bg),
     ) {
-        // Header
-        Row(
-            modifier = Modifier
+        // ----- Kartu pahlawan -----
+        Box(
+            Modifier
                 .fillMaxWidth()
-                .background(Brush.horizontalGradient(listOf(colors.alertHeaderStart, colors.alertHeaderEnd)))
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .background(Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.95f), lerp(colors.accent, Color(0xFF0B1424), 0.65f)))),
         ) {
-            Text("STATUS", style = SaoTypography.dialogTitle, color = colors.alertHeaderText, modifier = Modifier.weight(1f))
-            Icon(
-                Icons.Filled.Close,
-                contentDescription = "Tutup",
-                tint = colors.alertHeaderText,
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onClose)
-                    .padding(3.dp),
-            )
+            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 14.dp)) {
+                Box(
+                    Modifier
+                        .size(width = 92.dp, height = 150.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .clickable(onClick = onEditAvatar),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    SaoAvatar(character.look, Modifier.size(width = 72.dp, height = 144.dp), accent = colors.accent)
+                    Icon(Icons.Filled.Edit, contentDescription = "Ubah avatar", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(playerName, style = SaoTypography.panelTitle.copy(letterSpacing = 1.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Icon(
+                            Icons.Filled.Close, contentDescription = "Tutup", tint = Color.White,
+                            modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClose).padding(6.dp),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Pill("Level ${character.level}", Color.White, Color.Black.copy(alpha = 0.25f))
+                        Pill(character.race.label, Color.White, Color.White.copy(alpha = 0.18f))
+                        Pill(character.charClass.label, Color.White, Color.White.copy(alpha = 0.18f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row {
+                        Text("Pengalaman", style = SaoTypography.itemCaption.copy(letterSpacing = 0.5.sp), color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
+                        Text("${(character.expFraction * 100).toInt()}%", style = SaoTypography.chip, color = Color.White)
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    ProgressTrack(character.expFraction, Color.White, Color.Black.copy(alpha = 0.25f), 8.dp)
+                    Text("${character.exp} / ${character.expToNext}", style = SaoTypography.itemCaption.copy(letterSpacing = 0.5.sp), color = Color.White.copy(alpha = 0.7f))
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Currency(Icons.Filled.MonetizationOn, Color(0xFFFFD54F), formatAmount(character.col))
+                        Currency(Icons.Filled.Diamond, Color(0xFF80DEEA), formatAmount(character.diamond))
+                    }
+                }
+            }
         }
 
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(14.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Figur + ringkasan
-            Row(verticalAlignment = Alignment.Top) {
-                CharacterFigure(
-                    character = character,
-                    selectedSlot = openSlot,
-                    onSlotClick = { openSlot = if (openSlot == it) null else it },
-                    modifier = Modifier.size(width = 130.dp, height = 190.dp),
+            // Aksi cepat
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickAction(
+                    icon = Icons.Filled.CardGiftcard,
+                    title = if (character.dailyBonusClaimedToday) "Bonus diklaim" else "Bonus harian",
+                    subtitle = "+50 EXP · +100 Gold",
+                    highlight = !character.dailyBonusClaimedToday,
+                    enabled = !character.dailyBonusClaimedToday,
+                    card = card,
+                    modifier = Modifier.weight(1f),
+                    onClick = onClaimDaily,
                 )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(playerName.uppercase(), style = SaoTypography.panelTitle, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("LV ${character.level}", style = SaoTypography.itemTitle, color = colors.accent)
-                    Text("${character.race.label} · ${character.charClass.label}".uppercase(), style = SaoTypography.itemCaption, color = colors.textSecondary)
-                    Spacer(Modifier.height(4.dp))
-                    GaugeBar(
-                        label = "EXP",
-                        fraction = character.expFraction,
-                        text = "${character.exp} / ${character.expToNext}",
-                        color = colors.accent,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    GaugeBar("HP", 1f, "${character.maxHp}", SaoPalette.HpGreen)
-                    Spacer(Modifier.height(6.dp))
-                    GaugeBar("MP", 1f, "${character.maxMp}", colors.mpBar)
-                    Spacer(Modifier.height(8.dp))
-                    MiniStat("ATK", character.attack.toString())
-                    MiniStat("DEF", character.defense.toString())
-                    MiniStat("GOLD", com.aincrad.launcher.domain.model.formatAmount(character.col))
-                    MiniStat("DIA", com.aincrad.launcher.domain.model.formatAmount(character.diamond))
-                }
+                QuickAction(
+                    icon = Icons.Filled.Edit,
+                    title = "Ubah karakter",
+                    subtitle = "Ras, class, rambut",
+                    highlight = false,
+                    enabled = true,
+                    card = card,
+                    modifier = Modifier.weight(1f),
+                    onClick = onEditAvatar,
+                )
             }
-
-            Spacer(Modifier.height(10.dp))
-            DailyBonusRow(claimed = character.dailyBonusClaimedToday, onClaim = onClaimDaily)
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(CellShape)
-                    .background(colors.fieldBackground)
-                    .border(1.dp, colors.accent.copy(alpha = 0.5f), CellShape)
-                    .clickable(onClick = onEditAvatar)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("UBAH AVATAR / RAS / CLASS", style = SaoTypography.chip, color = colors.textPrimary)
-                    Text(
-                        "Pasif: ${character.race.passive}  ·  Skill: ${character.charClass.skillName}",
-                        style = SaoTypography.itemCaption,
-                        color = colors.textSecondary,
-                        maxLines = 2,
-                    )
-                }
-                Text("EDIT", style = SaoTypography.chip, color = colors.accent)
-            }
-
-            // Stat
-            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("Attributes", Modifier.weight(1f))
+                Text("Detail karakter", style = SaoTypography.chip.copy(letterSpacing = 0.5.sp), color = colors.textSecondary, modifier = Modifier.weight(1f))
+                val allOpen = expanded.size == StatusSection.entries.size
                 Text(
-                    text = "POINTS ${character.statPoints}",
-                    style = SaoTypography.chip,
-                    color = if (character.statPoints > 0) colors.accent else colors.textSecondary,
+                    if (allOpen) "Sembunyikan semua" else "Tampilkan semua",
+                    style = SaoTypography.chip.copy(letterSpacing = 0.5.sp),
+                    color = colors.accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { expanded = if (allOpen) emptySet() else StatusSection.entries.map { it.name }.toSet() }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            StatType.entries.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { stat ->
-                        StatCell(
-                            stat = stat,
-                            base = character.baseStats[stat] ?: 0,
-                            bonus = character.bonusOf(stat),
-                            canAdd = character.statPoints > 0,
-                            onAdd = { onAllocateStat(stat) },
-                            modifier = Modifier.weight(1f),
-                        )
+
+            // ----- Atribut -----
+            Section(
+                StatusSection.ATTR, StatusSection.ATTR.name in expanded, card, { toggle(StatusSection.ATTR) },
+                trailing = if (character.statPoints > 0) "${character.statPoints} poin tersedia" else null,
+            ) {
+                StatType.entries.forEach { stat ->
+                    AttributeRow(
+                        stat = stat,
+                        base = character.baseStats[stat] ?: 0,
+                        bonus = character.bonusOf(stat),
+                        canAdd = character.statPoints > 0,
+                        onAdd = { onAllocateStat(stat) },
+                    )
+                }
+                if (character.statPoints == 0) {
+                    Text("Naik level untuk mendapat 3 poin atribut.", style = SaoTypography.itemCaption.copy(letterSpacing = 0.3.sp), color = colors.textSecondary)
+                }
+            }
+
+            // ----- Statistik tempur -----
+            Section(StatusSection.COMBAT, StatusSection.COMBAT.name in expanded, card, { toggle(StatusSection.COMBAT) }) {
+                val crit = 5 + character.totalOf(StatType.DEX)
+                val speed = 100 + character.totalOf(StatType.AGI) + ((character.mountDef?.speedBonus ?: 0f) * 100).toInt()
+                val items = listOf(
+                    Triple(Icons.Filled.LocalFireDepartment, "Serangan", "${character.attack}"),
+                    Triple(Icons.Filled.Shield, "Pertahanan", "${character.defense}"),
+                    Triple(Icons.Filled.Favorite, "HP maksimum", "${character.maxHp}"),
+                    Triple(Icons.Filled.WaterDrop, "MP maksimum", "${character.maxMp}"),
+                    Triple(Icons.Filled.GpsFixed, "Kritikal", "$crit%"),
+                    Triple(Icons.Filled.Speed, "Kecepatan", "$speed%"),
+                )
+                items.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (ic, label, value) -> CombatTile(ic, label, value, Modifier.weight(1f)) }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
             }
 
-            // Equipment
-            Spacer(Modifier.height(8.dp))
-            SectionTitle("Equipment")
-            Spacer(Modifier.height(6.dp))
-            EquipSlot.entries.forEach { slot ->
-                val item = character.equipped[slot]?.let { com.aincrad.launcher.domain.model.ItemCatalog.get(it) }
-                EquipRow(
-                    slot = slot,
-                    item = item,
-                    expanded = openSlot == slot,
-                    onClick = { openSlot = if (openSlot == slot) null else slot },
-                )
-                AnimatedVisibility(
-                    visible = openSlot == slot,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                ) {
-                    ItemPicker(
-                        items = character.ownedFor(slot),
-                        equippedId = character.equipped[slot],
-                        level = character.level,
-                        onEquip = onEquip,
-                        onUnequip = { onUnequip(slot) },
-                    )
+            // ----- Perlengkapan -----
+            Section(StatusSection.GEAR, StatusSection.GEAR.name in expanded, card, { toggle(StatusSection.GEAR) }) {
+                EquipSlot.entries.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { slot ->
+                            val item = character.equipped[slot]?.let { ItemCatalog.get(it) }
+                            GearTile(slot, item, openSlot == slot, Modifier.weight(1f)) { openSlot = if (openSlot == slot) null else slot }
+                        }
+                    }
+                    val open = openSlot
+                    AnimatedVisibility(
+                        visible = open != null && open in row,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
+                        if (open != null) {
+                            ItemPicker(
+                                items = character.ownedFor(open),
+                                equippedId = character.equipped[open],
+                                level = character.level,
+                                onEquip = onEquip,
+                                onUnequip = { onUnequip(open) },
+                            )
+                        }
+                    }
                 }
-                Spacer(Modifier.height(4.dp))
             }
 
-            Spacer(Modifier.height(10.dp))
+            // ----- Buff -----
+            Section(StatusSection.BUFF, StatusSection.BUFF.name in expanded, card, { toggle(StatusSection.BUFF) }, trailing = "${character.buffs.size}/${character.buffSlots}") {
+                character.buffs.forEach { b ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(Color(b.color)))
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(b.name, style = SaoTypography.chip.copy(letterSpacing = 0.3.sp), color = colors.textPrimary)
+                            Text(b.description, style = SaoTypography.itemCaption.copy(letterSpacing = 0.3.sp), color = colors.textSecondary)
+                        }
+                    }
+                }
+            }
             Text(
-                text = "EXP: login SAO World (bonus harian), Hunt monster di SAO World, dan membuka aplikasi (+2, maks 100/hari).",
-                style = SaoTypography.itemCaption,
+                text = "EXP didapat dari login SAO World, berburu monster, quest, dan membuka aplikasi (+2, maks 100/hari).",
+                style = SaoTypography.itemCaption.copy(letterSpacing = 0.3.sp),
                 color = colors.textSecondary,
             )
         }
     }
 }
 
-/** Figur karakter orisinal (siluet sederhana) dengan penanda slot equipment. */
 @Composable
-private fun CharacterFigure(
-    character: CharacterState,
-    selectedSlot: EquipSlot?,
-    onSlotClick: (EquipSlot) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = SaoTheme.colors
-    BoxWithConstraints(
-        modifier = modifier
-            .clip(CellShape)
-            .background(colors.fieldBackground)
-            .border(1.dp, colors.accent.copy(alpha = 0.35f), CellShape),
-    ) {
-        SaoAvatar(
-            look = character.look,
-            accent = colors.accent,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(width = maxHeight * 0.92f * AVATAR_ASPECT, height = maxHeight * 0.92f),
-        )
+private fun Pill(text: String, fg: Color, bg: Color) {
+    Text(
+        text,
+        style = SaoTypography.chip.copy(letterSpacing = 0.5.sp),
+        color = fg,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
 
-        // Posisi slot relatif terhadap figur (x, y dalam fraksi).
-        val positions = mapOf(
-            EquipSlot.HEAD to (0.5f to 0.05f),
-            EquipSlot.WEAPON to (0.12f to 0.5f),
-            EquipSlot.SHIELD to (0.88f to 0.5f),
-            EquipSlot.ARMOR to (0.5f to 0.42f),
-            EquipSlot.ACCESSORY to (0.85f to 0.2f),
-            EquipSlot.BOOTS to (0.5f to 0.86f),
-        )
-        val dot = 22.dp
-        positions.forEach { (slot, pos) ->
-            val itemId = character.equipped[slot]
-            val rarity = itemId?.let { com.aincrad.launcher.domain.model.ItemCatalog.get(it)?.rarity }
-            val selected = selectedSlot == slot
-            Box(
-                modifier = Modifier
-                    .offset(x = maxWidth * pos.first - dot / 2, y = maxHeight * pos.second - dot / 2)
-                    .size(dot)
-                    .clip(CircleShape)
-                    .background(if (itemId != null) (rarity?.color() ?: colors.accent).copy(alpha = 0.85f) else colors.buttonIdle)
-                    .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else Color.White.copy(alpha = 0.8f), CircleShape)
-                    .clickable { onSlotClick(slot) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(slot.label.first().toString(), style = SaoTypography.itemCaption, color = Color.White)
-            }
-        }
+@Composable
+private fun Currency(icon: ImageVector, tint: Color, value: String) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.Black.copy(alpha = 0.25f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(value, style = SaoTypography.chip.copy(letterSpacing = 0.5.sp), color = Color.White)
     }
 }
 
 @Composable
-private fun GaugeBar(label: String, fraction: Float, text: String, color: Color) {
+private fun ProgressTrack(fraction: Float, color: Color, track: Color, height: Dp) {
+    val anim by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(600), label = "progress")
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(50))
+            .background(track),
+    ) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(anim).clip(RoundedCornerShape(50)).background(color))
+    }
+}
+
+@Composable
+private fun QuickAction(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    highlight: Boolean,
+    enabled: Boolean,
+    card: Color,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     val colors = SaoTheme.colors
-    Column {
-        Row {
-            Text(label, style = SaoTypography.itemCaption, color = colors.textSecondary, modifier = Modifier.weight(1f))
-            Text(text, style = SaoTypography.itemCaption, color = colors.textPrimary)
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (highlight) colors.accent.copy(alpha = 0.16f) else card)
+            .border(1.dp, if (highlight) colors.accent else colors.separator.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(34.dp).clip(CircleShape).background(colors.accent.copy(alpha = if (enabled) 0.2f else 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = null, tint = if (enabled) colors.accent else colors.textSecondary, modifier = Modifier.size(18.dp)) }
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(title, style = SaoTypography.chip.copy(letterSpacing = 0.3.sp), color = colors.textPrimary, maxLines = 1)
+            Text(subtitle, style = SaoTypography.itemCaption.copy(letterSpacing = 0.3.sp), color = colors.textSecondary, maxLines = 1)
         }
-        Spacer(Modifier.height(2.dp))
-        Canvas(
+    }
+}
+
+/** Kartu bagian yang bisa dilipat (klik judul untuk tampil/sembunyi). */
+@Composable
+private fun Section(
+    section: StatusSection,
+    open: Boolean,
+    card: Color,
+    onToggle: () -> Unit,
+    trailing: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = SaoTheme.colors
+    val rotation by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "chevron")
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(card)
+            .border(1.dp, colors.separator.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
+    ) {
+        Row(
             Modifier
                 .fillMaxWidth()
-                .height(7.dp),
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val path = hudBarPath(size, slantRatio = 1.2f)
-            drawPath(path, colors.hudBarTrack)
-            drawRect(color, size = Size(size.width * fraction.coerceIn(0f, 1f), size.height))
-            drawPath(path, colors.panelBorder.copy(alpha = 0.6f), style = Stroke(1.dp.toPx()))
+            Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(colors.accent.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                Icon(section.icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(section.title, style = SaoTypography.itemTitle, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            if (trailing != null) {
+                Text(trailing, style = SaoTypography.chip.copy(letterSpacing = 0.3.sp), color = colors.accent)
+                Spacer(Modifier.width(6.dp))
+            }
+            Icon(Icons.Filled.ExpandMore, contentDescription = if (open) "Sembunyikan" else "Tampilkan", tint = colors.textSecondary, modifier = Modifier.graphicsLayer { rotationZ = rotation })
         }
-    }
-}
-
-@Composable
-private fun MiniStat(label: String, value: String) {
-    val colors = SaoTheme.colors
-    Row(Modifier.padding(vertical = 1.dp)) {
-        Text(label, style = SaoTypography.itemCaption, color = colors.textSecondary, modifier = Modifier.width(36.dp))
-        Text(value, style = SaoTypography.chip, color = colors.textPrimary)
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    val colors = SaoTheme.colors
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(width = 3.dp, height = 12.dp)
-                .background(colors.accent),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(text.uppercase(), style = SaoTypography.sectionLabel, color = colors.textSecondary)
-    }
-}
-
-@Composable
-private fun DailyBonusRow(claimed: Boolean, onClaim: () -> Unit) {
-    val colors = SaoTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CellShape)
-            .background(if (claimed) colors.fieldBackground else colors.accent.copy(alpha = 0.18f))
-            .border(1.dp, colors.accent.copy(alpha = if (claimed) 0.25f else 0.8f), CellShape)
-            .clickable(enabled = !claimed, onClick = onClaim)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("DAILY LOGIN BONUS", style = SaoTypography.chip, color = colors.textPrimary)
-            Text("+50 EXP  ·  +100 GOLD", style = SaoTypography.itemCaption, color = colors.textSecondary)
-        }
-        Text(
-            text = if (claimed) "CLAIMED" else "CLAIM",
-            style = SaoTypography.chip,
-            color = if (claimed) colors.textSecondary else colors.accent,
-        )
-    }
-}
-
-@Composable
-private fun StatCell(
-    stat: StatType,
-    base: Int,
-    bonus: Int,
-    canAdd: Boolean,
-    onAdd: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = SaoTheme.colors
-    Row(
-        modifier = modifier
-            .clip(CellShape)
-            .background(colors.fieldBackground)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stat.short, style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.width(32.dp))
-        Text("${(base + bonus).coerceAtLeast(1)}", style = SaoTypography.itemTitle, color = colors.textPrimary)
-        if (bonus != 0) {
-            Text(
-                if (bonus > 0) " +$bonus" else " $bonus",
-                style = SaoTypography.itemCaption,
-                color = if (bonus > 0) SaoPalette.HpGreen else SaoPalette.CancelRed,
+        AnimatedVisibility(visible = open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(
+                Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content,
             )
         }
-        Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun AttributeRow(stat: StatType, base: Int, bonus: Int, canAdd: Boolean, onAdd: () -> Unit) {
+    val colors = SaoTheme.colors
+    val total = (base + bonus).coerceAtLeast(1)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(stat.tint().copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Icon(stat.icon(), contentDescription = null, tint = stat.tint(), modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(stat.displayName(), style = SaoTypography.chip.copy(letterSpacing = 0.3.sp), color = colors.textPrimary, modifier = Modifier.weight(1f))
+                Text("$total", style = SaoTypography.itemTitle, color = colors.textPrimary)
+                if (bonus != 0) {
+                    Text(
+                        if (bonus > 0) " (+$bonus)" else " ($bonus)",
+                        style = SaoTypography.itemCaption.copy(letterSpacing = 0.3.sp),
+                        color = if (bonus > 0) SaoPalette.HpGreen else SaoPalette.CancelRed,
+                    )
+                }
+            }
+            Spacer(Modifier.height(3.dp))
+            ProgressTrack((total / 60f), stat.tint(), colors.separator.copy(alpha = 0.3f), 5.dp)
+            Text(stat.effect(), style = SaoTypography.itemCaption.copy(letterSpacing = 0.3.sp, fontSize = 10.sp), color = colors.textSecondary)
+        }
         if (canAdd) {
+            Spacer(Modifier.width(8.dp))
             Box(
-                modifier = Modifier
-                    .size(24.dp)
+                Modifier
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(colors.accent)
                     .clickable(onClick = onAdd),
                 contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "Tambah ${stat.label}", tint = colors.textOnAccent, modifier = Modifier.size(16.dp))
-            }
+            ) { Icon(Icons.Filled.Add, contentDescription = "Tambah ${stat.displayName()}", tint = colors.textOnAccent, modifier = Modifier.size(18.dp)) }
         }
     }
 }
 
 @Composable
-private fun EquipRow(slot: EquipSlot, item: ItemDef?, expanded: Boolean, onClick: () -> Unit) {
+private fun CombatTile(icon: ImageVector, label: String, value: String, modifier: Modifier) {
     val colors = SaoTheme.colors
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CellShape)
-            .background(if (expanded) colors.itemPressed else colors.fieldBackground)
-            .border(1.dp, if (expanded) colors.accent else colors.separator, CellShape)
-            .clickable(onClick = onClick)
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.separator.copy(alpha = 0.15f))
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(slot.label.uppercase(), style = SaoTypography.itemCaption, color = colors.textSecondary, modifier = Modifier.width(78.dp))
-        if (item != null) {
-            Box(
-                Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(item.rarity.color()),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(item.name, style = SaoTypography.itemTitle, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        } else {
-            Text("— Empty —", style = SaoTypography.itemTitle, color = colors.textSecondary, modifier = Modifier.weight(1f))
+        Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(label, style = SaoTypography.itemCaption.copy(letterSpacing = 0.3.sp), color = colors.textSecondary, maxLines = 1)
+            Text(value, style = SaoTypography.itemTitle, color = colors.textPrimary)
         }
-        Text(if (expanded) "▲" else "▼", style = SaoTypography.itemCaption, color = colors.accent)
+    }
+}
+
+@Composable
+private fun GearTile(slot: EquipSlot, item: ItemDef?, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = SaoTheme.colors
+    val rc = item?.rarity?.color() ?: colors.textSecondary
+    Row(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) colors.accent.copy(alpha = 0.15f) else colors.separator.copy(alpha = 0.15f))
+            .border(1.dp, if (selected) colors.accent else rc.copy(alpha = if (item != null) 0.6f else 0.15f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(rc.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Icon(slot.icon(), contentDescription = null, tint = rc, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(slot.displayName(), style = SaoTypography.itemCaption.copy(letterSpacing = 0.3.sp), color = colors.textSecondary)
+            Text(item?.name ?: "Kosong", style = SaoTypography.chip.copy(letterSpacing = 0.2.sp), color = if (item != null) rc else colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -576,9 +720,9 @@ private fun ItemPicker(
 private fun itemSummary(item: ItemDef): String {
     val parts = buildList {
         add(item.rarity.label)
-        if (item.attack > 0) add("ATK +${item.attack}")
-        if (item.defense > 0) add("DEF +${item.defense}")
-        item.bonus.forEach { (stat, v) -> add("${stat.short} +$v") }
+        if (item.attack > 0) add("Serangan +${item.attack}")
+        if (item.defense > 0) add("Pertahanan +${item.defense}")
+        item.bonus.forEach { (stat, v) -> add("${stat.displayName()} +$v") }
     }
     return parts.joinToString("  ·  ")
 }

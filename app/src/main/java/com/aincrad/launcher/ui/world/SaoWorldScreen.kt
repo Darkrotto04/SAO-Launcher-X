@@ -209,7 +209,7 @@ fun SaoWorldScreen(
                     onComingSoon = actions::worldComingSoon,
                     onPlaySound = sound,
                 )
-                WorldStage.CITY -> SaoCityScreen(
+                WorldStage.CITY -> SaoTownScreen(
                     city = state.city,
                     character = character,
                     playerName = playerName,

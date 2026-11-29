@@ -107,9 +107,9 @@ enum class NpcRole(val title: String) {
     GUARD("Gerbang & Colosseum"),
 }
 
-private data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float)
+internal data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float)
 
-private fun npcsFor(city: WorldArea): List<CityNpc> {
+internal fun npcsFor(city: WorldArea): List<CityNpc> {
     val suffix = when (city) {
         WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda")
         WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale")
@@ -251,12 +251,12 @@ fun SaoCityScreen(
                     val mount = character.mountDef
                     val dir = if (facingRight) 1f else -1f
                     if (mount != null) {
-                        val mk = nh / 120f
+                        val mk = nh / 150f
                         withTransform({ scale(mk, mk, pivot = foot) }) {
                             drawMount(mount.kind, foot.x, foot.y, dir, ph, walking, time, colors.accent)
                         }
                         val saddle = foot.y - mount.kind.saddleHeight() * mk
-                        drawAvatarAt(character.look, colors.accent, Offset(foot.x - dir * 4f * mk, saddle + 36f * mk), nh,
+                        drawAvatarAt(character.look, colors.accent, Offset(foot.x - dir * 4f * mk, saddle + nh * 0.53f), nh,
                             AvatarPose(walkPhase = ph, mounted = true, turn = 0.5f, bob = sin(time * 2.6f) * 1.1f), facing = dir)
                     } else {
                         drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(foot.x - nh * 0.22f, foot.y - nh * 0.06f), size = Size(nh * 0.44f, nh * 0.12f))
@@ -264,7 +264,7 @@ fun SaoCityScreen(
                             AvatarPose(walkPhase = ph, isWalking = walking, turn = 0.55f, bob = if (walking) 0f else sin(time * 2.6f) * 1.1f, blink = time % 3.6f > 3.45f), facing = dir)
                     }
                     val pn = textMeasurer.measure(playerName, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White))
-                    val top = foot.y - nh * (if (mount != null) 1.55f else 1.05f)
+                    val top = foot.y - nh * (if (mount != null) 1.5f else 1.08f)
                     drawRoundRect(Color(0x99000000), topLeft = Offset(foot.x - pn.size.width / 2f - 6.dp.toPx(), top), size = Size(pn.size.width + 12.dp.toPx(), pn.size.height.toFloat()), cornerRadius = CornerRadius(8.dp.toPx()))
                     drawText(pn, topLeft = Offset(foot.x - pn.size.width / 2f, top))
                 }
@@ -329,7 +329,7 @@ fun SaoCityScreen(
     }
 }
 
-private fun npcHeight(h: Float) = h * 0.30f
+private fun npcHeight(h: Float) = h * 0.40f
 
 /** Latar alun-alun kota: langit, kastel jauh, deretan rumah, lantai batu, air mancur. */
 private fun DrawScope.drawCityBackdrop(theme: CityTheme, time: Float, city: WorldArea) {
@@ -417,7 +417,7 @@ private fun DrawScope.drawCityBackdrop(theme: CityTheme, time: Float, city: Worl
 }
 
 @Composable
-private fun NpcDialog(
+internal fun NpcDialog(
     npc: CityNpc,
     city: WorldArea,
     character: CharacterState,
@@ -577,7 +577,7 @@ private fun DialogButton(label: String, color: Color, modifier: Modifier, onClic
 }
 
 @Composable
-private fun Pill(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, value: String) {
+internal fun Pill(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, value: String) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -593,7 +593,7 @@ private fun Pill(icon: androidx.compose.ui.graphics.vector.ImageVector, color: C
 }
 
 @Composable
-private fun TopIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+internal fun TopIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Box(
         Modifier
             .size(36.dp)
