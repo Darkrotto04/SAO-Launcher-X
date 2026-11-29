@@ -276,9 +276,24 @@ data class CharacterState(
     val mount: String? = null,
     /** Tingkat kelas 1..4 (naik kelas di NPC Guru Kelas). */
     val classRank: Int = 1,
+    /** Gulungan skill yang sudah dipelajari (nama [ScrollSkill]). */
+    val learnedScrolls: Set<String> = emptySet(),
+    /** Skill kedua yang dipasang di tombol SKILL 2. */
+    val secondSkill: String? = null,
+    /** Progres quest rahasia Mawar Hitam (lihat [SecretClass]). */
+    val secretStage: Int = 0,
+    /** Kelas gabungan (hybrid) setelah bangkit sebagai Mawar Hitam, termasuk kelas dasar. */
+    val hybrid: List<CharClass> = emptyList(),
 ) {
-    /** Nama kelas sesuai tingkat, mis. Knight → Paladin. */
-    val className: String get() = ClassRanks.name(charClass, classRank)
+    val isSecretClass: Boolean get() = secretStage >= SecretClass.STAGE_AWAKENED && hybrid.isNotEmpty()
+
+    /** Nama kelas sesuai tingkat, mis. Knight → Paladin; kelas rahasia → Mawar Hitam (A/B/C). */
+    val className: String
+        get() = if (isSecretClass) "Mawar Hitam (" + hybrid.joinToString("/") { it.label } + ")" else ClassRanks.name(charClass, classRank)
+
+    val secondSkillDef: ScrollSkill? get() = ScrollSkill.get(secondSkill)?.takeIf { it.name in learnedScrolls }
+
+    private fun hasClass(c: CharClass) = charClass == c || (isSecretClass && c in hybrid)
 
     val mountDef: MountDef? get() = Mounts.get(mount)
 
@@ -299,7 +314,8 @@ data class CharacterState(
     val buffs: List<BuffInfo>
         get() = buildList {
             add(BuffInfo(race.label, race.passive, 0xFF81C784))
-            add(BuffInfo(className, if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
+            if (isSecretClass) add(BuffInfo("Mawar Hitam", "Gabungan ${hybrid.size} kelas, semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%", 0xFFB388FF))
+            add(BuffInfo(ClassRanks.name(charClass, classRank), if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
             mountDef?.let { add(BuffInfo(it.name, "Kecepatan +${(it.speedBonus * 100).toInt()}%", 0xFFFFB74D)) }
             if (dailyBonusClaimedToday) add(BuffInfo("Berkah Harian", "Bonus login hari ini sudah diklaim", 0xFFFFF176))
         }.take(buffSlots)
@@ -317,14 +333,15 @@ data class CharacterState(
 
     /** Bonus dari equipment + ras + class (bisa negatif). */
     fun bonusOf(stat: StatType): Int =
-        equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank)
+        equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank) +
+            (if (isSecretClass) hybrid.filter { it != charClass }.sumOf { it.bonus[stat] ?: 0 } + SecretClass.STAT_BONUS else 0)
 
     fun totalOf(stat: StatType): Int = ((baseStats[stat] ?: 0) + bonusOf(stat)).coerceAtLeast(1)
 
     val attack: Int
         get() {
             val raw = totalOf(StatType.STR) * 2 + totalOf(StatType.DEX) + equippedItems.sumOf { it.attack }
-            val boosted = raw * ClassRanks.powerMultiplier(classRank)
+            val boosted = raw * ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f)
             return if (race == Race.DEMON) (boosted * 1.1f).toInt() else boosted.toInt()
         }
 
@@ -332,8 +349,8 @@ data class CharacterState(
         get() {
             var raw = (totalOf(StatType.VIT) + totalOf(StatType.AGI) / 2 + equippedItems.sumOf { it.defense }).toFloat()
             if (race == Race.DWARF) raw *= 1.1f
-            if (charClass == CharClass.KNIGHT) raw *= 1.15f
-            raw *= ClassRanks.powerMultiplier(classRank)
+            if (hasClass(CharClass.KNIGHT)) raw *= 1.15f
+            raw *= ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f)
             return raw.toInt()
         }
 
@@ -343,7 +360,7 @@ data class CharacterState(
         get() {
             var raw = (30 + (level - 1) * 5 + totalOf(StatType.INT) * 6).toFloat()
             if (race == Race.ELF) raw *= 1.15f
-            if (charClass == CharClass.MAGE) raw *= 1.2f
+            if (hasClass(CharClass.MAGE)) raw *= 1.2f
             return raw.toInt()
         }
 

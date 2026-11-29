@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import com.aincrad.launcher.domain.model.Element
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -203,7 +207,7 @@ fun SaoFieldScreen(
                     .padding(10.dp),
             ) {
                 Text(
-                    areaLabel,
+                    engine.areaNear().label.uppercase() + " · F1",
                     style = SaoTypography.itemCaption,
                     color = Color.White,
                     modifier = Modifier
@@ -341,15 +345,58 @@ fun SaoFieldScreen(
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
                     .padding(end = 14.dp, bottom = 14.dp)
-                    .size(200.dp),
+                    .size(260.dp),
             ) {
                 ActionButton(
                     glyph = SkillGlyph.CROSSED_SWORDS,
                     label = "SERANG",
-                    size = 78.dp,
+                    size = 82.dp,
                     tint = colors.accent,
                     modifier = Modifier.align(Alignment.BottomEnd),
+                    repeatMs = 180L,
                 ) { engine.pressAttack() }
+                val second = engine.character.secondSkillDef
+                SkillButton(
+                    engine, FieldSkill.SECOND,
+                    when (second?.element) {
+                        Element.FIRE -> SkillGlyph.FIRE
+                        Element.WIND -> SkillGlyph.SPIN
+                        Element.EARTH -> SkillGlyph.SHIELD
+                        Element.LIGHTNING -> SkillGlyph.ARROW
+                        Element.SHADOW -> SkillGlyph.DAGGERS
+                        else -> SkillGlyph.HOLY
+                    },
+                    second?.label?.substringBefore(' ')?.uppercase() ?: "SKILL 2",
+                    Modifier.align(Alignment.BottomEnd).offset(x = (-160).dp, y = (-40).dp), onPlaySound,
+                    ring = second?.let { Color(it.element.color) } ?: Color.Gray,
+                )
+                // DASH
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = (-8).dp, y = (-160).dp)
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(Color(0xE62B3A4A), Color(0xE60E141B))))
+                        .border(2.dp, if (engine.dashCd > 0f) Color.Gray else Color(0xFFFFD54F), CircleShape)
+                        .pressAction { onPlaySound(SaoSfx.CLICK); engine.dash() },
+                    contentAlignment = Alignment.Center,
+                ) { Text("DASH", style = SaoTypography.chip.copy(fontSize = 10.sp), color = Color.White) }
+                // LARI (toggle)
+                Text(
+                    if (engine.running) "LARI ✓" else "LARI",
+                    style = SaoTypography.chip,
+                    color = if (engine.running) Color.Black else Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = (-86).dp, y = (-6).dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (engine.running) Color(0xFF80DEEA) else Panel)
+                        .border(1.dp, Color(0xFF80DEEA), RoundedCornerShape(50))
+                        .pressAction { onPlaySound(SaoSfx.CLICK); engine.toggleRun() }
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                )
                 SkillButton(engine, FieldSkill.CLASS_SKILL, character.charClass.skillGlyph(), "ULTI", Modifier.align(Alignment.BottomEnd).offset(x = (-92).dp, y = (-4).dp), onPlaySound)
                 SkillButton(engine, FieldSkill.WHIRL, SkillGlyph.SPIN, "PUTAR", Modifier.align(Alignment.BottomEnd).offset(x = (-74).dp, y = (-72).dp), onPlaySound)
                 SkillButton(engine, FieldSkill.FIRST_AID, SkillGlyph.HEAL, "PULIH", Modifier.align(Alignment.BottomEnd).offset(x = (-8).dp, y = (-94).dp), onPlaySound)
@@ -582,14 +629,14 @@ private fun PotionSlot(color: Color, count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ActionButton(glyph: SkillGlyph, label: String, size: Dp, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun ActionButton(glyph: SkillGlyph, label: String, size: Dp, tint: Color, modifier: Modifier, repeatMs: Long = 0L, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .background(Brush.radialGradient(listOf(Color(0xE63A2A1A), Color(0xE6140E08))))
             .border(3.dp, Brush.verticalGradient(listOf(Color(0xFFFFE082), tint)), CircleShape)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            .pressAction(repeatMs, onClick),
         contentAlignment = Alignment.Center,
     ) {
         SkillGlyphIcon(glyph, Modifier.size(size * 0.56f).offset(y = (-6).dp))
@@ -610,18 +657,19 @@ private fun SkillButton(
     label: String,
     modifier: Modifier,
     onPlaySound: (SaoSfx) -> Unit,
+    ring: Color = Color(0xFF80DEEA),
 ) {
     val cd = engine.skillCd[skill.ordinal]
-    val fraction = if (cd > 0f) cd / skill.cooldown else 0f
+    val fraction = if (cd > 0f) cd / engine.cooldownOf(skill) else 0f
     val locked = !engine.skillUnlocked(skill)
     Box(
         modifier = modifier
-            .size(56.dp)
+            .size(58.dp)
             .clip(CircleShape)
             .background(Brush.radialGradient(listOf(Color(0xE62B3A4A), Color(0xE60E141B))))
-            .border(2.dp, Color(0xFF80DEEA), CircleShape)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                if (cd <= 0f) onPlaySound(SaoSfx.CLICK)
+            .border(2.dp, ring, CircleShape)
+            .pressAction {
+                if (engine.skillCd[skill.ordinal] <= 0f) onPlaySound(SaoSfx.CLICK)
                 engine.pressSkill(skill)
             },
         contentAlignment = Alignment.Center,
@@ -642,6 +690,35 @@ private fun SkillButton(
                 drawArc(Color(0xAA000000), -90f, 360f * fraction, useCenter = true)
             }
             Text("${cd.roundToInt().coerceAtLeast(1)}", style = SaoTypography.itemTitle, color = Color.White)
+        }
+    }
+}
+
+
+/**
+ * Tombol responsif: aksi langsung saat jari menyentuh (bukan saat dilepas), tetap jalan walau joystick
+ * sedang dipakai jari lain. [repeatMs] > 0 = ulangi selama ditahan.
+ */
+@Composable
+private fun Modifier.pressAction(repeatMs: Long = 0L, onPress: () -> Unit): Modifier {
+    val action by rememberUpdatedState(onPress)
+    return this.pointerInput(repeatMs) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
+            action()
+            if (repeatMs > 0L) {
+                while (true) {
+                    val ev = withTimeoutOrNull(repeatMs) { awaitPointerEvent() }
+                    if (ev == null) {
+                        action()
+                    } else if (ev.changes.none { it.pressed }) {
+                        break
+                    }
+                }
+            } else {
+                waitForUpOrCancellation()
+            }
         }
     }
 }

@@ -11,6 +11,9 @@ import com.aincrad.launcher.domain.model.SkillUnlock
 import com.aincrad.launcher.domain.model.MonsterDef
 import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.StatType
+import com.aincrad.launcher.domain.model.Element
+import com.aincrad.launcher.domain.model.ScrollSkill
+import com.aincrad.launcher.domain.model.element
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -27,7 +30,12 @@ interface FieldEvents {
     /** @return true bila potion tersedia & terpakai. */
     fun onUsePotion(itemId: String): Boolean
     fun onDeath()
+    /** Pemain melewati jalan keluar field menuju kota. */
+    fun onExit(area: com.aincrad.launcher.ui.world.WorldArea) {}
 }
+
+/** Jalan keluar field: berjalan ke titik ini membawa ke kota tujuan. */
+class FieldExit(val area: com.aincrad.launcher.ui.world.WorldArea, val x: Float, val y: Float, val entryX: Float, val entryY: Float)
 
 enum class DecorType { TREE, PINE, ROCK, BUSH, FLOWER, GRASS }
 
@@ -65,7 +73,7 @@ class FloatText(val text: String, var x: Float, var y: Float, val color: Color, 
     var life = 1f
 }
 
-enum class EffectType { SLASH, RING, HEAL, BURST, LEVEL }
+enum class EffectType { SLASH, RING, HEAL, BURST, LEVEL, WIND, FIRE, ICE, EARTH, LIGHTNING, HOLY, SHADOW, DASH }
 
 class Effect(val type: EffectType, val x: Float, val y: Float, val color: Color, val radius: Float, val duration: Float, val angle: Float = 0f) {
     var t = 0f
@@ -76,6 +84,8 @@ enum class FieldSkill(val label: String, val cooldown: Float, val mpCost: Int, v
     CLASS_SKILL("Skill", 5f, 12, SkillUnlock.CLASS),
     WHIRL("Spin", 7f, 10, SkillUnlock.WHIRL),
     FIRST_AID("Heal", 15f, 15, SkillUnlock.FIRST_AID),
+    /** Skill kedua dari gulungan; cooldown & MP mengikuti [ScrollSkill]. */
+    SECOND("Skill 2", 5f, 0, SkillUnlock.CLASS),
 }
 
 /**
@@ -134,6 +144,25 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     var petX = spawnX - 40f
     var petY = spawnY + 10f
 
+    /** Mode lari: kecepatan x1.5. */
+    var running = false
+    /** Sisa waktu dash (detik) & arah dash. */
+    var dashTime = 0f
+    var dashCd = 0f
+    private var dashDx = 0f
+    private var dashDy = 1f
+    /** Kejar target setelah menekan SERANG walau target di luar jangkauan. */
+    private var chase = false
+    private var exitCd = 2f
+
+    /** Jalan keluar ke kota-kota tetangga (ujung jalan setapak). */
+    val exits = listOf(
+        FieldExit(com.aincrad.launcher.ui.world.WorldArea.TOWN, 1500f, 2975f, 1500f, 2780f),
+        FieldExit(com.aincrad.launcher.ui.world.WorldArea.PORT, 2975f, 1080f, 2780f, 1110f),
+        FieldExit(com.aincrad.launcher.ui.world.WorldArea.FORTRESS, 25f, 2330f, 230f, 2290f),
+        FieldExit(com.aincrad.launcher.ui.world.WorldArea.SYLVARIA, 1900f, 65f, 1860f, 260f),
+    )
+
     /** Vektor joystick -1..1 (diisi layar). */
     var joyX = 0f
     var joyY = 0f
@@ -152,8 +181,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     init {
         paths = listOf(
             listOf(Offset(1500f, 3000f), Offset(1480f, 2500f), Offset(1350f, 2000f), Offset(1450f, 1500f), Offset(1300f, 1000f), Offset(900f, 650f), Offset(560f, 480f)),
-            listOf(Offset(1450f, 1500f), Offset(1900f, 1350f), Offset(2400f, 1200f), Offset(2800f, 1100f)),
-            listOf(Offset(1350f, 2000f), Offset(800f, 2100f), Offset(300f, 2300f)),
+            listOf(Offset(1450f, 1500f), Offset(1900f, 1350f), Offset(2400f, 1200f), Offset(2800f, 1100f), Offset(3000f, 1080f)),
+            listOf(Offset(1350f, 2000f), Offset(800f, 2100f), Offset(300f, 2300f), Offset(0f, 2330f)),
+            listOf(Offset(1300f, 1000f), Offset(1600f, 600f), Offset(1850f, 250f), Offset(1900f, 0f)),
         )
         generateDecor()
         generateNodes()
@@ -240,6 +270,94 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         auto = false
         joyX = 0f
         joyY = 0f
+        exitCd = 2f
+        chase = false
+    }
+
+    /** Titik masuk field saat keluar dari kota [city]. */
+    fun entryFor(city: com.aincrad.launcher.ui.world.WorldArea): Offset =
+        exits.firstOrNull { it.area == city }?.let { Offset(it.entryX, it.entryY) } ?: Offset(spawnX, spawnY)
+
+    /** Wilayah field terdekat dari posisi pemain (untuk label HUD). */
+    fun areaNear(): com.aincrad.launcher.ui.world.WorldArea =
+        com.aincrad.launcher.ui.world.WorldArea.entries
+            .filter { !it.city && it.spawn != null }
+            .minByOrNull { a -> val s = a.spawn!!; dist(s.first, s.second, px, py) } ?: com.aincrad.launcher.ui.world.WorldArea.PLAINS
+
+    fun toggleRun() {
+        running = !running
+        floats += FloatText(if (running) "LARI" else "JALAN", px, py - 120f, Color(0xFFFFD54F), false)
+    }
+
+    /** Dash cepat ke arah joystick / hadap. */
+    fun dash() {
+        if (dead || dashCd > 0f) return
+        val jl = hypot(joyX, joyY)
+        if (jl > 0.15f) {
+            dashDx = joyX / jl
+            dashDy = joyY / jl
+        } else {
+            dashDx = sin(yaw)
+            dashDy = cos(yaw)
+        }
+        dashTime = 0.22f
+        dashCd = 1.1f
+        gathering = null
+        effects += Effect(EffectType.DASH, px, py - 40f, Color(0xFF80DEEA), 60f, 0.35f, atan2(dashDy, dashDx))
+    }
+
+    fun cooldownOf(skill: FieldSkill): Float =
+        if (skill == FieldSkill.SECOND) character.secondSkillDef?.cooldown ?: 5f else skill.cooldown
+
+    private fun elementFx(el: Element, x: Float, y: Float, radius: Float, angle: Float = 0f) {
+        val type = when (el) {
+            Element.WIND -> EffectType.WIND
+            Element.FIRE -> EffectType.FIRE
+            Element.ICE -> EffectType.ICE
+            Element.EARTH -> EffectType.EARTH
+            Element.LIGHTNING -> EffectType.LIGHTNING
+            Element.HOLY -> EffectType.HOLY
+            Element.SHADOW -> EffectType.SHADOW
+        }
+        effects += Effect(type, x, y, Color(el.color), radius, if (el == Element.LIGHTNING) 0.45f else 0.7f, angle)
+    }
+
+    private fun castScroll(def: ScrollSkill): Boolean {
+        val center: Offset
+        val targets: List<FieldMonster>
+        if (def.selfCentered) {
+            center = Offset(px, py)
+            targets = monsters.filter { it.alive && dist(it.x, it.y, px, py) < def.radius }
+            if (targets.isEmpty() && def != ScrollSkill.BLACK_ROSE) {
+                floats += FloatText("Tidak ada musuh dekat", px, py - 110f, Color.White, false)
+                return false
+            }
+        } else {
+            val t = acquireTarget(360f) ?: run {
+                floats += FloatText("Tidak ada target", px, py - 110f, Color.White, false)
+                return false
+            }
+            faceToward(t.x, t.y)
+            facingLeft = t.x < px
+            center = Offset(t.x, t.y)
+            targets = if (def.radius > 0f) monsters.filter { it.alive && dist(it.x, it.y, t.x, t.y) < def.radius } else listOf(t)
+        }
+        floats += FloatText(def.label, px, py - 130f, Color(def.element.color), false)
+        elementFx(def.element, center.x, center.y - 30f, if (def.radius > 0f) def.radius else 80f, atan2(center.y - py, center.x - px))
+        val power = character.attack + character.totalOf(StatType.INT) * 2
+        targets.forEach { m ->
+            val dmg = (rollDamage(power, m.def.defense) * def.multiplier).roundToInt()
+            damageMonster(m, dmg, false)
+            if (def.element == Element.ICE) m.attackCd = max(m.attackCd, 2f)
+            if (def.element == Element.EARTH) m.attackCd = max(m.attackCd, 1f)
+            aggro(m)
+        }
+        if (def == ScrollSkill.HOLY_LANCE) {
+            val heal = (maxHp * 0.10f).roundToInt()
+            hp = min(maxHp, hp + heal)
+            floats += FloatText("+$heal", px, py - 110f, Color(0xFF69F0AE), true)
+        }
+        return true
     }
 
     // ---------------- Input ----------------
@@ -247,8 +365,19 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     fun pressAttack() {
         if (dead) return
         gathering = null
-        val target = acquireTarget(attackRange() + 160f) ?: return
+        val target = acquireTarget(attackRange() + 420f)
+        if (target == null) {
+            // Tetap ayunkan senjata agar tombol terasa responsif
+            if (attackCd <= 0f) {
+                attackCd = 0.4f
+                attackAnim = 1f
+                combo++
+                effects += Effect(EffectType.SLASH, px + sin(yaw) * 50f, py - 40f + cos(yaw) * 30f, Color.White, 46f, 0.22f, atan2(cos(yaw), sin(yaw)))
+            }
+            return
+        }
         targetId = target.id
+        chase = true
         tryAttack(target)
     }
 
@@ -260,7 +389,15 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             floats += FloatText("Terbuka di LV ${skill.unlock.level}", px, py - 110f, Color(0xFFFFD54F), false)
             return
         }
-        val cost = if (skill == FieldSkill.CLASS_SKILL) character.charClass.skillMpCost else skill.mpCost
+        val scroll = if (skill == FieldSkill.SECOND) character.secondSkillDef ?: run {
+            floats += FloatText("Pelajari gulungan skill di Guru Kelas", px, py - 110f, Color(0xFFFFD54F), false)
+            return
+        } else null
+        val cost = when {
+            skill == FieldSkill.CLASS_SKILL -> character.charClass.skillMpCost
+            scroll != null -> scroll.mpCost
+            else -> skill.mpCost
+        }
         if (mp < cost) {
             floats += FloatText("MP kurang", px, py - 110f, Color(0xFF64B5F6), false)
             return
@@ -271,8 +408,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 if (target == null && character.charClass != CharClass.CLERIC) return
                 castClassSkill(target)
             }
+            FieldSkill.SECOND -> if (scroll == null || !castScroll(scroll)) return
             FieldSkill.WHIRL -> {
                 effects += Effect(EffectType.RING, px, py - 20f, Color(0xFFFFD54F), 150f, 0.45f)
+                effects += Effect(EffectType.WIND, px, py - 20f, Color(0xFF80CBC4), 150f, 0.5f)
                 monsters.filter { it.alive && dist(it.x, it.y, px, py) < 150f }.forEach {
                     damageMonster(it, (rollDamage(character.attack, it.def.defense) * 1.5f).roundToInt(), false)
                     aggro(it)
@@ -286,7 +425,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             }
         }
         mp -= cost
-        skillCd[i] = skill.cooldown
+        skillCd[i] = cooldownOf(skill)
         attackAnim = 1f
         combo++
         combatTimer = 3f
@@ -347,6 +486,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         yaw += dYaw * min(1f, dt * 12f)
         for (i in skillCd.indices) skillCd[i] = max(0f, skillCd[i] - dt)
         attackCd = max(0f, attackCd - dt)
+        dashCd = max(0f, dashCd - dt)
+        exitCd = max(0f, exitCd - dt)
 
         if (dead) {
             respawnTimer -= dt
@@ -371,15 +512,41 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         // Gerak manual
         val joyLen = hypot(joyX, joyY)
         var moved = false
-        if (joyLen > 0.15f) {
+        if (dashTime > 0f) {
+            dashTime -= dt
+            val sp = playerSpeed() * 3.4f
+            moveBy(dashDx * sp * dt, dashDy * sp * dt)
+            if ((time * 30f).toInt() % 2 == 0) effects += Effect(EffectType.DASH, px, py - 40f, Color(0xFF80DEEA), 40f, 0.25f, atan2(dashDy, dashDx))
+            moved = true
+        } else if (joyLen > 0.15f) {
             gathering = null
+            chase = false
             val speed = playerSpeed() * min(1f, joyLen)
             moveBy(joyX / joyLen * speed * dt, joyY / joyLen * speed * dt)
             moved = true
         } else if (auto) {
             moved = autoStep(dt)
         } else {
-            target?.let { t -> if (attackCd <= 0f && dist(t.x, t.y, px, py) <= attackRange()) tryAttack(t) }
+            target?.let { t ->
+                val d = dist(t.x, t.y, px, py)
+                if (d <= attackRange()) {
+                    if (attackCd <= 0f) tryAttack(t)
+                } else if (chase && d < 900f) {
+                    val speed = playerSpeed()
+                    moveBy((t.x - px) / d * speed * dt, (t.y - py) / d * speed * dt)
+                    moved = true
+                } else {
+                    chase = false
+                }
+            }
+        }
+        if (exitCd <= 0f) {
+            exits.firstOrNull { dist(it.x, it.y, px, py) < 70f }?.let {
+                exitCd = 3f
+                joyX = 0f
+                joyY = 0f
+                events.onExit(it.area)
+            }
         }
         walking = moved
         if (moved) walkPhase += dt * 9f * (playerSpeed() / 230f).coerceIn(0.8f, 1.6f)
@@ -512,7 +679,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     fun skillUnlocked(skill: FieldSkill): Boolean = character.skillUnlocked(skill.unlock)
 
-    private fun playerSpeed(): Float = (210f + character.totalOf(StatType.AGI) * 2f) * (1f + (character.mountDef?.speedBonus ?: 0f))
+    private fun playerSpeed(): Float = (210f + character.totalOf(StatType.AGI) * 2f) * (1f + (character.mountDef?.speedBonus ?: 0f)) * (if (running) 1.5f else 1f)
 
     private fun acquireTarget(range: Float): FieldMonster? {
         target?.let { if (dist(it.x, it.y, px, py) <= range) return it }
@@ -560,6 +727,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             val heal = (maxHp * 0.35f).roundToInt()
             hp = min(maxHp, hp + heal)
             effects += Effect(EffectType.HEAL, px, py - 40f, color, 90f, 0.9f)
+            elementFx(Element.HOLY, px, py - 40f, 110f)
             floats += FloatText("+$heal", px, py - 110f, Color(0xFF69F0AE), true)
             t?.let { damageMonster(it, max(1, character.totalOf(StatType.INT) * 2), false); aggro(it) }
             return
@@ -577,6 +745,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             CharClass.CLERIC -> 0
         }
         effects += Effect(EffectType.BURST, t.x, t.y - 30f, color, 70f, 0.5f)
+        elementFx(cls.element, t.x, t.y - 30f, 90f, atan2(t.y - py, t.x - px))
         if (cls == CharClass.SWORDSMAN || cls == CharClass.ASSASSIN) {
             effects += Effect(EffectType.SLASH, t.x, t.y - 30f, color, 70f, 0.3f, atan2(t.y - py, t.x - px))
         }

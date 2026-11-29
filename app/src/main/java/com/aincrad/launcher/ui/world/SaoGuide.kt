@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -167,5 +168,241 @@ internal fun ClassMasterContent(character: CharacterState, onAdvance: () -> Unit
         ) {
             Text(if (ok) "NAIK KELAS → ${names[next - 1].uppercase()}" else "BELUM MEMENUHI SYARAT", style = SaoTypography.chip, color = Color.White)
         }
+    }
+}
+
+/** Aksi untuk gulungan skill & quest rahasia (diteruskan ke dialog NPC). */
+data class SecretActions(
+    val onBuyScroll: (String) -> Unit = {},
+    val onSetSecond: (String) -> Unit = {},
+    val onCode: (String) -> Unit = {},
+    val onQuizPassed: () -> Unit = {},
+    val onAwaken: (List<com.aincrad.launcher.domain.model.CharClass>) -> Unit = {},
+)
+
+/** Daftar gulungan skill di Guru Kelas: beli/pelajari & pasang ke tombol SKILL 2. */
+@Composable
+internal fun ScrollShop(character: CharacterState, actions: SecretActions) {
+    val list = com.aincrad.launcher.domain.model.ScrollSkill.entries.filter { !it.secret || it.name in character.learnedScrolls }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        list.forEach { sk ->
+            val learned = sk.name in character.learnedScrolls
+            val active = character.secondSkill == sk.name
+            val c = Color(sk.element.color)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (active) c.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f))
+                    .border(1.dp, c.copy(alpha = if (active) 1f else 0.5f), RoundedCornerShape(8.dp))
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(30.dp).clip(CircleShape).background(c.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                    Text(sk.element.label.take(1), style = SaoTypography.chip, color = Color.White)
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("${sk.label} · ${sk.element.label}", style = SaoTypography.chip, color = Color.White)
+                    Text(
+                        "${sk.description} MP ${sk.mpCost} · CD ${sk.cooldown.toInt()} dtk · LV ${sk.level}",
+                        style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                val (label, color, enabled) = when {
+                    active -> Triple("DIPASANG", Color(0xFF66BB6A), false)
+                    learned -> Triple("PASANG", Color(0xFF81D4FA), true)
+                    character.level < sk.level -> Triple("LV ${sk.level}", Color.Gray, false)
+                    else -> Triple(formatAmount(sk.price) + " G", Color(0xFFFFD54F), character.col >= sk.price)
+                }
+                Text(
+                    label,
+                    style = SaoTypography.chip,
+                    color = Color.White,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(color.copy(alpha = if (enabled) 0.35f else 0.15f))
+                        .border(1.dp, color, RoundedCornerShape(6.dp))
+                        .clickable(enabled = enabled) { if (learned) actions.onSetSecond(sk.name) else actions.onBuyScroll(sk.name) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Tab dialog Guru Kelas: naik kelas atau gulungan skill. */
+@Composable
+internal fun ClassMasterTabs(character: CharacterState, onAdvance: () -> Unit, actions: SecretActions) {
+    var tab by remember { mutableIntStateOf(0) }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("NAIK KELAS", "GULUNGAN SKILL").forEachIndexed { i, t ->
+            Text(
+                t, style = SaoTypography.chip,
+                color = if (i == tab) Color(0xFF0B1424) else Color.White,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (i == tab) Color(0xFF81D4FA) else Color.White.copy(alpha = 0.1f))
+                    .clickable { tab = i }
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    if (tab == 0) ClassMasterContent(character, onAdvance) else ScrollShop(character, actions)
+}
+
+/**
+ * Bagian rahasia di dialog Tetua: bisikkan kode → kuis → bangkit sebagai Mawar Hitam (hybrid maks 3 kelas).
+ */
+@Composable
+internal fun SecretElder(character: CharacterState, actions: SecretActions) {
+    val sc = com.aincrad.launcher.domain.model.SecretClass
+    var open by remember { mutableStateOf(character.secretStage in 1..2) }
+    var code by remember { mutableStateOf("") }
+    if (character.secretStage >= sc.STAGE_AWAKENED) {
+        Text("✿ Mawar Hitam bersemi di dalam dirimu: ${character.className}.", style = SaoTypography.itemCaption, color = Color(0xFFB388FF))
+        return
+    }
+    if (!open) {
+        Text(
+            "…bisikkan sesuatu",
+            style = SaoTypography.itemCaption,
+            color = Color.White.copy(alpha = 0.35f),
+            modifier = Modifier.clickable { open = true }.padding(vertical = 6.dp),
+        )
+        return
+    }
+    Spacer(Modifier.height(6.dp))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0x55311B92))
+            .border(1.dp, Color(0xFFB388FF), RoundedCornerShape(8.dp))
+            .padding(10.dp),
+    ) {
+        when (character.secretStage) {
+            0 -> {
+                Text("Tetua mendekat. \"Ada yang ingin kau bisikkan padaku?\"", style = SaoTypography.itemCaption, color = Color.White)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = code,
+                        onValueChange = { code = it.take(30) },
+                        singleLine = true,
+                        textStyle = SaoTypography.chip.copy(color = Color.White),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFB388FF)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = 0.3f))
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "BISIKKAN",
+                        style = SaoTypography.chip,
+                        color = Color.White,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF7E57C2))
+                            .clickable { actions.onCode(code) }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                    )
+                }
+            }
+            1 -> SecretQuiz(actions.onQuizPassed)
+            else -> SecretAwaken(character, actions.onAwaken)
+        }
+    }
+}
+
+@Composable
+private fun SecretQuiz(onPassed: () -> Unit) {
+    val quiz = com.aincrad.launcher.domain.model.SecretClass.quiz
+    var index by remember { mutableIntStateOf(0) }
+    var wrong by remember { mutableStateOf(false) }
+    val q = quiz[index]
+    Text("\"Kode itu… Mawar Hitam. Jawab ujianku (${index + 1}/${quiz.size}).\"", style = SaoTypography.itemCaption, color = Color(0xFFB388FF))
+    Spacer(Modifier.height(4.dp))
+    Text(q.text, style = SaoTypography.chip, color = Color.White)
+    Spacer(Modifier.height(6.dp))
+    q.options.chunked(2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+            row.forEach { opt ->
+                Text(
+                    opt,
+                    style = SaoTypography.chip,
+                    color = Color.White,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.White.copy(alpha = 0.1f))
+                        .clickable {
+                            if (q.options.indexOf(opt) == q.answer) {
+                                wrong = false
+                                if (index == quiz.lastIndex) onPassed() else index++
+                            } else {
+                                wrong = true
+                                index = 0
+                            }
+                        }
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+    if (wrong) Text("\"Salah. Ulangi dari awal.\" (Tanya Pemandu bila ragu.)", style = SaoTypography.itemCaption, color = Color(0xFFFF8A80))
+}
+
+@Composable
+private fun SecretAwaken(character: CharacterState, onAwaken: (List<com.aincrad.launcher.domain.model.CharClass>) -> Unit) {
+    val sc = com.aincrad.launcher.domain.model.SecretClass
+    var picked by remember { mutableStateOf(listOf<com.aincrad.launcher.domain.model.CharClass>()) }
+    val base = character.charClass
+    Text(
+        "\"Kau lulus. Kelas rahasia Mawar Hitam menggabungkan sampai ${sc.MAX_CLASSES} kelas. Pilih hingga ${sc.MAX_CLASSES - 1} kelas tambahan.\"",
+        style = SaoTypography.itemCaption, color = Color.White,
+    )
+    Text(
+        "Syarat: LV ${sc.MIN_LEVEL} (kamu ${character.level}) · ${formatAmount(sc.COST)} Gold (kamu ${formatAmount(character.col)})",
+        style = SaoTypography.itemCaption, color = Color(0xFFFFD54F),
+    )
+    Spacer(Modifier.height(6.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        com.aincrad.launcher.domain.model.CharClass.entries.forEach { c ->
+            val isBase = c == base
+            val sel = isBase || c in picked
+            Text(
+                c.label + if (isBase) " (dasar)" else "",
+                style = SaoTypography.chip,
+                color = Color.White,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (sel) Color(0xFF7E57C2) else Color.White.copy(alpha = 0.1f))
+                    .clickable(enabled = !isBase) {
+                        picked = if (c in picked) picked - c else if (picked.size < sc.MAX_CLASSES - 1) picked + c else picked
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    val ready = picked.isNotEmpty() && character.level >= sc.MIN_LEVEL && character.col >= sc.COST
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (ready) Color(0xFF7E57C2) else Color.Gray.copy(alpha = 0.3f))
+            .clickable(enabled = ready) { onAwaken(picked) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (ready) "BANGKIT: MAWAR HITAM (" + (listOf(base) + picked).joinToString("/") { it.label } + ")" else "PILIH KELAS & PENUHI SYARAT",
+            style = SaoTypography.chip, color = Color.White, maxLines = 1,
+        )
     }
 }

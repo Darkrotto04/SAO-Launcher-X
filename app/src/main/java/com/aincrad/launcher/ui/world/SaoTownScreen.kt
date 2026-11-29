@@ -258,6 +258,7 @@ private class TownWalker {
     var x = 1200f
     var y = TOWN_H - 220f
     var facing = 1f
+    var running = false
     var yaw = 0f
     var yawTarget = 0f
     var facingRight = true
@@ -295,11 +296,14 @@ fun SaoTownScreen(
     onSetMount: (String?) -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
     onAdvanceClass: () -> Unit = {},
+    onLeaveCity: () -> Unit = { onGoArea(WorldArea.PLAINS) },
+    secret: SecretActions = SecretActions(),
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
     val layout = remember(city) { TownLayout(city) }
     val walker = remember(city) { TownWalker() }
+    var runTick by remember { mutableIntStateOf(0) }
     val currentCharacter by androidx.compose.runtime.rememberUpdatedState(character)
     val camera = remember { FieldCamera() }
     val tm = rememberTextMeasurer(cacheSize = 64)
@@ -317,7 +321,7 @@ fun SaoTownScreen(
                 val dt = ((now - last) / 1e9f).coerceIn(0f, 0.05f)
                 last = now
                 walker.time += dt
-                val speed = 260f * (1f + (currentCharacter.mountDef?.speedBonus ?: 0f))
+                val speed = 260f * (1f + (currentCharacter.mountDef?.speedBonus ?: 0f)) * (if (walker.running) 1.6f else 1f)
                 var dx = 0f
                 var dy = 0f
                 val joy = hypot(walker.joyX, walker.joyY)
@@ -483,6 +487,17 @@ fun SaoTownScreen(
             ) {
                 Pill(Icons.Filled.MonetizationOn, Color(0xFFFFD54F), formatAmount(character.col))
                 Pill(Icons.Filled.Diamond, Color(0xFF80DEEA), formatAmount(character.diamond))
+                Text(
+                    if (runTick >= 0 && walker.running) "LARI ✓" else "LARI",
+                    style = SaoTypography.chip,
+                    color = Color.White,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (walker.running) colors.accent else Color(0xB3000000))
+                        .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .clickable { onPlaySound(SaoSfx.CLICK); walker.running = !walker.running; runTick++ }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
                 TopIcon(Icons.Filled.ZoomOut) { camera.zoom = (camera.zoom - 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM) }
                 TopIcon(Icons.Filled.ZoomIn) { camera.zoom = (camera.zoom + 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM) }
                 TopIcon(Icons.Filled.Map) { onPlaySound(SaoSfx.CLICK); fullMap = true }
@@ -542,7 +557,7 @@ fun SaoTownScreen(
                         gatePrompt = null
                         onPlaySound(SaoSfx.MENU_OPEN)
                         when (g.kind) {
-                            GateKind.FIELD -> onGoArea(WorldArea.PLAINS)
+                            GateKind.FIELD -> onLeaveCity()
                             GateKind.COLOSSEUM -> onArena()
                             GateKind.MAP -> onOpenMap()
                         }
@@ -634,6 +649,8 @@ fun SaoTownScreen(
                     onBuyMount = { id -> onPlaySound(SaoSfx.CLICK); onBuyMount(id) },
                     onSetMount = { id -> onPlaySound(SaoSfx.CLICK); onSetMount(id) },
                     onAdvanceClass = { onPlaySound(SaoSfx.ALERT); onAdvanceClass() },
+                    onLeaveCity = { onPlaySound(SaoSfx.MENU_OPEN); active = null; onLeaveCity() },
+                    secret = secret,
                 )
             }
         }

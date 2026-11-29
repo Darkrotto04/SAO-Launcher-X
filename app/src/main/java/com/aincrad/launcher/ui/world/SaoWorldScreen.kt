@@ -167,6 +167,12 @@ interface WorldActions {
     fun worldAmbush(area: WorldArea)
     fun worldOptimize()
     fun worldAdvanceClass()
+    fun worldLeaveCity()
+    fun worldBuyScroll(id: String)
+    fun worldSetSecondSkill(id: String)
+    fun worldSecretCode(code: String)
+    fun worldSecretQuizPassed()
+    fun worldSecretAwaken(classes: List<com.aincrad.launcher.domain.model.CharClass>)
 }
 
 /**
@@ -245,6 +251,14 @@ fun SaoWorldScreen(
                     onSetMount = actions::worldSetMount,
                     onPlaySound = sound,
                     onAdvanceClass = actions::worldAdvanceClass,
+                    onLeaveCity = actions::worldLeaveCity,
+                    secret = SecretActions(
+                        onBuyScroll = actions::worldBuyScroll,
+                        onSetSecond = actions::worldSetSecondSkill,
+                        onCode = actions::worldSecretCode,
+                        onQuizPassed = actions::worldSecretQuizPassed,
+                        onAwaken = actions::worldSecretAwaken,
+                    ),
                 )
                 WorldStage.FIELD -> SaoFieldScreen(
                     engine = actions.fieldEngine(),

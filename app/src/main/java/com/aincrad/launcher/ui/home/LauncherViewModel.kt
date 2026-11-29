@@ -727,6 +727,54 @@ class LauncherViewModel(
 
     override fun worldOptimize() = optimizeEquipment()
 
+    /** Keluar kota lewat gerbang: muncul di ujung jalan field yang menuju kota ini. */
+    override fun worldLeaveCity() {
+        val city = local.value.world?.city ?: WorldArea.TOWN
+        val e = fieldEngine()
+        val p = e.entryFor(city)
+        e.teleport(p.x, p.y)
+        updateWorld { it.copy(stage = WorldStage.FIELD, banner = null, fieldArea = e.areaNear(), location = e.areaNear(), statusOpen = false) }
+    }
+
+    override fun worldBuyScroll(id: String) {
+        viewModelScope.launch {
+            val error = characterRepo.buyScroll(id)
+            if (error != null) showInfo(error) else {
+                soundManager.play(SaoSfx.ALERT)
+                showInfo("Gulungan dipelajari! ${com.aincrad.launcher.domain.model.ScrollSkill.get(id)?.label} terpasang di tombol SKILL 2.")
+            }
+        }
+    }
+
+    override fun worldSetSecondSkill(id: String) {
+        viewModelScope.launch { characterRepo.setSecondSkill(id) }
+    }
+
+    override fun worldSecretCode(code: String) {
+        viewModelScope.launch {
+            if (characterRepo.secretBegin(code)) {
+                soundManager.play(SaoSfx.ALERT)
+            } else {
+                showInfo("Tetua menatapmu bingung. \"Aku tidak mengerti maksudmu, Nak.\"")
+            }
+        }
+    }
+
+    override fun worldSecretQuizPassed() {
+        viewModelScope.launch { characterRepo.secretPassQuiz() }
+    }
+
+    override fun worldSecretAwaken(classes: List<com.aincrad.launcher.domain.model.CharClass>) {
+        viewModelScope.launch {
+            val error = characterRepo.secretAwaken(classes)
+            if (error != null) showInfo(error) else {
+                val c = characterRepo.character.first()
+                soundManager.play(SaoSfx.ALERT)
+                showInfo("KELAS RAHASIA BANGKIT!\nKamu sekarang ${c.className}.\nSkill rahasia Black Rose Requiem terpasang di SKILL 2.")
+            }
+        }
+    }
+
     override fun worldAdvanceClass() {
         viewModelScope.launch {
             val error = characterRepo.advanceClass()
@@ -1015,6 +1063,12 @@ class LauncherViewModel(
     }
 
     override fun onDeath() = fieldDeath()
+
+    /** Berjalan keluar field lewat jalan ke kota tetangga. */
+    override fun onExit(area: WorldArea) {
+        soundManager.play(SaoSfx.MENU_OPEN)
+        worldGo(area)
+    }
 
     private fun fieldNotice(text: String) = updateWorld { it.copy(notice = text, noticeId = it.noticeId + 1) }
 

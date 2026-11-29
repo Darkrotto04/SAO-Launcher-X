@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextMeasurer
@@ -185,6 +186,7 @@ fun DrawScope.renderField(
         if (!engine.dead) label(textMeasurer, playerName, engine.px, nameY, Color.White, s)
         label(textMeasurer, "Pet", engine.petX, engine.petY - 52f, Color(0xFFB2EBF2), s, small = true)
 
+        drawExits(engine, textMeasurer, s)
         drawEffects(engine)
         drawClouds(engine.time, left, top, right, bottom)
 
@@ -771,6 +773,26 @@ private fun DrawScope.drawPet(x: Float, y: Float, time: Float) {
 // Efek
 // ---------------------------------------------------------------------------
 
+/** Gerbang keluar field: pilar batu + papan arah ke kota tujuan. */
+private fun DrawScope.drawExits(engine: FieldEngine, tm: TextMeasurer, s: Float) {
+    engine.exits.forEach { e ->
+        if (e.area == com.aincrad.launcher.ui.world.WorldArea.TOWN) {
+            label(tm, "▼ ${e.area.label}", e.x, e.y - 210f, Color(0xFFFFE082), s)
+            return@forEach
+        }
+        val pulse = (sin(engine.time * 3f) + 1f) / 2f
+        drawCircle(Brush.radialGradient(listOf(Color(0x66FFE082), Color.Transparent), center = Offset(e.x, e.y), radius = 120f), radius = 120f, center = Offset(e.x, e.y))
+        drawCircle(Color(0xFFFFE082).copy(alpha = 0.35f + pulse * 0.4f), radius = 60f + pulse * 12f, center = Offset(e.x, e.y), style = Stroke(width = 4f))
+        listOf(-60f, 60f).forEach { dx ->
+            val x = e.x + dx
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFFD8D0C0), Color(0xFF8F877A)), startX = x - 12f, endX = x + 12f), topLeft = Offset(x - 12f, e.y - 150f), size = Size(24f, 150f))
+            drawRect(Color(0xFFC62828), topLeft = Offset(x - 9f, e.y - 140f), size = Size(18f, 50f))
+        }
+        drawRect(Color(0xFF8F877A), topLeft = Offset(e.x - 80f, e.y - 165f), size = Size(160f, 20f))
+        label(tm, "→ ${e.area.label}", e.x, e.y - 195f, Color(0xFFFFE082), s)
+    }
+}
+
 internal fun DrawScope.drawEffects(engine: FieldEngine) {
     engine.effects.forEach { e ->
         val p = (e.t / e.duration).coerceIn(0f, 1f)
@@ -805,6 +827,106 @@ internal fun DrawScope.drawEffects(engine: FieldEngine) {
                 }
             }
             EffectType.LEVEL -> drawCircle(e.color.copy(alpha = a), radius = e.radius * (1f + p), center = Offset(e.x, e.y), style = Stroke(width = 6f))
+            EffectType.WIND -> {
+                // Pusaran angin: tiga busur berputar melebar
+                for (i in 0 until 3) {
+                    val r = e.radius * (0.35f + p * 0.75f) - i * 14f
+                    if (r <= 4f) continue
+                    drawArc(
+                        e.color.copy(alpha = a * (1f - i * 0.25f)), startAngle = p * 540f + i * 120f, sweepAngle = 200f, useCenter = false,
+                        topLeft = Offset(e.x - r, e.y - r * 0.55f), size = Size(r * 2, r * 1.1f), style = Stroke(width = 6f * a + 2f, cap = StrokeCap.Round),
+                    )
+                }
+                for (i in 0 until 6) {
+                    val ang = p * 9f + i
+                    drawLine(Color.White.copy(alpha = a * 0.7f), Offset(e.x + cos(ang) * e.radius * p, e.y + sin(ang) * e.radius * 0.5f * p), Offset(e.x + cos(ang + 0.5f) * e.radius * p, e.y + sin(ang + 0.5f) * e.radius * 0.5f * p), strokeWidth = 2f)
+                }
+            }
+            EffectType.FIRE -> {
+                val r = e.radius * (0.5f + p * 0.6f)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF176).copy(alpha = a), Color(0xFFFF7043).copy(alpha = a * 0.8f), Color.Transparent), center = Offset(e.x, e.y), radius = r), radius = r, center = Offset(e.x, e.y))
+                for (i in 0 until 12) {
+                    val ang = i * 0.52f
+                    val rise = p * (60f + (i % 4) * 22f)
+                    val fx = e.x + cos(ang) * e.radius * 0.6f * (0.4f + (i % 3) * 0.3f)
+                    val fy = e.y + sin(ang) * e.radius * 0.25f - rise
+                    val fr = (16f - (i % 3) * 4f) * a + 3f
+                    drawPath(Path().apply { moveTo(fx - fr, fy); quadraticTo(fx, fy - fr * 3f, fx + fr, fy); quadraticTo(fx, fy + fr * 0.8f, fx - fr, fy); close() },
+                        if (i % 2 == 0) Color(0xFFFF7043).copy(alpha = a) else Color(0xFFFFCA28).copy(alpha = a))
+                }
+            }
+            EffectType.ICE -> {
+                val r = e.radius * (0.3f + p * 0.8f)
+                drawOval(Color(0xFFB3E5FC).copy(alpha = a * 0.35f), topLeft = Offset(e.x - r, e.y - r * 0.45f), size = Size(r * 2, r * 0.9f))
+                drawOval(Color.White.copy(alpha = a), topLeft = Offset(e.x - r, e.y - r * 0.45f), size = Size(r * 2, r * 0.9f), style = Stroke(width = 4f))
+                for (i in 0 until 10) {
+                    val ang = i * 0.628f
+                    val cx = e.x + cos(ang) * r * 0.8f
+                    val cy = e.y + sin(ang) * r * 0.36f
+                    val h = 40f * (1f - p * 0.5f)
+                    drawPath(Path().apply { moveTo(cx, cy - h); lineTo(cx + 9f, cy - h * 0.3f); lineTo(cx, cy); lineTo(cx - 9f, cy - h * 0.3f); close() },
+                        Brush.verticalGradient(listOf(Color.White.copy(alpha = a), Color(0xFF4FC3F7).copy(alpha = a)), startY = cy - h, endY = cy))
+                }
+            }
+            EffectType.EARTH -> {
+                val grow = (p * 3f).coerceAtMost(1f)
+                drawOval(Color(0xFF6D4C41).copy(alpha = a * 0.5f), topLeft = Offset(e.x - e.radius, e.y - e.radius * 0.3f + 30f), size = Size(e.radius * 2, e.radius * 0.6f))
+                for (i in 0 until 7) {
+                    val dx = (i - 3) * e.radius * 0.28f
+                    val h = (70f - kotlin.math.abs(i - 3) * 14f) * grow
+                    val by = e.y + 34f - kotlin.math.abs(i - 3) * 4f
+                    drawPath(Path().apply { moveTo(e.x + dx - 16f, by); lineTo(e.x + dx, by - h); lineTo(e.x + dx + 16f, by); close() },
+                        Brush.verticalGradient(listOf(Color(0xFFBCAAA4).copy(alpha = a), Color(0xFF5D4037).copy(alpha = a)), startY = by - h, endY = by))
+                }
+                for (i in 0 until 8) drawCircle(Color(0xFF8D6E63).copy(alpha = a), radius = 5f, center = Offset(e.x + cos(i * 0.8f) * e.radius * p, e.y + 20f - p * 50f + sin(i * 1.3f) * 10f))
+            }
+            EffectType.LIGHTNING -> {
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = a), Color(0xFFFFEB3B).copy(alpha = a * 0.5f), Color.Transparent), center = Offset(e.x, e.y), radius = e.radius), radius = e.radius, center = Offset(e.x, e.y))
+                for (b in 0 until 2) {
+                    val path = Path().apply {
+                        var x = e.x + (b * 30f - 15f)
+                        var y = e.y - 420f
+                        moveTo(x, y)
+                        var k = 0
+                        while (y < e.y) {
+                            y += 50f
+                            x += if ((k + b + (e.t * 20f).toInt()) % 2 == 0) 22f else -22f
+                            lineTo(x, y.coerceAtMost(e.y))
+                            k++
+                        }
+                    }
+                    drawPath(path, Color(0xFFFFF59D).copy(alpha = a), style = Stroke(width = 8f, cap = StrokeCap.Round))
+                    drawPath(path, Color.White.copy(alpha = a), style = Stroke(width = 3f, cap = StrokeCap.Round))
+                }
+            }
+            EffectType.HOLY -> {
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFFFFF59D).copy(alpha = a * 0.8f)), startY = e.y - 400f, endY = e.y), topLeft = Offset(e.x - 30f * a - 10f, e.y - 400f), size = Size(60f * a + 20f, 400f))
+                for (i in 0 until 3) {
+                    val r = e.radius * ((p + i * 0.33f) % 1f)
+                    drawOval(Color(0xFFFFF59D).copy(alpha = a * 0.8f), topLeft = Offset(e.x - r, e.y - r * 0.35f + 30f), size = Size(r * 2, r * 0.7f), style = Stroke(width = 3f))
+                }
+            }
+            EffectType.SHADOW -> {
+                val r = e.radius * (0.4f + p * 0.7f)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF311B92).copy(alpha = a * 0.6f), Color.Transparent), center = Offset(e.x, e.y), radius = r), radius = r, center = Offset(e.x, e.y))
+                for (i in 0 until 10) {
+                    val ang = p * 6f + i * 0.628f
+                    val px = e.x + cos(ang) * r * 0.8f
+                    val py = e.y + sin(ang) * r * 0.45f
+                    rotate(Math.toDegrees(ang.toDouble()).toFloat(), pivot = Offset(px, py)) {
+                        drawOval(if (i % 2 == 0) Color(0xFF1A0A2E).copy(alpha = a) else e.color.copy(alpha = a), topLeft = Offset(px - 14f, py - 6f), size = Size(28f, 12f))
+                    }
+                }
+            }
+            EffectType.DASH -> {
+                val dx = cos(e.angle)
+                val dy = sin(e.angle)
+                for (i in 0 until 4) {
+                    val off = (i + 1) * 26f
+                    drawLine(e.color.copy(alpha = a * (0.8f - i * 0.18f)), Offset(e.x - dx * off - dy * (i - 1.5f) * 10f, e.y - dy * off + dx * (i - 1.5f) * 10f),
+                        Offset(e.x - dx * (off + 40f) - dy * (i - 1.5f) * 10f, e.y - dy * (off + 40f) + dx * (i - 1.5f) * 10f), strokeWidth = 5f * a + 1f, cap = StrokeCap.Round)
+                }
+            }
         }
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -436,12 +437,15 @@ internal fun NpcDialog(
     onBuyMount: (String) -> Unit,
     onSetMount: (String?) -> Unit,
     onAdvanceClass: () -> Unit = {},
+    onLeaveCity: (() -> Unit)? = null,
+    secret: SecretActions = SecretActions(),
 ) {
     val colors = SaoTheme.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 300.dp)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .clip(RoundedCornerShape(10.dp))
             .background(Brush.verticalGradient(listOf(Color(0xF21A2A44), Color(0xF20B1424))))
             .border(1.dp, Color(0xFF81D4FA), RoundedCornerShape(10.dp))
@@ -478,6 +482,7 @@ internal fun NpcDialog(
                     if (q != null && !character.questReady) DialogButton("BERANGKAT", colors.accent, Modifier.weight(1f)) { onGoArea(questArea(q.targetId, q.type)) }
                     DialogButton("NANTI", Color.Gray, Modifier.weight(1f), onClose)
                 }
+                SecretElder(character, secret)
             }
             NpcRole.SMITH -> {
                 DialogText("Senjata dan zirah terbaik di ${city.label}! Tier ${city.tiers.first}-${city.tiers.last}, kualitas Common sampai ${if (city.tiers.last >= 5) "God" else if (city.tiers.last >= 4) "Myth" else "Legendary"}.")
@@ -507,12 +512,12 @@ internal fun NpcDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DialogButton("COLOSSEUM", Color(0xFFE57373), Modifier.weight(1f), onArena)
                     DialogButton(if (character.level >= BOSS_MIN_LEVEL) "FLOOR BOSS" else "BOSS (LV $BOSS_MIN_LEVEL)", Color(0xFFFF7043), Modifier.weight(1f), onBoss)
-                    DialogButton("KE FIELD", Color(0xFF9CCC65), Modifier.weight(1f)) { onGoArea(WorldArea.PLAINS) }
+                    DialogButton("KE FIELD", Color(0xFF9CCC65), Modifier.weight(1f)) { onLeaveCity?.invoke() ?: onGoArea(WorldArea.PLAINS) }
                     DialogButton("WORLD MAP", colors.accent, Modifier.weight(1f), onOpenMap)
                 }
             }
             NpcRole.GUIDE -> GuideContent(character, city)
-            NpcRole.CLASS -> ClassMasterContent(character, onAdvanceClass)
+            NpcRole.CLASS -> ClassMasterTabs(character, onAdvanceClass, secret)
         }
     }
 }

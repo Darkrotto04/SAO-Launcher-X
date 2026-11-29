@@ -13,6 +13,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.ClassRanks
+import com.aincrad.launcher.domain.model.ScrollSkill
+import com.aincrad.launcher.domain.model.SecretClass
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.QuestBook
@@ -372,6 +374,72 @@ class CharacterRepository(context: Context) {
     // ---------------- Tunggangan ----------------
 
     /** Beli tunggangan. @return pesan error, atau null bila berhasil. */
+    /** Beli & pelajari gulungan skill. null = sukses. */
+    suspend fun buyScroll(id: String): String? {
+        val skill = ScrollSkill.get(id) ?: return "Gulungan tidak dikenal."
+        if (skill.secret) return "Gulungan ini tidak dijual."
+        var error: String? = null
+        store.edit { prefs ->
+            val learned = prefs[KEY_SCROLLS]?.split(",")?.filter { it.isNotBlank() }?.toMutableSet() ?: mutableSetOf()
+            val gold = prefs[KEY_COL] ?: 0L
+            when {
+                skill.name in learned -> error = "Kamu sudah mempelajari ${skill.label}."
+                (prefs[KEY_LEVEL] ?: 1) < skill.level -> error = "Butuh LV ${skill.level}."
+                gold < skill.price -> error = "Gold tidak cukup (butuh ${formatAmount(skill.price)})."
+                else -> {
+                    prefs[KEY_COL] = gold - skill.price
+                    learned += skill.name
+                    prefs[KEY_SCROLLS] = learned.joinToString(",")
+                    prefs[KEY_SECOND] = skill.name
+                }
+            }
+        }
+        return error
+    }
+
+    suspend fun setSecondSkill(id: String) {
+        store.edit { prefs ->
+            if (prefs[KEY_SCROLLS]?.split(",")?.contains(id) == true) prefs[KEY_SECOND] = id
+        }
+    }
+
+    /** Bisikkan kode ke Tetua. true = kode benar & quest rahasia dimulai. */
+    suspend fun secretBegin(code: String): Boolean {
+        if (!SecretClass.matches(code)) return false
+        store.edit { prefs -> if ((prefs[KEY_SECRET] ?: 0) == 0) prefs[KEY_SECRET] = SecretClass.STAGE_QUIZ }
+        return true
+    }
+
+    suspend fun secretPassQuiz() {
+        store.edit { prefs -> if ((prefs[KEY_SECRET] ?: 0) == SecretClass.STAGE_QUIZ) prefs[KEY_SECRET] = SecretClass.STAGE_TRIAL }
+    }
+
+    /** Bangkit sebagai Mawar Hitam dengan 2-3 kelas (harus termasuk kelas dasar). null = sukses. */
+    suspend fun secretAwaken(classes: List<CharClass>): String? {
+        var error: String? = null
+        store.edit { prefs ->
+            val base = CharClass.entries.firstOrNull { it.name == prefs[KEY_CLASS] } ?: CharClass.SWORDSMAN
+            val gold = prefs[KEY_COL] ?: 0L
+            val chosen = (listOf(base) + classes.filter { it != base }).distinct().take(SecretClass.MAX_CLASSES)
+            when {
+                (prefs[KEY_SECRET] ?: 0) != SecretClass.STAGE_TRIAL -> error = "Selesaikan ujian Tetua dulu."
+                (prefs[KEY_LEVEL] ?: 1) < SecretClass.MIN_LEVEL -> error = "Butuh LV ${SecretClass.MIN_LEVEL} untuk bangkit."
+                gold < SecretClass.COST -> error = "Butuh ${formatAmount(SecretClass.COST)} Gold."
+                chosen.size < 2 -> error = "Pilih minimal 1 kelas tambahan."
+                else -> {
+                    prefs[KEY_COL] = gold - SecretClass.COST
+                    prefs[KEY_SECRET] = SecretClass.STAGE_AWAKENED
+                    prefs[KEY_HYBRID] = chosen.joinToString(",") { it.name }
+                    val learned = prefs[KEY_SCROLLS]?.split(",")?.filter { it.isNotBlank() }?.toMutableSet() ?: mutableSetOf()
+                    learned += ScrollSkill.BLACK_ROSE.name
+                    prefs[KEY_SCROLLS] = learned.joinToString(",")
+                    prefs[KEY_SECOND] = ScrollSkill.BLACK_ROSE.name
+                }
+            }
+        }
+        return error
+    }
+
     /** Naik ke tingkat kelas berikutnya. null = sukses, selain itu pesan kesalahan. */
     suspend fun advanceClass(): String? {
         var error: String? = null
@@ -528,6 +596,10 @@ class CharacterRepository(context: Context) {
             diamond = prefs[KEY_DIAMOND] ?: 0L,
             ownedMounts = prefs[KEY_MOUNTS]?.split(",")?.filter { it.isNotBlank() }?.toSet().orEmpty(),
             classRank = (prefs[KEY_CLASS_RANK] ?: 1).coerceIn(1, ClassRanks.MAX_RANK),
+            learnedScrolls = prefs[KEY_SCROLLS]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            secondSkill = prefs[KEY_SECOND],
+            secretStage = prefs[KEY_SECRET] ?: 0,
+            hybrid = prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList(),
             mount = prefs[KEY_MOUNT]?.takeIf { id -> prefs[KEY_MOUNTS]?.split(",")?.contains(id) == true },
         )
     }
@@ -603,5 +675,9 @@ class CharacterRepository(context: Context) {
         val KEY_FACE = stringPreferencesKey("face_shape")
         val KEY_MOUNT = stringPreferencesKey("active_mount")
         val KEY_CLASS_RANK = intPreferencesKey("class_rank")
+        val KEY_SCROLLS = stringPreferencesKey("learned_scrolls")
+        val KEY_SECOND = stringPreferencesKey("second_skill")
+        val KEY_SECRET = intPreferencesKey("secret_stage")
+        val KEY_HYBRID = stringPreferencesKey("hybrid_classes")
     }
 }
