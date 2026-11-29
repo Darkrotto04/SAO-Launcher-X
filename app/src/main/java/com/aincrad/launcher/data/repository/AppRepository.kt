@@ -76,10 +76,38 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
 
     fun findByKey(key: String): AppInfo? = _apps.value.firstOrNull { it.key == key }
 
-    fun launchApp(app: AppInfo): Boolean {
+    /**
+     * Aktivitas SAO pengganti untuk aplikasi Telepon/Pesan/Kamera/Galeri/Browser/Musik bawaan.
+     * null = tidak ada pengganti.
+     */
+    fun saoActivityFor(pkg: String): String? {
+        if (pkg == appContext.packageName) return null
+        fun resolvePkg(i: Intent): String? = runCatching {
+            pm.resolveActivity(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        }.getOrNull()?.takeIf { it != "android" }
+        val base = "com.aincrad.launcher.apps."
+        val dialer = runCatching { appContext.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
+        val sms = runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(appContext) }.getOrNull()
+        return when {
+            pkg == dialer || pkg in setOf("com.google.android.dialer", "com.android.dialer", "com.samsung.android.dialer") -> base + "SaoDialerActivity"
+            pkg == sms || pkg in setOf("com.android.mms", "com.google.android.apps.messaging", "com.samsung.android.messaging") -> base + "SaoMessagesActivity"
+            pkg in setOf("com.android.camera", "com.google.android.GoogleCamera", "com.sec.android.app.camera") ||
+                pkg == resolvePkg(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) -> base + "SaoCameraActivity"
+            pkg in setOf("com.miui.gallery", "com.android.gallery3d", "com.sec.android.gallery3d") ||
+                pkg == resolvePkg(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)) -> base + "SaoGalleryActivity"
+            pkg in setOf("com.miui.player", "com.android.music", "com.sec.android.app.music") ||
+                pkg == resolvePkg(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)) -> base + "SaoMusicActivity"
+            pkg in setOf("com.android.browser", "com.mi.globalbrowser", "com.android.chrome", "com.sec.android.app.sbrowser") ||
+                pkg == resolvePkg(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com"))) -> base + "SaoBrowserActivity"
+            else -> null
+        }
+    }
+
+    fun launchApp(app: AppInfo, sao: Boolean = false): Boolean {
+        val target = if (sao) saoActivityFor(app.packageName)?.let { ComponentName(appContext.packageName, it) } else null
         val intent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
-            .setComponent(ComponentName(app.packageName, app.activityName))
+            .setComponent(target ?: ComponentName(app.packageName, app.activityName))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         return try {
             appContext.startActivity(intent)

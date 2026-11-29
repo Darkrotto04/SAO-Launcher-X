@@ -650,6 +650,10 @@ fun SaoSystemPanel(
     onSystemGestureGuide: () -> Unit,
     globalGestureNav: Boolean = false,
     onGlobalGestureNavChange: (Boolean) -> Unit = {},
+    saoApps: Boolean = true,
+    onSaoAppsChange: (Boolean) -> Unit = {},
+    onOpenSaoApp: (String) -> Unit = {},
+    onDefaultApps: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = SaoTheme.colors
@@ -715,6 +719,49 @@ fun SaoSystemPanel(
                 onPlaySound(SaoSfx.CLICK)
                 onGlobalGestureNavChange(it)
             }
+            Spacer(Modifier.height(10.dp))
+            PanelSectionLabel("Aplikasi SAO")
+            Spacer(Modifier.height(6.dp))
+            SaoSwitchRow(
+                "Pakai aplikasi SAO",
+                "Ikon Telepon, Pesan, Kamera, Galeri, Browser & Musik di launcher membuka versi SAO.",
+                saoApps,
+            ) {
+                onPlaySound(SaoSfx.CLICK)
+                onSaoAppsChange(it)
+            }
+            listOf(
+                listOf("Telepon" to "SaoDialerActivity", "Pesan" to "SaoMessagesActivity", "Kamera" to "SaoCameraActivity"),
+                listOf("Galeri" to "SaoGalleryActivity", "Browser" to "SaoBrowserActivity", "Musik" to "SaoMusicActivity"),
+            ).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (label, act) ->
+                        Text(
+                            label.uppercase(),
+                            style = SaoTypography.chip,
+                            color = colors.textPrimary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RowShape)
+                                .background(colors.fieldBackground)
+                                .clickable { onPlaySound(SaoSfx.CLICK); onOpenSaoApp(act) }
+                                .padding(vertical = 9.dp),
+                        )
+                    }
+                }
+            }
+            Text(
+                "ATUR SEBAGAI DEFAULT (Browser, Kamera, Galeri, Musik) ›",
+                style = SaoTypography.itemCaption,
+                color = colors.accent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RowShape)
+                    .clickable { onPlaySound(SaoSfx.CLICK); onDefaultApps() }
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
+            )
+            Spacer(Modifier.height(6.dp))
             SaoSwitchRow("Sembunyikan Status Bar", "Mode layar penuh ala First-Person POV.", hideStatusBar) {
                 onPlaySound(SaoSfx.CLICK)
                 onHideStatusBarChange(it)

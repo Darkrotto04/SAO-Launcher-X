@@ -92,6 +92,17 @@ class SystemActions(context: Context) {
         true
     }.getOrDefault(false)
 
+    fun openSaoApp(activity: String): Boolean =
+        start(Intent().setClassName(appContext.packageName, "com.aincrad.launcher.apps.$activity"))
+
+    /** Laporan crash terakhir (sekali baca lalu dihapus). */
+    fun consumeCrashLog(): String? = runCatching {
+        val f = java.io.File(appContext.filesDir, "last_crash.txt")
+        if (!f.exists()) null else f.readText().also { f.delete() }
+    }.getOrNull()
+
+    fun openDefaultApps(): Boolean = start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+
     fun openDeveloperOptions(): Boolean = start(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
 
     // ---------------- Skills: toggle ----------------

@@ -138,6 +138,7 @@ data class LauncherUiState(
     val hideNavBar: Boolean = false,
     val hideStatusBar: Boolean = false,
     val globalGestureNav: Boolean = false,
+    val saoApps: Boolean = true,
     val world: WorldState? = null,
     val homeShortcuts: List<AppInfo> = emptyList(),
     val pendingHomeAdd: Boolean = false,
@@ -209,6 +210,8 @@ class LauncherViewModel(
     ) { l, apps, loaded, (s, c), d -> buildState(l, apps, loaded, s, c, d) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LauncherUiState())
 
+    private var saoAppsEnabled = true
+
     init {
         viewModelScope.launch {
             characterRepo.character.collect { c -> engine?.character = c }
@@ -217,9 +220,19 @@ class LauncherViewModel(
             settings.settings.collect {
                 soundManager.masterVolume = it.sfxVolume
                 soundManager.isMuted = it.sfxMuted
+                saoAppsEnabled = it.saoApps
             }
         }
         refreshSystemState()
+        systemActions.consumeCrashLog()?.let { log ->
+            showDialog(
+                SaoDialogType.ALERT,
+                "Laporan error",
+                "Aplikasi sempat berhenti. Screenshot pesan ini lalu kirim ke pengembang:\n\n" + log.lineSequence().take(14).joinToString("\n"),
+                DialogAction.Dismiss,
+                showCancel = false,
+            )
+        }
     }
 
     // ------------------------------------------------------------------ audio
@@ -287,7 +300,7 @@ class LauncherViewModel(
             GestureAction.CONTACTS -> openMenu(SaoMenuCategory.CONTACTS)
             GestureAction.SYSTEM -> openMenu(SaoMenuCategory.SYSTEM)
             GestureAction.FLASHLIGHT -> if (!systemActions.toggleTorch()) showInfo("Senter tidak tersedia.")
-            GestureAction.CAMERA -> if (!systemActions.openCamera()) showInfo("Kamera tidak tersedia.")
+            GestureAction.CAMERA -> if (!(saoAppsEnabled && systemActions.openSaoApp("SaoCameraActivity")) && !systemActions.openCamera()) showInfo("Kamera tidak tersedia.")
         }
     }
 
@@ -586,6 +599,19 @@ class LauncherViewModel(
 
     fun refreshGlobalGestureNav() {
         local.update { it.copy(globalGestureNav = systemActions.isGlobalGestureNav()) }
+    }
+
+    fun setSaoApps(on: Boolean) {
+        viewModelScope.launch { settings.setSaoApps(on) }
+    }
+
+    /** Buka salah satu aplikasi SAO langsung. */
+    fun openSaoApp(activity: String) {
+        if (!systemActions.openSaoApp(activity)) showInfo("Gagal membuka aplikasi SAO.")
+    }
+
+    fun requestDefaultApps() {
+        if (!systemActions.openDefaultApps()) showInfo("Buka Settings > Apps > Default apps secara manual.")
     }
 
     fun showSystemGestureGuide() {
@@ -1134,7 +1160,9 @@ class LauncherViewModel(
     // ------------------------------------------------------------------ helper
 
     private fun launchApp(app: AppInfo) {
-        if (appRepository.launchApp(app)) {
+        // Contacts Xiaomi (com.android.contacts) berisi Telepon & Kontak: hanya ikon Telepon yang dialihkan.
+        val redirect = saoAppsEnabled && !(app.packageName == "com.android.contacts" && !app.activityName.contains("Dial", ignoreCase = true) && !app.label.contains("Telepon") && !app.label.contains("Phone"))
+        if (appRepository.launchApp(app, sao = redirect)) {
             closeMenu()
             viewModelScope.launch { announceLevelUp(characterRepo.onAppLaunched()) }
         } else {
@@ -1301,6 +1329,7 @@ class LauncherViewModel(
             hideNavBar = s.hideNavBar,
             hideStatusBar = s.hideStatusBar,
             globalGestureNav = l.globalGestureNav,
+            saoApps = s.saoApps,
             world = l.world,
             homeShortcuts = s.homeShortcuts.mapNotNull { byKey[it] },
             pendingHomeAdd = l.pendingHomeAdd,

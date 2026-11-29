@@ -37,6 +37,8 @@ data class SettingsSnapshot(
     val gestures: Map<HomeGesture, GestureAction> = DefaultGestureMap,
     val hideNavBar: Boolean = false,
     val hideStatusBar: Boolean = false,
+    /** Buka versi SAO saat menekan Telepon/Pesan/Kamera/Galeri/Browser/Musik bawaan. */
+    val saoApps: Boolean = true,
     /** Shortcut aplikasi di layar utama (AppInfo.key), berurutan. */
     val homeShortcuts: List<String> = emptyList(),
 )
@@ -70,6 +72,7 @@ class LauncherSettings(context: Context) {
                 },
                 hideNavBar = prefs[KEY_HIDE_NAV] ?: false,
                 hideStatusBar = prefs[KEY_HIDE_STATUS] ?: false,
+                saoApps = prefs[KEY_SAO_APPS] ?: true,
                 homeShortcuts = prefs[KEY_HOME_SHORTCUTS]?.split(PAIR_SEP)?.filter { it.isNotBlank() }.orEmpty(),
             )
         }
@@ -164,6 +167,10 @@ class LauncherSettings(context: Context) {
         store.edit { it[KEY_HIDE_STATUS] = hide }
     }
 
+    suspend fun setSaoApps(on: Boolean) {
+        store.edit { it[KEY_SAO_APPS] = on }
+    }
+
     // ---------------- Shortcut layar utama ----------------
 
     /** @return false bila sudah penuh atau sudah ada. */
@@ -218,6 +225,7 @@ class LauncherSettings(context: Context) {
         val KEY_GESTURES = stringPreferencesKey("gestures")
         val KEY_HIDE_NAV = booleanPreferencesKey("hide_nav_bar")
         val KEY_HIDE_STATUS = booleanPreferencesKey("hide_status_bar")
+        val KEY_SAO_APPS = booleanPreferencesKey("sao_apps")
         val KEY_HOME_SHORTCUTS = stringPreferencesKey("home_shortcuts")
         val KEY_PLAYER_NAME = stringPreferencesKey("player_name")
         val KEY_THEME = stringPreferencesKey("theme_id")

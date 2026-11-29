@@ -409,6 +409,10 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         onSystemGestureGuide = viewModel::showSystemGestureGuide,
                         globalGestureNav = state.globalGestureNav,
                         onGlobalGestureNavChange = viewModel::setGlobalGestureNav,
+                        saoApps = state.saoApps,
+                        onSaoAppsChange = viewModel::setSaoApps,
+                        onOpenSaoApp = viewModel::openSaoApp,
+                        onDefaultApps = viewModel::requestDefaultApps,
                         modifier = panelModifier,
                     )
                 }

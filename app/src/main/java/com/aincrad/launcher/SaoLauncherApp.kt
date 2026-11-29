@@ -19,6 +19,12 @@ class SaoLauncherApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Simpan error fatal agar bisa ditampilkan saat launcher dibuka lagi.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { java.io.File(filesDir, "last_crash.txt").writeText(error.stackTraceToString().take(6000)) }
+            previous?.uncaughtException(thread, error)
+        }
         container = AppContainer(this)
     }
 }
