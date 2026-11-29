@@ -52,6 +52,8 @@ import com.aincrad.launcher.ui.world.WorldStage
 import com.aincrad.launcher.ui.world.WorldActions
 import com.aincrad.launcher.ui.world.WorldArea
 import com.aincrad.launcher.ui.world.WorldState
+import com.aincrad.launcher.ui.world.ShopTab
+import com.aincrad.launcher.domain.model.Mounts
 import com.aincrad.launcher.ui.world.field.FieldEngine
 import com.aincrad.launcher.ui.world.field.FieldEvents
 import com.aincrad.launcher.domain.model.QuestBook
@@ -725,7 +727,8 @@ class LauncherViewModel(
         if (huntAgain) {
             worldHunt()
         } else {
-            updateWorld { it.copy(stage = WorldStage.MAP, battle = null, banner = banner) }
+            updateWorld { it.copy(stage = WorldStage.CITY, battle = null, banner = banner) }
+            banner?.let { fieldNotice(it) }
         }
     }
 
@@ -734,18 +737,17 @@ class LauncherViewModel(
     override fun worldOpenMap() = updateWorld { it.copy(stage = WorldStage.MAP, battle = null) }
 
     override fun worldGo(area: WorldArea) {
-        when (area) {
-            WorldArea.TOWN -> updateWorld { it.copy(stage = WorldStage.HUB) }
-            WorldArea.MARKET -> worldOpenShop()
-            WorldArea.ARENA -> worldHunt()
-            WorldArea.FLOOR2 -> showInfo(
+        when {
+            area.city -> updateWorld { it.copy(stage = WorldStage.CITY, city = area, banner = null, statusOpen = false) }
+            area == WorldArea.ARENA -> worldHunt()
+            area == WorldArea.FLOOR2 -> showInfo(
                 if (uiState.value.character.questIndex >= QuestBook.main.size) "Floor 2 segera hadir di update berikutnya."
                 else "Kalahkan Kobold Chieftain di Kobold Lair untuk membuka Floor 2.",
             )
             else -> {
                 val e = fieldEngine()
                 area.spawn?.let { (x, y) -> e.teleport(x, y) }
-                updateWorld { it.copy(stage = WorldStage.FIELD, banner = null) }
+                updateWorld { it.copy(stage = WorldStage.FIELD, banner = null, fieldArea = area, statusOpen = false) }
             }
         }
     }
@@ -755,6 +757,59 @@ class LauncherViewModel(
     }
 
     override fun shopClose() = updateWorld { it.copy(stage = it.shopReturn) }
+
+    override fun worldOpenShopTab(tab: ShopTab) = updateWorld {
+        it.copy(stage = WorldStage.SHOP, shopTab = tab, shopReturn = if (it.stage == WorldStage.SHOP) it.shopReturn else it.stage)
+    }
+
+    override fun worldCloseStatus() = updateWorld { it.copy(statusOpen = false) }
+
+    override fun worldAllocateStat(stat: StatType) = allocateStat(stat)
+
+    override fun worldEquip(itemId: String) = equipItem(itemId)
+
+    override fun worldUnequip(slot: EquipSlot) = unequip(slot)
+
+    override fun worldEditAvatar() = updateWorld { it.copy(stage = WorldStage.CREATE, createOnly = false, statusOpen = false) }
+
+    override fun worldClaimQuest() {
+        viewModelScope.launch {
+            val update = characterRepo.claimQuest()
+            if (update == null) {
+                showInfo("Target quest belum tercapai.")
+                return@launch
+            }
+            soundManager.play(SaoSfx.ALERT)
+            val extra = buildString {
+                update.quest.rewardItemId?.let { append("\n+ ${ItemCatalog.get(it)?.name}") }
+                update.quest.rewardBag.forEach { (id, n) -> append("\n+ ${n}x ${BagItems.names[id]}") }
+            }
+            val lvl = update.exp?.takeIf { it.levelsGained > 0 }?.let { "\nLEVEL UP! LV ${it.newLevel}" }.orEmpty()
+            showInfo("QUEST SELESAI: ${update.quest.title}\n+${update.quest.rewardExp} EXP, +${update.quest.rewardCol} Gold$extra$lvl")
+        }
+    }
+
+    override fun worldBuyMount(mountId: String) {
+        viewModelScope.launch {
+            val error = characterRepo.buyMount(mountId)
+            if (error != null) {
+                showInfo(error)
+            } else {
+                soundManager.play(SaoSfx.ALERT)
+                showInfo("Kamu mendapatkan ${Mounts.get(mountId)?.name}! Tunggangan langsung dinaiki.")
+            }
+        }
+    }
+
+    override fun worldSetMount(mountId: String?) {
+        viewModelScope.launch { characterRepo.setMount(mountId) }
+    }
+
+    override fun worldToggleMount() {
+        val c = uiState.value.character
+        val next = if (c.mount != null) null else c.ownedMounts.mapNotNull { Mounts.get(it) }.maxByOrNull { it.grade }?.id
+        worldSetMount(next)
+    }
 
     override fun fieldEngine(): FieldEngine = engine ?: FieldEngine(this).also { e ->
         e.character = uiState.value.character
@@ -871,6 +926,11 @@ class LauncherViewModel(
 
     private fun handleQuest(update: QuestUpdate?) {
         update ?: return
+        if (update.ready) {
+            soundManager.play(SaoSfx.ALERT)
+            fieldNotice("Target \"${update.quest.title}\" tercapai!\nLapor ke Tetua di kota untuk hadiah.")
+            return
+        }
         if (update.completed) {
             soundManager.play(SaoSfx.ALERT)
             val extra = buildString {
@@ -884,7 +944,9 @@ class LauncherViewModel(
 
     override fun worldComingSoon(feature: String) = showInfo("$feature segera hadir di update berikutnya.")
 
-    override fun worldOpenStatus() = openCharacter()
+    override fun worldOpenStatus() {
+        if (local.value.world != null) updateWorld { it.copy(statusOpen = true) } else openCharacter()
+    }
 
     override fun closeWorld() {
         engine = null
@@ -892,6 +954,10 @@ class LauncherViewModel(
     }
 
     private fun onWorldBack(world: WorldState) {
+        if (world.statusOpen) {
+            worldCloseStatus()
+            return
+        }
         when (world.stage) {
             WorldStage.BATTLE -> if (world.battle?.result == BattleResult.ONGOING) {
                 worldBattleAction(BattleAction.FLEE)
@@ -899,7 +965,7 @@ class LauncherViewModel(
                 worldBattleFinish(false)
             }
             WorldStage.LINKING -> Unit
-            WorldStage.FIELD, WorldStage.HUB -> worldOpenMap()
+            WorldStage.FIELD, WorldStage.HUB, WorldStage.CITY -> worldOpenMap()
             WorldStage.SHOP -> shopClose()
             WorldStage.MAP -> closeWorld()
             WorldStage.CREATE -> if (world.createOnly) cancelCreate() else Unit

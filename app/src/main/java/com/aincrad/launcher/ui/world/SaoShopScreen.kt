@@ -52,6 +52,8 @@ import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.EquipSlot
 import com.aincrad.launcher.domain.model.GoodKind
 import com.aincrad.launcher.domain.model.ItemCatalog
+import com.aincrad.launcher.domain.model.GearTiers
+import com.aincrad.launcher.domain.model.Rarity
 import com.aincrad.launcher.domain.model.ItemDef
 import com.aincrad.launcher.domain.model.RedeemKind
 import com.aincrad.launcher.domain.model.TopUpPack
@@ -63,7 +65,7 @@ import com.aincrad.launcher.ui.theme.SaoPalette
 import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
 
-private enum class ShopTab(val label: String, val icon: ImageVector) {
+enum class ShopTab(val label: String, val icon: ImageVector) {
     EQUIPMENT("Equipment", Icons.Filled.Shield),
     ITEMS("Items", Icons.Filled.LocalMall),
     PREMIUM("Premium", Icons.Filled.Star),
@@ -88,9 +90,12 @@ fun SaoShopScreen(
     onTopUp: (TopUpPack) -> Unit,
     onClose: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    initialTab: ShopTab = ShopTab.EQUIPMENT,
+    tiers: IntRange = 1..3,
+    title: String = "MARKET",
 ) {
     val colors = SaoTheme.colors
-    var tab by remember { mutableStateOf(ShopTab.EQUIPMENT) }
+    var tab by remember(initialTab) { mutableStateOf(initialTab) }
 
     Column(
         modifier = Modifier
@@ -103,7 +108,7 @@ fun SaoShopScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Inventory, contentDescription = null, tint = colors.accent, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
-            Text("MARKET · TOWN OF BEGINNINGS", style = SaoTypography.panelTitle, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(title.uppercase(), style = SaoTypography.panelTitle, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
             Currency(Icons.Filled.MonetizationOn, GoldColor, formatAmount(character.col))
             Spacer(Modifier.width(8.dp))
             Currency(Icons.Filled.Diamond, DiamondColor, formatAmount(character.diamond))
@@ -157,7 +162,7 @@ fun SaoShopScreen(
                     .padding(8.dp),
             ) {
                 when (tab) {
-                    ShopTab.EQUIPMENT -> EquipmentTab(character, ItemCatalog.goldShop, premium = false, onBuy = { onPlaySound(SaoSfx.CLICK); onBuyEquipment(it, false) })
+                    ShopTab.EQUIPMENT -> TieredEquipmentTab(character, tiers, onBuy = { id, dia -> onPlaySound(SaoSfx.CLICK); onBuyEquipment(id, dia) })
                     ShopTab.ITEMS -> ItemsTab(character, onBuy = { id, q -> onPlaySound(SaoSfx.CLICK); onBuyGood(id, q) })
                     ShopTab.PREMIUM -> PremiumTab(character, onBuy = { onPlaySound(SaoSfx.CLICK); onBuyEquipment(it, true) }, onExchange = { onPlaySound(SaoSfx.CLICK); onExchange(it) })
                     ShopTab.SELL -> SellTab(character, onSellEquipment = { onPlaySound(SaoSfx.CLICK); onSellEquipment(it) }, onSellGood = { id, q -> onPlaySound(SaoSfx.CLICK); onSellGood(id, q) })
@@ -208,6 +213,59 @@ private fun EquipmentTab(character: CharacterState, items: List<ItemDef>, premiu
                     buttonLabel = if (owned) "DIMILIKI" else "BELI",
                     enabled = !owned && balance >= price,
                     onClick = { onBuy(item.id) },
+                )
+            }
+        }
+    }
+}
+
+/** Etalase pandai besi: pilih tier material, lalu kualitas (Common → God). */
+@Composable
+private fun TieredEquipmentTab(character: CharacterState, tiers: IntRange, onBuy: (String, Boolean) -> Unit) {
+    var tier by remember(tiers) { mutableStateOf(tiers.first) }
+    var slot by remember { mutableStateOf<EquipSlot?>(null) }
+    Column {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(tiers.toList()) { t ->
+                val info = GearTiers.all.first { it.tier == t }
+                FilterChip("T$t ${info.material} · LV ${info.level}+", tier == t) { tier = t }
+            }
+            item { FilterChip("Klasik", tier == 0) { tier = 0 } }
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { FilterChip("All", slot == null) { slot = null } }
+            items(EquipSlot.entries) { s -> FilterChip(s.label, slot == s) { slot = s } }
+        }
+        Spacer(Modifier.height(6.dp))
+        if (tier > 0) {
+            val q = GearTiers.all.first { it.tier == tier }.qualities
+            Text(
+                "Kualitas tersedia: " + q.joinToString(" · ") { it.label } + if (Rarity.GOD !in q) "   (God hanya di tier 5-6)" else "",
+                style = SaoTypography.itemCaption,
+                color = Color.White.copy(alpha = 0.7f),
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+        val list = (if (tier == 0) ItemCatalog.goldShop else ItemCatalog.tierItems(tier))
+            .filter { slot == null || it.slot == slot }
+            .sortedWith(compareBy({ it.slot.ordinal }, { it.rarity.ordinal }))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(list, key = { it.id }) { item ->
+                val owned = item.id in character.ownedItems
+                val premium = item.price <= 0 && item.diamondPrice > 0
+                val price = if (premium) item.diamondPrice else item.price
+                val balance = if (premium) character.diamond else character.col
+                ShopRow(
+                    title = item.name,
+                    titleColor = item.rarity.color(),
+                    subtitle = "${item.rarity.label} · ${item.slot.label} · LV ${item.requiredLevel} · ${itemStats(item)}",
+                    priceText = formatAmount(price),
+                    priceColor = if (premium) DiamondColor else GoldColor,
+                    priceIcon = if (premium) Icons.Filled.Diamond else Icons.Filled.MonetizationOn,
+                    buttonLabel = if (owned) "DIMILIKI" else "BELI",
+                    enabled = !owned && balance >= price,
+                    onClick = { onBuy(item.id, premium) },
                 )
             }
         }

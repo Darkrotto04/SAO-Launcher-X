@@ -37,6 +37,10 @@ import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,6 +100,8 @@ fun SaoFieldScreen(
     onOpenShop: () -> Unit,
     onOpenStatus: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    onToggleMount: () -> Unit = {},
+    areaLabel: String = "VERDANT PLAINS · F1",
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
@@ -132,7 +138,16 @@ fun SaoFieldScreen(
         // Skala: pemain (120 unit) ≈ 78dp tinggi di layar
         camera.scale = with(density) { 78.dp.toPx() } / 120f
 
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    // Cubit dua jari untuk zoom kamera
+                    detectTransformGestures { _, _, zoom, _ ->
+                        camera.zoom = (camera.zoom * zoom).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM)
+                    }
+                },
+        ) {
             frame // baca agar redraw tiap frame
             renderField(engine, camera, character.look, colors.accent, playerName, textMeasurer)
         }
@@ -188,7 +203,7 @@ fun SaoFieldScreen(
                     .padding(10.dp),
             ) {
                 Text(
-                    "VERDANT PLAINS · F1",
+                    areaLabel,
                     style = SaoTypography.itemCaption,
                     color = Color.White,
                     modifier = Modifier
@@ -240,6 +255,24 @@ fun SaoFieldScreen(
                     SmallButton(Icons.Filled.Map, "Map") {
                         onPlaySound(SaoSfx.CLICK)
                         onOpenMap()
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                // Kamera: zoom & tunggangan
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (character.ownedMounts.isNotEmpty()) {
+                        SmallButton(Icons.Filled.Pets, if (character.mount != null) "Turun" else "Naik") {
+                            onPlaySound(SaoSfx.CLICK)
+                            onToggleMount()
+                        }
+                    }
+                    SmallButton(Icons.Filled.ZoomOut, "Jauh") {
+                        onPlaySound(SaoSfx.CLICK)
+                        camera.zoom = (camera.zoom - 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM)
+                    }
+                    SmallButton(Icons.Filled.ZoomIn, "Dekat") {
+                        onPlaySound(SaoSfx.CLICK)
+                        camera.zoom = (camera.zoom + 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -476,7 +509,11 @@ private fun QuestTracker(character: CharacterState) {
         }
         if (quest != null) {
             Text(quest.description, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.85f), maxLines = 2)
-            Text("${character.questProgress} / ${quest.count}", style = SaoTypography.chip, color = Color(0xFFFFF59D))
+            if (character.questReady) {
+                Text("SELESAI! Lapor ke Tetua di kota", style = SaoTypography.chip, color = Color(0xFFB9F6CA))
+            } else {
+                Text("${character.questProgress} / ${quest.count}", style = SaoTypography.chip, color = Color(0xFFFFF59D))
+            }
         } else {
             Text("Semua quest Floor 1 selesai!", style = SaoTypography.itemCaption, color = Color.White)
         }
@@ -575,6 +612,7 @@ private fun SkillButton(
 ) {
     val cd = engine.skillCd[skill.ordinal]
     val fraction = if (cd > 0f) cd / skill.cooldown else 0f
+    val locked = !engine.skillUnlocked(skill)
     Box(
         modifier = modifier
             .size(56.dp)
@@ -594,7 +632,11 @@ private fun SkillButton(
             color = Color.White,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
         )
-        if (fraction > 0f) {
+        if (locked) {
+            Box(Modifier.fillMaxSize().background(Color(0xB3000000)), contentAlignment = Alignment.Center) {
+                Text("LV ${skill.unlock.level}", style = SaoTypography.chip, color = Color(0xFFFFD54F))
+            }
+        } else if (fraction > 0f) {
             Canvas(Modifier.fillMaxSize()) {
                 drawArc(Color(0xAA000000), -90f, 360f * fraction, useCenter = true)
             }

@@ -80,8 +80,10 @@ import com.aincrad.launcher.ui.theme.SaoPalette
 import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
 import com.aincrad.launcher.ui.theme.hpColorFor
+import com.aincrad.launcher.domain.model.StatType
+import com.aincrad.launcher.domain.model.EquipSlot
 
-enum class WorldStage { LOGIN, LINKING, CREATE, MAP, HUB, BATTLE, FIELD, SHOP }
+enum class WorldStage { LOGIN, LINKING, CREATE, MAP, HUB, CITY, BATTLE, FIELD, SHOP }
 
 @Immutable
 data class WorldState(
@@ -96,6 +98,14 @@ data class WorldState(
     val noticeId: Int = 0,
     /** Stage tujuan saat Shop ditutup. */
     val shopReturn: WorldStage = WorldStage.MAP,
+    /** Jendela status ringkas (Character Information + Inventory) terbuka. */
+    val statusOpen: Boolean = false,
+    /** Kota yang sedang/terakhir dikunjungi. */
+    val city: WorldArea = WorldArea.TOWN,
+    /** Tab awal Shop saat dibuka dari NPC. */
+    val shopTab: ShopTab = ShopTab.EQUIPMENT,
+    /** Area field aktif (label HUD). */
+    val fieldArea: WorldArea = WorldArea.PLAINS,
 )
 
 /** Level minimum untuk menantang Floor Boss. */
@@ -129,6 +139,16 @@ interface WorldActions {
     fun shopClose()
     fun fieldEngine(): FieldEngine
     fun playSound(sfx: SaoSfx)
+    fun worldCloseStatus()
+    fun worldAllocateStat(stat: StatType)
+    fun worldEquip(itemId: String)
+    fun worldUnequip(slot: EquipSlot)
+    fun worldEditAvatar()
+    fun worldClaimQuest()
+    fun worldBuyMount(mountId: String)
+    fun worldSetMount(mountId: String?)
+    fun worldToggleMount()
+    fun worldOpenShopTab(tab: ShopTab)
 }
 
 /**
@@ -189,6 +209,21 @@ fun SaoWorldScreen(
                     onComingSoon = actions::worldComingSoon,
                     onPlaySound = sound,
                 )
+                WorldStage.CITY -> SaoCityScreen(
+                    city = state.city,
+                    character = character,
+                    playerName = playerName,
+                    onOpenShop = actions::worldOpenShopTab,
+                    onClaimQuest = actions::worldClaimQuest,
+                    onGoArea = actions::worldGo,
+                    onArena = actions::worldHunt,
+                    onBoss = actions::worldBoss,
+                    onOpenMap = actions::worldOpenMap,
+                    onOpenStatus = actions::worldOpenStatus,
+                    onBuyMount = actions::worldBuyMount,
+                    onSetMount = actions::worldSetMount,
+                    onPlaySound = sound,
+                )
                 WorldStage.FIELD -> SaoFieldScreen(
                     engine = actions.fieldEngine(),
                     character = character,
@@ -196,11 +231,16 @@ fun SaoWorldScreen(
                     notice = state.notice,
                     noticeId = state.noticeId,
                     onOpenMap = actions::worldOpenMap,
-                    onOpenShop = actions::worldOpenShop,
+                    onOpenShop = { actions.worldGo(state.city) },
                     onOpenStatus = actions::worldOpenStatus,
                     onPlaySound = sound,
+                    onToggleMount = actions::worldToggleMount,
+                    areaLabel = state.fieldArea.label.uppercase() + " · F1",
                 )
                 WorldStage.SHOP -> SaoShopScreen(
+                    initialTab = state.shopTab,
+                    tiers = state.city.tiers,
+                    title = "${state.city.label} · Market",
                     character = character,
                     onBuyEquipment = actions::shopBuyEquipment,
                     onSellEquipment = actions::shopSellEquipment,
@@ -213,9 +253,22 @@ fun SaoWorldScreen(
                     onPlaySound = sound,
                 )
                 WorldStage.BATTLE -> state.battle?.let {
-                    BattleStage(it, character.charClass.skillName, character.charClass.skillMpCost, actions::worldBattleAction, actions::worldBattleFinish, sound)
+                    SaoArenaScreen(it, character, playerName, actions::worldBattleAction, actions::worldBattleFinish, sound)
                 }
             }
+        }
+        if (state.statusOpen) {
+            SaoStatusWindows(
+                character = character,
+                playerName = playerName,
+                onClose = actions::worldCloseStatus,
+                onAllocate = actions::worldAllocateStat,
+                onEquip = actions::worldEquip,
+                onUnequip = actions::worldUnequip,
+                onDismount = { actions.worldSetMount(null) },
+                onEditAvatar = actions::worldEditAvatar,
+                onPlaySound = sound,
+            )
         }
     }
 }

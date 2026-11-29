@@ -1,0 +1,606 @@
+package com.aincrad.launcher.ui.world
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aincrad.launcher.core.audio.SaoSfx
+import com.aincrad.launcher.domain.model.AvatarLook
+import com.aincrad.launcher.domain.model.CharClass
+import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.Gender
+import com.aincrad.launcher.domain.model.HairStyle
+import com.aincrad.launcher.domain.model.MountDef
+import com.aincrad.launcher.domain.model.Mounts
+import com.aincrad.launcher.domain.model.QuestType
+import com.aincrad.launcher.domain.model.Race
+import com.aincrad.launcher.domain.model.formatAmount
+import com.aincrad.launcher.ui.components.AVATAR_ASPECT
+import com.aincrad.launcher.ui.components.AvatarPose
+import com.aincrad.launcher.ui.components.SaoAvatarPortrait
+import com.aincrad.launcher.ui.components.drawAvatar
+import com.aincrad.launcher.ui.components.drawAvatarAt
+import com.aincrad.launcher.ui.theme.Rajdhani
+import com.aincrad.launcher.ui.theme.SaoTheme
+import com.aincrad.launcher.ui.theme.SaoTypography
+import com.aincrad.launcher.ui.world.field.drawMount
+import com.aincrad.launcher.ui.world.field.saddleHeight
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sin
+
+/** Peran NPC di kota. */
+enum class NpcRole(val title: String) {
+    QUEST("Quest & Hadiah"),
+    SMITH("Senjata & Armor"),
+    ALCHEMIST("Potion & Item"),
+    MERCHANT("Pasar & Premium"),
+    STABLE("Tunggangan"),
+    GUARD("Gerbang & Colosseum"),
+}
+
+private data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float)
+
+private fun npcsFor(city: WorldArea): List<CityNpc> {
+    val suffix = when (city) {
+        WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda")
+        WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale")
+        else -> listOf("Tetua Aldric", "Pandai Besi Brom", "Alkemis Mira", "Saudagar Fenn", "Penjaga Kandang Tara", "Penjaga Gerbang")
+    }
+    return listOf(
+        CityNpc(NpcRole.QUEST, suffix[0], AvatarLook(Race.HUMAN, CharClass.CLERIC, Gender.MALE, hairColor = 3, outfitColor = 4, skinTone = 0, hairStyle = HairStyle.LONG), 0.14f, 0.60f),
+        CityNpc(NpcRole.SMITH, suffix[1], AvatarLook(Race.DWARF, CharClass.KNIGHT, Gender.MALE, hairColor = 1, outfitColor = 0, skinTone = 1, hairStyle = HairStyle.SHORT), 0.30f, 0.52f),
+        CityNpc(NpcRole.ALCHEMIST, suffix[2], AvatarLook(Race.ELF, CharClass.MAGE, Gender.FEMALE, hairColor = 6, outfitColor = 5, skinTone = 0, hairStyle = HairStyle.TWIN_TAILS), 0.46f, 0.50f),
+        CityNpc(NpcRole.MERCHANT, suffix[3], AvatarLook(Race.HUMAN, CharClass.ARCHER, Gender.MALE, hairColor = 0, outfitColor = 6, skinTone = 2, hairStyle = HairStyle.SPIKY), 0.62f, 0.52f),
+        CityNpc(NpcRole.STABLE, suffix[4], AvatarLook(Race.BEASTKIN, CharClass.ARCHER, Gender.FEMALE, hairColor = 1, outfitColor = 3, skinTone = 1, hairStyle = HairStyle.PONYTAIL), 0.78f, 0.56f),
+        CityNpc(NpcRole.GUARD, suffix[5], AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 0, outfitColor = 1, skinTone = 0, hairStyle = HairStyle.SHORT), 0.92f, 0.64f),
+    )
+}
+
+/** Area field tempat target quest berada. */
+fun questArea(targetId: String, type: QuestType): WorldArea = when {
+    type == QuestType.GATHER && targetId == "ore" -> WorldArea.MINES
+    targetId in setOf("wolf", "hornet") -> WorldArea.WOODS
+    targetId in setOf("kobold", "treant", "chief") -> WorldArea.LAIR
+    else -> WorldArea.PLAINS
+}
+
+private data class CityTheme(val sky: List<Color>, val roofs: List<Color>, val wall: Color, val ground: Color)
+
+private fun themeOf(city: WorldArea) = when (city) {
+    WorldArea.PORT -> CityTheme(listOf(Color(0xFF5EB6E8), Color(0xFFBDE6F7)), listOf(Color(0xFF1565C0), Color(0xFF00838F), Color(0xFFEF6C00)), Color(0xFFF5EBDD), Color(0xFFD8C9A8))
+    WorldArea.FORTRESS -> CityTheme(listOf(Color(0xFF3A4A6B), Color(0xFFB59B8B)), listOf(Color(0xFF4E342E), Color(0xFF37474F), Color(0xFF8E1B1B)), Color(0xFF9E9E9E), Color(0xFF8D8478))
+    else -> CityTheme(listOf(Color(0xFF7EC8F0), Color(0xFFFFF1D6)), listOf(Color(0xFFC62828), Color(0xFF6D4C41), Color(0xFF2E7D32)), Color(0xFFFFF3E0), Color(0xFFCFC2A3))
+}
+
+/**
+ * Kota utama: alun-alun dengan NPC. Ketuk NPC → karakter berjalan ke NPC → dialog.
+ */
+@Composable
+fun SaoCityScreen(
+    city: WorldArea,
+    character: CharacterState,
+    playerName: String,
+    onOpenShop: (ShopTab) -> Unit,
+    onClaimQuest: () -> Unit,
+    onGoArea: (WorldArea) -> Unit,
+    onArena: () -> Unit,
+    onBoss: () -> Unit,
+    onOpenMap: () -> Unit,
+    onOpenStatus: () -> Unit,
+    onBuyMount: (String) -> Unit,
+    onSetMount: (String?) -> Unit,
+    onPlaySound: (SaoSfx) -> Unit,
+) {
+    val colors = SaoTheme.colors
+    val npcs = remember(city) { npcsFor(city) }
+    val theme = remember(city) { themeOf(city) }
+    val textMeasurer = rememberTextMeasurer()
+    val scope = rememberCoroutineScope()
+    val time by rememberInfiniteTransition(label = "city").animateFloat(
+        0f, 1000f, infiniteRepeatable(tween(1_000_000, easing = LinearEasing), RepeatMode.Restart), label = "cityTime",
+    )
+    val playerX = remember { Animatable(0.5f) }
+    val playerY = remember { Animatable(0.82f) }
+    var walking by remember { mutableStateOf(false) }
+    var facingRight by remember { mutableStateOf(true) }
+    var active by remember { mutableStateOf<CityNpc?>(null) }
+
+    fun walkTo(npc: CityNpc) {
+        if (walking) return
+        onPlaySound(SaoSfx.CLICK)
+        active = null
+        scope.launch {
+            walking = true
+            val tx = npc.x + if (npc.x > 0.5f) -0.07f else 0.07f
+            val ty = npc.y + 0.08f
+            facingRight = tx > playerX.value
+            val dist = abs(tx - playerX.value) + abs(ty - playerY.value)
+            val ms = (dist * 2200).toInt().coerceIn(250, 1600)
+            launch { playerY.animateTo(ty, tween(ms, easing = LinearEasing)) }
+            playerX.animateTo(tx, tween(ms, easing = LinearEasing))
+            walking = false
+            facingRight = npc.x > playerX.value
+            onPlaySound(SaoSfx.MENU_OPEN)
+            active = npc
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(npcs) {
+                    detectTapGestures { p ->
+                        val w = size.width.toFloat()
+                        val h = size.height.toFloat()
+                        val hit = npcs.minByOrNull { n -> abs(n.x * w - p.x) + abs((n.y * h - npcHeight(h) * 0.45f) - p.y) }
+                        if (hit != null && abs(hit.x * w - p.x) < npcHeight(h) * 0.45f && abs(hit.y * h - npcHeight(h) * 0.45f - p.y) < npcHeight(h) * 0.6f) {
+                            walkTo(hit)
+                        } else {
+                            active = null
+                        }
+                    }
+                },
+        ) {
+            drawCityBackdrop(theme, time, city)
+            val nh = npcHeight(size.height)
+            // Urutkan berdasarkan y supaya yang di depan menutupi yang di belakang
+            val ordered = (npcs.map { it.y to it } + listOf(playerY.value to null)).sortedBy { it.first }
+            ordered.forEach { (_, npc) ->
+                if (npc != null) {
+                    val foot = Offset(npc.x * size.width, npc.y * size.height)
+                    val k = 0.85f + npc.y * 0.25f
+                    drawAvatarAt(
+                        npc.look, colors.accent, foot, nh * k,
+                        AvatarPose(bob = sin(time * 2.4f + npc.x * 9f) * 1.2f, blink = (time + npc.x * 3f) % 4f > 3.85f, turn = if (npc.x > playerX.value) -0.4f else 0.4f),
+                        facing = if (npc.x > playerX.value) -1f else 1f,
+                    )
+                    // Tanda di atas kepala
+                    val markY = foot.y - nh * k * 1.02f
+                    val mark = when {
+                        npc.role == NpcRole.QUEST && character.questReady -> "?"
+                        npc.role == NpcRole.QUEST && character.currentQuest != null -> "!"
+                        else -> null
+                    }
+                    val bounce = sin(time * 4f) * 4f
+                    if (mark != null) {
+                        drawCircle(Color(0xFFFFD54F), radius = 13.dp.toPx(), center = Offset(foot.x, markY - 12.dp.toPx() + bounce))
+                        val l = textMeasurer.measure(mark, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF3E2723)))
+                        drawText(l, topLeft = Offset(foot.x - l.size.width / 2f, markY - 12.dp.toPx() + bounce - l.size.height / 2f))
+                    }
+                    val name = textMeasurer.measure(npc.name, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFFFFF59D)))
+                    val role = textMeasurer.measure(npc.role.title, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 9.sp, color = Color.White))
+                    val tagW = maxOf(name.size.width, role.size.width) + 14.dp.toPx()
+                    val tagTop = foot.y + 4.dp.toPx()
+                    drawRoundRect(Color(0xB3000000), topLeft = Offset(foot.x - tagW / 2f, tagTop), size = Size(tagW, (name.size.height + role.size.height).toFloat() + 4.dp.toPx()), cornerRadius = CornerRadius(8.dp.toPx()))
+                    drawText(name, topLeft = Offset(foot.x - name.size.width / 2f, tagTop + 1.dp.toPx()))
+                    drawText(role, topLeft = Offset(foot.x - role.size.width / 2f, tagTop + name.size.height))
+                } else {
+                    // Pemain
+                    val foot = Offset(playerX.value * size.width, playerY.value * size.height)
+                    val ph = time * 9f
+                    val mount = character.mountDef
+                    val dir = if (facingRight) 1f else -1f
+                    if (mount != null) {
+                        val mk = nh / 120f
+                        withTransform({ scale(mk, mk, pivot = foot) }) {
+                            drawMount(mount.kind, foot.x, foot.y, dir, ph, walking, time, colors.accent)
+                        }
+                        val saddle = foot.y - mount.kind.saddleHeight() * mk
+                        drawAvatarAt(character.look, colors.accent, Offset(foot.x - dir * 4f * mk, saddle + 36f * mk), nh,
+                            AvatarPose(walkPhase = ph, mounted = true, turn = 0.5f, bob = sin(time * 2.6f) * 1.1f), facing = dir)
+                    } else {
+                        drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(foot.x - nh * 0.22f, foot.y - nh * 0.06f), size = Size(nh * 0.44f, nh * 0.12f))
+                        drawAvatarAt(character.look, colors.accent, foot, nh,
+                            AvatarPose(walkPhase = ph, isWalking = walking, turn = 0.55f, bob = if (walking) 0f else sin(time * 2.6f) * 1.1f, blink = time % 3.6f > 3.45f), facing = dir)
+                    }
+                    val pn = textMeasurer.measure(playerName, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White))
+                    val top = foot.y - nh * (if (mount != null) 1.55f else 1.05f)
+                    drawRoundRect(Color(0x99000000), topLeft = Offset(foot.x - pn.size.width / 2f - 6.dp.toPx(), top), size = Size(pn.size.width + 12.dp.toPx(), pn.size.height.toFloat()), cornerRadius = CornerRadius(8.dp.toPx()))
+                    drawText(pn, topLeft = Offset(foot.x - pn.size.width / 2f, top))
+                }
+            }
+        }
+
+        // Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xB3000000))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(city.label.uppercase(), style = SaoTypography.panelTitle, color = Color.White)
+                Text("Ketuk NPC untuk berbicara", style = SaoTypography.itemCaption, color = Color(0xFFFFE082))
+            }
+            Spacer(Modifier.weight(1f))
+            Pill(Icons.Filled.MonetizationOn, Color(0xFFFFD54F), formatAmount(character.col))
+            Spacer(Modifier.width(6.dp))
+            Pill(Icons.Filled.Diamond, Color(0xFF80DEEA), formatAmount(character.diamond))
+            Spacer(Modifier.width(8.dp))
+            TopIcon(Icons.Filled.Person) { onPlaySound(SaoSfx.CLICK); onOpenStatus() }
+            Spacer(Modifier.width(6.dp))
+            TopIcon(Icons.Filled.Map) { onPlaySound(SaoSfx.CLICK); onOpenMap() }
+        }
+
+        // Dialog NPC
+        AnimatedVisibility(
+            visible = active != null,
+            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(200)),
+            exit = slideOutVertically(tween(180)) { it / 2 } + fadeOut(tween(150)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(10.dp),
+        ) {
+            val npc = active
+            if (npc != null) {
+                NpcDialog(
+                    npc = npc,
+                    city = city,
+                    character = character,
+                    onClose = { onPlaySound(SaoSfx.CLICK); active = null },
+                    onOpenShop = { tab -> onPlaySound(SaoSfx.CLICK); active = null; onOpenShop(tab) },
+                    onClaimQuest = { onPlaySound(SaoSfx.CLICK); onClaimQuest() },
+                    onGoArea = { a -> onPlaySound(SaoSfx.MENU_OPEN); onGoArea(a) },
+                    onArena = { onPlaySound(SaoSfx.MENU_OPEN); onArena() },
+                    onBoss = { onPlaySound(SaoSfx.MENU_OPEN); onBoss() },
+                    onOpenMap = { onPlaySound(SaoSfx.CLICK); onOpenMap() },
+                    onBuyMount = { id -> onPlaySound(SaoSfx.CLICK); onBuyMount(id) },
+                    onSetMount = { id -> onPlaySound(SaoSfx.CLICK); onSetMount(id) },
+                )
+            }
+        }
+    }
+}
+
+private fun npcHeight(h: Float) = h * 0.30f
+
+/** Latar alun-alun kota: langit, kastel jauh, deretan rumah, lantai batu, air mancur. */
+private fun DrawScope.drawCityBackdrop(theme: CityTheme, time: Float, city: WorldArea) {
+    val w = size.width
+    val h = size.height
+    val horizon = h * 0.42f
+    drawRect(Brush.verticalGradient(theme.sky, endY = horizon))
+    // Awan
+    for (i in 0 until 4) {
+        val cx = ((i * 0.31f + time * 0.004f) % 1.2f - 0.1f) * w
+        val cy = h * (0.08f + (i % 2) * 0.07f)
+        drawOval(Color.White.copy(alpha = 0.8f), topLeft = Offset(cx - 60f, cy - 14f), size = Size(120f, 34f))
+        drawOval(Color.White.copy(alpha = 0.8f), topLeft = Offset(cx - 30f, cy - 30f), size = Size(70f, 40f))
+    }
+    // Kastel / mercusuar jauh
+    val castleC = lerp(theme.sky[0], Color(0xFF263238), 0.45f)
+    if (city == WorldArea.PORT) {
+        drawRect(Color(0xFF4FC3F7), topLeft = Offset(0f, horizon - h * 0.05f), size = Size(w, h * 0.05f))
+        drawRect(castleC, topLeft = Offset(w * 0.82f, horizon - h * 0.30f), size = Size(w * 0.03f, h * 0.25f))
+        drawCircle(Color(0xFFFFF59D).copy(alpha = 0.6f + 0.4f * sin(time * 2f)), radius = h * 0.02f, center = Offset(w * 0.835f, horizon - h * 0.31f))
+    } else {
+        listOf(0.20f to 0.22f, 0.27f to 0.30f, 0.34f to 0.22f).forEach { (x, th) ->
+            drawRect(castleC, topLeft = Offset(w * x, horizon - h * th), size = Size(w * 0.05f, h * th))
+            drawPath(Path().apply { moveTo(w * x - w * 0.006f, horizon - h * th); lineTo(w * (x + 0.025f), horizon - h * (th + 0.08f)); lineTo(w * (x + 0.056f), horizon - h * th); close() }, lerp(castleC, theme.roofs[0], 0.4f))
+        }
+        drawRect(castleC, topLeft = Offset(w * 0.20f, horizon - h * 0.14f), size = Size(w * 0.19f, h * 0.14f))
+    }
+    // Deretan rumah
+    var x = -w * 0.02f
+    var i = 0
+    while (x < w) {
+        val bw = w * (0.10f + (i % 3) * 0.02f)
+        val bh = h * (0.20f + (i % 2) * 0.05f)
+        val top = horizon + h * 0.02f - bh
+        drawRect(Brush.verticalGradient(listOf(theme.wall, lerp(theme.wall, Color.Black, 0.18f)), startY = top, endY = horizon + h * 0.02f), topLeft = Offset(x, top), size = Size(bw, bh))
+        // Rangka kayu
+        drawLine(Color(0xFF6D4C41), Offset(x, top + bh * 0.45f), Offset(x + bw, top + bh * 0.45f), strokeWidth = 4f)
+        drawLine(Color(0xFF6D4C41), Offset(x + bw * 0.5f, top), Offset(x + bw * 0.5f, top + bh), strokeWidth = 3f)
+        val roof = theme.roofs[i % theme.roofs.size]
+        drawPath(Path().apply { moveTo(x - bw * 0.06f, top); lineTo(x + bw * 0.5f, top - bh * 0.45f); lineTo(x + bw * 1.06f, top); close() }, Brush.verticalGradient(listOf(lerp(roof, Color.White, 0.2f), roof), startY = top - bh * 0.45f, endY = top))
+        // Jendela bercahaya
+        listOf(0.22f, 0.66f).forEach { wx ->
+            drawRoundRect(Color(0xFFFFE082), topLeft = Offset(x + bw * wx, top + bh * 0.15f), size = Size(bw * 0.14f, bh * 0.18f), cornerRadius = CornerRadius(4f))
+            drawRoundRect(Color(0xFF5D4037), topLeft = Offset(x + bw * wx, top + bh * 0.15f), size = Size(bw * 0.14f, bh * 0.18f), cornerRadius = CornerRadius(4f), style = Stroke(3f))
+        }
+        drawRoundRect(Color(0xFF6D4C41), topLeft = Offset(x + bw * 0.40f, top + bh * 0.58f), size = Size(bw * 0.2f, bh * 0.42f), cornerRadius = CornerRadius(8f))
+        x += bw + w * 0.01f
+        i++
+    }
+    // Lantai batu alun-alun (perspektif)
+    val floorTop = horizon + h * 0.02f
+    drawRect(Brush.verticalGradient(listOf(lerp(theme.ground, Color.Black, 0.12f), theme.ground, lerp(theme.ground, Color.White, 0.1f)), startY = floorTop, endY = h), topLeft = Offset(0f, floorTop), size = Size(w, h - floorTop))
+    var row = 0
+    var yy = floorTop
+    while (yy < h) {
+        val rh = (h - floorTop) * (0.05f + row * 0.012f)
+        drawLine(Color(0x33000000), Offset(0f, yy), Offset(w, yy), strokeWidth = 2f)
+        val tileW = w * (0.05f + row * 0.008f)
+        var tx = if (row % 2 == 0) 0f else -tileW / 2f
+        while (tx < w) {
+            drawLine(Color(0x22000000), Offset(tx, yy), Offset(tx, yy + rh), strokeWidth = 2f)
+            tx += tileW
+        }
+        yy += rh
+        row++
+    }
+    // Air mancur di tengah
+    val fc = Offset(w * 0.5f, h * 0.60f)
+    drawOval(Color(0xFF9E9E9E), topLeft = Offset(fc.x - w * 0.09f, fc.y - h * 0.05f), size = Size(w * 0.18f, h * 0.10f))
+    drawOval(Brush.radialGradient(listOf(Color(0xFF81D4FA), Color(0xFF0288D1)), center = fc, radius = w * 0.08f), topLeft = Offset(fc.x - w * 0.08f, fc.y - h * 0.04f), size = Size(w * 0.16f, h * 0.08f))
+    drawRect(Color(0xFFBDBDBD), topLeft = Offset(fc.x - w * 0.008f, fc.y - h * 0.13f), size = Size(w * 0.016f, h * 0.12f))
+    for (j in 0 until 6) {
+        val p = ((time * 0.8f + j / 6f) % 1f)
+        val dx = (j - 2.5f) * w * 0.012f * p
+        drawCircle(Color(0xCCE1F5FE), radius = 4f * (1f - p) + 2f, center = Offset(fc.x + dx, fc.y - h * 0.14f + p * h * 0.12f - sin(p * 3.14f) * h * 0.03f))
+    }
+    // Lampu jalan
+    listOf(0.06f, 0.38f, 0.62f, 0.96f).forEach { lx ->
+        val bx = w * lx
+        val by = h * 0.72f
+        drawLine(Color(0xFF37474F), Offset(bx, by), Offset(bx, by - h * 0.22f), strokeWidth = 6f)
+        drawCircle(Color(0x55FFE082), radius = h * 0.04f, center = Offset(bx, by - h * 0.23f))
+        drawCircle(Color(0xFFFFE082), radius = h * 0.012f, center = Offset(bx, by - h * 0.23f))
+    }
+}
+
+@Composable
+private fun NpcDialog(
+    npc: CityNpc,
+    city: WorldArea,
+    character: CharacterState,
+    onClose: () -> Unit,
+    onOpenShop: (ShopTab) -> Unit,
+    onClaimQuest: () -> Unit,
+    onGoArea: (WorldArea) -> Unit,
+    onArena: () -> Unit,
+    onBoss: () -> Unit,
+    onOpenMap: () -> Unit,
+    onBuyMount: (String) -> Unit,
+    onSetMount: (String?) -> Unit,
+) {
+    val colors = SaoTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 260.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xF21A2A44), Color(0xF20B1424))))
+            .border(1.dp, Color(0xFF81D4FA), RoundedCornerShape(10.dp))
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SaoAvatarPortrait(npc.look, 44.dp, accent = colors.accent)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(npc.name.uppercase(), style = SaoTypography.chip, color = Color(0xFFFFF59D))
+                Text(npc.role.title, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f))
+            }
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.1f))
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Close, contentDescription = "Tutup", tint = Color.White, modifier = Modifier.size(18.dp)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        when (npc.role) {
+            NpcRole.QUEST -> {
+                val q = character.currentQuest
+                val text = when {
+                    q == null -> "Kau telah menyelesaikan semua tugas di lantai ini. Aincrad bangga padamu!"
+                    character.questReady -> "Luar biasa! \"${q.title}\" selesai. Terimalah hadiahmu: ${q.rewardExp} EXP, ${formatAmount(q.rewardCol)} Gold."
+                    else -> "Tugasmu: ${q.title}. ${q.description} (${character.questProgress}/${q.count})\nHadiah: ${q.rewardExp} EXP, ${formatAmount(q.rewardCol)} Gold."
+                }
+                DialogText(text)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (q != null && character.questReady) DialogButton("KLAIM HADIAH", Color(0xFF66BB6A), Modifier.weight(1f), onClaimQuest)
+                    if (q != null && !character.questReady) DialogButton("BERANGKAT", colors.accent, Modifier.weight(1f)) { onGoArea(questArea(q.targetId, q.type)) }
+                    DialogButton("NANTI", Color.Gray, Modifier.weight(1f), onClose)
+                }
+            }
+            NpcRole.SMITH -> {
+                DialogText("Senjata dan zirah terbaik di ${city.label}! Tier ${city.tiers.first}-${city.tiers.last}, kualitas Common sampai ${if (city.tiers.last >= 5) "God" else if (city.tiers.last >= 4) "Myth" else "Legendary"}.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DialogButton("LIHAT EQUIPMENT", colors.accent, Modifier.weight(1f)) { onOpenShop(ShopTab.EQUIPMENT) }
+                    DialogButton("JUAL", Color(0xFFFFB74D), Modifier.weight(1f)) { onOpenShop(ShopTab.SELL) }
+                }
+            }
+            NpcRole.ALCHEMIST -> {
+                DialogText("Potion segar! HP dan MP Potion siap menemani perburuanmu.")
+                DialogButton("BELI POTION", Color(0xFFBA68C8), Modifier.fillMaxWidth()) { onOpenShop(ShopTab.ITEMS) }
+            }
+            NpcRole.MERCHANT -> {
+                DialogText("Jual hasil buruanmu di sini. Ada juga barang premium dan penukaran kode kupon.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DialogButton("JUAL", Color(0xFFFFB74D), Modifier.weight(1f)) { onOpenShop(ShopTab.SELL) }
+                    DialogButton("PREMIUM", Color(0xFF80DEEA), Modifier.weight(1f)) { onOpenShop(ShopTab.PREMIUM) }
+                    DialogButton("TOP UP / KODE", Color(0xFFFFD54F), Modifier.weight(1f)) { onOpenShop(ShopTab.TOPUP) }
+                }
+            }
+            NpcRole.STABLE -> {
+                DialogText(if (character.mount != null) "Tungganganmu terlihat sehat! Mau ganti atau turun?" else "Pilih tunggangan. Semakin tinggi grade, semakin cepat. Puncaknya: Naga!")
+                StableList(city, character, onBuyMount, onSetMount)
+            }
+            NpcRole.GUARD -> {
+                DialogText("Gerbang kota. Mau bertarung di Colosseum, menantang penguasa lantai, atau keluar kota?")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DialogButton("COLOSSEUM", Color(0xFFE57373), Modifier.weight(1f), onArena)
+                    DialogButton(if (character.level >= BOSS_MIN_LEVEL) "FLOOR BOSS" else "BOSS (LV $BOSS_MIN_LEVEL)", Color(0xFFFF7043), Modifier.weight(1f), onBoss)
+                    DialogButton("KE FIELD", Color(0xFF9CCC65), Modifier.weight(1f)) { onGoArea(WorldArea.PLAINS) }
+                    DialogButton("WORLD MAP", colors.accent, Modifier.weight(1f), onOpenMap)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StableList(city: WorldArea, character: CharacterState, onBuyMount: (String) -> Unit, onSetMount: (String?) -> Unit) {
+    val list = Mounts.all.filter { it.grade in city.mountGrades }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(list, key = { it.id }) { m -> MountCard(m, character, onBuyMount, onSetMount) }
+    }
+}
+
+@Composable
+private fun MountCard(m: MountDef, character: CharacterState, onBuyMount: (String) -> Unit, onSetMount: (String?) -> Unit) {
+    val owned = m.id in character.ownedMounts
+    val riding = character.mount == m.id
+    val t by rememberInfiniteTransition(label = "mountCard").animateFloat(0f, 100f, infiniteRepeatable(tween(100_000, easing = LinearEasing)), label = "mt")
+    Column(
+        modifier = Modifier
+            .width(150.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, if (riding) Color(0xFF66BB6A) else Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+            .padding(8.dp),
+    ) {
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(62.dp),
+        ) {
+            val k = size.height / 150f
+            withTransform({ scale(k, k, pivot = Offset(size.width / 2f, size.height)) }) {
+                drawMount(m.kind, size.width / 2f, size.height - 4f, 1f, t * 9f, true, t, Color(0xFF4FC3F7))
+            }
+        }
+        Text(m.name.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
+        Text("★".repeat(m.grade) + " · +${(m.speedBonus * 100).toInt()}% speed", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
+        Text("LV ${m.requiredLevel}  ·  " + if (m.diamondPrice > 0) "💎 ${formatAmount(m.diamondPrice)}" else "${formatAmount(m.price)} Gold", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f))
+        Spacer(Modifier.height(4.dp))
+        val (label, color, action) = when {
+            riding -> Triple("TURUN", Color.Gray) { onSetMount(null) }
+            owned -> Triple("NAIKI", Color(0xFF66BB6A)) { onSetMount(m.id) }
+            character.level < m.requiredLevel -> Triple("LV ${m.requiredLevel}", Color.DarkGray) { }
+            else -> Triple("BELI", Color(0xFF4FC3F7)) { onBuyMount(m.id) }
+        }
+        DialogButton(label, color, Modifier.fillMaxWidth(), action)
+    }
+}
+
+@Composable
+private fun DialogText(text: String) {
+    Text(text, style = SaoTypography.dialogBody.copy(fontSize = 14.sp, lineHeight = 19.sp), color = Color.White)
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun DialogButton(label: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = 0.25f))
+            .border(1.dp, color, RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = SaoTypography.chip, color = Color.White, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Pill(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, value: String) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xB3000000))
+            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(value, style = SaoTypography.chip, color = Color.White)
+    }
+}
+
+@Composable
+private fun TopIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(Color(0xB3000000))
+            .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+}

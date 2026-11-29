@@ -26,6 +26,7 @@ import com.aincrad.launcher.domain.model.HairStyle
 import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.EquipSlot
 import com.aincrad.launcher.domain.model.ItemCatalog
+import com.aincrad.launcher.domain.model.Mounts
 import com.aincrad.launcher.domain.model.StatType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -44,6 +45,8 @@ data class QuestUpdate(
     val progress: Int,
     val completed: Boolean,
     val exp: ExpResult? = null,
+    /** Target tercapai, tinggal lapor ke NPC quest di kota. */
+    val ready: Boolean = false,
 )
 
 data class DailyReward(val exp: Long, val col: Long, val levelsGained: Int, val newLevel: Int)
@@ -274,31 +277,76 @@ class CharacterRepository(context: Context) {
             val index = prefs[KEY_QUEST_INDEX] ?: 0
             val quest = QuestBook.get(index) ?: return@edit
             if (quest.type != type || quest.targetId != targetId) return@edit
-            val progress = (prefs[KEY_QUEST_PROGRESS] ?: 0) + 1
-            if (progress >= quest.count) {
-                prefs[KEY_QUEST_INDEX] = index + 1
-                prefs[KEY_QUEST_PROGRESS] = 0
-                prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + quest.rewardCol
-                if (quest.rewardBag.isNotEmpty()) {
-                    val bag = decodeBag(prefs).toMutableMap()
-                    quest.rewardBag.forEach { (id, n) -> bag[id] = (bag[id] ?: 0) + n }
-                    prefs[KEY_BAG] = encodeBag(bag)
-                }
-                quest.rewardItemId?.let { item ->
-                    val owned = decodeOwned(prefs)
-                    if (item !in owned) prefs[KEY_OWNED] = (owned + item).joinToString(",")
-                }
-                val exp = applyExp(prefs, quest.rewardExp)
-                update = QuestUpdate(quest, quest.count, completed = true, exp = exp)
-            } else {
-                prefs[KEY_QUEST_PROGRESS] = progress
-                update = QuestUpdate(quest, progress, completed = false)
-            }
+            val current = prefs[KEY_QUEST_PROGRESS] ?: 0
+            if (current >= quest.count) return@edit
+            val progress = current + 1
+            prefs[KEY_QUEST_PROGRESS] = progress
+            update = QuestUpdate(quest, progress, completed = false, ready = progress >= quest.count)
         }
         return update
     }
 
-    /** Simpan tampilan, ras, dan class. Menandai Character Creation selesai. */
+    /** Lapor ke NPC quest: berikan hadiah bila target tercapai, lalu aktifkan quest berikutnya. */
+    suspend fun claimQuest(): QuestUpdate? {
+        var update: QuestUpdate? = null
+        store.edit { prefs ->
+            val index = prefs[KEY_QUEST_INDEX] ?: 0
+            val quest = QuestBook.get(index) ?: return@edit
+            if ((prefs[KEY_QUEST_PROGRESS] ?: 0) < quest.count) return@edit
+            prefs[KEY_QUEST_INDEX] = index + 1
+            prefs[KEY_QUEST_PROGRESS] = 0
+            prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + quest.rewardCol
+            if (quest.rewardBag.isNotEmpty()) {
+                val bag = decodeBag(prefs).toMutableMap()
+                quest.rewardBag.forEach { (id, n) -> bag[id] = (bag[id] ?: 0) + n }
+                prefs[KEY_BAG] = encodeBag(bag)
+            }
+            quest.rewardItemId?.let { item ->
+                val owned = decodeOwned(prefs)
+                if (item !in owned) prefs[KEY_OWNED] = (owned + item).joinToString(",")
+            }
+            val exp = applyExp(prefs, quest.rewardExp)
+            update = QuestUpdate(quest, quest.count, completed = true, exp = exp)
+        }
+        return update
+    }
+
+    // ---------------- Tunggangan ----------------
+
+    /** Beli tunggangan. @return pesan error, atau null bila berhasil. */
+    suspend fun buyMount(mountId: String): String? {
+        val m = Mounts.get(mountId) ?: return "Tunggangan tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val owned = prefs[KEY_MOUNTS]?.split(",")?.filter { it.isNotBlank() }?.toSet().orEmpty()
+            val level = prefs[KEY_LEVEL] ?: 1
+            when {
+                mountId in owned -> error = "Kamu sudah memiliki ${m.name}."
+                level < m.requiredLevel -> error = "${m.name} butuh LV ${m.requiredLevel}."
+                m.diamondPrice > 0 -> {
+                    val bal = prefs[KEY_DIAMOND] ?: 0L
+                    if (bal < m.diamondPrice) error = "Diamond tidak cukup." else prefs[KEY_DIAMOND] = bal - m.diamondPrice
+                }
+                else -> {
+                    val bal = prefs[KEY_COL] ?: 0L
+                    if (bal < m.price) error = "Gold tidak cukup." else prefs[KEY_COL] = bal - m.price
+                }
+            }
+            if (error == null) {
+                prefs[KEY_MOUNTS] = (owned + mountId).joinToString(",")
+                prefs[KEY_MOUNT] = mountId
+            }
+        }
+        return error
+    }
+
+    /** Naik/turun tunggangan (null = turun). */
+    suspend fun setMount(mountId: String?) {
+        store.edit { prefs ->
+            if (mountId == null) prefs.remove(KEY_MOUNT) else prefs[KEY_MOUNT] = mountId
+        }
+    }
+
     suspend fun saveAvatar(look: AvatarLook) {
         store.edit { prefs ->
             prefs[KEY_RACE] = look.race.name
@@ -390,6 +438,8 @@ class CharacterRepository(context: Context) {
             questIndex = prefs[KEY_QUEST_INDEX] ?: 0,
             questProgress = prefs[KEY_QUEST_PROGRESS] ?: 0,
             diamond = prefs[KEY_DIAMOND] ?: 0L,
+            ownedMounts = prefs[KEY_MOUNTS]?.split(",")?.filter { it.isNotBlank() }?.toSet().orEmpty(),
+            mount = prefs[KEY_MOUNT]?.takeIf { id -> prefs[KEY_MOUNTS]?.split(",")?.contains(id) == true },
         )
     }
 
@@ -455,5 +505,7 @@ class CharacterRepository(context: Context) {
         val KEY_QUEST_INDEX = intPreferencesKey("quest_index")
         val KEY_QUEST_PROGRESS = intPreferencesKey("quest_progress")
         val KEY_CREATED = booleanPreferencesKey("character_created")
+        val KEY_MOUNTS = stringPreferencesKey("owned_mounts")
+        val KEY_MOUNT = stringPreferencesKey("active_mount")
     }
 }

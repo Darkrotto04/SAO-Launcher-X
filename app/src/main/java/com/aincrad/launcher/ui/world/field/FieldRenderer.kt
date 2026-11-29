@@ -28,8 +28,20 @@ import kotlin.math.sin
 
 private val Ink = Color(0xE61A1622)
 
-/** Skala dunia → piksel layar (diatur oleh layar sesuai density). */
-class FieldCamera(var scale: Float = 1f, var cx: Float = 0f, var cy: Float = 0f)
+/**
+ * Kamera field: skala dasar (density) × zoom pemain, mengikuti pemain dengan halus.
+ */
+class FieldCamera(var scale: Float = 1f, var cx: Float = Float.NaN, var cy: Float = Float.NaN) {
+    /** Zoom pilihan pemain (0.6 = jauh, 1.6 = dekat). */
+    var zoom: Float = 1f
+    internal var lastTime = -1f
+    val effectiveScale: Float get() = scale * zoom
+
+    companion object {
+        const val MIN_ZOOM = 0.6f
+        const val MAX_ZOOM = 1.7f
+    }
+}
 
 private sealed interface Drawable {
     val sortY: Float
@@ -67,9 +79,21 @@ fun DrawScope.renderField(
     playerName: String,
     textMeasurer: TextMeasurer,
 ) {
-    val s = camera.scale
-    camera.cx = engine.px
-    camera.cy = engine.py - 40f
+    val s = camera.effectiveScale
+    // Kamera mengikuti pemain dengan sedikit jeda (lebih halus, terasa sinematik)
+    val dt = if (camera.lastTime < 0f) 1f else (engine.time - camera.lastTime).coerceIn(0f, 0.1f)
+    camera.lastTime = engine.time
+    val lookAhead = engine.facing * 40f * (if (engine.walking) 1f else 0f)
+    val tx = engine.px + lookAhead
+    val ty = engine.py - 40f
+    if (camera.cx.isNaN() || kotlin.math.abs(tx - camera.cx) > 900f || kotlin.math.abs(ty - camera.cy) > 900f) {
+        camera.cx = tx
+        camera.cy = ty
+    } else {
+        val k = kotlin.math.min(1f, dt * 6f)
+        camera.cx += (tx - camera.cx) * k
+        camera.cy += (ty - camera.cy) * k
+    }
     val halfW = size.width / s / 2f
     val halfH = size.height / s / 2f
     val left = camera.cx - halfW
@@ -82,6 +106,7 @@ fun DrawScope.renderField(
         translate(-left, -top)
     }) {
         drawGround(engine, left, top, right, bottom)
+        drawCloudShadows(engine.time, left, top, right, bottom)
 
         // Kumpulkan objek terlihat lalu urutkan berdasarkan y (pseudo-3D)
         val margin = 160f
@@ -107,21 +132,30 @@ fun DrawScope.renderField(
                 is NodeItem -> drawNode(item.n, engine.time, engine.nearbyNode() === item.n)
                 is MonsterItem -> drawMonster(item.m)
                 PlayerItem -> {
-                    drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(engine.px - 28f, engine.py - 8f), size = Size(56f, 16f))
-                    drawAvatarAt(
-                        look = look,
-                        accent = accent,
-                        foot = Offset(engine.px, engine.py),
-                        height = 120f,
-                        pose = AvatarPose(
-                            walkPhase = engine.walkPhase,
-                            isWalking = engine.walking,
-                            bob = if (engine.walking) 0f else sin(engine.time * 3f) * 1.2f,
-                            blink = (engine.time % 3.6f) > 3.45f,
-                            attack = engine.attackAnim,
-                        ),
-                        facingLeft = engine.facingLeft,
+                    val mount = engine.character.mountDef
+                    val dir = if (engine.facing < 0f) -1f else 1f
+                    val pose = AvatarPose(
+                        walkPhase = engine.walkPhase,
+                        isWalking = engine.walking && mount == null,
+                        bob = if (engine.walking) 0f else sin(engine.time * 2.6f) * 1.1f,
+                        blink = (engine.time % 3.6f) > 3.45f,
+                        swing = if (engine.attackAnim > 0f) 1f - engine.attackAnim else 0f,
+                        combo = engine.combo,
+                        stance = engine.stance,
+                        turn = 0.55f,
+                        mounted = mount != null,
+                        hurt = engine.hurtAnim,
                     )
+                    if (mount == null) {
+                        drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(engine.px - 28f, engine.py - 8f), size = Size(56f, 16f))
+                        drawAvatarAt(look, accent, Offset(engine.px, engine.py), 120f, pose, engine.facing)
+                    } else {
+                        val saddle = engine.py - mount.kind.saddleHeight()
+                        val bounce = if (engine.walking) kotlin.math.abs(sin(engine.walkPhase)) * 4f else 0f
+                        drawMount(mount.kind, engine.px, engine.py, dir, engine.walkPhase, engine.walking, engine.time, accent)
+                        drawAvatarAt(look, accent, Offset(engine.px - dir * 4f, saddle - bounce + 36f), 120f, pose, engine.facing)
+                        drawRiderLeg(engine.px - dir * 4f, saddle - bounce + 4f, dir, Color(0xFF263238))
+                    }
                 }
                 PetItem -> drawPet(engine.petX, engine.petY, engine.time)
             }
@@ -143,10 +177,12 @@ fun DrawScope.renderField(
                 label(textMeasurer, n.type.label, n.x, n.y - 64f, Color(0xFFFFF59D), s)
             }
         }
-        if (!engine.dead) label(textMeasurer, playerName, engine.px, engine.py - 140f, Color.White, s)
+        val nameY = engine.py - 140f - (engine.character.mountDef?.kind?.saddleHeight()?.minus(20f) ?: 0f)
+        if (!engine.dead) label(textMeasurer, playerName, engine.px, nameY, Color.White, s)
         label(textMeasurer, "Pet", engine.petX, engine.petY - 52f, Color(0xFFB2EBF2), s, small = true)
 
         drawEffects(engine)
+        drawClouds(engine.time, left, top, right, bottom)
 
         engine.floats.forEach { f ->
             val alpha = f.life.coerceIn(0f, 1f)
@@ -164,6 +200,11 @@ fun DrawScope.renderField(
             drawText(layout, topLeft = tl)
         }
     }
+    // Cahaya matahari hangat + vignette (ruang layar)
+    drawRect(Brush.linearGradient(listOf(Color(0x22FFF3C4), Color.Transparent, Color(0x14203050)), start = Offset.Zero, end = Offset(size.width, size.height)))
+    drawRect(
+        Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color(0x55000000)), center = center, radius = size.maxDimension * 0.75f),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -171,62 +212,232 @@ fun DrawScope.renderField(
 // ---------------------------------------------------------------------------
 
 private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, right: Float, bottom: Float) {
-    drawRect(
-        Brush.verticalGradient(listOf(Color(0xFF7CB342), Color(0xFF8BC34A), Color(0xFF7CB342)), startY = top, endY = bottom),
-        topLeft = Offset(left, top),
-        size = Size(right - left, bottom - top),
-    )
-    // Petak rumput lebih terang/gelap (deterministik per sel)
-    val cell = 220f
-    var gx = (left / cell).toInt() - 1
-    while (gx * cell < right + cell) {
-        var gy = (top / cell).toInt() - 1
-        while (gy * cell < bottom + cell) {
-            val h = hash(gx, gy)
-            val cx = gx * cell + (h % 100) / 100f * cell
-            val cy = gy * cell + ((h / 100) % 100) / 100f * cell
-            val light = h % 3 == 0
-            drawOval(
-                if (light) Color(0x33DCE775) else Color(0x22336B1E),
-                topLeft = Offset(cx - 110f, cy - 55f),
-                size = Size(220f + (h % 60), 110f + (h % 40)),
-            )
-            gy++
+    drawRect(Color(0xFF79B043), topLeft = Offset(left, top), size = Size(right - left, bottom - top))
+    // Lapisan noise rumput: petak besar (warna tanah) + petak kecil (tekstur)
+    fun cells(cell: Float, block: (gx: Int, gy: Int, h: Int) -> Unit) {
+        var gx = (left / cell).toInt() - 1
+        while (gx * cell < right + cell) {
+            var gy = (top / cell).toInt() - 1
+            while (gy * cell < bottom + cell) {
+                block(gx, gy, hash(gx, gy))
+                gy++
+            }
+            gx++
         }
-        gx++
     }
-    // Batas dunia
-    drawRect(Color(0xFF33691E), topLeft = Offset(-400f, -400f), size = Size(engine.worldW + 800f, 400f))
-    drawRect(Color(0xFF33691E), topLeft = Offset(-400f, engine.worldH), size = Size(engine.worldW + 800f, 400f))
-    drawRect(Color(0xFF33691E), topLeft = Offset(-400f, 0f), size = Size(400f, engine.worldH))
-    drawRect(Color(0xFF33691E), topLeft = Offset(engine.worldW, 0f), size = Size(400f, engine.worldH))
+    cells(260f) { gx, gy, h ->
+        val cx = gx * 260f + (h % 100) / 100f * 260f
+        val cy = gy * 260f + ((h / 100) % 100) / 100f * 260f
+        val c = when (h % 4) {
+            0 -> Color(0x30E6EE9C)
+            1 -> Color(0x26386B1E)
+            2 -> Color(0x1F9CCC65)
+            else -> Color(0x1A2E5E1E)
+        }
+        drawOval(c, topLeft = Offset(cx - 150f, cy - 80f), size = Size(300f + (h % 90), 160f + (h % 50)))
+    }
+    cells(70f) { gx, gy, h ->
+        val bx = gx * 70f + (h % 70)
+        val by = gy * 70f + ((h / 70) % 70)
+        val dark = Color(0x5530601A)
+        val light = Color(0x55C5E1A5)
+        if (h % 3 != 0) {
+            drawLine(dark, Offset(bx, by), Offset(bx - 4f, by - 10f), strokeWidth = 2f, cap = StrokeCap.Round)
+            drawLine(dark, Offset(bx + 4f, by), Offset(bx + 6f, by - 12f), strokeWidth = 2f, cap = StrokeCap.Round)
+        }
+        if (h % 5 == 0) drawLine(light, Offset(bx + 20f, by + 14f), Offset(bx + 18f, by + 4f), strokeWidth = 2f, cap = StrokeCap.Round)
+        if (h % 17 == 0) drawOval(Color(0x33795548), topLeft = Offset(bx - 18f, by - 6f), size = Size(36f, 12f))
+    }
 
-    // Jalan tanah
+    drawBorders(engine, left, top, right, bottom)
+
+    // Jalan tanah: bayangan lembut, tepi, permukaan, garis roda, kerikil
+    val join = androidx.compose.ui.graphics.StrokeJoin.Round
     engine.paths.forEach { p ->
         val path = Path().apply {
             moveTo(p.first().x, p.first().y)
             p.drop(1).forEach { lineTo(it.x, it.y) }
         }
-        drawPath(path, Color(0xFFBCAA7A), style = Stroke(width = 120f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        drawPath(path, Color(0xFFD7C79A), style = Stroke(width = 90f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawPath(path, Color(0x22000000), style = Stroke(width = 150f, cap = StrokeCap.Round, join = join))
+        drawPath(path, Color(0xFFA48A5C), style = Stroke(width = 124f, cap = StrokeCap.Round, join = join))
+        drawPath(path, Color(0xFFCDB884), style = Stroke(width = 104f, cap = StrokeCap.Round, join = join))
+        drawPath(path, Color(0xFFDCCB9C), style = Stroke(width = 60f, cap = StrokeCap.Round, join = join))
+        drawPath(path, Color(0x33A48A5C), style = Stroke(width = 4f, cap = StrokeCap.Round, join = join, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(30f, 22f))))
+        // Kerikil deterministik di sepanjang jalan
+        p.zipWithNext().forEachIndexed { si, (a, b) ->
+            val len = kotlin.math.hypot(b.x - a.x, b.y - a.y)
+            var d = 0f
+            var i = 0
+            while (d < len) {
+                val h = hash(si * 131 + i, p.size * 7)
+                val t = d / len
+                val px = a.x + (b.x - a.x) * t + ((h % 80) - 40)
+                val py = a.y + (b.y - a.y) * t + (((h / 80) % 80) - 40)
+                if (px in left - 50f..right + 50f && py in top - 50f..bottom + 50f) {
+                    drawOval(Color(0xFF9E8A66), topLeft = Offset(px - 4f, py - 2.5f), size = Size(8f + h % 5, 5f))
+                    drawOval(Color(0x66FFFFFF), topLeft = Offset(px - 3f, py - 2.5f), size = Size(3f, 1.6f))
+                }
+                d += 34f
+                i++
+            }
+        }
     }
 
-    // Kolam
-    val (c, r) = engine.pond
-    drawOval(Color(0xFF6D9F3A), topLeft = Offset(c.x - r.x - 20f, c.y - r.y - 14f), size = Size(r.x * 2 + 40f, r.y * 2 + 28f))
-    drawOval(
-        Brush.radialGradient(listOf(Color(0xFF81D4FA), Color(0xFF29B6F6), Color(0xFF0277BD)), center = c, radius = r.x),
-        topLeft = Offset(c.x - r.x, c.y - r.y),
-        size = Size(r.x * 2, r.y * 2),
-    )
-    val shimmer = (sin(engine.time * 1.5f) + 1f) / 2f
-    drawOval(Color.White.copy(alpha = 0.18f + shimmer * 0.12f), topLeft = Offset(c.x - r.x * 0.5f, c.y - r.y * 0.6f), size = Size(r.x * 0.7f, r.y * 0.25f))
+    drawLake(engine)
 
-    // Gerbang kota di spawn
+    // Gerbang kota di spawn: pilar batu + gapura + panji
     val gx2 = engine.spawnX
     val gy2 = engine.spawnY + 110f
-    drawRoundRect(Color(0xFF8D6E63), topLeft = Offset(gx2 - 150f, gy2 - 30f), size = Size(40f, 60f), cornerRadius = CornerRadius(6f))
-    drawRoundRect(Color(0xFF8D6E63), topLeft = Offset(gx2 + 110f, gy2 - 30f), size = Size(40f, 60f), cornerRadius = CornerRadius(6f))
+    listOf(-150f, 110f).forEach { ox ->
+        drawOval(Color(0x33000000), topLeft = Offset(gx2 + ox - 10f, gy2 + 20f), size = Size(60f, 18f))
+        drawRect(Brush.horizontalGradient(listOf(Color(0xFFBDBDBD), Color(0xFF757575)), startX = gx2 + ox, endX = gx2 + ox + 40f), topLeft = Offset(gx2 + ox, gy2 - 120f), size = Size(40f, 150f))
+        for (r in 0 until 5) drawLine(Color(0x55424242), Offset(gx2 + ox, gy2 - 120f + r * 30f), Offset(gx2 + ox + 40f, gy2 - 120f + r * 30f), strokeWidth = 2f)
+        drawRect(Color(0xFF616161), topLeft = Offset(gx2 + ox - 6f, gy2 - 132f), size = Size(52f, 14f))
+        drawRect(Color(0xFFB71C1C), topLeft = Offset(gx2 + ox + 8f, gy2 - 112f), size = Size(24f, 56f))
+        drawPath(Path().apply { moveTo(gx2 + ox + 8f, gy2 - 56f); lineTo(gx2 + ox + 20f, gy2 - 44f); lineTo(gx2 + ox + 32f, gy2 - 56f); close() }, Color(0xFFB71C1C))
+        drawCircle(Color(0xFFFFC94A), radius = 6f, center = Offset(gx2 + ox + 20f, gy2 - 90f))
+    }
+    drawArc(Color(0xFF8D8D8D), 180f, 180f, false, topLeft = Offset(gx2 - 130f, gy2 - 190f), size = Size(260f, 140f), style = Stroke(width = 22f))
+    drawArc(Color(0xFFE0E0E0), 190f, 160f, false, topLeft = Offset(gx2 - 130f, gy2 - 196f), size = Size(260f, 140f), style = Stroke(width = 6f))
+}
+
+/** Pegunungan di utara + hutan lebat/tebing di batas lain. */
+private fun DrawScope.drawBorders(engine: FieldEngine, left: Float, top: Float, right: Float, bottom: Float) {
+    val w = engine.worldW
+    val h = engine.worldH
+    // Tanah di luar dunia
+    drawRect(Color(0xFF2E5320), topLeft = Offset(-600f, h), size = Size(w + 1200f, 600f))
+    drawRect(Color(0xFF2E5320), topLeft = Offset(-600f, -200f), size = Size(600f, h + 200f))
+    drawRect(Color(0xFF2E5320), topLeft = Offset(w, -200f), size = Size(600f, h + 200f))
+    // Pegunungan utara (bila terlihat)
+    if (top < 150f) {
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF9FC9EE), Color(0xFFD7ECF8)), startY = -900f, endY = 0f), topLeft = Offset(-600f, -900f), size = Size(w + 1200f, 900f))
+        // Lapisan jauh (kebiruan) lalu lapisan dekat
+        listOf(Triple(0.55f, Color(0xFF7E9CB8), 220f), Triple(1f, Color(0xFF6D7F6A), 300f)).forEachIndexed { layer, (k, col, step) ->
+            var x = -600f + layer * 90f
+            var i = 0
+            while (x < w + 600f) {
+                val hh = hash(i, layer + 11)
+                val peak = (260f + (hh % 260)) * k + 60f
+                val baseY = 20f
+                if (x + step > left - 300f && x - step < right + 300f) {
+                    val tri = Path().apply {
+                        moveTo(x - step, baseY); lineTo(x, baseY - peak); lineTo(x + step, baseY); close()
+                    }
+                    drawPath(tri, col)
+                    // Sisi gelap (bayangan)
+                    drawPath(Path().apply { moveTo(x, baseY - peak); lineTo(x + step, baseY); lineTo(x + step * 0.2f, baseY); close() }, Color(0x33000000))
+                    // Puncak salju
+                    val snow = peak * 0.28f
+                    drawPath(Path().apply {
+                        moveTo(x - step * snow / peak, baseY - peak + snow)
+                        lineTo(x, baseY - peak)
+                        lineTo(x + step * snow / peak, baseY - peak + snow)
+                        lineTo(x + step * snow / peak * 0.4f, baseY - peak + snow * 0.75f)
+                        lineTo(x, baseY - peak + snow * 1.1f)
+                        lineTo(x - step * snow / peak * 0.5f, baseY - peak + snow * 0.8f)
+                        close()
+                    }, Color(0xFFF5F9FC))
+                }
+                x += step * 1.1f
+                i++
+            }
+        }
+        // Kaki gunung berbatu
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF55704A), Color(0x0079B043)), startY = 0f, endY = 120f), topLeft = Offset(-600f, 0f), size = Size(w + 1200f, 120f))
+    }
+    // Hutan lebat di tepi barat/timur/selatan
+    fun pineRow(x0: Float, y0: Float, x1: Float, y1: Float, seed: Int) {
+        val n = (kotlin.math.hypot(x1 - x0, y1 - y0) / 70f).toInt()
+        for (i in 0..n) {
+            val t = i / n.toFloat().coerceAtLeast(1f)
+            val hh = hash(i, seed)
+            val px = x0 + (x1 - x0) * t + (hh % 50) - 25f
+            val py = y0 + (y1 - y0) * t + ((hh / 50) % 50) - 25f
+            if (px !in left - 120f..right + 120f || py !in top - 60f..bottom + 260f) continue
+            val k = 1f + (hh % 40) / 100f
+            for (j in 0 until 3) {
+                val wdt = (60f - j * 14f) * k
+                val base = py - j * 38f * k
+                drawPath(Path().apply { moveTo(px - wdt, base); lineTo(px + wdt, base); lineTo(px, base - 70f * k); close() }, if (j % 2 == 0) Color(0xFF1E4D2B) else Color(0xFF24603A))
+            }
+        }
+    }
+    pineRow(-40f, 60f, -40f, h, 3)
+    pineRow(w + 40f, 60f, w + 40f, h, 5)
+    pineRow(0f, h + 60f, w, h + 60f, 7)
+}
+
+private fun DrawScope.drawLake(engine: FieldEngine) {
+    val (c, r) = engine.pond
+    val t = engine.time
+    // Pasir tepi, rumput basah, air dangkal → dalam
+    drawOval(Color(0xFF8DB255), topLeft = Offset(c.x - r.x - 34f, c.y - r.y - 24f), size = Size(r.x * 2 + 68f, r.y * 2 + 48f))
+    drawOval(Color(0xFFE6D5A8), topLeft = Offset(c.x - r.x - 16f, c.y - r.y - 10f), size = Size(r.x * 2 + 32f, r.y * 2 + 20f))
+    drawOval(
+        Brush.radialGradient(listOf(Color(0xFF0B5D8F), Color(0xFF1E88C8), Color(0xFF67C3E8)), center = c, radius = r.x * 1.05f),
+        topLeft = Offset(c.x - r.x, c.y - r.y), size = Size(r.x * 2, r.y * 2),
+    )
+    // Pantulan langit
+    drawOval(Brush.verticalGradient(listOf(Color(0x55FFFFFF), Color.Transparent), startY = c.y - r.y, endY = c.y), topLeft = Offset(c.x - r.x * 0.8f, c.y - r.y * 0.9f), size = Size(r.x * 1.6f, r.y * 0.8f))
+    // Riak bergerak
+    for (i in 0 until 4) {
+        val p = ((t * 0.25f + i * 0.25f) % 1f)
+        val rx = r.x * (0.15f + p * 0.5f)
+        val ox = c.x + ((i * 97) % 200 - 100).toFloat()
+        val oy = c.y + ((i * 53) % 120 - 60).toFloat()
+        drawOval(Color.White.copy(alpha = 0.35f * (1f - p)), topLeft = Offset(ox - rx, oy - rx * 0.35f), size = Size(rx * 2, rx * 0.7f), style = Stroke(width = 2.5f))
+    }
+    // Kilau
+    for (i in 0 until 10) {
+        val a = (sin(t * 2f + i * 1.7f) + 1f) / 2f
+        val sx = c.x + ((i * 131) % (r.x * 1.4f).toInt()) - r.x * 0.7f
+        val sy = c.y + ((i * 71) % (r.y * 1.2f).toInt()) - r.y * 0.6f
+        drawLine(Color.White.copy(alpha = a * 0.7f), Offset(sx - 6f, sy), Offset(sx + 6f, sy), strokeWidth = 2f)
+    }
+    // Teratai & alang-alang
+    listOf(Offset(-180f, 60f), Offset(140f, -80f), Offset(220f, 90f), Offset(-60f, -120f)).forEachIndexed { i, o ->
+        val lp = c + o
+        drawCircle(Color(0xFF4CAF50), radius = 16f, center = lp)
+        drawPath(Path().apply { moveTo(lp.x, lp.y); lineTo(lp.x + 16f, lp.y - 4f); lineTo(lp.x + 16f, lp.y + 4f); close() }, Color(0xFF0B5D8F))
+        if (i % 2 == 0) drawCircle(Color(0xFFF8BBD0), radius = 5f, center = lp + Offset(-4f, -3f))
+    }
+    for (i in 0 until 14) {
+        val ang = i / 14f * 6.283f
+        val bx = c.x + kotlin.math.cos(ang) * (r.x + 6f)
+        val by = c.y + kotlin.math.sin(ang) * (r.y + 4f)
+        if (i % 3 == 0) {
+            val sway = sin(t * 1.5f + i) * 3f
+            drawLine(Color(0xFF558B2F), Offset(bx, by), Offset(bx + sway, by - 34f), strokeWidth = 3f, cap = StrokeCap.Round)
+            drawOval(Color(0xFF6D4C41), topLeft = Offset(bx + sway - 3f, by - 44f), size = Size(6f, 14f))
+        }
+    }
+}
+
+/** Bayangan awan yang melintas di tanah. */
+private fun DrawScope.drawCloudShadows(time: Float, left: Float, top: Float, right: Float, bottom: Float) {
+    for (i in 0 until 6) {
+        val h = hash(i, 99)
+        val x = ((h % 3600) + time * 18f) % 3800f - 400f
+        val y = ((h / 3600) % 3000).toFloat()
+        if (x + 400f < left || x - 400f > right || y + 200f < top || y - 200f > bottom) continue
+        drawOval(Color(0x14000000), topLeft = Offset(x - 260f, y - 90f), size = Size(520f, 180f))
+        drawOval(Color(0x10000000), topLeft = Offset(x - 120f, y - 140f), size = Size(300f, 150f))
+    }
+}
+
+/** Awan tipis di atas (paralaks), menambah kedalaman. */
+private fun DrawScope.drawClouds(time: Float, left: Float, top: Float, right: Float, bottom: Float) {
+    for (i in 0 until 5) {
+        val h = hash(i, 313)
+        val x = ((h % 3600) + time * 30f) % 3900f - 450f
+        val y = ((h / 3600) % 3000).toFloat() - 300f
+        if (x + 300f < left || x - 300f > right || y + 150f < top || y - 150f > bottom) continue
+        val a = 0.16f
+        drawOval(Color.White.copy(alpha = a), topLeft = Offset(x - 170f, y - 40f), size = Size(340f, 90f))
+        drawOval(Color.White.copy(alpha = a), topLeft = Offset(x - 90f, y - 90f), size = Size(200f, 120f))
+        drawOval(Color.White.copy(alpha = a * 0.8f), topLeft = Offset(x + 20f, y - 70f), size = Size(170f, 100f))
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -237,46 +448,65 @@ private fun DrawScope.drawDecor(d: Decor, time: Float) {
     val k = d.size
     when (d.type) {
         DecorType.TREE -> {
-            drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(d.x - 70f * k, d.y - 14f * k), size = Size(150f * k, 34f * k))
-            drawRoundRect(
-                Brush.horizontalGradient(listOf(Color(0xFF8D6E63), Color(0xFF5D4037)), startX = d.x - 12f * k, endX = d.x + 12f * k),
-                topLeft = Offset(d.x - 12f * k, d.y - 90f * k), size = Size(24f * k, 92f * k), cornerRadius = CornerRadius(8f * k),
-            )
+            drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(d.x - 80f * k, d.y - 16f * k), size = Size(170f * k, 38f * k))
+            // Akar + batang bertekstur
+            drawPath(Path().apply {
+                moveTo(d.x - 22f * k, d.y + 2f * k); quadraticTo(d.x - 10f * k, d.y - 10f * k, d.x - 11f * k, d.y - 90f * k)
+                lineTo(d.x + 11f * k, d.y - 90f * k); quadraticTo(d.x + 10f * k, d.y - 10f * k, d.x + 24f * k, d.y + 2f * k); close()
+            }, Brush.horizontalGradient(listOf(Color(0xFF9C7A5B), Color(0xFF6D4C41), Color(0xFF4E342E)), startX = d.x - 20f * k, endX = d.x + 20f * k))
+            drawLine(Color(0x553E2723), Offset(d.x - 3f * k, d.y - 20f * k), Offset(d.x - 2f * k, d.y - 70f * k), strokeWidth = 2f)
+            drawLine(Color(0x553E2723), Offset(d.x + 5f * k, d.y - 34f * k), Offset(d.x + 4f * k, d.y - 80f * k), strokeWidth = 2f)
             val sway = sin(time * 0.8f + d.x * 0.01f) * 3f
             val greens = when (d.variant) {
-                0 -> listOf(Color(0xFF2E7D32), Color(0xFF43A047), Color(0xFF66BB6A))
-                1 -> listOf(Color(0xFF33691E), Color(0xFF558B2F), Color(0xFF7CB342))
-                else -> listOf(Color(0xFF1B5E20), Color(0xFF388E3C), Color(0xFF81C784))
+                0 -> listOf(Color(0xFF1F5E2A), Color(0xFF2E7D32), Color(0xFF43A047), Color(0xFF7CC576))
+                1 -> listOf(Color(0xFF2E5A16), Color(0xFF3F7A1F), Color(0xFF6A9E2E), Color(0xFF9CCC65))
+                else -> listOf(Color(0xFF14481A), Color(0xFF256D2E), Color(0xFF3E9445), Color(0xFF8BD18B))
             }
             val cy = d.y - 150f * k
-            drawCircle(greens[0], radius = 70f * k, center = Offset(d.x + sway, cy + 20f * k))
-            drawCircle(greens[1], radius = 56f * k, center = Offset(d.x - 30f * k + sway, cy))
-            drawCircle(greens[1], radius = 52f * k, center = Offset(d.x + 34f * k + sway, cy + 6f * k))
-            drawCircle(greens[2], radius = 40f * k, center = Offset(d.x - 8f * k + sway, cy - 32f * k))
-            drawCircle(Color.White.copy(alpha = 0.12f), radius = 22f * k, center = Offset(d.x - 22f * k + sway, cy - 44f * k))
+            // Kanopi berlapis: gelap (bawah/kanan) → terang (atas/kiri)
+            drawCircle(greens[0], radius = 74f * k, center = Offset(d.x + 6f * k + sway, cy + 24f * k))
+            drawCircle(greens[0], radius = 50f * k, center = Offset(d.x + 44f * k + sway, cy + 18f * k))
+            drawCircle(greens[1], radius = 58f * k, center = Offset(d.x - 30f * k + sway, cy + 2f * k))
+            drawCircle(greens[1], radius = 54f * k, center = Offset(d.x + 32f * k + sway, cy - 2f * k))
+            drawCircle(greens[2], radius = 44f * k, center = Offset(d.x - 12f * k + sway, cy - 30f * k))
+            drawCircle(greens[2], radius = 30f * k, center = Offset(d.x - 44f * k + sway, cy - 8f * k))
+            drawCircle(greens[3].copy(alpha = 0.8f), radius = 22f * k, center = Offset(d.x - 22f * k + sway, cy - 44f * k))
+            // Tekstur daun
+            for (i in 0 until 7) {
+                val a = i * 0.9f + d.variant
+                drawCircle(greens[3].copy(alpha = 0.35f), radius = 6f * k, center = Offset(d.x + sway + kotlin.math.cos(a) * 46f * k, cy + kotlin.math.sin(a) * 30f * k - 8f * k))
+            }
         }
         DecorType.PINE -> {
-            drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(d.x - 45f * k, d.y - 10f * k), size = Size(100f * k, 24f * k))
-            drawRect(Color(0xFF5D4037), topLeft = Offset(d.x - 8f * k, d.y - 40f * k), size = Size(16f * k, 42f * k))
-            for (i in 0 until 3) {
-                val w = (70f - i * 16f) * k
-                val base = d.y - (35f + i * 42f) * k
-                val tri = Path().apply {
-                    moveTo(d.x - w, base)
-                    lineTo(d.x + w, base)
-                    lineTo(d.x, base - 70f * k)
-                    close()
-                }
-                drawPath(tri, Brush.verticalGradient(listOf(Color(0xFF66BB6A), Color(0xFF1B5E20)), startY = base - 70f * k, endY = base))
+            drawOval(Color.Black.copy(alpha = 0.24f), topLeft = Offset(d.x - 50f * k, d.y - 12f * k), size = Size(110f * k, 26f * k))
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFF795548), Color(0xFF4E342E)), startX = d.x - 8f * k, endX = d.x + 8f * k), topLeft = Offset(d.x - 8f * k, d.y - 40f * k), size = Size(16f * k, 42f * k))
+            for (i in 0 until 4) {
+                val w = (74f - i * 15f) * k
+                val base = d.y - (32f + i * 36f) * k
+                val tri = Path().apply { moveTo(d.x - w, base); lineTo(d.x + w, base); lineTo(d.x, base - 64f * k); close() }
+                drawPath(tri, Brush.verticalGradient(listOf(Color(0xFF4CAF50), Color(0xFF1B5E20)), startY = base - 64f * k, endY = base))
+                // Sisi terkena cahaya
+                drawPath(Path().apply { moveTo(d.x - w, base); lineTo(d.x - w * 0.15f, base); lineTo(d.x, base - 64f * k); close() }, Color(0x22FFFFFF))
+                // Tepi bergerigi
+                drawLine(Color(0x551B5E20), Offset(d.x - w, base), Offset(d.x + w, base), strokeWidth = 3f)
             }
         }
         DecorType.ROCK -> {
-            drawOval(Color.Black.copy(alpha = 0.2f), topLeft = Offset(d.x - 36f * k, d.y - 8f * k), size = Size(76f * k, 20f * k))
-            drawOval(
-                Brush.verticalGradient(listOf(Color(0xFFE0E0E0), Color(0xFF9E9E9E), Color(0xFF616161)), startY = d.y - 50f * k, endY = d.y),
-                topLeft = Offset(d.x - 34f * k, d.y - 50f * k), size = Size(68f * k, 54f * k),
-            )
-            drawOval(Color.White.copy(alpha = 0.25f), topLeft = Offset(d.x - 20f * k, d.y - 44f * k), size = Size(26f * k, 12f * k))
+            drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(d.x - 40f * k, d.y - 8f * k), size = Size(84f * k, 20f * k))
+            val rock = Path().apply {
+                moveTo(d.x - 36f * k, d.y)
+                lineTo(d.x - 30f * k, d.y - 34f * k)
+                lineTo(d.x - 8f * k, d.y - 52f * k)
+                lineTo(d.x + 20f * k, d.y - 46f * k)
+                lineTo(d.x + 36f * k, d.y - 20f * k)
+                lineTo(d.x + 34f * k, d.y)
+                close()
+            }
+            drawPath(rock, Brush.verticalGradient(listOf(Color(0xFFE3E3E3), Color(0xFFA6A6A6), Color(0xFF6E6E6E)), startY = d.y - 52f * k, endY = d.y))
+            drawPath(Path().apply { moveTo(d.x - 8f * k, d.y - 52f * k); lineTo(d.x + 20f * k, d.y - 46f * k); lineTo(d.x + 36f * k, d.y - 20f * k); lineTo(d.x + 34f * k, d.y); lineTo(d.x + 4f * k, d.y); close() }, Color(0x33000000))
+            drawLine(Color(0x55424242), Offset(d.x - 2f * k, d.y - 40f * k), Offset(d.x + 8f * k, d.y - 18f * k), strokeWidth = 2f)
+            if (d.variant == 0) drawOval(Color(0x996B8E23), topLeft = Offset(d.x - 24f * k, d.y - 50f * k), size = Size(30f * k, 12f * k))
+            drawPath(rock, Ink.copy(alpha = 0.5f), style = Stroke(width = 2f))
         }
         DecorType.BUSH -> {
             drawOval(Color.Black.copy(alpha = 0.18f), topLeft = Offset(d.x - 40f * k, d.y - 8f * k), size = Size(80f * k, 18f * k))
@@ -348,7 +578,7 @@ private fun DrawScope.drawNode(n: GatherNode, time: Float, highlighted: Boolean)
 // Monster
 // ---------------------------------------------------------------------------
 
-private fun monsterHeight(m: FieldMonster): Float = when (m.def.id) {
+internal fun monsterHeight(m: FieldMonster): Float = when (m.def.id) {
     "slime" -> 50f
     "boar" -> 60f
     "wolf" -> 66f
@@ -359,7 +589,7 @@ private fun monsterHeight(m: FieldMonster): Float = when (m.def.id) {
     else -> 70f
 }
 
-private fun DrawScope.drawMonster(m: FieldMonster) {
+internal fun DrawScope.drawMonster(m: FieldMonster) {
     val x = m.x
     val y = m.y
     val ph = m.animPhase
@@ -505,7 +735,7 @@ private fun DrawScope.drawPet(x: Float, y: Float, time: Float) {
 // Efek
 // ---------------------------------------------------------------------------
 
-private fun DrawScope.drawEffects(engine: FieldEngine) {
+internal fun DrawScope.drawEffects(engine: FieldEngine) {
     engine.effects.forEach { e ->
         val p = (e.t / e.duration).coerceIn(0f, 1f)
         val a = 1f - p

@@ -6,6 +6,8 @@ import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.Bestiary
 import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.ItemCatalog
+import com.aincrad.launcher.domain.model.SkillUnlock
 import com.aincrad.launcher.domain.model.MonsterDef
 import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.StatType
@@ -70,10 +72,10 @@ class Effect(val type: EffectType, val x: Float, val y: Float, val color: Color,
 }
 
 /** Skill di bar kanan bawah. */
-enum class FieldSkill(val label: String, val cooldown: Float, val mpCost: Int) {
-    CLASS_SKILL("Skill", 5f, 12),
-    WHIRL("Spin", 7f, 10),
-    FIRST_AID("Heal", 15f, 15),
+enum class FieldSkill(val label: String, val cooldown: Float, val mpCost: Int, val unlock: SkillUnlock) {
+    CLASS_SKILL("Skill", 5f, 12, SkillUnlock.CLASS),
+    WHIRL("Spin", 7f, 10, SkillUnlock.WHIRL),
+    FIRST_AID("Heal", 15f, 15, SkillUnlock.FIRST_AID),
 }
 
 /**
@@ -107,6 +109,13 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     var hp = 150
     var mp = 60
     var attackAnim = 0f
+    /** Arah hadap halus (-1 kiri .. 1 kanan) untuk animasi berbalik. */
+    var facing = 1f
+    var combo = 0
+    /** Kuda-kuda tempur 0..1 (naik saat ada musuh dekat). */
+    var stance = 0f
+    private var combatTimer = 0f
+    var hurtAnim = 0f
     var dead = false
     var respawnTimer = 0f
     var auto = false
@@ -239,6 +248,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         if (dead) return
         val i = skill.ordinal
         if (skillCd[i] > 0f) return
+        if (!skillUnlocked(skill)) {
+            floats += FloatText("Terbuka di LV ${skill.unlock.level}", px, py - 110f, Color(0xFFFFD54F), false)
+            return
+        }
         val cost = if (skill == FieldSkill.CLASS_SKILL) character.charClass.skillMpCost else skill.mpCost
         if (mp < cost) {
             floats += FloatText("MP kurang", px, py - 110f, Color(0xFF64B5F6), false)
@@ -267,6 +280,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         mp -= cost
         skillCd[i] = skill.cooldown
         attackAnim = 1f
+        combo++
+        combatTimer = 3f
     }
 
     fun usePotion(itemId: String) {
@@ -311,7 +326,13 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         floats.removeAll { it.life <= 0f }
         effects.forEach { it.t += dt }
         effects.removeAll { it.t >= it.duration }
-        attackAnim = max(0f, attackAnim - dt * 4f)
+        attackAnim = max(0f, attackAnim - dt * ATTACK_RATE)
+        hurtAnim = max(0f, hurtAnim - dt * 3f)
+        combatTimer = max(0f, combatTimer - dt)
+        val wantStance = if (combatTimer > 0f || (target != null && !walking)) 1f else 0f
+        stance += (wantStance - stance) * min(1f, dt * 6f)
+        val wantFacing = if (facingLeft) -1f else 1f
+        facing += (wantFacing - facing) * min(1f, dt * 14f)
         for (i in skillCd.indices) skillCd[i] = max(0f, skillCd[i] - dt)
         attackCd = max(0f, attackCd - dt)
 
@@ -349,7 +370,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             target?.let { t -> if (attackCd <= 0f && dist(t.x, t.y, px, py) <= attackRange()) tryAttack(t) }
         }
         walking = moved
-        if (moved) walkPhase += dt * 11f
+        if (moved) walkPhase += dt * 9f * (playerSpeed() / 230f).coerceIn(0.8f, 1.6f)
 
         // Gathering
         gathering?.let { node ->
@@ -471,7 +492,11 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         else -> 75f
     }
 
-    private fun playerSpeed(): Float = 210f + character.totalOf(StatType.AGI) * 2f
+    val mounted: Boolean get() = character.mountDef != null
+
+    fun skillUnlocked(skill: FieldSkill): Boolean = character.skillUnlocked(skill.unlock)
+
+    private fun playerSpeed(): Float = (210f + character.totalOf(StatType.AGI) * 2f) * (1f + (character.mountDef?.speedBonus ?: 0f))
 
     private fun acquireTarget(range: Float): FieldMonster? {
         target?.let { if (dist(it.x, it.y, px, py) <= range) return it }
@@ -488,6 +513,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         if (attackCd > 0f) return
         attackCd = 0.65f
         attackAnim = 1f
+        combo++
+        combatTimer = 3f
         val critChance = 0.05f + character.totalOf(StatType.DEX) * 0.01f + when (character.charClass) {
             CharClass.ASSASSIN -> 0.10f
             CharClass.ARCHER -> 0.05f
@@ -556,6 +583,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             if (targetId == m.id) targetId = null
             val luck = character.totalOf(StatType.LUK) * 0.005f
             val drop = m.def.dropItemId?.takeIf { rnd.nextFloat() < m.def.dropChance + luck }
+                ?: if (rnd.nextFloat() < GEAR_DROP_CHANCE + luck) ItemCatalog.rollGearDrop(m.def.level, luck, rnd)?.id else null
             floats += FloatText("+${m.def.exp} EXP", m.x, m.y - 100f, Color(0xFFB2FF59), false)
             effects += Effect(EffectType.BURST, m.x, m.y - 20f, Color(0xFFFFFFFF), 60f, 0.4f)
             events.onKill(m.def, drop)
@@ -570,6 +598,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         }
         val dmg = rollDamage(m.def.attack, character.defense)
         hp = max(0, hp - dmg)
+        hurtAnim = 1f
+        combatTimer = 3f
         floats += FloatText("-$dmg", px, py - 90f, Color(0xFFFF5252), false)
         gathering = null
         if (targetId == null) targetId = m.id
@@ -630,6 +660,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     companion object {
         const val GATHER_TIME = 2.2f
+        /** Kecepatan animasi serangan (1/detik): 1 ayunan ≈ 0,42 dtk. */
+        const val ATTACK_RATE = 2.4f
+        const val GEAR_DROP_CHANCE = 0.06f
 
         fun dist(x1: Float, y1: Float, x2: Float, y2: Float) = hypot(x1 - x2, y1 - y2)
 

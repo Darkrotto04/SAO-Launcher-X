@@ -24,7 +24,15 @@ enum class EquipSlot(val label: String) {
     BOOTS("Boots"),
 }
 
-enum class Rarity(val label: String) { COMMON("Common"), RARE("Rare"), EPIC("Epic"), LEGENDARY("Legendary") }
+/** Kualitas material. MYTH & GOD hanya muncul di tier tinggi. */
+enum class Rarity(val label: String, val power: Float) {
+    COMMON("Common", 1f),
+    RARE("Rare", 1.25f),
+    EPIC("Epic", 1.55f),
+    LEGENDARY("Legendary", 1.9f),
+    MYTH("Myth", 2.4f),
+    GOD("God", 3.0f),
+}
 
 @Immutable
 data class ItemDef(
@@ -41,6 +49,8 @@ data class ItemDef(
     val price: Long = 0,
     /** Harga premium (Diamond). 0 = bukan item premium. */
     val diamondPrice: Long = 0,
+    /** Tier material (1-6). 0 = item klasik/unik. */
+    val tier: Int = 0,
 ) {
     /** Harga jual ke NPC (Gold). */
     val sellPrice: Long get() = when {
@@ -51,13 +61,15 @@ data class ItemDef(
             Rarity.RARE -> 150
             Rarity.EPIC -> 900
             Rarity.LEGENDARY -> 5_000
+            Rarity.MYTH -> 20_000
+            Rarity.GOD -> 100_000
         }
     }
 }
 
 /** Katalog item. Mini game cukup memanggil CharacterRepository.grantItem(id). */
 object ItemCatalog {
-    val all: List<ItemDef> = listOf(
+    private val classic: List<ItemDef> = listOf(
         // ---------------- Weapon ----------------
         ItemDef("iron_sword", "Iron Sword", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 8, description = "Pedang besi standar untuk petualang pemula.", price = 200),
         ItemDef("bronze_dagger", "Bronze Dagger", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 7, bonus = mapOf(StatType.AGI to 1), description = "Belati ringan.", price = 180),
@@ -95,15 +107,147 @@ object ItemCatalog {
         ItemDef("phoenix_boots", "Phoenix Boots", EquipSlot.BOOTS, Rarity.LEGENDARY, 20, defense = 10, bonus = mapOf(StatType.AGI to 8), description = "Jejak api yang tak pernah padam.", diamondPrice = 480),
     )
 
+    val all: List<ItemDef> = classic + GearTiers.generate()
+
     private val byId = all.associateBy { it.id }
 
     fun get(id: String): ItemDef? = byId[id]
 
+    /** Equipment tier tertentu (untuk etalase NPC pandai besi). */
+    fun tierItems(tier: Int): List<ItemDef> = all.filter { it.tier == tier }
+
+    /**
+     * Drop equipment acak sesuai level monster. Kualitas tinggi sangat langka;
+     * GOD hanya bisa muncul bila tier-nya mendukung.
+     */
+    fun rollGearDrop(monsterLevel: Int, luck: Float, random: kotlin.random.Random): ItemDef? {
+        val tier = GearTiers.forLevel(monsterLevel)
+        val weights = mapOf(
+            Rarity.COMMON to 60f, Rarity.RARE to 26f, Rarity.EPIC to 9f,
+            Rarity.LEGENDARY to 3.5f + luck * 10f, Rarity.MYTH to 1.2f + luck * 4f, Rarity.GOD to 0.3f + luck,
+        ).filterKeys { it in tier.qualities }
+        var roll = random.nextFloat() * weights.values.sum()
+        val quality = weights.entries.firstOrNull { roll -= it.value; roll <= 0f }?.key ?: Rarity.COMMON
+        return all.filter { it.tier == tier.tier && it.rarity == quality }.randomOrNull(random)
+    }
+
     /** Item awal yang dimiliki pemain baru. */
     val starterItems = listOf("iron_sword", "cloth_hood", "leather_coat", "bronze_buckler", "silver_ring", "travel_boots")
 
-    val goldShop: List<ItemDef> get() = all.filter { it.price > 0 }
-    val premiumShop: List<ItemDef> get() = all.filter { it.diamondPrice > 0 }
+    val goldShop: List<ItemDef> get() = classic.filter { it.price > 0 }
+    val premiumShop: List<ItemDef> get() = classic.filter { it.diamondPrice > 0 }
+}
+
+
+/** Tier material equipment. Setiap tier punya beberapa kualitas. */
+@Immutable
+data class GearTier(val tier: Int, val material: String, val level: Int, val qualities: List<Rarity>)
+
+private data class GearBase(
+    val key: String,
+    val label: String,
+    val slot: EquipSlot,
+    val attack: Int,
+    val defense: Int,
+    val bonus: Map<StatType, Int>,
+    val description: String,
+)
+
+object GearTiers {
+    private val R = Rarity.entries
+    val all = listOf(
+        GearTier(1, "Bronze", 1, R.take(2)),
+        GearTier(2, "Iron", 10, R.take(3)),
+        GearTier(3, "Steel", 20, R.take(4)),
+        GearTier(4, "Mithril", 35, R.take(5)),
+        GearTier(5, "Adamant", 50, R),
+        GearTier(6, "Celestial", 70, R),
+    )
+
+    fun forLevel(level: Int): GearTier = all.last { it.level <= level.coerceAtLeast(1) }
+
+    private val bases = listOf(
+        GearBase("sword", "Sword", EquipSlot.WEAPON, 9, 0, mapOf(StatType.STR to 1), "Pedang satu tangan."),
+        GearBase("dagger", "Dagger", EquipSlot.WEAPON, 8, 0, mapOf(StatType.AGI to 1, StatType.DEX to 1), "Belati cepat untuk assassin."),
+        GearBase("staff", "Staff", EquipSlot.WEAPON, 6, 0, mapOf(StatType.INT to 2), "Tongkat penyalur sihir."),
+        GearBase("bow", "Bow", EquipSlot.WEAPON, 8, 0, mapOf(StatType.DEX to 2), "Busur jarak jauh."),
+        GearBase("helm", "Helm", EquipSlot.HEAD, 0, 3, mapOf(StatType.VIT to 1), "Pelindung kepala."),
+        GearBase("armor", "Armor", EquipSlot.ARMOR, 0, 6, mapOf(StatType.VIT to 1), "Zirah badan."),
+        GearBase("shield", "Shield", EquipSlot.SHIELD, 0, 5, mapOf(StatType.VIT to 1), "Perisai penahan serangan."),
+        GearBase("ring", "Ring", EquipSlot.ACCESSORY, 0, 0, mapOf(StatType.LUK to 2, StatType.INT to 1), "Cincin bertuah."),
+        GearBase("boots", "Boots", EquipSlot.BOOTS, 0, 2, mapOf(StatType.AGI to 2), "Sepatu perjalanan."),
+    )
+
+    private val goldMult = mapOf(Rarity.COMMON to 1L, Rarity.RARE to 3L, Rarity.EPIC to 8L, Rarity.LEGENDARY to 20L)
+
+    fun generate(): List<ItemDef> = all.flatMap { t ->
+        val tierMult = 1f + (t.tier - 1) * 0.9f
+        val bonusMult = 1f + (t.tier - 1) * 0.7f
+        val basePrice = 150L * (1L shl (2 * (t.tier - 1)))
+        bases.flatMap { b ->
+            t.qualities.mapIndexed { qi, q ->
+                val gold = goldMult[q]?.let { basePrice * it } ?: 0L
+                val diamond = when (q) {
+                    Rarity.MYTH -> 250L * t.tier
+                    Rarity.GOD -> 1_200L * t.tier
+                    else -> 0L
+                }
+                ItemDef(
+                    id = "g${t.tier}_${b.key}_${q.name.lowercase()}",
+                    name = "${q.label} ${t.material} ${b.label}",
+                    slot = b.slot,
+                    rarity = q,
+                    requiredLevel = t.level + qi * 2,
+                    attack = (b.attack * tierMult * q.power).toInt(),
+                    defense = (b.defense * tierMult * q.power).toInt(),
+                    bonus = b.bonus.mapValues { (_, v) -> (v * bonusMult * q.power).toInt().coerceAtLeast(1) },
+                    description = "${b.description} Material ${t.material} (Tier ${t.tier}), kualitas ${q.label}.",
+                    price = gold,
+                    diamondPrice = diamond,
+                    tier = t.tier,
+                )
+            }
+        }
+    }
+}
+
+enum class MountKind { PONY, HORSE, WOLF, GRIFFIN, DRAGON }
+
+/** Tunggangan: menambah kecepatan gerak di field. Level tertinggi: Naga. */
+@Immutable
+data class MountDef(
+    val id: String,
+    val name: String,
+    val kind: MountKind,
+    val grade: Int,
+    val requiredLevel: Int,
+    val speedBonus: Float,
+    val price: Long,
+    val diamondPrice: Long,
+    val description: String,
+)
+
+object Mounts {
+    val all = listOf(
+        MountDef("pony", "Kuda Poni", MountKind.PONY, 1, 1, 0.15f, 800, 0, "Tunggangan pemula yang jinak."),
+        MountDef("warhorse", "Kuda Perang", MountKind.HORSE, 2, 5, 0.30f, 15_000, 0, "Kuda berzirah, tangguh di medan perang."),
+        MountDef("shadowwolf", "Serigala Bayangan", MountKind.WOLF, 3, 12, 0.45f, 80_000, 0, "Serigala raksasa secepat angin malam."),
+        MountDef("griffin", "Griffin Langit", MountKind.GRIFFIN, 4, 20, 0.60f, 0, 1_200, "Setengah elang, setengah singa."),
+        MountDef("dragon", "Naga Aincrad", MountKind.DRAGON, 5, 30, 0.85f, 0, 5_000, "Tunggangan tertinggi: naga bersayap merah."),
+    )
+    private val byId = all.associateBy { it.id }
+    fun get(id: String?): MountDef? = id?.let { byId[it] }
+}
+
+/** Buff aktif (ditampilkan di jendela status). */
+@Immutable
+data class BuffInfo(val name: String, val description: String, val color: Long)
+
+/** Skill aktif di field; terbuka bertahap sesuai level. */
+enum class SkillUnlock(val label: String, val level: Int, val description: String) {
+    CLASS("Skill Class", 1, "Jurus khas class kamu."),
+    FIRST_AID("Pulih", 1, "Pulihkan 25% HP."),
+    WHIRL("Putar", 4, "Tebasan berputar mengenai musuh di sekitar."),
 }
 
 @Immutable
@@ -127,7 +271,34 @@ data class CharacterState(
     val bag: Map<String, Int> = BagItems.starter,
     val questIndex: Int = 0,
     val questProgress: Int = 0,
+    val ownedMounts: Set<String> = emptySet(),
+    /** Tunggangan aktif (null = jalan kaki). */
+    val mount: String? = null,
 ) {
+    val mountDef: MountDef? get() = Mounts.get(mount)
+
+    /** Kapasitas tas tumbuh bertahap: 16 slot + 4 tiap 5 level (maks 96). */
+    val bagCapacity: Int get() = (16 + 4 * (level / 5)).coerceAtMost(96)
+
+    /** Tab tas yang terbuka (24 slot per tab). */
+    val bagTabs: Int get() = (bagCapacity + 23) / 24
+
+    /** Slot buff yang bisa aktif bersamaan. */
+    val buffSlots: Int get() = (2 + level / 10).coerceAtMost(8)
+
+    val questReady: Boolean get() = currentQuest?.let { questProgress >= it.count } ?: false
+
+    fun skillUnlocked(skill: SkillUnlock): Boolean = level >= skill.level
+
+    /** Buff aktif: pasif ras/class, tunggangan, berkah harian. */
+    val buffs: List<BuffInfo>
+        get() = buildList {
+            add(BuffInfo(race.label, race.passive, 0xFF81C784))
+            add(BuffInfo(charClass.label, charClass.description, 0xFF64B5F6))
+            mountDef?.let { add(BuffInfo(it.name, "Kecepatan +${(it.speedBonus * 100).toInt()}%", 0xFFFFB74D)) }
+            if (dailyBonusClaimedToday) add(BuffInfo("Berkah Harian", "Bonus login hari ini sudah diklaim", 0xFFFFF176))
+        }.take(buffSlots)
+
     val currentQuest: QuestDef? get() = QuestBook.get(questIndex)
 
     val race: Race get() = look.race

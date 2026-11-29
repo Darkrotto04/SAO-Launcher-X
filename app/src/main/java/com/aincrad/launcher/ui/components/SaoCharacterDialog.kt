@@ -73,7 +73,9 @@ fun Rarity.color(): Color = when (this) {
     Rarity.COMMON -> Color(0xFF9E9E9E)
     Rarity.RARE -> Color(0xFF29B6F6)
     Rarity.EPIC -> Color(0xFFAB47BC)
-    Rarity.LEGENDARY -> Color(0xFFFFB300)
+    Rarity.LEGENDARY -> Color(0xFFFF9800)
+    Rarity.MYTH -> Color(0xFFFF5252)
+    Rarity.GOD -> Color(0xFFFFF59D)
 }
 
 /**

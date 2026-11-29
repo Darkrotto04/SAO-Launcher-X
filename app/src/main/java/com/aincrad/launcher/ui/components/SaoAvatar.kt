@@ -54,8 +54,36 @@ data class AvatarPose(
     val isWalking: Boolean = false,
     val bob: Float = 0f,
     val blink: Boolean = false,
+    /** Kekuatan serangan lama (tidak dipakai lagi; gunakan [swing]). */
     val attack: Float = 0f,
+    /** Progres ayunan serangan 0..1 (0 = tidak menyerang). */
+    val swing: Float = 0f,
+    /** Varian kombo (genap = tebasan turun, ganjil = tebasan naik). */
+    val combo: Int = 0,
+    /** Kuda-kuda tempur 0..1. */
+    val stance: Float = 0f,
+    /** Putaran 3/4 badan: >0 = wajah menghadap kanan gambar. */
+    val turn: Float = 0f,
+    /** Sedang menunggang: kaki tidak digambar. */
+    val mounted: Boolean = false,
+    /** Terkena serangan 0..1. */
+    val hurt: Float = 0f,
 )
+
+private fun ease(t: Float): Float {
+    val c = t.coerceIn(0f, 1f)
+    return c * c * (3f - 2f * c)
+}
+
+private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
+
+/** Fase ayunan: (windup 0..1, strike 0..1, recover 0..1). */
+private fun swingPhases(p: Float): Triple<Float, Float, Float> = when {
+    p <= 0f -> Triple(0f, 0f, 0f)
+    p < 0.28f -> Triple(ease(p / 0.28f), 0f, 0f)
+    p < 0.5f -> Triple(1f, ease((p - 0.28f) / 0.22f), 0f)
+    else -> Triple(1f, 1f, ease((p - 0.5f) / 0.5f))
+}
 
 private val Outline = Color(0xF2261A1E)
 
@@ -106,7 +134,9 @@ fun SaoAvatarPortrait(look: AvatarLook, size: Dp, modifier: Modifier = Modifier,
 fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, pose: AvatarPose) {
     val u = h / 100f
     val cx = w / 2f
-    val bob = pose.bob
+    val bob = pose.bob +
+        (kotlin.math.abs(sin(pose.walkPhase)) - 0.5f) * 1.6f * u * (if (pose.isWalking) 1f else 0f) +
+        pose.stance * (if (pose.isWalking) 0f else 1.8f * u)
     fun x(n: Float) = cx + n * u * 1.15f
     fun y(n: Float) = (n + 2f) * u + bob
     fun yl(n: Float) = n * u
@@ -123,8 +153,12 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     val female = look.gender == Gender.FEMALE
     val line = 0.85f * u
     val stroke = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    val swing = if (pose.isWalking) sin(pose.walkPhase) else 0f
-    val atk = pose.attack
+    val walkAmt = if (pose.isWalking) 1f else 0f
+    val strideS = sin(pose.walkPhase) * walkAmt
+    val strideC = kotlin.math.cos(pose.walkPhase) * walkAmt
+    val swing = strideS
+    val stance = pose.stance * (1f - walkAmt)
+    val turn = pose.turn.coerceIn(-1f, 1f)
     val cls = look.charClass
     val robe = cls == CharClass.MAGE || cls == CharClass.CLERIC
     val trim = lerp(outfit, Color(0xFFE8D9A8), 0.6f)
@@ -169,7 +203,7 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     }
 
     // ---------- Bayangan tanah ----------
-    drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(cx - 19f * u, yl(96.5f) - 2.6f * u), size = Size(38f * u, 5.2f * u))
+    if (!pose.mounted) drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(cx - 19f * u, yl(96.5f) - 2.6f * u), size = Size(38f * u, 5.2f * u))
 
     // ---------- Sayap / ekor ----------
     if (look.race == Race.ANGEL) listOf(-1f, 1f).forEach { s ->
@@ -245,18 +279,20 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
 
     // ---------- Kaki + bot ----------
     val hip = yl(65f)
-    val stepL = swing * 3.5f
-    val stepR = -swing * 3.5f
-    val ankL = Offset(x(-7f + stepL), yl(84.5f))
-    val ankR = Offset(x(7f + stepR), yl(84.5f))
-    listOf(Offset(x(-5f), hip) to ankL, Offset(x(5f), hip) to ankR).forEach { (a, f) ->
+    // Langkah: kaki maju-mundur bergantian, kaki yang terayun terangkat.
+    val spread = 7f + stance * 3f
+    val stepL = strideS * 4.5f - stance * 2f
+    val stepR = -strideS * 4.5f + stance * 2f
+    val ankL = Offset(x(-spread + stepL), yl(84.5f - kotlin.math.max(0f, strideC) * 3f))
+    val ankR = Offset(x(spread + stepR), yl(84.5f - kotlin.math.max(0f, -strideC) * 3f))
+    if (!pose.mounted) listOf(Offset(x(-5f), hip + stance * 1.5f * u) to ankL, Offset(x(5f), hip + stance * 1.5f * u) to ankR).forEach { (a, f) ->
         limb(a, f, 10.5f * u, 8.5f * u, outD, lerp(outD, Color.Black, 0.25f))
     }
     val bootC = Color(0xFF7B5236)
     val bootD = Color(0xFF4A2F1F)
     val bootL = Color(0xFFA0704C)
     val k = 1.15f * u
-    listOf(ankL to -1f, ankR to 1f).forEach { (f, s) ->
+    if (!pose.mounted) listOf(ankL to -1f, ankR to 1f).forEach { (f, s) ->
         val bx = f.x
         val by = f.y
         val p = Path().apply {
@@ -359,14 +395,89 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     // ---------- Lengan + senjata ----------
     val shL = Offset(x(-9.5f), y(46.5f))
     val shR = Offset(x(9.5f), y(46.5f))
-    val elL = Offset(x(-12f), y(54f))
-    val elR = Offset(x(12.5f), y(54.5f + swing))
-    val handL = Offset(x(-6f - atk * 6f), y(59.5f - atk * 10f))
-    val handR = Offset(x(13.5f + swing * 0.5f), y(63f))
+    // ----- Pose lengan: idle/jalan → kuda-kuda → fase serangan -----
+    val (wind, strike, recover) = swingPhases(pose.swing)
+    val attacking = pose.swing > 0f
+    val oddCombo = pose.combo % 2 == 1
+    val sword = cls == CharClass.SWORDSMAN || cls == CharClass.KNIGHT
+    val caster = cls == CharClass.MAGE || cls == CharClass.CLERIC
+    // Posisi dasar tangan senjata + sudut senjata (derajat, 0 = kanan, positif = bawah)
+    var hLx = -6f - strideS * 1.5f + stance * 9f
+    var hLy = 59.5f - stance * 3f
+    val baseAngle = mix(if (caster) -100f else -112.8f, if (caster) -80f else -55f, stance)
+    var angle = baseAngle
+    var hRx = 13.5f + strideS * 3f
+    var hRy = 63f - kotlin.math.max(0f, strideS) * 1.5f - stance * 2f
+    if (attacking) {
+        when {
+            sword -> {
+                val upX = if (oddCombo) 8f else -9f
+                val upY = if (oddCombo) 64f else 46f
+                val upA = if (oddCombo) 80f else -170f
+                val endX = if (oddCombo) 4f else 12f
+                val endY = if (oddCombo) 46f else 60f
+                val endA = if (oddCombo) -85f else 45f
+                val wx = mix(hLx, upX, wind)
+                val wy = mix(hLy, upY, wind)
+                val wa = mix(baseAngle, upA, wind)
+                val sx = mix(wx, endX, strike)
+                val sy = mix(wy, endY, strike)
+                val sa = mix(wa, endA, strike)
+                hLx = mix(sx, hLx, recover)
+                hLy = mix(sy, hLy, recover)
+                angle = mix(sa, baseAngle, recover)
+            }
+            caster -> {
+                val k = wind * (1f - recover)
+                hLx = mix(hLx, 11f, k)
+                hLy = mix(hLy, 52f, k)
+                angle = mix(baseAngle, -45f, k)
+            }
+            cls == CharClass.ARCHER -> {
+                val k = wind * (1f - recover)
+                hLx = mix(hLx, 12f, k)
+                hLy = mix(hLy, 54f, k)
+                val pull = wind * (1f - strike)
+                hRx = mix(hRx, 1f, pull + strike * (1f - recover) * 0.3f)
+                hRy = mix(hRy, 54f, wind * (1f - recover))
+            }
+            cls == CharClass.ASSASSIN -> {
+                val thrust = strike * (1f - recover)
+                if (oddCombo) {
+                    hRx = mix(hRx, 16f, thrust); hRy = mix(hRy, 55f, thrust)
+                } else {
+                    hLx = mix(hLx, 15f, thrust); hLy = mix(hLy, 55f, thrust)
+                }
+            }
+        }
+    }
+    if (cls == CharClass.KNIGHT) {
+        // Perisai diangkat saat kuda-kuda
+        hRx = mix(hRx, 10f, stance)
+        hRy = mix(hRy, 56f, stance)
+    }
+    val handL = Offset(x(hLx), y(hLy))
+    val handR = Offset(x(hRx), y(hRy))
+    val elL = Offset(x(-12f + (hLx + 6f) * 0.35f), y(54f + (hLy - 59.5f) * 0.4f))
+    val elR = Offset(x(12.5f + (hRx - 13.5f) * 0.4f), y(54.5f + (hRy - 63f) * 0.4f))
+    val atk = 0f
+    // Jejak tebasan saat fase strike
+    if (sword && attacking && strike > 0f && recover < 0.6f) {
+        val r = 50f * u
+        val a0 = if (oddCombo) 80f else -170f
+        val a1 = mix(a0, if (oddCombo) -85f else 45f, strike)
+        drawArc(
+            Brush.sweepGradient(listOf(Color.Transparent, accent.copy(alpha = 0.7f), Color.White.copy(alpha = 0.9f)), center = handL),
+            startAngle = kotlin.math.min(a0, a1), sweepAngle = kotlin.math.abs(a1 - a0), useCenter = false,
+            topLeft = Offset(handL.x - r, handL.y - r), size = Size(r * 2, r * 2),
+            style = Stroke(width = 5f * u * (1f - recover), cap = StrokeCap.Round),
+            alpha = 1f - recover,
+        )
+    }
     val glove = if (cls == CharClass.ARCHER || cls == CharClass.ASSASSIN) Color(0xFF2A2A30) else skin
     val gloveD = lerp(glove, Color.Black, 0.2f)
 
-    drawWeapon(cls, handL, handR, outfit, accent, u, line, atk, back = true)
+    drawWeapon(cls, handL, handR, outfit, accent, u, line, angle, back = true)
     limb(shR, elR, 7f * u, 6f * u, outfit, outD)
     limb(elR, handR, 5.6f * u, 5f * u, glove, gloveD)
     limb(shL, elL, 7f * u, 6f * u, outfit, outD)
@@ -376,7 +487,7 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         drawLine(trim, Offset(m.x - 2.6f * u, m.y), Offset(m.x + 2.6f * u, m.y + 0.4f * u), strokeWidth = 0.8f * u)
     }
     listOf(handL, handR).forEach { hd -> fillOut(oval(hd.x, hd.y, 3.2f * u, 3f * u), glove) }
-    drawWeapon(cls, handL, handR, outfit, accent, u, line, atk, back = false)
+    drawWeapon(cls, handL, handR, outfit, accent, u, line, angle, back = false)
     if (cls == CharClass.KNIGHT) listOf(-1f, 1f).forEach { s ->
         val cxp = x(s * 10f)
         fillOutB(oval(cxp, y(46f), 4.6f * u, 3.4f * u), hgrad(cxp - 4.6f * u, cxp + 4.6f * u, Color(0xFFF4F6F8), Color(0xFF8C98A4)))
@@ -392,7 +503,9 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
             moveTo(hx(s * 12.5f), hy(2f)); quadraticTo(hx(s * 17), hy(0.5f), hx(s * 19.5f), hy(-5f))
             quadraticTo(hx(s * 16), hy(3.5f), hx(s * 12.5f), hy(4.5f)); close()
         }, skinD)
-    } else listOf(-1f, 1f).forEach { s -> fillOut(oval(hx(s * 12), hy(4f), 1.8f * u * hs, 2.6f * u * hs), skin) }
+    } else listOf(-1f, 1f).forEach { s ->
+        if (s * turn < 0.35f) fillOut(oval(hx(s * 12 - turn * 0.8f), hy(4f), 1.8f * u * hs, 2.6f * u * hs), skin)
+    }
 
     // ---------- Wajah ----------
     val face = Path().apply {
@@ -412,7 +525,7 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     shade(face, Path().apply { addRect(Rect(hx(-14f), hy(-16f), hx(14f), hy(0.5f))) }, Color(0x40965040))
     drawPath(face, Outline, style = stroke)
     listOf(-1f, 1f).forEach { s ->
-        drawOval(Color(0x47FF6E6E), topLeft = Offset(hx(s * 7.5f) - 2.6f * u, hy(8.5f) - 1.2f * u), size = Size(5.2f * u, 2.4f * u))
+        drawOval(Color(0x47FF6E6E), topLeft = Offset(hx(s * 7.5f + turn * 1.6f) - 2.6f * u, hy(8.5f) - 1.2f * u), size = Size(5.2f * u, 2.4f * u))
     }
 
     // Mata anime besar
@@ -425,11 +538,13 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         Race.HUMAN -> Color(0xFF2E7BE0)
     }
     listOf(-1f, 1f).forEach { s ->
-        val ex = hx(s * 5.6f)
+        val far = s * turn > 0f
+        val eyeK = if (far) 1f - 0.25f * kotlin.math.abs(turn) else 1f + 0.04f * kotlin.math.abs(turn)
+        val ex = hx(s * 5.6f * (if (far) 1f - 0.2f * kotlin.math.abs(turn) else 1f) + turn * 2f)
         val ey = hy(4.2f)
         if (pose.blink) {
             curve(Path().apply { moveTo(ex - 3f * u, ey + 0.5f * u); quadraticTo(ex, ey + 2f * u, ex + 3f * u, ey + 0.5f * u) }, Outline, 1.2f * u)
-        } else {
+        } else withTransform({ scale(eyeK, 1f, pivot = Offset(ex, ey)) }) {
             val wE = 3.4f * u
             val hE = 4.4f * u
             drawOval(Color.White, topLeft = Offset(ex - wE, ey - hE), size = Size(wE * 2, hE * 2))
@@ -444,10 +559,12 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
             curve(Path().apply { moveTo(ex - s * 3.6f * u, ey - 1.6f * u); quadraticTo(ex, ey - 5.6f * u, ex + s * 3.8f * u, ey - 2.4f * u) }, Outline, 1.5f * u)
             if (female) drawLine(Outline, Offset(ex + s * 3.6f * u, ey - 2.4f * u), Offset(ex + s * 4.8f * u, ey - 3.6f * u), strokeWidth = 0.9f * u, cap = StrokeCap.Round)
         }
-        curve(Path().apply { moveTo(hx(s * 3f), hy(-2.6f)); quadraticTo(hx(s * 5.5f), hy(-3.8f), hx(s * 8.3f), hy(-2.8f)) }, hairD, 0.9f * u)
+        curve(Path().apply { moveTo(hx(s * 3f + turn * 2f), hy(-2.6f)); quadraticTo(hx(s * 5.5f + turn * 2f), hy(-3.8f), hx(s * 8.3f + turn * 2f), hy(-2.8f)) }, hairD, 0.9f * u)
     }
-    drawLine(Color(0x99965040), Offset(hx(0.3f), hy(8.4f)), Offset(hx(-0.3f), hy(9.2f)), strokeWidth = 0.6f * u, cap = StrokeCap.Round)
-    curve(Path().apply { moveTo(hx(-1.4f), hy(11.4f)); quadraticTo(hx(0f), hy(12.3f), hx(1.4f), hy(11.4f)) }, Color(0xFF8D3B3B), 0.7f * u)
+    val nose = turn * 3f
+    drawLine(Color(0x99965040), Offset(hx(0.3f + nose), hy(8.4f)), Offset(hx(-0.3f + nose + turn * 0.6f), hy(9.2f)), strokeWidth = 0.6f * u, cap = StrokeCap.Round)
+    val mouth = turn * 2.4f
+    curve(Path().apply { moveTo(hx(-1.4f + mouth), hy(11.4f)); quadraticTo(hx(mouth), hy(12.3f), hx(1.4f + mouth), hy(11.4f)) }, Color(0xFF8D3B3B), 0.7f * u)
 
     if (look.race == Race.DWARF && !female) {
         fillOutB(Path().apply {
@@ -543,7 +660,7 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
 
 private fun DrawScope.drawWeapon(
     cls: CharClass, hL: Offset, hR: Offset, outfit: Color, accent: Color,
-    u: Float, line: Float, atk: Float, back: Boolean,
+    u: Float, line: Float, angleDeg: Float, back: Boolean,
 ) {
     val gold = Color(0xFFFFC94A)
     val stroke = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -556,11 +673,9 @@ private fun DrawScope.drawWeapon(
     when (cls) {
         CharClass.SWORDSMAN, CharClass.KNIGHT -> {
             // Saat menyerang, pedang berayun ke depan.
-            val dx = -0.42f - atk * 0.9f
-            val dy = -1f + atk * 0.75f
-            val len = hypot(dx, dy)
-            val ux = dx / len
-            val uy = dy / len
+            val rad = Math.toRadians(angleDeg.toDouble())
+            val ux = kotlin.math.cos(rad).toFloat()
+            val uy = kotlin.math.sin(rad).toFloat()
             val nx = -uy
             val ny = ux
             val tip = Offset(hL.x + ux * 52f * u, hL.y + uy * 52f * u)
@@ -610,8 +725,11 @@ private fun DrawScope.drawWeapon(
             listOf(hL to -1f, hR to 1f).forEach { (hd, s) -> seg(hd, Offset(hd.x + s * 3f * u, hd.y + 12f * u), 1.8f * u, Color(0xFFCFD8DC)) }
         }
         CharClass.MAGE, CharClass.CLERIC -> if (back) {
-            val top = Offset(hL.x - 6f * u, hL.y - 34f * u)
-            val bot = Offset(hL.x + 2.2f * u, hL.y + 22f * u)
+            val rad = Math.toRadians(angleDeg.toDouble())
+            val dirX = kotlin.math.cos(rad).toFloat()
+            val dirY = kotlin.math.sin(rad).toFloat()
+            val top = Offset(hL.x + dirX * 34.5f * u, hL.y + dirY * 34.5f * u)
+            val bot = Offset(hL.x - dirX * 22f * u, hL.y - dirY * 22f * u)
             seg(bot, top, 2.2f * u, if (cls == CharClass.MAGE) Color(0xFF8D6E63) else gold)
             if (cls == CharClass.MAGE) {
                 drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.67f), Color.Transparent), center = top, radius = 10f * u), radius = 10f * u, center = top)
@@ -634,12 +752,24 @@ private fun DrawScope.drawWeapon(
     }
 }
 
-/** Gambar avatar di posisi dunia (kaki di [foot]) dengan tinggi [height]. Dipakai field renderer. */
-fun DrawScope.drawAvatarAt(look: AvatarLook, accent: Color, foot: Offset, height: Float, pose: AvatarPose, facingLeft: Boolean) {
+/**
+ * Gambar avatar di posisi dunia (kaki di [foot]) dengan tinggi [height].
+ * [facing] -1..1: tanda = arah hadap (positif = kanan); nilai di antara
+ * menghasilkan efek badan berputar saat berbalik arah.
+ */
+fun DrawScope.drawAvatarAt(look: AvatarLook, accent: Color, foot: Offset, height: Float, pose: AvatarPose, facing: Float) {
     val w = height * AVATAR_ASPECT
+    val (wind, strike, recover) = swingPhases(pose.swing)
+    val strikePeak = strike * (1f - recover)
+    // Condong ke depan saat jalan / menebas, ke belakang saat ancang-ancang atau terkena pukulan
+    val lean = (if (pose.isWalking) 5f else 0f) + strikePeak * 9f - wind * (1f - strike) * 5f - pose.hurt * 10f
+    val lunge = strikePeak * w * 0.08f - pose.hurt * w * 0.05f
+    val sx = (if (facing < 0f) -1f else 1f) * kotlin.math.abs(facing).coerceIn(0.15f, 1f)
     withTransform({
         translate(foot.x - w / 2f, foot.y - height * AVATAR_FOOT)
-        if (facingLeft) scale(-1f, 1f, pivot = Offset(w / 2f, 0f))
+        scale(sx, 1f, pivot = Offset(w / 2f, 0f))
+        translate(lunge, 0f)
+        rotate(lean, pivot = Offset(w / 2f, height * AVATAR_FOOT))
     }) {
         drawAvatar(look, accent, w, height, pose)
     }

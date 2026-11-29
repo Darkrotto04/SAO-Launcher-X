@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Castle
+import androidx.compose.material.icons.filled.Anchor
 import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.Grass
 import androidx.compose.material.icons.filled.Lock
@@ -74,9 +75,16 @@ enum class WorldArea(
     val mapY: Float,
     /** Titik muncul di field (unit dunia) atau null bila bukan field. */
     val spawn: Pair<Float, Float>? = null,
+    /** Kota utama: berisi NPC quest, pandai besi, alkemis, pasar, kandang. */
+    val city: Boolean = false,
+    /** Tier equipment yang dijual pandai besi kota ini. */
+    val tiers: IntRange = 1..1,
+    /** Grade tunggangan yang dijual kandang kota ini. */
+    val mountGrades: IntRange = 1..1,
 ) {
-    TOWN("Town of Beginnings", "Kota aman: status, quest, persiapan.", "Safe Zone", Icons.Filled.Castle, 0.50f, 0.82f),
-    MARKET("Market", "Beli/jual equipment, potion, material. Top up & kode kupon.", "Safe Zone", Icons.Filled.Store, 0.66f, 0.86f),
+    TOWN("Kota Dawnhold", "Kota awal. Di dalamnya: Tetua (quest & hadiah), pandai besi, alkemis, pasar, kandang tunggangan, gerbang Colosseum.", "Kota · Safe Zone", Icons.Filled.Castle, 0.50f, 0.84f, city = true, tiers = 1..3, mountGrades = 1..2),
+    PORT("Pelabuhan Marisa", "Kota pelabuhan. Equipment tier 2-4 sampai kualitas Myth. Kandang menjual Serigala Bayangan & Griffin.", "Kota · disarankan LV 10+", Icons.Filled.Anchor, 0.86f, 0.42f, city = true, tiers = 2..4, mountGrades = 1..4),
+    FORTRESS("Benteng Ironcrest", "Kota benteng di barat. Equipment tier 4-6 termasuk kualitas God. Kandang menjual Naga.", "Kota · disarankan LV 25+", Icons.Filled.Castle, 0.14f, 0.50f, city = true, tiers = 4..6, mountGrades = 1..5),
     PLAINS("Verdant Plains", "Padang luas: Wild Boar, Blue Slime, herbal.", "LV 1-4", Icons.Filled.Grass, 0.48f, 0.62f, 1500f to 2780f),
     MINES("Copper Hills", "Bebatuan timur berisi bijih tembaga.", "LV 1-5", Icons.Filled.Whatshot, 0.80f, 0.70f, 2550f to 2500f),
     WOODS("Whisper Woods", "Hutan tengah: Dire Wolf & Giant Hornet.", "LV 3-7", Icons.Filled.Forest, 0.40f, 0.42f, 1300f to 1650f),
@@ -142,9 +150,9 @@ fun SaoWorldMapScreen(
                 }
                 // Jalur antar lokasi
                 val links = listOf(
-                    WorldArea.TOWN to WorldArea.PLAINS, WorldArea.TOWN to WorldArea.MARKET, WorldArea.TOWN to WorldArea.ARENA,
-                    WorldArea.PLAINS to WorldArea.MINES, WorldArea.PLAINS to WorldArea.WOODS, WorldArea.WOODS to WorldArea.LAIR,
-                    WorldArea.LAIR to WorldArea.FLOOR2,
+                    WorldArea.TOWN to WorldArea.PLAINS, WorldArea.TOWN to WorldArea.ARENA,
+                    WorldArea.PLAINS to WorldArea.MINES, WorldArea.MINES to WorldArea.PORT, WorldArea.PLAINS to WorldArea.WOODS,
+                    WorldArea.WOODS to WorldArea.LAIR, WorldArea.WOODS to WorldArea.FORTRESS, WorldArea.LAIR to WorldArea.FLOOR2,
                 )
                 links.forEach { (a, b) ->
                     drawLine(
@@ -165,11 +173,11 @@ fun SaoWorldMapScreen(
                 val sel = area == selected
                 Box(
                     modifier = Modifier
-                        .offset(x = w * area.mapX - 20.dp, y = h * area.mapY - 20.dp)
-                        .size(40.dp)
+                        .offset(x = w * area.mapX - (if (area.city) 25.dp else 20.dp), y = h * area.mapY - (if (area.city) 25.dp else 20.dp))
+                        .size(if (area.city) 50.dp else 40.dp)
                         .clip(CircleShape)
-                        .background(if (sel) colors.accent else Color(0xCC101820))
-                        .border(2.dp, if (locked) Color.Gray else Color.White, CircleShape)
+                        .background(if (sel) colors.accent else if (area.city) Color(0xCC5D4037) else Color(0xCC101820))
+                        .border(if (area.city) 3.dp else 2.dp, if (locked) Color.Gray else if (area.city) Color(0xFFFFD54F) else Color.White, CircleShape)
                         .clickable {
                             onPlaySound(SaoSfx.CLICK)
                             selected = area
