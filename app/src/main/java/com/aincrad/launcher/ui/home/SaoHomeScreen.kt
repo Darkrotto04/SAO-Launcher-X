@@ -470,6 +470,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             onClaimDaily = viewModel::claimDailyBonus,
             onEditAvatar = viewModel::editAvatar,
             onPlaySound = viewModel::playSound,
+            onOptimize = viewModel::optimizeEquipment,
         )
 
         SaoCategoryManagerDialog(

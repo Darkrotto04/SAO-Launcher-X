@@ -211,7 +211,7 @@ fun SaoFieldScreen(
                         .background(Panel)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
-                Minimap(engine, Modifier.size(112.dp))
+                Minimap(engine, Modifier.size(112.dp), frame)
             }
 
             // Tengah atas: target
@@ -466,13 +466,14 @@ private fun Color.compositeOver(background: Color): Color {
 }
 
 @Composable
-private fun Minimap(engine: FieldEngine, modifier: Modifier) {
+private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long) {
     Canvas(
         modifier
             .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp))
             .background(Color(0xCC33691E))
             .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp)),
     ) {
+        frame // redraw tiap frame agar posisi pemain di minimap ikut bergerak
         val k = size.width / engine.worldW
         engine.paths.forEach { p ->
             val path = Path().apply {

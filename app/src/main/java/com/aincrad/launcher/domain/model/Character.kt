@@ -350,3 +350,11 @@ data class CharacterState(
         fun expForLevel(level: Int): Long = (100.0 * level.toDouble().pow(1.5)).roundToInt().toLong()
     }
 }
+
+/** Skor kekuatan item untuk perbandingan & Optimize: ATK/DEF x2, bonus atribut x3. */
+val ItemDef.gearScore: Int get() = attack * 2 + defense * 2 + bonus.values.sum() * 3
+
+/** Item terbaik per slot yang sudah dimiliki dan levelnya cukup. */
+fun CharacterState.bestLoadout(): Map<EquipSlot, ItemDef> = EquipSlot.entries.mapNotNull { slot ->
+    ownedFor(slot).filter { it.requiredLevel <= level }.maxByOrNull { it.gearScore }?.let { slot to it }
+}.toMap()

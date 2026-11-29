@@ -128,6 +128,7 @@ fun SaoCharacterDialog(
     onClaimDaily: () -> Unit,
     onEditAvatar: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    onOptimize: () -> Unit = {},
 ) {
     if (!visible) return
     Dialog(
@@ -162,6 +163,10 @@ fun SaoCharacterDialog(
                 onEditAvatar()
             },
             onShown = { onPlaySound(SaoSfx.MENU_OPEN) },
+            onOptimize = {
+                onPlaySound(SaoSfx.ALERT)
+                onOptimize()
+            },
         )
     }
 }
@@ -239,6 +244,7 @@ fun CharacterContent(
     onClaimDaily: () -> Unit,
     onEditAvatar: () -> Unit = {},
     onShown: () -> Unit = {},
+    onOptimize: () -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     val config = LocalConfiguration.current
@@ -404,30 +410,7 @@ fun CharacterContent(
 
             // ----- Perlengkapan -----
             Section(StatusSection.GEAR, StatusSection.GEAR.name in expanded, card, { toggle(StatusSection.GEAR) }) {
-                EquipSlot.entries.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { slot ->
-                            val item = character.equipped[slot]?.let { ItemCatalog.get(it) }
-                            GearTile(slot, item, openSlot == slot, Modifier.weight(1f)) { openSlot = if (openSlot == slot) null else slot }
-                        }
-                    }
-                    val open = openSlot
-                    AnimatedVisibility(
-                        visible = open != null && open in row,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut(),
-                    ) {
-                        if (open != null) {
-                            ItemPicker(
-                                items = character.ownedFor(open),
-                                equippedId = character.equipped[open],
-                                level = character.level,
-                                onEquip = onEquip,
-                                onUnequip = { onUnequip(open) },
-                            )
-                        }
-                    }
-                }
+                GearInventoryGrid(character, onEquip, onUnequip, onOptimize)
             }
 
             // ----- Buff -----

@@ -22,6 +22,7 @@ import com.aincrad.launcher.data.settings.SettingsSnapshot
 import com.aincrad.launcher.domain.model.AppCategoryDef
 import com.aincrad.launcher.domain.model.AppInfo
 import com.aincrad.launcher.domain.model.AvatarLook
+import com.aincrad.launcher.domain.model.bestLoadout
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.QuestType
 import com.aincrad.launcher.data.repository.QuestUpdate
@@ -564,6 +565,7 @@ class LauncherViewModel(
     fun setGlobalGestureNav(on: Boolean) {
         if (!systemActions.canWriteSecureSettings()) {
             local.update { it.copy(globalGestureNav = false) }
+            systemActions.copyText("pm grant", GRANT_COMMAND)
             showDialog(
                 SaoDialogType.ALERT,
                 "Izin dibutuhkan",
@@ -683,6 +685,21 @@ class LauncherViewModel(
             refreshSlots()
         }
     }
+
+    /** Pakai item terbaik yang dimiliki di tiap slot. */
+    fun optimizeEquipment() {
+        viewModelScope.launch {
+            val c = characterRepo.character.first()
+            val changes = c.bestLoadout().filter { (slot, item) -> c.equipped[slot] != item.id }
+            changes.values.forEach { characterRepo.equip(it.id) }
+            showInfo(
+                if (changes.isEmpty()) "Perlengkapan sudah optimal."
+                else "Optimize: ${changes.size} item diganti.\n" + changes.values.joinToString("\n") { "• ${it.name}" },
+            )
+        }
+    }
+
+    override fun worldOptimize() = optimizeEquipment()
 
     override fun worldTravelStep(area: WorldArea) = updateWorld { it.copy(location = area) }
 
@@ -1278,15 +1295,17 @@ class LauncherViewModel(
     }
 
     companion object {
+        const val GRANT_COMMAND = "pm grant com.aincrad.saolauncherx android.permission.WRITE_SECURE_SETTINGS"
         const val GLOBAL_NAV_GUIDE =
             "Menyembunyikan navigasi bawah di SEMUA aplikasi butuh izin khusus yang hanya bisa diberikan sekali lewat Wireless debugging. Tidak perlu root dan tidak membuka bootloader.\n\n" +
                 "1. Settings > About phone > ketuk \"OS version\" 7x sampai Developer options aktif.\n" +
                 "2. Settings > Additional settings > Developer options > nyalakan Wireless debugging (harus tersambung Wi-Fi).\n" +
                 "3. Pasang Shizuku dari Play Store, buka, pilih Start via Wireless debugging, lalu pair dengan kode dari notifikasi.\n" +
-                "4. Pasang aShell (gratis, Play Store), izinkan Shizuku, lalu jalankan:\n" +
+                "4. Pasang aShell (gratis, Play Store), izinkan Shizuku, lalu tempel perintah ini (SUDAH OTOMATIS DISALIN, tinggal tekan lama > Paste):\n" +
                 "pm grant com.aincrad.saolauncherx android.permission.WRITE_SECURE_SETTINGS\n" +
+                "Jika muncul SecurityException: Developer options > nyalakan \"USB debugging (Security settings)\", lalu ulangi perintah.\n" +
                 "5. Kembali ke SAO Launcher dan nyalakan lagi opsi ini.\n" +
-                "6. PENTING: matikan Wireless debugging dan Developer options lagi. Izin tetap tersimpan sampai aplikasi di-uninstall.\n\n" +
+                "6. PENTING: matikan USB debugging (Security settings), Wireless debugging dan Developer options lagi. Izin tetap tersimpan sampai aplikasi di-uninstall.\n\n" +
                 "PERINGATAN: sebagian aplikasi bank/e-wallet menolak dibuka selama Developer options atau debugging aktif. " +
                 "Karena itu langkah 6 wajib. HP tidak di-root atau di-crack, jadi setelah dimatikan aplikasi bank berjalan normal.\n\n" +
                 "Catatan: perilaku ini milik HyperOS. Di sebagian versi, pengaturan bisa diabaikan sampai HP di-restart."

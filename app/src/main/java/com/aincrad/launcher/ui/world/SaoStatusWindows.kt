@@ -59,6 +59,7 @@ import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.EquipSlot
 import com.aincrad.launcher.domain.model.GoodKind
 import com.aincrad.launcher.domain.model.ItemCatalog
+import com.aincrad.launcher.domain.model.gearScore
 import com.aincrad.launcher.domain.model.ItemDef
 import com.aincrad.launcher.domain.model.SkillUnlock
 import com.aincrad.launcher.domain.model.StatType
@@ -101,6 +102,7 @@ fun SaoStatusWindows(
     onDismount: () -> Unit,
     onEditAvatar: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    onOptimize: () -> Unit = {},
 ) {
     Box(
         Modifier
@@ -127,6 +129,7 @@ fun SaoStatusWindows(
                     onUnequip = { onPlaySound(SaoSfx.CLICK); onUnequip(it) },
                     onDismount = { onPlaySound(SaoSfx.CLICK); onDismount() },
                     onPlaySound = onPlaySound,
+                    onOptimize = { onPlaySound(SaoSfx.ALERT); onOptimize() },
                 )
             }
         }
@@ -356,6 +359,7 @@ private fun Inventory(
     onUnequip: (EquipSlot) -> Unit,
     onDismount: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    onOptimize: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(InvTab.EQUIP) }
     var bagTab by remember { mutableIntStateOf(0) }
@@ -455,7 +459,9 @@ private fun Inventory(
                             val idx = bagTab * perTab + r * 4 + c
                             val unlocked = idx < character.bagCapacity
                             val entry = if (unlocked) entries.getOrNull(idx) else null
-                            BagCell(Modifier.weight(1f), entry, unlocked, selected == entry && entry != null) {
+                            val up = entry is BagEntry.Gear && entry.item.requiredLevel <= character.level &&
+                                (character.equipped[entry.item.slot]?.let { ItemCatalog.get(it) }?.let { cur -> entry.item.gearScore > cur.gearScore } ?: true)
+                            BagCell(Modifier.weight(1f), entry, unlocked, selected == entry && entry != null, up) {
                                 if (entry != null) { onPlaySound(SaoSfx.CLICK); selected = entry }
                             }
                         }
@@ -470,7 +476,9 @@ private fun Inventory(
             )
         }
     }
-    Text("Tas +4 slot tiap 5 level · tab baru tiap 24 slot.", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Label.copy(alpha = 0.7f))
+    Spacer(Modifier.height(4.dp))
+    com.aincrad.launcher.ui.components.OptimizeButton(character, Modifier.fillMaxWidth(), onOptimize)
+    Text("Ketuk kotak untuk detail & perbandingan. ▲ = lebih baik dari yang dipakai.", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Label.copy(alpha = 0.7f))
     Spacer(Modifier.height(4.dp))
     // Detail item terpilih
     when (val sel = selected) {
@@ -487,9 +495,7 @@ private fun Inventory(
                 Text(it.name, style = SaoTypography.chip, color = it.rarity.color())
                 Text("${it.slot.label} · ${it.rarity.label}" + (if (it.tier > 0) " · Tier ${it.tier}" else ""), style = SaoTypography.itemCaption, color = Color.White)
                 Text("Level limit: ${it.requiredLevel}", style = SaoTypography.itemCaption, color = if (character.level >= it.requiredLevel) Color.White else Color(0xFFFF8A80))
-                if (it.attack > 0) Text("Attack +${it.attack}", style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
-                if (it.defense > 0) Text("Defense +${it.defense}", style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
-                it.bonus.forEach { (st, v) -> Text("${st.displayName()} +$v", style = SaoTypography.itemCaption, color = Color(0xFF9CFF9C)) }
+                com.aincrad.launcher.ui.components.GearCompare(it, character.equipped[it.slot]?.let { id -> ItemCatalog.get(id) }, Color(0xFFFFF59D), Label)
                 Text("Harga jual: ${formatAmount(it.sellPrice)} Gold", style = SaoTypography.itemCaption, color = Label)
                 Spacer(Modifier.height(4.dp))
                 Box(
@@ -539,7 +545,7 @@ private fun SlotCell(modifier: Modifier, item: ItemDef?, placeholder: String, on
 }
 
 @Composable
-private fun BagCell(modifier: Modifier, entry: BagEntry?, unlocked: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun BagCell(modifier: Modifier, entry: BagEntry?, unlocked: Boolean, selected: Boolean, upgrade: Boolean, onClick: () -> Unit) {
     val border = when {
         selected -> Color.White
         entry is BagEntry.Gear -> entry.item.rarity.color()
@@ -556,7 +562,10 @@ private fun BagCell(modifier: Modifier, entry: BagEntry?, unlocked: Boolean, sel
     ) {
         when {
             !unlocked -> Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.White.copy(alpha = 0.25f), modifier = Modifier.size(12.dp))
-            entry is BagEntry.Gear -> ItemIcon(entry.item, Modifier.size(26.dp))
+            entry is BagEntry.Gear -> {
+                ItemIcon(entry.item, Modifier.size(26.dp))
+                if (upgrade) Text("▲", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color(0xFF66BB6A), modifier = Modifier.align(Alignment.TopEnd).padding(end = 2.dp))
+            }
             entry is BagEntry.Good -> {
                 val g = BagItems.get(entry.id)
                 val tint = when (entry.id) {

@@ -165,6 +165,7 @@ interface WorldActions {
     fun worldDeleteSlot(slot: Int)
     fun worldTravelStep(area: WorldArea)
     fun worldAmbush(area: WorldArea)
+    fun worldOptimize()
 }
 
 /**
@@ -287,6 +288,7 @@ fun SaoWorldScreen(
                 onDismount = { actions.worldSetMount(null) },
                 onEditAvatar = actions::worldEditAvatar,
                 onPlaySound = sound,
+                onOptimize = actions::worldOptimize,
             )
         }
     }

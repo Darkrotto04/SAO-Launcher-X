@@ -438,6 +438,7 @@ fun SaoTownScreen(
                         .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp))
                         .clickable { onPlaySound(SaoSfx.CLICK); fullMap = true },
                 ) {
+                    frame // baca agar minimap ikut bergerak tiap frame
                     drawTownMap(layout, walker, tm, labels = false)
                 }
             }
@@ -554,7 +555,10 @@ fun SaoTownScreen(
                             }
                         },
                 ) {
-                    Canvas(Modifier.fillMaxSize()) { drawTownMap(layout, walker, tm, labels = true) }
+                    Canvas(Modifier.fillMaxSize()) {
+                        frame
+                        drawTownMap(layout, walker, tm, labels = true)
+                    }
                     Box(
                         Modifier
                             .align(Alignment.TopEnd)

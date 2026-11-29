@@ -86,6 +86,12 @@ class SystemActions(context: Context) {
         true
     }.getOrDefault(false)
 
+    fun copyText(label: String, text: String): Boolean = runCatching {
+        val cm = appContext.getSystemService(android.content.ClipboardManager::class.java)
+        cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+        true
+    }.getOrDefault(false)
+
     fun openDeveloperOptions(): Boolean = start(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
 
     // ---------------- Skills: toggle ----------------
