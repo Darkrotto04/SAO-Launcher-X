@@ -147,7 +147,7 @@ fun SaoArenaScreen(
             val mDash = if (ma > 0f) sin(ma * PI.toFloat()) else 0f
             val monsterX = w * 0.70f - mDash * w * 0.22f
             val hurtPlayer = if (ma in 0.35f..0.75f) 1f - abs(ma - 0.55f) * 5f else 0f
-            val avatarH = h * 0.52f
+            val avatarH = h * 0.46f
 
             // Monster
             monster.animPhase = time * (if (mDash > 0f) 10f else 4f)
@@ -183,7 +183,8 @@ fun SaoArenaScreen(
                         swing = swing,
                         combo = combo,
                         stance = 1f,
-                        turn = 0.6f,
+                        yaw = 1.15f,
+                        pitch = 0.18f,
                         hurt = hurtPlayer.coerceAtLeast(0f),
                         blink = time % 3.6f > 3.45f,
                     ),

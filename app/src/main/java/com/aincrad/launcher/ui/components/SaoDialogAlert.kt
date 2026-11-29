@@ -29,6 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -167,7 +170,10 @@ fun SaoDialogContent(
                 text = message,
                 style = SaoTypography.dialogBody,
                 color = colors.textPrimary,
-                textAlign = TextAlign.Center,
+                textAlign = if (message.length > 280) TextAlign.Start else TextAlign.Center,
+                modifier = Modifier
+                    .heightIn(max = 260.dp)
+                    .verticalScroll(rememberScrollState()),
             )
             Spacer(Modifier.height(16.dp))
             Box(

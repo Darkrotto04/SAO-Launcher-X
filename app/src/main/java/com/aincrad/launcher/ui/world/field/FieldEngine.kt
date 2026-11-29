@@ -111,6 +111,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     var attackAnim = 0f
     /** Arah hadap halus (-1 kiri .. 1 kanan) untuk animasi berbalik. */
     var facing = 1f
+    /** Arah hadap 3D (radian): 0 = ke bawah layar/menghadap kamera, π/2 = kanan, π = ke atas. */
+    var yaw = 0f
+    private var yawTarget = 0f
     var combo = 0
     /** Kuda-kuda tempur 0..1 (naik saat ada musuh dekat). */
     var stance = 0f
@@ -333,6 +336,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         stance += (wantStance - stance) * min(1f, dt * 6f)
         val wantFacing = if (facingLeft) -1f else 1f
         facing += (wantFacing - facing) * min(1f, dt * 14f)
+        var dYaw = yawTarget - yaw
+        while (dYaw > Math.PI) dYaw -= (2 * Math.PI).toFloat()
+        while (dYaw < -Math.PI) dYaw += (2 * Math.PI).toFloat()
+        yaw += dYaw * min(1f, dt * 12f)
         for (i in skillCd.indices) skillCd[i] = max(0f, skillCd[i] - dt)
         attackCd = max(0f, attackCd - dt)
 
@@ -494,6 +501,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     val mounted: Boolean get() = character.mountDef != null
 
+    private fun faceToward(x: Float, y: Float) {
+        if (x != px || y != py) yawTarget = atan2(x - px, y - py)
+    }
+
     fun skillUnlocked(skill: FieldSkill): Boolean = character.skillUnlocked(skill.unlock)
 
     private fun playerSpeed(): Float = (210f + character.totalOf(StatType.AGI) * 2f) * (1f + (character.mountDef?.speedBonus ?: 0f))
@@ -520,6 +531,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             CharClass.ARCHER -> 0.05f
             else -> 0f
         }
+        faceToward(t.x, t.y)
         val crit = rnd.nextFloat() < critChance
         val dmg = rollDamage(character.attack, t.def.defense) * (if (crit) 2 else 1)
         val angle = atan2(t.y - py, t.x - px)
@@ -549,6 +561,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         }
         t ?: return
         facingLeft = t.x < px
+        faceToward(t.x, t.y)
         val base = rollDamage(character.attack, t.def.defense)
         val dmg = when (cls) {
             CharClass.SWORDSMAN -> (base * 2.4f).roundToInt()
@@ -636,6 +649,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             if (!inPond(nx, py, 20f)) ny = py else if (!inPond(px, ny, 20f)) nx = px else return
         }
         if (dx != 0f) facingLeft = dx < 0f
+        if (dx != 0f || dy != 0f) yawTarget = atan2(dx, dy)
         px = nx
         py = ny
     }

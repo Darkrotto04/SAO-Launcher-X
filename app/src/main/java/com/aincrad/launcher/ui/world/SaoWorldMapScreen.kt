@@ -1,6 +1,12 @@
 package com.aincrad.launcher.ui.world
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
+import kotlin.random.Random
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -95,17 +101,95 @@ enum class WorldArea(
     FLOOR2("Floor 2: Urbus", "Terbuka setelah Kobold Chieftain dikalahkan.", "LV 10+", Icons.Filled.Lock, 0.70f, 0.12f),
 }
 
+/** Jalur antar lokasi. Perjalanan harus melewati tiap lokasi di antaranya. */
+val WORLD_LINKS: List<Pair<WorldArea, WorldArea>> = listOf(
+    WorldArea.TOWN to WorldArea.PLAINS, WorldArea.TOWN to WorldArea.ARENA,
+    WorldArea.PLAINS to WorldArea.MINES, WorldArea.MINES to WorldArea.PORT, WorldArea.PLAINS to WorldArea.WOODS,
+    WorldArea.WOODS to WorldArea.LAIR, WorldArea.WOODS to WorldArea.FORTRESS, WorldArea.LAIR to WorldArea.FLOOR2,
+)
+
+/** Peluang dihadang monster per ruas jalan liar. */
+const val AMBUSH_CHANCE = 0.22f
+
+/** Ruas aman: jalan dalam kota ke Colosseum. */
+fun isSafeLink(a: WorldArea, b: WorldArea): Boolean =
+    (a == WorldArea.TOWN && b == WorldArea.ARENA) || (a == WorldArea.ARENA && b == WorldArea.TOWN)
+
+/** Rute terpendek (BFS) dari [from] ke [to], termasuk kedua ujung. */
+fun worldPath(from: WorldArea, to: WorldArea): List<WorldArea> {
+    if (from == to) return listOf(from)
+    val prev = HashMap<WorldArea, WorldArea>()
+    val queue = ArrayDeque(listOf(from))
+    val seen = hashSetOf(from)
+    while (queue.isNotEmpty()) {
+        val cur = queue.removeFirst()
+        if (cur == to) break
+        WORLD_LINKS.forEach { (a, b) ->
+            val next = when (cur) { a -> b; b -> a; else -> null }
+            if (next != null && next !in seen && next != WorldArea.FLOOR2) {
+                seen += next
+                prev[next] = cur
+                queue.addLast(next)
+            }
+        }
+    }
+    if (to !in prev) return listOf(from)
+    val path = ArrayList<WorldArea>()
+    var c: WorldArea? = to
+    while (c != null) { path.add(0, c); c = prev[c] }
+    return path
+}
+
 @Composable
 fun SaoWorldMapScreen(
     character: CharacterState,
     playerName: String,
+    location: WorldArea,
     onGo: (WorldArea) -> Unit,
+    onTravelStep: (WorldArea) -> Unit,
+    onAmbush: (WorldArea) -> Unit,
     onOpenStatus: () -> Unit,
     onLogout: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     val colors = SaoTheme.colors
-    var selected by remember { mutableStateOf(WorldArea.PLAINS) }
+    var selected by remember { mutableStateOf(location) }
+    var traveling by remember { mutableStateOf<List<WorldArea>?>(null) }
+    var hopIndex by remember { mutableIntStateOf(1) }
+    val hop = remember { Animatable(0f) }
+    val route = remember(location, selected) { worldPath(location, selected) }
+    LaunchedEffect(traveling) {
+        val path = traveling ?: return@LaunchedEffect
+        for (i in 1 until path.size) {
+            hopIndex = i
+            hop.snapTo(0f)
+            hop.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
+            onTravelStep(path[i])
+            onPlaySound(SaoSfx.CLICK)
+            if (!isSafeLink(path[i - 1], path[i]) && Random.nextFloat() < AMBUSH_CHANCE) {
+                onPlaySound(SaoSfx.ALERT)
+                delay(300)
+                traveling = null
+                onAmbush(path[i])
+                return@LaunchedEffect
+            }
+            delay(120)
+        }
+        traveling = null
+        onGo(path.last())
+    }
+    val path = traveling
+    val markerX: Float
+    val markerY: Float
+    if (path != null && hopIndex in 1 until path.size) {
+        val a = path[hopIndex - 1]
+        val b = path[hopIndex]
+        markerX = a.mapX + (b.mapX - a.mapX) * hop.value
+        markerY = a.mapY + (b.mapY - a.mapY) * hop.value
+    } else {
+        markerX = location.mapX
+        markerY = location.mapY
+    }
     val bossCleared = character.questIndex >= QuestBook.main.size
     val pulse by rememberInfiniteTransition(label = "mapPulse").animateFloat(
         0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "mapPulseV",
@@ -200,18 +284,26 @@ fun SaoWorldMapScreen(
                 drawPath(Path().apply { moveTo(cc.x, cc.y - cr * 1.3f); lineTo(cc.x + cr * 0.25f, cc.y); lineTo(cc.x, cc.y + cr * 1.3f); lineTo(cc.x - cr * 0.25f, cc.y); close() }, Color(0xAA3E2723))
                 drawPath(Path().apply { moveTo(cc.x - cr * 1.3f, cc.y); lineTo(cc.x, cc.y + cr * 0.25f); lineTo(cc.x + cr * 1.3f, cc.y); lineTo(cc.x, cc.y - cr * 0.25f); close() }, Color(0x773E2723))
                 // Jalur antar lokasi
-                val links = listOf(
-                    WorldArea.TOWN to WorldArea.PLAINS, WorldArea.TOWN to WorldArea.ARENA,
-                    WorldArea.PLAINS to WorldArea.MINES, WorldArea.MINES to WorldArea.PORT, WorldArea.PLAINS to WorldArea.WOODS,
-                    WorldArea.WOODS to WorldArea.LAIR, WorldArea.WOODS to WorldArea.FORTRESS, WorldArea.LAIR to WorldArea.FLOOR2,
-                )
-                links.forEach { (a, b) ->
+                WORLD_LINKS.forEach { (a, b) ->
                     drawLine(
                         Color(0xFF5D4037).copy(alpha = 0.75f),
                         Offset(size.width * a.mapX, size.height * a.mapY),
                         Offset(size.width * b.mapX, size.height * b.mapY),
                         strokeWidth = 4f,
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)),
+                    )
+                }
+                // Rute yang akan ditempuh
+                val shown = traveling ?: route
+                for (i in 1 until shown.size) {
+                    val a = shown[i - 1]
+                    val b = shown[i]
+                    drawLine(
+                        Color(0xFFFFD54F),
+                        Offset(size.width * a.mapX, size.height * a.mapY),
+                        Offset(size.width * b.mapX, size.height * b.mapY),
+                        strokeWidth = 7f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 10f), phase = -pulse * 28f),
                     )
                 }
                 // Penanda terpilih
@@ -250,6 +342,34 @@ fun SaoWorldMapScreen(
                         .padding(horizontal = 4.dp),
                 )
             }
+            // Posisi pemain
+            Column(
+                modifier = Modifier.offset(x = w * markerX - 22.dp, y = h * markerY - 74.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    if (traveling != null) "BERJALAN…" else "KAMU",
+                    style = SaoTypography.itemCaption,
+                    color = Color.White,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFFD32F2F))
+                        .padding(horizontal = 4.dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF0B1220))
+                        .border(2.dp, Color(0xFFFFD54F), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SaoAvatarPortrait(character.look, 40.dp, accent = colors.accent)
+                }
+                Canvas(Modifier.size(12.dp, 8.dp)) {
+                    drawPath(Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2f, size.height); close() }, Color(0xFFFFD54F))
+                }
+            }
             Text(
                 "WORLD MAP · AINCRAD F1",
                 style = SaoTypography.panelTitle,
@@ -283,7 +403,9 @@ fun SaoWorldMapScreen(
                     Text("Gold ${formatAmount(character.col)} · 💎 ${formatAmount(character.diamond)}", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f))
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
+            Text("Lokasi: ${location.label}", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
+            Spacer(Modifier.height(8.dp))
             Text(selected.label.uppercase(), style = SaoTypography.panelTitle, color = Color.White)
             Text(selected.levels, style = SaoTypography.chip, color = colors.accent)
             Spacer(Modifier.height(4.dp))
@@ -291,26 +413,44 @@ fun SaoWorldMapScreen(
                 if (selected == WorldArea.FLOOR2 && bossCleared) "Floor 2 terbuka! Konten segera hadir di update berikutnya." else selected.description,
                 style = SaoTypography.itemCaption,
                 color = Color.White.copy(alpha = 0.8f),
+                maxLines = 3,
             )
             character.currentQuest?.let { q ->
                 Spacer(Modifier.height(8.dp))
                 Text("QUEST: ${q.title} (${character.questProgress}/${q.count})", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
             }
+            if (route.size > 1) {
+                val wild = (1 until route.size).count { !isSafeLink(route[it - 1], route[it]) }
+                val risk = ((1f - Math.pow((1f - AMBUSH_CHANCE).toDouble(), wild.toDouble())) * 100).toInt()
+                Spacer(Modifier.height(8.dp))
+                Text("RUTE: " + route.joinToString(" → ") { it.label }, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.85f))
+                if (wild > 0) Text("Risiko dihadang monster: ±$risk%", style = SaoTypography.itemCaption, color = Color(0xFFFF8A65))
+            }
             Spacer(Modifier.weight(1f))
             val locked = selected == WorldArea.FLOOR2
+            val busy = traveling != null
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (locked) Color.White.copy(alpha = 0.12f) else colors.accent)
-                    .clickable {
+                    .background(if (locked || busy) Color.White.copy(alpha = 0.12f) else colors.accent)
+                    .clickable(enabled = !busy) {
                         onPlaySound(if (locked) SaoSfx.CLICK else SaoSfx.MENU_OPEN)
-                        onGo(selected)
+                        if (locked || route.size <= 1) onGo(selected) else traveling = route
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (locked) "TERKUNCI" else "PERGI", style = SaoTypography.dialogTitle, color = if (locked) Color.White.copy(alpha = 0.6f) else colors.textOnAccent)
+                Text(
+                    when {
+                        locked -> "TERKUNCI"
+                        busy -> "DALAM PERJALANAN"
+                        route.size <= 1 -> "MASUK"
+                        else -> "PERGI · ${route.size - 1} RUAS"
+                    },
+                    style = SaoTypography.dialogTitle,
+                    color = if (locked || busy) Color.White.copy(alpha = 0.6f) else colors.textOnAccent,
+                )
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

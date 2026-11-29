@@ -82,6 +82,11 @@ import com.aincrad.launcher.ui.theme.SaoTypography
 import com.aincrad.launcher.ui.theme.hpColorFor
 import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.domain.model.EquipSlot
+import com.aincrad.launcher.data.repository.SlotSummary
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 enum class WorldStage { LOGIN, LINKING, CREATE, MAP, HUB, CITY, BATTLE, FIELD, SHOP }
 
@@ -106,6 +111,13 @@ data class WorldState(
     val shopTab: ShopTab = ShopTab.EQUIPMENT,
     /** Area field aktif (label HUD). */
     val fieldArea: WorldArea = WorldArea.PLAINS,
+    /** Posisi pemain di World Map. */
+    val location: WorldArea = WorldArea.TOWN,
+    /** true = battle ini ambush di perjalanan; selesai battle kembali ke World Map. */
+    val ambush: Boolean = false,
+    /** Slot karakter (null = kosong) untuk layar login. */
+    val slots: List<SlotSummary?> = emptyList(),
+    val activeSlot: Int = 0,
 )
 
 /** Level minimum untuk menantang Floor Boss. */
@@ -124,7 +136,7 @@ interface WorldActions {
     fun worldOpenStatus()
     fun worldComingSoon(feature: String)
     fun closeWorld()
-    fun saveAvatar(look: AvatarLook)
+    fun saveAvatar(look: AvatarLook, name: String)
     fun cancelCreate()
     fun worldGo(area: WorldArea)
     fun worldOpenMap()
@@ -149,6 +161,10 @@ interface WorldActions {
     fun worldSetMount(mountId: String?)
     fun worldToggleMount()
     fun worldOpenShopTab(tab: ShopTab)
+    fun worldSelectSlot(slot: Int)
+    fun worldDeleteSlot(slot: Int)
+    fun worldTravelStep(area: WorldArea)
+    fun worldAmbush(area: WorldArea)
 }
 
 /**
@@ -180,7 +196,7 @@ fun SaoWorldScreen(
             label = "worldStage",
         ) { stage ->
             when (stage) {
-                WorldStage.LOGIN -> LoginStage(playerName, character, actions::worldLinkStart, actions::closeWorld, sound)
+                WorldStage.LOGIN -> LoginStage(state, actions::worldSelectSlot, actions::worldDeleteSlot, actions::closeWorld, sound)
                 WorldStage.LINKING -> LinkStartStage(actions::worldLinked, sound)
                 WorldStage.CREATE -> SaoCharacterCreator(
                     initial = character.look,
@@ -193,7 +209,10 @@ fun SaoWorldScreen(
                 WorldStage.MAP -> SaoWorldMapScreen(
                     character = character,
                     playerName = playerName,
+                    location = state.location,
                     onGo = actions::worldGo,
+                    onTravelStep = actions::worldTravelStep,
+                    onAmbush = actions::worldAmbush,
                     onOpenStatus = actions::worldOpenStatus,
                     onLogout = actions::closeWorld,
                     onPlaySound = sound,
@@ -279,13 +298,16 @@ fun SaoWorldScreen(
 
 @Composable
 private fun LoginStage(
-    playerName: String,
-    character: CharacterState,
-    onLinkStart: () -> Unit,
+    state: WorldState,
+    onStart: (Int) -> Unit,
+    onDelete: (Int) -> Unit,
     onClose: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     val colors = SaoTheme.colors
+    var selected by remember(state.activeSlot) { mutableStateOf(state.activeSlot) }
+    var confirmDelete by remember { mutableStateOf<Int?>(null) }
+    val chosen = state.slots.getOrNull(selected)
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -296,24 +318,86 @@ private fun LoginStage(
     ) {
         Column(Modifier.weight(1f)) {
             Text("SAO WORLD", style = SaoTypography.hudClock, color = colors.accent)
-            Text("AINCRAD · FLOOR 1", style = SaoTypography.hudDate, color = Color.White.copy(alpha = 0.7f))
-            Spacer(Modifier.height(16.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(CardShape)
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(1.dp, colors.accent.copy(alpha = 0.5f), CardShape)
-                    .padding(14.dp),
-            ) {
-                Text("LOGIN", style = SaoTypography.sectionLabel, color = colors.accent)
-                Spacer(Modifier.height(8.dp))
-                LoginRow("ACCOUNT", playerName.uppercase())
-                LoginRow("LEVEL", "LV ${character.level}")
-                LoginRow("GOLD", formatAmount(character.col))
-                LoginRow("DIAMOND", formatAmount(character.diamond))
-                LoginRow("DAILY BONUS", if (character.dailyBonusClaimedToday) "Sudah diklaim" else "Tersedia saat login")
+            Text("PILIH KARAKTER · 1 slot = 1 akun", style = SaoTypography.hudDate, color = Color.White.copy(alpha = 0.7f))
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (i in 0 until 3) {
+                    val slot = state.slots.getOrNull(i)
+                    val sel = i == selected
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(190.dp)
+                            .clip(CardShape)
+                            .background(if (sel) colors.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f))
+                            .border(if (sel) 2.dp else 1.dp, if (sel) colors.accent else Color.White.copy(alpha = 0.25f), CardShape)
+                            .clickable {
+                                onPlaySound(SaoSfx.CLICK)
+                                selected = i
+                                confirmDelete = null
+                            }
+                            .padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("SLOT ${i + 1}", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+                        if (slot == null) {
+                            Spacer(Modifier.weight(1f))
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(36.dp))
+                            Text("Buat karakter baru", style = SaoTypography.itemCaption, color = Color.White, textAlign = TextAlign.Center)
+                            Spacer(Modifier.weight(1f))
+                        } else {
+                            SaoAvatarPortrait(slot.look, 64.dp, accent = colors.accent)
+                            Spacer(Modifier.height(4.dp))
+                            Text(slot.name.ifBlank { "Pemain ${i + 1}" }.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
+                            Text("LV ${slot.level}", style = SaoTypography.itemTitle, color = colors.accent)
+                            Text("${slot.look.race.label} · ${slot.look.charClass.label}", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+                            Spacer(Modifier.weight(1f))
+                            if (confirmDelete == i) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "HAPUS",
+                                        style = SaoTypography.chip,
+                                        color = Color.White,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(Color(0xFFD32F2F))
+                                            .clickable { onPlaySound(SaoSfx.ALERT); onDelete(i); confirmDelete = null }
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    )
+                                    Text(
+                                        "BATAL",
+                                        style = SaoTypography.chip,
+                                        color = Color.White,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(Color.White.copy(alpha = 0.15f))
+                                            .clickable { onPlaySound(SaoSfx.CLICK); confirmDelete = null }
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    )
+                                }
+                            } else {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "Hapus karakter",
+                                    tint = Color.White.copy(alpha = 0.6f),
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .clickable { onPlaySound(SaoSfx.CLICK); confirmDelete = i }
+                                        .padding(4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (chosen == null) "Slot kosong: pilih gender, ras dan class di pembuatan karakter. Ras tidak bisa diganti setelahnya."
+                else "Ras & class terkunci per karakter. Untuk ras lain, buat karakter di slot lain.",
+                style = SaoTypography.itemCaption,
+                color = Color.White.copy(alpha = 0.6f),
+            )
         }
         Spacer(Modifier.width(24.dp))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -325,11 +409,11 @@ private fun LoginStage(
                     .border(2.dp, colors.accent, CircleShape)
                     .clickable {
                         onPlaySound(SaoSfx.MENU_OPEN)
-                        onLinkStart()
+                        onStart(selected)
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("LINK\nSTART", style = SaoTypography.dialogTitle, color = Color.White, textAlign = TextAlign.Center)
+                Text(if (chosen == null) "BUAT\nKARAKTER" else "LINK\nSTART", style = SaoTypography.dialogTitle, color = Color.White, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(14.dp))
             Row(

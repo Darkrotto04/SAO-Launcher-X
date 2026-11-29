@@ -301,7 +301,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                     .heightIn(max = panelMaxHeight)
                 when (category) {
                     SaoMenuCategory.PROFILE -> SaoProfilePanel(
-                        playerName = state.playerName,
+                        playerName = state.character.name.ifBlank { state.playerName },
                         level = state.hud.level,
                         battery = state.battery,
                         deviceInfo = state.deviceInfo,
@@ -407,6 +407,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         onHideNavBarChange = viewModel::setHideNavBar,
                         onHideStatusBarChange = viewModel::setHideStatusBar,
                         onSystemGestureGuide = viewModel::showSystemGestureGuide,
+                        globalGestureNav = state.globalGestureNav,
+                        onGlobalGestureNavChange = viewModel::setGlobalGestureNav,
                         modifier = panelModifier,
                     )
                 }
@@ -452,7 +454,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             SaoWorldScreen(
                 state = world,
                 character = state.character,
-                playerName = state.playerName,
+                playerName = state.character.name.ifBlank { state.playerName },
                 actions = viewModel,
             )
         }
@@ -460,7 +462,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
         SaoCharacterDialog(
             visible = state.isCharacterOpen,
             character = state.character,
-            playerName = state.playerName,
+            playerName = state.character.name.ifBlank { state.playerName },
             onDismiss = viewModel::closeCharacter,
             onAllocateStat = viewModel::allocateStat,
             onEquip = viewModel::equipItem,

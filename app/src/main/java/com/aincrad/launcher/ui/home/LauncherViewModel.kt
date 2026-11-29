@@ -136,6 +136,7 @@ data class LauncherUiState(
     val gestures: Map<HomeGesture, GestureAction> = emptyMap(),
     val hideNavBar: Boolean = false,
     val hideStatusBar: Boolean = false,
+    val globalGestureNav: Boolean = false,
     val world: WorldState? = null,
     val homeShortcuts: List<AppInfo> = emptyList(),
     val pendingHomeAdd: Boolean = false,
@@ -166,6 +167,7 @@ private data class LocalState(
     val otherLaunchers: List<HomeApp> = emptyList(),
     val world: WorldState? = null,
     val pendingHomeAdd: Boolean = false,
+    val globalGestureNav: Boolean = false,
 )
 
 private data class DeviceSnapshot(
@@ -311,6 +313,7 @@ class LauncherViewModel(
     }
 
     fun onResume() {
+        refreshGlobalGestureNav()
         refreshSystemState()
         local.value.selectedCategory?.let { refreshFor(it) }
     }
@@ -557,6 +560,32 @@ class LauncherViewModel(
         )
     }
 
+    /** Navigasi gesture untuk SEMUA aplikasi (butuh izin WRITE_SECURE_SETTINGS dari ADB/Shizuku). */
+    fun setGlobalGestureNav(on: Boolean) {
+        if (!systemActions.canWriteSecureSettings()) {
+            local.update { it.copy(globalGestureNav = false) }
+            showDialog(
+                SaoDialogType.ALERT,
+                "Izin dibutuhkan",
+                GLOBAL_NAV_GUIDE,
+                DialogAction.Dismiss,
+                showCancel = false,
+            )
+            return
+        }
+        val ok = systemActions.setGlobalGestureNav(on)
+        local.update { it.copy(globalGestureNav = ok && on) }
+        showInfo(
+            if (!ok) "HP menolak perubahan ini. Coba pakai pengaturan Xiaomi: Settings > Additional settings > Full screen display."
+            else if (on) "Navigasi gesture aktif di semua aplikasi. Swipe dari tepi bawah = Home, dari tepi kiri/kanan = Back.\n\nJika tidak berubah, restart HP sekali."
+            else "Tombol navigasi bawah dikembalikan.",
+        )
+    }
+
+    fun refreshGlobalGestureNav() {
+        local.update { it.copy(globalGestureNav = systemActions.isGlobalGestureNav()) }
+    }
+
     fun showSystemGestureGuide() {
         showInfo(
             "HyperOS mengunci gesture layar penuh ke launcher bawaan Xiaomi.\n\n" +
@@ -629,7 +658,48 @@ class LauncherViewModel(
 
     fun openWorld() {
         closeMenu()
-        local.update { it.copy(world = WorldState(stage = WorldStage.LOGIN)) }
+        local.update { it.copy(world = WorldState(stage = WorldStage.LOGIN, activeSlot = characterRepo.currentSlot)) }
+        refreshSlots()
+    }
+
+    private fun refreshSlots() {
+        viewModelScope.launch {
+            val slots = characterRepo.slotSummaries()
+            updateWorld { it.copy(slots = slots, activeSlot = characterRepo.currentSlot) }
+        }
+    }
+
+    override fun worldSelectSlot(slot: Int) {
+        viewModelScope.launch {
+            characterRepo.selectSlot(slot)
+            updateWorld { it.copy(activeSlot = slot, stage = WorldStage.LINKING, location = WorldArea.TOWN, city = WorldArea.TOWN) }
+        }
+    }
+
+    override fun worldDeleteSlot(slot: Int) {
+        viewModelScope.launch {
+            characterRepo.deleteSlot(slot)
+            showInfo("Karakter di slot ${slot + 1} dihapus.")
+            refreshSlots()
+        }
+    }
+
+    override fun worldTravelStep(area: WorldArea) = updateWorld { it.copy(location = area) }
+
+    override fun worldAmbush(area: WorldArea) {
+        viewModelScope.launch {
+            val c = characterRepo.character.first()
+            soundManager.play(SaoSfx.ALERT)
+            updateWorld {
+                it.copy(
+                    stage = WorldStage.BATTLE,
+                    battle = BattleEngine.start(c, Bestiary.randomFor(c.level)),
+                    banner = null,
+                    location = area,
+                    ambush = true,
+                )
+            }
+        }
     }
 
     override fun worldLinkStart() = updateWorld { it.copy(stage = WorldStage.LINKING) }
@@ -654,10 +724,11 @@ class LauncherViewModel(
         local.update { it.copy(isCharacterOpen = false, world = WorldState(stage = WorldStage.CREATE, createOnly = true)) }
     }
 
-    override fun saveAvatar(look: AvatarLook) {
+    override fun saveAvatar(look: AvatarLook, name: String) {
         val createOnly = local.value.world?.createOnly == true
         viewModelScope.launch {
             characterRepo.saveAvatar(look)
+            if (name.isNotBlank()) characterRepo.setName(name)
             if (createOnly) {
                 closeWorld()
                 openCharacter()
@@ -724,7 +795,15 @@ class LauncherViewModel(
             BattleResult.FLED -> "Kamu kabur ke kota."
             else -> null
         }
-        if (huntAgain) {
+        val ambush = local.value.world?.ambush == true
+        if (ambush) {
+            val lost = battle?.result == BattleResult.DEFEAT
+            updateWorld {
+                if (lost) it.copy(stage = WorldStage.CITY, battle = null, banner = banner, ambush = false, location = it.city)
+                else it.copy(stage = WorldStage.MAP, battle = null, banner = banner, ambush = false)
+            }
+            banner?.let { fieldNotice(it) }
+        } else if (huntAgain) {
             worldHunt()
         } else {
             updateWorld { it.copy(stage = WorldStage.CITY, battle = null, banner = banner) }
@@ -737,6 +816,7 @@ class LauncherViewModel(
     override fun worldOpenMap() = updateWorld { it.copy(stage = WorldStage.MAP, battle = null) }
 
     override fun worldGo(area: WorldArea) {
+        if (area != WorldArea.FLOOR2) updateWorld { it.copy(location = area) }
         when {
             area.city -> updateWorld { it.copy(stage = WorldStage.CITY, city = area, banner = null, statusOpen = false) }
             area == WorldArea.ARENA -> worldHunt()
@@ -1181,7 +1261,7 @@ class LauncherViewModel(
             sheet = l.sheet,
             isCategoryManagerOpen = l.isCategoryManagerOpen,
             searchFocusToken = l.searchFocusToken,
-            character = c.copy(name = s.playerName),
+            character = c.copy(name = c.name.ifBlank { s.playerName }),
             isCharacterOpen = l.isCharacterOpen,
             contacts = contactList,
             contactsTotal = l.allContacts.size,
@@ -1190,6 +1270,7 @@ class LauncherViewModel(
             gestures = s.gestures,
             hideNavBar = s.hideNavBar,
             hideStatusBar = s.hideStatusBar,
+            globalGestureNav = l.globalGestureNav,
             world = l.world,
             homeShortcuts = s.homeShortcuts.mapNotNull { byKey[it] },
             pendingHomeAdd = l.pendingHomeAdd,
@@ -1197,6 +1278,18 @@ class LauncherViewModel(
     }
 
     companion object {
+        const val GLOBAL_NAV_GUIDE =
+            "Menyembunyikan navigasi bawah di SEMUA aplikasi butuh izin khusus yang hanya bisa diberikan sekali lewat Wireless debugging. Tidak perlu root dan tidak membuka bootloader.\n\n" +
+                "1. Settings > About phone > ketuk \"OS version\" 7x sampai Developer options aktif.\n" +
+                "2. Settings > Additional settings > Developer options > nyalakan Wireless debugging (harus tersambung Wi-Fi).\n" +
+                "3. Pasang Shizuku dari Play Store, buka, pilih Start via Wireless debugging, lalu pair dengan kode dari notifikasi.\n" +
+                "4. Pasang aShell (gratis, Play Store), izinkan Shizuku, lalu jalankan:\n" +
+                "pm grant com.aincrad.saolauncherx android.permission.WRITE_SECURE_SETTINGS\n" +
+                "5. Kembali ke SAO Launcher dan nyalakan lagi opsi ini.\n" +
+                "6. PENTING: matikan Wireless debugging dan Developer options lagi. Izin tetap tersimpan sampai aplikasi di-uninstall.\n\n" +
+                "PERINGATAN: sebagian aplikasi bank/e-wallet menolak dibuka selama Developer options atau debugging aktif. " +
+                "Karena itu langkah 6 wajib. HP tidak di-root atau di-crack, jadi setelah dimatikan aplikasi bank berjalan normal.\n\n" +
+                "Catatan: perilaku ini milik HyperOS. Di sebagian versi, pengaturan bisa diabaikan sampai HP di-restart."
         const val OPTION_OPEN = "open"
         const val OPTION_SLOT = "slot"
         const val OPTION_CATEGORY = "category"

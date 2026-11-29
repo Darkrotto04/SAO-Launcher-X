@@ -92,6 +92,12 @@ enum class HairStyle(val label: String) {
     PONYTAIL("Kuncir"),
 }
 
+enum class EyeStyle(val label: String) { ROUND("Bulat"), SHARP("Tajam"), SLEEPY("Sayu"), CAT("Kucing") }
+
+enum class Expression(val label: String) { SMILE("Senyum"), NEUTRAL("Datar"), GRIN("Ceria"), ANGRY("Garang"), SAD("Sedih") }
+
+enum class FaceShape(val label: String) { ROUND("Bulat"), OVAL("Oval"), SLIM("Tirus") }
+
 /** Palet warna yang bisa dipilih (ARGB). */
 object AvatarPalette {
     val hair = listOf(
@@ -102,7 +108,8 @@ object AvatarPalette {
         0xFF22262E, 0xFF1E3A6B, 0xFF8E1B1B, 0xFF2E5E3A,
         0xFFE8E8EC, 0xFF5B2A86, 0xFFB8860B, 0xFF00838F,
     )
-    val skin = listOf(0xFFFFE0C7, 0xFFF1C27D, 0xFFC68642, 0xFF8D5524)
+    val skin = listOf(0xFFFFE3CF, 0xFFF1C27D, 0xFFC68642, 0xFF8D5524)
+    val eyes = listOf(0xFF2E7BE0, 0xFF2BB3A0, 0xFF8D5524, 0xFFC2185B, 0xFF7E57C2, 0xFFF9A825)
 }
 
 @Immutable
@@ -114,4 +121,8 @@ data class AvatarLook(
     val outfitColor: Int = 0,
     val skinTone: Int = 0,
     val hairStyle: HairStyle = HairStyle.SPIKY,
+    val eyeColor: Int = 0,
+    val eyeStyle: EyeStyle = EyeStyle.ROUND,
+    val expression: Expression = Expression.SMILE,
+    val faceShape: FaceShape = FaceShape.ROUND,
 )

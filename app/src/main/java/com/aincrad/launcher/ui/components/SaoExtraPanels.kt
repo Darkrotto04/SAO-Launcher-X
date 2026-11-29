@@ -648,6 +648,8 @@ fun SaoSystemPanel(
     onHideNavBarChange: (Boolean) -> Unit,
     onHideStatusBarChange: (Boolean) -> Unit,
     onSystemGestureGuide: () -> Unit,
+    globalGestureNav: Boolean = false,
+    onGlobalGestureNavChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = SaoTheme.colors
@@ -704,6 +706,14 @@ fun SaoSystemPanel(
             SaoSwitchRow("Sembunyikan Nav Bar", "Di layar launcher. Swipe dari tepi bawah untuk memunculkan.", hideNavBar) {
                 onPlaySound(SaoSfx.CLICK)
                 onHideNavBarChange(it)
+            }
+            SaoSwitchRow(
+                "Navigasi gesture di semua aplikasi",
+                "Sembunyikan tombol bawah di seluruh HP. Butuh izin sekali lewat Wireless debugging (tanpa root).",
+                globalGestureNav,
+            ) {
+                onPlaySound(SaoSfx.CLICK)
+                onGlobalGestureNavChange(it)
             }
             SaoSwitchRow("Sembunyikan Status Bar", "Mode layar penuh ala First-Person POV.", hideStatusBar) {
                 onPlaySound(SaoSfx.CLICK)

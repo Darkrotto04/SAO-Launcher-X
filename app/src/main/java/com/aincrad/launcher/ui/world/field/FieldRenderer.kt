@@ -29,7 +29,7 @@ import kotlin.math.sin
 private val Ink = Color(0xE61A1622)
 
 /** Tinggi avatar pemain di field (unit dunia). */
-const val PLAYER_HEIGHT = 150f
+const val PLAYER_HEIGHT = 135f
 
 /**
  * Kamera field: skala dasar (density) × zoom pemain, mengikuti pemain dengan halus.
@@ -145,9 +145,10 @@ fun DrawScope.renderField(
                         swing = if (engine.attackAnim > 0f) 1f - engine.attackAnim else 0f,
                         combo = engine.combo,
                         stance = engine.stance,
-                        turn = 0.55f,
                         mounted = mount != null,
                         hurt = engine.hurtAnim,
+                        yaw = if (mount != null) dir * 1.25f else engine.yaw,
+                        pitch = 0.35f,
                     )
                     if (mount == null) {
                         drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(engine.px - 28f, engine.py - 8f), size = Size(56f, 16f))
@@ -156,7 +157,7 @@ fun DrawScope.renderField(
                         val saddle = engine.py - mount.kind.saddleHeight()
                         val bounce = if (engine.walking) kotlin.math.abs(sin(engine.walkPhase)) * 4f else 0f
                         drawMount(mount.kind, engine.px, engine.py, dir, engine.walkPhase, engine.walking, engine.time, accent)
-                        drawAvatarAt(look, accent, Offset(engine.px - dir * 4f, saddle - bounce + PLAYER_HEIGHT * 0.53f), PLAYER_HEIGHT, pose, engine.facing)
+                        drawAvatarAt(look, accent, Offset(engine.px - dir * 4f, saddle - bounce + PLAYER_HEIGHT * 0.28f), PLAYER_HEIGHT, pose, engine.facing)
                         drawRiderLeg(engine.px - dir * 4f, saddle - bounce + 4f, dir, Color(0xFF263238))
                     }
                 }

@@ -23,18 +23,35 @@ import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.Gender
 import com.aincrad.launcher.domain.model.HairStyle
+import com.aincrad.launcher.domain.model.EyeStyle
+import com.aincrad.launcher.domain.model.Expression
+import com.aincrad.launcher.domain.model.FaceShape
 import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.EquipSlot
 import com.aincrad.launcher.domain.model.ItemCatalog
 import com.aincrad.launcher.domain.model.Mounts
 import com.aincrad.launcher.domain.model.StatType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import java.time.LocalDate
 
 private val Context.characterStore: DataStore<Preferences> by preferencesDataStore(name = "sao_character")
+private val Context.characterStore2: DataStore<Preferences> by preferencesDataStore(name = "sao_character_2")
+private val Context.characterStore3: DataStore<Preferences> by preferencesDataStore(name = "sao_character_3")
+private val Context.slotStore: DataStore<Preferences> by preferencesDataStore(name = "sao_slots")
+
+/** Ringkasan slot karakter untuk layar login. */
+data class SlotSummary(val slot: Int, val name: String, val level: Int, val look: AvatarLook)
 
 /** Hasil penambahan EXP: berapa level yang naik. */
 data class ExpResult(val levelsGained: Int, val newLevel: Int)
@@ -58,11 +75,50 @@ data class DailyReward(val exp: Long, val col: Long, val levelsGained: Int, val 
  */
 class CharacterRepository(context: Context) {
 
-    private val store = context.applicationContext.characterStore
+    private val ctx = context.applicationContext
+    private val stores = listOf(ctx.characterStore, ctx.characterStore2, ctx.characterStore3)
+    private val activeSlot = MutableStateFlow(0)
+    private val slotKey = intPreferencesKey("active_slot")
 
-    val character: Flow<CharacterState> = store.data
-        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
-        .map { decode(it) }
+    /** DataStore milik slot karakter yang sedang aktif. */
+    private val store: DataStore<Preferences> get() = stores[activeSlot.value]
+
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            activeSlot.value = (ctx.slotStore.data.first()[slotKey] ?: 0).coerceIn(0, SLOT_COUNT - 1)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val character: Flow<CharacterState> = activeSlot.flatMapLatest { slot ->
+        stores[slot].data
+            .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+            .map { decode(it) }
+    }
+
+    val currentSlot: Int get() = activeSlot.value
+
+    /** Pilih slot karakter (akun) yang dimainkan. */
+    suspend fun selectSlot(slot: Int) {
+        activeSlot.value = slot.coerceIn(0, SLOT_COUNT - 1)
+        ctx.slotStore.edit { it[slotKey] = activeSlot.value }
+    }
+
+    /** Isi tiap slot; null = slot kosong. */
+    suspend fun slotSummaries(): List<SlotSummary?> = stores.mapIndexed { i, st ->
+        val p = runCatching { st.data.first() }.getOrNull() ?: return@mapIndexed null
+        if (p[KEY_CREATED] != true) null
+        else decode(p).let { c -> SlotSummary(i, p[KEY_NAME].orEmpty(), c.level, c.look) }
+    }
+
+    /** Hapus karakter di slot (tidak bisa dibatalkan). */
+    suspend fun deleteSlot(slot: Int) {
+        stores[slot].edit { it.clear() }
+    }
+
+    suspend fun setName(name: String) {
+        store.edit { it[KEY_NAME] = name.trim().take(16) }
+    }
 
     suspend fun addExp(amount: Long): ExpResult {
         var result = ExpResult(0, 1)
@@ -356,6 +412,10 @@ class CharacterRepository(context: Context) {
             prefs[KEY_OUTFIT] = look.outfitColor
             prefs[KEY_SKIN] = look.skinTone
             prefs[KEY_HAIRSTYLE] = look.hairStyle.name
+            prefs[KEY_EYE_COLOR] = look.eyeColor
+            prefs[KEY_EYE_STYLE] = look.eyeStyle.name
+            prefs[KEY_EXPR] = look.expression.name
+            prefs[KEY_FACE] = look.faceShape.name
             prefs[KEY_CREATED] = true
         }
     }
@@ -416,6 +476,7 @@ class CharacterRepository(context: Context) {
     private fun decode(prefs: Preferences): CharacterState {
         val today = LocalDate.now().toEpochDay()
         return CharacterState(
+            name = prefs[KEY_NAME] ?: "",
             level = prefs[KEY_LEVEL] ?: 1,
             exp = prefs[KEY_EXP] ?: 0L,
             col = prefs[KEY_COL] ?: 0L,
@@ -432,6 +493,10 @@ class CharacterRepository(context: Context) {
                 outfitColor = (prefs[KEY_OUTFIT] ?: 0).coerceIn(0, AvatarPalette.outfit.lastIndex),
                 skinTone = (prefs[KEY_SKIN] ?: 0).coerceIn(0, AvatarPalette.skin.lastIndex),
                 hairStyle = HairStyle.entries.firstOrNull { it.name == prefs[KEY_HAIRSTYLE] } ?: HairStyle.SPIKY,
+                eyeColor = (prefs[KEY_EYE_COLOR] ?: 0).coerceIn(0, AvatarPalette.eyes.lastIndex),
+                eyeStyle = EyeStyle.entries.firstOrNull { it.name == prefs[KEY_EYE_STYLE] } ?: EyeStyle.ROUND,
+                expression = Expression.entries.firstOrNull { it.name == prefs[KEY_EXPR] } ?: Expression.SMILE,
+                faceShape = FaceShape.entries.firstOrNull { it.name == prefs[KEY_FACE] } ?: FaceShape.ROUND,
             ),
             hasCreatedCharacter = prefs[KEY_CREATED] ?: false,
             bag = decodeBag(prefs),
@@ -502,10 +567,16 @@ class CharacterRepository(context: Context) {
         val KEY_DIAMOND = longPreferencesKey("diamond")
         val KEY_REDEEMED = stringPreferencesKey("redeemed_codes")
         const val DIAMOND_TO_GOLD = 1_000L
+        const val SLOT_COUNT = 3
+        val KEY_NAME = stringPreferencesKey("character_name")
         val KEY_QUEST_INDEX = intPreferencesKey("quest_index")
         val KEY_QUEST_PROGRESS = intPreferencesKey("quest_progress")
         val KEY_CREATED = booleanPreferencesKey("character_created")
         val KEY_MOUNTS = stringPreferencesKey("owned_mounts")
+        val KEY_EYE_COLOR = intPreferencesKey("eye_color")
+        val KEY_EYE_STYLE = stringPreferencesKey("eye_style")
+        val KEY_EXPR = stringPreferencesKey("expression")
+        val KEY_FACE = stringPreferencesKey("face_shape")
         val KEY_MOUNT = stringPreferencesKey("active_mount")
     }
 }

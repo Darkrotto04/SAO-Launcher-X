@@ -7,6 +7,12 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- Opsional: navigasi gesture untuk semua aplikasi (Xiaomi force_fsg_nav_bar).
+         Hanya aktif bila pengguna memberi izin sendiri lewat ADB/Shizuku: pm grant. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- Gesture: membuka panel notifikasi / quick settings -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 

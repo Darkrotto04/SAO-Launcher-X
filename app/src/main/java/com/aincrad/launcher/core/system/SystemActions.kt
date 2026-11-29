@@ -68,6 +68,26 @@ class SystemActions(context: Context) {
         }
     }
 
+    // ---------------- Navigasi gesture global (Xiaomi/HyperOS) ----------------
+
+    /** Izin diberikan pengguna lewat: pm grant <pkg> android.permission.WRITE_SECURE_SETTINGS */
+    fun canWriteSecureSettings(): Boolean =
+        appContext.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+    fun isGlobalGestureNav(): Boolean = runCatching {
+        Settings.Global.getInt(appContext.contentResolver, "force_fsg_nav_bar", 0) == 1
+    }.getOrDefault(false)
+
+    /** Tombol navigasi bawah diganti gesture layar penuh di semua aplikasi, garis gesture ikut disembunyikan. */
+    fun setGlobalGestureNav(on: Boolean): Boolean = runCatching {
+        val cr = appContext.contentResolver
+        Settings.Global.putInt(cr, "force_fsg_nav_bar", if (on) 1 else 0)
+        runCatching { Settings.Global.putInt(cr, "hide_gesture_line", if (on) 1 else 0) }
+        true
+    }.getOrDefault(false)
+
+    fun openDeveloperOptions(): Boolean = start(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+
     // ---------------- Skills: toggle ----------------
 
     fun isWifiEnabled(): Boolean = runCatching { wifiManager?.isWifiEnabled == true }.getOrDefault(false)
