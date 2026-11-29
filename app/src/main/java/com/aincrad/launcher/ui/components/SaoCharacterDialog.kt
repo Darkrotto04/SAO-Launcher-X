@@ -308,7 +308,7 @@ fun CharacterContent(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Pill("Level ${character.level}", Color.White, Color.Black.copy(alpha = 0.25f))
                         Pill(character.race.label, Color.White, Color.White.copy(alpha = 0.18f))
-                        Pill(character.charClass.label, Color.White, Color.White.copy(alpha = 0.18f))
+                        Pill(character.className, Color.White, Color.White.copy(alpha = 0.18f))
                     }
                     Spacer(Modifier.height(10.dp))
                     Row {

@@ -701,6 +701,19 @@ class LauncherViewModel(
 
     override fun worldOptimize() = optimizeEquipment()
 
+    override fun worldAdvanceClass() {
+        viewModelScope.launch {
+            val error = characterRepo.advanceClass()
+            if (error != null) {
+                showInfo(error)
+            } else {
+                val c = characterRepo.character.first()
+                soundManager.play(SaoSfx.ALERT)
+                showInfo("NAIK KELAS! Kamu sekarang ${c.className}.\n${com.aincrad.launcher.domain.model.ClassRanks.perk(c.charClass, c.classRank)}.")
+            }
+        }
+    }
+
     override fun worldTravelStep(area: WorldArea) = updateWorld { it.copy(location = area) }
 
     override fun worldAmbush(area: WorldArea) {

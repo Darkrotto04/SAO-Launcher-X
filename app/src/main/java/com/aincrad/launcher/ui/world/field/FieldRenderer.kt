@@ -288,6 +288,7 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
     }
 
     drawLake(engine)
+    drawRuins(engine)
 
     // Gerbang kota di spawn: pilar batu + gapura + panji
     val gx2 = engine.spawnX
@@ -370,6 +371,37 @@ private fun DrawScope.drawBorders(engine: FieldEngine, left: Float, top: Float, 
     pineRow(-40f, 60f, -40f, h, 3)
     pineRow(w + 40f, 60f, w + 40f, h, 5)
     pineRow(0f, h + 60f, w, h + 60f, 7)
+}
+
+/** Reruntuhan Kuno: lantai batu pecah, cincin pilar patah, kristal liar ungu. */
+private fun DrawScope.drawRuins(engine: FieldEngine) {
+    val c = Offset(470f, 2380f)
+    val t = engine.time
+    drawOval(Color(0x55B8AFA0), topLeft = Offset(c.x - 230f, c.y - 130f), size = Size(460f, 260f))
+    for (i in 0 until 14) {
+        val a = i * 0.9f
+        val px = c.x + kotlin.math.cos(a) * (40f + i * 11f)
+        val py = c.y + kotlin.math.sin(a) * (24f + i * 6f)
+        drawRect(Color(0xFFA39A8A), topLeft = Offset(px - 22f, py - 12f), size = Size(44f, 24f))
+        drawRect(Color(0x33000000), topLeft = Offset(px - 22f, py + 8f), size = Size(44f, 4f))
+    }
+    for (i in 0 until 10) {
+        val a = i * (2f * kotlin.math.PI.toFloat() / 10f)
+        val px = c.x + kotlin.math.cos(a) * 190f
+        val py = c.y + kotlin.math.sin(a) * 105f
+        val h = if (i % 3 == 0) 130f else 40f + (i * 17 % 50)
+        drawOval(Color(0x44000000), topLeft = Offset(px - 26f, py - 8f), size = Size(52f, 16f))
+        drawRect(Brush.horizontalGradient(listOf(Color(0xFFD8D0C0), Color(0xFF8F877A)), startX = px - 18f, endX = px + 18f), topLeft = Offset(px - 18f, py - h), size = Size(36f, h))
+        drawOval(Color(0xFFE6DFD2), topLeft = Offset(px - 18f, py - h - 7f), size = Size(36f, 14f))
+        drawRect(Color(0xFF6E8B4A), topLeft = Offset(px - 18f, py - h - 2f), size = Size(36f, 5f))
+    }
+    val glow = 0.8f + kotlin.math.sin(t * 2f) * 0.2f
+    drawCircle(Brush.radialGradient(listOf(Color(0x889C6BFF), Color.Transparent), center = Offset(c.x, c.y - 30f), radius = 120f * glow), radius = 120f * glow, center = Offset(c.x, c.y - 30f))
+    listOf(-22f to 60f, 0f to 85f, 20f to 55f, 36f to 40f).forEach { (dx, h) ->
+        val x = c.x + dx
+        val y = c.y
+        drawPath(Path().apply { moveTo(x, y - h); lineTo(x + 10f, y - 10f); lineTo(x, y); lineTo(x - 10f, y - 10f); close() }, Brush.verticalGradient(listOf(Color(0xFFE9DDFF), Color(0xFF9C6BFF)), startY = y - h, endY = y))
+    }
 }
 
 private fun DrawScope.drawLake(engine: FieldEngine) {

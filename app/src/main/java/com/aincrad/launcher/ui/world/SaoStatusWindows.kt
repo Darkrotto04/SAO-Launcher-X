@@ -232,7 +232,7 @@ private fun CharacterInfo(character: CharacterState, playerName: String, onAlloc
             InfoRow("Nama", playerName)
             InfoRow("Level", "${character.level}  (${(character.expFraction * 100).toInt()}%)")
             InfoRow("Ras", character.race.label)
-            InfoRow("Class", character.charClass.label)
+            InfoRow("Class", character.className)
             InfoRow("Tunggangan", character.mountDef?.name ?: "-")
             InfoRow("Gold", formatAmount(character.col), Color(0xFFFFD54F))
         }

@@ -274,7 +274,12 @@ data class CharacterState(
     val ownedMounts: Set<String> = emptySet(),
     /** Tunggangan aktif (null = jalan kaki). */
     val mount: String? = null,
+    /** Tingkat kelas 1..4 (naik kelas di NPC Guru Kelas). */
+    val classRank: Int = 1,
 ) {
+    /** Nama kelas sesuai tingkat, mis. Knight → Paladin. */
+    val className: String get() = ClassRanks.name(charClass, classRank)
+
     val mountDef: MountDef? get() = Mounts.get(mount)
 
     /** Kapasitas tas tumbuh bertahap: 16 slot + 4 tiap 5 level (maks 96). */
@@ -294,7 +299,7 @@ data class CharacterState(
     val buffs: List<BuffInfo>
         get() = buildList {
             add(BuffInfo(race.label, race.passive, 0xFF81C784))
-            add(BuffInfo(charClass.label, charClass.description, 0xFF64B5F6))
+            add(BuffInfo(className, if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
             mountDef?.let { add(BuffInfo(it.name, "Kecepatan +${(it.speedBonus * 100).toInt()}%", 0xFFFFB74D)) }
             if (dailyBonusClaimedToday) add(BuffInfo("Berkah Harian", "Bonus login hari ini sudah diklaim", 0xFFFFF176))
         }.take(buffSlots)
@@ -312,14 +317,15 @@ data class CharacterState(
 
     /** Bonus dari equipment + ras + class (bisa negatif). */
     fun bonusOf(stat: StatType): Int =
-        equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0)
+        equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank)
 
     fun totalOf(stat: StatType): Int = ((baseStats[stat] ?: 0) + bonusOf(stat)).coerceAtLeast(1)
 
     val attack: Int
         get() {
             val raw = totalOf(StatType.STR) * 2 + totalOf(StatType.DEX) + equippedItems.sumOf { it.attack }
-            return if (race == Race.DEMON) (raw * 1.1f).toInt() else raw
+            val boosted = raw * ClassRanks.powerMultiplier(classRank)
+            return if (race == Race.DEMON) (boosted * 1.1f).toInt() else boosted.toInt()
         }
 
     val defense: Int
@@ -327,6 +333,7 @@ data class CharacterState(
             var raw = (totalOf(StatType.VIT) + totalOf(StatType.AGI) / 2 + equippedItems.sumOf { it.defense }).toFloat()
             if (race == Race.DWARF) raw *= 1.1f
             if (charClass == CharClass.KNIGHT) raw *= 1.15f
+            raw *= ClassRanks.powerMultiplier(classRank)
             return raw.toInt()
         }
 

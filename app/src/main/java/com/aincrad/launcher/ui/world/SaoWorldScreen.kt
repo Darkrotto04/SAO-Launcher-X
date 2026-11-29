@@ -166,6 +166,7 @@ interface WorldActions {
     fun worldTravelStep(area: WorldArea)
     fun worldAmbush(area: WorldArea)
     fun worldOptimize()
+    fun worldAdvanceClass()
 }
 
 /**
@@ -243,6 +244,7 @@ fun SaoWorldScreen(
                     onBuyMount = actions::worldBuyMount,
                     onSetMount = actions::worldSetMount,
                     onPlaySound = sound,
+                    onAdvanceClass = actions::worldAdvanceClass,
                 )
                 WorldStage.FIELD -> SaoFieldScreen(
                     engine = actions.fieldEngine(),
@@ -543,7 +545,7 @@ private fun HubStage(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(playerName.uppercase(), style = SaoTypography.itemTitle, color = Color.White)
-                    Text("${character.race.label} · ${character.charClass.label}".uppercase(), style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+                    Text("${character.race.label} · ${character.className}".uppercase(), style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
                 }
                 Text("LV ${character.level}", style = SaoTypography.itemTitle, color = colors.accent)
             }

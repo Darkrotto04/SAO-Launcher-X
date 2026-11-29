@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aincrad.launcher.domain.model.AvatarLook
+import com.aincrad.launcher.domain.model.ClassRanks
+import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.QuestBook
 import com.aincrad.launcher.domain.model.RedeemCodes
@@ -370,6 +372,27 @@ class CharacterRepository(context: Context) {
     // ---------------- Tunggangan ----------------
 
     /** Beli tunggangan. @return pesan error, atau null bila berhasil. */
+    /** Naik ke tingkat kelas berikutnya. null = sukses, selain itu pesan kesalahan. */
+    suspend fun advanceClass(): String? {
+        var error: String? = null
+        store.edit { prefs ->
+            val rank = (prefs[KEY_CLASS_RANK] ?: 1).coerceIn(1, ClassRanks.MAX_RANK)
+            val req = ClassRanks.requirements[rank + 1]
+            val level = prefs[KEY_LEVEL] ?: 1
+            val gold = prefs[KEY_COL] ?: 0L
+            when {
+                req == null -> error = "Kamu sudah mencapai tingkat kelas tertinggi."
+                level < req.first -> error = "Butuh LV ${req.first} untuk naik kelas."
+                gold < req.second -> error = "Gold tidak cukup (butuh ${formatAmount(req.second)})."
+                else -> {
+                    prefs[KEY_COL] = gold - req.second
+                    prefs[KEY_CLASS_RANK] = rank + 1
+                }
+            }
+        }
+        return error
+    }
+
     suspend fun buyMount(mountId: String): String? {
         val m = Mounts.get(mountId) ?: return "Tunggangan tidak dikenal."
         var error: String? = null
@@ -504,6 +527,7 @@ class CharacterRepository(context: Context) {
             questProgress = prefs[KEY_QUEST_PROGRESS] ?: 0,
             diamond = prefs[KEY_DIAMOND] ?: 0L,
             ownedMounts = prefs[KEY_MOUNTS]?.split(",")?.filter { it.isNotBlank() }?.toSet().orEmpty(),
+            classRank = (prefs[KEY_CLASS_RANK] ?: 1).coerceIn(1, ClassRanks.MAX_RANK),
             mount = prefs[KEY_MOUNT]?.takeIf { id -> prefs[KEY_MOUNTS]?.split(",")?.contains(id) == true },
         )
     }
@@ -578,5 +602,6 @@ class CharacterRepository(context: Context) {
         val KEY_EXPR = stringPreferencesKey("expression")
         val KEY_FACE = stringPreferencesKey("face_shape")
         val KEY_MOUNT = stringPreferencesKey("active_mount")
+        val KEY_CLASS_RANK = intPreferencesKey("class_rank")
     }
 }

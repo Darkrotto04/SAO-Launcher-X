@@ -105,15 +105,18 @@ enum class NpcRole(val title: String) {
     MERCHANT("Pasar & Premium"),
     STABLE("Tunggangan"),
     GUARD("Gerbang & Colosseum"),
+    GUIDE("Pemandu Dunia"),
+    CLASS("Guru Kelas"),
 }
 
 internal data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float)
 
 internal fun npcsFor(city: WorldArea): List<CityNpc> {
     val suffix = when (city) {
-        WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda")
-        WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale")
-        else -> listOf("Tetua Aldric", "Pandai Besi Brom", "Alkemis Mira", "Saudagar Fenn", "Penjaga Kandang Tara", "Penjaga Gerbang")
+        WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda", "Navigator Ilsa", "Laksamana Bren")
+        WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale", "Juru Kisah Orin", "Grandmaster Varr")
+        WorldArea.SYLVARIA -> listOf("Tetua Elowen", "Penempa Thalor", "Peracik Lyra", "Saudagar Fae", "Penunggang Griffin Sena", "Penjaga Akar", "Penjaga Pohon Aeris", "Arch-Druid Miren")
+        else -> listOf("Tetua Aldric", "Pandai Besi Brom", "Alkemis Mira", "Saudagar Fenn", "Penjaga Kandang Tara", "Penjaga Gerbang", "Pemandu Yui", "Guru Kelas Heath")
     }
     return listOf(
         CityNpc(NpcRole.QUEST, suffix[0], AvatarLook(Race.HUMAN, CharClass.CLERIC, Gender.MALE, hairColor = 3, outfitColor = 4, skinTone = 0, hairStyle = HairStyle.LONG), 0.14f, 0.60f),
@@ -122,6 +125,8 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
         CityNpc(NpcRole.MERCHANT, suffix[3], AvatarLook(Race.HUMAN, CharClass.ARCHER, Gender.MALE, hairColor = 0, outfitColor = 6, skinTone = 2, hairStyle = HairStyle.SPIKY), 0.62f, 0.52f),
         CityNpc(NpcRole.STABLE, suffix[4], AvatarLook(Race.BEASTKIN, CharClass.ARCHER, Gender.FEMALE, hairColor = 1, outfitColor = 3, skinTone = 1, hairStyle = HairStyle.PONYTAIL), 0.78f, 0.56f),
         CityNpc(NpcRole.GUARD, suffix[5], AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 0, outfitColor = 1, skinTone = 0, hairStyle = HairStyle.SHORT), 0.92f, 0.64f),
+        CityNpc(NpcRole.GUIDE, suffix[6], AvatarLook(Race.ANGEL, CharClass.CLERIC, Gender.FEMALE, hairColor = 0, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0.06f, 0.72f),
+        CityNpc(NpcRole.CLASS, suffix[7], AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 5, outfitColor = 2, skinTone = 0, hairStyle = HairStyle.SHORT), 0.86f, 0.46f),
     )
 }
 
@@ -430,12 +435,13 @@ internal fun NpcDialog(
     onOpenMap: () -> Unit,
     onBuyMount: (String) -> Unit,
     onSetMount: (String?) -> Unit,
+    onAdvanceClass: () -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 260.dp)
+            .heightIn(max = 300.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(Brush.verticalGradient(listOf(Color(0xF21A2A44), Color(0xF20B1424))))
             .border(1.dp, Color(0xFF81D4FA), RoundedCornerShape(10.dp))
@@ -505,6 +511,8 @@ internal fun NpcDialog(
                     DialogButton("WORLD MAP", colors.accent, Modifier.weight(1f), onOpenMap)
                 }
             }
+            NpcRole.GUIDE -> GuideContent(character, city)
+            NpcRole.CLASS -> ClassMasterContent(character, onAdvanceClass)
         }
     }
 }

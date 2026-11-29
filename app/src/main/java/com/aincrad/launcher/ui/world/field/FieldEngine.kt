@@ -222,6 +222,11 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         spawn("kobold", 6, 1350f, 850f, 300f)
         spawn("treant", 3, 2300f, 700f, 200f)
         spawn("chief", 1, 560f, 470f, 10f)
+        // Reruntuhan Kuno (barat daya) & Danau Cermin (timur)
+        spawn("kobold", 4, 470f, 2330f, 200f)
+        spawn("treant", 2, 560f, 2500f, 150f)
+        spawn("slime", 4, 2250f, 2260f, 200f)
+        spawn("hornet", 3, 2560f, 1700f, 180f)
     }
 
     /** Pindah ke titik masuk area (dari World Map). */

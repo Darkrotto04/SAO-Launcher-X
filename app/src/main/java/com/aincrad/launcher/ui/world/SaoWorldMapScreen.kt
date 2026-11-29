@@ -37,6 +37,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Castle
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.Water
 import androidx.compose.material.icons.filled.Anchor
 import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.Grass
@@ -93,8 +96,11 @@ enum class WorldArea(
     TOWN("Kota Dawnhold", "Kota awal. Di dalamnya: Tetua (quest & hadiah), pandai besi, alkemis, pasar, kandang tunggangan, gerbang Colosseum.", "Kota · Safe Zone", Icons.Filled.Castle, 0.50f, 0.84f, city = true, tiers = 1..3, mountGrades = 1..2),
     PORT("Pelabuhan Marisa", "Kota pelabuhan. Equipment tier 2-4 sampai kualitas Myth. Kandang menjual Serigala Bayangan & Griffin.", "Kota · disarankan LV 10+", Icons.Filled.Anchor, 0.86f, 0.42f, city = true, tiers = 2..4, mountGrades = 1..4),
     FORTRESS("Benteng Ironcrest", "Kota benteng di barat. Equipment tier 4-6 termasuk kualitas God. Kandang menjual Naga.", "Kota · disarankan LV 25+", Icons.Filled.Castle, 0.14f, 0.50f, city = true, tiers = 4..6, mountGrades = 1..5),
+    SYLVARIA("Desa Sylvaria", "Desa elf di dalam hutan raksasa, dijaga Pohon Dunia. Equipment tier 3-5 sampai Myth. Kandang menjual Griffin.", "Kota · disarankan LV 18+", Icons.Filled.Park, 0.54f, 0.26f, city = true, tiers = 3..5, mountGrades = 1..4),
     PLAINS("Verdant Plains", "Padang luas: Wild Boar, Blue Slime, herbal.", "LV 1-4", Icons.Filled.Grass, 0.48f, 0.62f, 1500f to 2780f),
     MINES("Copper Hills", "Bebatuan timur berisi bijih tembaga.", "LV 1-5", Icons.Filled.Whatshot, 0.80f, 0.70f, 2550f to 2500f),
+    RUINS("Reruntuhan Kuno", "Pilar runtuh dan kristal liar. Kobold & Treant menjaga sisa peradaban lama.", "LV 5-9", Icons.Filled.AccountBalance, 0.30f, 0.64f, 470f to 2380f),
+    LAKE("Danau Cermin", "Danau tenang di timur padang. Slime dan Hornet di tepiannya.", "LV 2-6", Icons.Filled.Water, 0.66f, 0.54f, 2250f to 2240f),
     WOODS("Whisper Woods", "Hutan tengah: Dire Wolf & Giant Hornet.", "LV 3-7", Icons.Filled.Forest, 0.40f, 0.42f, 1300f to 1650f),
     LAIR("Kobold Lair", "Sarang Kobold dan Treant. Boss di barat laut.", "LV 5-10", Icons.Filled.Whatshot, 0.26f, 0.20f, 1200f to 950f),
     ARENA("Colosseum", "Duel giliran cepat melawan monster acak.", "All LV", Icons.Filled.SportsKabaddi, 0.30f, 0.80f),
@@ -106,6 +112,8 @@ val WORLD_LINKS: List<Pair<WorldArea, WorldArea>> = listOf(
     WorldArea.TOWN to WorldArea.PLAINS, WorldArea.TOWN to WorldArea.ARENA,
     WorldArea.PLAINS to WorldArea.MINES, WorldArea.MINES to WorldArea.PORT, WorldArea.PLAINS to WorldArea.WOODS,
     WorldArea.WOODS to WorldArea.LAIR, WorldArea.WOODS to WorldArea.FORTRESS, WorldArea.LAIR to WorldArea.FLOOR2,
+    WorldArea.PLAINS to WorldArea.RUINS, WorldArea.PLAINS to WorldArea.LAKE, WorldArea.LAKE to WorldArea.PORT,
+    WorldArea.WOODS to WorldArea.SYLVARIA, WorldArea.SYLVARIA to WorldArea.LAIR,
 )
 
 /** Peluang dihadang monster per ruas jalan liar. */
@@ -253,6 +261,9 @@ fun SaoWorldMapScreen(
                     region(0.88f, 0.40f, 0.10f, Color(0xFFEFE0B0))   // pantai pelabuhan
                     region(0.14f, 0.50f, 0.11f, Color(0xFFA9A7B8))   // benteng
                     region(0.50f, 0.86f, 0.08f, Color(0xFFF1E6C8))   // kota awal
+                    region(0.54f, 0.26f, 0.09f, Color(0xFF5E8F45))   // hutan elf Sylvaria
+                    region(0.30f, 0.64f, 0.07f, Color(0xFFB8AFA0))   // reruntuhan
+                    drawOval(Color(0xFF64B5F6), topLeft = Offset(W * 0.61f, H * 0.50f), size = Size(W * 0.10f, H * 0.09f)) // danau
                     // Garis aliran sungai
                     drawPath(Path().apply {
                         moveTo(W * 0.62f, H * 0.08f); cubicTo(W * 0.58f, H * 0.3f, W * 0.66f, H * 0.45f, W * 0.60f, H * 0.62f)
@@ -399,7 +410,7 @@ fun SaoWorldMapScreen(
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(playerName.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
-                    Text("LV ${character.level} · ${character.charClass.label}", style = SaoTypography.itemCaption, color = colors.accent)
+                    Text("LV ${character.level} · ${character.className}", style = SaoTypography.itemCaption, color = colors.accent)
                     Text("Gold ${formatAmount(character.col)} · 💎 ${formatAmount(character.diamond)}", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f))
                 }
             }

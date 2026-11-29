@@ -126,3 +126,32 @@ data class AvatarLook(
     val expression: Expression = Expression.SMILE,
     val faceShape: FaceShape = FaceShape.ROUND,
 )
+
+/** Syarat & nama tiap tingkat kelas (naik kelas lewat NPC Guru Kelas). */
+object ClassRanks {
+    /** rank → (level minimum, biaya Gold). Rank 1 = kelas awal. */
+    val requirements = mapOf(2 to (20 to 20_000L), 3 to (50 to 200_000L), 4 to (80 to 1_000_000L))
+    const val MAX_RANK = 4
+
+    fun names(c: CharClass): List<String> = when (c) {
+        CharClass.SWORDSMAN -> listOf("Swordsman", "Blademaster", "Sword Saint", "Dual Blade Legend")
+        CharClass.KNIGHT -> listOf("Knight", "Paladin", "Holy Guardian", "Divine Aegis")
+        CharClass.ASSASSIN -> listOf("Assassin", "Shadow Stalker", "Phantom Blade", "Nightlord")
+        CharClass.MAGE -> listOf("Mage", "Sorcerer", "Archmage", "Arcane Sage")
+        CharClass.ARCHER -> listOf("Archer", "Ranger", "Sniper", "Sky Hunter")
+        CharClass.CLERIC -> listOf("Cleric", "Priest", "Bishop", "Saint")
+    }
+
+    fun name(c: CharClass, rank: Int): String = names(c)[(rank - 1).coerceIn(0, MAX_RANK - 1)]
+
+    /** Bonus tiap tingkat: semua atribut +2/rank, ATK & DEF +8%/rank. */
+    fun statBonus(rank: Int): Int = (rank - 1).coerceAtLeast(0) * 2
+    fun powerMultiplier(rank: Int): Float = 1f + 0.08f * (rank - 1).coerceAtLeast(0)
+
+    fun perk(c: CharClass, rank: Int): String = when (rank) {
+        2 -> "Semua atribut +2, ATK/DEF +8%, ${c.skillName} lebih kuat"
+        3 -> "Semua atribut +4, ATK/DEF +16%, aura kelas"
+        4 -> "Semua atribut +6, ATK/DEF +24%, gelar legenda"
+        else -> "Kelas awal"
+    }
+}
