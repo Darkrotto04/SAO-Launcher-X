@@ -85,6 +85,7 @@ import com.aincrad.launcher.domain.model.EquipSlot
 import com.aincrad.launcher.data.repository.SlotSummary
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -165,6 +166,7 @@ interface WorldActions {
     fun worldOpenShopTab(tab: ShopTab)
     fun worldSelectSlot(slot: Int)
     fun worldDeleteSlot(slot: Int)
+    fun worldRenameSlot(slot: Int, name: String)
     fun worldTravelStep(area: WorldArea)
     fun worldAmbush(area: WorldArea)
     fun worldOptimize()
@@ -215,7 +217,7 @@ fun SaoWorldScreen(
             label = "worldStage",
         ) { stage ->
             when (stage) {
-                WorldStage.LOGIN -> LoginStage(state, actions::worldSelectSlot, actions::worldDeleteSlot, actions::closeWorld, sound)
+                WorldStage.LOGIN -> LoginStage(state, actions::worldSelectSlot, actions::worldDeleteSlot, actions::worldRenameSlot, actions::closeWorld, sound)
                 WorldStage.LINKING -> LinkStartStage(actions::worldLinked, sound)
                 WorldStage.CREATE -> SaoCharacterCreator(
                     initial = character.look,
@@ -345,12 +347,14 @@ private fun LoginStage(
     state: WorldState,
     onStart: (Int) -> Unit,
     onDelete: (Int) -> Unit,
+    onRename: (Int, String) -> Unit,
     onClose: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     val colors = SaoTheme.colors
     var selected by remember(state.activeSlot) { mutableStateOf(state.activeSlot) }
-    var confirmDelete by remember { mutableStateOf<Int?>(null) }
+    var menuFor by remember { mutableStateOf<Int?>(null) }
+    var dialog by remember { mutableStateOf<Pair<String, Int>?>(null) } // (jenis, slot)
     val chosen = state.slots.getOrNull(selected)
     Row(
         modifier = Modifier
@@ -362,74 +366,79 @@ private fun LoginStage(
     ) {
         Column(Modifier.weight(1f)) {
             Text("SAO WORLD", style = SaoTypography.hudClock, color = colors.accent)
-            Text("PILIH KARAKTER · 1 slot = 1 akun", style = SaoTypography.hudDate, color = Color.White.copy(alpha = 0.7f))
+            Text("PILIH AKUN · 1 slot = 1 karakter", style = SaoTypography.hudDate, color = Color.White.copy(alpha = 0.7f))
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (i in 0 until 3) {
                     val slot = state.slots.getOrNull(i)
                     val sel = i == selected
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(190.dp)
-                            .clip(CardShape)
-                            .background(if (sel) colors.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f))
-                            .border(if (sel) 2.dp else 1.dp, if (sel) colors.accent else Color.White.copy(alpha = 0.25f), CardShape)
-                            .clickable {
-                                onPlaySound(SaoSfx.CLICK)
-                                selected = i
-                                confirmDelete = null
-                            }
-                            .padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("SLOT ${i + 1}", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
-                        if (slot == null) {
-                            Spacer(Modifier.weight(1f))
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(36.dp))
-                            Text("Buat karakter baru", style = SaoTypography.itemCaption, color = Color.White, textAlign = TextAlign.Center)
-                            Spacer(Modifier.weight(1f))
-                        } else {
-                            SaoAvatarPortrait(slot.look, 64.dp, accent = colors.accent)
-                            Spacer(Modifier.height(4.dp))
-                            Text(slot.name.ifBlank { "Pemain ${i + 1}" }.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
-                            Text("LV ${slot.level}", style = SaoTypography.itemTitle, color = colors.accent)
-                            Text("${slot.look.race.label} · ${slot.look.charClass.label}", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
-                            Spacer(Modifier.weight(1f))
-                            if (confirmDelete == i) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        "HAPUS",
-                                        style = SaoTypography.chip,
-                                        color = Color.White,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
-                                            .background(Color(0xFFD32F2F))
-                                            .clickable { onPlaySound(SaoSfx.ALERT); onDelete(i); confirmDelete = null }
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    )
-                                    Text(
-                                        "BATAL",
-                                        style = SaoTypography.chip,
-                                        color = Color.White,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
-                                            .background(Color.White.copy(alpha = 0.15f))
-                                            .clickable { onPlaySound(SaoSfx.CLICK); confirmDelete = null }
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    )
+                    Box(Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(200.dp)
+                                .clip(CardShape)
+                                .background(if (sel) colors.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f))
+                                .border(if (sel) 2.dp else 1.dp, if (sel) colors.accent else Color.White.copy(alpha = 0.25f), CardShape)
+                                .clickable {
+                                    onPlaySound(SaoSfx.CLICK)
+                                    if (slot == null) {
+                                        // Slot kosong: langsung buat karakter baru
+                                        selected = i
+                                        onStart(i)
+                                    } else {
+                                        selected = i
+                                    }
                                 }
+                                .padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text("AKUN ${i + 1}", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+                            if (slot == null) {
+                                Spacer(Modifier.weight(1f))
+                                Box(
+                                    Modifier.size(56.dp).clip(CircleShape).background(colors.accent.copy(alpha = 0.25f)).border(2.dp, colors.accent, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp)) }
+                                Spacer(Modifier.height(6.dp))
+                                Text("TAMBAH AKUN", style = SaoTypography.chip, color = Color.White, textAlign = TextAlign.Center)
+                                Text("Ketuk untuk membuat karakter", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f), textAlign = TextAlign.Center)
+                                Spacer(Modifier.weight(1f))
                             } else {
-                                Icon(
-                                    Icons.Filled.Delete,
-                                    contentDescription = "Hapus karakter",
-                                    tint = Color.White.copy(alpha = 0.6f),
+                                SaoAvatarPortrait(slot.look, 64.dp, accent = colors.accent)
+                                Spacer(Modifier.height(4.dp))
+                                Text(slot.name.ifBlank { "Pemain ${i + 1}" }.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
+                                Text("LV ${slot.level}", style = SaoTypography.itemTitle, color = colors.accent)
+                                Text(slot.className.ifBlank { slot.look.charClass.label } + " · " + slot.look.race.label, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    if (sel) "LINK START ›" else "PILIH",
+                                    style = SaoTypography.chip,
+                                    color = if (sel) colors.textOnAccent else Color.White,
+                                    textAlign = TextAlign.Center,
                                     modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .clickable { onPlaySound(SaoSfx.CLICK); confirmDelete = i }
-                                        .padding(4.dp),
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (sel) colors.accent else Color.White.copy(alpha = 0.12f))
+                                        .clickable { onPlaySound(SaoSfx.MENU_OPEN); selected = i; if (sel) onStart(i) }
+                                        .padding(vertical = 6.dp),
                                 )
+                            }
+                        }
+                        if (slot != null) {
+                            // Menu titik tiga: pengaturan akun (hapus ada di sini, dengan peringatan)
+                            Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) {
+                                Icon(
+                                    Icons.Filled.MoreVert,
+                                    contentDescription = "Pengaturan akun",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(30.dp).clip(CircleShape).clickable { onPlaySound(SaoSfx.CLICK); menuFor = i }.padding(4.dp),
+                                )
+                                androidx.compose.material3.DropdownMenu(expanded = menuFor == i, onDismissRequest = { menuFor = null }) {
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Lihat akun") }, onClick = { menuFor = null; dialog = "view" to i })
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Ganti nama") }, onClick = { menuFor = null; dialog = "rename" to i })
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Hapus karakter…", color = Color(0xFFE53935)) }, onClick = { menuFor = null; dialog = "delete" to i })
+                                }
                             }
                         }
                     }
@@ -437,8 +446,8 @@ private fun LoginStage(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                if (chosen == null) "Slot kosong: pilih gender, ras dan class di pembuatan karakter. Ras tidak bisa diganti setelahnya."
-                else "Ras & class terkunci per karakter. Untuk ras lain, buat karakter di slot lain.",
+                if (chosen == null) "Akun kosong: pilih gender, ras dan class. Ras tidak bisa diganti setelahnya."
+                else "Ras & class terkunci per akun. Untuk ras lain, buat karakter di akun lain. Ketuk ⋮ untuk pengaturan akun.",
                 style = SaoTypography.itemCaption,
                 color = Color.White.copy(alpha = 0.6f),
             )
@@ -476,6 +485,52 @@ private fun LoginStage(
                 Text("KEMBALI KE LAUNCHER", style = SaoTypography.chip, color = Color.White)
             }
         }
+    }
+    dialog?.let { (kind, i) ->
+        val slot = state.slots.getOrNull(i)
+        var name by remember(i) { mutableStateOf(slot?.name.orEmpty()) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = {
+                Text(
+                    when (kind) { "delete" -> "Hapus karakter?"; "rename" -> "Ganti nama"; else -> "Akun ${i + 1}" },
+                    style = SaoTypography.dialogTitle,
+                )
+            },
+            text = {
+                when (kind) {
+                    "delete" -> Text(
+                        "Karakter \"${slot?.name?.ifBlank { "Pemain ${i + 1}" }}\" (LV ${slot?.level}) beserta level, item, Gold, pet dan quest akan DIHAPUS PERMANEN dan tidak bisa dikembalikan.",
+                        style = SaoTypography.dialogBody,
+                    )
+                    "rename" -> androidx.compose.material3.OutlinedTextField(value = name, onValueChange = { name = it.take(16) }, singleLine = true, label = { Text("Nama") })
+                    else -> Column {
+                        Text("Nama: ${slot?.name?.ifBlank { "-" }}", style = SaoTypography.dialogBody)
+                        Text("Level: ${slot?.level}", style = SaoTypography.dialogBody)
+                        Text("Ras: ${slot?.look?.race?.label}", style = SaoTypography.dialogBody)
+                        Text("Kelas: ${slot?.className}", style = SaoTypography.dialogBody)
+                        Text("Gold: ${formatAmount(slot?.gold ?: 0)}", style = SaoTypography.dialogBody)
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    when (kind) {
+                        "delete" -> { onPlaySound(SaoSfx.ALERT); onDelete(i) }
+                        "rename" -> if (name.isNotBlank()) onRename(i, name)
+                    }
+                    dialog = null
+                }) {
+                    Text(
+                        when (kind) { "delete" -> "HAPUS PERMANEN"; "rename" -> "SIMPAN"; else -> "TUTUP" },
+                        color = if (kind == "delete") Color(0xFFE53935) else colors.accent,
+                    )
+                }
+            },
+            dismissButton = {
+                if (kind != "view") androidx.compose.material3.TextButton(onClick = { dialog = null }) { Text("BATAL") }
+            },
+        )
     }
 }
 

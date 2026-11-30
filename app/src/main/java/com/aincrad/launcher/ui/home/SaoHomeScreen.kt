@@ -239,7 +239,24 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 .padding(bottom = 12.dp),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                HomeShortcutDock(
+                if (state.honeycomb) HoneycombHome(
+                    apps = state.homeShortcuts,
+                    iconScale = state.iconScale,
+                    onClick = {
+                        viewModel.playSound(SaoSfx.CLICK)
+                        viewModel.onHomeShortcutClick(it)
+                    },
+                    onLongClick = {
+                        viewModel.playSound(SaoSfx.CLICK)
+                        viewModel.onHomeShortcutLongClick(it)
+                    },
+                    onAdd = {
+                        viewModel.playSound(SaoSfx.CLICK)
+                        viewModel.startAddHomeShortcut()
+                    },
+                    onMove = viewModel::moveHomeShortcut,
+                    onPlaySound = viewModel::playSound,
+                ) else HomeShortcutDock(
                     apps = state.homeShortcuts,
                     onClick = {
                         viewModel.playSound(SaoSfx.CLICK)
@@ -254,25 +271,29 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         viewModel.startAddHomeShortcut()
                     },
                 )
+                if (state.showHint) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = hintText(state.gestures),
                     style = SaoTypography.hudLabel,
                     color = colors.hudText.copy(alpha = 0.65f),
                 )
+                }
             }
         }
 
+        val sideRight = state.sidebarRight
         Row(
             modifier = Modifier
-                .align(Alignment.CenterStart)
+                .align(if (sideRight) Alignment.CenterEnd else Alignment.CenterStart)
                 .fillMaxHeight()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(start = EdgePadding, top = 8.dp, bottom = 8.dp),
+                .padding(start = if (sideRight) 0.dp else EdgePadding, end = if (sideRight) EdgePadding else 0.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+          val menu: @Composable () -> Unit = {
             SaoCircularMenu(
                 visible = state.isMenuOpen,
                 selected = state.selectedCategory,
@@ -282,8 +303,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 onButtonCenterY = { cat, y -> buttonCenters[cat] = y },
                 modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
             )
-
-            Spacer(Modifier.width(PanelGap))
+          }
+          if (!sideRight) { menu(); Spacer(Modifier.width(PanelGap)) }
 
             SaoSubMenuHost(
                 category = if (state.isMenuOpen) state.selectedCategory else null,
@@ -413,10 +434,15 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         onSaoAppsChange = viewModel::setSaoApps,
                         onOpenSaoApp = viewModel::openSaoApp,
                         onDefaultApps = viewModel::requestDefaultApps,
+                        display = com.aincrad.launcher.ui.components.DisplayActions(
+                            state.sidebarRight, state.honeycomb, state.iconScale, state.showHint,
+                            viewModel::setSidebarRight, viewModel::setHoneycomb, viewModel::setIconScale, viewModel::setShowHint,
+                        ),
                         modifier = panelModifier,
                     )
                 }
             }
+          if (sideRight) { Spacer(Modifier.width(PanelGap)); menu() }
 
         }
 
@@ -433,13 +459,13 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             Canvas(Modifier.fillMaxSize()) {
                 val b = panelBounds
                 val y = pointerY.coerceIn(b.top + 18.dp.toPx(), b.bottom - 18.dp.toPx())
-                val left = b.left - 1.dp.toPx()
-                val tip = 12.dp.toPx()
+                val left = if (sideRight) b.right + 1.dp.toPx() else b.left - 1.dp.toPx()
+                val tip = if (sideRight) -12.dp.toPx() else 12.dp.toPx()
                 val half = 11.dp.toPx()
                 // garis tulang vertikal di kiri panel
                 drawLine(
                     Brush.verticalGradient(listOf(Color.Transparent, colors.panelBorder, colors.panelBorder, Color.Transparent), startY = b.top, endY = b.bottom),
-                    Offset(left - 3.dp.toPx(), b.top), Offset(left - 3.dp.toPx(), b.bottom),
+                    Offset(left - (if (sideRight) -3 else 3).dp.toPx(), b.top), Offset(left - (if (sideRight) -3 else 3).dp.toPx(), b.bottom),
                     strokeWidth = 2.dp.toPx(), alpha = pointerAlpha * 0.9f,
                 )
                 val tri = Path().apply {
@@ -668,5 +694,123 @@ private fun WorldOrientation(landscape: Boolean) {
             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
         onDispose { }
+    }
+}
+
+
+/**
+ * Layar utama gaya sarang lebah: hanya 1 tombol Home bulat.
+ * Ketuk → ikon bulat muncul dari bawah tersusun heksagonal (transisi pegas seperti menu utama).
+ * Mode ATUR: geser posisi ikon ke kiri/kanan.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HoneycombHome(
+    apps: List<AppInfo>,
+    iconScale: Float,
+    onClick: (AppInfo) -> Unit,
+    onLongClick: (AppInfo) -> Unit,
+    onAdd: () -> Unit,
+    onMove: (AppInfo, Int) -> Unit,
+    onPlaySound: (SaoSfx) -> Unit,
+) {
+    val colors = SaoTheme.colors
+    var open by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    val cell = (54f * iconScale).dp
+    val gap = 8.dp
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        AnimatedVisibility(
+            visible = open,
+            enter = androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.72f, stiffness = 380f)) { it / 2 } +
+                androidx.compose.animation.scaleIn(spring(dampingRatio = 0.7f, stiffness = 380f), initialScale = 0.6f) + fadeIn(tween(220)),
+            exit = androidx.compose.animation.slideOutVertically(tween(180)) { it / 2 } + androidx.compose.animation.scaleOut(tween(180), targetScale = 0.7f) + fadeOut(tween(160)),
+        ) {
+            val cells: List<AppInfo?> = if (apps.size < MAX_HOME_SHORTCUTS) apps + null else apps
+            // Baris berselang 4-3-4 dengan offset setengah sel → pola sarang lebah
+            val rows = buildList {
+                var i = 0; var r = 0
+                while (i < cells.size) { val n = if (r % 2 == 0) 4 else 3; add(cells.subList(i, minOf(cells.size, i + n))); i += n; r++ }
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color.Black.copy(alpha = 0.32f))
+                    .border(1.dp, colors.hudBarBorder.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                rows.forEachIndexed { ri, row ->
+                    var staggered = 0
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        row.forEachIndexed { ci, app ->
+                            val index = rows.take(ri).sumOf { it.size } + ci
+                            var shown by remember { mutableStateOf(false) }
+                            LaunchedEffect(Unit) { kotlinx.coroutines.delay(30L * index); shown = true }
+                            val sc by animateFloatAsState(if (shown) 1f else 0.3f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "hc")
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.width(cell + 10.dp).graphicsLayer { scaleX = sc; scaleY = sc; alpha = sc },
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(cell)
+                                        .clip(CircleShape)
+                                        .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), colors.accent.copy(alpha = 0.35f))))
+                                        .border(2.dp, if (editing) Color(0xFFFFD54F) else colors.hudBarBorder, CircleShape)
+                                        .combinedClickable(
+                                            onClick = { if (app == null) onAdd() else if (!editing) { open = false; onClick(app) } },
+                                            onLongClick = { if (app != null) onLongClick(app) },
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (app != null) Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(cell * 0.72f).clip(CircleShape))
+                                    else Icon(Icons.Filled.Add, contentDescription = "Tambah", tint = colors.accent)
+                                }
+                                if (editing && app != null) {
+                                    Row {
+                                        Text("◀", color = Color.White, style = SaoTypography.chip, modifier = Modifier.clip(CircleShape).clickable { onPlaySound(SaoSfx.CLICK); onMove(app, -1) }.padding(horizontal = 6.dp))
+                                        Text("▶", color = Color.White, style = SaoTypography.chip, modifier = Modifier.clip(CircleShape).clickable { onPlaySound(SaoSfx.CLICK); onMove(app, 1) }.padding(horizontal = 6.dp))
+                                    }
+                                } else {
+                                    Text(app?.label ?: "TAMBAH", style = SaoTypography.itemCaption, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            staggered++
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    if (editing) "SELESAI" else "ATUR POSISI",
+                    style = SaoTypography.chip,
+                    color = if (editing) Color(0xFF0B1424) else Color.White,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (editing) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.12f))
+                        .clickable { onPlaySound(SaoSfx.CLICK); editing = !editing }
+                        .padding(horizontal = 14.dp, vertical = 5.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        val rot by animateFloatAsState(if (open) 45f else 0f, spring(dampingRatio = 0.6f, stiffness = 400f), label = "homeRot")
+        Box(
+            modifier = Modifier
+                .size(62.dp)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = 0.9f), colors.accent.copy(alpha = 0.35f))))
+                .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                .clickable { onPlaySound(if (open) SaoSfx.CLICK else SaoSfx.MENU_OPEN); open = !open; if (!open) editing = false },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (open) Icons.Filled.Add else Icons.Filled.Home,
+                contentDescription = "Home",
+                tint = Color.White,
+                modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = rot },
+            )
+        }
     }
 }

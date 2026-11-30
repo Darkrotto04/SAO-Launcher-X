@@ -140,6 +140,10 @@ data class LauncherUiState(
     val hideStatusBar: Boolean = false,
     val globalGestureNav: Boolean = false,
     val saoApps: Boolean = true,
+    val sidebarRight: Boolean = false,
+    val honeycomb: Boolean = true,
+    val iconScale: Float = 1f,
+    val showHint: Boolean = true,
     val world: WorldState? = null,
     val homeShortcuts: List<AppInfo> = emptyList(),
     val pendingHomeAdd: Boolean = false,
@@ -602,6 +606,12 @@ class LauncherViewModel(
         local.update { it.copy(globalGestureNav = systemActions.isGlobalGestureNav()) }
     }
 
+    fun setSidebarRight(on: Boolean) { viewModelScope.launch { settings.setSidebarRight(on) } }
+    fun setHoneycomb(on: Boolean) { viewModelScope.launch { settings.setHoneycomb(on) } }
+    fun setIconScale(v: Float) { viewModelScope.launch { settings.setIconScale(v) } }
+    fun setShowHint(on: Boolean) { viewModelScope.launch { settings.setShowHint(on) } }
+    fun moveHomeShortcut(app: AppInfo, delta: Int) { viewModelScope.launch { settings.moveHomeShortcut(app.key, delta) } }
+
     fun setSaoApps(on: Boolean) {
         viewModelScope.launch { settings.setSaoApps(on) }
     }
@@ -617,12 +627,14 @@ class LauncherViewModel(
 
     fun showSystemGestureGuide() {
         showInfo(
-            "HyperOS mengunci gesture layar penuh ke launcher bawaan Xiaomi.\n\n" +
-                "Tanpa root:\n" +
-                "1. Pasang aplikasi gesture dari Play Store (mis. Edge Gestures / Ubikitouch) untuk Back dan Home di semua aplikasi.\n" +
-                "2. Di SAO Launcher, aktifkan \"Sembunyikan Nav Bar\" agar layar utama penuh.\n\n" +
-                "Menyembunyikan nav bar di semua aplikasi butuh perintah ADB " +
-                "(settings put global force_fsg_nav_bar 1) dan Developer Options; matikan lagi setelahnya agar aplikasi bank tetap aman.",
+            "Semua lewat Setelan Xiaomi, TANPA root/hack:\n\n" +
+                "1. Setelan › Layar Utama › Navigasi sistem › pilih \"Gestur\". Di HyperOS terbaru gestur tetap jalan dengan launcher pihak ketiga seperti SAO Launcher. " +
+                "Jika pilihannya abu-abu, HyperOS versi HP kamu masih menguncinya untuk launcher bawaan.\n" +
+                "2. Di menu yang sama: matikan \"Tampilkan indikator gestur\" agar garis bawah hilang.\n" +
+                "3. Setelan › Fitur tambahan › Pintasan gerakan: screenshot 3 jari, ketuk dua kali tombol daya untuk kamera, dll. Semua tetap bekerja di SAO Launcher.\n" +
+                "4. Setelan › Fitur tambahan › Ketuk bagian belakang (jika ada): ketuk 2x/3x punggung HP untuk buka aplikasi.\n" +
+                "5. Di SAO Launcher: Menu › System › Gesture layar utama (swipe/ketuk 2x) bisa diatur sendiri.\n\n" +
+                "Tidak perlu Developer Options. Aplikasi bank tetap aman.",
         )
     }
 
@@ -865,6 +877,13 @@ class LauncherViewModel(
                 soundManager.play(SaoSfx.ALERT)
                 showInfo("NAIK KELAS! Kamu sekarang ${c.className}.\n${com.aincrad.launcher.domain.model.ClassRanks.perk(c.charClass, c.classRank)}.")
             }
+        }
+    }
+
+    override fun worldRenameSlot(slot: Int, name: String) {
+        viewModelScope.launch {
+            characterRepo.renameSlot(slot, name)
+            refreshSlots()
         }
     }
 
@@ -1470,6 +1489,10 @@ class LauncherViewModel(
             hideStatusBar = s.hideStatusBar,
             globalGestureNav = l.globalGestureNav,
             saoApps = s.saoApps,
+            sidebarRight = s.sidebarRight,
+            honeycomb = s.honeycomb,
+            iconScale = s.iconScale,
+            showHint = s.showHint,
             world = l.world,
             homeShortcuts = s.homeShortcuts.mapNotNull { byKey[it] },
             pendingHomeAdd = l.pendingHomeAdd,

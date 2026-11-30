@@ -654,6 +654,7 @@ fun SaoSystemPanel(
     onSaoAppsChange: (Boolean) -> Unit = {},
     onOpenSaoApp: (String) -> Unit = {},
     onDefaultApps: () -> Unit = {},
+    display: DisplayActions = DisplayActions(),
     modifier: Modifier = Modifier,
 ) {
     val colors = SaoTheme.colors
@@ -719,6 +720,26 @@ fun SaoSystemPanel(
                 onPlaySound(SaoSfx.CLICK)
                 onGlobalGestureNavChange(it)
             }
+            Spacer(Modifier.height(10.dp))
+            PanelSectionLabel("Tampilan Layar")
+            Spacer(Modifier.height(6.dp))
+            SaoSwitchRow("Menu samping di kanan", "Pindahkan menu bulat SAO ke sisi kanan layar.", display.sidebarRight) {
+                onPlaySound(SaoSfx.CLICK); display.onSidebarRight(it)
+            }
+            SaoSwitchRow("Layar utama sarang lebah", "1 tombol Home; ketuk untuk memunculkan ikon bulat tersusun heksagonal. Mati = dock biasa.", display.honeycomb) {
+                onPlaySound(SaoSfx.CLICK); display.onHoneycomb(it)
+            }
+            SaoSwitchRow("Petunjuk gesture", "Tampilkan teks petunjuk di bawah layar utama.", display.showHint) {
+                onPlaySound(SaoSfx.CLICK); display.onShowHint(it)
+            }
+            var scale by remember(display.iconScale) { mutableFloatStateOf(display.iconScale) }
+            Text("Ukuran ikon: ${(scale * 100).toInt()}%", style = SaoTypography.chip, color = colors.textPrimary)
+            Slider(
+                value = scale, onValueChange = { scale = it }, valueRange = 0.8f..1.3f,
+                onValueChangeFinished = { display.onIconScale(scale); onPlaySound(SaoSfx.CLICK) },
+                colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent, inactiveTrackColor = colors.separator),
+            )
+            Text("Tema warna ada di menu Profil › Tema.", style = SaoTypography.itemCaption, color = colors.textSecondary)
             Spacer(Modifier.height(10.dp))
             PanelSectionLabel("Aplikasi SAO")
             Spacer(Modifier.height(6.dp))
@@ -958,3 +979,16 @@ private fun formatDuration(millis: Long): String {
     val minutes = totalMinutes % 60
     return if (hours > 0) "${hours}j ${minutes}m" else "${minutes}m"
 }
+
+
+/** Pengaturan tampilan layar utama. */
+data class DisplayActions(
+    val sidebarRight: Boolean = false,
+    val honeycomb: Boolean = true,
+    val iconScale: Float = 1f,
+    val showHint: Boolean = true,
+    val onSidebarRight: (Boolean) -> Unit = {},
+    val onHoneycomb: (Boolean) -> Unit = {},
+    val onIconScale: (Float) -> Unit = {},
+    val onShowHint: (Boolean) -> Unit = {},
+)

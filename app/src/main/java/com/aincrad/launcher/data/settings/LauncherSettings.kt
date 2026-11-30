@@ -41,6 +41,14 @@ data class SettingsSnapshot(
     val saoApps: Boolean = true,
     /** Shortcut aplikasi di layar utama (AppInfo.key), berurutan. */
     val homeShortcuts: List<String> = emptyList(),
+    /** Menu samping di kanan layar (default kiri). */
+    val sidebarRight: Boolean = false,
+    /** Layar utama: 1 tombol Home + popup sarang lebah. false = dock biasa. */
+    val honeycomb: Boolean = true,
+    /** Skala ikon layar utama 0.8..1.3. */
+    val iconScale: Float = 1f,
+    /** Tampilkan teks petunjuk gesture di bawah. */
+    val showHint: Boolean = true,
 )
 
 const val FAVORITE_SLOTS = 6
@@ -74,6 +82,10 @@ class LauncherSettings(context: Context) {
                 hideStatusBar = prefs[KEY_HIDE_STATUS] ?: false,
                 saoApps = prefs[KEY_SAO_APPS] ?: true,
                 homeShortcuts = prefs[KEY_HOME_SHORTCUTS]?.split(PAIR_SEP)?.filter { it.isNotBlank() }.orEmpty(),
+                sidebarRight = prefs[KEY_SIDEBAR_RIGHT] ?: false,
+                honeycomb = prefs[KEY_HONEYCOMB] ?: true,
+                iconScale = prefs[KEY_ICON_SCALE] ?: 1f,
+                showHint = prefs[KEY_SHOW_HINT] ?: true,
             )
         }
 
@@ -171,7 +183,25 @@ class LauncherSettings(context: Context) {
         store.edit { it[KEY_SAO_APPS] = on }
     }
 
+    suspend fun setSidebarRight(on: Boolean) { store.edit { it[KEY_SIDEBAR_RIGHT] = on } }
+    suspend fun setHoneycomb(on: Boolean) { store.edit { it[KEY_HONEYCOMB] = on } }
+    suspend fun setIconScale(v: Float) { store.edit { it[KEY_ICON_SCALE] = v.coerceIn(0.8f, 1.3f) } }
+    suspend fun setShowHint(on: Boolean) { store.edit { it[KEY_SHOW_HINT] = on } }
+
     // ---------------- Shortcut layar utama ----------------
+
+    /** Geser posisi shortcut (delta -1 = ke kiri, +1 = ke kanan). */
+    suspend fun moveHomeShortcut(appKey: String, delta: Int) {
+        store.edit { prefs ->
+            val list = prefs[KEY_HOME_SHORTCUTS]?.split(PAIR_SEP)?.filter { it.isNotBlank() }.orEmpty().toMutableList()
+            val i = list.indexOf(appKey)
+            val j = i + delta
+            if (i >= 0 && j in list.indices) {
+                list.removeAt(i); list.add(j, appKey)
+                prefs[KEY_HOME_SHORTCUTS] = list.joinToString(PAIR_SEP)
+            }
+        }
+    }
 
     /** @return false bila sudah penuh atau sudah ada. */
     suspend fun addHomeShortcut(appKey: String): Boolean {
@@ -226,6 +256,10 @@ class LauncherSettings(context: Context) {
         val KEY_HIDE_NAV = booleanPreferencesKey("hide_nav_bar")
         val KEY_HIDE_STATUS = booleanPreferencesKey("hide_status_bar")
         val KEY_SAO_APPS = booleanPreferencesKey("sao_apps")
+        val KEY_SIDEBAR_RIGHT = booleanPreferencesKey("sidebar_right")
+        val KEY_HONEYCOMB = booleanPreferencesKey("home_honeycomb")
+        val KEY_ICON_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("icon_scale")
+        val KEY_SHOW_HINT = booleanPreferencesKey("show_hint")
         val KEY_HOME_SHORTCUTS = stringPreferencesKey("home_shortcuts")
         val KEY_PLAYER_NAME = stringPreferencesKey("player_name")
         val KEY_THEME = stringPreferencesKey("theme_id")

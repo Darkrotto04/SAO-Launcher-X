@@ -58,7 +58,7 @@ private val Context.characterStore3: DataStore<Preferences> by preferencesDataSt
 private val Context.slotStore: DataStore<Preferences> by preferencesDataStore(name = "sao_slots")
 
 /** Ringkasan slot karakter untuk layar login. */
-data class SlotSummary(val slot: Int, val name: String, val level: Int, val look: AvatarLook)
+data class SlotSummary(val slot: Int, val name: String, val level: Int, val look: AvatarLook, val gold: Long = 0, val className: String = "")
 
 /** Hasil penambahan EXP: berapa level yang naik. */
 data class ExpResult(val levelsGained: Int, val newLevel: Int)
@@ -115,12 +115,16 @@ class CharacterRepository(context: Context) {
     suspend fun slotSummaries(): List<SlotSummary?> = stores.mapIndexed { i, st ->
         val p = runCatching { st.data.first() }.getOrNull() ?: return@mapIndexed null
         if (p[KEY_CREATED] != true) null
-        else decode(p).let { c -> SlotSummary(i, p[KEY_NAME].orEmpty(), c.level, c.look) }
+        else decode(p).let { c -> SlotSummary(i, p[KEY_NAME].orEmpty(), c.level, c.look, c.col, c.className) }
     }
 
     /** Hapus karakter di slot (tidak bisa dibatalkan). */
     suspend fun deleteSlot(slot: Int) {
         stores[slot].edit { it.clear() }
+    }
+
+    suspend fun renameSlot(slot: Int, name: String) {
+        stores[slot.coerceIn(0, SLOT_COUNT - 1)].edit { it[KEY_NAME] = name.trim().take(16) }
     }
 
     suspend fun setName(name: String) {
