@@ -92,8 +92,17 @@ enum class FieldSkill(val label: String, val cooldown: Float, val mpCost: Int, v
     CLASS_SKILL("Skill", 5f, 12, SkillUnlock.CLASS),
     WHIRL("Spin", 7f, 10, SkillUnlock.WHIRL),
     FIRST_AID("Heal", 15f, 15, SkillUnlock.FIRST_AID),
-    /** Skill kedua dari gulungan; cooldown & MP mengikuti [ScrollSkill]. */
-    SECOND("Skill 2", 5f, 0, SkillUnlock.CLASS),
+    /** Skill dari gulungan (3 slot); cooldown & MP mengikuti [ScrollSkill]. */
+    SCROLL_1("Skill 1", 5f, 0, SkillUnlock.CLASS),
+    SCROLL_2("Skill 2", 5f, 0, SkillUnlock.CLASS),
+    SCROLL_3("Skill 3", 5f, 0, SkillUnlock.CLASS),
+    ;
+    val scrollSlot: Int get() = when (this) { SCROLL_1 -> 0; SCROLL_2 -> 1; SCROLL_3 -> 2; else -> -1 }
+}
+
+/** Buff berbatas waktu (ditampilkan dengan sisa detik). */
+class TimedBuff(val name: String, val color: Color, val total: Float, val atk: Float = 0f, val def: Float = 0f, val speed: Float = 0f) {
+    var left = total
 }
 
 /**
@@ -486,8 +495,21 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         effects += Effect(EffectType.DASH, px, py - 40f, Color(0xFF80DEEA), 60f, 0.35f, atan2(dashDy, dashDx))
     }
 
+    fun scrollOf(skill: FieldSkill) = if (skill.scrollSlot >= 0) character.scrollSlots[skill.scrollSlot] else null
+
     fun cooldownOf(skill: FieldSkill): Float =
-        if (skill == FieldSkill.SECOND) character.secondSkillDef?.cooldown ?: 5f else skill.cooldown
+        if (skill.scrollSlot >= 0) scrollOf(skill)?.cooldown ?: 5f else skill.cooldown
+
+    /** Buff aktif berbatas waktu. */
+    val buffs = mutableListOf<TimedBuff>()
+    fun addBuff(b: TimedBuff) {
+        buffs.removeAll { it.name == b.name }
+        buffs += b
+        floats += FloatText(b.name, px, py - 150f, b.color, false)
+    }
+    private val buffAtk get() = 1f + buffs.sumOf { it.atk.toDouble() }.toFloat()
+    private val buffDef get() = buffs.sumOf { it.def.toDouble() }.toFloat().coerceAtMost(0.7f)
+    val buffSpeed get() = 1f + buffs.sumOf { it.speed.toDouble() }.toFloat()
 
     private fun elementFx(el: Element, x: Float, y: Float, radius: Float, angle: Float = 0f) {
         val type = when (el) {
@@ -569,8 +591,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             floats += FloatText("Terbuka di LV ${skill.unlock.level}", px, py - 110f, Color(0xFFFFD54F), false)
             return
         }
-        val scroll = if (skill == FieldSkill.SECOND) character.secondSkillDef ?: run {
-            floats += FloatText("Pelajari gulungan skill di Guru Kelas", px, py - 110f, Color(0xFFFFD54F), false)
+        val scroll = if (skill.scrollSlot >= 0) scrollOf(skill) ?: run {
+            floats += FloatText("Slot kosong: atur di menu Skill", px, py - 110f, Color(0xFFFFD54F), false)
             return
         } else null
         val cost = when {
@@ -588,8 +610,21 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 if (target == null && character.charClass != CharClass.CLERIC) return
                 castClassSkill(target)
             }
-            FieldSkill.SECOND -> if (scroll == null || !castScroll(scroll)) return
+            FieldSkill.SCROLL_1, FieldSkill.SCROLL_2, FieldSkill.SCROLL_3 -> {
+                if (scroll == null || !castScroll(scroll)) return
+                // Buff elemen dari gulungan
+                when (scroll.element) {
+                    Element.WIND -> addBuff(TimedBuff("Angin Kencang", Color(0xFF80CBC4), 8f, speed = 0.25f))
+                    Element.EARTH -> addBuff(TimedBuff("Kulit Batu", Color(0xFFA1887F), 10f, def = 0.25f))
+                    Element.HOLY -> addBuff(TimedBuff("Perisai Cahaya", Color(0xFFFFF59D), 8f, def = 0.2f))
+                    Element.FIRE -> addBuff(TimedBuff("Semangat Api", Color(0xFFFF7043), 8f, atk = 0.15f))
+                    Element.LIGHTNING -> addBuff(TimedBuff("Refleks Petir", Color(0xFFFFEB3B), 6f, speed = 0.15f, atk = 0.1f))
+                    Element.SHADOW -> addBuff(TimedBuff("Aura Mawar Hitam", Color(0xFFB388FF), 12f, atk = 0.3f))
+                    Element.ICE -> addBuff(TimedBuff("Zirah Es", Color(0xFF81D4FA), 8f, def = 0.15f))
+                }
+            }
             FieldSkill.WHIRL -> {
+                addBuff(TimedBuff("Amarah", Color(0xFFFFB74D), 6f, atk = 0.15f))
                 effects += Effect(EffectType.RING, px, py - 20f, Color(0xFFFFD54F), 150f, 0.45f)
                 effects += Effect(EffectType.WIND, px, py - 20f, Color(0xFF80CBC4), 150f, 0.5f)
                 monsters.filter { it.alive && dist(it.x, it.y, px, py) < 150f }.forEach {
@@ -665,6 +700,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         while (dYaw < -Math.PI) dYaw += (2 * Math.PI).toFloat()
         yaw += dYaw * min(1f, dt * 12f)
         for (i in skillCd.indices) skillCd[i] = max(0f, skillCd[i] - dt)
+        buffs.forEach { it.left -= dt }
+        buffs.removeAll { it.left <= 0f }
         attackCd = max(0f, attackCd - dt)
         dashCd = max(0f, dashCd - dt)
         exitCd = max(0f, exitCd - dt)
@@ -885,7 +922,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     fun skillUnlocked(skill: FieldSkill): Boolean = character.skillUnlocked(skill.unlock)
 
-    private fun playerSpeed(): Float = (210f + character.totalOf(StatType.AGI) * 2f) * (1f + (character.mountDef?.speedBonus ?: 0f)) * (if (running) 1.5f else 1f)
+    private fun playerSpeed(): Float = (210f + character.totalOf(StatType.AGI) * 2f) * (1f + (character.mountDef?.speedBonus ?: 0f)) * (if (running) 1.5f else 1f) * buffSpeed
 
     private fun acquireTarget(range: Float): FieldMonster? {
         target?.let { if (dist(it.x, it.y, px, py) <= range) return it }
@@ -929,6 +966,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             CharClass.SWORDSMAN -> Color(0xFF4FC3F7)
         }
         floats += FloatText(cls.skillName, px, py - 130f, color, false)
+        when (cls) {
+            CharClass.KNIGHT -> addBuff(TimedBuff("Benteng Ksatria", Color(0xFF90CAF9), 8f, def = 0.3f))
+            CharClass.CLERIC -> addBuff(TimedBuff("Berkat Suci", Color(0xFFFFF59D), 10f, def = 0.15f, atk = 0.1f))
+            CharClass.ASSASSIN -> addBuff(TimedBuff("Langkah Bayangan", Color(0xFFB388FF), 5f, speed = 0.3f))
+            else -> Unit
+        }
         if (cls == CharClass.CLERIC) {
             val heal = (maxHp * 0.35f).roundToInt()
             hp = min(maxHp, hp + heal)
@@ -965,8 +1008,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         targetId = m.id
     }
 
-    private fun damageMonster(m: FieldMonster, dmg: Int, crit: Boolean) {
+    private fun damageMonster(m: FieldMonster, rawDmg: Int, crit: Boolean) {
         if (!m.alive) return
+        val dmg = (rawDmg * buffAtk).roundToInt().coerceAtLeast(1)
         m.hp = max(0, m.hp - dmg)
         m.hitFlash = 1f
         floats += FloatText(if (crit) "$dmg!" else "$dmg", m.x + rnd.nextFloat() * 20f - 10f, m.y - 70f, if (crit) Color(0xFFFFAB00) else Color.White, crit)
@@ -990,7 +1034,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             floats += FloatText("MISS", px, py - 90f, Color(0xFFB0BEC5), false)
             return
         }
-        val dmg = rollDamage(m.def.attack, character.defense)
+        val dmg = (rollDamage(m.def.attack, character.defense) * (1f - buffDef)).roundToInt().coerceAtLeast(1)
         hp = max(0, hp - dmg)
         hurtAnim = 1f
         combatTimer = 3f

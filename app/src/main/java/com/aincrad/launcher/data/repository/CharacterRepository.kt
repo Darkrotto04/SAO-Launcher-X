@@ -597,9 +597,35 @@ class CharacterRepository(context: Context) {
         return error
     }
 
+    /** Pasang gulungan ke slot kosong pertama (atau slot 1 bila penuh). */
     suspend fun setSecondSkill(id: String) {
         store.edit { prefs ->
-            if (prefs[KEY_SCROLLS]?.split(",")?.contains(id) == true) prefs[KEY_SECOND] = id
+            if (prefs[KEY_SCROLLS]?.split(",")?.contains(id) != true) return@edit
+            val s = slotsOf(prefs)
+            if (id in s) return@edit
+            val i = s.indexOfFirst { it.isEmpty() }.let { if (it < 0) 0 else it }
+            s[i] = id
+            prefs[KEY_SECOND] = s.joinToString(",")
+        }
+    }
+
+    private fun slotsOf(prefs: Preferences): MutableList<String> {
+        val raw = prefs[KEY_SECOND].orEmpty().split(",")
+        return MutableList(3) { raw.getOrNull(it).orEmpty() }
+    }
+
+    /** Pasang (id) atau lepas (null) skill gulungan di slot 0..2; bila sudah di slot lain, ditukar. */
+    suspend fun setScrollSlot(slot: Int, id: String?) {
+        if (slot !in 0..2) return
+        store.edit { prefs ->
+            val s = slotsOf(prefs)
+            if (id == null) { s[slot] = "" } else {
+                if (prefs[KEY_SCROLLS]?.split(",")?.contains(id) != true) return@edit
+                val other = s.indexOf(id)
+                if (other >= 0 && other != slot) s[other] = s[slot]
+                s[slot] = id
+            }
+            prefs[KEY_SECOND] = s.joinToString(",")
         }
     }
 

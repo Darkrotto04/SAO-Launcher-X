@@ -854,6 +854,10 @@ class LauncherViewModel(
         }
     }
 
+    override fun worldSetScrollSlot(slot: Int, id: String?) {
+        viewModelScope.launch { characterRepo.setScrollSlot(slot, id) }
+    }
+
     override fun worldBuyPetGear(id: String) {
         viewModelScope.launch {
             val err = characterRepo.buyPetGear(id)
@@ -883,7 +887,7 @@ class LauncherViewModel(
             val error = characterRepo.buyScroll(id)
             if (error != null) showInfo(error) else {
                 soundManager.play(SaoSfx.ALERT)
-                showInfo("Gulungan dipelajari! ${com.aincrad.launcher.domain.model.ScrollSkill.get(id)?.label} terpasang di tombol SKILL 2.")
+                showInfo("Gulungan dipelajari! ${com.aincrad.launcher.domain.model.ScrollSkill.get(id)?.label} terpasang di slot skill (atur di menu Skill).")
             }
         }
     }

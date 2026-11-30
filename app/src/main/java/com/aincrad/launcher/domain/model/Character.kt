@@ -320,7 +320,12 @@ data class CharacterState(
     val className: String
         get() = if (isSecretClass) "Mawar Hitam (" + hybrid.joinToString("/") { it.label } + ")" else ClassRanks.name(charClass, classRank)
 
-    val secondSkillDef: ScrollSkill? get() = ScrollSkill.get(secondSkill)?.takeIf { it.name in learnedScrolls }
+    val secondSkillDef: ScrollSkill? get() = scrollSlots.firstOrNull()
+    /** 3 slot skill gulungan (null = kosong). Disimpan "A,B,C" di [secondSkill]. */
+    val scrollSlots: List<ScrollSkill?> get() {
+        val ids = secondSkill.orEmpty().split(",")
+        return List(3) { i -> ScrollSkill.get(ids.getOrNull(i))?.takeIf { it.name in learnedScrolls } }
+    }
 
     private fun hasClass(c: CharClass) = charClass == c || (isSecretClass && c in hybrid)
 

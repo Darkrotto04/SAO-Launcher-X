@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.world
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,6 +110,7 @@ fun SaoStatusWindows(
     onSetMount: (String?) -> Unit = {},
     onEquipPetGear: (String, String, Boolean) -> Unit = { _, _, _ -> },
     page: Int = 0,
+    onSetScrollSlot: (Int, String?) -> Unit = { _, _ -> },
 ) {
     Box(
         Modifier
@@ -139,7 +141,10 @@ fun SaoStatusWindows(
                     onOptimize = { onPlaySound(SaoSfx.ALERT); onOptimize() },
                 )
             }
-            if (page >= 2) Window(if (page == 2) "Pet" else "Tunggangan", Modifier.width(380.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
+            if (page == 4) Window("Atur Skill", Modifier.width(420.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
+                SkillSlotsPanel(character) { slot, id -> onPlaySound(SaoSfx.CLICK); onSetScrollSlot(slot, id) }
+            }
+            if (page in 2..3) Window(if (page == 2) "Pet" else "Tunggangan", Modifier.width(380.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
                 PetMountPanel(
                     character, if (page == 2) 0 else 1,
                     { onPlaySound(SaoSfx.CLICK); onSetPet(it) },
@@ -774,5 +779,55 @@ private fun PetMountPanel(
                 }
             }
         }
+    }
+}
+
+
+/** Pasang/lepas/tukar skill gulungan di 3 slot. Pilih slot lalu ketuk skill. */
+@Composable
+private fun SkillSlotsPanel(character: CharacterState, onSet: (Int, String?) -> Unit) {
+    var sel by remember { mutableIntStateOf(0) }
+    val slots = character.scrollSlots
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("SLOT SKILL (maks 3)", style = SaoTypography.chip, color = Color(0xFF80DEEA))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            slots.forEachIndexed { i, sk ->
+                val on = sel == i
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                        .background(if (on) Color(0x5580DEEA) else Color(0x33203A55))
+                        .border(1.5.dp, if (on) Color(0xFF80DEEA) else Color(0x55FFFFFF), RoundedCornerShape(8.dp))
+                        .clickable { sel = i }.padding(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("SLOT ${i + 1}", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.7f))
+                    Text(sk?.label ?: "— kosong —", style = SaoTypography.chip.copy(fontSize = 11.sp), color = sk?.let { Color(it.element.color) } ?: Color.White.copy(alpha = 0.5f), maxLines = 1)
+                    if (sk != null) Text("CD ${sk.cooldown.toInt()}s · MP ${sk.mpCost}", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.7f))
+                    if (sk != null) Text("LEPAS", style = SaoTypography.chip.copy(fontSize = 10.sp), color = Color.White,
+                        modifier = Modifier.padding(top = 3.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x55E53935)).clickable { onSet(i, null) }.padding(horizontal = 8.dp, vertical = 2.dp))
+                }
+            }
+        }
+        Text("GULUNGAN DIPELAJARI · ketuk untuk pasang di SLOT ${sel + 1}", style = SaoTypography.chip, color = Color(0xFF80DEEA), modifier = Modifier.padding(top = 4.dp))
+        val learned = com.aincrad.launcher.domain.model.ScrollSkill.entries.filter { it.name in character.learnedScrolls }
+        if (learned.isEmpty()) Text("Belum ada. Beli gulungan skill di Guru Kelas kota.", style = SaoTypography.itemCaption, color = Color.White)
+        learned.forEach { sk ->
+            val at = slots.indexOf(sk)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (at >= 0) Color(0x2280DEEA) else Color(0x22203A55))
+                    .clickable { onSet(sel, sk.name) }.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(Color(sk.element.color)))
+                Spacer(Modifier.width(6.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("${sk.label} · ${sk.element.label}", style = SaoTypography.chip, color = Color.White)
+                    Text("${sk.description} · CD ${sk.cooldown.toInt()}s · MP ${sk.mpCost}", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.7f))
+                }
+                Text(if (at >= 0) "SLOT ${at + 1}" else "PASANG", style = SaoTypography.chip.copy(fontSize = 10.sp), color = if (at >= 0) Color(0xFF80DEEA) else Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (at >= 0) Color.Transparent else Color(0x552B6CA6)).padding(horizontal = 8.dp, vertical = 3.dp))
+            }
+        }
+        Text("Skill gulungan juga memberi buff elemen berbatas waktu (lihat di bawah minimap saat bertarung).", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
     }
 }

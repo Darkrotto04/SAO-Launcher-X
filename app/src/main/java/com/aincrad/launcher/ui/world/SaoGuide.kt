@@ -187,7 +187,7 @@ internal fun ScrollShop(character: CharacterState, actions: SecretActions) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         list.forEach { sk ->
             val learned = sk.name in character.learnedScrolls
-            val active = character.secondSkill == sk.name
+            val active = sk in character.scrollSlots
             val c = Color(sk.element.color)
             Row(
                 Modifier

@@ -255,6 +255,26 @@ fun SaoFieldScreen(
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
                 Minimap(engine, Modifier.size(124.dp), frame, character)
+                // Buff berbatas waktu
+                if (engine.buffs.isNotEmpty()) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    engine.buffs.toList().forEach { b ->
+                        Row(
+                            Modifier.width(150.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xB3000000)).border(1.dp, b.color.copy(alpha = 0.7f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(b.color))
+                            Spacer(Modifier.width(5.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(b.name + (if (b.atk > 0f) " ATK+${(b.atk * 100).toInt()}%" else "") + (if (b.def > 0f) " DEF+${(b.def * 100).toInt()}%" else "") + (if (b.speed > 0f) " SPD+${(b.speed * 100).toInt()}%" else ""),
+                                    style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color.White, maxLines = 1)
+                                Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.2f))) {
+                                    Box(Modifier.fillMaxWidth((b.left / b.total).coerceIn(0f, 1f)).height(2.dp).background(b.color))
+                                }
+                            }
+                            Text("%.0fs".format(kotlin.math.ceil(b.left)), style = SaoTypography.chip.copy(fontSize = 10.sp), color = b.color, modifier = Modifier.padding(start = 4.dp))
+                        }
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
                 com.aincrad.launcher.ui.world.QuestTracker(
                     character,
@@ -309,6 +329,10 @@ fun SaoFieldScreen(
                     SmallButton(Icons.Filled.Backpack, "Tas") {
                         onPlaySound(SaoSfx.CLICK)
                         onOpenPage(1)
+                    }
+                    SmallButton(Icons.Filled.AutoAwesome, "Skill") {
+                        onPlaySound(SaoSfx.CLICK)
+                        onOpenPage(4)
                     }
                     SmallButton(Icons.Filled.Pets, "Pet") {
                         onPlaySound(SaoSfx.CLICK)
@@ -388,21 +412,31 @@ fun SaoFieldScreen(
                     modifier = Modifier.align(Alignment.BottomEnd),
                     repeatMs = 180L,
                 ) { engine.pressAttack() }
-                val second = engine.character.secondSkillDef
-                SkillButton(
-                    engine, FieldSkill.SECOND,
-                    when (second?.element) {
-                        Element.FIRE -> SkillGlyph.FIRE
-                        Element.WIND -> SkillGlyph.SPIN
-                        Element.EARTH -> SkillGlyph.SHIELD
-                        Element.LIGHTNING -> SkillGlyph.ARROW
-                        Element.SHADOW -> SkillGlyph.DAGGERS
-                        else -> SkillGlyph.HOLY
-                    },
-                    second?.label?.substringBefore(' ')?.uppercase() ?: "SKILL 2",
-                    Modifier.align(Alignment.BottomEnd).offset(x = (-160).dp, y = (-40).dp), onPlaySound,
-                    ring = second?.let { Color(it.element.color) } ?: Color.Gray,
-                )
+                // 3 slot skill gulungan (atur di menu Skill)
+                listOf(FieldSkill.SCROLL_1 to Pair((-160).dp, (-40).dp), FieldSkill.SCROLL_2 to Pair((-146).dp, (-110).dp), FieldSkill.SCROLL_3 to Pair((-226).dp, (-12).dp)).forEach { (fs, off) ->
+                    val sk = engine.scrollOf(fs)
+                    if (sk == null) {
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).offset(x = off.first, y = off.second).size(46.dp).clip(CircleShape)
+                                .background(Color(0x66000000)).border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                                .pressAction { onPlaySound(SaoSfx.CLICK); onOpenPage(4) },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("+", style = SaoTypography.itemTitle, color = Color.White.copy(alpha = 0.7f)) }
+                    } else SkillButton(
+                        engine, fs,
+                        when (sk.element) {
+                            Element.FIRE -> SkillGlyph.FIRE
+                            Element.WIND -> SkillGlyph.SPIN
+                            Element.EARTH -> SkillGlyph.SHIELD
+                            Element.LIGHTNING -> SkillGlyph.ARROW
+                            Element.SHADOW -> SkillGlyph.DAGGERS
+                            else -> SkillGlyph.HOLY
+                        },
+                        sk.label.substringBefore(' ').uppercase(),
+                        Modifier.align(Alignment.BottomEnd).offset(x = off.first, y = off.second), onPlaySound,
+                        ring = Color(sk.element.color),
+                    )
+                }
                 // DASH
                 Box(
                     Modifier
@@ -770,9 +804,10 @@ private fun SkillButton(
             }
         } else if (fraction > 0f) {
             Canvas(Modifier.fillMaxSize()) {
-                drawArc(Color(0xAA000000), -90f, 360f * fraction, useCenter = true)
+                drawArc(Color(0xB3000000), -90f + 360f * (1f - fraction), 360f * fraction, useCenter = true)
+                drawArc(ring, -90f, 360f * (1f - fraction), useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
             }
-            Text("${cd.roundToInt().coerceAtLeast(1)}", style = SaoTypography.itemTitle, color = Color.White)
+            Text(if (cd < 10f) "%.1f".format(cd) else "${cd.roundToInt()}", style = SaoTypography.itemTitle, color = Color.White)
         }
     }
 }

@@ -184,6 +184,7 @@ interface WorldActions {
     fun worldTeleport(city: WorldArea)
     fun worldBuyPet(id: String)
     fun worldBuyPetGear(id: String)
+    fun worldSetScrollSlot(slot: Int, id: String?)
     fun worldEquipPetGear(petId: String, gearId: String, equip: Boolean)
     fun worldSetPet(id: String?)
     fun worldEvolvePet(id: String)
@@ -345,6 +346,7 @@ fun SaoWorldScreen(
                 onSetMount = actions::worldSetMount,
                 onEquipPetGear = actions::worldEquipPetGear,
                 page = state.statusPage,
+                onSetScrollSlot = actions::worldSetScrollSlot,
             )
         }
     }
