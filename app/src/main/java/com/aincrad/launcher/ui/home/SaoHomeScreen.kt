@@ -8,6 +8,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.zIndex
@@ -149,6 +152,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
     val overlayOpen by rememberUpdatedState(state.world != null || state.isNewsOpen)
 
     val buttonCenters = remember { mutableStateMapOf<SaoMenuCategory, Float>() }
+    // Sentuhan di widget tidak boleh memicu gesture layar utama (tahan = menu System, dll.)
+    val widgetGuard = remember { WidgetGuard() }
     val music by com.aincrad.launcher.apps.SaoMusic.state.collectAsState()
     var musicMini by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var panelBounds by remember { mutableStateOf(Rect.Zero) }
@@ -198,10 +203,10 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             .pointerInput(Unit) {
                 var total = Offset.Zero
                 detectDragGestures(
-                    onDragStart = { total = Offset.Zero },
+                    onDragStart = { total = Offset.Zero; widgetGuard.dragFromWidget = widgetGuard.blocked() },
                     onDrag = { _, drag -> total += drag },
                     onDragEnd = {
-                        if (menuOpen || overlayOpen) return@detectDragGestures
+                        if (menuOpen || overlayOpen || widgetGuard.dragFromWidget) return@detectDragGestures
                         val gesture = when {
                             abs(total.y) >= abs(total.x) && total.y > swipeThresholdPx -> HomeGesture.SWIPE_DOWN
                             abs(total.y) >= abs(total.x) && total.y < -swipeThresholdPx -> HomeGesture.SWIPE_UP
@@ -216,8 +221,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { if (menuOpen) viewModel.closeMenu() },
-                    onDoubleTap = { if (!menuOpen && !overlayOpen) viewModel.onHomeGesture(HomeGesture.DOUBLE_TAP) },
-                    onLongPress = { if (!menuOpen && !overlayOpen) viewModel.onHomeGesture(HomeGesture.LONG_PRESS) },
+                    onDoubleTap = { if (!menuOpen && !overlayOpen && !widgetGuard.blocked()) viewModel.onHomeGesture(HomeGesture.DOUBLE_TAP) },
+                    onLongPress = { if (!menuOpen && !overlayOpen && !widgetGuard.blocked()) viewModel.onHomeGesture(HomeGesture.LONG_PRESS) },
                 )
             },
     ) {
@@ -264,36 +269,92 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             NowPlayingIsland(music) { musicMini = false }
         }
 
-        // Widget jam: tahan lalu geser; posisi disimpan sebagai fraksi layar
+        // Widget jam: tahan → mode atur (geser bebas + tarik pojok untuk ubah ukuran) → ✓ simpan
         if (state.homeStyle.clockOn) {
             val st = state.homeStyle
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { maxHeight.toPx() }
-            var drag by remember { mutableStateOf<Offset?>(null) }
-            val base = Offset(
-                if (st.clockX < 0f) with(density) { EdgePadding.toPx() } else st.clockX * wPx,
-                if (st.clockY < 0f) with(density) { 150.dp.toPx() } else st.clockY * hPx,
-            )
-            val pos = drag ?: base
+            var editing by remember { mutableStateOf(false) }
+            var pos by remember(st.clockX, st.clockY, wPx, hPx) {
+                mutableStateOf(
+                    Offset(
+                        if (st.clockX < 0f) with(density) { EdgePadding.toPx() } else st.clockX * wPx,
+                        if (st.clockY < 0f) with(density) { 150.dp.toPx() } else st.clockY * hPx,
+                    ),
+                )
+            }
+            var scale by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
+            widgetGuard.editing = editing
+            fun save() {
+                editing = false
+                viewModel.setHomeStyle(st.copy(clockX = (pos.x / wPx).coerceIn(0f, 0.9f), clockY = (pos.y / hPx).coerceIn(0f, 0.92f), clockScale = scale))
+            }
+            if (editing) {
+                // Ketuk di luar widget = selesai
+                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { save() } }.background(Color.Black.copy(alpha = 0.25f)))
+            }
             Box(
                 Modifier
                     .offset { androidx.compose.ui.unit.IntOffset(pos.x.toInt(), pos.y.toInt()) }
-                    .graphicsLayer { alpha = hudAlpha; val k = if (drag != null) 1.06f else 1f; scaleX = k; scaleY = k }
-                    .pointerInput(st) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { drag = base; viewModel.playSound(SaoSfx.CLICK) },
-                            onDrag = { ch, d -> ch.consume(); drag = (drag ?: base) + d },
-                            onDragEnd = {
-                                val p0 = drag ?: base
-                                drag = null
-                                viewModel.setHomeStyle(st.copy(clockX = (p0.x / wPx).coerceIn(0f, 0.9f), clockY = (p0.y / hPx).coerceIn(0f, 0.92f)))
-                            },
-                            onDragCancel = { drag = null },
-                        )
+                    .graphicsLayer { alpha = hudAlpha }
+                    .pointerInput(Unit) {
+                        // Tandai sentuhan widget lebih dulu (pass Initial) agar layar utama mengabaikannya
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            widgetGuard.down()
+                            do {
+                                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            } while (e.changes.any { it.pressed })
+                            widgetGuard.up()
+                        }
                     }
-                    .then(if (drag != null) Modifier.border(1.dp, colors.accent, RoundedCornerShape(8.dp)) else Modifier),
+                    .pointerInput(editing) {
+                        if (editing) {
+                            detectDragGestures { ch, d -> ch.consume(); pos += d }
+                        } else {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { editing = true; viewModel.playSound(SaoSfx.CLICK) },
+                                onDrag = { ch, d -> ch.consume(); pos += d },
+                                onDragEnd = { },
+                            )
+                        }
+                    }
+                    .then(if (editing) Modifier.border(2.dp, colors.accent, RoundedCornerShape(12.dp)).padding(6.dp) else Modifier),
             ) {
-                com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, st.clockScale, st.clockSec, st.clockDate)
+                com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, scale, st.clockSec, st.clockDate)
+                if (editing) {
+                    // Pojok kanan bawah: tarik untuk ubah ukuran
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(12.dp, 12.dp)
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(colors.accent)
+                            .pointerInput(Unit) {
+                                detectDragGestures { ch, d -> ch.consume(); scale = (scale + (d.x + d.y) / 600f).coerceIn(0.6f, 2.2f) }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("⤡", color = Color.White, style = SaoTypography.chip) }
+                    // Pojok kanan atas: selesai
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(12.dp, (-12).dp)
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF66BB6A))
+                            .clickable { viewModel.playSound(SaoSfx.CLICK); save() },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.Check, contentDescription = "Selesai", tint = Color.White, modifier = Modifier.size(18.dp)) }
+                }
+            }
+            if (editing) {
+                Text(
+                    "Geser widget · tarik ⤡ untuk ukuran · ketuk ✓ atau area kosong untuk simpan",
+                    style = SaoTypography.itemCaption, color = Color.White,
+                    modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                )
             }
         }
 
@@ -989,4 +1050,16 @@ private fun HoneycombHome(
 private val HexShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
     val w = size.width; val h = size.height
     moveTo(w * 0.5f, 0f); lineTo(w, h * 0.25f); lineTo(w, h * 0.75f); lineTo(w * 0.5f, h); lineTo(0f, h * 0.75f); lineTo(0f, h * 0.25f); close()
+}
+
+
+/** Status sentuhan widget agar gesture layar utama tidak ikut terpicu. */
+private class WidgetGuard {
+    @Volatile var touching = false
+    @Volatile var lastDown = 0L
+    @Volatile var editing = false
+    @Volatile var dragFromWidget = false
+    fun down() { touching = true; lastDown = System.currentTimeMillis() }
+    fun up() { touching = false }
+    fun blocked() = touching || editing || System.currentTimeMillis() - lastDown < 650
 }

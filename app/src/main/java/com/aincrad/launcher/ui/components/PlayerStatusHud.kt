@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -123,60 +126,65 @@ fun PlayerStatusHud(
                 contentDescription = "${state.playerName}, level ${state.level}, HP $battery persen"
             },
     ) {
-        // 1. Potret + nama akun (paling atas) + level
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Potret besar: tinggi = dari atas nama sampai bawah ST (rata atas & bawah).
+        // Kanan: nama + level → HP → MP → ST.
+        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            var avatarPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val density = androidx.compose.ui.platform.LocalDensity.current
             Box(
-                modifier = Modifier
-                    .size(50.dp)
+                Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(1f)
+                    .onSizeChanged { avatarPx = it.height }
                     .clip(CircleShape)
                     .background(colors.hudBarTrack)
-                    .border(2.dp, hpColor, CircleShape),
+                    .border(2.5.dp, hpColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                SaoAvatarPortrait(state.avatar, 48.dp, accent = colors.accent)
+                if (avatarPx > 0) SaoAvatarPortrait(state.avatar, with(density) { avatarPx.toDp() } - 4.dp, accent = colors.accent)
             }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .clip(SlantedPlateShape)
-                    .background(Brush.verticalGradient(listOf(colors.hudPlate, lerp(colors.hudPlate, Color.Black, 0.12f))))
-                    .padding(start = 12.dp, end = 22.dp, top = 4.dp, bottom = 4.dp),
-            ) {
-                Text(text = state.playerName.uppercase(), style = SaoTypography.hudName, color = colors.hudPlateText, maxLines = 1)
-            }
-            Spacer(Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(SkewedTagShape)
-                    .background(colors.hudBarTrack)
-                    .padding(horizontal = 10.dp, vertical = 2.dp),
-            ) {
-                Text(text = "LV ${state.level}", style = SaoTypography.hudLabel, color = colors.hudText)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        // 2. HP (baterai): tinggi tetap, panjang dari kiri sampai tepi kanan; angka di dalam bar
-        Box(Modifier.fillMaxWidth().height(16.dp)) {
-            HpBar(
-                fraction = hpFraction,
-                color = hpColor,
-                alpha = if (isCritical) blink else 1f,
-                isCharging = state.isCharging,
-                shimmerPosition = shimmer,
-                colors = colors,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Row(Modifier.align(Alignment.CenterEnd).padding(end = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (state.isCharging) Icon(imageVector = Icons.Filled.Bolt, contentDescription = "Charging", tint = Color.White, modifier = Modifier.size(12.dp))
-                Text(
-                    text = "HP $battery / 100",
-                    style = SaoTypography.hudLabel.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(1f, 1f), 3f)),
-                    color = if (isCritical) Color.White.copy(alpha = blink) else Color.White,
-                )
-            }
-        }
-        Column {
-            Column {
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .clip(SlantedPlateShape)
+                            .background(Brush.verticalGradient(listOf(colors.hudPlate, lerp(colors.hudPlate, Color.Black, 0.12f))))
+                            .padding(start = 12.dp, end = 22.dp, top = 3.dp, bottom = 3.dp),
+                    ) {
+                        Text(text = state.playerName.uppercase(), style = SaoTypography.hudName, color = colors.hudPlateText, maxLines = 1)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(SkewedTagShape)
+                            .background(colors.hudBarTrack)
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                    ) {
+                        Text(text = "LV ${state.level}", style = SaoTypography.hudLabel, color = colors.hudText)
+                    }
+                }
+                Spacer(Modifier.height(5.dp))
+                // HP (baterai): tinggi bar tetap, memanjang sampai tepi kanan; angka di dalam bar
+                Box(Modifier.fillMaxWidth().height(16.dp)) {
+                    HpBar(
+                        fraction = hpFraction,
+                        color = hpColor,
+                        alpha = if (isCritical) blink else 1f,
+                        isCharging = state.isCharging,
+                        shimmerPosition = shimmer,
+                        colors = colors,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Row(Modifier.align(Alignment.CenterEnd).padding(end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (state.isCharging) Icon(imageVector = Icons.Filled.Bolt, contentDescription = "Charging", tint = Color.White, modifier = Modifier.size(12.dp))
+                        Text(
+                            text = "HP $battery / 100",
+                            style = SaoTypography.hudLabel.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(1f, 1f), 3f)),
+                            color = if (isCritical) Color.White.copy(alpha = blink) else Color.White,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 // 3 & 4. MP (RAM) dan ST (sinyal)
                 HudSubBar(
