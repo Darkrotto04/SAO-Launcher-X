@@ -400,6 +400,36 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     }
 
     // ---------- Proyeksi & urutan kedalaman ----------
+    // Cangkang rambut: di belakang saat wajah menghadap kamera, di depan saat membelakangi
+    renderParts(parts, s, cy, sy, cp, sp, ::proj, preSort = { shell.depth = if (cy >= 0f) -999f else 999f })
+
+    // Jejak tebasan pedang
+    val tip = swordTip
+    val hand = swordHand
+    if (tip != null && hand != null && attacking && strike > 0f && recover < 0.6f) {
+        val (tx, ty, _) = proj(tip)
+        val (hx2, hy2, _) = proj(hand)
+        val r = hypot(tx - hx2, ty - hy2)
+        val ang = Math.toDegrees(atan2((ty - hy2).toDouble(), (tx - hx2).toDouble())).toFloat()
+        drawArc(
+            Color(0xFFB4F0FF).copy(alpha = 0.75f * (1f - recover)),
+            startAngle = ang - 120f * strike, sweepAngle = 120f * strike, useCenter = false,
+            topLeft = Offset(hx2 - r, hy2 - r), size = Size(r * 2, r * 2),
+            style = Stroke(width = 2.5f * s * (1f - recover), cap = StrokeCap.Round),
+        )
+    }
+
+    if (cy > 0.05f) drawFace(look, head, yaw, s, pose, hr.x)
+}
+
+/** Proyeksi + urutan kedalaman + gambar semua bagian 3D. [filter] untuk menggambar sebagian (lapisan). */
+private fun DrawScope.renderParts(
+    parts: MutableList<Part>, s: Float, cy: Float, sy: Float, cp: Float, sp: Float,
+    proj: (V3) -> Triple<Float, Float, Float>,
+    preSort: () -> Unit = {},
+    filter: ((Part) -> Boolean)? = null,
+    projectOnly: Boolean = false,
+) {
     parts.forEach { p ->
         when (p) {
             is Ell -> {
@@ -431,14 +461,15 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
             }
         }
     }
-    // Cangkang rambut: di belakang saat wajah menghadap kamera, di depan saat membelakangi
-    shell.depth = if (cy >= 0f) -999f else 999f
+    preSort()
     parts.sortBy { it.depth }
+    if (projectOnly) return
 
     val line = 0.5f * s
     val strongStroke = Stroke(width = line)
     val softStroke = Stroke(width = line * 0.8f)
     parts.forEach { p ->
+        if (filter != null && !filter(p)) return@forEach
         val stroke = if (p.strong || p is Tube) strongStroke else softStroke
         val outline = if (p.strong) Outline else OutlineSoft
         when (p) {
@@ -526,23 +557,6 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         }
     }
 
-    // Jejak tebasan pedang
-    val tip = swordTip
-    val hand = swordHand
-    if (tip != null && hand != null && attacking && strike > 0f && recover < 0.6f) {
-        val (tx, ty, _) = proj(tip)
-        val (hx2, hy2, _) = proj(hand)
-        val r = hypot(tx - hx2, ty - hy2)
-        val ang = Math.toDegrees(atan2((ty - hy2).toDouble(), (tx - hx2).toDouble())).toFloat()
-        drawArc(
-            Color(0xFFB4F0FF).copy(alpha = 0.75f * (1f - recover)),
-            startAngle = ang - 120f * strike, sweepAngle = 120f * strike, useCenter = false,
-            topLeft = Offset(hx2 - r, hy2 - r), size = Size(r * 2, r * 2),
-            style = Stroke(width = 2.5f * s * (1f - recover), cap = StrokeCap.Round),
-        )
-    }
-
-    if (cy > 0.05f) drawFace(look, head, yaw, s, pose, hr.x)
 }
 
 /** Fitur wajah ditempel ke permukaan kepala; terlihat bila menghadap kamera. */
@@ -645,4 +659,206 @@ fun DrawScope.drawAvatarAt(look: AvatarLook, accent: Color, foot: Offset, height
     }) {
         drawAvatar(look, accent, w, height, pose.copy(yaw = yaw))
     }
+}
+
+// ---------------------------------------------------------------------------
+// Tunggangan 3D (berputar 360° mengikuti arah gerak) + penunggang
+// ---------------------------------------------------------------------------
+
+private class MountSpec(
+    val legLen: Float, val bodyR: Float, val bodyLen: Float, val bodyW: Float,
+    val coat: Color, val belly: Color, val mane: Color, val hoof: Color,
+    val neckUp: Float, val neckFwd: Float,
+)
+
+private fun specOf(kind: com.aincrad.launcher.domain.model.MountKind): MountSpec = when (kind) {
+    com.aincrad.launcher.domain.model.MountKind.PONY -> MountSpec(24f, 12f, 22f, 10f, Color(0xFFB07A4E), Color(0xFFE2C4A0), Color(0xFF4E342E), Color(0xFF3E2C22), 20f, 14f)
+    com.aincrad.launcher.domain.model.MountKind.HORSE -> MountSpec(31f, 14f, 28f, 11.5f, Color(0xFF5A3A2A), Color(0xFF7A5440), Color(0xFF1B1210), Color(0xFF2A2420), 26f, 17f)
+    com.aincrad.launcher.domain.model.MountKind.WOLF -> MountSpec(22f, 12f, 24f, 10f, Color(0xFF3B4650), Color(0xFF7E8C96), Color(0xFF1E252B), Color(0xFF1E252B), 10f, 14f)
+    com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> MountSpec(25f, 13f, 26f, 11f, Color(0xFFC79A5E), Color(0xFFEBD2A6), Color(0xFFF4F1EA), Color(0xFF8D6E35), 14f, 14f)
+    com.aincrad.launcher.domain.model.MountKind.DRAGON -> MountSpec(28f, 17f, 34f, 14f, Color(0xFF8E2A2A), Color(0xFFE3B97A), Color(0xFF3B1010), Color(0xFF2B1010), 22f, 18f)
+}
+
+/**
+ * Tunggangan 3D + penunggang di [foot] (titik tanah). [yaw] = arah hadap (0 = ke kamera/bawah layar,
+ * π = membelakangi/atas, ±π/2 = samping), sama seperti avatar. Tinggi pelana = [saddleHeight] piksel layar.
+ */
+fun DrawScope.drawMountedAt(
+    kind: com.aincrad.launcher.domain.model.MountKind,
+    look: AvatarLook?,
+    accent: Color,
+    foot: Offset,
+    saddleHeight: Float,
+    playerHeight: Float,
+    yaw: Float,
+    phase: Float,
+    moving: Boolean,
+    time: Float,
+    pose: AvatarPose = AvatarPose(),
+) {
+    val M = com.aincrad.launcher.domain.model.MountKind
+    val sp0 = specOf(kind)
+    val pitch = 0.35f
+    val cy = cos(yaw); val sy = sin(yaw); val cp = cos(pitch); val sp = sin(pitch)
+    val saddleY = sp0.legLen + sp0.bodyR * 2f + 3f
+    val s = saddleHeight / (saddleY * cp)
+    val flyer = kind == M.GRIFFIN || kind == M.DRAGON
+    val run = if (moving) 1f else 0f
+    val hover = if (flyer) sin(time * 2.2f) * 1.6f else 0f
+    val bob = abs(sin(phase)) * 1.8f * run + sin(time * 1.6f) * 0.4f * (1f - run) + hover
+    fun proj(p: V3): Triple<Float, Float, Float> {
+        val vx = p.x * cy + p.z * sy
+        val vz = -p.x * sy + p.z * cy
+        val y2 = p.y * cp - vz * sp
+        val z2 = p.y * sp + vz * cp
+        return Triple(foot.x + vx * s, foot.y - y2 * s, z2)
+    }
+    val parts = ArrayList<Part>(48)
+    fun ell(c: V3, r: V3, col: Color, strong: Boolean = false) = Ell(c, r, col).also { it.strong = strong; parts += it }
+    fun cap(a: V3, b: V3, ra: Float, rb: Float, col: Color, metal: Boolean = false) = Cap(a, b, ra, rb, col, metal).also { parts += it }
+    fun cone(base: V3, tip: V3, rad: Float, col: Color) = Cap(base, tip, rad, 0.3f, col, cone = true).also { parts += it }
+    fun swing(p: V3, len: Float, ang: Float) = V3(p.x, p.y - cos(ang) * len, p.z + sin(ang) * len)
+
+    val L = sp0.legLen; val R = sp0.bodyR; val BL = sp0.bodyLen; val W = sp0.bodyW
+    val by = L + R + bob
+    // Bayangan
+    val (shx, shy, _) = proj(V3(0f, 0f, 0f))
+    drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(shx - (W + 10f) * s * 1.4f, shy - 6f * s), size = Size((W + 10f) * s * 2.8f, 12f * s))
+
+    // ---------- Kaki (gaya langkah diagonal) ----------
+    val gait = if (moving) 1f else 0f
+    listOf(Triple(-1f, 1f, 0f), Triple(1f, 1f, PI.toFloat()), Triple(-1f, -1f, PI.toFloat()), Triple(1f, -1f, 0f)).forEach { (sx, sz, off) ->
+        val a = sin(phase + off) * 0.55f * gait
+        val hip = V3(sx * W * 0.55f, L + R * 0.5f + bob, sz * BL * 0.62f)
+        val knee = swing(hip, L * 0.5f, a)
+        val lift = max(0f, -cos(phase + off)) * 0.7f * gait
+        val hoofP = swing(knee, L * 0.5f + R * 0.5f - bob, a - lift * sz)
+        val hoof = V3(hoofP.x, max(2.5f, hoofP.y), hoofP.z)
+        val thick = if (kind == M.DRAGON) 4.6f else 3.6f
+        cap(hip, knee, thick + 1.2f, thick, if (kind == M.GRIFFIN && sz > 0) sp0.mane else sp0.coat)
+        cap(knee, hoof, thick, thick * 0.75f, if (kind == M.GRIFFIN && sz > 0) Color(0xFFD9B05A) else lerp(sp0.coat, Color.Black, 0.08f))
+        ell(V3(hoof.x, hoof.y, hoof.z + 1f), V3(thick * 0.95f, 2.4f, thick * 1.2f), sp0.hoof)
+    }
+
+    // ---------- Badan ----------
+    ell(V3(0f, by, 0f), V3(W, R, BL * 0.75f), sp0.coat, strong = true)
+    ell(V3(0f, by + 1f, BL * 0.55f), V3(W * 0.95f, R * 1.02f, BL * 0.38f), sp0.coat) // dada
+    ell(V3(0f, by + 1f, -BL * 0.55f), V3(W * 1.02f, R * 0.98f, BL * 0.36f), sp0.coat) // pantat
+    ell(V3(0f, by - R * 0.45f, 0f), V3(W * 0.8f, R * 0.55f, BL * 0.6f), sp0.belly)
+
+    // ---------- Leher & kepala ----------
+    val neckBase = V3(0f, by + R * 0.55f, BL * 0.62f)
+    val headPos = V3(0f, by + R * 0.4f + sp0.neckUp, BL * 0.62f + sp0.neckFwd)
+    cap(neckBase, headPos, R * 0.62f, R * 0.42f, sp0.coat)
+    val look2 = if (moving) 0f else sin(time * 0.7f) * 1.5f
+    when (kind) {
+        M.WOLF -> {
+            ell(headPos, V3(6f, 5.6f, 7f), sp0.coat, strong = true)
+            ell(V3(0f, headPos.y - 1.5f, headPos.z + 7f), V3(3f, 2.6f, 5f), sp0.belly)
+            ell(V3(0f, headPos.y - 0.5f, headPos.z + 11.5f), V3(1.4f, 1.2f, 1f), Color(0xFF111111))
+            listOf(-1f, 1f).forEach { sx ->
+                cone(V3(sx * 3.4f, headPos.y + 4f, headPos.z - 1f), V3(sx * 4.4f, headPos.y + 11f, headPos.z - 2f), 2.4f, sp0.coat)
+                ell(V3(sx * 3.2f, headPos.y + 1.4f, headPos.z + 4.8f), V3(1.2f, 0.9f, 0.6f), Color(0xFF7DF9FF))
+            }
+        }
+        M.GRIFFIN -> {
+            ell(headPos, V3(6f, 6.4f, 6.5f), sp0.mane, strong = true)
+            cone(V3(0f, headPos.y, headPos.z + 4.5f), V3(0f, headPos.y - 3.5f, headPos.z + 13f), 2.8f, Color(0xFFE8B030))
+            listOf(-1f, 1f).forEach { sx ->
+                ell(V3(sx * 3.4f, headPos.y + 1.6f, headPos.z + 3.6f), V3(1.2f, 1.2f, 0.6f), Color(0xFF2A1A00))
+                cone(V3(sx * 2.6f, headPos.y + 4.5f, headPos.z - 3f), V3(sx * 3.6f, headPos.y + 9f, headPos.z - 7f), 1.8f, sp0.mane)
+            }
+        }
+        M.DRAGON -> {
+            ell(headPos, V3(6.5f, 5.6f, 8f), sp0.coat, strong = true)
+            ell(V3(0f, headPos.y - 1.5f, headPos.z + 8f), V3(4.2f, 3.4f, 6f), sp0.coat)
+            listOf(-1f, 1f).forEach { sx ->
+                cone(V3(sx * 3.6f, headPos.y + 3.5f, headPos.z - 2f), V3(sx * 5.5f, headPos.y + 9f, headPos.z - 12f), 1.8f, Color(0xFFF1E3C6))
+                ell(V3(sx * 3.4f, headPos.y + 1.6f, headPos.z + 4.5f), V3(1.3f, 0.9f, 0.6f), Color(0xFFFFD54F))
+                ell(V3(sx * 1.6f, headPos.y + 0.5f, headPos.z + 13.5f), V3(0.7f, 0.6f, 0.4f), Color(0xFF1A0A0A))
+            }
+            // Duri punggung
+            for (i in 0..4) {
+                val z = BL * 0.7f - i * BL * 0.35f
+                cone(V3(0f, by + R * 0.9f, z), V3(0f, by + R * 0.9f + 6f, z - 2f), 2.2f, sp0.mane)
+            }
+        }
+        else -> { // kuda / poni
+            ell(headPos, V3(5f, 6.2f, 7f), sp0.coat, strong = true)
+            ell(V3(0f, headPos.y - 3.5f, headPos.z + 8f + look2 * 0.2f), V3(3.6f, 4f, 5.5f), lerp(sp0.coat, Color.Black, 0.18f))
+            listOf(-1f, 1f).forEach { sx ->
+                cone(V3(sx * 2.4f, headPos.y + 5f, headPos.z - 2f), V3(sx * 2.8f, headPos.y + 10.5f, headPos.z - 1.5f), 1.6f, sp0.coat)
+                ell(V3(sx * 4.3f, headPos.y + 1f, headPos.z + 2.6f), V3(0.8f, 1.2f, 1.1f), Color(0xFF120C0A))
+                ell(V3(sx * 1.6f, headPos.y - 5f, headPos.z + 13f), V3(0.6f, 0.6f, 0.4f), Color(0xFF120C0A))
+            }
+            // Surai di sepanjang leher
+            for (i in 0..5) {
+                val t = i / 5f
+                val p = V3(0f, neckBase.y + (headPos.y - neckBase.y) * t + R * 0.45f, neckBase.z + (headPos.z - neckBase.z) * t - 2.5f)
+                ell(p, V3(1.6f, 3.4f, 2.6f), sp0.mane)
+            }
+            ell(V3(0f, headPos.y + 5.5f, headPos.z + 1f), V3(1.8f, 2.6f, 3f), sp0.mane)
+            if (kind == M.HORSE) { // barding tempur
+                ell(V3(0f, headPos.y + 1.8f, headPos.z + 4f), V3(5.4f, 3f, 5f), Color(0xFFB0BEC5))
+                ell(V3(0f, by + 2f, BL * 0.62f), V3(W * 1.05f, R * 0.8f, 5f), lerp(accent, Color.Black, 0.25f))
+            }
+        }
+    }
+
+    // ---------- Ekor ----------
+    val swish = sin(time * 3f + phase * 0.5f) * 2.5f
+    val t0 = V3(0f, by + R * 0.5f, -BL * 0.85f)
+    when (kind) {
+        M.WOLF -> { cap(t0, V3(swish, by - 2f, -BL * 1.25f), 3.4f, 4.6f, sp0.coat); ell(V3(swish, by - 4f, -BL * 1.35f), V3(3.6f, 3.6f, 5f), sp0.belly) }
+        M.DRAGON -> {
+            val t1 = V3(swish * 0.5f, by - 2f, -BL * 1.3f); val t2 = V3(swish * 1.5f, by - 6f, -BL * 1.8f)
+            cap(t0, t1, 6f, 4f, sp0.coat); cap(t1, t2, 4f, 1.5f, sp0.coat); cone(t2, V3(swish * 1.8f, by - 6f, -BL * 2.05f), 3f, sp0.mane)
+        }
+        M.GRIFFIN -> { cap(t0, V3(swish, by - 8f, -BL * 1.3f), 1.6f, 1.2f, sp0.coat); ell(V3(swish, by - 10f, -BL * 1.38f), V3(2.4f, 3.4f, 2.6f), Color(0xFF6D4C41)) }
+        else -> { cap(t0, V3(swish * 0.6f, by - 6f, -BL * 1.05f), 2.6f, 3.4f, sp0.mane); cap(V3(swish * 0.6f, by - 6f, -BL * 1.05f), V3(swish, by - 18f, -BL * 1.1f), 3.4f, 1.8f, sp0.mane) }
+    }
+
+    // ---------- Sayap (griffin & naga) ----------
+    if (flyer) {
+        val flap = sin(time * (if (moving) 7f else 2.4f)) * (if (moving) 0.9f else 0.35f)
+        listOf(-1f, 1f).forEach { sx ->
+            val root = V3(sx * W * 0.7f, by + R * 0.7f, BL * 0.25f)
+            val span = if (kind == M.DRAGON) 34f else 28f
+            val elbow = V3(sx * (W + span * 0.5f), root.y + 6f + flap * 10f, BL * 0.1f)
+            val tip = V3(sx * (W + span), root.y + 4f + flap * 18f, -BL * 0.35f)
+            val wingCol = if (kind == M.DRAGON) Color(0xFF5E1A1A) else Color(0xFF8D6E4A)
+            cap(root, elbow, 2.6f, 2f, wingCol)
+            cap(elbow, tip, 2f, 1f, wingCol)
+            // Selaput / bulu: elips pipih di antara tulang
+            ell(V3((root.x + tip.x) / 2f, (root.y + tip.y) / 2f - 2f, -BL * 0.15f), V3(span * 0.5f, 1.6f, BL * 0.42f), if (kind == M.DRAGON) Color(0xFF7A2626) else Color(0xFFB08A5C))
+            ell(V3((elbow.x + tip.x) / 2f, (elbow.y + tip.y) / 2f - 2f, -BL * 0.3f), V3(span * 0.3f, 1.4f, BL * 0.32f), if (kind == M.DRAGON) Color(0xFF6A2020) else Color(0xFFE6D3B5))
+        }
+    }
+
+    // ---------- Pelana & pijakan ----------
+    val seatY = by + R
+    ell(V3(0f, seatY - 1f, 0f), V3(W + 1.5f, 2.2f, 11f), lerp(accent, Color.Black, 0.35f)) // selimut
+    ell(V3(0f, seatY + 1f, -1f), V3(W * 0.75f, 2.4f, 7.5f), Color(0xFF5D3A22), strong = true)
+    ell(V3(0f, seatY + 3f, 5f), V3(2.4f, 2.4f, 2f), Color(0xFF4A2C18))
+
+    // ---------- Kaki penunggang ----------
+    val riding = look != null
+    if (riding) listOf(-1f, 1f).forEach { sx ->
+        val hip = V3(sx * 4.5f, seatY + 5f, 1f)
+        val knee = V3(sx * (W + 3f), seatY - 2f, 5f)
+        val ankle = V3(sx * (W + 3.5f), seatY - 13f, 2f)
+        cap(hip, knee, 3.8f, 3.4f, Color(0xFF2B2B33))
+        cap(knee, ankle, 3.4f, 3f, Color(0xFF2B2B33))
+        ell(V3(ankle.x, ankle.y - 1f, ankle.z + 2f), V3(3.6f, 3.2f, 5f), Color(0xFF6B4A33))
+    }
+
+    // Lapisan: bagian belakang tunggangan → penunggang → bagian depan
+    renderParts(parts, s, cy, sy, cp, sp, ::proj, projectOnly = true)
+    val (sx0, sy0, sz0) = proj(V3(0f, seatY + 2f, 0f))
+    val cut = sz0
+    renderParts(parts, s, cy, sy, cp, sp, ::proj, filter = { it.depth <= cut })
+    if (look != null) {
+        drawAvatarAt(look, accent, Offset(sx0, sy0 + playerHeight * 0.30f), playerHeight, pose.copy(yaw = yaw, mounted = true, isWalking = false), if (sy < 0f) -1f else 1f)
+    }
+    renderParts(parts, s, cy, sy, cp, sp, ::proj, filter = { it.depth > cut })
 }

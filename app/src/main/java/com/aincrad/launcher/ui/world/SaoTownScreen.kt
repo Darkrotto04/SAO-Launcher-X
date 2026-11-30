@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.world
 
+import com.aincrad.launcher.ui.components.drawMountedAt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -270,6 +271,13 @@ private fun townTheme(city: WorldArea) = when (city) {
     else -> TownTheme(listOf(Color(0xFFC8553D), Color(0xFF2F5D8C), Color(0xFFA8432F)), Color(0xFFEADBC3), Color(0xFFD8CCB6), Color(0xFFC9BBA0), Color(0xFF7DBE55))
 }
 
+/** Posisi kembali ke kota setelah keluar toko (per kota). */
+private object TownReturn {
+    private val m = HashMap<WorldArea, Offset>()
+    fun put(c: WorldArea, p: Offset) { m[c] = p }
+    fun take(c: WorldArea): Offset? = m.remove(c)
+}
+
 private class TownWalker {
     var x = 1200f
     var y = TOWN_H - 220f
@@ -328,7 +336,19 @@ fun SaoTownScreen(
     /** Titik di depan pintu toko (di luar dinding, bisa dilalui). */
     fun shopDoor(role: NpcRole): Offset? = layout.buildings.firstOrNull { b -> b.sign != null && SHOP_SIGNS[b.sign] == role }
         ?.let { Offset(it.base.center.x, it.base.bottom + 26f) }
-    val walker = remember(city) { TownWalker() }
+    val walker = remember(city) {
+        TownWalker().also { w ->
+            // Kembali dari toko: muncul di depan pintu toko tsb (bukan di gerbang)
+            TownReturn.take(city)?.let { p -> w.x = p.x; w.y = p.y; w.yaw = 0f; w.yawTarget = 0f }
+        }
+    }
+    /** Buka toko & ingat pintunya agar saat keluar berdiri di depan toko itu. */
+    val openShopAt: (ShopTab) -> Unit = { tab ->
+        val role = when (tab) { ShopTab.EQUIPMENT -> NpcRole.SMITH; ShopTab.ITEMS -> NpcRole.ALCHEMIST; ShopTab.SELL -> NpcRole.MERCHANT; else -> null }
+        val door = role?.let { shopDoor(it) } ?: Offset(walker.x, walker.y)
+        TownReturn.put(city, Offset(door.x, door.y + 40f))
+        onOpenShop(tab)
+    }
     var runTick by remember { mutableIntStateOf(0) }
     val currentCharacter by androidx.compose.runtime.rememberUpdatedState(character)
     val camera = remember { FieldCamera() }
@@ -391,9 +411,9 @@ fun SaoTownScreen(
                             onPlaySound(SaoSfx.MENU_OPEN)
                             // Penjual ada di dalam toko: masuk ke interior
                             when (n.npc.role) {
-                                NpcRole.SMITH -> onOpenShop(ShopTab.EQUIPMENT)
-                                NpcRole.ALCHEMIST -> onOpenShop(ShopTab.ITEMS)
-                                NpcRole.MERCHANT -> onOpenShop(ShopTab.SELL)
+                                NpcRole.SMITH -> openShopAt(ShopTab.EQUIPMENT)
+                                NpcRole.ALCHEMIST -> openShopAt(ShopTab.ITEMS)
+                                NpcRole.MERCHANT -> openShopAt(ShopTab.SELL)
                                 else -> active = n.npc
                             }
                         }
@@ -413,7 +433,7 @@ fun SaoTownScreen(
                         walker.target = null
                         walker.pendingNpc = null
                         onPlaySound(SaoSfx.MENU_OPEN)
-                        shopTabOf(r)?.let(onOpenShop)
+                        shopTabOf(r)?.let(openShopAt)
                     }
                 }
                 val moving = dx != 0f || dy != 0f
@@ -620,7 +640,7 @@ fun SaoTownScreen(
                             onPlaySound(SaoSfx.MENU_OPEN)
                             walker.facingRight = near.x >= walker.x
                             val tab = shopTabOf(near.npc.role)
-                            if (tab != null) onOpenShop(tab) else active = near.npc
+                            if (tab != null) openShopAt(tab) else active = near.npc
                         }
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -749,7 +769,7 @@ fun SaoTownScreen(
                     city = city,
                     character = character,
                     onClose = { onPlaySound(SaoSfx.CLICK); active = null },
-                    onOpenShop = { tab -> onPlaySound(SaoSfx.CLICK); active = null; onOpenShop(tab) },
+                    onOpenShop = { tab -> onPlaySound(SaoSfx.CLICK); active = null; openShopAt(tab) },
                     onClaimQuest = { onPlaySound(SaoSfx.CLICK); onClaimQuest() },
                     onGoArea = { a -> onPlaySound(SaoSfx.MENU_OPEN); onGoArea(a) },
                     onArena = { onPlaySound(SaoSfx.MENU_OPEN); onArena() },
@@ -1000,7 +1020,7 @@ private fun DrawScope.drawTownPlayer(w: TownWalker, character: CharacterState, p
         bob = if (w.walking) 0f else sin(w.time * 2.6f) * 1.1f,
         blink = w.time % 3.6f > 3.45f,
         mounted = mount != null,
-        yaw = if (mount != null) dir * 1.25f else w.yaw,
+        yaw = w.yaw,
         pitch = 0.35f,
     )
     var headY = w.y - PLAYER_HEIGHT
@@ -1010,9 +1030,7 @@ private fun DrawScope.drawTownPlayer(w: TownWalker, character: CharacterState, p
     } else {
         val saddle = w.y - mount.kind.saddleHeight()
         val bounce = if (w.walking) abs(sin(w.phase)) * 4f else 0f
-        drawMount(mount.kind, w.x, w.y, dir, w.phase, w.walking, w.time, accent)
-        drawAvatarAt(character.look, accent, Offset(w.x - dir * 4f, saddle - bounce + PLAYER_HEIGHT * 0.28f), PLAYER_HEIGHT, pose, w.facing)
-        drawRiderLeg(w.x - dir * 4f, saddle - bounce + 4f, dir, Color(0xFF1E2026))
+        drawMountedAt(mount.kind, character.look, accent, Offset(w.x, w.y), mount.kind.saddleHeight(), PLAYER_HEIGHT, w.yaw, w.phase, w.walking, w.time, pose)
         headY = saddle - PLAYER_HEIGHT * 0.47f
     }
     val l = tm.measure(playerName, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (12f / s).sp, color = Color.White))

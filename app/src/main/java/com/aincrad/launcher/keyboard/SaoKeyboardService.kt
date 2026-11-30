@@ -119,7 +119,8 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
             else -> "↵"
         }
         shift.value = ShiftState.OFF
-        autoCapitalize()
+        cachedBefore = ""
+        cachedCaps = 0
         refreshSuggestions()
     }
 
@@ -132,6 +133,7 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
     override fun onDestroy() {
         runCatching { getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(clipListener) }
         recognizer?.destroy()
+        icExec.shutdownNow()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         super.onDestroy()
@@ -141,6 +143,32 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         refreshSuggestions()
     }
+
+    // ---- Baca teks editor di thread latar + debounce.
+    // Kolom web (WebView/Chrome) menjawab getTextBeforeCursor dengan lambat; bila dipanggil di thread utama
+    // setiap ketukan, keyboard macet. Hasil disimpan di cache dan dipakai oleh aksi ketik.
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val icExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var cachedBefore = ""
+    @Volatile private var cachedCaps = 0
+    private val refreshTask = Runnable {
+        val ic = currentInputConnection ?: return@Runnable
+        val type = currentInputEditorInfo?.inputType ?: 0
+        icExec.execute {
+            val before = runCatching { ic.getTextBeforeCursor(32, 0)?.toString() }.getOrNull() ?: ""
+            val caps = runCatching { ic.getCursorCapsMode(type) }.getOrDefault(0)
+            mainHandler.post {
+                cachedBefore = before
+                cachedCaps = caps
+                applySuggestionsAndCaps()
+            }
+        }
+    }
+    private fun scheduleRefresh() {
+        mainHandler.removeCallbacks(refreshTask)
+        mainHandler.postDelayed(refreshTask, 90)
+    }
+    private fun localType(t: String) { cachedBefore = (cachedBefore + t).takeLast(32) }
 
     // ------------------------------------------------------------------ aksi ketik
 
@@ -154,6 +182,7 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
         val s = if (shift.value != ShiftState.OFF) raw.uppercase() else raw
         if (!s[0].isLetterOrDigit() && s != "'") learnCurrentWord()
         ic.commitText(s, 1)
+        localType(s)
         if (shift.value == ShiftState.ONCE) shift.value = ShiftState.OFF
         refreshSuggestions()
     }
@@ -161,13 +190,15 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
     fun space() {
         val ic = currentInputConnection ?: return
         val now = System.currentTimeMillis()
-        val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+        val before = cachedBefore.takeLast(2)
         learnCurrentWord()
         if (prefs.doubleSpacePeriod && now - lastSpaceAt < 450 && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
             ic.deleteSurroundingText(1, 0)
             ic.commitText(". ", 1)
+            cachedBefore = cachedBefore.dropLast(1); localType(". ")
         } else {
             ic.commitText(" ", 1)
+            localType(" ")
         }
         lastSpaceAt = now
         autoCapitalize()
@@ -176,8 +207,9 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
 
     fun backspace() {
         val ic = currentInputConnection ?: return
-        val sel = ic.getSelectedText(0)
-        if (!sel.isNullOrEmpty()) ic.commitText("", 1) else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        // Tanpa getSelectedText (lambat di kolom web): DEL menghapus seleksi atau 1 karakter
+        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        cachedBefore = cachedBefore.dropLast(1)
         autoCapitalize()
         refreshSuggestions()
     }
@@ -185,11 +217,12 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
     /** Hapus satu kata ke kiri. */
     fun deleteWord() {
         val ic = currentInputConnection ?: return
-        val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+        val before = cachedBefore
         if (before.isEmpty()) return
         val trimmed = before.trimEnd()
         val cut = before.length - trimmed.length + (trimmed.length - (trimmed.lastIndexOfAny(charArrayOf(' ', '\n')) + 1))
         ic.deleteSurroundingText(cut.coerceAtLeast(1), 0)
+        cachedBefore = cachedBefore.dropLast(cut.coerceAtLeast(1))
         refreshSuggestions()
     }
 
@@ -210,6 +243,7 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
 
     fun commitRaw(text: String) {
         currentInputConnection?.commitText(text, 1)
+        localType(text)
         refreshSuggestions()
     }
 
@@ -218,6 +252,7 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
         val cur = currentWord()
         if (cur.isNotEmpty()) ic.deleteSurroundingText(cur.length, 0)
         ic.commitText("$word ", 1)
+        cachedBefore = cachedBefore.dropLast(cur.length); localType("$word ")
         if (prefs.learn && !privateField.value) words.learn(word)
         shift.value = ShiftState.OFF
         refreshSuggestions()
@@ -247,8 +282,7 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
     }
 
     private fun currentWord(): String {
-        val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
-        return before.takeLastWhile { it.isLetterOrDigit() || it == '\'' }
+        return cachedBefore.takeLastWhile { it.isLetterOrDigit() || it == '\'' }
     }
 
     private fun learnCurrentWord() {
@@ -258,15 +292,22 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
     }
 
     fun refreshSuggestions() {
+        // Saran langsung dari cache, lalu disinkronkan dengan editor di latar
         suggestions.value = if (!prefs.suggestions || privateField.value || editor.value != EditorKind.TEXT) emptyList()
         else words.suggest(currentWord())
+        scheduleRefresh()
+    }
+
+    private fun applySuggestionsAndCaps() {
+        suggestions.value = if (!prefs.suggestions || privateField.value || editor.value != EditorKind.TEXT) emptyList()
+        else words.suggest(currentWord())
+        if (!prefs.autoCap || privateField.value || shift.value == ShiftState.LOCK) return
+        shift.value = if (cachedCaps != 0) ShiftState.ONCE else ShiftState.OFF
     }
 
     private fun autoCapitalize() {
-        if (!prefs.autoCap || privateField.value || shift.value == ShiftState.LOCK) return
-        val info = currentInputEditorInfo ?: return
-        val capsMode = currentInputConnection?.getCursorCapsMode(info.inputType) ?: 0
-        shift.value = if (capsMode != 0) ShiftState.ONCE else ShiftState.OFF
+        // Dihitung di latar (lihat refreshTask)
+        scheduleRefresh()
     }
 
     // ------------------------------------------------------------------ ketik suara
@@ -300,7 +341,7 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
             override fun onResults(results: Bundle?) {
                 listening.value = false
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
-                val before = currentInputConnection?.getTextBeforeCursor(1, 0)?.toString().orEmpty()
+                val before = cachedBefore.takeLast(1)
                 commitRaw((if (before.isNotEmpty() && before != " " && before != "\n") " " else "") + text)
             }
         })

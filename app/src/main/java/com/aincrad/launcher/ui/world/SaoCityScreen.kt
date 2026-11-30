@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.world
 
+import com.aincrad.launcher.ui.components.drawMountedAt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -594,7 +595,7 @@ private fun MountCard(m: MountDef, character: CharacterState, onBuyMount: (Strin
         ) {
             val k = size.height / 150f
             withTransform({ scale(k, k, pivot = Offset(size.width / 2f, size.height)) }) {
-                drawMount(m.kind, size.width / 2f, size.height - 4f, 1f, t * 9f, true, t, Color(0xFF4FC3F7))
+                drawMountedAt(m.kind, null, Color(0xFF4FC3F7), Offset(size.width / 2f, size.height - 4f), m.kind.saddleHeight(), 0f, t * 0.9f, t * 9f, true, t)
             }
         }
         Text(m.name.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)

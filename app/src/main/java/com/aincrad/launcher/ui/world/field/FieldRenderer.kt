@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.world.field
 
+import com.aincrad.launcher.ui.components.drawMountedAt
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -155,7 +156,7 @@ fun DrawScope.renderField(
                         stance = engine.stance,
                         mounted = mount != null,
                         hurt = engine.hurtAnim,
-                        yaw = if (mount != null) dir * 1.25f else engine.yaw,
+                        yaw = engine.yaw,
                         pitch = 0.35f,
                     )
                     if (mount == null) {
@@ -164,9 +165,7 @@ fun DrawScope.renderField(
                     } else {
                         val saddle = engine.py - mount.kind.saddleHeight()
                         val bounce = if (engine.walking) kotlin.math.abs(sin(engine.walkPhase)) * 4f else 0f
-                        drawMount(mount.kind, engine.px, engine.py, dir, engine.walkPhase, engine.walking, engine.time, accent)
-                        drawAvatarAt(look, accent, Offset(engine.px - dir * 4f, saddle - bounce + PLAYER_HEIGHT * 0.28f), PLAYER_HEIGHT, pose, engine.facing)
-                        drawRiderLeg(engine.px - dir * 4f, saddle - bounce + 4f, dir, Color(0xFF263238))
+                        drawMountedAt(mount.kind, look, accent, Offset(engine.px, engine.py), mount.kind.saddleHeight(), PLAYER_HEIGHT, engine.yaw, engine.walkPhase, engine.walking, engine.time, pose)
                     }
                 }
                 PetItem -> if (engine.character.petDef != null) drawPet(engine.petX, engine.petY, engine.time, engine.character.petDef!!, engine.character.petProgress?.stage ?: 1)
