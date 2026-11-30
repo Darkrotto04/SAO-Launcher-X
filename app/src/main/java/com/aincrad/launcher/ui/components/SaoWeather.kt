@@ -158,13 +158,23 @@ fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifi
             return@Column
         }
         val (label, icon) = SaoWeatherApi.describe(cur.code, cur.isDay)
-        Text(cur.city.uppercase(), style = cap, color = if (framed) colors.accent else main, maxLines = 1)
+        val big = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * scale, shadow = shadow)
+        val small = SaoTypography.hudClockSeconds.copy(fontSize = SaoTypography.hudClockSeconds.fontSize * scale * 0.8f, shadow = shadow)
+        // Ikon cuaca = titik utama; kolom kanan: kota, suhu (seukuran jam) + ↑↓, kondisi (sejajar tanggal)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = label, tint = if (cur.code == 0 && cur.isDay) Color(0xFFFFD54F) else main, modifier = Modifier.size(34.dp * scale))
-            Spacer(Modifier.width(6.dp))
-            Text("${cur.temp.toInt()}°", style = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * 0.8f * scale, shadow = shadow), color = main)
+            Icon(icon, contentDescription = label, tint = if (cur.code == 0 && cur.isDay) Color(0xFFFFD54F) else main, modifier = Modifier.size(70.dp * scale))
+            Spacer(Modifier.width(10.dp * scale))
+            Column {
+                Text(cur.city.uppercase(), style = cap, color = if (framed) colors.accent else main, maxLines = 1)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("${cur.temp.toInt()}°", style = big, color = main)
+                    Column(Modifier.padding(start = 6.dp, bottom = 8.dp * scale)) {
+                        Text("↑${cur.max.toInt()}°", style = small, color = sub, maxLines = 1)
+                        Text("↓${cur.min.toInt()}°", style = small, color = sub, maxLines = 1)
+                    }
+                }
+                Text("${label.uppercase()} · ${cur.humidity}%", style = cap, color = sub, maxLines = 1)
+            }
         }
-        Text(label.uppercase(), style = cap, color = main, maxLines = 1)
-        Text("↑${cur.max.toInt()}° ↓${cur.min.toInt()}° · ${cur.humidity}%", style = cap, color = sub, maxLines = 1)
     }
 }

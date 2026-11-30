@@ -342,11 +342,11 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                     modifier = Modifier
                         .then(if (wFrac > 0f) Modifier.width(with(density) { (wFrac * wPx).toDp() }) else Modifier)
                         .onSizeChanged { if (wFrac <= 0f) measuredW = it.width.toFloat() },
-                    horizontalArrangement = if (wFrac > 0f) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (wFrac > 0f) Arrangement.SpaceBetween else Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.Bottom,
                 ) {
                     com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, scale, st.clockSec, st.clockDate)
-                    if (st.weatherOn) com.aincrad.launcher.ui.components.WeatherCard(colors, st.weatherPlace, scale.coerceIn(0.7f, 1.4f), framed = st.clockStyle == 3)
+                    if (st.weatherOn) com.aincrad.launcher.ui.components.WeatherCard(colors, st.weatherPlace, scale, framed = st.clockStyle == 3)
                 }
                 if (editing) {
                     // Tepi kanan: tarik untuk memanjangkan kartu (rata kiri-kanan)
