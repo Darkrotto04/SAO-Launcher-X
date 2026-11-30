@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.material.icons.filled.Settings as SettingsIcon
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -390,7 +391,7 @@ fun MusicSettingsScreen(onClose: () -> Unit) {
     LifecycleResumeEffect(Unit) { overlayAllowed = LyricsOverlay.canShow(ctx); tick++; onPauseOrDispose { } }
     androidx.activity.compose.BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().background(SaoAppColors.Bg2)) {
-        SaoAppHeader("Setelan Musik", androidx.compose.material.icons.Icons.Filled.Settings, onBack = onClose)
+        SaoAppHeader("Setelan Musik", androidx.compose.material.icons.Icons.Filled.SettingsIcon, onBack = onClose)
         androidx.compose.runtime.key(tick) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("SUMBER MUSIK ONLINE", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
