@@ -255,7 +255,7 @@ fun SaoPhotoEditor(uri: Uri, onClose: () -> Unit) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SaoRoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onClick = onClose)
                 Spacer(Modifier.width(8.dp))
-                Text("AI EDITOR", style = SaoTypography.panelTitle, color = accent, modifier = Modifier.weight(1f))
+                Text("SAO EDITOR", style = SaoTypography.panelTitle, color = accent, modifier = Modifier.weight(1f))
                 if (history.isNotEmpty()) EditChip("URUNG", false) { base = history.removeAt(history.lastIndex); transparent = false }
                 Spacer(Modifier.width(6.dp))
                 EditChip("SIMPAN", true) {
@@ -285,7 +285,7 @@ fun SaoPhotoEditor(uri: Uri, onClose: () -> Unit) {
                 }
             }
             Column(Modifier.fillMaxWidth().background(SaoAppColors.Bg1).saoBottom().padding(10.dp)) {
-                SaoTabs(listOf("AI", "Filter", "Atur"), tool, { tool = it })
+                SaoTabs(listOf("AI", "Filter", "Atur", "Potong"), tool, { tool = it })
                 when (tool) {
                     0 -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         EditChip("✦ AI Auto Enhance", levels != null) {
@@ -299,6 +299,25 @@ fun SaoPhotoEditor(uri: Uri, onClose: () -> Unit) {
                     }
                     1 -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FILTERS.forEachIndexed { i, n -> EditChip(n, filter == i) { filter = i } }
+                    }
+                    3 -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        fun xf(label: String, m: Matrix) = runAi(label, { b -> Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true) })
+                        fun crop(label: String, rw: Int, rh: Int) = runAi(label, { b ->
+                            val target = rw.toFloat() / rh
+                            val cur = b.width.toFloat() / b.height
+                            if (cur > target) { val w = (b.height * target).toInt(); Bitmap.createBitmap(b, (b.width - w) / 2, 0, w, b.height) }
+                            else { val h = (b.width / target).toInt(); Bitmap.createBitmap(b, 0, (b.height - h) / 2, b.width, h) }
+                        })
+                        EditChip("⟲ Putar kiri", false) { xf("Memutar…", Matrix().apply { postRotate(-90f) }) }
+                        EditChip("⟳ Putar kanan", false) { xf("Memutar…", Matrix().apply { postRotate(90f) }) }
+                        EditChip("⇋ Balik", false) { xf("Membalik…", Matrix().apply { postScale(-1f, 1f) }) }
+                        EditChip("⇵ Balik atas", false) { xf("Membalik…", Matrix().apply { postScale(1f, -1f) }) }
+                        EditChip("1:1", false) { crop("Memotong…", 1, 1) }
+                        EditChip("4:5", false) { crop("Memotong…", 4, 5) }
+                        EditChip("3:4", false) { crop("Memotong…", 3, 4) }
+                        EditChip("4:3", false) { crop("Memotong…", 4, 3) }
+                        EditChip("16:9", false) { crop("Memotong…", 16, 9) }
+                        EditChip("9:16", false) { crop("Memotong…", 9, 16) }
                     }
                     else -> Column {
                         EditSlider("Kecerahan", bright, -1f..1f) { bright = it }

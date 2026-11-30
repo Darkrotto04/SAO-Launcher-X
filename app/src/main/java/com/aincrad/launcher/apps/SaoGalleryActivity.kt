@@ -1,5 +1,14 @@
 package com.aincrad.launcher.apps
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.combinedClickable
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
@@ -129,20 +138,43 @@ class SaoGalleryActivity : SaoAppActivity() {
         val ctx = LocalContext.current
         val loader = remember { ImageLoader.Builder(ctx).components { add(VideoFrameDecoder.Factory()) }.crossfade(true).build() }
         val external = remember { intent?.data?.takeIf { intent?.action == Intent.ACTION_VIEW } }
+        var reload by remember { mutableIntStateOf(0) }
+        val selected = remember { androidx.compose.runtime.mutableStateListOf<Uri>() }
+        val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+            if (r.resultCode == android.app.Activity.RESULT_OK) { selected.clear(); reload++ }
+        }
+        /** Hapus (pindah ke Sampah, bisa dipulihkan 30 hari) dengan konfirmasi sistem. */
+        fun requestDelete(uris: List<Uri>) {
+            if (uris.isEmpty()) return
+            if (Build.VERSION.SDK_INT >= 30) {
+                runCatching {
+                    val pi = MediaStore.createTrashRequest(ctx.contentResolver, uris, true)
+                    deleteLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                }
+            } else {
+                uris.forEach { u -> runCatching { ctx.contentResolver.delete(u, null, null) } }
+                selected.clear(); reload++
+            }
+        }
         if (external != null) {
             val video = remember { intent?.type?.startsWith("video") == true }
             val albumName = remember { intent?.getStringExtra("sao_album") }
             val single = remember { MediaEntry(external, external.lastPathSegment.orEmpty(), "", 0L, video, 0L) }
             // Dari SAO Camera: tampilkan seluruh album (geser untuk foto sebelumnya)
             var seq by remember { mutableStateOf<List<MediaEntry>?>(if (albumName == null) emptyList() else null) }
-            LaunchedEffect(albumName) {
+            var deletedOnce by remember { mutableStateOf(false) }
+            LaunchedEffect(albumName, reload) {
                 if (albumName != null) seq = withContext(Dispatchers.IO) { loadMedia(ctx).filter { it.bucket == albumName } }
+                if (reload > 0) deletedOnce = true
             }
             val l = seq
             if (l == null) { Box(Modifier.fillMaxSize().background(Color.Black)); return }
+            if (deletedOnce && l.isEmpty()) { LaunchedEffect(Unit) { finish() }; return }
             val idx = l.indexOfFirst { it.video == video && it.uri.lastPathSegment == external.lastPathSegment }
-            val list = if (idx >= 0) l else listOf(single) + l
-            Viewer(list, idx.coerceAtLeast(0), loader) { finish() }
+            val list = if (idx >= 0 || deletedOnce) l else listOf(single) + l
+            androidx.compose.runtime.key(reload) {
+                Viewer(list, idx.coerceAtLeast(0).coerceAtMost((list.size - 1).coerceAtLeast(0)), loader, onDelete = { requestDelete(listOf(it)) }) { finish() }
+            }
             return
         }
         val (granted, request) = rememberPermissions(*mediaPermissions(), anyOf = true)
@@ -150,7 +182,6 @@ class SaoGalleryActivity : SaoAppActivity() {
         var tab by remember { mutableIntStateOf(0) }
         var album by remember { mutableStateOf<String?>(null) }
         var viewing by remember { mutableStateOf<Int?>(null) }
-        var reload by remember { mutableIntStateOf(0) }
         LaunchedEffect(granted, reload) { if (granted) items = withContext(Dispatchers.IO) { loadMedia(ctx) } }
         val partial = granted && Build.VERSION.SDK_INT >= 34 &&
             androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_IMAGES) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -161,12 +192,30 @@ class SaoGalleryActivity : SaoAppActivity() {
         BackHandler {
             when {
                 viewing != null -> viewing = null
+                selected.isNotEmpty() -> selected.clear()
                 album != null -> album = null
                 else -> finish()
             }
         }
         Column(Modifier.fillMaxSize()) {
-            SaoAppHeader(
+            if (selected.isNotEmpty()) Row(
+                Modifier.fillMaxWidth().background(SaoAppColors.Bg1).statusBarsPadding().padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SaoRoundButton(Icons.Filled.Close, "Batal") { selected.clear() }
+                Text("${selected.size} dipilih", style = SaoTypography.panelTitle, color = Color.White, modifier = Modifier.weight(1f))
+                SaoRoundButton(Icons.Filled.SelectAll, "Pilih semua") {
+                    if (selected.size == shown.size) selected.clear() else { selected.clear(); selected.addAll(shown.map { it.uri }) }
+                }
+                SaoRoundButton(Icons.Filled.Share, "Bagikan") {
+                    val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
+                        .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(selected))
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    ctx.startActivity(Intent.createChooser(send, "Bagikan ${selected.size} item"))
+                }
+                SaoRoundButton(Icons.Filled.Delete, "Hapus") { requestDelete(selected.toList()) }
+            } else SaoAppHeader(
                 title = album ?: "Galeri",
                 icon = Icons.Filled.Collections,
                 subtitle = items?.let { l -> "${l.count { !it.video }} foto · ${l.count { it.video }} video" },
@@ -191,17 +240,27 @@ class SaoGalleryActivity : SaoAppActivity() {
                         list.isEmpty() -> SaoEmpty("Belum ada foto atau video.")
                         tab == 3 && album == null -> AlbumGrid(list, loader) { album = it; tab = 0 }
                         shown.isEmpty() -> SaoEmpty("Tidak ada item di filter ini.")
-                        else -> MediaGrid(shown, loader) { viewing = it }
+                        else -> MediaGrid(
+                            shown, loader, selected,
+                            onToggle = { u -> if (u in selected) selected.remove(u) else selected.add(u) },
+                        ) { viewing = it }
                     }
                 }
             } }
         }
-        viewing?.let { idx -> Viewer(shown, idx, loader) { viewing = null } }
+        viewing?.let { idx ->
+            if (shown.isEmpty()) viewing = null
+            else androidx.compose.runtime.key(reload) {
+                Viewer(shown, idx.coerceAtMost(shown.lastIndex), loader, onDelete = { u -> requestDelete(listOf(u)) }) { viewing = null }
+            }
+        }
     }
 }
 
 @Composable
-private fun MediaGrid(list: List<MediaEntry>, loader: ImageLoader, onOpen: (Int) -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun MediaGrid(list: List<MediaEntry>, loader: ImageLoader, selected: List<Uri>, onToggle: (Uri) -> Unit, onOpen: (Int) -> Unit) {
+    val selecting = selected.isNotEmpty()
     LazyVerticalGrid(
         columns = GridCells.Adaptive(104.dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
@@ -234,9 +293,20 @@ private fun MediaGrid(list: List<MediaEntry>, loader: ImageLoader, onOpen: (Int)
                     .clip(RoundedCornerShape(6.dp))
                     .background(SaoAppColors.Panel)
                     .border(1.dp, if (m.video) SaoTheme.colors.accent.copy(alpha = 0.7f) else SaoAppColors.Line, RoundedCornerShape(6.dp))
-                    .clickable { onOpen(i) },
+                    .combinedClickable(
+                        onClick = { if (selecting) onToggle(m.uri) else onOpen(i) },
+                        onLongClick = { onToggle(m.uri) },
+                    ),
             ) {
-                AsyncImage(model = m.uri, imageLoader = loader, contentDescription = m.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                val sel = m.uri in selected
+                AsyncImage(model = m.uri, imageLoader = loader, contentDescription = m.name, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { val k = if (sel) 0.86f else 1f; scaleX = k; scaleY = k })
+                if (selecting) Box(
+                    Modifier.align(Alignment.TopEnd).padding(5.dp).size(22.dp).clip(CircleShape)
+                        .background(if (sel) SaoTheme.colors.accent else Color(0x66000000))
+                        .border(2.dp, Color.White, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { if (sel) Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF0B1424), modifier = Modifier.size(15.dp)) }
                 if (m.video) {
                     Row(
                         Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x99000000)).padding(horizontal = 4.dp),
@@ -290,7 +360,7 @@ private fun AlbumGrid(list: List<MediaEntry>, loader: ImageLoader, onOpen: (Stri
 /** Penampil layar penuh: geser kiri/kanan, cubit untuk zoom, ketuk 2x untuk zoom cepat. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onClose: () -> Unit) {
+private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onDelete: (Uri) -> Unit = {}, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val pager = rememberPagerState(initialPage = start) { list.size }
     var chrome by remember { mutableStateOf(true) }
@@ -364,10 +434,14 @@ private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onCl
                 }
                 if (cur != null && !cur.video) {
                     Text(
-                        "✦ EDIT AI", style = SaoTypography.chip, color = Color(0xFF0B1424),
+                        "✎ EDIT", style = SaoTypography.chip, color = Color(0xFF0B1424),
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(SaoTheme.colors.accent).clickable { editUri = cur.uri }.padding(horizontal = 12.dp, vertical = 8.dp),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                if (cur != null) {
+                    SaoRoundButton(Icons.Filled.Delete, "Hapus") { onDelete(cur.uri) }
+                    Spacer(Modifier.width(6.dp))
                 }
                 SaoRoundButton(Icons.Filled.Share, "Bagikan") {
                     cur?.let {
