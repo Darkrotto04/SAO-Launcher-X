@@ -83,7 +83,7 @@ object SaoUpdater {
             val p = j.optJSONObject("patches")?.optJSONObject(mySha)
             _state.value = if (p != null) State.Available(ver, p.getLong("size"), j.getLong("size"), true)
             else State.Available(ver, j.getLong("size"), j.getLong("size"), false)
-        }.onFailure { _state.value = State.Error(it.message ?: "Gagal cek pembaruan.") }
+        }.onFailure { _state.value = State.Error("Gagal cek: " + (it.message ?: it.javaClass.simpleName)) }
     }
 
     /** Unduh (patch atau APK penuh), susun, verifikasi, lalu buka dialog pasang sistem. */
@@ -106,7 +106,7 @@ object SaoUpdater {
             _state.value = State.Working("Memverifikasi", 1f)
             if (sha256(out) != j.getString("sha256")) error("Verifikasi gagal (SHA-256 tidak cocok). Coba lagi.")
             install(ctx, out)
-        }.onFailure { _state.value = State.Error(it.message ?: "Update gagal.") }
+        }.onFailure { _state.value = State.Error("Update gagal: " + (it.message ?: it.javaClass.simpleName)) }
     }
 
     private fun download(url: String, to: File, size: Long, label: String) {

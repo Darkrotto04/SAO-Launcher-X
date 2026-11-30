@@ -27,9 +27,16 @@ def main():
         ob = open(old, "rb").read()
         ctrl, diff, extra = core.diff(ob, nb)
         flat = []
-        for c in ctrl:
-            if isinstance(c, (tuple, list)): flat.extend(c)
-            else: flat.append(c)
+        if isinstance(ctrl, (bytes, bytearray)):
+            # bsdiff4 baru: kontrol sudah dalam format offtin (int64 little-endian, bit tanda di byte ke-8)
+            for i in range(0, len(ctrl), 8):
+                v = int.from_bytes(bytes(ctrl[i:i + 7]) + bytes([ctrl[i + 7] & 0x7F]), "little")
+                flat.append(-v if ctrl[i + 7] & 0x80 else v)
+        else:
+            for c in ctrl:
+                if isinstance(c, (tuple, list)): flat.extend(c)
+                else: flat.append(c)
+        assert sum(flat[0::3]) + sum(flat[1::3]) == len(nb), "kontrol patch tidak valid"
         assert len(flat) % 3 == 0
         cb = struct.pack(">%dq" % len(flat), *flat)
         zc, zd, ze = zlib.compress(cb, 9), zlib.compress(diff, 9), zlib.compress(extra, 9)
