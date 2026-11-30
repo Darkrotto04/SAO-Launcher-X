@@ -81,6 +81,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aincrad.launcher.core.audio.SaoSfx
 import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.HairStyle
+import com.aincrad.launcher.domain.model.Gender
+import com.aincrad.launcher.domain.model.CharClass
+import com.aincrad.launcher.domain.model.Race
+import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.ui.components.AvatarPose
 import com.aincrad.launcher.ui.components.drawAvatarAt
@@ -204,8 +209,8 @@ private class TownLayout(city: WorldArea) {
             n(NpcRole.GUIDE, 1105f, 1095f, "i"),
             n(NpcRole.CLASS, 1295f, 1095f, "★"),
             n(NpcRole.TELEPORT, 1200f, 380f, "✦"),
-        ) + npcsFor(city).filter { it.role == NpcRole.SIDE }.mapIndexed { i, npc ->
-            val spots = listOf(Offset(1000f, 745f), Offset(1400f, 1060f))
+        ) + npcsFor(city).filter { it.role == NpcRole.SIDE && com.aincrad.launcher.domain.model.SideQuests.giver(it.key)?.indoor != true }.mapIndexed { i, npc ->
+            val spots = listOf(Offset(1000f, 745f), Offset(1400f, 1060f), Offset(1400f, 745f), Offset(1000f, 1060f))
             val p = spots.getOrElse(i) { Offset(1000f + i * 60f, 1060f) }
             TownNpc(npc, p.x, p.y, "!")
         }
@@ -295,6 +300,7 @@ private class TownWalker {
     var joyY = 0f
     var target: Offset? = null
     var pendingNpc: TownNpc? = null
+    var homeArmed = true
 }
 
 // ---------------------------------------------------------------------------
@@ -350,6 +356,12 @@ fun SaoTownScreen(
         onOpenShop(tab)
     }
     var runTick by remember { mutableIntStateOf(0) }
+    val villagers = remember(city) { makeVillagers(city, layout) }
+    /** Rumah yang bisa dimasuki (bukan toko). */
+    val homes = remember(city) { layout.buildings.withIndex().filter { (_, b) -> b.sign == null }.map { it.index } }
+    fun homeDoor(i: Int): Offset = layout.buildings[i].let { Offset(it.base.center.x, it.base.bottom + 26f) }
+    var inside by remember { mutableStateOf<Int?>(null) }
+    val insideNow by androidx.compose.runtime.rememberUpdatedState(inside)
     val currentCharacter by androidx.compose.runtime.rememberUpdatedState(character)
     val camera = remember { FieldCamera() }
     val tm = rememberTextMeasurer(cacheSize = 64)
@@ -436,7 +448,44 @@ fun SaoTownScreen(
                         shopTabOf(r)?.let(openShopAt)
                     }
                 }
-                val moving = dx != 0f || dy != 0f
+                // Warga berjalan-jalan
+                villagers.forEach { v ->
+                    if (v.say != null) { v.sayT -= dt; if (v.sayT <= 0f) v.say = null }
+                    if (v.wait > 0f || v.say != null) { v.wait -= dt; v.walking = false; return@forEach }
+                    val vd = hypot(v.tx - v.x, v.ty - v.y)
+                    if (vd < 8f) {
+                        val rnd = kotlin.random.Random(System.nanoTime())
+                        val n = villagerSpot(rnd)
+                        if (!layout.blocked(n.x, n.y)) { v.tx = n.x; v.ty = n.y }
+                        v.wait = 1f + rnd.nextFloat() * 4f
+                        v.walking = false
+                    } else {
+                        val vx = v.x + (v.tx - v.x) / vd * 80f * dt
+                        val vy = v.y + (v.ty - v.y) / vd * 80f * dt
+                        if (layout.blocked(vx, vy)) { v.tx = v.x; v.ty = v.y } else { v.x = vx; v.y = vy }
+                        var dyaw = kotlin.math.atan2(v.tx - v.x, v.ty - v.y) - v.yaw
+                        while (dyaw > PI_F) dyaw -= 2 * PI_F
+                        while (dyaw < -PI_F) dyaw += 2 * PI_F
+                        v.yaw += dyaw * min(1f, dt * 8f)
+                        v.phase += dt * 7f
+                        v.walking = true
+                    }
+                }
+                // Berjalan ke pintu rumah = masuk
+                if (insideNow == null && active == null) {
+                    val hd = homes.minByOrNull { hypot(homeDoor(it).x - walker.x, homeDoor(it).y - walker.y) }
+                    if (hd != null) {
+                        val dd = hypot(homeDoor(hd).x - walker.x, homeDoor(hd).y - walker.y)
+                        if (dd > 70f) walker.homeArmed = true
+                        if (walker.homeArmed && enterCd <= 0f && dd < 34f) {
+                            walker.homeArmed = false
+                            walker.target = null; walker.pendingNpc = null
+                            onPlaySound(SaoSfx.MENU_OPEN)
+                            inside = hd
+                        }
+                    }
+                }
+                val moving = (dx != 0f || dy != 0f) && insideNow == null
                 if (moving) {
                     val nx = walker.x + dx * speed * dt
                     val ny = walker.y + dy * speed * dt
@@ -511,7 +560,18 @@ fun SaoTownScreen(
                         val npc = (if (shopRole != null) layout.npcs.firstOrNull { it.npc.role == shopRole } else null)
                             ?: layout.npcs.filter { it.npc.role !in SHOP_ROLES }.minByOrNull { hypot(it.x - wx, it.y - 70f - wy) }
                                 ?.takeIf { hypot(it.x - wx, it.y - 70f - wy) < 90f }
-                        if (npc != null) {
+                        val vil = villagers.minByOrNull { hypot(it.x - wx, it.y - 70f - wy) }?.takeIf { hypot(it.x - wx, it.y - 70f - wy) < 80f }
+                        val home = homes.firstOrNull { i -> val b = layout.buildings[i]; Rect(b.base.left, b.base.bottom - b.wallH - b.base.height - 60f, b.base.right, b.base.bottom + 30f).contains(Offset(wx, wy)) }
+                        if (vil != null && npc == null) {
+                            onPlaySound(SaoSfx.CLICK)
+                            vil.say = vil.lines[vil.lineI % vil.lines.size]; vil.lineI++
+                            vil.sayT = 3.5f
+                            vil.yaw = kotlin.math.atan2(walker.x - vil.x, walker.y - vil.y)
+                        } else if (home != null && npc == null) {
+                            onPlaySound(SaoSfx.CLICK)
+                            walker.pendingNpc = null
+                            walker.target = homeDoor(home)
+                        } else if (npc != null) {
                             onPlaySound(SaoSfx.CLICK)
                             walker.pendingNpc = npc
                             // Toko: jalan ke depan pintu (di luar dinding), bukan ke posisi penjual di dalam
@@ -530,7 +590,7 @@ fun SaoTownScreen(
                 },
         ) {
             frame
-            renderTown(layout, walker, camera, character, playerName, colors.accent, tm)
+            renderTown(layout, walker, camera, character, playerName, colors.accent, tm, villagers)
         }
 
         // Joystick kiri
@@ -752,6 +812,32 @@ fun SaoTownScreen(
             }
         }
 
+        // Interior rumah
+        inside?.let { hi ->
+            val b = layout.buildings[hi]
+            val residents = remember(city, hi) { houseResidents(city, hi, homes.indexOf(hi), homes.size, b) }
+            val room = when { b.big -> RoomKind.ELDER; b.name == "Gudang" -> RoomKind.WAREHOUSE; else -> RoomKind.HOUSE }
+            InteriorScene(
+                kind = room,
+                title = "${if (room == RoomKind.HOUSE) residents.firstOrNull()?.let { "Rumah " + it.name.substringAfterLast(' ') } ?: b.name else b.name} · ${city.label}",
+                residents = residents,
+                look = character.look,
+                accent = colors.accent,
+                playerName = playerName,
+                seed = city.ordinal * 100 + hi,
+                onTalk = { r -> if (r.quest) npcsFor(city).firstOrNull { it.key == r.key }?.let { onPlaySound(SaoSfx.MENU_OPEN); active = it } },
+                onExit = {
+                    onPlaySound(SaoSfx.CLICK)
+                    active = null
+                    val d = homeDoor(hi)
+                    walker.x = d.x; walker.y = d.y + 40f; walker.yaw = 0f; walker.yawTarget = 0f
+                    walker.homeArmed = false
+                    inside = null
+                },
+                paused = active != null,
+            )
+        }
+
         // Dialog NPC
         AnimatedVisibility(
             visible = active != null,
@@ -814,6 +900,58 @@ private class TreeItem(val p: Offset) : TownDrawable { override val sortY get() 
 private class LampItem(val p: Offset) : TownDrawable { override val sortY get() = p.y }
 private class NpcItem(val n: TownNpc) : TownDrawable { override val sortY get() = n.y }
 private class PlayerItem(override val sortY: Float) : TownDrawable
+private class VillagerItem(val v: Villager) : TownDrawable { override val sortY get() = v.y }
+
+/** Warga yang berjalan-jalan di kota (ketuk untuk mengobrol). */
+private class Villager(val name: String, val look: AvatarLook, var x: Float, var y: Float, val lines: List<String>) {
+    var tx = x
+    var ty = y
+    var wait = 0f
+    var yaw = 0f
+    var phase = 0f
+    var walking = false
+    var say: String? = null
+    var sayT = 0f
+    var lineI = 0
+}
+
+private val VILLAGER_NAMES = listOf("Ana", "Bima", "Cira", "Dodi", "Eris", "Fira", "Galen", "Hira", "Ivan", "Juno", "Kara", "Lio", "Mina", "Nolan", "Oda", "Pia")
+private val VILLAGER_LINES = listOf(
+    listOf("Cuaca bagus untuk berburu hari ini!", "Katanya ada mini boss di tiap zona."),
+    listOf("Roti Sela paling enak se-Aincrad.", "Sudah coba masuk ke rumah-rumah warga?"),
+    listOf("Hati-hati di Labirin Kobold…", "Overlord-nya besar sekali!"),
+    listOf("Aku sedang menabung untuk beli kuda.", "Kandang di dekat gerbang selatan."),
+    listOf("Pandai besi baru dapat bijih Mithril!", "Pedang Kristal itu cantik ya."),
+    listOf("Anak-anak suka main di air mancur.", "Hari ini pasar ramai."),
+    listOf("Teleport ke kota lain ada di Aula Utama.", "Sylvaria indah saat malam."),
+    listOf("Pernah lihat naga? Aku pernah… dalam mimpi.", "Benteng Ironcrest dijaga ketat."),
+)
+
+private fun makeVillagers(city: WorldArea, layout: TownLayout): List<Villager> {
+    val rnd = kotlin.random.Random(city.ordinal * 31 + 5)
+    val out = ArrayList<Villager>()
+    var tries = 0
+    while (out.size < 10 && tries < 200) {
+        tries++
+        val p = villagerSpot(rnd)
+        if (layout.blocked(p.x, p.y)) continue
+        val i = out.size
+        val look = AvatarLook(
+            Race.entries[rnd.nextInt(Race.entries.size)], CharClass.entries[rnd.nextInt(CharClass.entries.size)],
+            if (rnd.nextBoolean()) Gender.MALE else Gender.FEMALE,
+            hairColor = rnd.nextInt(8), outfitColor = rnd.nextInt(8), skinTone = rnd.nextInt(4),
+            hairStyle = HairStyle.entries[rnd.nextInt(HairStyle.entries.size)],
+        )
+        out += Villager("Warga " + VILLAGER_NAMES[(i + city.ordinal * 3) % VILLAGER_NAMES.size], look, p.x, p.y, VILLAGER_LINES[(i + city.ordinal) % VILLAGER_LINES.size])
+    }
+    return out
+}
+
+private fun villagerSpot(rnd: kotlin.random.Random): Offset = when (rnd.nextInt(3)) {
+    0 -> Offset(260f + rnd.nextFloat() * 1880f, 850f + rnd.nextFloat() * 100f)
+    1 -> Offset(1130f + rnd.nextFloat() * 140f, 400f + rnd.nextFloat() * 1300f)
+    else -> { val a = rnd.nextFloat() * 6.283f; Offset(1200f + kotlin.math.cos(a) * 200f, 900f + kotlin.math.sin(a) * 200f) }
+}
 private class CrystalItem(val p: Offset) : TownDrawable { override val sortY get() = p.y + 40f }
 private class MonumentItem(val r: Rect) : TownDrawable { override val sortY get() = r.bottom }
 private class FlameItem(val p: Offset) : TownDrawable { override val sortY get() = p.y + 40f }
@@ -828,6 +966,7 @@ private fun DrawScope.renderTown(
     playerName: String,
     accent: Color,
     tm: TextMeasurer,
+    villagers: List<Villager> = emptyList(),
 ) {
     val s = camera.effectiveScale
     val tx = w.x
@@ -957,6 +1096,7 @@ private fun DrawScope.renderTown(
         layout.lamps.forEach { items += LampItem(it) }
         layout.npcs.forEach { items += NpcItem(it) }
         items += PlayerItem(w.y)
+        villagers.forEach { items += VillagerItem(it) }
         if (layout.starter) items += CrystalItem(layout.plaza)
         if (layout.fortress) items += FlameItem(layout.plaza)
         if (layout.sylvan) items += WorldTreeItem(layout.plaza)
@@ -995,6 +1135,21 @@ private fun DrawScope.renderTown(
                     tag(tm, n.npc.name, n.npc.role.title, n.x, n.y + 6f, s)
                 }
                 is PlayerItem -> drawTownPlayer(w, character, playerName, accent, tm, s)
+                is VillagerItem -> {
+                    val v = d.v
+                    drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(v.x - 24f, v.y - 7f), size = Size(48f, 14f))
+                    drawAvatarAt(v.look, accent, Offset(v.x, v.y), PLAYER_HEIGHT * 0.95f,
+                        AvatarPose(walkPhase = v.phase, isWalking = v.walking, bob = if (v.walking) 0f else sin(w.time * 2.2f + v.x) * 1.1f, blink = (w.time + v.x * 0.01f) % 4f > 3.85f, yaw = v.yaw, pitch = 0.35f),
+                        facing = if (sin(v.yaw) < 0f) -1f else 1f)
+                    v.say?.let { text ->
+                        val l = tm.measure(text, TextStyle(fontFamily = Rajdhani, fontSize = (11f / s).sp, color = Color(0xFF2B1D14)), constraints = androidx.compose.ui.unit.Constraints(maxWidth = (220f * s).toInt().coerceAtLeast(1)))
+                        val bw = l.size.width + 20f; val bh = l.size.height + 12f
+                        val by = v.y - PLAYER_HEIGHT - 50f - bh
+                        drawRoundRect(Color(0xF2FFF8E1), topLeft = Offset(v.x - bw / 2f, by), size = Size(bw, bh), cornerRadius = CornerRadius(12f))
+                        drawRoundRect(Color(0xFF5D4037), topLeft = Offset(v.x - bw / 2f, by), size = Size(bw, bh), cornerRadius = CornerRadius(12f), style = Stroke(2f))
+                        drawText(l, topLeft = Offset(v.x - bw / 2f + 10f, by + 6f))
+                    }
+                }
                 is CrystalItem -> drawCrystalTower(d.p, w.time)
                 is MonumentItem -> drawMonument(d.r, w.time)
                 is FlameItem -> drawEternalFlame(d.p, w.time)
@@ -1384,4 +1539,39 @@ private fun DrawScope.drawTownMap(layout: TownLayout, w: TownWalker, tm: TextMea
     drawCircle(Color.White, radius = if (labels) 9f else 5f, center = me)
     drawCircle(Color(0xFFE53935), radius = if (labels) 6f else 3.5f, center = me)
     w.target?.let { t -> drawLine(Color(0xFF43A047), me, p(t.x, t.y), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))) }
+}
+
+
+/** Penghuni rumah: warga biasa + pemberi quest yang tinggal di dalam. */
+private fun houseResidents(city: WorldArea, buildingIdx: Int, homeIdx: Int, homeCount: Int, b: Building): List<Resident> {
+    val rnd = kotlin.random.Random(city.ordinal * 97 + buildingIdx)
+    val out = ArrayList<Resident>()
+    fun look(seed: Int) = AvatarLook(
+        Race.entries[seed % Race.entries.size], CharClass.entries[(seed / 3) % CharClass.entries.size],
+        if (seed % 2 == 0) Gender.FEMALE else Gender.MALE,
+        hairColor = seed % 8, outfitColor = (seed * 3) % 8, skinTone = seed % 4,
+        hairStyle = HairStyle.entries[seed % HairStyle.entries.size],
+    )
+    // Pemberi quest dalam ruangan (dibagi rata ke rumah-rumah)
+    val indoor = com.aincrad.launcher.domain.model.SideQuests.givers.filter { it.city == city.name && it.indoor }
+    indoor.forEachIndexed { j, g ->
+        if (homeCount > 0 && j % homeCount == homeIdx) {
+            val npc = npcsFor(city).firstOrNull { it.key == g.key }
+            out += Resident(g.name, g.title, npc?.look ?: look(g.name.length + j), 520f + out.size * 360f, 560f, quest = true, key = g.key)
+        }
+    }
+    val (name, lines) = when {
+        b.big -> "Juru Tulis Pel" to listOf("Selamat datang di ${b.name}.", "Kristal Teleport ada di depan aula ini.", "Catatan sejarah Aincrad tersimpan di rak-rak ini.")
+        b.name == "Gudang" -> "Penjaga Gudang Bo" to listOf("Jangan ambil apa pun tanpa izin!", "Peti-peti ini untuk festival panen.", "Ada tikus? Ah, cuma bayangan.")
+        else -> listOf("Bu Rani", "Pak Tomo", "Kakek Jun", "Mbak Lusi", "Mas Dimas", "Nona Elin")[rnd.nextInt(6)] to listOf(
+            listOf("Selamat datang di rumah kami!", "Duduklah dekat perapian, hangat lho.", "Hati-hati kalau keluar kota malam-malam."),
+            listOf("Anakku ingin jadi pendekar sepertimu.", "Roti di meja itu masih hangat.", "Sudah mampir ke toko ramuan?"),
+            listOf("Dulu aku juga petualang… sampai lututku kena panah.", "Lukisan itu pemandangan Floor 1.", "Dengar-dengar ada boss di Labirin Kobold."),
+        )[rnd.nextInt(3)]
+    }
+    out += Resident(name, if (b.big) "Juru Tulis" else "Warga", look(buildingIdx * 7 + city.ordinal + 3), if (out.isEmpty()) 700f else 760f, 640f + rnd.nextFloat() * 60f, lines)
+    if (b.sign == null && b.name != "Gudang" && rnd.nextBoolean()) {
+        out += Resident("Si Kecil " + listOf("Pipo", "Lala", "Riri", "Tino")[rnd.nextInt(4)], "Anak", look(buildingIdx * 13 + 1), 560f, 780f, listOf("Kakak petualang ya? Keren!", "Aku mau ikut berburu slime!", "Jangan bilang ibu aku main pedang kayu."))
+    }
+    return out
 }

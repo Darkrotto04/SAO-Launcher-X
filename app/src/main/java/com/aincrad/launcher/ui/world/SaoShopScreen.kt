@@ -125,9 +125,35 @@ fun SaoShopScreen(
     var tab by remember(initialTab) { mutableStateOf(initialTab) }
     var line by remember(initialTab) { mutableStateOf<String?>(null) }
     val keeper = remember(city, kind) { npcsFor(city).first { it.role == kind.role } }
+    // Toko bisa dijelajahi: hampiri penjual di balik meja untuk berdagang
+    var trading by remember(initialTab) { mutableStateOf(false) }
+    val room = when (kind) { ShopKind.SMITH -> RoomKind.SMITH; ShopKind.ALCHEMIST -> RoomKind.ALCHEMIST; ShopKind.MERCHANT -> RoomKind.MERCHANT }
+    val residents = remember(city, kind) {
+        val helper = when (kind) {
+            ShopKind.SMITH -> Resident("Murid Tempa", "Murid", com.aincrad.launcher.domain.model.AvatarLook(com.aincrad.launcher.domain.model.Race.HUMAN, com.aincrad.launcher.domain.model.CharClass.SWORDSMAN, com.aincrad.launcher.domain.model.Gender.MALE, hairColor = 2, outfitColor = 0, skinTone = 1), 1020f, 600f,
+                listOf("Guru sedang menempa pedang pesanan kapten.", "Senjata di dinding itu semua buatan kami!", "Pilih senjata sesuai kelasmu ya."))
+            ShopKind.ALCHEMIST -> Resident("Pelanggan Tua", "Warga", com.aincrad.launcher.domain.model.AvatarLook(com.aincrad.launcher.domain.model.Race.ELF, com.aincrad.launcher.domain.model.CharClass.CLERIC, com.aincrad.launcher.domain.model.Gender.FEMALE, hairColor = 0, outfitColor = 4, skinTone = 0), 420f, 640f,
+                listOf("Ramuan hijau itu bikin mual, tapi manjur.", "Selalu bawa potion MP sebelum ke dungeon.", "Kuali itu tak pernah berhenti bergelembung…"))
+            ShopKind.MERCHANT -> Resident("Penjaga Brankas", "Bank", com.aincrad.launcher.domain.model.AvatarLook(com.aincrad.launcher.domain.model.Race.DWARF, com.aincrad.launcher.domain.model.CharClass.KNIGHT, com.aincrad.launcher.domain.model.Gender.MALE, hairColor = 1, outfitColor = 1, skinTone = 1), 1160f, 470f,
+                listOf("Brankas ini aman dari pencuri Kobold.", "Tukar Diamond? Bicara dengan bos di meja.", "Jangan sentuh peti itu!"))
+        }
+        listOf(Resident(keeper.name, keeper.role.title, keeper.look, 700f, 392f, keeper = true), helper)
+    }
     Box(Modifier.fillMaxSize()) {
-        ShopInterior(kind)
-        Row(
+        InteriorScene(
+            kind = room,
+            title = "${kind.title} · ${city.label}",
+            residents = residents,
+            look = character.look,
+            accent = com.aincrad.launcher.ui.theme.SaoTheme.colors.accent,
+            playerName = playerName,
+            seed = city.ordinal * 10 + kind.ordinal,
+            onTalk = { r -> if (r.keeper) { onPlaySound(SaoSfx.MENU_OPEN); trading = true; line = null } },
+            onExit = { onPlaySound(SaoSfx.CLICK); onClose() },
+            paused = trading,
+        )
+        if (trading) Box(Modifier.fillMaxSize().background(Color(0x88000000)))
+        if (trading) Row(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
@@ -168,7 +194,7 @@ fun SaoShopScreen(
                 }
             }
             // Jendela pemilik toko
-            ShopWindow(keeper.name, Modifier.width(250.dp).fillMaxHeight(), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
+            ShopWindow(keeper.name, Modifier.width(250.dp).fillMaxHeight(), onClose = { onPlaySound(SaoSfx.CLICK); trading = false }) {
                 Box(
                     Modifier
                         .fillMaxWidth()

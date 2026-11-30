@@ -81,7 +81,8 @@ data class ActiveQuest(val def: QuestDef, val progress: Int, val main: Boolean) 
 }
 
 /** NPC pemberi quest sampingan: kunci, nama, kota (nama enum WorldArea). */
-data class QuestGiver(val key: String, val name: String, val city: String, val title: String)
+/** [indoor] = tinggal di dalam rumah (temui dengan masuk ke rumahnya). */
+data class QuestGiver(val key: String, val name: String, val city: String, val title: String, val indoor: Boolean = false)
 
 /** Quest sampingan dari banyak NPC; satu NPC memberi beberapa quest. Maksimal 10 quest aktif. */
 object SideQuests {
@@ -96,6 +97,20 @@ object SideQuests {
         QuestGiver("herbalist", "Peracik Nim", "SYLVARIA", "Peracik"),
         QuestGiver("captain", "Kapten Bram", "FORTRESS", "Kapten"),
         QuestGiver("miner", "Penambang Dorn", "FORTRESS", "Penambang"),
+        // Warga tambahan (sebagian tinggal di dalam rumah)
+        QuestGiver("baker", "Tukang Roti Sela", "TOWN", "Tukang Roti", indoor = true),
+        QuestGiver("scholar", "Cendekia Ivo", "TOWN", "Cendekia", indoor = true),
+        QuestGiver("granny", "Nenek Hana", "TOWN", "Warga", indoor = true),
+        QuestGiver("cadet", "Kadet Rio", "TOWN", "Kadet Garda"),
+        QuestGiver("shipwright", "Tukang Kapal Gus", "PORT", "Tukang Kapal", indoor = true),
+        QuestGiver("cook", "Koki Mara", "PORT", "Koki", indoor = true),
+        QuestGiver("urchin", "Anak Pasar Tio", "PORT", "Anak Pasar"),
+        QuestGiver("armorer", "Penempa Zirah Vik", "FORTRESS", "Penempa", indoor = true),
+        QuestGiver("medic", "Tabib Elsa", "FORTRESS", "Tabib", indoor = true),
+        QuestGiver("scout", "Pengintai Rook", "FORTRESS", "Pengintai"),
+        QuestGiver("weaver", "Penenun Ilya", "SYLVARIA", "Penenun", indoor = true),
+        QuestGiver("bard", "Penyair Fen", "SYLVARIA", "Penyair", indoor = true),
+        QuestGiver("seer", "Peramal Oona", "SYLVARIA", "Peramal"),
     )
 
     private fun q(id: String, giver: String, title: String, desc: String, type: QuestType, target: String, n: Int, exp: Long, gold: Long, lv: Int = 1, bag: Map<String, Int> = emptyMap()) =
@@ -120,6 +135,29 @@ object SideQuests {
         q("s_capt2", "captain", "Kepala Suku", "Tumbangkan Kobold Chieftain sekali lagi.", QuestType.KILL, "chief", 1, 900, 1200, lv = 9),
         q("s_mine1", "miner", "Tambang Benteng", "Benteng butuh bijih untuk senjata.", QuestType.GATHER, "ore", 10, 400, 500, lv = 5),
         q("s_mine2", "miner", "Akar Pengganggu", "Treant merusak terowongan tambang.", QuestType.KILL, "treant", 5, 520, 600, lv = 7),
+        q("s_bake1", "baker", "Gandum Liar", "Petik herbal gandum liar untuk roti festival.", QuestType.GATHER, "herb", 6, 90, 140, bag = mapOf(BagItems.HP_POTION to 2)),
+        q("s_bake2", "baker", "Pencuri Tepung", "Babi hutan menyerbu gudang tepung!", QuestType.KILL, "boar", 8, 140, 180, lv = 2),
+        q("s_scho1", "scholar", "Sampel Lendir", "Aku meneliti Blue Slime. Kalahkan beberapa untuk sampel.", QuestType.KILL, "slime", 6, 150, 160, lv = 2),
+        q("s_scho2", "scholar", "Batu Bertuliskan Rune", "Bijih tembaga menyimpan rune kuno. Bawakan untukku.", QuestType.GATHER, "ore", 6, 220, 240, lv = 3),
+        q("s_gran1", "granny", "Ramuan Nenek", "Lututku sakit. Tolong petikkan herbal.", QuestType.GATHER, "herb", 4, 80, 120, bag = mapOf(BagItems.HP_POTION to 3)),
+        q("s_gran2", "granny", "Serigala di Kebun", "Serigala menakuti ayam-ayamku.", QuestType.KILL, "wolf", 4, 200, 200, lv = 3),
+        q("s_cade1", "cadet", "Latihan Pertama", "Uji pedangmu melawan Wild Boar bersamaku.", QuestType.KILL, "boar", 10, 160, 150),
+        q("s_cade2", "cadet", "Patroli Hutan", "Bantu patroliku menghadang Dire Wolf.", QuestType.KILL, "wolf", 6, 260, 260, lv = 4),
+        q("s_ship1", "shipwright", "Papan Lambung", "Kapal bocor! Aku butuh bijih untuk paku.", QuestType.GATHER, "ore", 8, 260, 340, lv = 3),
+        q("s_ship2", "shipwright", "Tawon di Tiang Layar", "Giant Hornet bersarang di tiang layar.", QuestType.KILL, "hornet", 6, 320, 360, lv = 5),
+        q("s_cook1", "cook", "Rempah Laut", "Herbal pantai untuk sup ikan istimewa.", QuestType.GATHER, "herb", 6, 180, 220, lv = 2, bag = mapOf(BagItems.MP_POTION to 2)),
+        q("s_cook2", "cook", "Daging Babi Panggang", "Pesanan pesta! Buru Wild Boar.", QuestType.KILL, "boar", 10, 200, 260, lv = 2),
+        q("s_urch1", "urchin", "Kucing Hilang… eh, Slime", "Slime menelan bolaku! Kalahkan mereka.", QuestType.KILL, "slime", 5, 120, 120),
+        q("s_arm1", "armorer", "Bijih Zirah", "Zirah benteng butuh banyak bijih.", QuestType.GATHER, "ore", 12, 520, 640, lv = 6),
+        q("s_arm2", "armorer", "Uji Zirah Baru", "Kalahkan Kobold untuk menguji zirah buatanku.", QuestType.KILL, "kobold", 10, 640, 700, lv = 8),
+        q("s_med1", "medic", "Persediaan Tabib", "Prajurit terluka. Kumpulkan herbal penyembuh.", QuestType.GATHER, "herb", 10, 420, 460, lv = 5, bag = mapOf(BagItems.HP_POTION to 5)),
+        q("s_scou1", "scout", "Mata-mata Kobold", "Kobold mengintai benteng dari dataran utara.", QuestType.KILL, "kobold", 8, 560, 620, lv = 7),
+        q("s_scou2", "scout", "Penguasa Labirin", "Kalahkan Kobold Overlord di Labirin Kobold.", QuestType.KILL, "chief", 1, 1500, 2000, lv = 12),
+        q("s_weav1", "weaver", "Benang Lendir", "Lendir slime jadi benang terbaik. Kumpulkan!", QuestType.KILL, "slime", 8, 260, 300, lv = 3),
+        q("s_weav2", "weaver", "Pewarna Alami", "Herbal hutan untuk pewarna kain elf.", QuestType.GATHER, "herb", 8, 280, 300, lv = 3),
+        q("s_bard1", "bard", "Lagu Serigala", "Laguku butuh kisah nyata: kalahkan Dire Wolf.", QuestType.KILL, "wolf", 8, 340, 360, lv = 4),
+        q("s_bard2", "bard", "Balada Treant", "Kisah Treant Purba! Kalahkan Treant.", QuestType.KILL, "treant", 6, 520, 560, lv = 7),
+        q("s_seer1", "seer", "Penglihatan Tawon", "Aku melihat kawanan Hornet dalam mimpiku.", QuestType.KILL, "hornet", 8, 380, 400, lv = 5),
     )
 
     fun get(id: String): QuestDef? = all.firstOrNull { it.id == id }
