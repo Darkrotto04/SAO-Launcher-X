@@ -118,6 +118,8 @@ data class WorldState(
     /** Slot karakter (null = kosong) untuk layar login. */
     val slots: List<SlotSummary?> = emptyList(),
     val activeSlot: Int = 0,
+    /** Navigasi otomatis quest yang sedang berjalan. */
+    val nav: QuestNav? = null,
 )
 
 /** Level minimum untuk menantang Floor Boss. */
@@ -168,6 +170,12 @@ interface WorldActions {
     fun worldOptimize()
     fun worldAdvanceClass()
     fun worldLeaveCity()
+    fun worldQuestGo(questId: String)
+    fun worldQuestReport(questId: String)
+    fun worldQuestAbandon(questId: String)
+    fun worldQuestAccept(questId: String)
+    fun worldQuestClaimSide(questId: String)
+    fun worldNavDone()
     fun worldBuyScroll(id: String)
     fun worldSetSecondSkill(id: String)
     fun worldSecretCode(code: String)
@@ -252,6 +260,15 @@ fun SaoWorldScreen(
                     onPlaySound = sound,
                     onAdvanceClass = actions::worldAdvanceClass,
                     onLeaveCity = actions::worldLeaveCity,
+                    nav = state.nav,
+                    onNavDone = actions::worldNavDone,
+                    quests = QuestActions(
+                        onGo = { actions.worldQuestGo(it.id) },
+                        onReport = { actions.worldQuestReport(it.id) },
+                        onAbandon = { actions.worldQuestAbandon(it.id) },
+                        onAccept = actions::worldQuestAccept,
+                        onClaimSide = actions::worldQuestClaimSide,
+                    ),
                     secret = SecretActions(
                         onBuyScroll = actions::worldBuyScroll,
                         onSetSecond = actions::worldSetSecondSkill,
@@ -271,6 +288,9 @@ fun SaoWorldScreen(
                     onOpenStatus = actions::worldOpenStatus,
                     onPlaySound = sound,
                     onToggleMount = actions::worldToggleMount,
+                    onQuestGo = { actions.worldQuestGo(it.id) },
+                    onQuestReport = { actions.worldQuestReport(it.id) },
+                    onQuestAbandon = { actions.worldQuestAbandon(it.id) },
                     areaLabel = state.fieldArea.label.uppercase() + " · F1",
                 )
                 WorldStage.SHOP -> SaoShopScreen(

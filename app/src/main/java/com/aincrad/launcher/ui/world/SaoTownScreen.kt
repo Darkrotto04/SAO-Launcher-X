@@ -191,7 +191,11 @@ private class TownLayout(city: WorldArea) {
             n(NpcRole.GUARD, 1330f, 1580f, "⚔"),
             n(NpcRole.GUIDE, 1105f, 1095f, "i"),
             n(NpcRole.CLASS, 1295f, 1095f, "★"),
-        )
+        ) + npcsFor(city).filter { it.role == NpcRole.SIDE }.mapIndexed { i, npc ->
+            val spots = listOf(Offset(1000f, 745f), Offset(1400f, 1060f))
+            val p = spots.getOrElse(i) { Offset(1000f + i * 60f, 1060f) }
+            TownNpc(npc, p.x, p.y, "!")
+        }
         // Pohon sepanjang jalan utama & taman
         for (i in 0 until 6) {
             trees += Offset(1080f, 420f + i * 75f)
@@ -259,6 +263,8 @@ private class TownWalker {
     var y = TOWN_H - 220f
     var facing = 1f
     var running = false
+    /** Jalan otomatis ke gerbang lalu keluar kota (navigasi quest). */
+    var autoGate = false
     var yaw = 0f
     var yawTarget = 0f
     var facingRight = true
@@ -298,6 +304,9 @@ fun SaoTownScreen(
     onAdvanceClass: () -> Unit = {},
     onLeaveCity: () -> Unit = { onGoArea(WorldArea.PLAINS) },
     secret: SecretActions = SecretActions(),
+    nav: QuestNav? = null,
+    onNavDone: () -> Unit = {},
+    quests: QuestActions = QuestActions(),
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
@@ -312,6 +321,27 @@ fun SaoTownScreen(
     var active by remember { mutableStateOf<CityNpc?>(null) }
     var fullMap by remember { mutableStateOf(false) }
     var gatePrompt by remember { mutableStateOf<Gate?>(null) }
+    val leave by androidx.compose.runtime.rememberUpdatedState(onLeaveCity)
+
+    // Navigasi quest otomatis: jalan ke gerbang atau ke NPC pemberi quest
+    LaunchedEffect(nav, walker) {
+        val gate = layout.gates.first { it.kind == GateKind.FIELD }.rect.center
+        when (nav) {
+            is QuestNav.Hunt -> { walker.target = gate; walker.autoGate = true }
+            is QuestNav.Report -> if (nav.city == city) {
+                val n = layout.npcs.firstOrNull { (nav.npcKey == "elder" && it.npc.role == NpcRole.QUEST) || it.npc.key == nav.npcKey }
+                if (n != null) {
+                    walker.target = Offset(n.x, n.y + 50f)
+                    walker.pendingNpc = n
+                }
+                onNavDone()
+            } else {
+                walker.target = gate
+                walker.autoGate = true
+            }
+            null -> Unit
+        }
+    }
 
     LaunchedEffect(walker) {
         var last = withFrameNanos { it }
@@ -328,6 +358,7 @@ fun SaoTownScreen(
                 if (joy > 0.15f) {
                     walker.target = null
                     walker.pendingNpc = null
+                    walker.autoGate = false
                     dx = walker.joyX / joy * min(1f, joy)
                     dy = walker.joyY / joy * min(1f, joy)
                 } else walker.target?.let { t ->
@@ -350,18 +381,35 @@ fun SaoTownScreen(
                 if (moving) {
                     val nx = walker.x + dx * speed * dt
                     val ny = walker.y + dy * speed * dt
-                    when {
-                        !layout.blocked(nx, ny) -> { walker.x = nx; walker.y = ny }
-                        !layout.blocked(nx, walker.y) -> walker.x = nx
-                        !layout.blocked(walker.x, ny) -> walker.y = ny
-                        else -> walker.target = null
+                    if (!layout.blocked(nx, ny)) {
+                        walker.x = nx
+                        walker.y = ny
+                    } else {
+                        // Belok mengitari rintangan (kolam, bangunan) saat jalan otomatis maupun manual
+                        val base = kotlin.math.atan2(dy, dx)
+                        val step = speed * dt
+                        val ok = floatArrayOf(0.7f, -0.7f, 1.3f, -1.3f, 1.9f, -1.9f).firstOrNull { off ->
+                            val tx = walker.x + kotlin.math.cos(base + off) * step
+                            val ty = walker.y + kotlin.math.sin(base + off) * step
+                            !layout.blocked(tx, ty)
+                        }
+                        if (ok != null) {
+                            walker.x += kotlin.math.cos(base + ok) * step
+                            walker.y += kotlin.math.sin(base + ok) * step
+                        } else if (walker.target != null && !walker.autoGate) {
+                            walker.target = null
+                        }
                     }
                     if (abs(dx) > 0.05f) walker.facingRight = dx > 0f
                     walker.yawTarget = kotlin.math.atan2(dx, dy)
                     walker.phase += dt * 9f
                     // Gerbang
                     val g = layout.gates.firstOrNull { it.rect.inflate(10f).contains(Offset(walker.x, walker.y)) }
-                    if (g != null && gatePrompt == null) {
+                    if (g != null && walker.autoGate && g.kind == GateKind.FIELD) {
+                        walker.autoGate = false
+                        walker.target = null
+                        leave()
+                    } else if (g != null && gatePrompt == null) {
                         gatePrompt = g
                         walker.target = null
                         walker.x = walker.x.coerceIn(WALL + 60f, TOWN_W - WALL - 60f)
@@ -474,6 +522,14 @@ fun SaoTownScreen(
                     frame // baca agar minimap ikut bergerak tiap frame
                     drawTownMap(layout, walker, tm, labels = false)
                 }
+                Spacer(Modifier.height(6.dp))
+                QuestTracker(
+                    character,
+                    width = 180.dp,
+                    onGo = { onPlaySound(SaoSfx.CLICK); quests.onGo(it) },
+                    onReport = { onPlaySound(SaoSfx.CLICK); quests.onReport(it) },
+                    onAbandon = { onPlaySound(SaoSfx.CLICK); quests.onAbandon(it) },
+                )
             }
 
             // Kanan atas: tombol
@@ -651,6 +707,8 @@ fun SaoTownScreen(
                     onAdvanceClass = { onPlaySound(SaoSfx.ALERT); onAdvanceClass() },
                     onLeaveCity = { onPlaySound(SaoSfx.MENU_OPEN); active = null; onLeaveCity() },
                     secret = secret,
+                    playerName = playerName,
+                    quests = quests,
                 )
             }
         }

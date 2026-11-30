@@ -105,6 +105,9 @@ fun SaoFieldScreen(
     onOpenStatus: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
     onToggleMount: () -> Unit = {},
+    onQuestGo: (com.aincrad.launcher.domain.model.QuestDef) -> Unit = {},
+    onQuestReport: (com.aincrad.launcher.domain.model.QuestDef) -> Unit = {},
+    onQuestAbandon: (com.aincrad.launcher.domain.model.QuestDef) -> Unit = {},
     areaLabel: String = "VERDANT PLAINS · F1",
 ) {
     val colors = SaoTheme.colors
@@ -215,7 +218,22 @@ fun SaoFieldScreen(
                         .background(Panel)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
-                Minimap(engine, Modifier.size(112.dp), frame)
+                Minimap(engine, Modifier.size(112.dp), frame, character)
+                Spacer(Modifier.height(6.dp))
+                com.aincrad.launcher.ui.world.QuestTracker(
+                    character,
+                    onGo = { onPlaySound(SaoSfx.CLICK); onQuestGo(it) },
+                    onReport = { onPlaySound(SaoSfx.CLICK); onQuestReport(it) },
+                    onAbandon = { onPlaySound(SaoSfx.CLICK); onQuestAbandon(it) },
+                )
+                if (engine.navigating) {
+                    Text(
+                        "BERJALAN OTOMATIS… (gerakkan joystick untuk berhenti)",
+                        style = SaoTypography.itemCaption.copy(fontSize = 9.sp),
+                        color = Color(0xFFFFD54F),
+                        modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(4.dp)).background(Panel).padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
             }
 
             // Tengah atas: target
@@ -279,8 +297,6 @@ fun SaoFieldScreen(
                         camera.zoom = (camera.zoom + 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                QuestTracker(character)
             }
 
             // Notifikasi (quest selesai, drop, level up)
@@ -513,7 +529,7 @@ private fun Color.compositeOver(background: Color): Color {
 }
 
 @Composable
-private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long) {
+private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, character: CharacterState) {
     Canvas(
         modifier
             .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp))
@@ -535,36 +551,25 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long) {
         engine.monsters.forEach {
             if (it.alive) drawCircle(if (it.def.isBoss) Color(0xFFFF1744) else Color(0xFFFF8A80), radius = if (it.def.isBoss) 5f else 2.2f, center = Offset(it.x * k, it.y * k))
         }
+        // Penanda quest: area target (kuning) & gerbang kota untuk melapor (hijau)
+        character.activeQuests.forEach { q ->
+            if (q.ready) {
+                val city = com.aincrad.launcher.ui.world.questGiverCity(q.def, com.aincrad.launcher.ui.world.WorldArea.TOWN)
+                engine.exits.firstOrNull { it.area == city }?.let { ex ->
+                    drawCircle(Color(0xFF66BB6A), radius = 6f, center = Offset(ex.x * k, ex.y * k))
+                    drawCircle(Color.White, radius = 6f, center = Offset(ex.x * k, ex.y * k), style = Stroke(1.5f))
+                }
+            } else {
+                com.aincrad.launcher.ui.world.questTargetArea(q.def).spawn?.let { (x, y) ->
+                    drawCircle(Color(0x55FFD54F), radius = 11f, center = Offset(x * k, y * k))
+                    drawCircle(Color(0xFFFFD54F), radius = 11f, center = Offset(x * k, y * k), style = Stroke(1.5f))
+                }
+            }
+        }
+        engine.exits.forEach { ex -> drawCircle(Color.White.copy(alpha = 0.7f), radius = 3f, center = Offset(ex.x * k, ex.y * k)) }
+        if (engine.navigating) drawLine(Color(0xFFFFD54F), Offset(engine.px * k, engine.py * k), Offset(engine.navX * k, engine.navY * k), strokeWidth = 1.5f)
         drawCircle(Color.White, radius = 4.5f, center = Offset(engine.px * k, engine.py * k))
         drawCircle(Color(0xFF29B6F6), radius = 3f, center = Offset(engine.px * k, engine.py * k))
-    }
-}
-
-@Composable
-private fun QuestTracker(character: CharacterState) {
-    val quest = character.currentQuest
-    Column(
-        modifier = Modifier
-            .widthIn(max = 190.dp)
-            .clip(PanelShape)
-            .background(Color(0xCCB36B00))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Flag, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(if (quest == null) "[Main] Selesai" else "[Main] ${quest.title}", style = SaoTypography.chip, color = Color.White, maxLines = 1)
-        }
-        if (quest != null) {
-            Text(quest.description, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.85f), maxLines = 2)
-            if (character.questReady) {
-                Text("SELESAI! Lapor ke Tetua di kota", style = SaoTypography.chip, color = Color(0xFFB9F6CA))
-            } else {
-                Text("${character.questProgress} / ${quest.count}", style = SaoTypography.chip, color = Color(0xFFFFF59D))
-            }
-        } else {
-            Text("Semua quest Floor 1 selesai!", style = SaoTypography.itemCaption, color = Color.White)
-        }
     }
 }
 

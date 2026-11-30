@@ -18,6 +18,7 @@ import com.aincrad.launcher.domain.model.SecretClass
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.QuestBook
+import com.aincrad.launcher.domain.model.SideQuests
 import com.aincrad.launcher.domain.model.RedeemCodes
 import com.aincrad.launcher.domain.model.RedeemKind
 import com.aincrad.launcher.domain.model.QuestDef
@@ -331,17 +332,90 @@ class CharacterRepository(context: Context) {
      * Catat aksi pemain (bunuh monster / gather). Bila cocok dengan quest aktif,
      * progres naik; saat target tercapai hadiah diberikan dan quest berikutnya aktif.
      */
-    suspend fun reportQuestAction(type: QuestType, targetId: String): QuestUpdate? {
+    private fun decodeSide(prefs: Preferences): Map<String, Int> =
+        prefs[KEY_SIDE]?.split(";")?.mapNotNull { e ->
+            val parts = e.split(":")
+            if (parts.size == 2) parts[0] to (parts[1].toIntOrNull() ?: 0) else null
+        }?.toMap() ?: emptyMap()
+
+    private fun encodeSide(map: Map<String, Int>) = map.entries.joinToString(";") { "${it.key}:${it.value}" }
+
+    /** Progres quest utama & semua quest sampingan yang cocok. */
+    suspend fun reportQuestAction(type: QuestType, targetId: String): List<QuestUpdate> {
+        val updates = ArrayList<QuestUpdate>()
+        store.edit { prefs ->
+            QuestBook.get(prefs[KEY_QUEST_INDEX] ?: 0)?.let { quest ->
+                val current = prefs[KEY_QUEST_PROGRESS] ?: 0
+                if (quest.type == type && quest.targetId == targetId && current < quest.count) {
+                    val progress = current + 1
+                    prefs[KEY_QUEST_PROGRESS] = progress
+                    updates += QuestUpdate(quest, progress, completed = false, ready = progress >= quest.count)
+                }
+            }
+            val side = decodeSide(prefs).toMutableMap()
+            var changed = false
+            side.forEach { (id, p) ->
+                val q = SideQuests.get(id) ?: return@forEach
+                if (q.type == type && q.targetId == targetId && p < q.count) {
+                    side[id] = p + 1
+                    changed = true
+                    updates += QuestUpdate(q, p + 1, completed = false, ready = p + 1 >= q.count)
+                }
+            }
+            if (changed) prefs[KEY_SIDE] = encodeSide(side)
+        }
+        return updates
+    }
+
+    /** Ambil quest sampingan. null = sukses. */
+    suspend fun acceptSide(id: String): String? {
+        val q = SideQuests.get(id) ?: return "Quest tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val side = decodeSide(prefs).toMutableMap()
+            val done = prefs[KEY_SIDE_DONE]?.split(",") ?: emptyList()
+            val mainActive = if (QuestBook.get(prefs[KEY_QUEST_INDEX] ?: 0) != null) 1 else 0
+            when {
+                id in side -> error = "Quest ini sudah berjalan."
+                id in done -> error = "Quest ini sudah selesai."
+                (prefs[KEY_LEVEL] ?: 1) < q.minLevel -> error = "Butuh LV ${q.minLevel}."
+                side.size + mainActive >= SideQuests.MAX_ACTIVE -> error = "Maksimal ${SideQuests.MAX_ACTIVE} quest berjalan."
+                else -> {
+                    side[id] = 0
+                    prefs[KEY_SIDE] = encodeSide(side)
+                }
+            }
+        }
+        return error
+    }
+
+    suspend fun abandonSide(id: String) {
+        store.edit { prefs ->
+            val side = decodeSide(prefs).toMutableMap()
+            side.remove(id)
+            prefs[KEY_SIDE] = encodeSide(side)
+        }
+    }
+
+    /** Lapor quest sampingan yang sudah memenuhi target. */
+    suspend fun claimSide(id: String): QuestUpdate? {
         var update: QuestUpdate? = null
         store.edit { prefs ->
-            val index = prefs[KEY_QUEST_INDEX] ?: 0
-            val quest = QuestBook.get(index) ?: return@edit
-            if (quest.type != type || quest.targetId != targetId) return@edit
-            val current = prefs[KEY_QUEST_PROGRESS] ?: 0
-            if (current >= quest.count) return@edit
-            val progress = current + 1
-            prefs[KEY_QUEST_PROGRESS] = progress
-            update = QuestUpdate(quest, progress, completed = false, ready = progress >= quest.count)
+            val side = decodeSide(prefs).toMutableMap()
+            val q = SideQuests.get(id) ?: return@edit
+            val p = side[id] ?: return@edit
+            if (p < q.count) return@edit
+            side.remove(id)
+            prefs[KEY_SIDE] = encodeSide(side)
+            val done = (prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()) + id
+            prefs[KEY_SIDE_DONE] = done.joinToString(",")
+            prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + q.rewardCol
+            if (q.rewardBag.isNotEmpty()) {
+                val bag = decodeBag(prefs).toMutableMap()
+                q.rewardBag.forEach { (bid, n) -> bag[bid] = (bag[bid] ?: 0) + n }
+                prefs[KEY_BAG] = encodeBag(bag)
+            }
+            update = QuestUpdate(q, q.count, completed = true, exp = applyExp(prefs, q.rewardExp))
         }
         return update
     }
@@ -599,6 +673,8 @@ class CharacterRepository(context: Context) {
             learnedScrolls = prefs[KEY_SCROLLS]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             secondSkill = prefs[KEY_SECOND],
             secretStage = prefs[KEY_SECRET] ?: 0,
+            sideQuests = decodeSide(prefs),
+            sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             hybrid = prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList(),
             mount = prefs[KEY_MOUNT]?.takeIf { id -> prefs[KEY_MOUNTS]?.split(",")?.contains(id) == true },
         )
@@ -679,5 +755,7 @@ class CharacterRepository(context: Context) {
         val KEY_SECOND = stringPreferencesKey("second_skill")
         val KEY_SECRET = intPreferencesKey("secret_stage")
         val KEY_HYBRID = stringPreferencesKey("hybrid_classes")
+        val KEY_SIDE = stringPreferencesKey("side_quests")
+        val KEY_SIDE_DONE = stringPreferencesKey("side_done")
     }
 }

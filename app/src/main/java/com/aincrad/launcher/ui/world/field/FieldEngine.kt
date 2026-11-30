@@ -151,6 +151,47 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     var dashCd = 0f
     private var dashDx = 0f
     private var dashDy = 1f
+    /** Tujuan jalan otomatis quest (-1 = tidak ada). */
+    var navX = -1f
+    var navY = -1f
+    private var navHunt = false
+    val navigating: Boolean get() = navX >= 0f
+
+    /** Jalan otomatis ke titik (bukan teleport). hunt = mulai AUTO berburu saat tiba. */
+    fun navTo(x: Float, y: Float, hunt: Boolean) {
+        navX = x
+        navY = y
+        navHunt = hunt
+        auto = false
+        chase = false
+        targetId = null
+        gathering = null
+    }
+
+    private fun navStep(dt: Float): Boolean {
+        val d = dist(navX, navY, px, py)
+        if (d < 45f) {
+            navX = -1f
+            if (navHunt) {
+                auto = true
+                floats += FloatText("Tiba! AUTO berburu", px, py - 120f, Color(0xFFFFD54F), false)
+            }
+            return false
+        }
+        val base = atan2(navY - py, navX - px)
+        val step = playerSpeed() * dt
+        for (off in floatArrayOf(0f, 0.6f, -0.6f, 1.2f, -1.2f, 1.8f, -1.8f)) {
+            val a = base + off
+            val nx = px + cos(a) * step
+            val ny = py + sin(a) * step
+            if (!inPond(nx, ny, 24f)) {
+                moveBy(cos(a) * step, sin(a) * step)
+                return true
+            }
+        }
+        return false
+    }
+
     /** Kejar target setelah menekan SERANG walau target di luar jangkauan. */
     private var chase = false
     private var exitCd = 2f
@@ -521,9 +562,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         } else if (joyLen > 0.15f) {
             gathering = null
             chase = false
+            navX = -1f
             val speed = playerSpeed() * min(1f, joyLen)
             moveBy(joyX / joyLen * speed * dt, joyY / joyLen * speed * dt)
             moved = true
+        } else if (navigating) {
+            moved = navStep(dt)
         } else if (auto) {
             moved = autoStep(dt)
         } else {

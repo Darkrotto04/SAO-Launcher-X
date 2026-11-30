@@ -52,6 +52,7 @@ import com.aincrad.launcher.ui.world.BOSS_MIN_LEVEL
 import com.aincrad.launcher.ui.world.WorldStage
 import com.aincrad.launcher.ui.world.WorldActions
 import com.aincrad.launcher.ui.world.WorldArea
+import com.aincrad.launcher.ui.world.QuestNav
 import com.aincrad.launcher.ui.world.WorldState
 import com.aincrad.launcher.ui.world.ShopTab
 import com.aincrad.launcher.domain.model.Mounts
@@ -729,12 +730,73 @@ class LauncherViewModel(
 
     /** Keluar kota lewat gerbang: muncul di ujung jalan field yang menuju kota ini. */
     override fun worldLeaveCity() {
-        val city = local.value.world?.city ?: WorldArea.TOWN
+        val w = local.value.world ?: return
+        val city = w.city
         val e = fieldEngine()
         val p = e.entryFor(city)
         e.teleport(p.x, p.y)
-        updateWorld { it.copy(stage = WorldStage.FIELD, banner = null, fieldArea = e.areaNear(), location = e.areaNear(), statusOpen = false) }
+        // Lanjutkan navigasi quest di field
+        when (val nav = w.nav) {
+            is QuestNav.Hunt -> nav.area.spawn?.let { (x, y) -> e.navTo(x, y, hunt = true) }
+            is QuestNav.Report -> if (nav.city != city) e.entryFor(nav.city).let { _ -> e.exits.firstOrNull { it.area == nav.city }?.let { ex -> e.navTo(ex.x, ex.y, hunt = false) } }
+            null -> Unit
+        }
+        val keepReport = w.nav is QuestNav.Report && (w.nav as QuestNav.Report).city != city
+        updateWorld { it.copy(stage = WorldStage.FIELD, banner = null, fieldArea = e.areaNear(), location = e.areaNear(), statusOpen = false, nav = if (keepReport) it.nav else null) }
     }
+
+    private fun questDef(id: String) = com.aincrad.launcher.domain.model.QuestBook.main.firstOrNull { it.id == id }
+        ?: com.aincrad.launcher.domain.model.SideQuests.get(id)
+
+    /** Jalan otomatis ke area quest (bukan teleport). */
+    override fun worldQuestGo(questId: String) {
+        val w = local.value.world ?: return
+        val def = questDef(questId) ?: return
+        val area = com.aincrad.launcher.ui.world.questTargetArea(def)
+        when (w.stage) {
+            WorldStage.FIELD -> {
+                area.spawn?.let { (x, y) -> fieldEngine().navTo(x, y, hunt = def.type == com.aincrad.launcher.domain.model.QuestType.KILL) }
+                fieldNotice("Berjalan ke ${area.label}…")
+            }
+            WorldStage.CITY -> updateWorld { it.copy(nav = QuestNav.Hunt(area), statusOpen = false) }
+            else -> worldGo(area)
+        }
+    }
+
+    /** Jalan otomatis ke NPC pemberi quest untuk melapor. */
+    override fun worldQuestReport(questId: String) {
+        val w = local.value.world ?: return
+        val def = questDef(questId) ?: return
+        val city = com.aincrad.launcher.ui.world.questGiverCity(def, w.city)
+        val nav = QuestNav.Report(questId, city, def.giver)
+        when (w.stage) {
+            WorldStage.FIELD -> {
+                val e = fieldEngine()
+                e.exits.firstOrNull { it.area == city }?.let { e.navTo(it.x, it.y, hunt = false) }
+                updateWorld { it.copy(nav = nav) }
+                fieldNotice("Kembali ke ${city.label} untuk melapor…")
+            }
+            WorldStage.CITY -> updateWorld { it.copy(nav = nav, statusOpen = false) }
+            else -> updateWorld { it.copy(nav = nav) }.also { worldGo(city) }
+        }
+    }
+
+    override fun worldQuestAbandon(questId: String) {
+        viewModelScope.launch { characterRepo.abandonSide(questId) }
+    }
+
+    override fun worldQuestAccept(questId: String) {
+        viewModelScope.launch {
+            val err = characterRepo.acceptSide(questId)
+            if (err != null) showInfo(err) else soundManager.play(SaoSfx.ALERT)
+        }
+    }
+
+    override fun worldQuestClaimSide(questId: String) {
+        viewModelScope.launch { handleQuest(characterRepo.claimSide(questId)) }
+    }
+
+    override fun worldNavDone() = updateWorld { it.copy(nav = null) }
 
     override fun worldBuyScroll(id: String) {
         viewModelScope.launch {
@@ -1114,11 +1176,16 @@ class LauncherViewModel(
 
     fun fieldDeath() = fieldNotice("HP habis! Kamu akan bangkit di gerbang kota.")
 
+    private fun handleQuest(updates: List<QuestUpdate>) {
+        updates.forEach { handleQuest(it) }
+    }
+
     private fun handleQuest(update: QuestUpdate?) {
         update ?: return
         if (update.ready) {
             soundManager.play(SaoSfx.ALERT)
-            fieldNotice("Target \"${update.quest.title}\" tercapai!\nLapor ke Tetua di kota untuk hadiah.")
+            val giver = com.aincrad.launcher.domain.model.SideQuests.giver(update.quest.giver)?.name ?: "Tetua"
+            fieldNotice("Target \"${update.quest.title}\" tercapai!\nKetuk quest di panel kiri → LAPOR ke $giver.")
             return
         }
         if (update.completed) {

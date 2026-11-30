@@ -70,7 +70,62 @@ data class QuestDef(
     val rewardCol: Long,
     val rewardItemId: String? = null,
     val rewardBag: Map<String, Int> = emptyMap(),
+    /** Kunci NPC pemberi quest ("elder" = Tetua). */
+    val giver: String = "elder",
+    val minLevel: Int = 1,
 )
+
+/** Quest yang sedang berjalan (utama atau sampingan). */
+data class ActiveQuest(val def: QuestDef, val progress: Int, val main: Boolean) {
+    val ready: Boolean get() = progress >= def.count
+}
+
+/** NPC pemberi quest sampingan: kunci, nama, kota (nama enum WorldArea). */
+data class QuestGiver(val key: String, val name: String, val city: String, val title: String)
+
+/** Quest sampingan dari banyak NPC; satu NPC memberi beberapa quest. Maksimal 10 quest aktif. */
+object SideQuests {
+    const val MAX_ACTIVE = 10
+
+    val givers = listOf(
+        QuestGiver("farmer", "Petani Rowan", "TOWN", "Petani"),
+        QuestGiver("hunter", "Pemburu Kael", "TOWN", "Pemburu"),
+        QuestGiver("fisher", "Nelayan Dido", "PORT", "Nelayan"),
+        QuestGiver("sailor", "Kelasi Rina", "PORT", "Kelasi"),
+        QuestGiver("ranger", "Penjaga Lisel", "SYLVARIA", "Penjaga Hutan"),
+        QuestGiver("herbalist", "Peracik Nim", "SYLVARIA", "Peracik"),
+        QuestGiver("captain", "Kapten Bram", "FORTRESS", "Kapten"),
+        QuestGiver("miner", "Penambang Dorn", "FORTRESS", "Penambang"),
+    )
+
+    private fun q(id: String, giver: String, title: String, desc: String, type: QuestType, target: String, n: Int, exp: Long, gold: Long, lv: Int = 1, bag: Map<String, Int> = emptyMap()) =
+        QuestDef(id, title, desc, type, target, n, exp, gold, rewardBag = bag, giver = giver, minLevel = lv)
+
+    val all = listOf(
+        q("s_farm1", "farmer", "Babi Perusak Ladang", "Babi hutan merusak ladangku. Usir mereka di padang selatan.", QuestType.KILL, "boar", 5, 80, 120),
+        q("s_farm2", "farmer", "Ramuan Panen", "Petikkan herbal untuk ramuan panen.", QuestType.GATHER, "herb", 5, 70, 100, bag = mapOf(BagItems.HP_POTION to 2)),
+        q("s_farm3", "farmer", "Lendir di Kebun", "Slime biru menyumbat irigasi. Bersihkan!", QuestType.KILL, "slime", 6, 110, 160, lv = 2),
+        q("s_hunt1", "hunter", "Taring Serigala", "Kalahkan Dire Wolf di Whisper Woods.", QuestType.KILL, "wolf", 5, 180, 220, lv = 3),
+        q("s_hunt2", "hunter", "Sengat Berbisa", "Giant Hornet makin banyak. Kurangi jumlahnya.", QuestType.KILL, "hornet", 6, 240, 260, lv = 4),
+        q("s_hunt3", "hunter", "Pengintai Kobold", "Kobold Scout mengintai jalan. Hadang mereka.", QuestType.KILL, "kobold", 6, 320, 360, lv = 5),
+        q("s_fish1", "fisher", "Danau Tercemar", "Slime mengotori Danau Cermin. Bersihkan tepiannya.", QuestType.KILL, "slime", 8, 160, 240, lv = 2, bag = mapOf(BagItems.MP_POTION to 2)),
+        q("s_fish2", "fisher", "Tawon Dermaga", "Hornet bersarang dekat danau. Usir mereka.", QuestType.KILL, "hornet", 8, 300, 320, lv = 4),
+        q("s_sail1", "sailor", "Tembaga untuk Kapal", "Kapal butuh paku tembaga. Tambang bijih di Copper Hills.", QuestType.GATHER, "ore", 6, 200, 300, lv = 2),
+        q("s_sail2", "sailor", "Bajak Laut Kobold", "Kobold mencuri muatan. Kalahkan mereka.", QuestType.KILL, "kobold", 8, 420, 480, lv = 6),
+        q("s_rang1", "ranger", "Treant Gila", "Little Treant mengamuk. Tenangkan mereka.", QuestType.KILL, "treant", 4, 380, 420, lv = 6),
+        q("s_rang2", "ranger", "Kawanan Serigala", "Kawanan Dire Wolf mendekati desa.", QuestType.KILL, "wolf", 8, 300, 300, lv = 4),
+        q("s_herb1", "herbalist", "Daun Penyembuh", "Aku butuh banyak herbal untuk desa elf.", QuestType.GATHER, "herb", 8, 220, 260, lv = 3, bag = mapOf(BagItems.HP_POTION to 4)),
+        q("s_herb2", "herbalist", "Racun Tawon", "Kumpulkan sengat dari Giant Hornet.", QuestType.KILL, "hornet", 6, 280, 300, lv = 4),
+        q("s_capt1", "captain", "Garis Depan", "Pukul mundur pasukan Kobold.", QuestType.KILL, "kobold", 10, 600, 700, lv = 7),
+        q("s_capt2", "captain", "Kepala Suku", "Tumbangkan Kobold Chieftain sekali lagi.", QuestType.KILL, "chief", 1, 900, 1200, lv = 9),
+        q("s_mine1", "miner", "Tambang Benteng", "Benteng butuh bijih untuk senjata.", QuestType.GATHER, "ore", 10, 400, 500, lv = 5),
+        q("s_mine2", "miner", "Akar Pengganggu", "Treant merusak terowongan tambang.", QuestType.KILL, "treant", 5, 520, 600, lv = 7),
+    )
+
+    fun get(id: String): QuestDef? = all.firstOrNull { it.id == id }
+    fun of(giver: String): List<QuestDef> = all.filter { it.giver == giver }
+    fun giver(key: String): QuestGiver? = givers.firstOrNull { it.key == key }
+}
 
 /** Rantai quest utama Floor 1. */
 object QuestBook {

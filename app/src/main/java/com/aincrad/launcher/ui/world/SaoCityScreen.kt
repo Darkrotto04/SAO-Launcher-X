@@ -108,9 +108,10 @@ enum class NpcRole(val title: String) {
     GUARD("Gerbang & Colosseum"),
     GUIDE("Pemandu Dunia"),
     CLASS("Guru Kelas"),
+    SIDE("Quest Sampingan"),
 }
 
-internal data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float)
+internal data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float, val key: String = "")
 
 internal fun npcsFor(city: WorldArea): List<CityNpc> {
     val suffix = when (city) {
@@ -128,7 +129,18 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
         CityNpc(NpcRole.GUARD, suffix[5], AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 0, outfitColor = 1, skinTone = 0, hairStyle = HairStyle.SHORT), 0.92f, 0.64f),
         CityNpc(NpcRole.GUIDE, suffix[6], AvatarLook(Race.ANGEL, CharClass.CLERIC, Gender.FEMALE, hairColor = 0, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0.06f, 0.72f),
         CityNpc(NpcRole.CLASS, suffix[7], AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 5, outfitColor = 2, skinTone = 0, hairStyle = HairStyle.SHORT), 0.86f, 0.46f),
-    )
+    ) + com.aincrad.launcher.domain.model.SideQuests.givers.filter { it.city == city.name }.mapIndexed { i, g ->
+        CityNpc(
+            NpcRole.SIDE, g.name,
+            AvatarLook(
+                if (i % 2 == 0) Race.HUMAN else Race.BEASTKIN, if (i % 2 == 0) CharClass.ARCHER else CharClass.SWORDSMAN,
+                if (g.name.length % 2 == 0) Gender.FEMALE else Gender.MALE,
+                hairColor = (g.name.length + i) % 8, outfitColor = (g.name.length * 3) % 8, skinTone = i % 4,
+                hairStyle = if (i % 2 == 0) HairStyle.PONYTAIL else HairStyle.SPIKY,
+            ),
+            0.2f + i * 0.5f, 0.66f, key = g.key,
+        )
+    }
 }
 
 /** Area field tempat target quest berada. */
@@ -439,6 +451,8 @@ internal fun NpcDialog(
     onAdvanceClass: () -> Unit = {},
     onLeaveCity: (() -> Unit)? = null,
     secret: SecretActions = SecretActions(),
+    playerName: String = "",
+    quests: QuestActions = QuestActions(),
 ) {
     val colors = SaoTheme.colors
     Column(
@@ -468,7 +482,22 @@ internal fun NpcDialog(
             ) { Icon(Icons.Filled.Close, contentDescription = "Tutup", tint = Color.White, modifier = Modifier.size(18.dp)) }
         }
         Spacer(Modifier.height(8.dp))
+        val who = playerName.ifBlank { "Petualang" }
+        val greet = when (npc.role) {
+            NpcRole.QUEST -> "Ah, $who! Senang melihatmu kembali di ${city.label}."
+            NpcRole.SMITH -> "Hei $who! Butuh pedang yang lebih tajam?"
+            NpcRole.ALCHEMIST -> "Selamat datang, $who. Jaga kesehatanmu di luar sana."
+            NpcRole.MERCHANT -> "Wah, $who! Pelanggan favoritku datang."
+            NpcRole.STABLE -> "Halo $who! Hewan-hewanku sedang semangat hari ini."
+            NpcRole.GUARD -> "Salam, $who. Gerbang siap dibuka kapan pun."
+            NpcRole.GUIDE -> "Halo $who! Ada yang ingin kau ketahui tentang Aincrad?"
+            NpcRole.CLASS -> "$who, kekuatanmu terus tumbuh. Mari kita lihat."
+            NpcRole.SIDE -> "Oh, $who! Kebetulan sekali, aku butuh bantuan."
+        }
+        Text(greet, style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
+        Spacer(Modifier.height(4.dp))
         when (npc.role) {
+            NpcRole.SIDE -> SideQuestContent(npc.key, character, quests)
             NpcRole.QUEST -> {
                 val q = character.currentQuest
                 val text = when {

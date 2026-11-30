@@ -284,7 +284,18 @@ data class CharacterState(
     val secretStage: Int = 0,
     /** Kelas gabungan (hybrid) setelah bangkit sebagai Mawar Hitam, termasuk kelas dasar. */
     val hybrid: List<CharClass> = emptyList(),
+    /** Quest sampingan aktif: id → progres. */
+    val sideQuests: Map<String, Int> = emptyMap(),
+    /** Quest sampingan yang sudah selesai & dilaporkan. */
+    val sideDone: Set<String> = emptySet(),
 ) {
+    /** Semua quest berjalan (utama + sampingan), maksimal [SideQuests.MAX_ACTIVE]. */
+    val activeQuests: List<ActiveQuest>
+        get() = buildList {
+            currentQuest?.let { add(ActiveQuest(it, questProgress, main = true)) }
+            sideQuests.forEach { (id, p) -> SideQuests.get(id)?.let { add(ActiveQuest(it, p, main = false)) } }
+        }
+
     val isSecretClass: Boolean get() = secretStage >= SecretClass.STAGE_AWAKENED && hybrid.isNotEmpty()
 
     /** Nama kelas sesuai tingkat, mis. Knight → Paladin; kelas rahasia → Mawar Hitam (A/B/C). */
