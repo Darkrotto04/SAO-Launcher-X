@@ -642,6 +642,7 @@ class LauncherViewModel(
             action = DialogAction.OpenAccessibility,
         )
     }
+    fun removeHomeShortcut(app: AppInfo) { viewModelScope.launch { settings.removeHomeShortcut(app.key) } }
     fun moveHomeShortcutTo(app: AppInfo, index: Int) { viewModelScope.launch { settings.moveHomeShortcutTo(app.key, index) } }
     fun moveHomeShortcut(app: AppInfo, delta: Int) { viewModelScope.launch { settings.moveHomeShortcut(app.key, delta) } }
 

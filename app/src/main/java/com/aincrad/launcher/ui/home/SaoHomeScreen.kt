@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.home
 
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.layout.onSizeChanged
 import android.Manifest
 import android.app.Activity
@@ -459,6 +460,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                     },
                     onMoveTo = viewModel::moveHomeShortcutTo,
                     onPlaySound = viewModel::playSound,
+                    onRemove = { viewModel.playSound(SaoSfx.CLICK); viewModel.removeHomeShortcut(it) },
                     open = hiveOpen,
                     onOpenChange = { hiveOpen = it },
                     editing = hiveEditing,
@@ -938,6 +940,7 @@ private fun HoneycombHome(
     onAdd: () -> Unit,
     onMoveTo: (AppInfo, Int) -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    onRemove: (AppInfo) -> Unit,
     open: Boolean,
     onOpenChange: (Boolean) -> Unit,
     editing: Boolean,
@@ -1021,68 +1024,82 @@ private fun HoneycombHome(
                                         if (isDragged) { translationX = dragOffset.x; translationY = dragOffset.y }
                                     },
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(cell)
-                                        .clip(shape)
-                                        .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), colors.accent.copy(alpha = 0.35f))))
-                                        .border(if (style.iconRing || editing) 2.dp else 0.dp, if (editing) Color(0xFFFFD54F) else if (style.iconRing) colors.hudBarBorder else Color.Transparent, shape)
-                                        .pointerInput(app, editing) {
-                                            detectTapGestures(onTap = {
-                                                if (skipTap) { skipTap = false; return@detectTapGestures }
-                                                when {
-                                                    app == null -> onAdd()
-                                                    editing -> onLongClick(app)
-                                                    else -> { open = false; onClick(app) }
-                                                }
-                                            })
-                                        }
-                                        .pointerInput(app) {
-                                            if (app == null) return@pointerInput
-                                            detectDragGesturesAfterLongPress(
-                                                onDragStart = {
-                                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                                    onPlaySound(SaoSfx.CLICK)
-                                                    editing = true
-                                                    skipTap = true
-                                                    dragKey = app.key
-                                                    dragOffset = Offset.Zero
-                                                },
-                                                onDrag = { ch, amount ->
-                                                    ch.consume()
-                                                    dragOffset += amount
-                                                    val from = centers[app.key] ?: Offset.Zero
-                                                    val pos = from + dragOffset
-                                                    // Ikon terdekat dengan posisi jari = posisi tujuan
-                                                    val target = order.filter { it.key != app.key }
-                                                        .minByOrNull { o -> centers[o.key]?.let { (it - pos).getDistance() } ?: Float.MAX_VALUE }
-                                                    val tc = target?.let { centers[it.key] }
-                                                    if (from != Offset.Zero && target != null && tc != null && (tc - pos).getDistance() < cell.toPx() * 0.6f) {
-                                                        val ti = order.indexOf(target)
-                                                        val cur = order.indexOf(app)
-                                                        if (ti != cur) {
-                                                            val oldCenter = centers[app.key] ?: from
-                                                            order = order.toMutableList().apply { remove(app); add(ti, app) }
-                                                            // Jaga ikon tetap di bawah jari setelah tukar posisi
-                                                            dragOffset += oldCenter - tc
-                                                            centers[app.key] = tc
-                                                        }
+                                Box {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(cell)
+                                            .clip(shape)
+                                            .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), colors.accent.copy(alpha = 0.35f))))
+                                            .border(if (style.iconRing || editing) 2.dp else 0.dp, if (editing) Color(0xFFFFD54F) else if (style.iconRing) colors.hudBarBorder else Color.Transparent, shape)
+                                            .pointerInput(app, editing) {
+                                                detectTapGestures(onTap = {
+                                                    if (skipTap) { skipTap = false; return@detectTapGestures }
+                                                    when {
+                                                        app == null -> onAdd()
+                                                        editing -> onLongClick(app)
+                                                        else -> { open = false; onClick(app) }
                                                     }
-                                                },
-                                                onDragEnd = {
-                                                    skipTap = false
-                                                    val i = order.indexOf(app)
-                                                    dragKey = null
-                                                    dragOffset = Offset.Zero
-                                                    if (i >= 0) onMoveTo(app, i)
-                                                },
-                                                onDragCancel = { skipTap = false; dragKey = null; dragOffset = Offset.Zero; order = apps },
-                                            )
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (app != null) Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(cell * (if (style.iconRing) 0.72f else 0.86f)).clip(shape))
-                                    else Icon(Icons.Filled.Add, contentDescription = "Tambah", tint = colors.accent)
+                                                })
+                                            }
+                                            .pointerInput(app) {
+                                                if (app == null) return@pointerInput
+                                                detectDragGesturesAfterLongPress(
+                                                    onDragStart = {
+                                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                        onPlaySound(SaoSfx.CLICK)
+                                                        editing = true
+                                                        skipTap = true
+                                                        dragKey = app.key
+                                                        dragOffset = Offset.Zero
+                                                    },
+                                                    onDrag = { ch, amount ->
+                                                        ch.consume()
+                                                        dragOffset += amount
+                                                        val from = centers[app.key] ?: Offset.Zero
+                                                        val pos = from + dragOffset
+                                                        // Ikon terdekat dengan posisi jari = posisi tujuan
+                                                        val target = order.filter { it.key != app.key }
+                                                            .minByOrNull { o -> centers[o.key]?.let { (it - pos).getDistance() } ?: Float.MAX_VALUE }
+                                                        val tc = target?.let { centers[it.key] }
+                                                        if (from != Offset.Zero && target != null && tc != null && (tc - pos).getDistance() < cell.toPx() * 0.6f) {
+                                                            val ti = order.indexOf(target)
+                                                            val cur = order.indexOf(app)
+                                                            if (ti != cur) {
+                                                                val oldCenter = centers[app.key] ?: from
+                                                                order = order.toMutableList().apply { remove(app); add(ti, app) }
+                                                                // Jaga ikon tetap di bawah jari setelah tukar posisi
+                                                                dragOffset += oldCenter - tc
+                                                                centers[app.key] = tc
+                                                            }
+                                                        }
+                                                    },
+                                                    onDragEnd = {
+                                                        skipTap = false
+                                                        val i = order.indexOf(app)
+                                                        dragKey = null
+                                                        dragOffset = Offset.Zero
+                                                        if (i >= 0) onMoveTo(app, i)
+                                                    },
+                                                    onDragCancel = { skipTap = false; dragKey = null; dragOffset = Offset.Zero; order = apps },
+                                                )
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (app != null) Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(cell * (if (style.iconRing) 0.72f else 0.86f)).clip(shape))
+                                        else Icon(Icons.Filled.Add, contentDescription = "Tambah", tint = colors.accent)
+                                    }
+                                    // Mode edit: tombol × di pojok kanan atas untuk menghapus dari Home
+                                    if (editing && app != null && !isDragged) Box(
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(4.dp, (-4).dp)
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFE53935))
+                                            .border(1.5.dp, Color.White, CircleShape)
+                                            .clickable { onRemove(app) },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Icon(Icons.Filled.Close, contentDescription = "Hapus", tint = Color.White, modifier = Modifier.size(15.dp)) }
                                 }
                                 if (style.showLabels) {
                                     Text(app?.label ?: "TAMBAH", style = labelStyle, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
