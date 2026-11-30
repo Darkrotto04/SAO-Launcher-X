@@ -1,5 +1,12 @@
 package com.aincrad.launcher.ui.components
 
+import com.aincrad.launcher.update.SaoUpdater
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,76 +64,83 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
         }
     }
 
-    PanelSectionLabel("Tema SAO")
-    Spacer(Modifier.height(6.dp))
-    com.aincrad.launcher.ui.theme.SaoThemeId.entries.forEach { id ->
-        ThemeOption(themeId = id, selected = id == d.theme, onClick = { onPlaySound(SaoSfx.CLICK); d.onTheme(id) })
+    FoldSection("Tema SAO") {
         Spacer(Modifier.height(6.dp))
+        com.aincrad.launcher.ui.theme.SaoThemeId.entries.forEach { id ->
+            ThemeOption(themeId = id, selected = id == d.theme, onClick = { onPlaySound(SaoSfx.CLICK); d.onTheme(id) })
+            Spacer(Modifier.height(6.dp))
+        }
+        Text("Tema berlaku untuk launcher, menu, dialog & aplikasi SAO.", style = SaoTypography.itemCaption, color = colors.textSecondary)
     }
-    Text("Tema berlaku untuk launcher, menu, dialog & aplikasi SAO.", style = SaoTypography.itemCaption, color = colors.textSecondary)
-    Spacer(Modifier.height(10.dp))
-    PanelSectionLabel("Layar Utama (Home Screen)")
-    Spacer(Modifier.height(6.dp))
-    SaoSwitchRow("Mode sarang lebah", "1 tombol Home; ketuk untuk memunculkan ikon. Mati = dock biasa.", d.honeycomb) { onPlaySound(SaoSfx.CLICK); d.onHoneycomb(it) }
-    SaoSwitchRow("Menu samping di kanan", "Pindahkan menu bulat SAO ke sisi kanan.", d.sidebarRight) { onPlaySound(SaoSfx.CLICK); d.onSidebarRight(it) }
-    SaoSwitchRow("Petunjuk gesture", "Teks petunjuk di bawah layar.", d.showHint) { onPlaySound(SaoSfx.CLICK); d.onShowHint(it) }
+    FoldSection("Layar Utama (Home Screen)") {
+        Spacer(Modifier.height(6.dp))
+        SaoSwitchRow("Mode sarang lebah", "1 tombol Home; ketuk untuk memunculkan ikon. Mati = dock biasa.", d.honeycomb) { onPlaySound(SaoSfx.CLICK); d.onHoneycomb(it) }
+        SaoSwitchRow("Menu samping di kanan", "Pindahkan menu bulat SAO ke sisi kanan.", d.sidebarRight) { onPlaySound(SaoSfx.CLICK); d.onSidebarRight(it) }
+        SaoSwitchRow("Petunjuk gesture", "Teks petunjuk di bawah layar.", d.showHint) { onPlaySound(SaoSfx.CLICK); d.onShowHint(it) }
 
-    ChipRow("Rotasi layar utama", listOf("Otomatis", "Ikuti sistem", "Potret"), st.rotation) { i -> style { it.copy(rotation = i) } }
-    Text("Login SAO World selalu landscape.", style = SaoTypography.itemCaption, color = colors.textSecondary)
-    ChipRow("Bentuk ikon", listOf("Bulat", "Heksagon", "Squircle", "Kotak"), st.iconShape) { i -> style { it.copy(iconShape = i) } }
-    SaoSwitchRow("Cincin ikon", "Bingkai SAO di sekeliling ikon.", st.iconRing) { on -> style { it.copy(iconRing = on) } }
-    ChipRow("Ikon per baris", listOf("3", "4", "5", "6"), st.columns - 3) { i -> style { it.copy(columns = i + 3) } }
-    var scale by remember(d.iconScale) { mutableFloatStateOf(d.iconScale) }
-    SliderRow("Ukuran ikon ${(scale * 100).toInt()}%", scale, 0.8f..1.3f, { scale = it }) { d.onIconScale(scale) }
+        ChipRow("Rotasi layar utama", listOf("Otomatis", "Ikuti sistem", "Potret"), st.rotation) { i -> style { it.copy(rotation = i) } }
+        Text("Login SAO World selalu landscape.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+        ChipRow("Bentuk ikon", listOf("Bulat", "Heksagon", "Squircle", "Kotak"), st.iconShape) { i -> style { it.copy(iconShape = i) } }
+        SaoSwitchRow("Cincin ikon", "Bingkai SAO di sekeliling ikon.", st.iconRing) { on -> style { it.copy(iconRing = on) } }
+        ChipRow("Ikon per baris", listOf("3", "4", "5", "6"), st.columns - 3) { i -> style { it.copy(columns = i + 3) } }
+        var scale by remember(d.iconScale) { mutableFloatStateOf(d.iconScale) }
+        SliderRow("Ukuran ikon ${(scale * 100).toInt()}%", scale, 0.8f..1.3f, { scale = it }) { d.onIconScale(scale) }
 
-    SaoSwitchRow("Tampilkan nama aplikasi", null, st.showLabels) { on -> style { it.copy(showLabels = on) } }
-    ChipRow("Font nama", HomeFonts.map { it.first }, st.labelFont) { i -> style { it.copy(labelFont = i) } }
-    var ls by remember(st.labelSize) { mutableFloatStateOf(st.labelSize) }
-    SliderRow("Ukuran font ${ls.toInt()}", ls, 8f..16f, { ls = it }) { d.onStyle(st.copy(labelSize = ls)) }
-
-    PanelSectionLabel("Widget Jam")
-    Spacer(Modifier.height(4.dp))
-    SaoSwitchRow("Tampilkan jam", "Tahan jam di layar utama lalu geser ke posisi mana pun.", st.clockOn) { on -> style { it.copy(clockOn = on) } }
-    ChipRow("Gaya jam", listOf("Digital SAO", "Analog", "Minimal", "Kartu"), st.clockStyle) { i -> style { it.copy(clockStyle = i) } }
-    var cz by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
-    SliderRow("Ukuran jam ${(cz * 100).toInt()}%", cz, 0.6f..2f, { cz = it }) { d.onStyle(st.copy(clockScale = cz)) }
-    SaoSwitchRow("Detik", null, st.clockSec) { on -> style { it.copy(clockSec = on) } }
-    SaoSwitchRow("Tanggal", null, st.clockDate) { on -> style { it.copy(clockDate = on) } }
-    ActionChip("KEMBALIKAN POSISI JAM", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { style { it.copy(clockX = -1f, clockY = -1f) } }
-    var pa by remember(st.panelAlpha) { mutableFloatStateOf(st.panelAlpha) }
-    SliderRow("Gelap panel ikon ${(pa * 100).toInt()}%", pa, 0f..0.9f, { pa = it }) { d.onStyle(st.copy(panelAlpha = pa)) }
-    var dim by remember(st.bgDim) { mutableFloatStateOf(st.bgDim) }
-    SliderRow("Gelapkan latar ${(dim * 100).toInt()}%", dim, 0f..0.8f, { dim = it }) { d.onStyle(st.copy(bgDim = dim)) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        ActionChip("PILIH GAMBAR LATAR", Modifier.weight(1f)) { onPlaySound(SaoSfx.CLICK); pickBg.launch(arrayOf("image/*")) }
-        if (st.customBg.isNotBlank()) ActionChip("PAKAI WALLPAPER", Modifier.weight(1f)) { style { it.copy(customBg = "") } }
+        SaoSwitchRow("Tampilkan nama aplikasi", null, st.showLabels) { on -> style { it.copy(showLabels = on) } }
+        ChipRow("Font nama", HomeFonts.map { it.first }, st.labelFont) { i -> style { it.copy(labelFont = i) } }
+        var ls by remember(st.labelSize) { mutableFloatStateOf(st.labelSize) }
+        SliderRow("Ukuran font ${ls.toInt()}", ls, 8f..16f, { ls = it }) { d.onStyle(st.copy(labelSize = ls)) }
     }
+    FoldSection("Widget Jam & Cuaca") {
+        Spacer(Modifier.height(4.dp))
+        SaoSwitchRow("Tampilkan jam", "Tahan jam di layar utama lalu geser ke posisi mana pun.", st.clockOn) { on -> style { it.copy(clockOn = on) } }
+        ChipRow("Gaya jam", listOf("Digital SAO", "Analog", "Minimal", "Kartu"), st.clockStyle) { i -> style { it.copy(clockStyle = i) } }
+        var cz by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
+        SliderRow("Ukuran jam ${(cz * 100).toInt()}%", cz, 0.6f..2f, { cz = it }) { d.onStyle(st.copy(clockScale = cz)) }
+        SaoSwitchRow("Detik", null, st.clockSec) { on -> style { it.copy(clockSec = on) } }
+        SaoSwitchRow("Tanggal", null, st.clockDate) { on -> style { it.copy(clockDate = on) } }
+        ActionChip("KEMBALIKAN POSISI & LEBAR JAM", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { style { it.copy(clockX = -1f, clockY = -1f, clockW = 0f) } }
+        Text("Tahan widget di layar utama → tarik ↔ di tepi kanan untuk memanjangkan kartu, atau ketuk RATA KIRI-KANAN.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+        SaoSwitchRow("Kartu cuaca online", "Di sebelah kanan jam. Data Open-Meteo, diperbarui tiap 30 menit.", st.weatherOn) { on -> style { it.copy(weatherOn = on) } }
+        if (st.weatherOn) WeatherPlacePicker(st.weatherPlace) { p -> onPlaySound(SaoSfx.CLICK); d.onStyle(st.copy(weatherPlace = p)) }
+        var pa by remember(st.panelAlpha) { mutableFloatStateOf(st.panelAlpha) }
+        SliderRow("Gelap panel ikon ${(pa * 100).toInt()}%", pa, 0f..0.9f, { pa = it }) { d.onStyle(st.copy(panelAlpha = pa)) }
+        var dim by remember(st.bgDim) { mutableFloatStateOf(st.bgDim) }
+        SliderRow("Gelapkan latar ${(dim * 100).toInt()}%", dim, 0f..0.8f, { dim = it }) { d.onStyle(st.copy(bgDim = dim)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ActionChip("PILIH GAMBAR LATAR", Modifier.weight(1f)) { onPlaySound(SaoSfx.CLICK); pickBg.launch(arrayOf("image/*")) }
+            if (st.customBg.isNotBlank()) ActionChip("PAKAI WALLPAPER", Modifier.weight(1f)) { style { it.copy(customBg = "") } }
+        }
 
-    Spacer(Modifier.height(10.dp))
-    PanelSectionLabel("Keyboard SAO")
-    Spacer(Modifier.height(6.dp))
-    ActionChip("BUKA SETELAN KEYBOARD SAO", Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        onPlaySound(SaoSfx.CLICK)
-        runCatching { ctx.startActivity(Intent().setClassName(ctx, "com.aincrad.launcher.keyboard.SaoKeyboardSettingsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
-    Spacer(Modifier.height(10.dp))
-    PanelSectionLabel("Gesture & Bola Melayang (semua aplikasi)")
-    Spacer(Modifier.height(6.dp))
-    Text(
-        if (d.gestureOn) "● Layanan SAO Gesture AKTIF" else "○ Layanan SAO Gesture belum aktif",
-        style = SaoTypography.chip,
-        color = if (d.gestureOn) Color(0xFF66BB6A) else Color(0xFFFFA726),
-    )
-    ActionChip(if (d.gestureOn) "BUKA SETELAN AKSESIBILITAS" else "AKTIFKAN SAO GESTURE", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { onPlaySound(SaoSfx.CLICK); d.onOpenGesture() }
-    SaoSwitchRow("Bola menu melayang", "Ketuk = menu (Home, Kembali, Multitasking…). Geser untuk memindah.", g.ball) { on -> gest { it.copy(ball = on) } }
-    var ba by remember(g.ballAlpha) { mutableFloatStateOf(g.ballAlpha) }
-    SliderRow("Transparansi bola ${(100 - ba * 100).toInt()}%", ba, 0.15f..1f, { ba = it }) { d.onGesture(g.copy(ballAlpha = ba)) }
-    var bs by remember(g.ballSize) { mutableFloatStateOf(g.ballSize.toFloat()) }
-    SliderRow("Ukuran bola ${bs.toInt()}dp", bs, 36f..80f, { bs = it }) { d.onGesture(g.copy(ballSize = bs.toInt())) }
-    SaoSwitchRow("Swipe tepi = Kembali", "Geser dari tepi layar ke dalam.", g.edgeBack) { on -> gest { it.copy(edgeBack = on) } }
-    ChipRow("Tepi untuk Kembali", listOf("Kanan", "Kiri", "Keduanya"), g.backSide) { i -> gest { it.copy(backSide = i) } }
-    SaoSwitchRow("Pulau musik (seperti iPhone)", "Saat musik diputar, pil kecil muncul di atas layar di semua aplikasi. Ketuk = kontrol, tahan = buka Musik.", g.island) { on -> gest { it.copy(island = on) } }
-    SaoSwitchRow("Swipe bawah = Multitasking", "Geser pendek dari tepi bawah = jendela terbuka; geser panjang = Home.", g.bottomRecents) { on -> gest { it.copy(bottomRecents = on) } }
+    FoldSection("Keyboard SAO") {
+        Spacer(Modifier.height(6.dp))
+        ActionChip("BUKA SETELAN KEYBOARD SAO", Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            onPlaySound(SaoSfx.CLICK)
+            runCatching { ctx.startActivity(Intent().setClassName(ctx, "com.aincrad.launcher.keyboard.SaoKeyboardSettingsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+    FoldSection("Gesture & Bola Melayang (semua aplikasi)") {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (d.gestureOn) "● Layanan SAO Gesture AKTIF" else "○ Layanan SAO Gesture belum aktif",
+            style = SaoTypography.chip,
+            color = if (d.gestureOn) Color(0xFF66BB6A) else Color(0xFFFFA726),
+        )
+        ActionChip(if (d.gestureOn) "BUKA SETELAN AKSESIBILITAS" else "AKTIFKAN SAO GESTURE", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { onPlaySound(SaoSfx.CLICK); d.onOpenGesture() }
+        SaoSwitchRow("Bola menu melayang", "Ketuk = menu (Home, Kembali, Multitasking…). Geser untuk memindah.", g.ball) { on -> gest { it.copy(ball = on) } }
+        var ba by remember(g.ballAlpha) { mutableFloatStateOf(g.ballAlpha) }
+        SliderRow("Transparansi bola ${(100 - ba * 100).toInt()}%", ba, 0.15f..1f, { ba = it }) { d.onGesture(g.copy(ballAlpha = ba)) }
+        var bs by remember(g.ballSize) { mutableFloatStateOf(g.ballSize.toFloat()) }
+        SliderRow("Ukuran bola ${bs.toInt()}dp", bs, 36f..80f, { bs = it }) { d.onGesture(g.copy(ballSize = bs.toInt())) }
+        SaoSwitchRow("Swipe tepi = Kembali", "Geser dari tepi layar ke dalam.", g.edgeBack) { on -> gest { it.copy(edgeBack = on) } }
+        ChipRow("Tepi untuk Kembali", listOf("Kanan", "Kiri", "Keduanya"), g.backSide) { i -> gest { it.copy(backSide = i) } }
+        SaoSwitchRow("Pulau musik (seperti iPhone)", "Saat musik diputar, pil kecil muncul di atas layar di semua aplikasi. Ketuk = kontrol, tahan = buka Musik.", g.island) { on -> gest { it.copy(island = on) } }
+        SaoSwitchRow("Swipe bawah = Multitasking", "Geser pendek dari tepi bawah = jendela terbuka; geser panjang = Home.", g.bottomRecents) { on -> gest { it.copy(bottomRecents = on) } }
+    }
+    FoldSection("Pembaruan Aplikasi") {
+        UpdateSection(onPlaySound)
+    }
 }
 
 @Composable
@@ -178,4 +192,91 @@ private fun ActionChip(text: String, modifier: Modifier = Modifier, onClick: () 
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp, horizontal = 8.dp),
     )
+}
+
+
+/** Judul bagian yang bisa dilipat/dibuka (default tertutup agar menu tidak terlalu panjang). */
+@Composable
+internal fun FoldSection(title: String, content: @Composable () -> Unit) {
+    val colors = SaoTheme.colors
+    var open by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(false) }
+    val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 90f else 0f, label = "fold")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (open) colors.accent.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable { open = !open }
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) { PanelSectionLabel(title) }
+        Text("▶", style = SaoTypography.chip, color = colors.accent, modifier = Modifier.graphicsLayer { rotationZ = rot })
+    }
+    androidx.compose.animation.AnimatedVisibility(open) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) { content() }
+    }
+}
+
+
+/** Pilih lokasi cuaca: otomatis (IP) atau cari kota. */
+@Composable
+private fun WeatherPlacePicker(place: String, onPick: (String) -> Unit) {
+    val colors = SaoTheme.colors
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var q by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<GeoPlace>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    Text("Lokasi cuaca: " + (place.split("|").takeIf { it.size == 3 }?.get(0) ?: "Otomatis (perkiraan dari jaringan)"), style = SaoTypography.chip, color = colors.textPrimary, modifier = Modifier.padding(top = 6.dp))
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.text.BasicTextField(
+            q, { q = it }, singleLine = true,
+            textStyle = SaoTypography.chip.copy(color = colors.textPrimary),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+            modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f)).padding(10.dp),
+            decorationBox = { inner -> if (q.isEmpty()) Text("Nama kota…", style = SaoTypography.chip, color = colors.textSecondary); inner() },
+        )
+        ActionChip(if (busy) "…" else "CARI", Modifier) {
+            if (q.isNotBlank() && !busy) scope.launch { busy = true; results = SaoWeatherApi.search(q.trim()); busy = false }
+        }
+        ActionChip("OTOMATIS", Modifier) { results = emptyList(); onPick("") }
+    }
+    results.forEach { r ->
+        Text(r.name, style = SaoTypography.chip, color = colors.textPrimary,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { results = emptyList(); q = ""; onPick("${r.name.replace("|", " ")}|${r.lat}|${r.lon}") }.padding(8.dp))
+    }
+}
+
+/** Update dalam aplikasi lewat GitHub (patch delta kecil bila tersedia). */
+@Composable
+private fun UpdateSection(onPlaySound: (SaoSfx) -> Unit) {
+    val colors = SaoTheme.colors
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val st by SaoUpdater.state.collectAsState()
+    fun mb(b: Long) = "%.1f MB".format(b / 1_048_576f)
+    Text("Versi terpasang: " + SaoUpdater.currentVersion(ctx), style = SaoTypography.chip, color = colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
+    when (val s = st) {
+        SaoUpdater.State.Idle -> Text("Cek rilis terbaru di GitHub. Bila ada patch, hanya selisihnya yang diunduh.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+        SaoUpdater.State.Checking -> Text("Memeriksa…", style = SaoTypography.itemCaption, color = colors.textSecondary)
+        is SaoUpdater.State.UpToDate -> Text("Sudah versi terbaru (${s.version}).", style = SaoTypography.itemCaption, color = Color(0xFF66BB6A))
+        is SaoUpdater.State.Available -> Text(
+            "Versi ${s.version} tersedia · unduh ${mb(s.downloadBytes)}" + (if (s.delta) " (patch, APK penuh ${mb(s.fullBytes)})" else " (APK penuh)"),
+            style = SaoTypography.itemCaption, color = colors.accent,
+        )
+        is SaoUpdater.State.Working -> {
+            Text("${s.label}… ${(s.progress * 100).toInt()}%", style = SaoTypography.itemCaption, color = colors.textPrimary)
+            androidx.compose.material3.LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), color = colors.accent)
+        }
+        SaoUpdater.State.Installing -> Text("Membuka pemasang… ketuk PERBARUI/PASANG pada dialog sistem.", style = SaoTypography.itemCaption, color = colors.textPrimary)
+        is SaoUpdater.State.Error -> Text(s.message, style = SaoTypography.itemCaption, color = Color(0xFFFF8A80))
+    }
+    val busy = st is SaoUpdater.State.Checking || st is SaoUpdater.State.Working
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ActionChip("CEK PEMBARUAN", Modifier.weight(1f)) { if (!busy) { onPlaySound(SaoSfx.CLICK); scope.launch { SaoUpdater.check(ctx) } } }
+        if (st is SaoUpdater.State.Available || st is SaoUpdater.State.Error || st is SaoUpdater.State.Installing) ActionChip("PERBARUI", Modifier.weight(1f)) {
+            if (!busy) { onPlaySound(SaoSfx.CLICK); scope.launch { SaoUpdater.update(ctx) } }
+        }
+    }
 }

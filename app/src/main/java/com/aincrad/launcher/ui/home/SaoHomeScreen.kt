@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.home
 
+import androidx.compose.ui.layout.onSizeChanged
 import android.Manifest
 import android.app.Activity
 import android.content.pm.ActivityInfo
@@ -164,6 +165,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
 
     BackHandler(enabled = true) { viewModel.onBack() }
 
+    var hiveOpen by remember { mutableStateOf(false) }
+    var hiveEditing by remember { mutableStateOf(false) }
     val worldOpen = state.world != null
     ImmersiveBars(hideNavBar = state.hideNavBar || worldOpen, hideStatusBar = state.hideStatusBar || worldOpen)
     WorldOrientation(landscape = worldOpen, rotation = state.homeStyle.rotation)
@@ -295,10 +298,13 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 )
             }
             var scale by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
+            var wFrac by remember(st.clockW) { mutableFloatStateOf(st.clockW) }
+            var measuredW by remember { mutableFloatStateOf(0f) }
+            val edgePx = with(density) { EdgePadding.toPx() }
             widgetGuard.editing = editing
             fun save() {
                 editing = false
-                viewModel.setHomeStyle(st.copy(clockX = (pos.x / wPx).coerceIn(0f, 0.9f), clockY = (pos.y / hPx).coerceIn(0f, 0.92f), clockScale = scale))
+                viewModel.setHomeStyle(st.copy(clockX = (pos.x / wPx).coerceIn(0f, 0.9f), clockY = (pos.y / hPx).coerceIn(0f, 0.92f), clockScale = scale, clockW = wFrac))
             }
             if (editing) {
                 // Ketuk di luar widget = selesai
@@ -332,8 +338,34 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                     }
                     .then(if (editing) Modifier.border(2.dp, colors.accent, RoundedCornerShape(12.dp)).padding(6.dp) else Modifier),
             ) {
-                com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, scale, st.clockSec, st.clockDate)
+                Row(
+                    modifier = Modifier
+                        .then(if (wFrac > 0f) Modifier.width(with(density) { (wFrac * wPx).toDp() }) else Modifier)
+                        .onSizeChanged { if (wFrac <= 0f) measuredW = it.width.toFloat() },
+                    horizontalArrangement = if (wFrac > 0f) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, scale, st.clockSec, st.clockDate)
+                    if (st.weatherOn) com.aincrad.launcher.ui.components.WeatherCard(colors, st.weatherPlace, scale.coerceIn(0.7f, 1.4f))
+                }
                 if (editing) {
+                    // Tepi kanan: tarik untuk memanjangkan kartu (rata kiri-kanan)
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .offset(14.dp, 0.dp)
+                            .size(width = 22.dp, height = 46.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(colors.accent)
+                            .pointerInput(Unit) {
+                                detectDragGestures { ch, d ->
+                                    ch.consume()
+                                    val cur = if (wFrac > 0f) wFrac * wPx else measuredW
+                                    wFrac = ((cur + d.x) / wPx).coerceIn(0.3f, ((wPx - pos.x - edgePx) / wPx).coerceAtLeast(0.3f))
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("↔", color = Color.White, style = SaoTypography.chip) }
                     // Pojok kanan bawah: tarik untuk ubah ukuran
                     Box(
                         Modifier
@@ -361,14 +393,34 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 }
             }
             if (editing) {
-                Text(
-                    "Geser widget · tarik ⤡ untuk ukuran · ketuk ✓ atau area kosong untuk simpan",
-                    style = SaoTypography.itemCaption, color = Color.White,
-                    modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
-                )
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "Geser widget · ⤡ ukuran · ↔ panjang · ketuk ✓ atau area kosong untuk simpan",
+                        style = SaoTypography.itemCaption, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("RATA KIRI-KANAN" to { pos = Offset(edgePx, pos.y); wFrac = (wPx - edgePx * 2) / wPx }, "UKURAN ASLI" to { wFrac = 0f }).forEach { (t, f) ->
+                            Text(t, style = SaoTypography.chip, color = Color.White,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(colors.accent.copy(alpha = 0.85f)).clickable { viewModel.playSound(SaoSfx.CLICK); f() }.padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
+                    }
+                }
             }
         }
 
+        // Menu Home (sarang lebah) terbuka: ketuk di luar kartu = tutup
+        if (state.honeycomb && (hiveOpen || hiveEditing) && !state.isMenuOpen) {
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    detectTapGestures {
+                        viewModel.playSound(SaoSfx.CLICK)
+                        if (hiveEditing) hiveEditing = false else hiveOpen = false
+                    }
+                },
+            )
+        }
         AnimatedVisibility(
             visible = !state.isMenuOpen,
             enter = fadeIn(tween(400, delayMillis = 200)),
@@ -407,6 +459,10 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                     },
                     onMoveTo = viewModel::moveHomeShortcutTo,
                     onPlaySound = viewModel::playSound,
+                    open = hiveOpen,
+                    onOpenChange = { hiveOpen = it },
+                    editing = hiveEditing,
+                    onEditingChange = { hiveEditing = it },
                 ) else HomeShortcutDock(
                     apps = state.homeShortcuts,
                     onClick = {
@@ -882,11 +938,15 @@ private fun HoneycombHome(
     onAdd: () -> Unit,
     onMoveTo: (AppInfo, Int) -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    editing: Boolean,
+    onEditingChange: (Boolean) -> Unit,
 ) {
     val colors = SaoTheme.colors
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    var open by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
+    var open by rememberUpdatedHoist(open, onOpenChange)
+    var editing by rememberUpdatedHoist(editing, onEditingChange)
     var dragKey by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val centers = remember { mutableStateMapOf<String, Offset>() }
@@ -1055,6 +1115,19 @@ private fun HoneycombHome(
             )
         }
     }
+}
+
+/** Delegasi var ke state milik induk (agar "ketuk di luar" bisa menutup menu). */
+private class Hoisted<T>(var value: T, var set: (T) -> Unit) {
+    operator fun getValue(thisRef: Any?, p: kotlin.reflect.KProperty<*>): T = value
+    operator fun setValue(thisRef: Any?, p: kotlin.reflect.KProperty<*>, v: T) { value = v; set(v) }
+}
+
+@Composable
+private fun <T> rememberUpdatedHoist(value: T, set: (T) -> Unit): Hoisted<T> {
+    val h = remember { Hoisted(value, set) }
+    h.value = value; h.set = set
+    return h
 }
 
 /** Bentuk heksagon untuk ikon. */

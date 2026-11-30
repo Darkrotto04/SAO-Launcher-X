@@ -27,10 +27,16 @@ data class HomeStyle(
     val clockDate: Boolean = true,
     val clockX: Float = -1f,
     val clockY: Float = -1f,
+    /** Lebar kartu widget (fraksi layar, 0 = otomatis). Kartu jam & cuaca dibentang rata kiri-kanan. */
+    val clockW: Float = 0f,
+    /** Kartu cuaca online di sebelah kanan jam. */
+    val weatherOn: Boolean = true,
+    /** Lokasi cuaca "nama|lat|lon"; kosong = otomatis (perkiraan dari IP). */
+    val weatherPlace: String = "",
 ) {
     fun encode(): String = listOf(
         "s=$iconShape", "r=$iconRing", "l=$showLabels", "f=$labelFont", "z=$labelSize",
-        "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "k=$clockOn", "kst=$clockStyle", "kz=$clockScale", "kc=$clockSec", "kd=$clockDate", "kx=$clockX", "ky=$clockY", "b=${customBg.replace(";", "%3B")}",
+        "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "k=$clockOn", "kst=$clockStyle", "kz=$clockScale", "kc=$clockSec", "kd=$clockDate", "kx=$clockX", "ky=$clockY", "kw=$clockW", "w=$weatherOn", "wp=${weatherPlace.replace(";", "%3B")}", "b=${customBg.replace(";", "%3B")}",
     ).joinToString(";")
 
     companion object {
@@ -55,6 +61,9 @@ data class HomeStyle(
                 clockDate = m["kd"]?.toBooleanStrictOrNull() ?: d.clockDate,
                 clockX = m["kx"]?.toFloatOrNull() ?: d.clockX,
                 clockY = m["ky"]?.toFloatOrNull() ?: d.clockY,
+                clockW = m["kw"]?.toFloatOrNull() ?: d.clockW,
+                weatherOn = m["w"]?.toBooleanStrictOrNull() ?: d.weatherOn,
+                weatherPlace = m["wp"]?.replace("%3B", ";").orEmpty(),
                 customBg = m["b"]?.replace("%3B", ";").orEmpty(),
             )
         }

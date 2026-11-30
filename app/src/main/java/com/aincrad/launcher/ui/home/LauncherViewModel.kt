@@ -267,7 +267,6 @@ class LauncherViewModel(
                 isMenuOpen = true,
                 selectedCategory = SaoMenuCategory.INVENTORY,
                 inventoryTab = BuiltInCategories.ALL,
-                searchFocusToken = it.searchFocusToken + 1,
             )
         }
     }

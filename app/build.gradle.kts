@@ -63,6 +63,8 @@ android {
     }
 
     packaging {
+        // Dex tidak dikompres: patch delta (update dalam aplikasi) jadi jauh lebih kecil
+        dex { useLegacyPackaging = false }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }

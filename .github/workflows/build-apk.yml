@@ -55,11 +55,27 @@ jobs:
       - name: Prepare release APK
         run: cp app/build/outputs/apk/debug/*.apk SAO-Launcher-X.apk
 
+      # Patch delta dari 3 rilis sebelumnya: aplikasi cukup unduh selisihnya (update di dalam aplikasi)
+      - name: Build delta patches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install bsdiff4
+          mkdir -p old upd
+          i=0
+          for t in $(gh release list --limit 3 --exclude-drafts --json tagName -q '.[].tagName'); do
+            gh release download "$t" -p SAO-Launcher-X.apk -O "old/$t.apk" || true
+          done
+          python3 tools/make_patches.py SAO-Launcher-X.apk "1.0.${{ github.run_number }}" ${{ github.run_number }} upd old/*.apk
+          ls -la upd
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: SAO Launcher X v1.0.${{ github.run_number }}
           body: "Unduh **SAO-Launcher-X.apk** di bawah lalu ketuk untuk memasang."
-          files: SAO-Launcher-X.apk
+          files: |
+            SAO-Launcher-X.apk
+            upd/*
           make_latest: true

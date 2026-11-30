@@ -1,0 +1,165 @@
+package com.aincrad.launcher.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.Dehaze
+import androidx.compose.material.icons.filled.Grain
+import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Thunderstorm
+import androidx.compose.material.icons.filled.Umbrella
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.aincrad.launcher.ui.theme.SaoColorScheme
+import com.aincrad.launcher.ui.theme.SaoTypography
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Data cuaca saat ini (Open-Meteo, gratis tanpa API key). */
+data class WeatherNow(
+    val city: String,
+    val temp: Double,
+    val code: Int,
+    val isDay: Boolean,
+    val humidity: Int,
+    val wind: Double,
+    val max: Double,
+    val min: Double,
+    val time: Long,
+)
+
+data class GeoPlace(val name: String, val lat: Double, val lon: Double)
+
+object SaoWeatherApi {
+    @Volatile private var cache: Pair<String, WeatherNow>? = null
+
+    private fun get(url: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000
+        c.readTimeout = 15_000
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 SAOLauncherX")
+        return c.inputStream.bufferedReader().use { it.readText() }
+    }
+
+    /** Lokasi perkiraan dari alamat IP (tanpa izin GPS). */
+    private fun ipLocation(): GeoPlace? = runCatching {
+        val j = JSONObject(get("https://ipwho.is/"))
+        GeoPlace(j.optString("city", "Lokasi"), j.getDouble("latitude"), j.getDouble("longitude"))
+    }.recoverCatching {
+        val j = JSONObject(get("https://ipapi.co/json/"))
+        GeoPlace(j.optString("city", "Lokasi"), j.getDouble("latitude"), j.getDouble("longitude"))
+    }.getOrNull()
+
+    /** Cari kota (untuk pengaturan). */
+    suspend fun search(q: String): List<GeoPlace> = withContext(Dispatchers.IO) {
+        runCatching {
+            val j = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=6&language=id&name=" + URLEncoder.encode(q, "UTF-8")))
+            val arr = j.optJSONArray("results") ?: return@runCatching emptyList()
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                GeoPlace(listOfNotNull(o.optString("name"), o.optString("admin1").takeIf { it.isNotBlank() }, o.optString("country").takeIf { it.isNotBlank() }).joinToString(", "), o.getDouble("latitude"), o.getDouble("longitude"))
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    /** place: "nama|lat|lon" atau kosong = otomatis lewat IP. Cache 30 menit. */
+    suspend fun load(place: String, force: Boolean = false): WeatherNow? = withContext(Dispatchers.IO) {
+        cache?.let { (k, w) -> if (!force && k == place && System.currentTimeMillis() - w.time < 30 * 60_000L) return@withContext w }
+        runCatching {
+            val p = place.split("|").takeIf { it.size == 3 }?.let { GeoPlace(it[0], it[1].toDouble(), it[2].toDouble()) } ?: ipLocation() ?: return@runCatching null
+            val j = JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"))
+            val cur = j.getJSONObject("current")
+            val d = j.getJSONObject("daily")
+            WeatherNow(
+                city = p.name.substringBefore(","),
+                temp = cur.getDouble("temperature_2m"),
+                code = cur.getInt("weather_code"),
+                isDay = cur.optInt("is_day", 1) == 1,
+                humidity = cur.optInt("relative_humidity_2m"),
+                wind = cur.optDouble("wind_speed_10m"),
+                max = d.getJSONArray("temperature_2m_max").getDouble(0),
+                min = d.getJSONArray("temperature_2m_min").getDouble(0),
+                time = System.currentTimeMillis(),
+            ).also { cache = place to it }
+        }.getOrNull()
+    }
+
+    fun describe(code: Int, day: Boolean): Pair<String, ImageVector> = when (code) {
+        0 -> (if (day) "Cerah" else "Cerah") to (if (day) Icons.Filled.WbSunny else Icons.Filled.NightsStay)
+        1, 2 -> "Berawan sebagian" to Icons.Filled.CloudQueue
+        3 -> "Mendung" to Icons.Filled.Cloud
+        45, 48 -> "Berkabut" to Icons.Filled.Dehaze
+        in 51..57 -> "Gerimis" to Icons.Filled.Grain
+        in 61..67, in 80..82 -> "Hujan" to Icons.Filled.Umbrella
+        in 71..77, 85, 86 -> "Salju" to Icons.Filled.AcUnit
+        in 95..99 -> "Badai petir" to Icons.Filled.Thunderstorm
+        else -> "—" to Icons.Filled.Cloud
+    }
+}
+
+/** Kartu cuaca online (diperbarui tiap 30 menit). */
+@Composable
+fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifier: Modifier = Modifier) {
+    var w by remember { mutableStateOf<WeatherNow?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(place) {
+        while (true) {
+            val r = SaoWeatherApi.load(place)
+            if (r != null) { w = r; failed = false } else failed = w == null
+            delay(if (r == null) 60_000L else 30 * 60_000L)
+        }
+    }
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(colors.panelBackground.copy(alpha = 0.78f), colors.panelBackgroundAlt.copy(alpha = 0.6f))))
+            .border(1.dp, Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.15f), colors.accent)), shape)
+            .padding(horizontal = 14.dp * scale, vertical = 10.dp * scale),
+    ) {
+        val cap = SaoTypography.itemCaption.copy(fontSize = SaoTypography.itemCaption.fontSize * scale)
+        val cur = w
+        if (cur == null) {
+            Text(if (failed) "Cuaca offline" else "Memuat cuaca…", style = cap, color = colors.textSecondary)
+            return@Column
+        }
+        val (label, icon) = SaoWeatherApi.describe(cur.code, cur.isDay)
+        Text(cur.city.uppercase(), style = cap, color = colors.accent, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = label, tint = if (cur.code == 0 && cur.isDay) Color(0xFFFFD54F) else colors.textPrimary, modifier = Modifier.size(30.dp * scale))
+            Spacer(Modifier.width(6.dp))
+            Text("${cur.temp.toInt()}°", style = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * 0.7f * scale), color = colors.textPrimary)
+        }
+        Text(label, style = cap, color = colors.textPrimary, maxLines = 1)
+        Text("↑${cur.max.toInt()}° ↓${cur.min.toInt()}° · 💧${cur.humidity}%", style = cap, color = colors.textSecondary, maxLines = 1)
+    }
+}
