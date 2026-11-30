@@ -798,6 +798,24 @@ class LauncherViewModel(
 
     override fun worldNavDone() = updateWorld { it.copy(nav = null) }
 
+    override fun worldBuyPet(id: String) {
+        viewModelScope.launch {
+            val err = characterRepo.buyPet(id)
+            if (err != null) showInfo(err) else { soundManager.play(SaoSfx.ALERT); showInfo("Pet baru bergabung! Ia langsung ikut bertarung.") }
+        }
+    }
+
+    override fun worldSetPet(id: String?) {
+        viewModelScope.launch { characterRepo.setActivePet(id) }
+    }
+
+    override fun worldEvolvePet(id: String) {
+        viewModelScope.launch {
+            val err = characterRepo.evolvePet(id)
+            if (err != null) showInfo(err) else { soundManager.play(SaoSfx.ALERT); showInfo("EVOLUSI BERHASIL! Pet-mu kini lebih kuat.") }
+        }
+    }
+
     override fun worldBuyScroll(id: String) {
         viewModelScope.launch {
             val error = characterRepo.buyScroll(id)
@@ -1159,6 +1177,7 @@ class LauncherViewModel(
             }
             fieldLevelUp(exp)
             handleQuest(characterRepo.reportQuestAction(QuestType.KILL, monster.id))
+            characterRepo.addPetExp((monster.exp / 2).toInt().coerceAtLeast(1))?.let { lv -> fieldNotice("Pet naik ke LV $lv!") }
         }
     }
 

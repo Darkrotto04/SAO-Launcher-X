@@ -19,6 +19,8 @@ import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.QuestBook
 import com.aincrad.launcher.domain.model.SideQuests
+import com.aincrad.launcher.domain.model.PetProgress
+import com.aincrad.launcher.domain.model.Pets
 import com.aincrad.launcher.domain.model.RedeemCodes
 import com.aincrad.launcher.domain.model.RedeemKind
 import com.aincrad.launcher.domain.model.QuestDef
@@ -367,6 +369,85 @@ class CharacterRepository(context: Context) {
         return updates
     }
 
+    // ---------------- Pet ----------------
+
+    private fun decodePets(prefs: Preferences): Map<String, PetProgress> {
+        val raw = prefs[KEY_PETS] ?: return mapOf("pixie" to PetProgress())
+        return raw.split(";").mapNotNull { e ->
+            val p = e.split(":")
+            if (p.size == 4) p[0] to PetProgress(p[1].toIntOrNull() ?: 1, p[2].toIntOrNull() ?: 0, p[3].toIntOrNull() ?: 1) else null
+        }.toMap().ifEmpty { mapOf("pixie" to PetProgress()) }
+    }
+
+    private fun encodePets(m: Map<String, PetProgress>) = m.entries.joinToString(";") { (id, p) -> "$id:${p.level}:${p.exp}:${p.stage}" }
+
+    suspend fun buyPet(id: String): String? {
+        val def = Pets.get(id) ?: return "Pet tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val pets = decodePets(prefs).toMutableMap()
+            val gold = prefs[KEY_COL] ?: 0L
+            val dia = prefs[KEY_DIAMOND] ?: 0L
+            when {
+                id in pets -> error = "Kamu sudah punya ${def.name}."
+                (prefs[KEY_LEVEL] ?: 1) < def.requiredLevel -> error = "Butuh LV ${def.requiredLevel}."
+                def.diamondPrice > 0 && dia < def.diamondPrice -> error = "Diamond tidak cukup."
+                def.diamondPrice == 0L && gold < def.price -> error = "Gold tidak cukup."
+                else -> {
+                    if (def.diamondPrice > 0) prefs[KEY_DIAMOND] = dia - def.diamondPrice else prefs[KEY_COL] = gold - def.price
+                    pets[id] = PetProgress()
+                    prefs[KEY_PETS] = encodePets(pets)
+                    prefs[KEY_ACTIVE_PET] = id
+                }
+            }
+        }
+        return error
+    }
+
+    suspend fun setActivePet(id: String?) {
+        store.edit { prefs -> if (id == null) prefs.remove(KEY_ACTIVE_PET) else if (id in decodePets(prefs)) prefs[KEY_ACTIVE_PET] = id }
+    }
+
+    suspend fun evolvePet(id: String): String? {
+        val def = Pets.get(id) ?: return "Pet tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val pets = decodePets(prefs).toMutableMap()
+            val p = pets[id] ?: run { error = "Pet belum dimiliki."; return@edit }
+            val req = Pets.evolveReq[p.stage + 1]
+            val cost = req?.let { (it.second * def.quality.power).toLong() } ?: 0L
+            val gold = prefs[KEY_COL] ?: 0L
+            when {
+                req == null -> error = "${Pets.nameOf(def, p)} sudah di tahap evolusi tertinggi."
+                p.level < req.first -> error = "Pet butuh LV ${req.first} untuk berevolusi."
+                gold < cost -> error = "Butuh ${formatAmount(cost)} Gold."
+                else -> {
+                    prefs[KEY_COL] = gold - cost
+                    pets[id] = p.copy(stage = p.stage + 1)
+                    prefs[KEY_PETS] = encodePets(pets)
+                }
+            }
+        }
+        return error
+    }
+
+    /** EXP untuk pet aktif. @return level baru bila naik level. */
+    suspend fun addPetExp(amount: Int): Int? {
+        var up: Int? = null
+        store.edit { prefs ->
+            val id = prefs[KEY_ACTIVE_PET] ?: "pixie"
+            val pets = decodePets(prefs).toMutableMap()
+            var p = pets[id] ?: return@edit
+            var exp = p.exp + amount
+            var lv = p.level
+            while (lv < Pets.MAX_LEVEL && exp >= Pets.expToNext(lv)) { exp -= Pets.expToNext(lv); lv++; up = lv }
+            p = p.copy(level = lv, exp = exp)
+            pets[id] = p
+            prefs[KEY_PETS] = encodePets(pets)
+        }
+        return up
+    }
+
     /** Ambil quest sampingan. null = sukses. */
     suspend fun acceptSide(id: String): String? {
         val q = SideQuests.get(id) ?: return "Quest tidak dikenal."
@@ -674,6 +755,8 @@ class CharacterRepository(context: Context) {
             secondSkill = prefs[KEY_SECOND],
             secretStage = prefs[KEY_SECRET] ?: 0,
             sideQuests = decodeSide(prefs),
+            pets = decodePets(prefs),
+            activePet = prefs[KEY_ACTIVE_PET] ?: "pixie",
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             hybrid = prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList(),
             mount = prefs[KEY_MOUNT]?.takeIf { id -> prefs[KEY_MOUNTS]?.split(",")?.contains(id) == true },
@@ -757,5 +840,7 @@ class CharacterRepository(context: Context) {
         val KEY_HYBRID = stringPreferencesKey("hybrid_classes")
         val KEY_SIDE = stringPreferencesKey("side_quests")
         val KEY_SIDE_DONE = stringPreferencesKey("side_done")
+        val KEY_PETS = stringPreferencesKey("pets")
+        val KEY_ACTIVE_PET = stringPreferencesKey("active_pet")
     }
 }

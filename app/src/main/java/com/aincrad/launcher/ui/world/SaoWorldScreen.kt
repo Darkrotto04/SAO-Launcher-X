@@ -176,6 +176,9 @@ interface WorldActions {
     fun worldQuestAccept(questId: String)
     fun worldQuestClaimSide(questId: String)
     fun worldNavDone()
+    fun worldBuyPet(id: String)
+    fun worldSetPet(id: String?)
+    fun worldEvolvePet(id: String)
     fun worldBuyScroll(id: String)
     fun worldSetSecondSkill(id: String)
     fun worldSecretCode(code: String)
@@ -261,6 +264,7 @@ fun SaoWorldScreen(
                     onAdvanceClass = actions::worldAdvanceClass,
                     onLeaveCity = actions::worldLeaveCity,
                     nav = state.nav,
+                    pets = PetActions(actions::worldBuyPet, actions::worldSetPet, actions::worldEvolvePet),
                     onNavDone = actions::worldNavDone,
                     quests = QuestActions(
                         onGo = { actions.worldQuestGo(it.id) },

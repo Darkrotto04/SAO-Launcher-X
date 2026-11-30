@@ -311,6 +311,7 @@ fun SaoTownScreen(
     nav: QuestNav? = null,
     onNavDone: () -> Unit = {},
     quests: QuestActions = QuestActions(),
+    pets: PetActions = PetActions(),
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
@@ -724,6 +725,7 @@ fun SaoTownScreen(
                     secret = secret,
                     playerName = playerName,
                     quests = quests,
+                    pets = pets,
                 )
             }
         }

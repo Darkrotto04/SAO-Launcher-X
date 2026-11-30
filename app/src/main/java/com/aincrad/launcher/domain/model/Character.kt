@@ -288,7 +288,14 @@ data class CharacterState(
     val sideQuests: Map<String, Int> = emptyMap(),
     /** Quest sampingan yang sudah selesai & dilaporkan. */
     val sideDone: Set<String> = emptySet(),
+    /** Pet yang dimiliki: id → progres. */
+    val pets: Map<String, PetProgress> = mapOf("pixie" to PetProgress()),
+    /** Pet aktif yang ikut bertarung. */
+    val activePet: String? = "pixie",
 ) {
+    val petDef: PetDef? get() = Pets.get(activePet)?.takeIf { it.id in pets }
+    val petProgress: PetProgress? get() = activePet?.let { pets[it] }
+
     /** Semua quest berjalan (utama + sampingan), maksimal [SideQuests.MAX_ACTIVE]. */
     val activeQuests: List<ActiveQuest>
         get() = buildList {
@@ -328,6 +335,7 @@ data class CharacterState(
             if (isSecretClass) add(BuffInfo("Mawar Hitam", "Gabungan ${hybrid.size} kelas, semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%", 0xFFB388FF))
             add(BuffInfo(ClassRanks.name(charClass, classRank), if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
             mountDef?.let { add(BuffInfo(it.name, "Kecepatan +${(it.speedBonus * 100).toInt()}%", 0xFFFFB74D)) }
+            petDef?.let { d -> val p = petProgress ?: PetProgress(); add(BuffInfo("Pet: ${Pets.nameOf(d, p)}", "${d.buffStat.name} +${Pets.buffOf(d, p)} · ATK pet ${Pets.attackOf(d, p)}", d.quality.color)) }
             if (dailyBonusClaimedToday) add(BuffInfo("Berkah Harian", "Bonus login hari ini sudah diklaim", 0xFFFFF176))
         }.take(buffSlots)
 
@@ -345,7 +353,8 @@ data class CharacterState(
     /** Bonus dari equipment + ras + class (bisa negatif). */
     fun bonusOf(stat: StatType): Int =
         equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank) +
-            (if (isSecretClass) hybrid.filter { it != charClass }.sumOf { it.bonus[stat] ?: 0 } + SecretClass.STAT_BONUS else 0)
+            (if (isSecretClass) hybrid.filter { it != charClass }.sumOf { it.bonus[stat] ?: 0 } + SecretClass.STAT_BONUS else 0) +
+            (petDef?.takeIf { it.buffStat == stat }?.let { d -> Pets.buffOf(d, petProgress ?: PetProgress()) } ?: 0)
 
     fun totalOf(stat: StatType): Int = ((baseStats[stat] ?: 0) + bonusOf(stat)).coerceAtLeast(1)
 

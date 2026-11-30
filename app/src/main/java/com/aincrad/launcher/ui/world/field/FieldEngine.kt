@@ -13,6 +13,7 @@ import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.domain.model.Element
 import com.aincrad.launcher.domain.model.ScrollSkill
+import com.aincrad.launcher.domain.model.Pets
 import com.aincrad.launcher.domain.model.element
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -195,6 +196,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     /** Kejar target setelah menekan SERANG walau target di luar jangkauan. */
     private var chase = false
     private var exitCd = 2f
+    private var petCd = 1f
 
     /** Jalan keluar ke kota-kota tetangga (ujung jalan setapak). */
     val exits = listOf(
@@ -619,6 +621,21 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         val pTargetY = py - 10f
         petX += (pTargetX - petX) * min(1f, dt * 4f)
         petY += (pTargetY - petY) * min(1f, dt * 4f)
+
+        // Pet ikut bertarung
+        petCd = max(0f, petCd - dt)
+        val pd = character.petDef
+        if (pd != null && !dead && petCd <= 0f) {
+            val t = target?.takeIf { dist(it.x, it.y, px, py) < 380f }
+                ?: monsters.filter { it.alive && it.mode == MonsterMode.CHASE && dist(it.x, it.y, px, py) < 320f }.minByOrNull { dist(it.x, it.y, px, py) }
+            if (t != null) {
+                petCd = 1.6f
+                val atk = Pets.attackOf(pd, character.petProgress ?: com.aincrad.launcher.domain.model.PetProgress())
+                val dmg = max(1, (atk * (0.85f + rnd.nextFloat() * 0.3f) - t.def.defense * 0.3f).roundToInt())
+                elementFx(pd.element, t.x, t.y - 30f, 45f)
+                damageMonster(t, dmg, false)
+            }
+        }
     }
 
     private fun autoStep(dt: Float): Boolean {

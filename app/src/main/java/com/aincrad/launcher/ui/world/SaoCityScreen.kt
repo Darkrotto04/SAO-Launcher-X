@@ -453,6 +453,7 @@ internal fun NpcDialog(
     secret: SecretActions = SecretActions(),
     playerName: String = "",
     quests: QuestActions = QuestActions(),
+    pets: PetActions = PetActions(),
 ) {
     val colors = SaoTheme.colors
     Column(
@@ -533,8 +534,13 @@ internal fun NpcDialog(
                 }
             }
             NpcRole.STABLE -> {
-                DialogText(if (character.mount != null) "Tungganganmu terlihat sehat! Mau ganti atau turun?" else "Pilih tunggangan. Semakin tinggi grade, semakin cepat. Puncaknya: Naga!")
-                StableList(city, character, onBuyMount, onSetMount)
+                StableTabs(
+                    mounts = {
+                        DialogText(if (character.mount != null) "Tungganganmu terlihat sehat! Mau ganti atau turun?" else "Pilih tunggangan. Semakin tinggi grade, semakin cepat. Puncaknya: Naga!")
+                        StableList(city, character, onBuyMount, onSetMount)
+                    },
+                    pets = { PetShop(character, pets) },
+                )
             }
             NpcRole.GUARD -> {
                 DialogText("Gerbang kota. Mau bertarung di Colosseum, menantang penguasa lantai, atau keluar kota?")

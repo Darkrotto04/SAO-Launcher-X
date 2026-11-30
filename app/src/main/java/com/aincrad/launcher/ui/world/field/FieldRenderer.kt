@@ -162,7 +162,7 @@ fun DrawScope.renderField(
                         drawRiderLeg(engine.px - dir * 4f, saddle - bounce + 4f, dir, Color(0xFF263238))
                     }
                 }
-                PetItem -> drawPet(engine.petX, engine.petY, engine.time)
+                PetItem -> if (engine.character.petDef != null) drawPet(engine.petX, engine.petY, engine.time, engine.character.petDef!!, engine.character.petProgress?.stage ?: 1)
             }
         }
 
@@ -184,7 +184,10 @@ fun DrawScope.renderField(
         }
         val nameY = engine.py - PLAYER_HEIGHT - 20f - (engine.character.mountDef?.kind?.saddleHeight()?.minus(20f) ?: 0f)
         if (!engine.dead) label(textMeasurer, playerName, engine.px, nameY, Color.White, s)
-        label(textMeasurer, "Pet", engine.petX, engine.petY - 52f, Color(0xFFB2EBF2), s, small = true)
+        engine.character.petDef?.let { pd ->
+            val pp = engine.character.petProgress ?: com.aincrad.launcher.domain.model.PetProgress()
+            label(textMeasurer, "${com.aincrad.launcher.domain.model.Pets.nameOf(pd, pp)} Lv${pp.level}", engine.petX, engine.petY - 60f, Color(pd.quality.color), s, small = true)
+        }
 
         drawExits(engine, textMeasurer, s)
         drawEffects(engine)
@@ -754,14 +757,53 @@ private fun DrawScope.eyes(x: Float, y: Float, r: Float) {
     drawCircle(Ink, radius = r * 0.55f, center = Offset(x + r * 1.6f, y + r * 0.1f))
 }
 
-private fun DrawScope.drawPet(x: Float, y: Float, time: Float) {
-    val hover = sin(time * 4f) * 5f
-    val cy = y - 34f + hover
-    drawOval(Color.Black.copy(alpha = 0.18f), topLeft = Offset(x - 14f, y - 5f), size = Size(28f, 10f))
+internal fun DrawScope.drawPet(x: Float, y: Float, time: Float, def: com.aincrad.launcher.domain.model.PetDef, stage: Int) {
+    val k = 1f + (stage - 1) * 0.25f
+    val kind = def.kind
+    val flying = kind == com.aincrad.launcher.domain.model.PetKind.FAIRY || kind == com.aincrad.launcher.domain.model.PetKind.OWL ||
+        kind == com.aincrad.launcher.domain.model.PetKind.PHOENIX || kind == com.aincrad.launcher.domain.model.PetKind.DRAGON
+    val hover = if (flying) sin(time * 4f) * 5f else kotlin.math.abs(sin(time * 6f)) * -4f
+    val cy = y - (if (flying) 34f else 16f) * k + hover
+    val body = Color(def.element.color)
+    val rim = Color(def.quality.color)
+    drawOval(Color.Black.copy(alpha = 0.18f), topLeft = Offset(x - 14f * k, y - 5f), size = Size(28f * k, 10f))
+    // Aura kualitas
+    drawCircle(Brush.radialGradient(listOf(rim.copy(alpha = 0.35f), Color.Transparent), center = Offset(x, cy), radius = 34f * k), radius = 34f * k, center = Offset(x, cy))
     val wing = (sin(time * 14f) + 1f) / 2f
-    drawOval(Color(0xCCFFFFFF), topLeft = Offset(x - 24f, cy - 14f - wing * 4f), size = Size(16f, 12f))
-    drawOval(Color(0xCCFFFFFF), topLeft = Offset(x + 8f, cy - 14f - wing * 4f), size = Size(16f, 12f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFB2EBF2)), center = Offset(x - 4f, cy - 4f), radius = 18f), radius = 15f, center = Offset(x, cy))
+    when (kind) {
+        com.aincrad.launcher.domain.model.PetKind.FOX, com.aincrad.launcher.domain.model.PetKind.WOLF -> {
+            // Ekor & telinga
+            drawOval(body, topLeft = Offset(x + 8f * k, cy - 4f * k + sin(time * 5f) * 3f), size = Size(22f * k, 10f * k))
+            listOf(-1f, 1f).forEach { sx ->
+                drawPath(Path().apply { moveTo(x + sx * 4f * k, cy - 10f * k); lineTo(x + sx * 13f * k, cy - 24f * k); lineTo(x + sx * 14f * k, cy - 8f * k); close() }, body)
+            }
+        }
+        com.aincrad.launcher.domain.model.PetKind.PHOENIX, com.aincrad.launcher.domain.model.PetKind.DRAGON, com.aincrad.launcher.domain.model.PetKind.OWL -> {
+            listOf(-1f, 1f).forEach { sx ->
+                drawPath(Path().apply {
+                    moveTo(x + sx * 8f * k, cy - 2f * k)
+                    lineTo(x + sx * 30f * k, cy - (14f + wing * 10f) * k)
+                    lineTo(x + sx * 22f * k, cy + 6f * k)
+                    close()
+                }, if (kind == com.aincrad.launcher.domain.model.PetKind.PHOENIX) Color(0xFFFF7043) else body.copy(alpha = 0.85f))
+            }
+            if (kind == com.aincrad.launcher.domain.model.PetKind.DRAGON) {
+                listOf(-1f, 1f).forEach { sx -> drawLine(Color(0xFFFFF59D), Offset(x + sx * 5f * k, cy - 12f * k), Offset(x + sx * 9f * k, cy - 22f * k), 3f) }
+            }
+        }
+        com.aincrad.launcher.domain.model.PetKind.SLIME -> Unit
+        com.aincrad.launcher.domain.model.PetKind.FAIRY -> {
+            drawOval(Color(0xCCFFFFFF), topLeft = Offset(x - 24f * k, cy - 14f - wing * 4f), size = Size(16f * k, 12f * k))
+            drawOval(Color(0xCCFFFFFF), topLeft = Offset(x + 8f * k, cy - 14f - wing * 4f), size = Size(16f * k, 12f * k))
+        }
+    }
+    if (kind == com.aincrad.launcher.domain.model.PetKind.SLIME) {
+        drawOval(Brush.radialGradient(listOf(Color.White, body), center = Offset(x - 4f, cy - 4f), radius = 20f * k), topLeft = Offset(x - 16f * k, cy - 12f * k), size = Size(32f * k, 24f * k))
+    } else {
+        drawCircle(Brush.radialGradient(listOf(Color.White, body), center = Offset(x - 4f, cy - 4f), radius = 18f * k), radius = 15f * k, center = Offset(x, cy))
+    }
+    drawCircle(rim, radius = 15f * k, center = Offset(x, cy), style = Stroke(width = 2f))
+    if (false) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFB2EBF2)), center = Offset(x - 4f, cy - 4f), radius = 18f), radius = 15f, center = Offset(x, cy))
     drawCircle(Ink, radius = 15f, center = Offset(x, cy), style = Stroke(width = 2f))
     drawCircle(Ink, radius = 2.5f, center = Offset(x - 5f, cy - 1f))
     drawCircle(Ink, radius = 2.5f, center = Offset(x + 5f, cy - 1f))
