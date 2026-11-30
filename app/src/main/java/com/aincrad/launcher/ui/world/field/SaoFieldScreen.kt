@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Backpack
@@ -103,6 +104,7 @@ fun SaoFieldScreen(
     onOpenMap: () -> Unit,
     onOpenShop: () -> Unit,
     onOpenStatus: () -> Unit,
+    onOpenPage: (Int) -> Unit = {},
     onPlaySound: (SaoSfx) -> Unit,
     onToggleMount: () -> Unit = {},
     onQuestGo: (com.aincrad.launcher.domain.model.QuestDef) -> Unit = {},
@@ -297,9 +299,21 @@ fun SaoFieldScreen(
                 horizontalAlignment = Alignment.End,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SmallButton(Icons.Filled.Backpack, "Tas") {
+                    SmallButton(Icons.Filled.Person, "Status") {
                         onPlaySound(SaoSfx.CLICK)
                         onOpenStatus()
+                    }
+                    SmallButton(Icons.Filled.Backpack, "Tas") {
+                        onPlaySound(SaoSfx.CLICK)
+                        onOpenPage(1)
+                    }
+                    SmallButton(Icons.Filled.Pets, "Pet") {
+                        onPlaySound(SaoSfx.CLICK)
+                        onOpenPage(2)
+                    }
+                    SmallButton(Icons.Filled.Speed, "Mount") {
+                        onPlaySound(SaoSfx.CLICK)
+                        onOpenPage(3)
                     }
                     SmallButton(Icons.Filled.Map, "Map") {
                         onPlaySound(SaoSfx.CLICK)

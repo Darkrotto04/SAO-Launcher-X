@@ -106,6 +106,8 @@ data class WorldState(
     val shopReturn: WorldStage = WorldStage.MAP,
     /** Jendela status ringkas (Character Information + Inventory) terbuka. */
     val statusOpen: Boolean = false,
+    /** Halaman jendela status: 0 status+inventori, 1 tas, 2 pet, 3 tunggangan. */
+    val statusPage: Int = 0,
     /** Kota yang sedang/terakhir dikunjungi. */
     val city: WorldArea = WorldArea.TOWN,
     /** Tab awal Shop saat dibuka dari NPC. */
@@ -137,6 +139,7 @@ interface WorldActions {
     fun worldBattleAction(action: BattleAction)
     fun worldBattleFinish(huntAgain: Boolean)
     fun worldOpenStatus()
+    fun worldOpenStatusPage(page: Int)
     fun worldComingSoon(feature: String)
     fun closeWorld()
     fun saveAvatar(look: AvatarLook, name: String)
@@ -180,6 +183,8 @@ interface WorldActions {
     fun worldNavDone()
     fun worldTeleport(city: WorldArea)
     fun worldBuyPet(id: String)
+    fun worldBuyPetGear(id: String)
+    fun worldEquipPetGear(petId: String, gearId: String, equip: Boolean)
     fun worldSetPet(id: String?)
     fun worldEvolvePet(id: String)
     fun worldBuyScroll(id: String)
@@ -268,7 +273,7 @@ fun SaoWorldScreen(
                     onLeaveCity = actions::worldLeaveCity,
                     onTeleport = actions::worldTeleport,
                     nav = state.nav,
-                    pets = PetActions(actions::worldBuyPet, actions::worldSetPet, actions::worldEvolvePet),
+                    pets = PetActions(actions::worldBuyPet, actions::worldSetPet, actions::worldEvolvePet, actions::worldBuyPetGear),
                     onNavDone = actions::worldNavDone,
                     quests = QuestActions(
                         onGo = { actions.worldQuestGo(it.id) },
@@ -294,6 +299,7 @@ fun SaoWorldScreen(
                     onOpenMap = actions::worldOpenMap,
                     onOpenShop = { actions.worldGo(state.city) },
                     onOpenStatus = actions::worldOpenStatus,
+                    onOpenPage = actions::worldOpenStatusPage,
                     onPlaySound = sound,
                     onToggleMount = actions::worldToggleMount,
                     onQuestGo = { actions.worldQuestGo(it.id) },
@@ -337,6 +343,8 @@ fun SaoWorldScreen(
                 onOptimize = actions::worldOptimize,
                 onSetPet = actions::worldSetPet,
                 onSetMount = actions::worldSetMount,
+                onEquipPetGear = actions::worldEquipPetGear,
+                page = state.statusPage,
             )
         }
     }

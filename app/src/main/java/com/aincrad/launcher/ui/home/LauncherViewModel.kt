@@ -854,6 +854,19 @@ class LauncherViewModel(
         }
     }
 
+    override fun worldBuyPetGear(id: String) {
+        viewModelScope.launch {
+            val err = characterRepo.buyPetGear(id)
+            if (err != null) showInfo(err) else { soundManager.play(SaoSfx.ALERT); fieldNotice("Equipment pet dibeli! Pasang di menu Pet.") }
+        }
+    }
+
+    override fun worldEquipPetGear(petId: String, gearId: String, equip: Boolean) {
+        viewModelScope.launch { characterRepo.equipPetGear(petId, gearId, equip) }
+    }
+
+    override fun worldOpenStatusPage(page: Int) = updateWorld { it.copy(statusOpen = true, statusPage = page) }
+
     override fun worldSetPet(id: String?) {
         viewModelScope.launch { characterRepo.setActivePet(id) }
     }
@@ -1309,7 +1322,7 @@ class LauncherViewModel(
     override fun worldComingSoon(feature: String) = showInfo("$feature segera hadir di update berikutnya.")
 
     override fun worldOpenStatus() {
-        if (local.value.world != null) updateWorld { it.copy(statusOpen = true) } else openCharacter()
+        if (local.value.world != null) updateWorld { it.copy(statusOpen = true, statusPage = 0) } else openCharacter()
     }
 
     override fun closeWorld() {

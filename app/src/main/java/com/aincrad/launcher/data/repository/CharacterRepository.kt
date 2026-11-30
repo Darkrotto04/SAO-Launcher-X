@@ -408,6 +408,47 @@ class CharacterRepository(context: Context) {
         return error
     }
 
+    private fun decodePetEquip(prefs: Preferences): Map<String, List<String>> =
+        prefs[KEY_PET_EQUIP].orEmpty().split(";").mapNotNull { e ->
+            val (pid, gs) = e.split(":", limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+            pid to gs.split(",").filter { it.isNotBlank() }
+        }.toMap()
+
+    private fun encodePetEquip(m: Map<String, List<String>>) = m.entries.filter { it.value.isNotEmpty() }.joinToString(";") { "${it.key}:${it.value.joinToString(",")}" }
+
+    suspend fun buyPetGear(id: String): String? {
+        val g = com.aincrad.launcher.domain.model.PetGears.get(id) ?: return "Item tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val owned = prefs[KEY_PET_GEAR]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+            val gold = prefs[KEY_COL] ?: 0L
+            when {
+                id in owned -> error = "Sudah punya ${g.name}."
+                (prefs[KEY_LEVEL] ?: 1) < g.requiredLevel -> error = "Butuh LV ${g.requiredLevel}."
+                gold < g.price -> error = "Gold tidak cukup."
+                else -> { prefs[KEY_COL] = gold - g.price; prefs[KEY_PET_GEAR] = (owned + id).joinToString(",") }
+            }
+        }
+        return error
+    }
+
+    /** Pasang gear ke pet (ganti gear di slot yang sama; gear hanya bisa dipakai 1 pet). gearId null = lepas semua slot itu. */
+    suspend fun equipPetGear(petId: String, gearId: String, equip: Boolean) {
+        val g = com.aincrad.launcher.domain.model.PetGears.get(gearId) ?: return
+        store.edit { prefs ->
+            val owned = prefs[KEY_PET_GEAR]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+            if (gearId !in owned) return@edit
+            val m = decodePetEquip(prefs).mapValues { it.value.toMutableList() }.toMutableMap()
+            m.values.forEach { it.remove(gearId) }
+            if (equip) {
+                val list = m.getOrPut(petId) { mutableListOf() }
+                list.removeAll { com.aincrad.launcher.domain.model.PetGears.get(it)?.slot == g.slot }
+                list += gearId
+            }
+            prefs[KEY_PET_EQUIP] = encodePetEquip(m)
+        }
+    }
+
     suspend fun setActivePet(id: String?) {
         store.edit { prefs -> if (id == null) prefs.remove(KEY_ACTIVE_PET) else if (id in decodePets(prefs)) prefs[KEY_ACTIVE_PET] = id }
     }
@@ -761,6 +802,8 @@ class CharacterRepository(context: Context) {
             sideQuests = decodeSide(prefs),
             pets = decodePets(prefs),
             activePet = prefs[KEY_ACTIVE_PET] ?: "pixie",
+            petGearOwned = prefs[KEY_PET_GEAR]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            petGearEquip = decodePetEquip(prefs),
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             hybrid = prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList(),
             mount = prefs[KEY_MOUNT]?.takeIf { id -> prefs[KEY_MOUNTS]?.split(",")?.contains(id) == true },
@@ -846,5 +889,7 @@ class CharacterRepository(context: Context) {
         val KEY_SIDE_DONE = stringPreferencesKey("side_done")
         val KEY_PETS = stringPreferencesKey("pets")
         val KEY_ACTIVE_PET = stringPreferencesKey("active_pet")
+        val KEY_PET_GEAR = stringPreferencesKey("pet_gear")
+        val KEY_PET_EQUIP = stringPreferencesKey("pet_equip")
     }
 }

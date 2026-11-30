@@ -292,9 +292,18 @@ data class CharacterState(
     val pets: Map<String, PetProgress> = mapOf("pixie" to PetProgress()),
     /** Pet aktif yang ikut bertarung. */
     val activePet: String? = "pixie",
+    /** Equipment pet yang dimiliki. */
+    val petGearOwned: Set<String> = emptySet(),
+    /** Equipment terpasang: id pet → id gear (maks 1 per slot). */
+    val petGearEquip: Map<String, List<String>> = emptyMap(),
 ) {
     val petDef: PetDef? get() = Pets.get(activePet)?.takeIf { it.id in pets }
     val petProgress: PetProgress? get() = activePet?.let { pets[it] }
+    fun petGearOf(petId: String?): List<PetGear> = petGearEquip[petId].orEmpty().mapNotNull { PetGears.get(it) }
+    /** Serangan pet total (dasar + equipment). */
+    fun petAttackOf(def: PetDef, p: PetProgress): Int = Pets.attackOf(def, p) + petGearOf(def.id).sumOf { it.attack }
+    /** Buff atribut pet total (dasar + equipment). */
+    fun petBuffOf(def: PetDef, p: PetProgress): Int = Pets.buffOf(def, p) + petGearOf(def.id).sumOf { it.buff }
 
     /** Semua quest berjalan (utama + sampingan), maksimal [SideQuests.MAX_ACTIVE]. */
     val activeQuests: List<ActiveQuest>
@@ -335,7 +344,7 @@ data class CharacterState(
             if (isSecretClass) add(BuffInfo("Mawar Hitam", "Gabungan ${hybrid.size} kelas, semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%", 0xFFB388FF))
             add(BuffInfo(ClassRanks.name(charClass, classRank), if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
             mountDef?.let { add(BuffInfo(it.name, "Kecepatan +${(it.speedBonus * 100).toInt()}%", 0xFFFFB74D)) }
-            petDef?.let { d -> val p = petProgress ?: PetProgress(); add(BuffInfo("Pet: ${Pets.nameOf(d, p)}", "${d.buffStat.name} +${Pets.buffOf(d, p)} · ATK pet ${Pets.attackOf(d, p)}", d.quality.color)) }
+            petDef?.let { d -> val p = petProgress ?: PetProgress(); add(BuffInfo("Pet: ${Pets.nameOf(d, p)}", "${d.buffStat.name} +${petBuffOf(d, p)} · ATK pet ${petAttackOf(d, p)}", d.quality.color)) }
             if (dailyBonusClaimedToday) add(BuffInfo("Berkah Harian", "Bonus login hari ini sudah diklaim", 0xFFFFF176))
         }.take(buffSlots)
 
@@ -354,7 +363,7 @@ data class CharacterState(
     fun bonusOf(stat: StatType): Int =
         equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank) +
             (if (isSecretClass) hybrid.filter { it != charClass }.sumOf { it.bonus[stat] ?: 0 } + SecretClass.STAT_BONUS else 0) +
-            (petDef?.takeIf { it.buffStat == stat }?.let { d -> Pets.buffOf(d, petProgress ?: PetProgress()) } ?: 0)
+            (petDef?.takeIf { it.buffStat == stat }?.let { d -> petBuffOf(d, petProgress ?: PetProgress()) } ?: 0)
 
     fun totalOf(stat: StatType): Int = ((baseStats[stat] ?: 0) + bonusOf(stat)).coerceAtLeast(1)
 

@@ -40,6 +40,7 @@ data class PetActions(
     val onBuy: (String) -> Unit = {},
     val onSet: (String?) -> Unit = {},
     val onEvolve: (String) -> Unit = {},
+    val onBuyGear: (String) -> Unit = {},
 )
 
 /** Daftar pet: beli, pakai, evolusi. Kualitas menentukan kekuatan & buff. */
@@ -98,6 +99,21 @@ internal fun PetShop(character: CharacterState, actions: PetActions) {
             }
         }
         Text("Pet aktif ikut menyerang musuh, mendapat EXP dari monster, dan memberi buff atribut.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+        Text("EQUIPMENT PET", style = SaoTypography.chip, color = Color(0xFF80DEEA), modifier = Modifier.padding(top = 6.dp))
+        com.aincrad.launcher.domain.model.PetGears.all.forEach { g ->
+            val owned = g.id in character.petGearOwned
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f)).padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("${g.slot.label} · ${g.name}", style = SaoTypography.chip, color = Color.White)
+                    Text(g.description + " · LV ${g.requiredLevel}+", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.7f))
+                }
+                if (owned) Text("DIMILIKI", style = SaoTypography.chip.copy(fontSize = 10.sp), color = Color(0xFF66BB6A))
+                else PetButton("${formatAmount(g.price)} G", Color(0xFFFFD54F), character.level >= g.requiredLevel) { actions.onBuyGear(g.id) }
+            }
+        }
     }
 }
 

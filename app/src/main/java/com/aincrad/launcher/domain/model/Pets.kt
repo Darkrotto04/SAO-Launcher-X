@@ -61,3 +61,32 @@ object Pets {
 
     fun nameOf(def: PetDef, p: PetProgress) = def.stages[(p.stage - 1).coerceIn(0, def.stages.lastIndex)]
 }
+
+
+/** Slot equipment pet. */
+enum class PetGearSlot(val label: String) { COLLAR("Kalung"), ARMOR("Zirah"), CHARM("Jimat") }
+
+/** Equipment pet: menambah serangan pet & buff atribut pet. Dibeli di Kandang kota. */
+data class PetGear(
+    val id: String,
+    val name: String,
+    val slot: PetGearSlot,
+    val attack: Int,
+    val buff: Int,
+    val price: Long,
+    val requiredLevel: Int,
+    val description: String,
+)
+
+object PetGears {
+    val all = listOf(
+        PetGear("collar_leather", "Kalung Kulit", PetGearSlot.COLLAR, 3, 0, 2_000, 1, "Kalung sederhana, serangan pet +3."),
+        PetGear("collar_crystal", "Kalung Kristal", PetGearSlot.COLLAR, 10, 1, 25_000, 10, "Kristal Aincrad, serangan +10 & buff +1."),
+        PetGear("collar_dragon", "Kalung Taring Naga", PetGearSlot.COLLAR, 28, 2, 180_000, 25, "Taring naga, serangan +28 & buff +2."),
+        PetGear("armor_cloth", "Rompi Kain", PetGearSlot.ARMOR, 0, 1, 3_000, 1, "Buff atribut pet +1."),
+        PetGear("armor_mithril", "Zirah Mithril Mini", PetGearSlot.ARMOR, 4, 3, 60_000, 15, "Buff +3, serangan +4."),
+        PetGear("charm_clover", "Jimat Semanggi", PetGearSlot.CHARM, 2, 1, 5_000, 3, "Keberuntungan kecil: serangan +2, buff +1."),
+        PetGear("charm_star", "Jimat Bintang", PetGearSlot.CHARM, 12, 2, 90_000, 20, "Cahaya bintang: serangan +12, buff +2."),
+    )
+    fun get(id: String?): PetGear? = all.firstOrNull { it.id == id }
+}

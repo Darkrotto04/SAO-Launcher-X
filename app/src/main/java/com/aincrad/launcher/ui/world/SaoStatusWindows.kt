@@ -107,6 +107,8 @@ fun SaoStatusWindows(
     onOptimize: () -> Unit = {},
     onSetPet: (String?) -> Unit = {},
     onSetMount: (String?) -> Unit = {},
+    onEquipPetGear: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    page: Int = 0,
 ) {
     Box(
         Modifier
@@ -124,10 +126,10 @@ fun SaoStatusWindows(
                 .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Window("Info Karakter", Modifier.width(300.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
+            if (page == 0) Window("Info Karakter", Modifier.width(300.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
                 CharacterInfo(character, playerName, onAllocate = { onPlaySound(SaoSfx.CLICK); onAllocate(it) }, onEditAvatar = { onPlaySound(SaoSfx.CLICK); onEditAvatar() })
             }
-            Window("Inventori", Modifier.width(330.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
+            if (page <= 1) Window("Inventori", Modifier.width(330.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
                 Inventory(
                     character,
                     onEquip = { onPlaySound(SaoSfx.CLICK); onEquip(it) },
@@ -137,8 +139,13 @@ fun SaoStatusWindows(
                     onOptimize = { onPlaySound(SaoSfx.ALERT); onOptimize() },
                 )
             }
-            Window("Pet & Tunggangan", Modifier.width(300.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
-                PetMountPanel(character, { onPlaySound(SaoSfx.CLICK); onSetPet(it) }, { onPlaySound(SaoSfx.CLICK); onSetMount(it) })
+            if (page >= 2) Window(if (page == 2) "Pet" else "Tunggangan", Modifier.width(380.dp), onClose = { onPlaySound(SaoSfx.CLICK); onClose() }) {
+                PetMountPanel(
+                    character, if (page == 2) 0 else 1,
+                    { onPlaySound(SaoSfx.CLICK); onSetPet(it) },
+                    { onPlaySound(SaoSfx.CLICK); onSetMount(it) },
+                    { pid, gid, on -> onPlaySound(SaoSfx.CLICK); onEquipPetGear(pid, gid, on) },
+                )
             }
         }
     }
@@ -665,8 +672,15 @@ private fun SkillList(character: CharacterState) {
 
 /** Pet & tunggangan milik pemain: status, buff, ganti/pakai. Beli & evolusi hanya di Kandang kota. */
 @Composable
-private fun PetMountPanel(character: CharacterState, onSetPet: (String?) -> Unit, onSetMount: (String?) -> Unit) {
-    var tab by remember { mutableIntStateOf(0) }
+private fun PetMountPanel(
+    character: CharacterState,
+    initialTab: Int,
+    onSetPet: (String?) -> Unit,
+    onSetMount: (String?) -> Unit,
+    onEquipGear: (String, String, Boolean) -> Unit,
+) {
+    var tab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    var gearFor by remember { mutableStateOf<String?>(null) }
     var time by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         var last = androidx.compose.runtime.withFrameNanos { it }
@@ -683,7 +697,8 @@ private fun PetMountPanel(character: CharacterState, onSetPet: (String?) -> Unit
         }
     }
     Spacer(Modifier.height(6.dp))
-    Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Catatan: jendela induk sudah bisa digulir; jangan pakai verticalScroll lagi di sini (crash)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (tab == 0) {
             val owned = com.aincrad.launcher.domain.model.Pets.all.filter { it.id in character.pets }
             if (owned.isEmpty()) Text("Belum punya pet. Beli di Kandang kota.", style = SaoTypography.itemCaption, color = Color.White)
@@ -702,7 +717,22 @@ private fun PetMountPanel(character: CharacterState, onSetPet: (String?) -> Unit
                     Column(Modifier.weight(1f)) {
                         Text("${com.aincrad.launcher.domain.model.Pets.nameOf(def, p)} · LV ${p.level}", style = SaoTypography.chip, color = q)
                         Text("${def.quality.label} · ${def.element.label} · Tahap ${p.stage}/3", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.8f))
-                        Text("ATK ${com.aincrad.launcher.domain.model.Pets.attackOf(def, p)} · Buff ${def.buffStat.name} +${com.aincrad.launcher.domain.model.Pets.buffOf(def, p)}", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color(0xFFFFF59D))
+                        Text("ATK ${character.petAttackOf(def, p)} · Buff ${def.buffStat.name} +${character.petBuffOf(def, p)}", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color(0xFFFFF59D))
+                        // Equipment terpasang
+                        val gear = character.petGearOf(def.id)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 3.dp)) {
+                            com.aincrad.launcher.domain.model.PetGearSlot.entries.forEach { slot ->
+                                val g = gear.firstOrNull { it.slot == slot }
+                                Text(
+                                    g?.name ?: "+ ${slot.label}",
+                                    style = SaoTypography.itemCaption.copy(fontSize = 9.sp),
+                                    color = if (g != null) Color(0xFF80DEEA) else Color.White.copy(alpha = 0.5f),
+                                    maxLines = 1,
+                                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).border(1.dp, if (g != null) Color(0xFF80DEEA) else Color(0x55FFFFFF), RoundedCornerShape(4.dp))
+                                        .clickable { gearFor = if (gearFor == def.id) null else def.id }.padding(horizontal = 4.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
                         Text("EXP ${p.exp}/${com.aincrad.launcher.domain.model.Pets.expToNext(p.level)}", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.6f))
                     }
                     Text(
@@ -713,7 +743,31 @@ private fun PetMountPanel(character: CharacterState, onSetPet: (String?) -> Unit
                     )
                 }
             }
-            Text("Pet aktif ikut menyerang & memberi buff. Beli, evolusi: Kandang di kota.", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.6f))
+ gearFor?.let { pid ->
+                val pd = com.aincrad.launcher.domain.model.Pets.get(pid)
+                Text("EQUIPMENT · ${pd?.name ?: ""}", style = SaoTypography.chip, color = Color(0xFF80DEEA), modifier = Modifier.padding(top = 4.dp))
+                val ownedGear = com.aincrad.launcher.domain.model.PetGears.all.filter { it.id in character.petGearOwned }
+                if (ownedGear.isEmpty()) Text("Belum punya equipment pet. Beli di Kandang kota (tab PET).", style = SaoTypography.itemCaption, color = Color.White)
+                ownedGear.forEach { g ->
+                    val on = g.id in character.petGearEquip[pid].orEmpty()
+                    val other = character.petGearEquip.entries.firstOrNull { it.key != pid && g.id in it.value }?.key
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (on) Color(0x3380DEEA) else Color(0x22203A55)).padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${g.slot.label}: ${g.name}", style = SaoTypography.chip, color = Color.White)
+                            Text("ATK +${g.attack} · Buff +${g.buff}" + (other?.let { " · dipakai ${com.aincrad.launcher.domain.model.Pets.get(it)?.name}" } ?: ""), style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.7f))
+                        }
+                        Text(
+                            if (on) "LEPAS" else "PAKAI", style = SaoTypography.chip, color = Color.White,
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (on) Color(0x55E53935) else Color(0x552B6CA6))
+                                .clickable { onEquipGear(pid, g.id, !on) }.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            Text("Pet aktif ikut menyerang & memberi buff. Ketuk slot equipment untuk memasang. Beli pet/equipment & evolusi: Kandang di kota.", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.6f))
         } else {
             val owned = com.aincrad.launcher.domain.model.Mounts.all.filter { it.id in character.ownedMounts }
             if (owned.isEmpty()) Text("Belum punya tunggangan. Beli di Kandang kota.", style = SaoTypography.itemCaption, color = Color.White)

@@ -743,7 +743,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 ?: monsters.filter { it.alive && it.mode == MonsterMode.CHASE && dist(it.x, it.y, px, py) < 320f }.minByOrNull { dist(it.x, it.y, px, py) }
             if (t != null) {
                 petCd = 1.6f
-                val atk = Pets.attackOf(pd, character.petProgress ?: com.aincrad.launcher.domain.model.PetProgress())
+                val atk = character.petAttackOf(pd, character.petProgress ?: com.aincrad.launcher.domain.model.PetProgress())
                 val dmg = max(1, (atk * (0.85f + rnd.nextFloat() * 0.3f) - t.def.defense * 0.3f).roundToInt())
                 elementFx(pd.element, t.x, t.y - 30f, 45f)
                 damageMonster(t, dmg, false)
