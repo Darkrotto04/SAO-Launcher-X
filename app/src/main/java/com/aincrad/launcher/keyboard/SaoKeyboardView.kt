@@ -76,7 +76,7 @@ private val HOLD = mapOf(
     'a' to "@", 's' to "#", 'd' to "$", 'f' to "_", 'g' to "&", 'h' to "-", 'j' to "+", 'k' to "(", 'l' to ")",
     'z' to "*", 'x' to "\"", 'c' to "'", 'v' to ":", 'b' to ";", 'n' to "!", 'm' to "?",
 )
-private val SYM1 = listOf("1234567890", "@#$_&-+()/", "*\"':;!?")
+private val SYM1 = listOf("1234567890", "@#\$_&-+()/", "*\"':;!?")
 private val SYM2 = listOf("~`|•√π÷×¶∆", "£€¥^°={}\\", "%©®™✓[]")
 
 @Composable
