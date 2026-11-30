@@ -278,6 +278,7 @@ private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onCl
     val ctx = LocalContext.current
     val pager = rememberPagerState(initialPage = start) { list.size }
     var chrome by remember { mutableStateOf(true) }
+    var editUri by remember { mutableStateOf<Uri?>(null) }
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { list[it].uri.toString() }) { page ->
@@ -336,6 +337,13 @@ private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onCl
                     Text(cur?.name.orEmpty(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
                     Text("${pager.currentPage + 1} / ${list.size}", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
                 }
+                if (cur != null && !cur.video) {
+                    Text(
+                        "✦ EDIT AI", style = SaoTypography.chip, color = Color(0xFF0B1424),
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(SaoTheme.colors.accent).clickable { editUri = cur.uri }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 SaoRoundButton(Icons.Filled.Share, "Bagikan") {
                     cur?.let {
                         val send = Intent(Intent.ACTION_SEND)
@@ -347,5 +355,6 @@ private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onCl
                 }
             }
         }
+        editUri?.let { u -> SaoPhotoEditor(u) { editUri = null } }
     }
 }

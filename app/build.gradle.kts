@@ -102,6 +102,8 @@ dependencies {
     implementation("androidx.camera:camera-view:$cameraX")
     implementation("androidx.camera:camera-video:$cameraX")
     implementation("androidx.camera:camera-extensions:$cameraX")
+    // AI segmentasi orang (on-device, offline) untuk editor foto
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
     implementation("androidx.media:media:1.7.0")
 
     // Penyimpanan pengaturan launcher (nama player, tema, volume SFX, favorit)
