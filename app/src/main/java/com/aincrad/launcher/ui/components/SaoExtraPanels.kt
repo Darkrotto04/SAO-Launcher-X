@@ -254,13 +254,10 @@ private fun PlayerNameField(name: String, onCommit: (String) -> Unit) {
 }
 
 @Composable
-private fun ThemeOption(themeId: SaoThemeId, selected: Boolean, onClick: () -> Unit) {
+internal fun ThemeOption(themeId: SaoThemeId, selected: Boolean, onClick: () -> Unit) {
     val colors = SaoTheme.colors
-    val swatch = when (themeId) {
-        SaoThemeId.AINCRAD_CLASSIC -> listOf(Color(0xFFF4F5F7), SaoPalette.SaoOrange)
-        SaoThemeId.ALO_BLUE -> listOf(Color(0xFF1A2A44), Color(0xFF4FC3F7))
-        SaoThemeId.GGO_DARK -> listOf(Color(0xFF101418), Color(0xFF00E5FF))
-    }
+    val sc = com.aincrad.launcher.ui.theme.saoColorSchemeOf(themeId)
+    val swatch = listOf(sc.panelBackground.copy(alpha = 1f), sc.accent, sc.mpBar)
     val border by animateColorAsState(
         targetValue = if (selected) colors.accent else colors.separator,
         animationSpec = tween(180),
@@ -667,6 +664,8 @@ fun SaoSystemPanel(
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
         ) {
+            HomeScreenSettings(display, onPlaySound)
+            Spacer(Modifier.height(10.dp))
             PanelSectionLabel("Audio SFX")
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -721,7 +720,6 @@ fun SaoSystemPanel(
                 onGlobalGestureNavChange(it)
             }
             Spacer(Modifier.height(10.dp))
-            HomeScreenSettings(display, onPlaySound)
             Spacer(Modifier.height(10.dp))
             PanelSectionLabel("Aplikasi SAO")
             Spacer(Modifier.height(6.dp))
@@ -979,4 +977,6 @@ data class DisplayActions(
     val onGesture: (com.aincrad.launcher.data.settings.GestureCfg) -> Unit = {},
     val gestureOn: Boolean = false,
     val onOpenGesture: () -> Unit = {},
+    val theme: SaoThemeId = SaoThemeId.AINCRAD_CLASSIC,
+    val onTheme: (SaoThemeId) -> Unit = {},
 )

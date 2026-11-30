@@ -223,7 +223,6 @@ class SaoGestureService : AccessibilityService() {
     private fun openMenu() {
         val items = buildList<Pair<String, () -> Unit>> {
             add(item("⌂  Home") { goHome() })
-            add(item("‹  Kembali") { performGlobalAction(GLOBAL_ACTION_BACK) })
             add(item("▤  Multitasking") { performGlobalAction(GLOBAL_ACTION_RECENTS) })
             add(item("🔔  Notifikasi") { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) })
             add(item("⚙  Setelan cepat") { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) })
@@ -283,24 +282,21 @@ class SaoGestureService : AccessibilityService() {
     private fun closeMenu() { safeRemove(menu); menu = null }
 }
 
-/** Bola SAO: lingkaran gradien + cincin + kristal. */
+/** Bola melayang gaya AssistiveTouch: kotak membulat gelap transparan + 3 lingkaran putih bertingkat. */
 private class BallView(ctx: Context) : View(ctx) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(c: Canvas) {
-        val r = width / 2f
+        val w = width.toFloat()
+        val r = w / 2f
         paint.style = Paint.Style.FILL
-        paint.shader = RadialGradient(r * 0.7f, r * 0.6f, r, Color.parseColor("#FFE0B2"), Color.parseColor("#E65100"), Shader.TileMode.CLAMP)
-        c.drawCircle(r, r, r * 0.92f, paint)
-        paint.shader = null
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = r * 0.1f
-        paint.color = Color.WHITE
-        c.drawCircle(r, r, r * 0.86f, paint)
-        paint.style = Paint.Style.FILL
-        val d = Path().apply { moveTo(r, r * 0.45f); lineTo(r * 1.4f, r); lineTo(r, r * 1.55f); lineTo(r * 0.6f, r); close() }
-        paint.shader = LinearGradient(r, r * 0.45f, r, r * 1.55f, Color.WHITE, Color.parseColor("#FFCC80"), Shader.TileMode.CLAMP)
-        c.drawPath(d, paint)
-        paint.shader = null
+        paint.color = Color.argb(150, 20, 20, 22)
+        c.drawRoundRect(0f, 0f, w, w, w * 0.28f, w * 0.28f, paint)
+        paint.color = Color.argb(70, 255, 255, 255)
+        c.drawCircle(r, r, r * 0.68f, paint)
+        paint.color = Color.argb(110, 255, 255, 255)
+        c.drawCircle(r, r, r * 0.52f, paint)
+        paint.color = Color.argb(235, 255, 255, 255)
+        c.drawCircle(r, r, r * 0.36f, paint)
     }
 }
 

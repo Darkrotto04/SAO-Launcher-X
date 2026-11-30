@@ -103,8 +103,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -126,7 +128,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Mode kamera. */
-enum class CamMode(val label: String) { PHOTO("FOTO"), VIDEO("VIDEO"), PORTRAIT("POTRET"), PRO("PRO"), DOCUMENT("DOKUMEN") }
+enum class CamMode(val label: String) { NIGHT("MALAM"), PORTRAIT("POTRET"), PHOTO("FOTO"), VIDEO("VIDEO"), PRO("PRO"), DOCUMENT("DOKUMEN") }
 
 /** Format keluaran foto / dokumen. */
 enum class OutFormat(val label: String, val ext: String, val mime: String) {
@@ -142,10 +144,20 @@ data class CamSettings(
     val photoFormat: OutFormat = OutFormat.JPG,
     val docFormat: OutFormat = OutFormat.PDF,
     val docMono: Boolean = false,
-    val videoQuality: Int = 2, // 0 SD, 1 HD, 2 FHD, 3 UHD
+    val videoQuality: Int = 3, // 0 SD, 1 HD, 2 FHD, 3 UHD 4K
     val mirrorFront: Boolean = true,
     val audio: Boolean = true,
+    /** HDR otomatis bawaan HP (CameraX Extensions AUTO/HDR). */
+    val hdr: Boolean = true,
+    /** Resolusi tertinggi sensor (mis. 50MP/200MP). */
+    val maxRes: Boolean = true,
+    val fps60: Boolean = false,
+    val stabilize: Boolean = true,
+    val hdrVideo: Boolean = false,
 )
+
+/** Batas zoom aplikasi (di atas zoom hardware = zoom digital potong-tengah). */
+const val MAX_ZOOM = 200f
 
 private val VideoQualities = listOf(Quality.SD, Quality.HD, Quality.FHD, Quality.UHD)
 private val VideoQualityNames = listOf("SD 480p", "HD 720p", "FHD 1080p", "UHD 4K")
@@ -223,8 +235,39 @@ class SaoCameraActivity : SaoAppActivity() {
         return out
     }
 
-    private fun ImageProxy.toUprightBitmap(mirror: Boolean): Bitmap {
-        val raw = toBitmap()
+    /**
+     * JPEG → bitmap tegak. [crop] > 1 = zoom digital: hanya bagian tengah yang didekode (hemat memori),
+     * [maxDim] membatasi ukuran agar tidak kehabisan memori di sensor 200MP.
+     */
+    private fun ImageProxy.toUprightBitmap(mirror: Boolean, crop: Float = 1f, maxDim: Int = 6000): Bitmap {
+        val buf = planes[0].buffer
+        val bytes = ByteArray(buf.remaining()).also { buf.get(it) }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val w = bounds.outWidth
+        val h = bounds.outHeight
+        val raw: Bitmap = if (w > 0 && h > 0) {
+            if (crop > 1.01f) {
+                val cw = (w / crop).toInt().coerceAtLeast(16)
+                val ch = (h / crop).toInt().coerceAtLeast(16)
+                val rect = android.graphics.Rect((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2)
+                @Suppress("DEPRECATION")
+                val dec = if (Build.VERSION.SDK_INT >= 31) android.graphics.BitmapRegionDecoder.newInstance(bytes, 0, bytes.size)
+                else android.graphics.BitmapRegionDecoder.newInstance(bytes, 0, bytes.size, false)
+                val part = dec!!.decodeRegion(rect, null)
+                dec.recycle()
+                // Perbesar halus agar hasil tetap tajam dilihat (min. sisi panjang 3000px)
+                val target = maxOf(part.width, part.height)
+                if (target < 3000) {
+                    val k = 3000f / target
+                    Bitmap.createScaledBitmap(part, (part.width * k).toInt(), (part.height * k).toInt(), true)
+                } else part
+            } else {
+                var sample = 1
+                while (maxOf(w, h) / sample > maxDim) sample *= 2
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            }
+        } else toBitmap()
         val m = Matrix().apply {
             postRotate(imageInfo.rotationDegrees.toFloat())
             if (mirror) postScale(-1f, 1f)
@@ -244,12 +287,12 @@ class SaoCameraActivity : SaoAppActivity() {
             if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(MediaStore.EXTRA_OUTPUT, Uri::class.java)
             else @Suppress("DEPRECATION") intent?.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT)
         }
-        val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER } }
+        val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER; implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
         var cfg by remember { mutableStateOf(CamSettings()) }
         var mode by remember { mutableStateOf(CamMode.PHOTO) }
         var back by remember { mutableStateOf(true) }
         var flash by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
-        var zoom by remember { mutableFloatStateOf(0f) }
+        var zoomRatio by remember { mutableFloatStateOf(1f) }
         var camera by remember { mutableStateOf<Camera?>(null) }
         var last by remember { mutableStateOf<Uri?>(null) }
         var lastVideo by remember { mutableStateOf(false) }
@@ -258,6 +301,7 @@ class SaoCameraActivity : SaoAppActivity() {
         var showSettings by remember { mutableStateOf(false) }
         var bokehOk by remember { mutableStateOf<Boolean?>(null) }
         var recording by remember { mutableStateOf<Recording?>(null) }
+        var fallbackVideo by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
         var recStart by remember { mutableLongStateOf(0L) }
         var recElapsed by remember { mutableLongStateOf(0L) }
         val docPages = remember { mutableStateListOf<Bitmap>() }
@@ -281,23 +325,38 @@ class SaoCameraActivity : SaoAppActivity() {
             }
         }
 
-        val imageCapture = remember(cfg.jpegQuality, cfg.ratio169, mode) {
+        val imageCapture = remember(cfg.jpegQuality, cfg.ratio169, cfg.maxRes, mode) {
             ImageCapture.Builder()
-                .setCaptureMode(if (mode == CamMode.PRO || mode == CamMode.PORTRAIT) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                // Kualitas maksimum: proses penuh sensor (lebih lambat sedikit, hasil terbaik)
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
                 .setJpegQuality(cfg.jpegQuality)
                 .setResolutionSelector(
-                    ResolutionSelector.Builder().setAspectRatioStrategy(
-                        if (cfg.ratio169) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY,
-                    ).build(),
+                    ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(
+                            if (cfg.ratio169) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY,
+                        )
+                        .setResolutionStrategy(androidx.camera.core.resolutionselector.ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                        .apply { if (cfg.maxRes) setAllowedResolutionMode(ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE) }
+                        .build(),
                 )
                 .build()
         }
-        val videoCapture = remember(cfg.videoQuality) {
-            VideoCapture.withOutput(
-                Recorder.Builder()
-                    .setQualitySelector(QualitySelector.from(VideoQualities[cfg.videoQuality], FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
-                    .build(),
-            )
+        val videoCapture = remember(cfg.videoQuality, cfg.fps60, cfg.stabilize, cfg.hdrVideo) {
+            val recorder = Recorder.Builder()
+                .setQualitySelector(
+                    QualitySelector.fromOrderedList(
+                        VideoQualities.take(cfg.videoQuality + 1).reversed(),
+                        FallbackStrategy.lowerQualityOrHigherThan(Quality.SD),
+                    ),
+                )
+                .build()
+            VideoCapture.Builder(recorder)
+                .apply {
+                    if (cfg.fps60) setTargetFrameRate(Range(60, 60))
+                    if (cfg.stabilize) setVideoStabilizationEnabled(true)
+                    if (cfg.hdrVideo) setDynamicRange(androidx.camera.core.DynamicRange.HDR_UNSPECIFIED_10_BIT)
+                }
+                .build()
         }
 
         LaunchedEffect(back, mode, imageCapture, videoCapture) {
@@ -314,21 +373,43 @@ class SaoCameraActivity : SaoAppActivity() {
                         .build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                     var selector = if (back) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
                     provider.unbindAll()
-                    if (mode == CamMode.PORTRAIT) {
-                        // Mode bokeh bawaan HP lewat CameraX Extensions (jika vendor mendukung)
-                        val em = runCatching { ExtensionsManager.getInstanceAsync(ctx, provider).get() }.getOrNull()
-                        val ok = em?.isExtensionAvailable(selector, ExtensionMode.BOKEH) == true
-                        bokehOk = ok
-                        if (ok) selector = em!!.getExtensionEnabledCameraSelector(selector, ExtensionMode.BOKEH)
+                    // Pemrosesan bawaan HP (bokeh / malam / HDR) lewat CameraX Extensions bila vendor mendukung
+                    val ext = when (mode) {
+                        CamMode.PORTRAIT -> ExtensionMode.BOKEH
+                        CamMode.NIGHT -> ExtensionMode.NIGHT
+                        CamMode.PHOTO -> if (cfg.hdr) ExtensionMode.AUTO else null
+                        else -> null
                     }
-                    camera = if (mode == CamMode.VIDEO) provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, videoCapture)
-                    else provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, imageCapture)
-                    zoom = 0f
+                    if (ext != null) {
+                        val em = runCatching { ExtensionsManager.getInstanceAsync(ctx, provider).get() }.getOrNull()
+                        var ok = em?.isExtensionAvailable(selector, ext) == true
+                        var used = ext
+                        if (!ok && ext == ExtensionMode.AUTO && em?.isExtensionAvailable(selector, ExtensionMode.HDR) == true) { ok = true; used = ExtensionMode.HDR }
+                        bokehOk = ok
+                        if (ok) selector = em!!.getExtensionEnabledCameraSelector(selector, used)
+                    } else bokehOk = null
+                    camera = if (mode == CamMode.VIDEO) {
+                        runCatching { provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, videoCapture) }.getOrElse {
+                            // HP tidak mendukung kombinasi (mis. HDR10/60fps): pakai pengaturan standar
+                            provider.unbindAll()
+                            toast("Pengaturan video tidak didukung HP, kembali ke standar")
+                            val basic = VideoCapture.withOutput(Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))).build())
+                            fallbackVideo = basic
+                            provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, basic)
+                        }
+                    } else provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, imageCapture)
+                    zoomRatio = 1f
                     ev = 0
                 }.onFailure { Toast.makeText(ctx, "Kamera tidak bisa dibuka: ${it.message}", Toast.LENGTH_LONG).show() }
             }, ContextCompat.getMainExecutor(ctx))
         }
         LaunchedEffect(flash, imageCapture) { imageCapture.flashMode = flash }
+        // Zoom: hardware sampai batas sensor, di atasnya zoom digital (potong tengah) hingga 200x
+        val zs = camera?.cameraInfo?.zoomState?.value
+        val minZoom = zs?.minZoomRatio ?: 1f
+        val hwMax = zs?.maxZoomRatio ?: 1f
+        val digital = (zoomRatio / hwMax).coerceAtLeast(1f)
+        LaunchedEffect(camera, zoomRatio) { runCatching { camera?.cameraControl?.setZoomRatio(zoomRatio.coerceIn(minZoom, hwMax)) } }
 
         // Kendali manual mode PRO (Camera2 interop)
         val isoRange: Range<Int> = remember(camera) {
@@ -389,11 +470,11 @@ class SaoCameraActivity : SaoAppActivity() {
                         override fun onError(e: ImageCaptureException) { busy = false }
                     })
                 }
-                mode == CamMode.DOCUMENT || cfg.photoFormat == OutFormat.PNG || mirror -> {
+                mode == CamMode.DOCUMENT || cfg.photoFormat == OutFormat.PNG || mirror || digital > 1.01f -> {
                     // Ambil ke bitmap: dokumen (perjelas + JPG/PNG/PDF), PNG, atau cermin kamera depan
                     imageCapture.takePicture(exec, object : ImageCapture.OnImageCapturedCallback() {
                         override fun onCaptureSuccess(image: ImageProxy) {
-                            val bmp = runCatching { image.toUprightBitmap(mirror) }.getOrNull()
+                            val bmp = runCatching { image.toUprightBitmap(mirror, digital) }.getOrNull()
                             image.close()
                             if (bmp == null) { busy = false; return }
                             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -442,7 +523,7 @@ class SaoCameraActivity : SaoAppActivity() {
             val opts = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI).setContentValues(values).build()
             val audioOk = cfg.audio && ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             recStart = System.currentTimeMillis()
-            recording = videoCapture.output.prepareRecording(ctx, opts)
+            recording = (fallbackVideo ?: videoCapture).output.prepareRecording(ctx, opts)
                 .apply { if (audioOk) withAudioEnabled() }
                 .start(ContextCompat.getMainExecutor(ctx)) { e ->
                     if (e is VideoRecordEvent.Finalize) {
@@ -470,6 +551,14 @@ class SaoCameraActivity : SaoAppActivity() {
                 { previewView },
                 Modifier
                     .fillMaxSize()
+                    .clipToBounds()
+                    .graphicsLayer { scaleX = digital; scaleY = digital }
+                    .pointerInput(camera) {
+                        // Cubit untuk zoom
+                        androidx.compose.foundation.gestures.detectTransformGestures { _, _, z, _ ->
+                            zoomRatio = (zoomRatio * z).coerceIn(minZoom, MAX_ZOOM)
+                        }
+                    }
                     .pointerInput(camera) {
                         detectTapGestures { p ->
                             // Ketuk untuk fokus & ukur cahaya
@@ -531,6 +620,7 @@ class SaoCameraActivity : SaoAppActivity() {
                         CamMode.VIDEO -> VideoQualityNames[cfg.videoQuality] + if (recording != null) " · ● REC ${formatDuration(recElapsed)}" else ""
                         CamMode.DOCUMENT -> "Dokumen → ${cfg.docFormat.label}" + if (docPages.isNotEmpty()) " · ${docPages.size} halaman" else ""
                         CamMode.PORTRAIT -> if (bokehOk == false) "Bokeh tidak didukung HP ini · foto biasa" else "Bokeh"
+                        CamMode.NIGHT -> if (bokehOk == false) "Mode malam tidak tersedia · foto biasa" else "Mode malam · tahan HP diam"
                         else -> "${if (cfg.ratio169) "16:9" else "4:3"} · ${cfg.photoFormat.label} ${cfg.jpegQuality}%"
                     }
                     Text(info, style = SaoTypography.itemCaption, color = if (recording != null) Color(0xFFFF5252) else SaoAppColors.Muted)
@@ -596,15 +686,36 @@ class SaoCameraActivity : SaoAppActivity() {
                         }
                     }
                 }
+                // Tombol zoom cepat 0.6x … 200x
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(0.6f, 1f, 2f, 3f, 5f, 10f, 30f, 60f, 100f, 200f).filter { it >= minZoom - 0.01f }.forEach { z ->
+                        val sel = kotlin.math.abs(zoomRatio - z) < z * 0.05f
+                        Text(
+                            if (z < 1f) "${z}x" else "${z.toInt()}x",
+                            style = SaoTypography.chip,
+                            color = if (sel) Color(0xFF0B1424) else Color.White,
+                            modifier = Modifier.clip(CircleShape).background(if (sel) accent else Color.White.copy(alpha = 0.12f)).clickable { zoomRatio = z }.padding(horizontal = 9.dp, vertical = 5.dp),
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ZOOM", style = SaoTypography.itemCaption, color = Color.White)
-                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        (if (zoomRatio < 10f) "%.1fx" else "%.0fx").format(zoomRatio) + if (digital > 1.01f) " DIGITAL" else "",
+                        style = SaoTypography.chip, color = if (digital > 1.01f) Color(0xFFFFD54F) else Color.White,
+                        modifier = Modifier.width(96.dp),
+                    )
+                    // Slider logaritmik agar 1x–200x nyaman digeser
+                    val lo = kotlin.math.ln(minZoom.toDouble())
+                    val hi = kotlin.math.ln(MAX_ZOOM.toDouble())
                     Slider(
-                        value = zoom,
-                        onValueChange = { zoom = it; camera?.cameraControl?.setLinearZoom(it) },
+                        value = ((kotlin.math.ln(zoomRatio.toDouble()) - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f),
+                        onValueChange = { t -> zoomRatio = kotlin.math.exp(lo + (hi - lo) * t).toFloat() },
                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.2f)),
                         modifier = Modifier.weight(1f),
                     )
+                }
+                if (zoomRatio > hwMax * 1.01f && hwMax > 1f) {
+                    Text("Di atas ${"%.0f".format(hwMax)}x = zoom digital (potong tengah), detail berkurang.", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
                 }
                 if (!captureIntent) {
                     Row(
@@ -671,6 +782,15 @@ class SaoCameraActivity : SaoAppActivity() {
                     }
                     SettingRow("Kualitas video") {
                         VideoQualityNames.forEachIndexed { i, n -> CamChip(n.substringBefore(' '), cfg.videoQuality == i) { onChange(cfg.copy(videoQuality = i)) } }
+                    }
+                    SettingRow("Kualitas maksimum") {
+                        CamChip("Resolusi penuh sensor", cfg.maxRes) { onChange(cfg.copy(maxRes = !cfg.maxRes)) }
+                        CamChip("HDR otomatis", cfg.hdr) { onChange(cfg.copy(hdr = !cfg.hdr)) }
+                    }
+                    SettingRow("Video lanjutan") {
+                        CamChip("60 fps", cfg.fps60) { onChange(cfg.copy(fps60 = !cfg.fps60)) }
+                        CamChip("Stabilisasi", cfg.stabilize) { onChange(cfg.copy(stabilize = !cfg.stabilize)) }
+                        CamChip("HDR10 10-bit", cfg.hdrVideo) { onChange(cfg.copy(hdrVideo = !cfg.hdrVideo)) }
                     }
                     SettingRow("Timer") {
                         listOf(0, 3, 5, 10).forEach { t -> CamChip(if (t == 0) "MATI" else "${t}s", cfg.timer == t) { onChange(cfg.copy(timer = t)) } }

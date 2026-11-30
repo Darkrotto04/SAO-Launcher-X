@@ -1,0 +1,211 @@
+package com.aincrad.launcher.apps
+
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.aincrad.launcher.ui.theme.SaoTheme
+import com.aincrad.launcher.ui.theme.SaoTypography
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Sampul lagu online (uri → url gambar), dipakai loadArt. */
+val onlineArt = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+/**
+ * Sumber musik online gratis & legal, tanpa iklan:
+ *  - Audius: platform musik terbuka, lagu penuh gratis dari artis (API publik).
+ *  - Radio Browser: ribuan radio internet dunia & Indonesia (API publik).
+ */
+object OnlineMusic {
+    private const val APP = "SAOLauncherX"
+    @Volatile private var audiusHost: String? = null
+
+    private fun get(url: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000
+        c.readTimeout = 15_000
+        c.setRequestProperty("User-Agent", "SAOLauncherX/1.0")
+        c.setRequestProperty("Accept", "application/json")
+        return c.inputStream.bufferedReader().use { it.readText() }.also { c.disconnect() }
+    }
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    private fun host(): String {
+        audiusHost?.let { return it }
+        val list = JSONObject(get("https://api.audius.co")).getJSONArray("data")
+        val h = list.getString((0 until list.length()).random())
+        audiusHost = h
+        return h
+    }
+
+    private fun audiusTracks(path: String): List<Track> {
+        val h = host()
+        val data = JSONObject(get("$h$path${if (path.contains('?')) "&" else "?"}app_name=$APP")).getJSONArray("data")
+        return (0 until data.length()).mapNotNull { i ->
+            val o = data.getJSONObject(i)
+            if (o.optBoolean("is_streamable", true).not()) return@mapNotNull null
+            val id = o.getString("id")
+            val uri = Uri.parse("$h/v1/tracks/$id/stream?app_name=$APP")
+            o.optJSONObject("artwork")?.let { a -> (a.optString("480x480").ifBlank { a.optString("150x150") }).takeIf { it.isNotBlank() }?.let { onlineArt[uri.toString()] = it } }
+            Track(uri, o.optString("title"), o.optJSONObject("user")?.optString("name").orEmpty(), o.optString("genre", "Audius"), o.optLong("duration") * 1000)
+        }
+    }
+
+    fun audiusTrending(): List<Track> = runCatching { audiusTracks("/v1/tracks/trending?limit=50") }.getOrElse { audiusHost = null; throw it }
+    fun audiusSearch(q: String): List<Track> = runCatching { audiusTracks("/v1/tracks/search?query=${enc(q)}&limit=50") }.getOrElse { audiusHost = null; throw it }
+
+    private fun stations(json: String): List<Track> {
+        val a = JSONArray(json)
+        return (0 until a.length()).mapNotNull { i ->
+            val o = a.getJSONObject(i)
+            val url = o.optString("url_resolved").ifBlank { o.optString("url") }
+            if (url.isBlank()) return@mapNotNull null
+            val uri = Uri.parse(url)
+            o.optString("favicon").takeIf { it.startsWith("http") }?.let { onlineArt[uri.toString()] = it }
+            val info = listOf(o.optString("country"), o.optString("codec"), o.optInt("bitrate").takeIf { it > 0 }?.let { "${it}kbps" }).filter { !it.isNullOrBlank() }.joinToString(" · ")
+            Track(uri, o.optString("name").trim(), "Radio · $info", o.optString("tags").take(40), 0L)
+        }.distinctBy { it.uri.toString() }
+    }
+
+    private const val RB = "https://all.api.radio-browser.info/json"
+    fun radioIndonesia(): List<Track> = stations(get("$RB/stations/bycountrycodeexact/ID?order=clickcount&reverse=true&limit=80&hidebroken=true"))
+    fun radioTop(): List<Track> = stations(get("$RB/stations/topclick/80?hidebroken=true"))
+    fun radioSearch(q: String): List<Track> = stations(get("$RB/stations/search?name=${enc(q)}&limit=80&order=clickcount&reverse=true&hidebroken=true"))
+}
+
+/** Panel ONLINE di aplikasi Musik. */
+@Composable
+fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val accent = SaoTheme.colors.accent
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableIntStateOf(0) }
+    var query by remember { mutableStateOf("") }
+    var list by remember { mutableStateOf<List<Track>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+
+    fun load(q: String) {
+        list = null; error = null
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    when (tab) {
+                        0 -> if (q.isBlank()) OnlineMusic.audiusTrending() else OnlineMusic.audiusSearch(q)
+                        1 -> if (q.isBlank()) OnlineMusic.radioIndonesia() else OnlineMusic.radioSearch(q)
+                        else -> OnlineMusic.radioTop()
+                    }
+                }
+            }
+            r.onSuccess { list = it }.onFailure { error = "Gagal memuat (${it.javaClass.simpleName}). Cek koneksi internet." }
+        }
+    }
+    LaunchedEffect(tab, reload) { load(query) }
+
+    Column(modifier) {
+        SaoTabs(listOf("Audius (lagu)", "Radio Indonesia", "Radio Dunia"), tab, { tab = it; query = "" })
+        Row(
+            Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = null, tint = SaoAppColors.Muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f)) {
+                if (query.isEmpty()) Text(if (tab == 0) "Cari lagu / artis di Audius" else "Cari stasiun radio", style = SaoTypography.field, color = SaoAppColors.Muted)
+                BasicTextField(
+                    query, { query = it }, singleLine = true,
+                    textStyle = SaoTypography.field.copy(color = SaoAppColors.Text), cursorBrush = SolidColor(accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { load(query) }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            val l = list
+            when {
+                error != null -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(error.orEmpty(), style = SaoTypography.itemTitle, color = SaoAppColors.Muted)
+                    Spacer(Modifier.height(8.dp))
+                    SaoButton("COBA LAGI") { reload++ }
+                }
+                l == null -> SaoEmpty("Memuat dari internet…")
+                l.isEmpty() -> SaoEmpty("Tidak ditemukan.")
+                else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                    itemsIndexed(l, key = { i, t -> t.uri.toString() + i }) { i, t ->
+                        val cur = music.current?.uri == t.uri
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(SaoCard)
+                                .background(if (cur) accent.copy(alpha = 0.18f) else Color.Transparent)
+                                .clickable { SaoMusic.play(ctx, l, i) }.padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                                val art = onlineArt[t.uri.toString()]
+                                if (art != null) AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                else Icon(Icons.Filled.Radio, contentDescription = null, tint = Color.White)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(t.title, style = SaoTypography.chip, color = SaoAppColors.Text, maxLines = 1)
+                                Text(t.artist, style = SaoTypography.itemCaption, color = SaoAppColors.Muted, maxLines = 1)
+                            }
+                            Text(if (t.duration > 0) formatDuration(t.duration) else "LIVE", style = SaoTypography.itemCaption, color = if (t.duration > 0) SaoAppColors.Muted else Color(0xFFFF5252))
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            "Gratis & tanpa iklan: lagu dari Audius (dirilis artis untuk diputar bebas) dan radio internet publik.",
+            style = SaoTypography.itemCaption, color = SaoAppColors.Muted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        )
+    }
+}

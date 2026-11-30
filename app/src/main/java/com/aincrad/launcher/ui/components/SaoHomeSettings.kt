@@ -57,6 +57,14 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
         }
     }
 
+    PanelSectionLabel("Tema SAO")
+    Spacer(Modifier.height(6.dp))
+    com.aincrad.launcher.ui.theme.SaoThemeId.entries.forEach { id ->
+        ThemeOption(themeId = id, selected = id == d.theme, onClick = { onPlaySound(SaoSfx.CLICK); d.onTheme(id) })
+        Spacer(Modifier.height(6.dp))
+    }
+    Text("Tema berlaku untuk launcher, menu, dialog & aplikasi SAO.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+    Spacer(Modifier.height(10.dp))
     PanelSectionLabel("Layar Utama (Home Screen)")
     Spacer(Modifier.height(6.dp))
     SaoSwitchRow("Mode sarang lebah", "1 tombol Home; ketuk untuk memunculkan ikon. Mati = dock biasa.", d.honeycomb) { onPlaySound(SaoSfx.CLICK); d.onHoneycomb(it) }
@@ -84,7 +92,6 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
         ActionChip("PILIH GAMBAR LATAR", Modifier.weight(1f)) { onPlaySound(SaoSfx.CLICK); pickBg.launch(arrayOf("image/*")) }
         if (st.customBg.isNotBlank()) ActionChip("PAKAI WALLPAPER", Modifier.weight(1f)) { style { it.copy(customBg = "") } }
     }
-    Text("Tema warna: menu Profil › Tema.", style = SaoTypography.itemCaption, color = colors.textSecondary)
 
     Spacer(Modifier.height(10.dp))
     PanelSectionLabel("Gesture & Bola Melayang (semua aplikasi)")

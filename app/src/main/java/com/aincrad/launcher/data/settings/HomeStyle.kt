@@ -49,7 +49,7 @@ data class HomeStyle(
 /** Gesture & bola melayang di seluruh sistem (lewat layanan Aksesibilitas). */
 data class GestureCfg(
     val ball: Boolean = true,
-    val ballAlpha: Float = 0.75f,
+    val ballAlpha: Float = 0.55f,
     val ballSize: Int = 52,
     val edgeBack: Boolean = true,
     /** Sisi tepi untuk "kembali": 0 kanan, 1 kiri, 2 keduanya. */

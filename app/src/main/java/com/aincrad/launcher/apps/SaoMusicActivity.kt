@@ -111,11 +111,14 @@ class SaoMusicActivity : SaoAppActivity() {
         var tab by remember { mutableIntStateOf(0) }
         var query by remember { mutableStateOf("") }
         var full by remember { mutableStateOf(false) }
+        var source by remember { mutableIntStateOf(0) }
         LaunchedEffect(granted) { if (granted) tracks = withContext(Dispatchers.IO) { loadTracks(ctx) } }
         BackHandler { if (full) full = false else finish() }
 
         Column(Modifier.fillMaxSize()) {
-            SaoAppHeader("Musik", Icons.Filled.LibraryMusic, onBack = { finish() }, subtitle = tracks?.let { "${it.size} lagu" })
+            SaoAppHeader("Musik", Icons.Filled.LibraryMusic, onBack = { finish() }, subtitle = if (source == 1) "Online" else tracks?.let { "${it.size} lagu" })
+            SaoTabs(listOf("▣ LOKAL", "☁ ONLINE"), source, { source = it })
+            if (source == 1) OnlineMusicPane(music, Modifier.weight(1f)) else Box(Modifier.weight(1f)) {
             PermissionGate(granted, "Musik butuh izin membaca file audio di HP.", request) {
                 Column(Modifier.fillMaxSize()) {
                     SaoTabs(listOf("Lagu", "Album", "Artis"), tab, { tab = it })
@@ -160,6 +163,7 @@ class SaoMusicActivity : SaoAppActivity() {
                         }
                     }
                 }
+            }
             }
             music.current?.let { MiniPlayer(music) { full = true } }
         }

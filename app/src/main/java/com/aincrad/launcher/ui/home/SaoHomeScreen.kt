@@ -462,6 +462,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                             style = state.homeStyle, onStyle = viewModel::setHomeStyle,
                             gesture = state.gesture, onGesture = viewModel::setGestureCfg,
                             gestureOn = state.gestureServiceOn, onOpenGesture = viewModel::openGestureService,
+                            theme = state.themeId, onTheme = viewModel::setTheme,
                         ),
                         modifier = panelModifier,
                     )

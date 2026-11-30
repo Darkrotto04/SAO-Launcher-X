@@ -86,7 +86,11 @@ private val artCache = LruCache<String, Bitmap>(64)
 fun loadArt(ctx: Context, uri: Uri, px: Int = 256): Bitmap? {
     artCache.get(uri.toString())?.let { return it }
     val bmp = runCatching {
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (uri.scheme == "http" || uri.scheme == "https") {
+            // Lagu/radio online: unduh sampul dari URL
+            val url = onlineArt[uri.toString()] ?: return null
+            java.net.URL(url).openStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+        } else if (Build.VERSION.SDK_INT >= 29) {
             ctx.contentResolver.loadThumbnail(uri, Size(px, px), null)
         } else {
             val r = android.media.MediaMetadataRetriever()
