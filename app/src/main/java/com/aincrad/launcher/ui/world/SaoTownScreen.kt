@@ -827,17 +827,23 @@ private fun DrawScope.renderTown(
         // Rumput di luar & dalam tembok
         drawRect(t.grass, topLeft = Offset(left - 10f, top - 10f), size = Size(halfW * 2 + 20f, halfH * 2 + 20f))
         drawRect(t.ground, topLeft = Offset(WALL, 300f), size = Size(TOWN_W - WALL * 2, TOWN_H - 300f - WALL))
-        // Ubin batu
-        val tile = 60f
-        var gx = ((left / tile).toInt() - 1) * tile
-        while (gx < left + halfW * 2 + tile) {
-            drawLine(Color(0x14000000), Offset(gx, maxOf(top, 300f)), Offset(gx, minOf(top + halfH * 2, TOWN_H - WALL)), strokeWidth = 2f)
-            gx += tile
-        }
-        var gy = ((top / tile).toInt() - 1) * tile
-        while (gy < top + halfH * 2 + tile) {
-            if (gy in 300f..TOWN_H - WALL) drawLine(Color(0x14000000), Offset(maxOf(left, WALL), gy), Offset(minOf(left + halfW * 2, TOWN_W - WALL), gy), strokeWidth = 2f)
-            gy += tile
+        // Ubin batu bulat (cobblestone) dengan sorot cahaya
+        run {
+            val tile = 46f
+            val x0 = maxOf(WALL, left - tile); val x1 = minOf(TOWN_W - WALL, left + halfW * 2 + tile)
+            val y0 = maxOf(300f, top - tile); val y1 = minOf(TOWN_H - WALL, top + halfH * 2 + tile)
+            var yy = (y0 / tile).toInt() * tile
+            var rowI = (y0 / tile).toInt()
+            while (yy < y1) {
+                var xx = (x0 / tile).toInt() * tile + (if (rowI % 2 == 0) 0f else tile / 2)
+                while (xx < x1) {
+                    val hh = ((xx * 31 + yy * 17).toInt() and 0x7)
+                    drawRoundRect(lerp(t.ground, Color.Black, 0.05f + hh * 0.01f), topLeft = Offset(xx + 2f, yy + 2f), size = Size(tile - 4f, tile - 5f), cornerRadius = CornerRadius(12f))
+                    drawRoundRect(Color(0x1FFFFFFF), topLeft = Offset(xx + 5f, yy + 4f), size = Size(tile - 16f, 6f), cornerRadius = CornerRadius(3f))
+                    xx += tile
+                }
+                yy += tile; rowI++
+            }
         }
         // Jalan utama berbatu
         val road = t.road
@@ -1011,49 +1017,125 @@ private fun DrawScope.tag(tm: TextMeasurer, name: String, role: String, x: Float
 }
 
 private fun DrawScope.drawBuilding(b: Building, tm: TextMeasurer, s: Float) {
+    // Proyeksi miring 3D: depan + sisi kanan (lebih gelap) + atap dua bidang + bayangan jatuh
     val r = b.base
     val front = r.bottom
     val wallTop = front - b.wallH
-    // Bayangan
-    drawRect(Color(0x33000000), topLeft = Offset(r.left + 14f, front - 10f), size = Size(r.width, 24f))
-    // Dinding depan
-    drawRect(Brush.verticalGradient(listOf(b.wall, lerp(b.wall, Color.Black, 0.18f)), startY = wallTop, endY = front), topLeft = Offset(r.left, wallTop), size = Size(r.width, b.wallH))
-    // Rangka kayu
-    drawLine(Color(0xFF6D4C41), Offset(r.left, wallTop + b.wallH * 0.42f), Offset(r.right, wallTop + b.wallH * 0.42f), strokeWidth = 6f)
+    val side = minOf(70f, r.width * 0.22f)        // kedalaman sisi kanan (ke belakang-atas)
+    val lift = side * 0.55f
+    val dark = lerp(b.wall, Color.Black, 0.35f)
+    // Bayangan jatuh (matahari dari kiri atas)
+    drawPath(Path().apply {
+        moveTo(r.left + 10f, front); lineTo(r.right + side, front - lift); lineTo(r.right + side + 70f, front - lift + 40f); lineTo(r.left + 80f, front + 42f); close()
+    }, Brush.verticalGradient(listOf(Color(0x55000000), Color(0x00000000)), startY = front - lift, endY = front + 42f))
+    // Sisi kanan dinding
+    drawPath(Path().apply {
+        moveTo(r.right, front); lineTo(r.right + side, front - lift); lineTo(r.right + side, wallTop - lift); lineTo(r.right, wallTop); close()
+    }, Brush.horizontalGradient(listOf(dark, lerp(dark, Color.Black, 0.2f)), startX = r.right, endX = r.right + side))
+    // Dinding depan: plester + fondasi batu
+    drawRect(Brush.verticalGradient(listOf(lerp(b.wall, Color.White, 0.12f), b.wall, lerp(b.wall, Color.Black, 0.15f)), startY = wallTop, endY = front), topLeft = Offset(r.left, wallTop), size = Size(r.width, b.wallH))
+    val baseH = b.wallH * 0.16f
+    drawRect(Color(0xFF8A8278), topLeft = Offset(r.left - 4f, front - baseH), size = Size(r.width + 8f, baseH))
+    var sx = r.left
+    var row = 0
+    while (sx < r.right) {
+        drawRoundRect(Color(0xFF9E968A), topLeft = Offset(sx + 2f, front - baseH + 3f), size = Size(34f, baseH * 0.42f), cornerRadius = CornerRadius(4f))
+        drawRoundRect(Color(0xFF948C80), topLeft = Offset(sx + 19f, front - baseH * 0.5f + 1f), size = Size(34f, baseH * 0.42f), cornerRadius = CornerRadius(4f))
+        sx += 36f; row++
+    }
+    // Rangka kayu (gaya Tudor) dengan bayangan
+    val beam = Color(0xFF5D4037)
+    drawLine(beam, Offset(r.left, wallTop + 6f), Offset(r.right, wallTop + 6f), strokeWidth = 10f)
+    drawLine(beam, Offset(r.left, wallTop + b.wallH * 0.44f), Offset(r.right, wallTop + b.wallH * 0.44f), strokeWidth = 7f)
     var px = r.left
-    while (px <= r.right) { drawLine(Color(0xFF6D4C41), Offset(px, wallTop), Offset(px, front), strokeWidth = 5f); px += r.width / 4f }
-    // Jendela
+    while (px <= r.right + 1f) {
+        drawLine(Color(0x33000000), Offset(px + 4f, wallTop), Offset(px + 4f, front - baseH), strokeWidth = 6f)
+        drawLine(beam, Offset(px, wallTop), Offset(px, front - baseH), strokeWidth = 6f)
+        px += r.width / 4f
+    }
+    // Jendela 3D: kusen, kaca bercahaya, ambang
     for (i in 0 until 3) {
-        val wx = r.left + r.width * (0.12f + i * 0.3f)
         if (i == 1 && !b.big) continue
-        drawRoundRect(Color(0xFFFFE082), topLeft = Offset(wx, wallTop + b.wallH * 0.12f), size = Size(r.width * 0.16f, b.wallH * 0.22f), cornerRadius = CornerRadius(6f))
-        drawRoundRect(Color(0xFF5D4037), topLeft = Offset(wx, wallTop + b.wallH * 0.12f), size = Size(r.width * 0.16f, b.wallH * 0.22f), cornerRadius = CornerRadius(6f), style = Stroke(4f))
+        val ww = r.width * 0.15f; val wh = b.wallH * 0.22f
+        val wx = r.left + r.width * (0.12f + i * 0.3f) + r.width * 0.005f
+        val wy = wallTop + b.wallH * 0.13f
+        drawRoundRect(Color(0x55000000), topLeft = Offset(wx + 4f, wy + 4f), size = Size(ww, wh), cornerRadius = CornerRadius(ww / 2f, ww / 2f))
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFF3C4), Color(0xFFFFC266)), startY = wy, endY = wy + wh), topLeft = Offset(wx, wy), size = Size(ww, wh), cornerRadius = CornerRadius(ww / 2f, ww / 2f))
+        drawLine(beam, Offset(wx + ww / 2f, wy), Offset(wx + ww / 2f, wy + wh), strokeWidth = 3f)
+        drawLine(beam, Offset(wx, wy + wh * 0.55f), Offset(wx + ww, wy + wh * 0.55f), strokeWidth = 3f)
+        drawRoundRect(beam, topLeft = Offset(wx, wy), size = Size(ww, wh), cornerRadius = CornerRadius(ww / 2f, ww / 2f), style = Stroke(5f))
+        drawRect(Color(0xFFBCAAA4), topLeft = Offset(wx - 6f, wy + wh), size = Size(ww + 12f, 6f))
+        // Pot bunga
+        drawRect(Color(0xFF8D4F3A), topLeft = Offset(wx - 2f, wy + wh + 6f), size = Size(ww + 4f, 9f))
+        for (f in 0 until 3) drawCircle(listOf(Color(0xFFE57373), Color(0xFFFFF176), Color(0xFFBA68C8))[f], radius = 4f, center = Offset(wx + ww * (0.2f + f * 0.3f), wy + wh + 4f))
     }
-    // Pintu
+    // Pintu berbingkai batu + anak tangga
     val dw = r.width * 0.2f
-    drawRoundRect(Color(0xFF5D4037), topLeft = Offset(r.center.x - dw / 2f, front - b.wallH * 0.46f), size = Size(dw, b.wallH * 0.46f), cornerRadius = CornerRadius(dw / 2f, dw / 2f))
-    drawCircle(Color(0xFFFFC94A), radius = 4f, center = Offset(r.center.x + dw * 0.3f, front - b.wallH * 0.22f))
-    // Atap (tampak 3/4: bidang miring ke belakang)
+    val dh = b.wallH * 0.48f
+    val dx = r.center.x - dw / 2f
+    drawRoundRect(Color(0xFF9E968A), topLeft = Offset(dx - 8f, front - dh - 8f), size = Size(dw + 16f, dh + 8f), cornerRadius = CornerRadius(dw / 2f + 8f, dw / 2f + 8f))
+    drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF6D4C41), Color(0xFF3E2723)), startX = dx, endX = dx + dw), topLeft = Offset(dx, front - dh), size = Size(dw, dh), cornerRadius = CornerRadius(dw / 2f, dw / 2f))
+    var pl = dx + dw / 4f
+    while (pl < dx + dw) { drawLine(Color(0x33000000), Offset(pl, front - dh + 10f), Offset(pl, front), strokeWidth = 2f); pl += dw / 4f }
+    drawCircle(Color(0xFFFFC94A), radius = 4.5f, center = Offset(dx + dw * 0.78f, front - dh * 0.45f))
+    drawRect(Color(0xFFB0A898), topLeft = Offset(dx - 14f, front), size = Size(dw + 28f, 8f))
+    drawRect(Color(0xFFC8C0B0), topLeft = Offset(dx - 8f, front + 8f), size = Size(dw + 16f, 7f))
+    // Atap: bidang depan, bidang sisi (pelana), bubungan, lisplang
     val roofDepth = r.height * 0.9f + 40f
-    val roof = Path().apply {
-        moveTo(r.left - 18f, wallTop + 6f)
-        lineTo(r.right + 18f, wallTop + 6f)
-        lineTo(r.right - 10f, wallTop - roofDepth)
-        lineTo(r.left + 10f, wallTop - roofDepth)
-        close()
+    val ridgeY = wallTop - roofDepth
+    val ov = 20f
+    val roofFront = Path().apply {
+        moveTo(r.left - ov, wallTop + 8f); lineTo(r.right + ov, wallTop + 8f)
+        lineTo(r.right - 6f, ridgeY); lineTo(r.left + 12f, ridgeY); close()
     }
-    drawPath(roof, Brush.verticalGradient(listOf(lerp(b.roof, Color.Black, 0.2f), b.roof, lerp(b.roof, Color.White, 0.15f)), startY = wallTop - roofDepth, endY = wallTop))
-    var ry = wallTop - roofDepth + 16f
-    while (ry < wallTop) { drawLine(Color(0x22000000), Offset(r.left - 10f, ry), Offset(r.right + 10f, ry), strokeWidth = 3f); ry += 18f }
-    drawPath(roof, Color(0x88261A1E), style = Stroke(width = 3f))
+    val roofSide = Path().apply {
+        moveTo(r.right + ov, wallTop + 8f); lineTo(r.right + side + ov * 0.6f, wallTop - lift + 8f)
+        lineTo(r.right + side - 6f, ridgeY - lift); lineTo(r.right - 6f, ridgeY); close()
+    }
+    // Bayangan di bawah lisplang
+    drawRect(Color(0x44000000), topLeft = Offset(r.left, wallTop + 8f), size = Size(r.width, 12f))
+    drawPath(roofSide, Brush.horizontalGradient(listOf(lerp(b.roof, Color.Black, 0.35f), lerp(b.roof, Color.Black, 0.5f)), startX = r.right, endX = r.right + side))
+    drawPath(roofFront, Brush.verticalGradient(listOf(lerp(b.roof, Color.Black, 0.25f), b.roof, lerp(b.roof, Color.White, 0.2f)), startY = ridgeY, endY = wallTop + 8f))
+    // Genteng: baris sisik
+    var ry = ridgeY + 14f
+    var k = 0
+    while (ry < wallTop + 4f) {
+        val f = (ry - ridgeY) / (wallTop + 8f - ridgeY)
+        val lx = r.left + 12f - (ov + 12f) * f
+        val rx = r.right - 6f + (ov + 6f) * f
+        drawLine(Color(0x33000000), Offset(lx, ry), Offset(rx, ry), strokeWidth = 3f)
+        var tx = lx + (if (k % 2 == 0) 0f else 14f)
+        while (tx < rx) { drawArc(Color(0x22FFFFFF), 0f, 180f, false, topLeft = Offset(tx, ry - 8f), size = Size(28f, 14f), style = Stroke(2f)); tx += 28f }
+        ry += 17f; k++
+    }
+    drawLine(lerp(b.roof, Color.Black, 0.45f), Offset(r.left + 12f, ridgeY), Offset(r.right + side - 6f, ridgeY - lift), strokeWidth = 7f, cap = StrokeCap.Round)
+    drawPath(roofFront, Color(0x88261A1E), style = Stroke(width = 3f))
+    drawLine(Color(0xFF4E342E), Offset(r.left - ov, wallTop + 8f), Offset(r.right + ov, wallTop + 8f), strokeWidth = 6f)
+    // Cerobong + asap
+    if (!b.big) {
+        val cx0 = r.left + r.width * 0.72f
+        val cTop = ridgeY + roofDepth * 0.25f - 46f
+        drawRect(Color(0xFF8D6E63), topLeft = Offset(cx0, cTop), size = Size(26f, 50f))
+        drawRect(lerp(Color(0xFF8D6E63), Color.Black, 0.3f), topLeft = Offset(cx0 + 26f, cTop + 4f), size = Size(8f, 46f))
+        drawRect(Color(0xFF5D4037), topLeft = Offset(cx0 - 4f, cTop - 6f), size = Size(34f, 8f))
+        val t0 = (System.nanoTime() / 1e9f)
+        for (i in 0 until 3) {
+            val p = (t0 * 0.3f + i / 3f) % 1f
+            drawCircle(Color.White.copy(alpha = 0.35f * (1f - p)), radius = 8f + p * 14f, center = Offset(cx0 + 13f + p * 20f, cTop - 10f - p * 70f))
+        }
+    }
     if (b.big) {
-        // Menara kembar (kastil / katedral)
+        // Menara kembar 3D (silinder) dengan atap kerucut
         listOf(r.left + 20f, r.right - 80f).forEach { tx ->
-            drawRect(lerp(b.wall, Color.Gray, 0.3f), topLeft = Offset(tx, wallTop - roofDepth - 120f), size = Size(60f, roofDepth + 120f))
-            drawPath(Path().apply { moveTo(tx - 10f, wallTop - roofDepth - 120f); lineTo(tx + 30f, wallTop - roofDepth - 200f); lineTo(tx + 70f, wallTop - roofDepth - 120f); close() }, b.roof)
+            val tTop = ridgeY - 120f
+            drawRect(Brush.horizontalGradient(listOf(lerp(b.wall, Color.White, 0.1f), lerp(b.wall, Color.Gray, 0.3f), lerp(b.wall, Color.Black, 0.35f)), startX = tx, endX = tx + 60f), topLeft = Offset(tx, tTop), size = Size(60f, roofDepth + 120f))
+            for (i in 0 until 3) drawRoundRect(Color(0xFF3E2723), topLeft = Offset(tx + 24f, tTop + 30f + i * 50f), size = Size(12f, 24f), cornerRadius = CornerRadius(6f))
+            drawPath(Path().apply { moveTo(tx - 12f, tTop); lineTo(tx + 30f, tTop - 100f); lineTo(tx + 72f, tTop); close() },
+                Brush.horizontalGradient(listOf(lerp(b.roof, Color.White, 0.15f), b.roof, lerp(b.roof, Color.Black, 0.4f)), startX = tx - 12f, endX = tx + 72f))
+            drawLine(Color(0xFF5D4037), Offset(tx + 30f, tTop - 100f), Offset(tx + 30f, tTop - 140f), strokeWidth = 3f)
+            drawPath(Path().apply { moveTo(tx + 30f, tTop - 140f); lineTo(tx + 58f, tTop - 130f); lineTo(tx + 30f, tTop - 120f); close() }, Color(0xFFE53935))
         }
         if (b.name == "Katedral") {
-            // Jendela mawar kaca patri
             val rc = Offset(r.center.x, wallTop + b.wallH * 0.22f)
             drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE6A8), Color(0xFF8F7BFF), Color(0xFF3B2F8F)), center = rc, radius = 38f), radius = 36f, center = rc)
             for (i in 0 until 8) {
@@ -1198,12 +1280,15 @@ private fun DrawScope.drawMonument(r: Rect, time: Float) {
 }
 
 private fun DrawScope.drawTownTree(p: Offset, time: Float) {
-    val sway = sin(time * 0.8f + p.x * 0.01f) * 2f
-    drawOval(Color(0x33000000), topLeft = Offset(p.x - 40f, p.y - 8f), size = Size(80f, 18f))
-    drawRect(Brush.horizontalGradient(listOf(Color(0xFF8D6E63), Color(0xFF5D4037)), startX = p.x - 7f, endX = p.x + 7f), topLeft = Offset(p.x - 7f, p.y - 70f), size = Size(14f, 72f))
-    drawCircle(Color(0xFF2E7D32), radius = 42f, center = Offset(p.x + sway, p.y - 100f))
-    drawCircle(Color(0xFF43A047), radius = 32f, center = Offset(p.x - 14f + sway, p.y - 114f))
-    drawCircle(Color(0xFF81C784).copy(alpha = 0.7f), radius = 14f, center = Offset(p.x - 18f + sway, p.y - 128f))
+    val sway = sin(time * 0.8f + p.x * 0.01f) * 2.5f
+    drawOval(Brush.radialGradient(listOf(Color(0x55000000), Color.Transparent), center = Offset(p.x + 20f, p.y), radius = 70f), topLeft = Offset(p.x - 40f, p.y - 14f), size = Size(120f, 30f))
+    drawRect(Brush.horizontalGradient(listOf(Color(0xFFA1887F), Color(0xFF6D4C41), Color(0xFF3E2723)), startX = p.x - 9f, endX = p.x + 9f), topLeft = Offset(p.x - 9f, p.y - 78f), size = Size(18f, 80f))
+    // Kanopi berlapis dengan cahaya dari kiri atas
+    listOf(Triple(Offset(10f, -96f), 40f, 0f), Triple(Offset(-18f, -108f), 36f, 0.1f), Triple(Offset(14f, -128f), 34f, 0.2f), Triple(Offset(-8f, -140f), 30f, 0.3f)).forEach { (o, rad, l) ->
+        val c = Offset(p.x + o.x + sway, p.y + o.y)
+        drawCircle(Brush.radialGradient(listOf(lerp(Color(0xFF8BC34A), Color.White, l * 0.4f), Color(0xFF43A047), Color(0xFF1B5E20)), center = c - Offset(rad * 0.4f, rad * 0.4f), radius = rad * 1.4f), radius = rad, center = c)
+    }
+    drawCircle(Color.White.copy(alpha = 0.18f), radius = 10f, center = Offset(p.x - 22f + sway, p.y - 150f))
 }
 
 private fun DrawScope.drawLamp(p: Offset, time: Float) {
