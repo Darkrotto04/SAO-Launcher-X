@@ -133,7 +133,7 @@ object NewsRepo {
 
 /** Panel berita SAO World (swipe kiri di layar utama). */
 @Composable
-fun SaoNewsScreen(onClose: () -> Unit) {
+fun SaoNewsScreen(fromLeft: Boolean = false, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val colors = SaoTheme.colors
     var intl by remember { mutableStateOf(false) }
@@ -162,7 +162,8 @@ fun SaoNewsScreen(onClose: () -> Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { dx = 0f },
                     onHorizontalDrag = { ch, d -> ch.consume(); dx += d },
-                    onDragEnd = { if (dx > 120f) onClose() },
+                    // Tutup dengan swipe berlawanan arah saat membuka
+                    onDragEnd = { if ((!fromLeft && dx > 120f) || (fromLeft && dx < -120f)) onClose() },
                 )
             }
             .statusBarsPadding()

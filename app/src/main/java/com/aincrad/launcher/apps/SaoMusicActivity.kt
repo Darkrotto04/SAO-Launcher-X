@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ExpandMore
@@ -143,8 +144,6 @@ class SaoMusicActivity : SaoAppActivity() {
                         }
                     }
                     val folders = remember(base) { listOf("Semua folder") + base.map { it.folder }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
-                    FilterChips(folders, folder.coerceIn(0, folders.lastIndex), { folder = it })
-                    FilterChips(listOf("A–Z", "Terbaru", "Terlama", "Durasi ↓", "Durasi ↑"), sort, { sort = it })
                     Row(
                         Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(50))
                             .background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 12.dp),
@@ -157,7 +156,28 @@ class SaoMusicActivity : SaoAppActivity() {
                             textStyle = SaoTypography.field.copy(color = SaoAppColors.Text), cursorBrush = SolidColor(accent),
                             modifier = Modifier.weight(1f),
                         )
+                        // Filter ringkas: satu tombol berisi folder & urutan
+                        var filterMenu by remember { mutableStateOf(false) }
+                        val sorts = listOf("A–Z", "Terbaru", "Terlama", "Durasi terpanjang", "Durasi terpendek")
+                        Box {
+                            Icon(
+                                Icons.Filled.FilterList, contentDescription = "Filter",
+                                tint = if (folder > 0 || sort > 0) accent else SaoAppColors.Muted,
+                                modifier = Modifier.size(30.dp).clip(CircleShape).clickable { filterMenu = true }.padding(4.dp),
+                            )
+                            androidx.compose.material3.DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                                Text("URUTKAN", style = SaoTypography.itemCaption, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+                                sorts.forEachIndexed { i, n ->
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text((if (i == sort) "✓ " else "   ") + n) }, onClick = { sort = i; filterMenu = false })
+                                }
+                                Text("FOLDER", style = SaoTypography.itemCaption, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+                                folders.forEachIndexed { i, n ->
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text((if (i == folder) "✓ " else "   ") + n) }, onClick = { folder = i; filterMenu = false })
+                                }
+                            }
+                        }
                     }
+                    val hidden = tracks.orEmpty().size - base.size
                     val fsel = folders.getOrNull(folder).takeIf { folder > 0 }
                     val all = base.filter { fsel == null || it.folder == fsel }.let { l ->
                         when (sort) {
@@ -178,6 +198,11 @@ class SaoMusicActivity : SaoAppActivity() {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
                             tracks == null -> SaoEmpty("Memuat…")
+                            list.isEmpty() && hidden > 0 && query.isBlank() -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("$hidden file audio disembunyikan (voice note WhatsApp / terlalu pendek).", style = SaoTypography.itemTitle, color = SaoAppColors.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                Spacer(Modifier.height(8.dp))
+                                SaoButton("TAMPILKAN SEMUA") { mprefs.hideVoiceNotes = false; mprefs.minDurationSec = 15; settingsTick++ }
+                            }
                             list.isEmpty() -> SaoEmpty("Tidak ada lagu.")
                             else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                                 itemsIndexed(list, key = { _, t -> t.uri.toString() }) { i, t ->

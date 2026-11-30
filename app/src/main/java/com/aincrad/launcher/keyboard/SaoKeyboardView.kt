@@ -125,9 +125,10 @@ private fun KeyboardBody(svc: SaoKeyboardService) {
                 ToolIcon(Icons.Filled.ContentPaste, page == Page.CLIPBOARD) { page = if (page == Page.CLIPBOARD) Page.LETTERS else Page.CLIPBOARD }
                 ToolIcon(Icons.Filled.TextFields, page == Page.EDIT) { page = if (page == Page.EDIT) Page.LETTERS else Page.EDIT }
                 ToolIcon(Icons.Filled.Mic, listening) { svc.toggleVoice() }
+                if (listening) Text("Mendengarkan…", style = SaoTypography.itemCaption, color = colors.accent, modifier = Modifier.padding(start = 4.dp))
+                Spacer(Modifier.weight(1f))
                 ToolIcon(Icons.Filled.Language, false) { svc.switchKeyboard() }
                 ToolIcon(Icons.Filled.Settings, false) { svc.openSettings() }
-                if (listening) Text("Mendengarkan…", style = SaoTypography.itemCaption, color = colors.accent, modifier = Modifier.padding(start = 4.dp))
             }
         }
         when {

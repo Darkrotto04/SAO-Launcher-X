@@ -76,7 +76,16 @@ import java.net.URLEncoder
 class MusicPrefs(ctx: Context) {
     private val p = ctx.getSharedPreferences("sao_music", Context.MODE_PRIVATE)
     var sources: Set<String>
-        get() = p.getStringSet("sources", null) ?: MusicSource.entries.map { it.name }.toSet()
+        get() {
+            val stored = p.getStringSet("sources", null) ?: return MusicSource.entries.map { it.name }.toSet()
+            // Sumber baru (katalog) otomatis aktif untuk setelan lama
+            if (!p.getBoolean("src_v2", false)) {
+                val upd = stored + "CATALOG"
+                p.edit().putStringSet("sources", upd).putBoolean("src_v2", true).apply()
+                return upd
+            }
+            return stored
+        }
         set(v) = p.edit().putStringSet("sources", v).apply()
     var hideVoiceNotes: Boolean
         get() = p.getBoolean("hide_vn", true)
@@ -106,6 +115,7 @@ class MusicPrefs(ctx: Context) {
 
 /** Sumber musik online. Di dalam aplikasi = diputar langsung; luar = buka aplikasi/web resminya. */
 enum class MusicSource(val label: String, val inApp: Boolean, val desc: String) {
+    CATALOG("Top Chart & Katalog", true, "Lagu terbaru & terpopuler (katalog Apple/iTunes): cuplikan 30 detik + putar penuh di aplikasi favorit"),
     AUDIUS("Audius", true, "Lagu penuh gratis dari artis, tanpa iklan"),
     ARCHIVE("Internet Archive", true, "Jutaan rekaman bebas & arsip musik lama"),
     RADIO("Radio Internet", true, "Ribuan radio Indonesia & dunia"),
@@ -476,3 +486,51 @@ fun FilterChips(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 
 /** Panggil dari IO: resolusi item arsip sebelum diputar. */
 suspend fun resolveArchive(t: Track): List<Track> = withContext(Dispatchers.IO) { runCatching { ArchiveMusic.resolve(t) }.getOrDefault(emptyList()) }
+
+
+// ============================================================ katalog besar (Apple Music chart + iTunes Search)
+
+/** Katalog lagu terbaru: chart Apple Music per negara & pencarian iTunes. Diputar sebagai cuplikan 30 detik. */
+object CatalogMusic {
+    const val PREVIEW = "PREVIEW"
+
+    private fun get(url: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000; c.readTimeout = 15_000
+        c.setRequestProperty("User-Agent", "SAOLauncherX/1.0")
+        return c.inputStream.bufferedReader().use { it.readText() }.also { c.disconnect() }
+    }
+
+    private fun toTracks(results: JSONArray): List<Track> = (0 until results.length()).mapNotNull { i ->
+        val o = results.getJSONObject(i)
+        val prev = o.optString("previewUrl")
+        if (prev.isBlank() || o.optString("kind") != "song") return@mapNotNull null
+        val uri = Uri.parse(prev)
+        o.optString("artworkUrl100").takeIf { it.isNotBlank() }?.let { onlineArt[uri.toString()] = it.replace("100x100", "400x400") }
+        Track(uri, o.optString("trackName"), o.optString("artistName"), PREVIEW, 30_000L, folder = o.optString("collectionName"))
+    }
+
+    /** Lagu terpopuler di Apple Music untuk negara [cc] (mis. "id", "us"), diperbarui harian. */
+    fun chart(cc: String): List<Track> {
+        val feed = JSONObject(get("https://rss.applemarketingtools.com/api/v2/$cc/music/most-played/100/songs.json")).getJSONObject("feed").getJSONArray("results")
+        val ids = (0 until feed.length()).map { feed.getJSONObject(it).optString("id") }.filter { it.isNotBlank() }
+        if (ids.isEmpty()) return emptyList()
+        val byId = toTracksWithId(JSONObject(get("https://itunes.apple.com/lookup?country=$cc&id=" + ids.joinToString(","))).getJSONArray("results"))
+        return ids.mapNotNull { byId[it] }
+    }
+
+    private fun toTracksWithId(results: JSONArray): Map<String, Track> {
+        val out = HashMap<String, Track>()
+        val list = toTracks(results)
+        var k = 0
+        for (i in 0 until results.length()) {
+            val o = results.getJSONObject(i)
+            if (o.optString("previewUrl").isBlank() || o.optString("kind") != "song") continue
+            out[o.optLong("trackId").toString()] = list[k++]
+        }
+        return out
+    }
+
+    fun search(q: String, cc: String = "id"): List<Track> =
+        toTracks(JSONObject(get("https://itunes.apple.com/search?media=music&entity=song&limit=100&country=$cc&term=" + URLEncoder.encode(q, "UTF-8"))).getJSONArray("results"))
+}

@@ -638,10 +638,10 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
         // Berita SAO World (swipe kiri)
         AnimatedVisibility(
             visible = state.isNewsOpen,
-            enter = androidx.compose.animation.slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) { it } + fadeIn(tween(200)),
-            exit = androidx.compose.animation.slideOutHorizontally(tween(220)) { it } + fadeOut(tween(200)),
+            enter = androidx.compose.animation.slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) { if (state.newsFromLeft) -it else it } + fadeIn(tween(200)),
+            exit = androidx.compose.animation.slideOutHorizontally(tween(220)) { if (state.newsFromLeft) -it else it } + fadeOut(tween(200)),
         ) {
-            SaoNewsScreen(onClose = viewModel::closeNews)
+            SaoNewsScreen(fromLeft = state.newsFromLeft, onClose = viewModel::closeNews)
         }
 
         SaoCharacterDialog(

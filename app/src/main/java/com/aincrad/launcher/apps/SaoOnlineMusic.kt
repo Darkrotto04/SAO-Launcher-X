@@ -2,6 +2,7 @@ package com.aincrad.launcher.apps
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -133,6 +134,7 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
     val enabled = prefs.sources
     // Tab sesuai sumber yang diaktifkan di Setelan Musik
     val tabs = buildList {
+        if ("CATALOG" in enabled) { add("TOP_ID" to "Top Indonesia"); add("TOP_WORLD" to "Top Dunia") }
         if ("AUDIUS" in enabled) add("AUDIUS" to "Audius")
         if ("ARCHIVE" in enabled) add("ARCHIVE" to "Internet Archive")
         if ("RADIO" in enabled) { add("RADIO_ID" to "Radio Indonesia"); add("RADIO_WORLD" to "Radio Dunia") }
@@ -156,6 +158,8 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
                 runCatching {
                     when (key) {
                         "EXT" -> emptyList()
+                        "TOP_ID" -> if (q.isBlank()) CatalogMusic.chart("id") else CatalogMusic.search(q, "id")
+                        "TOP_WORLD" -> if (q.isBlank()) CatalogMusic.chart("us") else CatalogMusic.search(q, "us")
                         "ARCHIVE" -> ArchiveMusic.search(q)
                         "AUDIUS" -> if (q.isNotBlank()) OnlineMusic.audiusSearch(q) else genres[genre].second.let { g ->
                             if (g != null && g.startsWith("q:")) OnlineMusic.audiusSearch(g.removePrefix("q:")) else OnlineMusic.audiusTrending(g)
@@ -181,7 +185,7 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
                 if (query.isEmpty()) Text(
-                    when (key) { "AUDIUS" -> "Cari lagu / artis di Audius"; "ARCHIVE" -> "Cari di Internet Archive"; "EXT" -> "Ketik judul lagu, lalu pilih aplikasi"; else -> "Cari stasiun radio" },
+                    when (key) { "TOP_ID", "TOP_WORLD" -> "Cari lagu / artis apa saja"; "AUDIUS" -> "Cari lagu / artis di Audius"; "ARCHIVE" -> "Cari di Internet Archive"; "EXT" -> "Ketik judul lagu, lalu pilih aplikasi"; else -> "Cari stasiun radio" },
                     style = SaoTypography.field, color = SaoAppColors.Muted,
                 )
                 BasicTextField(
@@ -261,14 +265,34 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
                                 Text(t.title, style = SaoTypography.chip, color = SaoAppColors.Text, maxLines = 1)
                                 Text(t.artist, style = SaoTypography.itemCaption, color = SaoAppColors.Muted, maxLines = 1)
                             }
-                            Text(if (t.duration > 0) formatDuration(t.duration) else "LIVE", style = SaoTypography.itemCaption, color = if (t.duration > 0) SaoAppColors.Muted else Color(0xFFFF5252))
+                            if (t.album == CatalogMusic.PREVIEW) {
+                                // Cuplikan 30 detik; versi penuh di aplikasi musik pilihan
+                                var full by remember { mutableStateOf(false) }
+                                Text("30s", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                                Box {
+                                    Text(
+                                        "PENUH ↗", style = SaoTypography.itemCaption, color = accent,
+                                        modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).border(1.dp, accent, RoundedCornerShape(50))
+                                            .clickable { full = true }.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                    androidx.compose.material3.DropdownMenu(expanded = full, onDismissRequest = { full = false }) {
+                                        MusicSource.entries.filter { !it.inApp }.forEach { src ->
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text("Putar penuh di ${src.label}") },
+                                                onClick = { full = false; openExternalSearch(ctx, src, "${t.artist} ${t.title}") },
+                                            )
+                                        }
+                                    }
+                                }
+                            } else Text(if (t.duration > 0) formatDuration(t.duration) else "LIVE", style = SaoTypography.itemCaption, color = if (t.duration > 0) SaoAppColors.Muted else Color(0xFFFF5252))
                         }
                     }
                 }
             }
         }
         Text(
-            "Gratis & tanpa iklan: lagu dari Audius (dirilis artis untuk diputar bebas) dan radio internet publik.",
+            if (key.startsWith("TOP")) "Chart diperbarui harian. Cuplikan 30 detik diputar di sini; ketuk PENUH ↗ untuk lagu lengkap di YouTube Music/Spotify/dll."
+            else "Gratis & tanpa iklan: Audius, Internet Archive, dan radio internet publik.",
             style = SaoTypography.itemCaption, color = SaoAppColors.Muted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }

@@ -149,6 +149,7 @@ data class LauncherUiState(
     val gesture: com.aincrad.launcher.data.settings.GestureCfg = com.aincrad.launcher.data.settings.GestureCfg(),
     val gestureServiceOn: Boolean = false,
     val isNewsOpen: Boolean = false,
+    val newsFromLeft: Boolean = false,
     val world: WorldState? = null,
     val homeShortcuts: List<AppInfo> = emptyList(),
     val pendingHomeAdd: Boolean = false,
@@ -182,6 +183,7 @@ private data class LocalState(
     val globalGestureNav: Boolean = false,
     val gestureServiceOn: Boolean = false,
     val isNewsOpen: Boolean = false,
+    val newsFromLeft: Boolean = false,
 )
 
 private data class DeviceSnapshot(
@@ -302,7 +304,8 @@ class LauncherViewModel(
         val action = uiState.value.gestures[gesture] ?: GestureAction.NONE
         when (action) {
             GestureAction.NONE -> Unit
-            GestureAction.NEWS -> local.update { it.copy(isNewsOpen = true) }
+            // Arah transisi mengikuti arah swipe: swipe ke kanan = berita masuk dari kiri
+            GestureAction.NEWS -> local.update { it.copy(isNewsOpen = true, newsFromLeft = gesture == HomeGesture.SWIPE_RIGHT) }
             GestureAction.OPEN_MENU -> openMenu()
             GestureAction.OPEN_SEARCH -> openSearch()
             GestureAction.RECENT_APPS -> openRecentApps()
@@ -1530,6 +1533,7 @@ class LauncherViewModel(
             gesture = s.gesture,
             gestureServiceOn = l.gestureServiceOn,
             isNewsOpen = l.isNewsOpen,
+            newsFromLeft = l.newsFromLeft,
             world = l.world,
             homeShortcuts = s.homeShortcuts.mapNotNull { byKey[it] },
             pendingHomeAdd = l.pendingHomeAdd,
