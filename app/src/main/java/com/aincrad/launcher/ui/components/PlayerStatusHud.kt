@@ -363,7 +363,7 @@ fun HudClock(
                     val a = Math.toRadians(i * 30.0 - 90)
                     val o = Offset(c.x + (r * 0.92f) * kotlin.math.cos(a).toFloat(), c.y + (r * 0.92f) * kotlin.math.sin(a).toFloat())
                     val inr = Offset(c.x + (r * (if (i % 3 == 0) 0.74f else 0.82f)) * kotlin.math.cos(a).toFloat(), c.y + (r * (if (i % 3 == 0) 0.74f else 0.82f)) * kotlin.math.sin(a).toFloat())
-                    drawLine(colors.hudText, inr, o, (if (i % 3 == 0) 3 else 1.5f).dp.toPx())
+                    drawLine(colors.hudText, inr, o, (if (i % 3 == 0) 3f else 1.5f).dp.toPx())
                 }
                 fun hand(deg: Double, len: Float, w: Float, col: Color) {
                     val a = Math.toRadians(deg - 90)
