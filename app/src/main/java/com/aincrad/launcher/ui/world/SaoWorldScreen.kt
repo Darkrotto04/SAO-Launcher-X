@@ -335,6 +335,8 @@ fun SaoWorldScreen(
                 onEditAvatar = actions::worldEditAvatar,
                 onPlaySound = sound,
                 onOptimize = actions::worldOptimize,
+                onSetPet = actions::worldSetPet,
+                onSetMount = actions::worldSetMount,
             )
         }
     }

@@ -38,7 +38,7 @@ import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.filled.Store
+import androidx.compose.material.icons.filled.Backpack
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.Pets
@@ -209,6 +209,37 @@ fun SaoFieldScreen(
                     .statusBarsPadding()
                     .padding(10.dp),
             ) {
+                // Status pemain (kiri atas)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .padding(bottom = 6.dp)
+                        .clip(PanelShape)
+                        .background(Panel)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                ) {
+                    Box(contentAlignment = Alignment.BottomCenter) {
+                        SaoAvatarPortrait(character.look, 38.dp, accent = colors.accent)
+                        Text(
+                            "${character.level}",
+                            style = SaoTypography.chip,
+                            color = Color.White,
+                            modifier = Modifier
+                                .offset(y = 6.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent)
+                                .padding(horizontal = 5.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Bar(engine.hp / engine.maxHp.toFloat(), SaoPalette.HpGreen, "${engine.hp} / ${engine.maxHp}", 130.dp)
+                        Spacer(Modifier.height(3.dp))
+                        Bar(engine.mp / engine.maxMp.toFloat(), Color(0xFF42A5F5), "${engine.mp} / ${engine.maxMp}", 130.dp)
+                        Spacer(Modifier.height(3.dp))
+                        Bar(character.expFraction, Color(0xFFFFD54F), "EXP ${(character.expFraction * 100).roundToInt()}%", 130.dp, thin = true)
+                    }
+                }
                 Text(
                     engine.areaNear().label.uppercase() + " · F1",
                     style = SaoTypography.itemCaption,
@@ -218,7 +249,7 @@ fun SaoFieldScreen(
                         .background(Panel)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
-                Minimap(engine, Modifier.size(150.dp), frame, character)
+                Minimap(engine, Modifier.size(124.dp), frame, character)
                 Spacer(Modifier.height(6.dp))
                 com.aincrad.launcher.ui.world.QuestTracker(
                     character,
@@ -266,13 +297,9 @@ fun SaoFieldScreen(
                 horizontalAlignment = Alignment.End,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SmallButton(Icons.Filled.Person, "Status") {
+                    SmallButton(Icons.Filled.Backpack, "Tas") {
                         onPlaySound(SaoSfx.CLICK)
                         onOpenStatus()
-                    }
-                    SmallButton(Icons.Filled.Store, "Shop") {
-                        onPlaySound(SaoSfx.CLICK)
-                        onOpenShop()
                     }
                     SmallButton(Icons.Filled.Map, "Map") {
                         onPlaySound(SaoSfx.CLICK)
@@ -302,45 +329,6 @@ fun SaoFieldScreen(
             // Notifikasi (quest selesai, drop, level up)
             if (notice != null) {
                 NoticeBanner(notice, noticeId, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 70.dp))
-            }
-
-            // Bawah tengah: avatar + HP/MP
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(PanelShape)
-                        .background(Panel)
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                ) {
-                    Box(contentAlignment = Alignment.BottomCenter) {
-                        SaoAvatarPortrait(character.look, 36.dp, accent = colors.accent)
-                        Text(
-                            "${character.level}",
-                            style = SaoTypography.chip,
-                            color = Color.White,
-                            modifier = Modifier
-                                .offset(y = 6.dp)
-                                .clip(CircleShape)
-                                .background(colors.accent)
-                                .padding(horizontal = 5.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Bar(engine.hp / engine.maxHp.toFloat(), SaoPalette.HpGreen, "${engine.hp} / ${engine.maxHp}", 150.dp)
-                        Spacer(Modifier.height(3.dp))
-                        Bar(engine.mp / engine.maxMp.toFloat(), Color(0xFF42A5F5), "${engine.mp} / ${engine.maxMp}", 150.dp)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Bar(character.expFraction, Color(0xFFFFD54F), "EXP ${(character.expFraction * 100).roundToInt()}%", 220.dp, thin = true)
             }
 
             // Kiri bawah: potion

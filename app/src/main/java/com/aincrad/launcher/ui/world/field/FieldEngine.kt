@@ -378,13 +378,14 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         if (gateDist > 900f) repeat(4 + r.nextInt(4)) {
             val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
             if (!inPond(x, y, 40f) && y > 300f) {
-                val def = Bestiary.floor1.first { it.id == pool[r.nextInt(pool.size)] }
+                val pick = pool[r.nextInt(pool.size)]
+                val def = Bestiary.floor1.firstOrNull { it.id == pick } ?: Bestiary.floor1.first()
                 mons += FieldMonster(nextId++, scaled(def, x, y), x, y)
             }
         }
         // Sarang tetap yang berada di chunk ini
         lairs.filter { (_, _, c) -> c.x >= x0 && c.x < x0 + CHUNK && c.y >= y0 && c.y < y0 + CHUNK }.forEach { (id, n, c) ->
-            val def = Bestiary.floor1.first { it.id == id }
+            val def = Bestiary.floor1.firstOrNull { it.id == id } ?: return@forEach
             repeat(n) {
                 val sp = if (n == 1) 0f else 500f
                 mons += FieldMonster(nextId++, scaled(def, c.x, c.y), c.x + r.nextFloat() * sp * 2 - sp, c.y + r.nextFloat() * sp * 2 - sp)
