@@ -49,6 +49,8 @@ data class MusicState(
     val position: Long = 0,
     val shuffle: Boolean = false,
     val repeat: Boolean = false,
+    val buffering: Boolean = false,
+    val error: String? = null,
 ) {
     val current: Track? get() = queue.getOrNull(index)
 }
@@ -142,7 +144,8 @@ class SaoMusicService : Service() {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var player: MediaPlayer? = null
+    private lateinit var exo: androidx.media3.exoplayer.ExoPlayer
+    private var prepared = false
     private var ticker: Job? = null
     private lateinit var session: MediaSessionCompat
     private lateinit var audio: AudioManager
@@ -151,10 +154,43 @@ class SaoMusicService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         SaoMusic.service = this
         audio = getSystemService(AudioManager::class.java)
+        // ExoPlayer: ikuti redirect https↔http (Audius / radio), dukung HLS, fokus audio otomatis
+        val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setUserAgent("SAOLauncherX/1.0")
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(20_000)
+        exo = androidx.media3.exoplayer.ExoPlayer.Builder(this)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(this, http)))
+            .setAudioAttributes(
+                androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(androidx.media3.common.C.WAKE_MODE_NETWORK)
+            .build()
+        exo.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                SaoMusic.mutable.update { it.copy(buffering = state == androidx.media3.common.Player.STATE_BUFFERING) }
+                if (state == androidx.media3.common.Player.STATE_READY) failures = 0
+                if (state == androidx.media3.common.Player.STATE_ENDED) {
+                    if (SaoMusic.state.value.repeat) { exo.seekTo(0); exo.play() } else step(1)
+                }
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                SaoMusic.mutable.update { it.copy(playing = isPlaying || (exo.playWhenReady && exo.playbackState == androidx.media3.common.Player.STATE_BUFFERING)) }
+                updateSession(); goForeground()
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                SaoMusic.mutable.update { it.copy(error = "Gagal memutar: ${error.errorCodeName}") }
+                if (++failures < SaoMusic.state.value.queue.size.coerceAtMost(5)) step(1) else stopAll()
+            }
+        })
         session = MediaSessionCompat(this, "SaoMusic").apply {
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onPlay() = resume()
@@ -178,7 +214,7 @@ class SaoMusicService : Service() {
         goForeground()
         when (intent?.action) {
             ACTION_PLAY -> startCurrent()
-            ACTION_TOGGLE -> if (player?.isPlaying == true) pause() else resume()
+            ACTION_TOGGLE -> if (exo.playWhenReady) pause() else resume()
             ACTION_NEXT -> step(1)
             ACTION_PREV -> step(-1)
             ACTION_STOP -> stopAll()
@@ -188,53 +224,44 @@ class SaoMusicService : Service() {
 
     private fun startCurrent() {
         val track = SaoMusic.state.value.current ?: return
-        player?.release()
-        player = MediaPlayer().apply {
-            setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            runCatching { setDataSource(this@SaoMusicService, track.uri) }.onFailure {
-                if (++failures < SaoMusic.state.value.queue.size.coerceAtMost(5)) step(1) else stopAll()
-                return
-            }
-            setOnPreparedListener { failures = 0; resume() }
-            setOnCompletionListener {
-                if (SaoMusic.state.value.repeat) { seekTo(0); start() } else step(1)
-            }
-            setOnErrorListener { _, _, _ -> step(1); true }
-            prepareAsync()
-        }
-        SaoMusic.mutable.update { it.copy(position = 0) }
+        SaoMusic.mutable.update { it.copy(position = 0, error = null, buffering = true) }
+        exo.setMediaItem(androidx.media3.common.MediaItem.fromUri(track.uri))
+        exo.prepare()
+        prepared = true
+        exo.playWhenReady = true
+        startTicker()
         updateSession()
     }
 
-    private fun requestFocus(): Boolean {
-        if (Build.VERSION.SDK_INT < 26) return true
-        val req = focus ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setOnAudioFocusChangeListener { change ->
-                when (change) {
-                    AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pause()
-                }
-            }.build().also { focus = it }
-        return audio.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-    }
-
-    private fun resume() {
-        val p = player ?: run { startCurrent(); return }
-        if (!requestFocus()) return
-        runCatching { p.start() }
-        SaoMusic.mutable.update { it.copy(playing = true) }
+    private fun startTicker() {
         ticker?.cancel()
         ticker = scope.launch {
             while (isActive) {
-                runCatching { player?.currentPosition?.toLong() }.getOrNull()?.let { pos -> SaoMusic.mutable.update { it.copy(position = pos) } }
+                val pos = exo.currentPosition
+                val dur = exo.duration
+                SaoMusic.mutable.update { s ->
+                    // Durasi asli dari stream bila metadata awal kosong
+                    val fixed = if (dur > 0 && s.current != null && s.current!!.duration <= 0 && !exo.isCurrentMediaItemLive) {
+                        s.copy(queue = s.queue.toMutableList().also { q -> q[s.index] = q[s.index].copy(duration = dur) })
+                    } else s
+                    fixed.copy(position = pos)
+                }
                 delay(500)
             }
         }
+    }
+
+    private fun resume() {
+        if (!prepared) { startCurrent(); return }
+        exo.playWhenReady = true
+        SaoMusic.mutable.update { it.copy(playing = true) }
+        startTicker()
         updateSession()
         goForeground()
     }
 
     private fun pause() {
-        runCatching { player?.pause() }
+        exo.playWhenReady = false
         ticker?.cancel()
         SaoMusic.mutable.update { it.copy(playing = false) }
         updateSession()
@@ -256,17 +283,16 @@ class SaoMusicService : Service() {
     }
 
     fun seekTo(ms: Long) {
-        runCatching { player?.seekTo(ms.toInt()) }
+        exo.seekTo(ms)
         SaoMusic.mutable.update { it.copy(position = ms) }
         updateSession()
     }
 
     private fun stopAll() {
         ticker?.cancel()
-        player?.release()
-        player = null
-        SaoMusic.mutable.update { it.copy(playing = false) }
-        if (Build.VERSION.SDK_INT >= 26) focus?.let { audio.abandonAudioFocusRequest(it) }
+        exo.stop()
+        prepared = false
+        SaoMusic.mutable.update { it.copy(playing = false, buffering = false) }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -337,8 +363,7 @@ class SaoMusicService : Service() {
         SaoMusic.service = null
         ticker?.cancel()
         scope.cancel()
-        player?.release()
-        player = null
+        exo.release()
         session.release()
         SaoMusic.mutable.update { it.copy(playing = false) }
         super.onDestroy()

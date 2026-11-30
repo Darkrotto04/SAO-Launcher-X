@@ -76,6 +76,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -148,6 +149,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
     val overlayOpen by rememberUpdatedState(state.world != null || state.isNewsOpen)
 
     val buttonCenters = remember { mutableStateMapOf<SaoMenuCategory, Float>() }
+    val music by com.aincrad.launcher.apps.SaoMusic.state.collectAsState()
+    var musicMini by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var panelBounds by remember { mutableStateOf(Rect.Zero) }
 
     val contactsPermission = rememberLauncherForActivityResult(
@@ -251,6 +254,16 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             onClick = { viewModel.openCharacter() },
         )
 
+        // Pulau mini musik di atas (seperti Dynamic Island / Now Bar)
+        AnimatedVisibility(
+            visible = music.current != null && musicMini,
+            enter = androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 400f), initialScale = 0.4f) + fadeIn(),
+            exit = androidx.compose.animation.scaleOut(targetScale = 0.4f) + fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp),
+        ) {
+            NowPlayingIsland(music) { musicMini = false }
+        }
+
         // Widget jam: tahan lalu geser; posisi disimpan sebagai fraksi layar
         if (state.homeStyle.clockOn) {
             val st = state.homeStyle
@@ -294,6 +307,16 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 .padding(bottom = 12.dp),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                AnimatedVisibility(
+                    visible = music.current != null && !musicMini,
+                    enter = androidx.compose.animation.slideInVertically { it } + fadeIn(),
+                    exit = androidx.compose.animation.slideOutVertically { -it * 3 } + androidx.compose.animation.scaleOut(targetScale = 0.3f) + fadeOut(),
+                ) {
+                    Column {
+                        NowPlayingCard(music) { musicMini = true }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
                 if (state.honeycomb) HoneycombHome(
                     apps = state.homeShortcuts,
                     iconScale = state.iconScale,

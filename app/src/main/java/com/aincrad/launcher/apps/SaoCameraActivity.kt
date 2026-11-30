@@ -294,6 +294,8 @@ class SaoCameraActivity : SaoAppActivity() {
         var back by remember { mutableStateOf(true) }
         var flash by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
         var zoomRatio by remember { mutableFloatStateOf(1f) }
+        var useWide by remember { mutableStateOf(false) }
+        var wideId by remember { mutableStateOf<String?>(null) }
         var camera by remember { mutableStateOf<Camera?>(null) }
         var last by remember { mutableStateOf<Uri?>(null) }
         var lastVideo by remember { mutableStateOf(false) }
@@ -360,7 +362,7 @@ class SaoCameraActivity : SaoAppActivity() {
                 .build()
         }
 
-        LaunchedEffect(back, mode, imageCapture, videoCapture) {
+        LaunchedEffect(back, mode, imageCapture, videoCapture, useWide) {
             val future = ProcessCameraProvider.getInstance(ctx)
             future.addListener({
                 runCatching {
@@ -372,7 +374,29 @@ class SaoCameraActivity : SaoAppActivity() {
                             ).build(),
                         )
                         .build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-                    var selector = if (back) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
+                    // Cari lensa ultrawide (bidang pandang terlebar) di antara kamera belakang
+                    if (wideId == null) {
+                        wideId = runCatching {
+                            val backs = provider.availableCameraInfos.filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }
+                            fun fov(ci: androidx.camera.core.CameraInfo): Float {
+                                val c2 = Camera2CameraInfo.from(ci)
+                                val f = c2.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.minOrNull() ?: return 0f
+                                val w = c2.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)?.width ?: return 0f
+                                return w / f
+                            }
+                            val widest = backs.maxByOrNull { fov(it) }
+                            val def = backs.firstOrNull()
+                            if (widest != null && def != null && fov(widest) > fov(def) * 1.25f) Camera2CameraInfo.from(widest).cameraId else ""
+                        }.getOrDefault("")
+                    }
+                    val wid = wideId
+                    var selector = when {
+                        back && useWide && !wid.isNullOrEmpty() -> CameraSelector.Builder()
+                            .addCameraFilter { infos -> infos.filter { runCatching { Camera2CameraInfo.from(it).cameraId == wid }.getOrDefault(false) } }
+                            .build()
+                        back -> CameraSelector.DEFAULT_BACK_CAMERA
+                        else -> CameraSelector.DEFAULT_FRONT_CAMERA
+                    }
                     provider.unbindAll()
                     // Pemrosesan bawaan HP (bokeh / malam / HDR) lewat CameraX Extensions bila vendor mendukung
                     val ext = when (mode) {
@@ -689,19 +713,26 @@ class SaoCameraActivity : SaoAppActivity() {
                 }
                 // Tombol zoom cepat 0.6x … 200x
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(0.6f, 1f, 2f, 3f, 5f, 10f, 30f, 60f, 100f, 200f).filter { it >= minZoom - 0.01f }.forEach { z ->
-                        val sel = kotlin.math.abs(zoomRatio - z) < z * 0.05f
+                    listOf(0.6f, 1f, 2f, 3f, 5f, 10f, 30f, 60f, 100f, 200f).forEach { z ->
+                        val sel = if (z < 1f) useWide || zoomRatio < 0.95f else !useWide && kotlin.math.abs(zoomRatio - z) < z * 0.05f
                         Text(
                             if (z < 1f) "${z}x" else "${z.toInt()}x",
                             style = SaoTypography.chip,
                             color = if (sel) Color(0xFF0B1424) else Color.White,
-                            modifier = Modifier.clip(CircleShape).background(if (sel) accent else Color.White.copy(alpha = 0.12f)).clickable { zoomRatio = z }.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier.clip(CircleShape).background(if (sel) accent else Color.White.copy(alpha = 0.12f)).clickable {
+                                when {
+                                    z >= 1f -> { useWide = false; zoomRatio = z }
+                                    minZoom < 1f && !useWide -> zoomRatio = minZoom.coerceAtLeast(0.5f)
+                                    !wideId.isNullOrEmpty() -> { useWide = true; zoomRatio = 1f }
+                                    else -> toast("Lensa ultrawide 0.6x tidak dibuka Xiaomi untuk aplikasi lain")
+                                }
+                            }.padding(horizontal = 9.dp, vertical = 5.dp),
                         )
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        (if (zoomRatio < 10f) "%.1fx" else "%.0fx").format(zoomRatio) + if (digital > 1.01f) " DIGITAL" else "",
+                        if (useWide) "0.6x UW" else (if (zoomRatio < 10f) "%.1fx" else "%.0fx").format(zoomRatio) + if (digital > 1.01f) " DIGITAL" else "",
                         style = SaoTypography.chip, color = if (digital > 1.01f) Color(0xFFFFD54F) else Color.White,
                         modifier = Modifier.width(96.dp),
                     )
@@ -710,7 +741,7 @@ class SaoCameraActivity : SaoAppActivity() {
                     val hi = kotlin.math.ln(MAX_ZOOM.toDouble())
                     Slider(
                         value = ((kotlin.math.ln(zoomRatio.toDouble()) - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f),
-                        onValueChange = { t -> zoomRatio = kotlin.math.exp(lo + (hi - lo) * t).toFloat() },
+                        onValueChange = { t -> useWide = false; zoomRatio = kotlin.math.exp(lo + (hi - lo) * t).toFloat() },
                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.2f)),
                         modifier = Modifier.weight(1f),
                     )

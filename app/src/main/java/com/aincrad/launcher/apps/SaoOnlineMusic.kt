@@ -3,6 +3,7 @@ package com.aincrad.launcher.apps
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -97,8 +98,10 @@ object OnlineMusic {
         }
     }
 
-    fun audiusTrending(): List<Track> = runCatching { audiusTracks("/v1/tracks/trending?limit=50") }.getOrElse { audiusHost = null; throw it }
-    fun audiusSearch(q: String): List<Track> = runCatching { audiusTracks("/v1/tracks/search?query=${enc(q)}&limit=50") }.getOrElse { audiusHost = null; throw it }
+    fun audiusTrending(genre: String? = null): List<Track> = runCatching {
+        audiusTracks("/v1/tracks/trending?limit=100" + (genre?.let { "&genre=${enc(it)}" } ?: ""))
+    }.getOrElse { audiusHost = null; throw it }
+    fun audiusSearch(q: String): List<Track> = runCatching { audiusTracks("/v1/tracks/search?query=${enc(q)}&limit=100") }.getOrElse { audiusHost = null; throw it }
 
     private fun stations(json: String): List<Track> {
         val a = JSONArray(json)
@@ -130,6 +133,9 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
     var list by remember { mutableStateOf<List<Track>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    // Kategori Audius: luar negeri (genre trending) & Indonesia (pencarian)
+    val genres = listOf("Trending Dunia" to null, "🇮🇩 Indonesia" to "q:indonesia", "Lagu Indo" to "q:lagu indonesia", "Dangdut" to "q:dangdut", "Pop" to "Pop", "Hip-Hop" to "Hip-Hop/Rap", "Elektronik" to "Electronic", "Lo-Fi" to "Lo-Fi", "Rock" to "Rock", "R&B" to "R&B/Soul", "Anime" to "q:anime")
+    var genre by remember { mutableIntStateOf(0) }
 
     fun load(q: String) {
         list = null; error = null
@@ -137,7 +143,9 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     when (tab) {
-                        0 -> if (q.isBlank()) OnlineMusic.audiusTrending() else OnlineMusic.audiusSearch(q)
+                        0 -> if (q.isNotBlank()) OnlineMusic.audiusSearch(q) else genres[genre].second.let { g ->
+                            if (g != null && g.startsWith("q:")) OnlineMusic.audiusSearch(g.removePrefix("q:")) else OnlineMusic.audiusTrending(g)
+                        }
                         1 -> if (q.isBlank()) OnlineMusic.radioIndonesia() else OnlineMusic.radioSearch(q)
                         else -> OnlineMusic.radioTop()
                     }
@@ -146,7 +154,7 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
             r.onSuccess { list = it }.onFailure { error = "Gagal memuat (${it.javaClass.simpleName}). Cek koneksi internet." }
         }
     }
-    LaunchedEffect(tab, reload) { load(query) }
+    LaunchedEffect(tab, reload, genre) { load(query) }
 
     Column(modifier) {
         SaoTabs(listOf("Audius (lagu)", "Radio Indonesia", "Radio Dunia"), tab, { tab = it; query = "" })
@@ -168,6 +176,19 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
                 )
             }
         }
+        if (tab == 0) {
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                genres.forEachIndexed { i, (n, _) ->
+                    Text(
+                        n, style = SaoTypography.chip, color = if (genre == i) Color(0xFF0B1424) else SaoAppColors.Text,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (genre == i) accent else Color.White.copy(alpha = 0.08f))
+                            .clickable { genre = i; query = "" }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+        music.error?.let { Text(it, style = SaoTypography.itemCaption, color = Color(0xFFFF8A80), modifier = Modifier.padding(horizontal = 12.dp)) }
+        if (music.buffering) Text("Menyambungkan stream…", style = SaoTypography.itemCaption, color = accent, modifier = Modifier.padding(horizontal = 12.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val l = list
             when {
