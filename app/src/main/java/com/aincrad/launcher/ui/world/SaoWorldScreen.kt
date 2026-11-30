@@ -356,19 +356,21 @@ private fun LoginStage(
     var menuFor by remember { mutableStateOf<Int?>(null) }
     var dialog by remember { mutableStateOf<Pair<String, Int>?>(null) } // (jenis, slot)
     val chosen = state.slots.getOrNull(selected)
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(20.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.fillMaxWidth()) {
             Text("SAO WORLD", style = SaoTypography.hudClock, color = colors.accent)
             Text("PILIH AKUN · 1 slot = 1 karakter", style = SaoTypography.hudDate, color = Color.White.copy(alpha = 0.7f))
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Kartu akun + tombol kanan: lingkaran rata atas kartu, tombol kembali rata bawah kartu
+            Row(Modifier.fillMaxWidth().height(200.dp)) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (i in 0 until 3) {
                     val slot = state.slots.getOrNull(i)
                     val sel = i == selected
@@ -444,6 +446,43 @@ private fun LoginStage(
                     }
                 }
             }
+            Spacer(Modifier.width(20.dp))
+            Column(
+                Modifier.fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(146.dp)
+                        .clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = 0.55f), colors.accent.copy(alpha = 0.1f))))
+                        .border(2.dp, colors.accent, CircleShape)
+                        .clickable {
+                            onPlaySound(SaoSfx.MENU_OPEN)
+                            onStart(selected)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (chosen == null) "BUAT\nKARAKTER" else "LINK\nSTART", style = SaoTypography.dialogTitle, color = Color.White, textAlign = TextAlign.Center)
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.1f))
+                        .clickable {
+                            onPlaySound(SaoSfx.CLICK)
+                            onClose()
+                        }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("KEMBALI KE LAUNCHER", style = SaoTypography.chip, color = Color.White)
+                }
+            }
+            }
             Spacer(Modifier.height(10.dp))
             Text(
                 if (chosen == null) "Akun kosong: pilih gender, ras dan class. Ras tidak bisa diganti setelahnya."
@@ -451,39 +490,6 @@ private fun LoginStage(
                 style = SaoTypography.itemCaption,
                 color = Color.White.copy(alpha = 0.6f),
             )
-        }
-        Spacer(Modifier.width(24.dp))
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(150.dp)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = 0.55f), colors.accent.copy(alpha = 0.1f))))
-                    .border(2.dp, colors.accent, CircleShape)
-                    .clickable {
-                        onPlaySound(SaoSfx.MENU_OPEN)
-                        onStart(selected)
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(if (chosen == null) "BUAT\nKARAKTER" else "LINK\nSTART", style = SaoTypography.dialogTitle, color = Color.White, textAlign = TextAlign.Center)
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.1f))
-                    .clickable {
-                        onPlaySound(SaoSfx.CLICK)
-                        onClose()
-                    }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("KEMBALI KE LAUNCHER", style = SaoTypography.chip, color = Color.White)
-            }
         }
     }
     dialog?.let { (kind, i) ->

@@ -196,6 +196,17 @@ class LauncherSettings(context: Context) {
 
     // ---------------- Shortcut layar utama ----------------
 
+    /** Pindahkan shortcut ke posisi tertentu (drag & drop). */
+    suspend fun moveHomeShortcutTo(appKey: String, index: Int) {
+        store.edit { prefs ->
+            val list = prefs[KEY_HOME_SHORTCUTS]?.split(PAIR_SEP)?.filter { it.isNotBlank() }.orEmpty().toMutableList()
+            if (list.remove(appKey)) {
+                list.add(index.coerceIn(0, list.size), appKey)
+                prefs[KEY_HOME_SHORTCUTS] = list.joinToString(PAIR_SEP)
+            }
+        }
+    }
+
     /** Geser posisi shortcut (delta -1 = ke kiri, +1 = ke kanan). */
     suspend fun moveHomeShortcut(appKey: String, delta: Int) {
         store.edit { prefs ->

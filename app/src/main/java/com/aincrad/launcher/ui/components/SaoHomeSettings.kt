@@ -63,6 +63,8 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
     SaoSwitchRow("Menu samping di kanan", "Pindahkan menu bulat SAO ke sisi kanan.", d.sidebarRight) { onPlaySound(SaoSfx.CLICK); d.onSidebarRight(it) }
     SaoSwitchRow("Petunjuk gesture", "Teks petunjuk di bawah layar.", d.showHint) { onPlaySound(SaoSfx.CLICK); d.onShowHint(it) }
 
+    ChipRow("Rotasi layar utama", listOf("Otomatis", "Ikuti sistem", "Potret"), st.rotation) { i -> style { it.copy(rotation = i) } }
+    Text("Login SAO World selalu landscape.", style = SaoTypography.itemCaption, color = colors.textSecondary)
     ChipRow("Bentuk ikon", listOf("Bulat", "Heksagon", "Squircle", "Kotak"), st.iconShape) { i -> style { it.copy(iconShape = i) } }
     SaoSwitchRow("Cincin ikon", "Bingkai SAO di sekeliling ikon.", st.iconRing) { on -> style { it.copy(iconRing = on) } }
     ChipRow("Ikon per baris", listOf("3", "4", "5", "6"), st.columns - 3) { i -> style { it.copy(columns = i + 3) } }

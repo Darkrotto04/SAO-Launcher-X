@@ -51,12 +51,48 @@ class SaoGestureService : AccessibilityService() {
     private var ball: BallView? = null
     private var ballParams: WindowManager.LayoutParams? = null
     private var menu: View? = null
+    private var locked = false
+    private var pendingTap: Runnable? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Sembunyikan saat layar mati / lockscreen / screensaver; muncul lagi setelah HP dibuka. */
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_SCREEN_OFF -> setLocked(true)
+                Intent.ACTION_USER_PRESENT -> setLocked(false)
+                Intent.ACTION_SCREEN_ON -> setLocked(isKeyguard())
+                Intent.ACTION_DREAMING_STARTED -> setLocked(true)
+                Intent.ACTION_DREAMING_STOPPED -> setLocked(isKeyguard())
+            }
+        }
+    }
+
+    private fun isKeyguard(): Boolean = runCatching {
+        getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+    }.getOrDefault(false)
+
+    private fun setLocked(l: Boolean) {
+        if (locked == l) return
+        locked = l
+        if (l) closeMenu()
+        val vis = if (l) View.GONE else View.VISIBLE
+        edges.forEach { it.visibility = vis }
+        bottom?.visibility = vis
+        ball?.visibility = vis
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         wm = getSystemService(WindowManager::class.java)
+        val f = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_DREAMING_STARTED); addAction(Intent.ACTION_DREAMING_STOPPED)
+        }
+        runCatching { registerReceiver(screenReceiver, f) }
+        locked = isKeyguard()
         val settings = (application as SaoLauncherApp).container.settings
         scope.launch {
             settings.settings.map { it.gesture }.distinctUntilChanged { a, b -> a.copy(ballX = 0, ballY = 0) == b.copy(ballX = 0, ballY = 0) }.collect { c ->
@@ -66,11 +102,15 @@ class SaoGestureService : AccessibilityService() {
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Cadangan: cek ulang status lockscreen saat jendela berganti
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) setLocked(isKeyguard())
+    }
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
         removeAll()
+        runCatching { unregisterReceiver(screenReceiver) }
         scope.cancel()
         super.onDestroy()
     }
@@ -107,6 +147,10 @@ class SaoGestureService : AccessibilityService() {
             runCatching { wm.addView(v, overlayParams((resources.displayMetrics.widthPixels * 0.5f).toInt(), dp(16), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)) }.onSuccess { bottom = v }
         }
         if (cfg.ball) addBall()
+        // Terapkan status kunci layar ke overlay baru
+        val l = locked
+        locked = !l
+        setLocked(l)
     }
 
     // ------------------------------------------------------------------ bola melayang
@@ -141,7 +185,18 @@ class SaoGestureService : AccessibilityService() {
                             s.setGestureCfg(cfg.copy(ballX = nx, ballY = ny).also { cfg = it })
                         }
                     } else {
-                        if (menu == null) openMenu() else closeMenu()
+                        // Ketuk 2x = langsung ke Home; ketuk 1x = buka/tutup menu
+                        val p0 = pendingTap
+                        if (p0 != null) {
+                            handler.removeCallbacks(p0)
+                            pendingTap = null
+                            closeMenu()
+                            goHome()
+                        } else {
+                            val r = Runnable { pendingTap = null; if (menu == null) openMenu() else closeMenu() }
+                            pendingTap = r
+                            handler.postDelayed(r, 260)
+                        }
                     }
                 }
             }
@@ -182,7 +237,7 @@ class SaoGestureService : AccessibilityService() {
             add(item("🌐  SAO Browser") { openApp("SaoBrowserActivity") })
             add(item("♪  SAO Musik") { openApp("SaoMusicActivity") })
             add(item("☎  SAO Telepon") { openApp("SaoDialerActivity") })
-            add(item("✕  Tutup menu") { })
+            add(item("✕  Tutup menu  (ketuk bola 2x = Home)") { })
         }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
         val title = TextView(this).apply {

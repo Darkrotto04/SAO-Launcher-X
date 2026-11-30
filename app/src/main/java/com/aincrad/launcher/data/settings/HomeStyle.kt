@@ -17,10 +17,12 @@ data class HomeStyle(
     val customBg: String = "",
     /** Transparansi panel ikon 0..0.9. */
     val panelAlpha: Float = 0.32f,
+    /** Rotasi layar utama: 0 otomatis (sensor), 1 ikuti kunci rotasi sistem, 2 potret. */
+    val rotation: Int = 0,
 ) {
     fun encode(): String = listOf(
         "s=$iconShape", "r=$iconRing", "l=$showLabels", "f=$labelFont", "z=$labelSize",
-        "c=$columns", "d=$bgDim", "p=$panelAlpha", "b=${customBg.replace(";", "%3B")}",
+        "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "b=${customBg.replace(";", "%3B")}",
     ).joinToString(";")
 
     companion object {
@@ -37,6 +39,7 @@ data class HomeStyle(
                 columns = (m["c"]?.toIntOrNull() ?: d.columns).coerceIn(3, 6),
                 bgDim = m["d"]?.toFloatOrNull() ?: d.bgDim,
                 panelAlpha = m["p"]?.toFloatOrNull() ?: d.panelAlpha,
+                rotation = m["o"]?.toIntOrNull() ?: d.rotation,
                 customBg = m["b"]?.replace("%3B", ";").orEmpty(),
             )
         }

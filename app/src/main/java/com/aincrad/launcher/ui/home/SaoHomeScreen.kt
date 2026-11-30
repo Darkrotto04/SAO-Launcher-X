@@ -8,6 +8,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -150,7 +157,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
 
     val worldOpen = state.world != null
     ImmersiveBars(hideNavBar = state.hideNavBar || worldOpen, hideStatusBar = state.hideStatusBar || worldOpen)
-    WorldOrientation(landscape = worldOpen)
+    WorldOrientation(landscape = worldOpen, rotation = state.homeStyle.rotation)
 
     LaunchedEffect(state.isMenuOpen) {
         if (!state.isMenuOpen) {
@@ -269,7 +276,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         viewModel.playSound(SaoSfx.CLICK)
                         viewModel.startAddHomeShortcut()
                     },
-                    onMove = viewModel::moveHomeShortcut,
+                    onMoveTo = viewModel::moveHomeShortcutTo,
                     onPlaySound = viewModel::playSound,
                 ) else HomeShortcutDock(
                     apps = state.homeShortcuts,
@@ -705,13 +712,15 @@ private fun HomeShortcutDock(
 
 /** Paksa landscape saat SAO World terbuka; kembali bebas setelah ditutup. */
 @Composable
-private fun WorldOrientation(landscape: Boolean) {
+private fun WorldOrientation(landscape: Boolean, rotation: Int) {
     val activity = LocalContext.current as? Activity
-    DisposableEffect(landscape) {
-        activity?.requestedOrientation = if (landscape) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    DisposableEffect(landscape, rotation) {
+        activity?.requestedOrientation = when {
+            landscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            rotation == 2 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            rotation == 1 -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            // HP berdiri = potret, ditidurkan = landscape (sensor, termasuk saat kunci rotasi aktif)
+            else -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         }
         onDispose { }
     }
@@ -720,10 +729,10 @@ private fun WorldOrientation(landscape: Boolean) {
 
 /**
  * Layar utama gaya sarang lebah: hanya 1 tombol Home bulat.
- * Ketuk → ikon bulat muncul dari bawah tersusun heksagonal (transisi pegas seperti menu utama).
- * Mode ATUR: geser posisi ikon ke kiri/kanan.
+ * Ketuk → ikon muncul dari bawah tersusun heksagonal.
+ * Sentuh & tahan ikon → mode atur: ikon bergetar, seret ke posisi mana pun lalu lepas.
+ * Ketuk ikon saat mode atur → opsi (lepas dari layar utama). Ketuk area kosong / tombol Home → selesai.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HoneycombHome(
     apps: List<AppInfo>,
@@ -732,14 +741,23 @@ private fun HoneycombHome(
     onClick: (AppInfo) -> Unit,
     onLongClick: (AppInfo) -> Unit,
     onAdd: () -> Unit,
-    onMove: (AppInfo, Int) -> Unit,
+    onMoveTo: (AppInfo, Int) -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     val colors = SaoTheme.colors
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var open by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    val centers = remember { mutableStateMapOf<String, Offset>() }
+    // Urutan lokal saat menyeret (agar ikon lain bergeser langsung)
+    var order by remember { mutableStateOf(apps) }
+    LaunchedEffect(apps) { if (dragKey == null) order = apps }
     val cell = (54f * iconScale).dp
     val gap = 8.dp
+    val wiggle = rememberInfiniteTransition(label = "wiggle")
+    val angle by wiggle.animateFloat(-3f, 3f, infiniteRepeatable(tween(140), RepeatMode.Reverse), label = "ang")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(
             visible = open,
@@ -747,8 +765,7 @@ private fun HoneycombHome(
                 androidx.compose.animation.scaleIn(spring(dampingRatio = 0.7f, stiffness = 380f), initialScale = 0.6f) + fadeIn(tween(220)),
             exit = androidx.compose.animation.slideOutVertically(tween(180)) { it / 2 } + androidx.compose.animation.scaleOut(tween(180), targetScale = 0.7f) + fadeOut(tween(160)),
         ) {
-            val cells: List<AppInfo?> = if (apps.size < MAX_HOME_SHORTCUTS) apps + null else apps
-            // Baris berselang 4-3-4 dengan offset setengah sel → pola sarang lebah
+            val cells: List<AppInfo?> = if (editing) order else order + null
             val rows = buildList {
                 var i = 0; var r = 0
                 while (i < cells.size) { val n = if (r % 2 == 0) style.columns else style.columns - 1; add(cells.subList(i, minOf(cells.size, i + n))); i += n; r++ }
@@ -771,21 +788,39 @@ private fun HoneycombHome(
                     .heightIn(max = maxH)
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color.Black.copy(alpha = style.panelAlpha))
-                    .verticalScroll(rememberScrollState())
-                    .border(1.dp, colors.hudBarBorder.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                    .border(1.dp, (if (editing) Color(0xFFFFD54F) else colors.hudBarBorder).copy(alpha = 0.5f), RoundedCornerShape(28.dp))
+                    .pointerInput(editing) { detectTapGestures { if (editing) editing = false } }
+                    .verticalScroll(rememberScrollState(), enabled = dragKey == null)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
+                if (editing) Text("Seret ikon ke posisi baru · ketuk area kosong untuk selesai", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
                 rows.forEachIndexed { ri, row ->
-                    var staggered = 0
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                         row.forEachIndexed { ci, app ->
                             val index = rows.take(ri).sumOf { it.size } + ci
                             var shown by remember { mutableStateOf(false) }
                             LaunchedEffect(Unit) { kotlinx.coroutines.delay(25L * minOf(index, 16)); shown = true }
                             val sc by animateFloatAsState(if (shown) 1f else 0.3f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "hc")
+                            val key = app?.key
+                            val isDragged = key != null && key == dragKey
+                            var skipTap by remember { mutableStateOf(false) }
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.width(cell + 10.dp).graphicsLayer { scaleX = sc; scaleY = sc; alpha = sc },
+                                modifier = Modifier
+                                    .width(cell + 10.dp)
+                                    .zIndex(if (isDragged) 10f else 0f)
+                                    .onGloballyPositioned { c ->
+                                        if (key != null && !isDragged) {
+                                            val p = c.positionInRoot()
+                                            centers[key] = Offset(p.x + c.size.width / 2f, p.y + c.size.height / 2f)
+                                        }
+                                    }
+                                    .graphicsLayer {
+                                        val k = if (isDragged) 1.18f else sc
+                                        scaleX = k; scaleY = k; alpha = sc
+                                        rotationZ = if (editing && !isDragged && app != null) angle * (if (index % 2 == 0) 1 else -1) else 0f
+                                        if (isDragged) { translationX = dragOffset.x; translationY = dragOffset.y }
+                                    },
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -793,39 +828,70 @@ private fun HoneycombHome(
                                         .clip(shape)
                                         .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), colors.accent.copy(alpha = 0.35f))))
                                         .border(if (style.iconRing || editing) 2.dp else 0.dp, if (editing) Color(0xFFFFD54F) else if (style.iconRing) colors.hudBarBorder else Color.Transparent, shape)
-                                        .combinedClickable(
-                                            onClick = { if (app == null) onAdd() else if (!editing) { open = false; onClick(app) } },
-                                            onLongClick = { if (app != null) onLongClick(app) },
-                                        ),
+                                        .pointerInput(app, editing) {
+                                            detectTapGestures(onTap = {
+                                                if (skipTap) { skipTap = false; return@detectTapGestures }
+                                                when {
+                                                    app == null -> onAdd()
+                                                    editing -> onLongClick(app)
+                                                    else -> { open = false; onClick(app) }
+                                                }
+                                            })
+                                        }
+                                        .pointerInput(app) {
+                                            if (app == null) return@pointerInput
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = {
+                                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                    onPlaySound(SaoSfx.CLICK)
+                                                    editing = true
+                                                    skipTap = true
+                                                    dragKey = app.key
+                                                    dragOffset = Offset.Zero
+                                                },
+                                                onDrag = { ch, amount ->
+                                                    ch.consume()
+                                                    dragOffset += amount
+                                                    val from = centers[app.key] ?: Offset.Zero
+                                                    val pos = from + dragOffset
+                                                    // Ikon terdekat dengan posisi jari = posisi tujuan
+                                                    val target = order.filter { it.key != app.key }
+                                                        .minByOrNull { o -> centers[o.key]?.let { (it - pos).getDistance() } ?: Float.MAX_VALUE }
+                                                    val tc = target?.let { centers[it.key] }
+                                                    if (from != Offset.Zero && target != null && tc != null && (tc - pos).getDistance() < cell.toPx() * 0.6f) {
+                                                        val ti = order.indexOf(target)
+                                                        val cur = order.indexOf(app)
+                                                        if (ti != cur) {
+                                                            val oldCenter = centers[app.key] ?: from
+                                                            order = order.toMutableList().apply { remove(app); add(ti, app) }
+                                                            // Jaga ikon tetap di bawah jari setelah tukar posisi
+                                                            dragOffset += oldCenter - tc
+                                                            centers[app.key] = tc
+                                                        }
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    skipTap = false
+                                                    val i = order.indexOf(app)
+                                                    dragKey = null
+                                                    dragOffset = Offset.Zero
+                                                    if (i >= 0) onMoveTo(app, i)
+                                                },
+                                                onDragCancel = { skipTap = false; dragKey = null; dragOffset = Offset.Zero; order = apps },
+                                            )
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (app != null) Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(cell * (if (style.iconRing) 0.72f else 0.86f)).clip(shape))
                                     else Icon(Icons.Filled.Add, contentDescription = "Tambah", tint = colors.accent)
                                 }
-                                if (editing && app != null) {
-                                    Row {
-                                        Text("◀", color = Color.White, style = SaoTypography.chip, modifier = Modifier.clip(CircleShape).clickable { onPlaySound(SaoSfx.CLICK); onMove(app, -1) }.padding(horizontal = 6.dp))
-                                        Text("▶", color = Color.White, style = SaoTypography.chip, modifier = Modifier.clip(CircleShape).clickable { onPlaySound(SaoSfx.CLICK); onMove(app, 1) }.padding(horizontal = 6.dp))
-                                    }
-                                } else if (style.showLabels) {
+                                if (style.showLabels) {
                                     Text(app?.label ?: "TAMBAH", style = labelStyle, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            staggered++
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    if (editing) "SELESAI" else "ATUR POSISI",
-                    style = SaoTypography.chip,
-                    color = if (editing) Color(0xFF0B1424) else Color.White,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (editing) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.12f))
-                        .clickable { onPlaySound(SaoSfx.CLICK); editing = !editing }
-                        .padding(horizontal = 14.dp, vertical = 5.dp),
-                )
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -836,19 +902,21 @@ private fun HoneycombHome(
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = 0.9f), colors.accent.copy(alpha = 0.35f))))
                 .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
-                .clickable { onPlaySound(if (open) SaoSfx.CLICK else SaoSfx.MENU_OPEN); open = !open; if (!open) editing = false },
+                .clickable {
+                    onPlaySound(if (open) SaoSfx.CLICK else SaoSfx.MENU_OPEN)
+                    if (editing) editing = false else { open = !open }
+                },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (open) Icons.Filled.Add else Icons.Filled.Home,
+                if (editing) Icons.Filled.Check else if (open) Icons.Filled.Add else Icons.Filled.Home,
                 contentDescription = "Home",
                 tint = Color.White,
-                modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = rot },
+                modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = if (editing) 0f else rot },
             )
         }
     }
 }
-
 
 /** Bentuk heksagon untuk ikon. */
 private val HexShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
