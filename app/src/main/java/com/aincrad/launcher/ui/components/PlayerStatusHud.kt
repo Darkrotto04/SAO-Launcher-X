@@ -116,70 +116,66 @@ fun PlayerStatusHud(
 
     Column(
         modifier = modifier
-            .widthIn(min = 260.dp, max = 380.dp)
+            .fillMaxWidth()
             .then(clickModifier)
             .semantics {
                 contentDescription = "${state.playerName}, level ${state.level}, HP $battery persen"
             },
     ) {
-        // Potret di kiri; kanan: nama paling atas → HP + angka baterai sejajar → MP → ST
-        Row(verticalAlignment = Alignment.Top) {
+        // 1. Potret + nama akun (paling atas) + level
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(50.dp)
                     .clip(CircleShape)
                     .background(colors.hudBarTrack)
                     .border(2.dp, hpColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                SaoAvatarPortrait(state.avatar, 52.dp, accent = colors.accent)
+                SaoAvatarPortrait(state.avatar, 48.dp, accent = colors.accent)
             }
             Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                // 1. Nama akun + level
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .clip(SlantedPlateShape)
-                            .background(Brush.verticalGradient(listOf(colors.hudPlate, lerp(colors.hudPlate, Color.Black, 0.12f))))
-                            .padding(start = 10.dp, end = 18.dp, top = 2.dp, bottom = 2.dp),
-                    ) {
-                        Text(text = state.playerName.uppercase(), style = SaoTypography.hudName, color = colors.hudPlateText, maxLines = 1)
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(SkewedTagShape)
-                            .background(colors.hudBarTrack)
-                            .padding(horizontal = 10.dp, vertical = 1.dp),
-                    ) {
-                        Text(text = "LV ${state.level}", style = SaoTypography.hudLabel, color = colors.hudText)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                // 2. HP bar + angka baterai sejajar
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(text = "HP", style = SaoTypography.hudLabel, color = colors.hudText, modifier = Modifier.width(22.dp))
-                    HpBar(
-                        fraction = hpFraction,
-                        color = hpColor,
-                        alpha = if (isCritical) blink else 1f,
-                        isCharging = state.isCharging,
-                        shimmerPosition = shimmer,
-                        colors = colors,
-                        modifier = Modifier.weight(1f).height(14.dp),
-                    )
-                    if (state.isCharging) {
-                        Icon(imageVector = Icons.Filled.Bolt, contentDescription = "Charging", tint = hpColor, modifier = Modifier.size(14.dp))
-                    }
-                    Text(
-                        text = "$battery/100",
-                        style = SaoTypography.hudValue,
-                        color = if (isCritical) hpColor.copy(alpha = blink) else colors.hudText,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.widthIn(min = 58.dp),
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .clip(SlantedPlateShape)
+                    .background(Brush.verticalGradient(listOf(colors.hudPlate, lerp(colors.hudPlate, Color.Black, 0.12f))))
+                    .padding(start = 12.dp, end = 22.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                Text(text = state.playerName.uppercase(), style = SaoTypography.hudName, color = colors.hudPlateText, maxLines = 1)
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .clip(SkewedTagShape)
+                    .background(colors.hudBarTrack)
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+            ) {
+                Text(text = "LV ${state.level}", style = SaoTypography.hudLabel, color = colors.hudText)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        // 2. HP (baterai): tinggi tetap, panjang dari kiri sampai tepi kanan; angka di dalam bar
+        Box(Modifier.fillMaxWidth().height(16.dp)) {
+            HpBar(
+                fraction = hpFraction,
+                color = hpColor,
+                alpha = if (isCritical) blink else 1f,
+                isCharging = state.isCharging,
+                shimmerPosition = shimmer,
+                colors = colors,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Row(Modifier.align(Alignment.CenterEnd).padding(end = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (state.isCharging) Icon(imageVector = Icons.Filled.Bolt, contentDescription = "Charging", tint = Color.White, modifier = Modifier.size(12.dp))
+                Text(
+                    text = "HP $battery / 100",
+                    style = SaoTypography.hudLabel.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(1f, 1f), 3f)),
+                    color = if (isCritical) Color.White.copy(alpha = blink) else Color.White,
+                )
+            }
+        }
+        Column {
+            Column {
                 Spacer(Modifier.height(4.dp))
                 // 3 & 4. MP (RAM) dan ST (sinyal)
                 HudSubBar(
@@ -381,16 +377,25 @@ fun HudClock(
             Text(now.format(timeFormatter), style = big.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Light, fontSize = big.fontSize * 1.5f), color = colors.hudText)
             if (showDate) Text(now.format(dateFormatter).uppercase(locale), style = date, color = colors.hudText.copy(alpha = 0.9f))
         }
-        // 3: Panel kaca SAO
+        // 3: Kartu widget SAO
         3 -> Column(
-            Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(colors.panelBackground.copy(alpha = 0.55f))
-                .border(1.dp, colors.accent.copy(alpha = 0.7f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier
+                .widthIn(min = 200.dp * scale)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(colors.panelBackground.copy(alpha = 0.78f), colors.panelBackgroundAlt.copy(alpha = 0.6f))))
+                .border(1.dp, Brush.linearGradient(listOf(colors.accent, colors.accent.copy(alpha = 0.15f))), androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(now.format(timeFormatter), style = big, color = colors.accent)
-                if (showSeconds) Text(now.format(secondsFormatter), style = sec, color = colors.textPrimary.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 6.dp, start = 2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(colors.accent))
+                Spacer(Modifier.width(6.dp))
+                Text(now.format(DateTimeFormatter.ofPattern("EEEE", locale)).uppercase(locale), style = date.copy(fontSize = date.fontSize * 0.9f), color = colors.accent)
             }
-            if (showDate) Text(now.format(dateFormatter).uppercase(locale), style = date, color = colors.textPrimary)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(now.format(timeFormatter), style = big, color = colors.textPrimary)
+                if (showSeconds) Text(now.format(secondsFormatter), style = sec, color = colors.textSecondary, modifier = Modifier.padding(bottom = 6.dp, start = 2.dp))
+            }
+            if (showDate) Text(now.format(DateTimeFormatter.ofPattern("dd MMMM yyyy", locale)).uppercase(locale), style = date, color = colors.textSecondary)
         }
         // 0: Digital SAO
         else -> Column {

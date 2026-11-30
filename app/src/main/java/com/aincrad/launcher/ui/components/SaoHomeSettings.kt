@@ -87,7 +87,7 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
     PanelSectionLabel("Widget Jam")
     Spacer(Modifier.height(4.dp))
     SaoSwitchRow("Tampilkan jam", "Tahan jam di layar utama lalu geser ke posisi mana pun.", st.clockOn) { on -> style { it.copy(clockOn = on) } }
-    ChipRow("Gaya jam", listOf("Digital SAO", "Analog", "Minimal", "Panel kaca"), st.clockStyle) { i -> style { it.copy(clockStyle = i) } }
+    ChipRow("Gaya jam", listOf("Digital SAO", "Analog", "Minimal", "Kartu"), st.clockStyle) { i -> style { it.copy(clockStyle = i) } }
     var cz by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
     SliderRow("Ukuran jam ${(cz * 100).toInt()}%", cz, 0.6f..2f, { cz = it }) { d.onStyle(st.copy(clockScale = cz)) }
     SaoSwitchRow("Detik", null, st.clockSec) { on -> style { it.copy(clockSec = on) } }
