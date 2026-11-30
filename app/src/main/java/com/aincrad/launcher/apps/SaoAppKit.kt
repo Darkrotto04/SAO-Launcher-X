@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -237,13 +238,37 @@ fun SaoButton(text: String, modifier: Modifier = Modifier, color: Color = SaoThe
 
 /** Status izin + tombol minta izin. */
 @Composable
-fun rememberPermissions(vararg perms: String): Pair<Boolean, () -> Unit> {
+fun rememberPermissions(vararg perms: String, anyOf: Boolean = false): Pair<Boolean, () -> Unit> {
     val ctx = LocalContext.current
-    fun check() = perms.all { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }
+    fun ok(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
+    fun check() = if (anyOf) perms.any(::ok) else perms.all(::ok)
     var granted by remember { mutableStateOf(check()) }
+    var asked by remember { mutableIntStateOf(0) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = check() }
-    LaunchedEffect(Unit) { if (!granted) launcher.launch(arrayOf(*perms)) }
-    return granted to { launcher.launch(arrayOf(*perms)) }
+    // Cek ulang saat kembali dari Setelan (mis. izin diberikan manual)
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) granted = check() }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    LaunchedEffect(Unit) { if (!granted) { asked++; launcher.launch(arrayOf(*perms)) } }
+    return granted to {
+        val act = ctx as? android.app.Activity
+        val blocked = asked > 0 && act != null && perms.none { androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(act, it) }
+        if (blocked) {
+            // Ditolak permanen (umum di HyperOS): buka halaman izin aplikasi
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        } else {
+            asked++
+            launcher.launch(arrayOf(*perms))
+        }
+    }
 }
 
 @Composable
@@ -256,6 +281,8 @@ fun PermissionGate(granted: Boolean, message: String, onRequest: () -> Unit, con
                 Text("IZIN DIBUTUHKAN", style = SaoTypography.dialogTitle, color = SaoTheme.colors.accent)
                 Spacer(Modifier.height(8.dp))
                 Text(message, style = SaoTypography.dialogBody, color = SaoAppColors.Text)
+                Spacer(Modifier.height(6.dp))
+                Text("Jika jendela izin tidak muncul: Setelan › Aplikasi › SAO Launcher X › Izin aplikasi, lalu izinkan.", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
                 Spacer(Modifier.height(12.dp))
                 SaoButton("Beri izin", Modifier.fillMaxWidth(), onClick = onRequest)
             }

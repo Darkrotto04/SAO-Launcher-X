@@ -1,20 +1,54 @@
 package com.aincrad.launcher.apps
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureRequest
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.util.Range
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.OptIn
+import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.CaptureRequestOptions
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -22,6 +56,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,12 +64,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
@@ -44,15 +82,20 @@ import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Grid3x3
 import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,21 +106,51 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Kamera bergaya HUD SAO (CameraX). Bisa dipilih sebagai kamera default & melayani "ambil foto" dari aplikasi lain. */
+/** Mode kamera. */
+enum class CamMode(val label: String) { PHOTO("FOTO"), VIDEO("VIDEO"), PORTRAIT("POTRET"), PRO("PRO"), DOCUMENT("DOKUMEN") }
+
+/** Format keluaran foto / dokumen. */
+enum class OutFormat(val label: String, val ext: String, val mime: String) {
+    JPG("JPG", "jpg", "image/jpeg"), PNG("PNG", "png", "image/png"), PDF("PDF", "pdf", "application/pdf"),
+}
+
+/** Pengaturan kamera (disimpan selama aplikasi terbuka). */
+data class CamSettings(
+    val jpegQuality: Int = 95,
+    val ratio169: Boolean = false,
+    val timer: Int = 0,
+    val grid: Boolean = true,
+    val photoFormat: OutFormat = OutFormat.JPG,
+    val docFormat: OutFormat = OutFormat.PDF,
+    val docMono: Boolean = false,
+    val videoQuality: Int = 2, // 0 SD, 1 HD, 2 FHD, 3 UHD
+    val mirrorFront: Boolean = true,
+    val audio: Boolean = true,
+)
+
+private val VideoQualities = listOf(Quality.SD, Quality.HD, Quality.FHD, Quality.UHD)
+private val VideoQualityNames = listOf("SD 480p", "HD 720p", "FHD 1080p", "UHD 4K")
+
+/** Kamera pro bergaya HUD SAO: Foto, Video, Potret (bokeh), Pro (ISO/shutter/WB/fokus/EV), Dokumen (JPG/PNG/PDF). */
 class SaoCameraActivity : SaoAppActivity() {
 
     @Composable
@@ -95,6 +168,72 @@ class SaoCameraActivity : SaoAppActivity() {
         }
     }
 
+    private fun stamp() = "SAO_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+
+    /** Simpan ke MediaStore (Pictures/SAO Camera atau Documents/SAO Scan). */
+    private fun insertMedia(name: String, fmt: OutFormat, doc: Boolean): Pair<Uri?, OutputStream?> {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.${fmt.ext}")
+            put(MediaStore.MediaColumns.MIME_TYPE, fmt.mime)
+            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, if (doc) "Documents/SAO Scan" else "Pictures/SAO Camera")
+        }
+        val base = when {
+            fmt == OutFormat.PDF && Build.VERSION.SDK_INT >= 29 -> MediaStore.Files.getContentUri("external")
+            fmt == OutFormat.PDF -> null
+            else -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        }
+        if (base == null) {
+            val f = File(getExternalFilesDir("SAO Scan"), "$name.${fmt.ext}")
+            return Uri.fromFile(f) to f.outputStream()
+        }
+        val uri = runCatching { contentResolver.insert(base, values) }.getOrNull() ?: return null to null
+        return uri to contentResolver.openOutputStream(uri)
+    }
+
+    private fun saveBitmap(bmp: Bitmap, fmt: OutFormat, quality: Int, doc: Boolean): Uri? {
+        val (uri, out) = insertMedia(stamp(), fmt, doc)
+        out?.use { bmp.compress(if (fmt == OutFormat.PNG) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, quality, it) } ?: return null
+        return uri
+    }
+
+    private fun savePdf(pages: List<Bitmap>): Uri? {
+        val pdf = PdfDocument()
+        pages.forEachIndexed { i, b ->
+            // A4 @72dpi; gambar dipaskan proporsional
+            val info = PdfDocument.PageInfo.Builder(595, 842, i + 1).create()
+            val page = pdf.startPage(info)
+            val s = minOf(595f / b.width, 842f / b.height)
+            val m = Matrix().apply { postScale(s, s); postTranslate((595 - b.width * s) / 2f, (842 - b.height * s) / 2f) }
+            page.canvas.drawBitmap(b, m, Paint(Paint.FILTER_BITMAP_FLAG))
+            pdf.finishPage(page)
+        }
+        val (uri, out) = insertMedia(stamp(), OutFormat.PDF, true)
+        return try { out?.use { pdf.writeTo(it) } ?: return null; uri } finally { pdf.close() }
+    }
+
+    /** Perjelas dokumen: kontras naik, opsional hitam-putih. */
+    private fun enhanceDoc(src: Bitmap, mono: Boolean): Bitmap {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val cm = ColorMatrix()
+        if (mono) cm.setSaturation(0f)
+        val c = 1.35f
+        val t = -0.175f * 255f
+        cm.postConcat(ColorMatrix(floatArrayOf(c, 0f, 0f, 0f, t, 0f, c, 0f, 0f, t, 0f, 0f, c, 0f, t, 0f, 0f, 0f, 1f, 0f)))
+        android.graphics.Canvas(out).drawBitmap(src, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(cm) })
+        return out
+    }
+
+    private fun ImageProxy.toUprightBitmap(mirror: Boolean): Bitmap {
+        val raw = toBitmap()
+        val m = Matrix().apply {
+            postRotate(imageInfo.rotationDegrees.toFloat())
+            if (mirror) postScale(-1f, 1f)
+        }
+        return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
+    }
+
+    @OptIn(ExperimentalCamera2Interop::class)
+    @SuppressLint("MissingPermission")
     @Composable
     private fun CameraScreen() {
         val ctx = LocalContext.current
@@ -105,40 +244,131 @@ class SaoCameraActivity : SaoAppActivity() {
             if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(MediaStore.EXTRA_OUTPUT, Uri::class.java)
             else @Suppress("DEPRECATION") intent?.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT)
         }
-        val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
-        val imageCapture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
+        val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER } }
+        var cfg by remember { mutableStateOf(CamSettings()) }
+        var mode by remember { mutableStateOf(CamMode.PHOTO) }
         var back by remember { mutableStateOf(true) }
         var flash by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
-        var grid by remember { mutableStateOf(true) }
         var zoom by remember { mutableFloatStateOf(0f) }
         var camera by remember { mutableStateOf<Camera?>(null) }
         var last by remember { mutableStateOf<Uri?>(null) }
+        var lastVideo by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
+        var countdown by remember { mutableIntStateOf(0) }
+        var showSettings by remember { mutableStateOf(false) }
+        var bokehOk by remember { mutableStateOf<Boolean?>(null) }
+        var recording by remember { mutableStateOf<Recording?>(null) }
+        var recStart by remember { mutableLongStateOf(0L) }
+        var recElapsed by remember { mutableLongStateOf(0L) }
+        val docPages = remember { mutableStateListOf<Bitmap>() }
         val shutter = remember { Animatable(0f) }
+        var focusPoint by remember { mutableStateOf<Offset?>(null) }
+        // Pro
+        var ev by remember { mutableIntStateOf(0) }
+        var isoAuto by remember { mutableStateOf(true) }
+        var iso by remember { mutableIntStateOf(400) }
+        var shutterIdx by remember { mutableIntStateOf(6) }
+        var wb by remember { mutableIntStateOf(CaptureRequest.CONTROL_AWB_MODE_AUTO) }
+        var mfAuto by remember { mutableStateOf(true) }
+        var mf by remember { mutableFloatStateOf(0f) }
+        val shutterSteps = remember { listOf(1_000_000L / 4000, 1_000_000L / 2000, 1_000_000L / 1000, 1_000_000L / 500, 1_000_000L / 250, 1_000_000L / 125, 1_000_000L / 60, 1_000_000L / 30, 1_000_000L / 15, 1_000_000L / 8, 1_000_000L / 4, 1_000_000L / 2, 1_000_000L) }
+        val shutterNames = remember { listOf("1/4000", "1/2000", "1/1000", "1/500", "1/250", "1/125", "1/60", "1/30", "1/15", "1/8", "1/4", "1/2", "1\"") }
 
-        LaunchedEffect(back) {
+        val audioPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        LaunchedEffect(mode) {
+            if (mode == CamMode.VIDEO && ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                audioPerm.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+
+        val imageCapture = remember(cfg.jpegQuality, cfg.ratio169, mode) {
+            ImageCapture.Builder()
+                .setCaptureMode(if (mode == CamMode.PRO || mode == CamMode.PORTRAIT) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .setJpegQuality(cfg.jpegQuality)
+                .setResolutionSelector(
+                    ResolutionSelector.Builder().setAspectRatioStrategy(
+                        if (cfg.ratio169) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY,
+                    ).build(),
+                )
+                .build()
+        }
+        val videoCapture = remember(cfg.videoQuality) {
+            VideoCapture.withOutput(
+                Recorder.Builder()
+                    .setQualitySelector(QualitySelector.from(VideoQualities[cfg.videoQuality], FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
+                    .build(),
+            )
+        }
+
+        LaunchedEffect(back, mode, imageCapture, videoCapture) {
             val future = ProcessCameraProvider.getInstance(ctx)
             future.addListener({
                 runCatching {
                     val provider = future.get()
-                    val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                    val preview = Preview.Builder()
+                        .setResolutionSelector(
+                            ResolutionSelector.Builder().setAspectRatioStrategy(
+                                if (cfg.ratio169 || mode == CamMode.VIDEO) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY,
+                            ).build(),
+                        )
+                        .build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                    var selector = if (back) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
                     provider.unbindAll()
-                    camera = provider.bindToLifecycle(
-                        this@SaoCameraActivity,
-                        if (back) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA,
-                        preview, imageCapture,
-                    )
+                    if (mode == CamMode.PORTRAIT) {
+                        // Mode bokeh bawaan HP lewat CameraX Extensions (jika vendor mendukung)
+                        val em = runCatching { ExtensionsManager.getInstanceAsync(ctx, provider).get() }.getOrNull()
+                        val ok = em?.isExtensionAvailable(selector, ExtensionMode.BOKEH) == true
+                        bokehOk = ok
+                        if (ok) selector = em!!.getExtensionEnabledCameraSelector(selector, ExtensionMode.BOKEH)
+                    }
+                    camera = if (mode == CamMode.VIDEO) provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, videoCapture)
+                    else provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, imageCapture)
                     zoom = 0f
+                    ev = 0
                 }.onFailure { Toast.makeText(ctx, "Kamera tidak bisa dibuka: ${it.message}", Toast.LENGTH_LONG).show() }
             }, ContextCompat.getMainExecutor(ctx))
         }
-        LaunchedEffect(flash) { imageCapture.flashMode = flash }
+        LaunchedEffect(flash, imageCapture) { imageCapture.flashMode = flash }
 
-        fun shoot() {
-            if (busy) return
-            busy = true
-            scope.launch { shutter.snapTo(1f); shutter.animateTo(0f, tween(250)) }
+        // Kendali manual mode PRO (Camera2 interop)
+        val isoRange: Range<Int> = remember(camera) {
+            camera?.let { runCatching { Camera2CameraInfo.from(it.cameraInfo).getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) }.getOrNull() } ?: Range(50, 3200)
+        }
+        val maxFocus: Float = remember(camera) {
+            camera?.let { runCatching { Camera2CameraInfo.from(it.cameraInfo).getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) }.getOrNull() } ?: 0f
+        }
+        LaunchedEffect(camera, mode, isoAuto, iso, shutterIdx, wb, mfAuto, mf) {
+            val cam = camera ?: return@LaunchedEffect
+            val c2 = Camera2CameraControl.from(cam.cameraControl)
+            if (mode != CamMode.PRO) { runCatching { c2.clearCaptureRequestOptions() }; return@LaunchedEffect }
+            val b = CaptureRequestOptions.Builder()
+            if (!isoAuto) {
+                b.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+                b.setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso.coerceIn(isoRange.lower, isoRange.upper))
+                b.setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, shutterSteps[shutterIdx] * 1000L)
+            }
+            b.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, wb)
+            if (!mfAuto && maxFocus > 0f) {
+                b.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+                b.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, mf * maxFocus)
+            }
+            runCatching { c2.setCaptureRequestOptions(b.build()) }
+        }
+        LaunchedEffect(camera, ev) { runCatching { camera?.cameraControl?.setExposureCompensationIndex(ev) } }
+        LaunchedEffect(recording) {
+            while (recording != null) { recElapsed = System.currentTimeMillis() - recStart; delay(200) }
+        }
+        DisposableEffect(Unit) { onDispose { recording?.stop() } }
+
+        val evRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange ?: Range(0, 0)
+        val mirror = !back && cfg.mirrorFront
+
+        fun flashFx() = scope.launch { shutter.snapTo(1f); shutter.animateTo(0f, tween(250)) }
+
+        fun capturePhoto() {
             val exec = ContextCompat.getMainExecutor(ctx)
+            busy = true
+            flashFx()
             when {
                 captureIntent && outputUri != null -> {
                     val stream = runCatching { contentResolver.openOutputStream(outputUri) }.getOrNull()
@@ -159,30 +389,104 @@ class SaoCameraActivity : SaoAppActivity() {
                         override fun onError(e: ImageCaptureException) { busy = false }
                     })
                 }
+                mode == CamMode.DOCUMENT || cfg.photoFormat == OutFormat.PNG || mirror -> {
+                    // Ambil ke bitmap: dokumen (perjelas + JPG/PNG/PDF), PNG, atau cermin kamera depan
+                    imageCapture.takePicture(exec, object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(image: ImageProxy) {
+                            val bmp = runCatching { image.toUprightBitmap(mirror) }.getOrNull()
+                            image.close()
+                            if (bmp == null) { busy = false; return }
+                            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                if (mode == CamMode.DOCUMENT) {
+                                    val clean = enhanceDoc(bmp, cfg.docMono)
+                                    if (cfg.docFormat == OutFormat.PDF) {
+                                        // Kumpulkan halaman; simpan saat menekan SIMPAN PDF
+                                        val small = Bitmap.createScaledBitmap(clean, clean.width / 2, clean.height / 2, true)
+                                        launch(kotlinx.coroutines.Dispatchers.Main) { docPages += small; busy = false }
+                                    } else {
+                                        val u = saveBitmap(clean, cfg.docFormat, cfg.jpegQuality, true)
+                                        launch(kotlinx.coroutines.Dispatchers.Main) { last = u; lastVideo = false; busy = false; toast(if (u != null) "Dokumen tersimpan (${cfg.docFormat.label})" else "Gagal menyimpan") }
+                                    }
+                                } else {
+                                    val u = saveBitmap(bmp, cfg.photoFormat, cfg.jpegQuality, false)
+                                    launch(kotlinx.coroutines.Dispatchers.Main) { last = u; lastVideo = false; busy = false }
+                                }
+                            }
+                        }
+                        override fun onError(e: ImageCaptureException) { busy = false; toast("Gagal: ${e.message}") }
+                    })
+                }
                 else -> {
-                    val name = "SAO_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                     val values = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, stamp())
                         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
                         if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/SAO Camera")
                     }
                     val options = ImageCapture.OutputFileOptions.Builder(contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values).build()
                     imageCapture.takePicture(options, exec, object : ImageCapture.OnImageSavedCallback {
-                        override fun onImageSaved(r: ImageCapture.OutputFileResults) { last = r.savedUri; busy = false }
-                        override fun onError(e: ImageCaptureException) { busy = false; Toast.makeText(ctx, "Gagal menyimpan: ${e.message}", Toast.LENGTH_SHORT).show() }
+                        override fun onImageSaved(r: ImageCapture.OutputFileResults) { last = r.savedUri; lastVideo = false; busy = false }
+                        override fun onError(e: ImageCaptureException) { busy = false; toast("Gagal menyimpan: ${e.message}") }
                     })
                 }
             }
         }
 
+        fun toggleRecord() {
+            val cur = recording
+            if (cur != null) { cur.stop(); recording = null; return }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, stamp())
+                put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/SAO Camera")
+            }
+            val opts = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI).setContentValues(values).build()
+            val audioOk = cfg.audio && ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            recStart = System.currentTimeMillis()
+            recording = videoCapture.output.prepareRecording(ctx, opts)
+                .apply { if (audioOk) withAudioEnabled() }
+                .start(ContextCompat.getMainExecutor(ctx)) { e ->
+                    if (e is VideoRecordEvent.Finalize) {
+                        if (!e.hasError()) { last = e.outputResults.outputUri; lastVideo = true; toast("Video tersimpan") }
+                        else toast("Rekam gagal (kode ${e.error})")
+                        recording = null
+                    }
+                }
+        }
+
+        fun shoot() {
+            if (busy || countdown > 0) return
+            if (mode == CamMode.VIDEO) { toggleRecord(); return }
+            if (cfg.timer > 0) {
+                scope.launch {
+                    for (i in cfg.timer downTo 1) { countdown = i; delay(1000) }
+                    countdown = 0
+                    capturePhoto()
+                }
+            } else capturePhoto()
+        }
+
         Box(Modifier.fillMaxSize()) {
-            AndroidView({ previewView }, Modifier.fillMaxSize())
+            AndroidView(
+                { previewView },
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(camera) {
+                        detectTapGestures { p ->
+                            // Ketuk untuk fokus & ukur cahaya
+                            val cam = camera ?: return@detectTapGestures
+                            val pt = previewView.meteringPointFactory.createPoint(p.x, p.y)
+                            runCatching { cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(pt).build()) }
+                            focusPoint = p
+                            scope.launch { delay(1200); focusPoint = null }
+                        }
+                    },
+            )
             // HUD SAO
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val c = accent
-                if (grid) {
+                if (cfg.grid) {
                     for (i in 1..2) {
                         drawLine(Color.White.copy(alpha = 0.25f), Offset(w * i / 3f, 0f), Offset(w * i / 3f, h), 1f)
                         drawLine(Color.White.copy(alpha = 0.25f), Offset(0f, h * i / 3f), Offset(w, h * i / 3f), 1f)
@@ -192,39 +496,106 @@ class SaoCameraActivity : SaoAppActivity() {
                 val l = 36.dp.toPx()
                 val sw = 3.dp.toPx()
                 listOf(Offset(m, m + 80.dp.toPx()) to Offset(1f, 1f), Offset(w - m, m + 80.dp.toPx()) to Offset(-1f, 1f),
-                    Offset(m, h - m - 170.dp.toPx()) to Offset(1f, -1f), Offset(w - m, h - m - 170.dp.toPx()) to Offset(-1f, -1f)).forEach { (p, d) ->
+                    Offset(m, h - m - 230.dp.toPx()) to Offset(1f, -1f), Offset(w - m, h - m - 230.dp.toPx()) to Offset(-1f, -1f)).forEach { (p, d) ->
                     drawLine(c, p, Offset(p.x + l * d.x, p.y), sw)
                     drawLine(c, p, Offset(p.x, p.y + l * d.y), sw)
                 }
-                val cc = Offset(w / 2f, h / 2f)
-                drawCircle(c.copy(alpha = 0.8f), radius = 26.dp.toPx(), center = cc, style = Stroke(1.5.dp.toPx()))
-                drawLine(c, Offset(cc.x - 40.dp.toPx(), cc.y), Offset(cc.x - 14.dp.toPx(), cc.y), 2f)
-                drawLine(c, Offset(cc.x + 14.dp.toPx(), cc.y), Offset(cc.x + 40.dp.toPx(), cc.y), 2f)
-                drawLine(c, Offset(cc.x, cc.y - 40.dp.toPx()), Offset(cc.x, cc.y - 14.dp.toPx()), 2f)
-                drawLine(c, Offset(cc.x, cc.y + 14.dp.toPx()), Offset(cc.x, cc.y + 40.dp.toPx()), 2f)
+                if (mode == CamMode.DOCUMENT) {
+                    // Bingkai dokumen A4
+                    val dw = w * 0.78f
+                    val dh = minOf(dw * 1.414f, h * 0.6f)
+                    drawRect(c, topLeft = Offset((w - dw) / 2f, (h - dh) / 2f - 40.dp.toPx()), size = androidx.compose.ui.geometry.Size(dw, dh), style = Stroke(2.dp.toPx()))
+                } else {
+                    val cc = focusPoint ?: Offset(w / 2f, h / 2f)
+                    drawCircle(c.copy(alpha = 0.8f), radius = 26.dp.toPx(), center = cc, style = Stroke(1.5.dp.toPx()))
+                    drawLine(c, Offset(cc.x - 40.dp.toPx(), cc.y), Offset(cc.x - 14.dp.toPx(), cc.y), 2f)
+                    drawLine(c, Offset(cc.x + 14.dp.toPx(), cc.y), Offset(cc.x + 40.dp.toPx(), cc.y), 2f)
+                    drawLine(c, Offset(cc.x, cc.y - 40.dp.toPx()), Offset(cc.x, cc.y - 14.dp.toPx()), 2f)
+                    drawLine(c, Offset(cc.x, cc.y + 14.dp.toPx()), Offset(cc.x, cc.y + 40.dp.toPx()), 2f)
+                }
                 if (shutter.value > 0f) drawRect(Color.White.copy(alpha = shutter.value * 0.8f))
+            }
+            if (countdown > 0) {
+                Text("$countdown", style = SaoTypography.hudClock.copy(fontSize = 96.sp), color = Color.White, modifier = Modifier.align(Alignment.Center))
             }
             // Atas
             Row(
                 Modifier.fillMaxWidth().background(Color(0x66000000)).statusBarsPadding().padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SaoRoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") { finish() }
-                Text(if (captureIntent) "AMBIL FOTO" else "SAO CAMERA", style = SaoTypography.panelTitle, color = Color.White, modifier = Modifier.weight(1f))
-                SaoRoundButton(
+                Column(Modifier.weight(1f)) {
+                    Text(if (captureIntent) "AMBIL FOTO" else "SAO CAMERA", style = SaoTypography.panelTitle, color = Color.White)
+                    val info = when (mode) {
+                        CamMode.VIDEO -> VideoQualityNames[cfg.videoQuality] + if (recording != null) " · ● REC ${formatDuration(recElapsed)}" else ""
+                        CamMode.DOCUMENT -> "Dokumen → ${cfg.docFormat.label}" + if (docPages.isNotEmpty()) " · ${docPages.size} halaman" else ""
+                        CamMode.PORTRAIT -> if (bokehOk == false) "Bokeh tidak didukung HP ini · foto biasa" else "Bokeh"
+                        else -> "${if (cfg.ratio169) "16:9" else "4:3"} · ${cfg.photoFormat.label} ${cfg.jpegQuality}%"
+                    }
+                    Text(info, style = SaoTypography.itemCaption, color = if (recording != null) Color(0xFFFF5252) else SaoAppColors.Muted)
+                }
+                if (mode != CamMode.VIDEO) SaoRoundButton(
                     when (flash) { ImageCapture.FLASH_MODE_ON -> Icons.Filled.FlashOn; ImageCapture.FLASH_MODE_AUTO -> Icons.Filled.FlashAuto; else -> Icons.Filled.FlashOff },
                     "Flash", active = flash != ImageCapture.FLASH_MODE_OFF,
                 ) {
                     flash = when (flash) { ImageCapture.FLASH_MODE_OFF -> ImageCapture.FLASH_MODE_AUTO; ImageCapture.FLASH_MODE_AUTO -> ImageCapture.FLASH_MODE_ON; else -> ImageCapture.FLASH_MODE_OFF }
                 }
-                SaoRoundButton(Icons.Filled.Grid3x3, "Grid", active = grid) { grid = !grid }
+                else SaoRoundButton(Icons.Filled.FlashOn, "Senter", active = flash == ImageCapture.FLASH_MODE_ON) {
+                    flash = if (flash == ImageCapture.FLASH_MODE_ON) ImageCapture.FLASH_MODE_OFF else ImageCapture.FLASH_MODE_ON
+                    runCatching { camera?.cameraControl?.enableTorch(flash == ImageCapture.FLASH_MODE_ON) }
+                }
+                SaoRoundButton(Icons.Filled.Timer, "Timer", active = cfg.timer > 0) {
+                    cfg = cfg.copy(timer = when (cfg.timer) { 0 -> 3; 3 -> 10; else -> 0 })
+                }
+                SaoRoundButton(Icons.Filled.Grid3x3, "Grid", active = cfg.grid) { cfg = cfg.copy(grid = !cfg.grid) }
+                SaoRoundButton(Icons.Filled.Settings, "Pengaturan", active = showSettings) { showSettings = !showSettings }
+            }
+            if (cfg.timer > 0) {
+                Text("TIMER ${cfg.timer}s", style = SaoTypography.chip, color = accent, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 64.dp, end = 14.dp))
             }
             // Bawah
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x88000000)).saoBottom().padding(horizontal = 20.dp, vertical = 12.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x99000000)).saoBottom().padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (mode == CamMode.PRO) {
+                    ProSlider("EV ${if (ev > 0) "+" else ""}$ev", ev.toFloat(), evRange.lower.toFloat()..evRange.upper.toFloat().coerceAtLeast(evRange.lower + 0.1f)) { ev = it.toInt() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CamChip(if (isoAuto) "ISO AUTO" else "ISO $iso", !isoAuto) { isoAuto = !isoAuto }
+                        Spacer(Modifier.width(6.dp))
+                        CamChip(if (mfAuto) "AF" else "MF", !mfAuto) { mfAuto = !mfAuto }
+                        Spacer(Modifier.width(6.dp))
+                        listOf(
+                            "AWB" to CaptureRequest.CONTROL_AWB_MODE_AUTO, "☀" to CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT,
+                            "☁" to CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT, "💡" to CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT,
+                            "▤" to CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT,
+                        ).forEach { (n, v) -> CamChip(n, wb == v) { wb = v }; Spacer(Modifier.width(4.dp)) }
+                    }
+                    if (!isoAuto) {
+                        ProSlider("ISO $iso", iso.toFloat(), isoRange.lower.toFloat()..isoRange.upper.toFloat()) { iso = it.toInt() }
+                        ProSlider("S ${shutterNames[shutterIdx]}", shutterIdx.toFloat(), 0f..(shutterSteps.size - 1).toFloat()) { shutterIdx = it.toInt() }
+                    }
+                    if (!mfAuto) ProSlider(if (maxFocus > 0f) "Fokus ${(mf * 100).toInt()}%" else "MF tidak didukung", mf, 0f..1f) { mf = it }
+                }
+                if (mode == CamMode.DOCUMENT) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutFormat.entries.forEach { f -> CamChip(f.label, cfg.docFormat == f) { cfg = cfg.copy(docFormat = f) } }
+                        CamChip(if (cfg.docMono) "HITAM-PUTIH" else "WARNA", cfg.docMono) { cfg = cfg.copy(docMono = !cfg.docMono) }
+                        if (docPages.isNotEmpty()) CamChip("SIMPAN PDF (${docPages.size})", true) {
+                            val pages = docPages.toList()
+                            busy = true
+                            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                val u = savePdf(pages)
+                                launch(kotlinx.coroutines.Dispatchers.Main) {
+                                    busy = false
+                                    docPages.clear()
+                                    toast(if (u != null) "PDF tersimpan di Documents/SAO Scan" else "Gagal menyimpan PDF")
+                                }
+                            }
+                        }
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("ZOOM", style = SaoTypography.itemCaption, color = Color.White)
                     Spacer(Modifier.width(8.dp))
@@ -235,26 +606,130 @@ class SaoCameraActivity : SaoAppActivity() {
                         modifier = Modifier.weight(1f),
                     )
                 }
+                if (!captureIntent) {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        CamMode.entries.forEach { m ->
+                            Text(
+                                m.label,
+                                style = SaoTypography.chip,
+                                color = if (m == mode) accent else Color.White.copy(alpha = 0.75f),
+                                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(enabled = recording == null) { mode = m }.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.1f)).border(1.dp, accent, RoundedCornerShape(10.dp))
                             .clickable(enabled = last != null) {
-                                last?.let { startActivity(Intent(ctx, SaoGalleryActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(it, "image/jpeg")) }
+                                last?.let { startActivity(Intent(ctx, SaoGalleryActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(it, if (lastVideo) "video/mp4" else "image/*")) }
                             },
                         contentAlignment = Alignment.Center,
                     ) {
                         val l = last
-                        if (l != null) AsyncImage(model = l, contentDescription = "Foto terakhir", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        else Icon(Icons.Filled.Photo, contentDescription = null, tint = Color.White.copy(alpha = 0.5f))
+                        if (l != null && !lastVideo) AsyncImage(model = l, contentDescription = "Terakhir", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        else Icon(Icons.Filled.Photo, contentDescription = null, tint = Color.White.copy(alpha = if (l != null) 1f else 0.5f))
                     }
-                    // Tombol shutter: cincin SAO
+                    // Tombol shutter: cincin SAO (merah untuk video)
+                    val rec = recording != null
                     Box(
-                        Modifier.size(84.dp).clip(CircleShape).border(4.dp, accent, CircleShape).padding(8.dp).clip(CircleShape)
-                            .background(if (busy) Color.Gray else Color.White).clickable { shoot() },
+                        Modifier.size(84.dp).clip(CircleShape).border(4.dp, if (mode == CamMode.VIDEO) Color(0xFFFF5252) else accent, CircleShape).padding(if (rec) 22.dp else 8.dp)
+                            .clip(if (rec) RoundedCornerShape(6.dp) else CircleShape)
+                            .background(if (busy) Color.Gray else if (mode == CamMode.VIDEO) Color(0xFFFF5252) else Color.White)
+                            .clickable { shoot() },
                     )
-                    SaoRoundButton(Icons.Filled.Cameraswitch, "Ganti kamera", size = 54.dp) { back = !back }
+                    SaoRoundButton(Icons.Filled.Cameraswitch, "Ganti kamera", size = 54.dp) { if (recording == null) back = !back }
+                }
+            }
+            if (showSettings) SettingsSheet(cfg, mode) { cfg = it }
+        }
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    @Composable
+    private fun SettingsSheet(cfg: CamSettings, mode: CamMode, onChange: (CamSettings) -> Unit) {
+        Box(Modifier.fillMaxSize().padding(top = 90.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.TopCenter) {
+            SaoPanel(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("PENGATURAN KAMERA", style = SaoTypography.dialogTitle, color = SaoTheme.colors.accent)
+                    SettingRow("Kualitas foto") {
+                        listOf(70, 85, 95, 100).forEach { q -> CamChip("$q%", cfg.jpegQuality == q) { onChange(cfg.copy(jpegQuality = q)) } }
+                    }
+                    SettingRow("Rasio") {
+                        CamChip("4:3", !cfg.ratio169) { onChange(cfg.copy(ratio169 = false)) }
+                        CamChip("16:9", cfg.ratio169) { onChange(cfg.copy(ratio169 = true)) }
+                    }
+                    SettingRow("Format foto") {
+                        listOf(OutFormat.JPG, OutFormat.PNG).forEach { f -> CamChip(f.label, cfg.photoFormat == f) { onChange(cfg.copy(photoFormat = f)) } }
+                    }
+                    SettingRow("Format dokumen") {
+                        OutFormat.entries.forEach { f -> CamChip(f.label, cfg.docFormat == f) { onChange(cfg.copy(docFormat = f)) } }
+                    }
+                    SettingRow("Kualitas video") {
+                        VideoQualityNames.forEachIndexed { i, n -> CamChip(n.substringBefore(' '), cfg.videoQuality == i) { onChange(cfg.copy(videoQuality = i)) } }
+                    }
+                    SettingRow("Timer") {
+                        listOf(0, 3, 5, 10).forEach { t -> CamChip(if (t == 0) "MATI" else "${t}s", cfg.timer == t) { onChange(cfg.copy(timer = t)) } }
+                    }
+                    SettingRow("Lainnya") {
+                        CamChip("Grid", cfg.grid) { onChange(cfg.copy(grid = !cfg.grid)) }
+                        CamChip("Cermin depan", cfg.mirrorFront) { onChange(cfg.copy(mirrorFront = !cfg.mirrorFront)) }
+                        CamChip("Audio video", cfg.audio) { onChange(cfg.copy(audio = !cfg.audio)) }
+                    }
+                    Text(
+                        "Foto: Pictures/SAO Camera · Video: Movies/SAO Camera · Dokumen: Documents/SAO Scan" +
+                            if (mode == CamMode.PORTRAIT) "\nPotret memakai mode bokeh bawaan HP bila tersedia." else "",
+                        style = SaoTypography.itemCaption, color = SaoAppColors.Muted,
+                    )
                 }
             }
         }
     }
 }
+
+@Composable
+private fun SettingRow(label: String, content: @Composable () -> Unit) {
+    Column {
+        Text(label.uppercase(), style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+    }
+}
+
+@Composable
+private fun CamChip(text: String, active: Boolean, onClick: () -> Unit) {
+    val accent = SaoTheme.colors.accent
+    Text(
+        text,
+        style = SaoTypography.chip,
+        color = if (active) Color(0xFF0B1424) else Color.White,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (active) accent else Color.White.copy(alpha = 0.1f))
+            .border(1.dp, if (active) accent else SaoAppColors.Line, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    )
+}
+
+@Composable
+private fun ProSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    val accent = SaoTheme.colors.accent
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = SaoTypography.itemCaption, color = Color.White, modifier = Modifier.width(92.dp))
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.2f)),
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Suppress("unused")
+private fun Context.hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED

@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_SMS" />
@@ -121,6 +124,8 @@
         <!-- ================= Aplikasi SAO ================= -->
         <activity
             android:name=".apps.SaoBrowserActivity"
+            android:icon="@mipmap/ic_app_browser"
+            android:roundIcon="@mipmap/ic_app_browser"
             android:exported="true"
             android:label="SAO Browser"
             android:launchMode="singleTask"
@@ -143,6 +148,8 @@
 
         <activity
             android:name=".apps.SaoGalleryActivity"
+            android:icon="@mipmap/ic_app_gallery"
+            android:roundIcon="@mipmap/ic_app_gallery"
             android:exported="true"
             android:label="SAO Galeri"
             android:taskAffinity="com.aincrad.saolauncherx.gallery"
@@ -162,6 +169,8 @@
 
         <activity
             android:name=".apps.SaoMusicActivity"
+            android:icon="@mipmap/ic_app_music"
+            android:roundIcon="@mipmap/ic_app_music"
             android:exported="true"
             android:label="SAO Musik"
             android:launchMode="singleTask"
@@ -188,6 +197,8 @@
 
         <activity
             android:name=".apps.SaoCameraActivity"
+            android:icon="@mipmap/ic_app_camera"
+            android:roundIcon="@mipmap/ic_app_camera"
             android:exported="true"
             android:label="SAO Kamera"
             android:taskAffinity="com.aincrad.saolauncherx.camera"
@@ -208,6 +219,8 @@
 
         <activity
             android:name=".apps.SaoDialerActivity"
+            android:icon="@mipmap/ic_app_phone"
+            android:roundIcon="@mipmap/ic_app_phone"
             android:exported="true"
             android:label="SAO Telepon"
             android:taskAffinity="com.aincrad.saolauncherx.phone"
@@ -231,6 +244,8 @@
 
         <activity
             android:name=".apps.SaoMessagesActivity"
+            android:icon="@mipmap/ic_app_messages"
+            android:roundIcon="@mipmap/ic_app_messages"
             android:exported="true"
             android:label="SAO Pesan"
             android:taskAffinity="com.aincrad.saolauncherx.messages"

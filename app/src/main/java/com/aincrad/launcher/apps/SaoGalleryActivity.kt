@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -106,7 +107,9 @@ fun loadMedia(ctx: Context, limit: Int = 3000): List<MediaEntry> {
     return out.sortedByDescending { it.date }
 }
 
-fun mediaPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= 33) {
+fun mediaPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= 34) {
+    arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+} else if (Build.VERSION.SDK_INT >= 33) {
     arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
 } else {
     arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -126,14 +129,19 @@ class SaoGalleryActivity : SaoAppActivity() {
             Viewer(listOf(MediaEntry(external, external.lastPathSegment.orEmpty(), "", 0L, video, 0L)), 0, loader) { finish() }
             return
         }
-        val (granted, request) = rememberPermissions(*mediaPermissions())
+        val (granted, request) = rememberPermissions(*mediaPermissions(), anyOf = true)
         var items by remember { mutableStateOf<List<MediaEntry>?>(null) }
         var tab by remember { mutableIntStateOf(0) }
         var album by remember { mutableStateOf<String?>(null) }
         var viewing by remember { mutableStateOf<Int?>(null) }
-        LaunchedEffect(granted) { if (granted) items = withContext(Dispatchers.IO) { loadMedia(ctx) } }
+        var reload by remember { mutableIntStateOf(0) }
+        LaunchedEffect(granted, reload) { if (granted) items = withContext(Dispatchers.IO) { loadMedia(ctx) } }
+        val partial = granted && Build.VERSION.SDK_INT >= 34 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_IMAGES) != android.content.pm.PackageManager.PERMISSION_GRANTED
 
-        val shown = items.orEmpty().filter { album == null || it.bucket == album }
+        val shown = items.orEmpty().filter {
+            (album == null || it.bucket == album) && when (tab) { 1 -> !it.video; 2 -> it.video; else -> true }
+        }
         BackHandler {
             when {
                 viewing != null -> viewing = null
@@ -145,17 +153,28 @@ class SaoGalleryActivity : SaoAppActivity() {
             SaoAppHeader(
                 title = album ?: "Galeri",
                 icon = Icons.Filled.Collections,
-                subtitle = items?.let { "${shown.size} item" },
+                subtitle = items?.let { l -> "${l.count { !it.video }} foto · ${l.count { it.video }} video" },
                 onBack = { if (album != null) album = null else finish() },
+                actions = { SaoRoundButton(Icons.Filled.Refresh, "Muat ulang") { reload++ } },
             )
             PermissionGate(granted, "Galeri butuh izin membaca foto & video di HP.", request) { Column(Modifier.fillMaxSize()) {
-                if (album == null) SaoTabs(listOf("Semua", "Album"), tab, { tab = it })
+                if (partial) {
+                    Text(
+                        "Akses terbatas: hanya foto pilihan yang tampil. Ketuk untuk izinkan semua.",
+                        style = SaoTypography.itemCaption, color = Color.White,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(8.dp))
+                            .background(SaoTheme.colors.accent.copy(alpha = 0.3f)).clickable { request() }.padding(8.dp),
+                    )
+                }
+                if (album == null) SaoTabs(listOf("Semua", "Foto", "Video", "Album"), tab, { tab = it })
+                else SaoTabs(listOf("Semua", "Foto", "Video"), tab.coerceAtMost(2), { tab = it })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     val list = items
                     when {
                         list == null -> SaoEmpty("Memuat…")
                         list.isEmpty() -> SaoEmpty("Belum ada foto atau video.")
-                        tab == 1 && album == null -> AlbumGrid(list, loader) { album = it }
+                        tab == 3 && album == null -> AlbumGrid(list, loader) { album = it; tab = 0 }
+                        shown.isEmpty() -> SaoEmpty("Tidak ada item di filter ini.")
                         else -> MediaGrid(shown, loader) { viewing = it }
                     }
                 }
@@ -173,13 +192,32 @@ private fun MediaGrid(list: List<MediaEntry>, loader: ImageLoader, onOpen: (Int)
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items(list.size, key = { list[it].uri.toString() }) { i ->
-            val m = list[i]
+        val fmt = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale("id"))
+        var lastDay = ""
+        list.forEachIndexed { i, m ->
+            val day = fmt.format(java.util.Date(m.date * 1000))
+            if (day != lastDay) {
+                lastDay = day
+                val count = list.count { fmt.format(java.util.Date(it.date * 1000)) == day }
+                item(key = "h$day", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(SaoTheme.colors.accent))
+                        Spacer(Modifier.width(6.dp))
+                        Text(day.uppercase(), style = SaoTypography.chip, color = SaoAppColors.Text)
+                        Spacer(Modifier.width(6.dp))
+                        Box(Modifier.weight(1f).height(1.dp).background(SaoAppColors.Line))
+                        Spacer(Modifier.width(6.dp))
+                        Text("$count", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                    }
+                }
+            }
+            item(key = m.uri.toString()) {
             Box(
                 Modifier
                     .aspectRatio(1f)
                     .clip(RoundedCornerShape(6.dp))
                     .background(SaoAppColors.Panel)
+                    .border(1.dp, if (m.video) SaoTheme.colors.accent.copy(alpha = 0.7f) else SaoAppColors.Line, RoundedCornerShape(6.dp))
                     .clickable { onOpen(i) },
             ) {
                 AsyncImage(model = m.uri, imageLoader = loader, contentDescription = m.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -193,6 +231,7 @@ private fun MediaGrid(list: List<MediaEntry>, loader: ImageLoader, onOpen: (Int)
                         Text(formatDuration(m.duration), style = SaoTypography.itemCaption, color = Color.White)
                     }
                 }
+            }
             }
         }
     }

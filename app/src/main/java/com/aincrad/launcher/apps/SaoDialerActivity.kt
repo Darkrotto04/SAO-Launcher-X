@@ -107,7 +107,10 @@ fun placeCall(ctx: Context, number: String) {
     if (number.isBlank()) return
     val uri = Uri.parse("tel:" + Uri.encode(number))
     val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
-    runCatching { ctx.startActivity(Intent(if (granted) Intent.ACTION_CALL else Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    val i = Intent(if (granted) Intent.ACTION_CALL else Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    // Panggil lewat SIM terpilih (SIM 1 / SIM 2)
+    SaoSim.phoneAccount(ctx)?.let { i.putExtra(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+    runCatching { ctx.startActivity(i) }
 }
 
 /** Telepon bergaya SAO: tombol angka heksagon, riwayat panggilan, kontak. */
@@ -119,7 +122,7 @@ class SaoDialerActivity : SaoAppActivity() {
         val initial = remember { intent?.data?.schemeSpecificPart.orEmpty() }
         var tab by remember { mutableIntStateOf(0) }
         var number by remember { mutableStateOf(initial) }
-        val (granted, request) = rememberPermissions(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
+        val (granted, request) = rememberPermissions(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, anyOf = true)
         var log by remember { mutableStateOf<List<CallEntry>?>(null) }
         var contacts by remember { mutableStateOf<List<ContactEntry>?>(null) }
         LaunchedEffect(granted) {
@@ -195,7 +198,9 @@ private fun Keypad(number: String, onChange: (String) -> Unit, contacts: List<Co
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(6.dp))
+        SimSelector()
+        Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             SaoRoundButton(Icons.AutoMirrored.Filled.Message, "SMS", size = 52.dp) {
                 if (number.isNotBlank()) ctx.startActivity(Intent(ctx, SaoMessagesActivity::class.java).setAction(Intent.ACTION_SENDTO).setData(Uri.parse("smsto:" + Uri.encode(number))))

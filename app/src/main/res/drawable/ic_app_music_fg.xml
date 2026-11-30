@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Cincin SAO -->
+    <path android:strokeColor="#CCFFFFFF" android:strokeWidth="2"
+        android:pathData="M54,22 L81.7,38 L81.7,70 L54,86 L26.3,70 L26.3,38 Z" />
+    <path android:strokeColor="#66FFFFFF" android:strokeWidth="1"
+        android:pathData="M54,26 L78.2,40 L78.2,68 L54,82 L29.8,68 L29.8,40 Z" />
+    <group android:translateX="38" android:translateY="38" android:scaleX="1.333" android:scaleY="1.333">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z" />
+    </group>
+</vector>

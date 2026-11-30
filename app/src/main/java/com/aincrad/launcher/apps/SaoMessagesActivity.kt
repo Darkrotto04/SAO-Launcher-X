@@ -115,7 +115,7 @@ fun loadMessages(ctx: Context, thread: Long): List<SmsMessage> {
 }
 
 private fun sendSms(ctx: Context, to: String, text: String): Boolean = runCatching {
-    val sm = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
+    val sm = SaoSim.smsManager(ctx)
     val parts = sm.divideMessage(text)
     if (parts.size > 1) sm.sendMultipartTextMessage(to, null, parts, null, null) else sm.sendTextMessage(to, null, text, null, null)
     true
@@ -131,7 +131,7 @@ class SaoMessagesActivity : SaoAppActivity() {
     override fun AppContent() {
         val ctx = LocalContext.current
         val accent = SaoTheme.colors.accent
-        val (granted, request) = rememberPermissions(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS)
+        val (granted, request) = rememberPermissions(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS, Manifest.permission.READ_PHONE_STATE, anyOf = true)
         val startAddress = remember {
             intent?.data?.takeIf { it.scheme == "sms" || it.scheme == "smsto" }?.schemeSpecificPart?.substringBefore('?')?.let { Uri.decode(it) }
         }
@@ -280,6 +280,13 @@ private fun ChatScreen(thread: SmsThread, refresh: Int, onBack: () -> Unit) {
                         Text(DateUtils.formatDateTime(ctx, m.date, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL), style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f))
                     }
                 }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(SaoAppColors.Bg1), verticalAlignment = Alignment.CenterVertically) {
+            SimSelector(Modifier.weight(1f))
+            if (text.isNotEmpty()) {
+                val parts = (text.length + 152) / 153
+                Text("${text.length} · ${if (text.length <= 160) 1 else parts} SMS", style = SaoTypography.itemCaption, color = SaoAppColors.Muted, modifier = Modifier.padding(end = 10.dp))
             }
         }
         Row(
