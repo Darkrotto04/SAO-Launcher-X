@@ -346,7 +346,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, scale, st.clockSec, st.clockDate)
-                    if (st.weatherOn) com.aincrad.launcher.ui.components.WeatherCard(colors, st.weatherPlace, scale.coerceIn(0.7f, 1.4f))
+                    if (st.weatherOn) com.aincrad.launcher.ui.components.WeatherCard(colors, st.weatherPlace, scale.coerceIn(0.7f, 1.4f), framed = st.clockStyle == 3)
                 }
                 if (editing) {
                     // Tepi kanan: tarik untuk memanjangkan kartu (rata kiri-kanan)

@@ -128,7 +128,7 @@ object SaoWeatherApi {
 
 /** Kartu cuaca online (diperbarui tiap 30 menit). */
 @Composable
-fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifier: Modifier = Modifier) {
+fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifier: Modifier = Modifier, framed: Boolean = false) {
     var w by remember { mutableStateOf<WeatherNow?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(place) {
@@ -139,27 +139,32 @@ fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifi
         }
     }
     val shape = RoundedCornerShape(18.dp)
+    // Gaya SAO (seperti jam): tanpa kotak & border, hanya isi. framed = gaya "Kartu".
+    val main = if (framed) colors.textPrimary else colors.hudText
+    val sub = if (framed) colors.textSecondary else colors.hudText.copy(alpha = 0.85f)
     Column(
-        modifier
+        if (framed) modifier
             .clip(shape)
             .background(Brush.linearGradient(listOf(colors.panelBackground.copy(alpha = 0.78f), colors.panelBackgroundAlt.copy(alpha = 0.6f))))
             .border(1.dp, Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.15f), colors.accent)), shape)
-            .padding(horizontal = 14.dp * scale, vertical = 10.dp * scale),
+            .padding(horizontal = 14.dp * scale, vertical = 10.dp * scale)
+        else modifier.padding(horizontal = 4.dp),
     ) {
-        val cap = SaoTypography.itemCaption.copy(fontSize = SaoTypography.itemCaption.fontSize * scale)
+        val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = if (framed) 0f else 0.45f), androidx.compose.ui.geometry.Offset(1.5f, 1.5f), 4f)
+        val cap = SaoTypography.hudDate.copy(fontSize = SaoTypography.hudDate.fontSize * scale, shadow = shadow)
         val cur = w
         if (cur == null) {
-            Text(if (failed) "Cuaca offline" else "Memuat cuaca…", style = cap, color = colors.textSecondary)
+            Text(if (failed) "Cuaca offline" else "Memuat cuaca…", style = cap, color = sub)
             return@Column
         }
         val (label, icon) = SaoWeatherApi.describe(cur.code, cur.isDay)
-        Text(cur.city.uppercase(), style = cap, color = colors.accent, maxLines = 1)
+        Text(cur.city.uppercase(), style = cap, color = if (framed) colors.accent else main, maxLines = 1)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = label, tint = if (cur.code == 0 && cur.isDay) Color(0xFFFFD54F) else colors.textPrimary, modifier = Modifier.size(30.dp * scale))
+            Icon(icon, contentDescription = label, tint = if (cur.code == 0 && cur.isDay) Color(0xFFFFD54F) else main, modifier = Modifier.size(34.dp * scale))
             Spacer(Modifier.width(6.dp))
-            Text("${cur.temp.toInt()}°", style = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * 0.7f * scale), color = colors.textPrimary)
+            Text("${cur.temp.toInt()}°", style = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * 0.8f * scale, shadow = shadow), color = main)
         }
-        Text(label, style = cap, color = colors.textPrimary, maxLines = 1)
-        Text("↑${cur.max.toInt()}° ↓${cur.min.toInt()}° · 💧${cur.humidity}%", style = cap, color = colors.textSecondary, maxLines = 1)
+        Text(label.uppercase(), style = cap, color = main, maxLines = 1)
+        Text("↑${cur.max.toInt()}° ↓${cur.min.toInt()}° · ${cur.humidity}%", style = cap, color = sub, maxLines = 1)
     }
 }
