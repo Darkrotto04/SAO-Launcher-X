@@ -55,7 +55,8 @@ class GatherNode(val id: Int, val type: NodeType, val x: Float, val y: Float) {
 
 enum class MonsterMode { IDLE, WANDER, CHASE, RETURN, DEAD }
 
-class FieldMonster(val id: Int, val def: MonsterDef, val homeX: Float, val homeY: Float) {
+/** rank: 0 biasa, 1 mini boss zona, 2 boss dungeon. sizeMul: skala gambar. */
+class FieldMonster(val id: Int, val def: MonsterDef, val homeX: Float, val homeY: Float, val rank: Int = 0, val sizeMul: Float = 1f) {
     var x = homeX
     var y = homeY
     var hp = def.maxHp
@@ -333,14 +334,34 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     /** Sarang tetap (area quest & boss), dalam koordinat dunia. */
-    private val lairs = listOf(
-        Triple("boar", 7, Offset(12500f, 23500f)), Triple("slime", 7, Offset(18500f, 24500f)),
-        Triple("wolf", 7, Offset(9000f, 17000f)), Triple("hornet", 6, Offset(19000f, 15500f)),
-        Triple("kobold", 7, Offset(13500f, 8500f)), Triple("treant", 4, Offset(23000f, 7000f)),
-        Triple("chief", 1, Offset(5600f, 4700f)),
-        Triple("kobold", 5, Offset(4700f, 23300f)), Triple("treant", 3, Offset(5600f, 25000f)),
-        Triple("slime", 5, Offset(22500f, 22600f)), Triple("hornet", 4, Offset(25600f, 17000f)),
-    )
+    private val lairs: List<Triple<String, Int, Offset>> = buildList {
+        // Sarang besar di titik area quest (jenis sesuai zonanya)
+        com.aincrad.launcher.ui.world.WorldArea.entries.forEach { a ->
+            val sp = a.spawn ?: return@forEach
+            if (a == com.aincrad.launcher.ui.world.WorldArea.DUNGEON) return@forEach
+            val z = FieldZones.at(sp.first, sp.second)
+            add(Triple(z.monsterId, 6, Offset(sp.first + 700f, sp.second - 500f)))
+        }
+        // Penjaga dungeon
+        Dungeon.guards.forEach { (p, n) -> add(Triple("kobold", n, p)) }
+    }
+
+    /** Mini boss zona + boss dungeon (posisi tetap, ditandai di minimap). */
+    data class BossSpot(val name: String, val baseId: String, val at: Offset, val rank: Int, val zone: FieldZone)
+    val bosses: List<BossSpot> = FieldZones.all.map { BossSpot(it.miniBossName, it.monsterId, it.bossAt, 1, it) } +
+        BossSpot("Kobold Overlord", "chief", Dungeon.bossAt, 2, FieldZones.all.last())
+
+    private fun bossDef(b: BossSpot): MonsterDef {
+        val base = scaled(Bestiary.floor1.firstOrNull { it.id == b.baseId } ?: Bestiary.floor1.first(), b.at.x, b.at.y)
+        return if (b.rank == 2) base.copy(name = b.name, level = base.level + 5, maxHp = base.maxHp * 4, attack = (base.attack * 1.6f).toInt(), defense = (base.defense * 1.4f).toInt(), exp = base.exp * 6, col = base.col * 6, isBoss = true, dropChance = 1f)
+        else base.copy(name = b.name, level = base.level + 3, maxHp = base.maxHp * 3, attack = (base.attack * 1.4f).toInt(), defense = (base.defense * 1.25f).toInt(), exp = base.exp * 4, col = base.col * 4, isBoss = true,
+            dropItemId = base.dropItemId, dropChance = if (base.dropItemId != null) 0.5f else 0f)
+    }
+
+    /** Zona tempat pemain berada. */
+    val zone: FieldZone get() = FieldZones.at(px, py)
+
+    private fun blocked(x: Float, y: Float, pad: Float = 18f) = Dungeon.blocked(x, y, pad)
 
     private fun generateChunk(cx: Int, cy: Int): Chunk {
         val r = Random(cx * 73856093 xor cy * 19349663 xor 1406)
@@ -349,7 +370,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         val dec = ArrayList<Decor>(); val nds = ArrayList<GatherNode>(); val mons = ArrayList<FieldMonster>()
         fun ok(x: Float, y: Float, pathPad: Float) = x in 40f..(worldW - 40f) && y in 200f..(worldH - 40f) &&
             !nearPath(x, y, pathPad) && !inPond(x, y, 60f) && hypot(x - spawnX, y - spawnY) > 350f &&
-            exits.none { hypot(it.x - x, it.y - y) < 300f }
+            exits.none { hypot(it.x - x, it.y - y) < 300f } &&
+            !(x > Dungeon.bounds.left - 250f && x < Dungeon.bounds.right + 250f && y > Dungeon.bounds.top - 250f && y < Dungeon.bounds.bottom + 250f)
         fun place(type: DecorType, n: Int, pad: Float, size: Float = 0.8f) = repeat(n) {
             val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
             if (ok(x, y, pad)) dec += Decor(type, x, y, size + r.nextFloat() * 0.5f, r.nextInt(4))
@@ -366,30 +388,29 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
             if (ok(x, y, 60f)) nds += GatherNode(nextId++, if (biome == Biome.HIGHLAND || biome == Biome.SNOW) NodeType.ORE else NodeType.HERB, x, y)
         }
-        // Monster menurut bioma
-        val pool = when (biome) {
-            Biome.MEADOW -> listOf("boar", "slime")
-            Biome.FOREST -> listOf("wolf", "hornet", "treant")
-            Biome.HIGHLAND -> listOf("kobold", "slime", "boar")
-            Biome.SNOW -> listOf("wolf", "kobold", "treant")
-            Biome.SHORE -> listOf("slime", "hornet")
-        }
+        // Monster berkelompok: satu jenis per zona, 1-2 kawanan per chunk
+        val zoneHere = FieldZones.at(x0 + CHUNK / 2, y0 + CHUNK / 2)
+        val baseDef = Bestiary.floor1.firstOrNull { it.id == zoneHere.monsterId } ?: Bestiary.floor1.first()
         val gateDist = hypot(x0 + CHUNK / 2 - spawnX, y0 + CHUNK / 2 - spawnY)
-        if (gateDist > 900f) repeat(4 + r.nextInt(4)) {
-            val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
-            if (!inPond(x, y, 40f) && y > 300f) {
-                val pick = pool[r.nextInt(pool.size)]
-                val def = Bestiary.floor1.firstOrNull { it.id == pick } ?: Bestiary.floor1.first()
-                mons += FieldMonster(nextId++, scaled(def, x, y), x, y)
+        if (gateDist > 900f) repeat(1 + r.nextInt(2)) {
+            val gx = x0 + 200f + r.nextFloat() * (CHUNK - 400f); val gy = y0 + 200f + r.nextFloat() * (CHUNK - 400f)
+            if (inPond(gx, gy, 200f) || gy < 300f || Dungeon.bounds.inflate(300f).contains(Offset(gx, gy))) return@repeat
+            repeat(3 + r.nextInt(3)) {
+                val x = gx + r.nextFloat() * 360f - 180f; val y = gy + r.nextFloat() * 360f - 180f
+                if (!inPond(x, y, 40f)) mons += FieldMonster(nextId++, scaled(baseDef, x, y), x, y)
             }
         }
         // Sarang tetap yang berada di chunk ini
         lairs.filter { (_, _, c) -> c.x >= x0 && c.x < x0 + CHUNK && c.y >= y0 && c.y < y0 + CHUNK }.forEach { (id, n, c) ->
             val def = Bestiary.floor1.firstOrNull { it.id == id } ?: return@forEach
             repeat(n) {
-                val sp = if (n == 1) 0f else 500f
+                val sp = if (n == 1) 0f else 260f
                 mons += FieldMonster(nextId++, scaled(def, c.x, c.y), c.x + r.nextFloat() * sp * 2 - sp, c.y + r.nextFloat() * sp * 2 - sp)
             }
+        }
+        // Mini boss & boss dungeon di chunk ini
+        bosses.filter { b -> b.at.x >= x0 && b.at.x < x0 + CHUNK && b.at.y >= y0 && b.at.y < y0 + CHUNK }.forEach { b ->
+            mons += FieldMonster(nextId++, bossDef(b), b.at.x, b.at.y, rank = b.rank, sizeMul = if (b.rank == 2) 1.8f else 1.45f)
         }
         return Chunk(dec, nds, mons)
     }
@@ -829,7 +850,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 }
                 MonsterMode.RETURN -> {
                     m.hp = min(m.def.maxHp, m.hp + (m.def.maxHp * dt * 0.5f).toInt() + 1)
-                    if (stepToward(m, m.homeX, m.homeY, 160f * dt)) m.mode = MonsterMode.IDLE
+                    if (stepToward(m, m.homeX, m.homeY, 160f * dt, ghost = true)) m.mode = MonsterMode.IDLE
                 }
                 MonsterMode.DEAD -> Unit
             }
@@ -940,7 +961,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         floats += FloatText(if (crit) "$dmg!" else "$dmg", m.x + rnd.nextFloat() * 20f - 10f, m.y - 70f, if (crit) Color(0xFFFFAB00) else Color.White, crit)
         if (m.hp <= 0) {
             m.mode = MonsterMode.DEAD
-            m.respawn = if (m.def.isBoss) 60f else 10f
+            m.respawn = when (m.rank) { 2 -> 300f; 1 -> 120f; else -> if (m.def.isBoss) 60f else 10f }
+            if (m.rank > 0) floats += FloatText(if (m.rank == 2) "DUNGEON CLEAR!" else "MINI BOSS KALAH!", m.x, m.y - 140f, Color(0xFFFFD54F), true)
             if (targetId == m.id) targetId = null
             val luck = character.totalOf(StatType.LUK) * 0.005f
             val drop = m.def.dropItemId?.takeIf { rnd.nextFloat() < m.def.dropChance + luck }
@@ -996,6 +1018,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             // Geser sepanjang tepi kolam
             if (!inPond(nx, py, 20f)) ny = py else if (!inPond(px, ny, 20f)) nx = px else return
         }
+        if (blocked(nx, ny)) {
+            // Geser sepanjang dinding dungeon
+            if (!blocked(nx, py)) ny = py else if (!blocked(px, ny)) nx = px else return
+        }
         if (dx != 0f) facingLeft = dx < 0f
         if (dx != 0f || dy != 0f) yawTarget = atan2(dx, dy)
         px = nx
@@ -1003,7 +1029,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     /** @return true bila sampai tujuan. */
-    private fun stepToward(m: FieldMonster, tx: Float, ty: Float, step: Float): Boolean {
+    private fun stepToward(m: FieldMonster, tx: Float, ty: Float, step: Float, ghost: Boolean = false): Boolean {
         val d = dist(m.x, m.y, tx, ty)
         if (d <= step || d < 4f) {
             m.x = tx
@@ -1012,7 +1038,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         }
         val nx = m.x + (tx - m.x) / d * step
         val ny = m.y + (ty - m.y) / d * step
-        if (!inPond(nx, ny, 10f)) {
+        if (!inPond(nx, ny, 10f) && (ghost || !blocked(nx, ny, 10f))) {
             m.facingLeft = tx < m.x
             m.x = nx
             m.y = ny

@@ -148,8 +148,12 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
 /** Area field tempat target quest berada. */
 fun questArea(targetId: String, type: QuestType): WorldArea = when {
     type == QuestType.GATHER && targetId == "ore" -> WorldArea.MINES
-    targetId in setOf("wolf", "hornet") -> WorldArea.WOODS
-    targetId in setOf("kobold", "treant", "chief") -> WorldArea.LAIR
+    targetId == "wolf" -> WorldArea.WOODS
+    targetId == "hornet" -> WorldArea.HIVE
+    targetId == "kobold" -> WorldArea.LAIR
+    targetId == "treant" -> WorldArea.RUINS
+    targetId == "chief" -> WorldArea.DUNGEON
+    targetId == "slime" -> WorldArea.LAKE
     else -> WorldArea.PLAINS
 }
 

@@ -72,6 +72,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -243,7 +246,7 @@ fun SaoFieldScreen(
                     }
                 }
                 Text(
-                    engine.areaNear().label.uppercase() + " · F1",
+                    engine.zone.name.uppercase() + " · " + engine.zone.levels,
                     style = SaoTypography.itemCaption,
                     color = Color.White,
                     modifier = Modifier
@@ -338,6 +341,18 @@ fun SaoFieldScreen(
                         camera.zoom = (camera.zoom + 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM)
                     }
                 }
+            }
+
+            // Banner masuk zona baru
+            val zoneNow = engine.zone
+            var zoneShown by remember { mutableStateOf<String?>(null) }
+            var zoneBannerId by remember { mutableIntStateOf(0) }
+            LaunchedEffect(zoneNow.id) {
+                if (zoneShown != null && zoneShown != zoneNow.id) zoneBannerId++
+                zoneShown = zoneNow.id
+            }
+            if (zoneBannerId > 0) {
+                ZoneBanner(zoneNow, zoneBannerId, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 18.dp))
             }
 
             // Notifikasi (quest selesai, drop, level up)
@@ -534,6 +549,7 @@ private fun Color.compositeOver(background: Color): Color {
 private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, character: CharacterState) {
     // Ketuk: bergantian sekitar pemain (radius 5.000) ↔ seluruh dunia. Warna = bioma asli field.
     var full by remember { mutableStateOf(false) }
+    val tm = rememberTextMeasurer(cacheSize = 32)
     Canvas(
         modifier
             .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp))
@@ -580,12 +596,58 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
                 }
             }
         }
+        // Dungeon (kotak merah) & nama zona
+        run {
+            val b = Dungeon.bounds
+            val tl = m(b.left, b.top); val br = m(b.right, b.bottom)
+            drawRect(Color(0x664A4552), topLeft = tl, size = Size(br.x - tl.x, br.y - tl.y))
+            drawRect(Color(0xFFEF5350), topLeft = tl, size = Size(br.x - tl.x, br.y - tl.y), style = Stroke(1.5f))
+        }
+        val nameStyle = TextStyle(fontSize = (if (full) 7f else 8f).sp, color = Color.White, fontWeight = FontWeight.Bold,
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(1f, 1f), 2f))
+        FieldZones.all.forEach { z ->
+            val c = m(z.center.x, z.center.y)
+            if (c.x < -20f || c.y < -20f || c.x > size.width + 20f || c.y > size.height + 20f) return@forEach
+            val lay = tm.measure(z.name, nameStyle.copy(color = z.color))
+            drawText(lay, topLeft = Offset((c.x - lay.size.width / 2f).coerceIn(0f, (size.width - lay.size.width).coerceAtLeast(0f)), (c.y - lay.size.height / 2f).coerceIn(0f, (size.height - lay.size.height).coerceAtLeast(0f))))
+        }
+        // Penanda mini boss (◆ oranye) & boss dungeon (☠ merah besar)
+        engine.bosses.forEach { bs ->
+            val c = m(bs.at.x, bs.at.y)
+            if (c.x < 0f || c.y < 0f || c.x > size.width || c.y > size.height) return@forEach
+            val r = if (bs.rank == 2) 6f else 4.2f
+            val col = if (bs.rank == 2) Color(0xFFFF1744) else Color(0xFFFFAB40)
+            drawPath(Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close() }, col)
+            drawPath(Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close() }, Color.White, style = Stroke(1f))
+        }
         // Gerbang kota: kota asal terbuka (putih), lainnya terkunci (abu)
         engine.exits.forEach { ex -> drawCircle(if (ex.area == engine.homeCity) Color.White else Color(0x88FFFFFF), radius = 4f, center = m(ex.x, ex.y)) }
         if (engine.navigating) drawLine(Color(0xFFFFD54F), m(engine.px, engine.py), m(engine.navX, engine.navY), strokeWidth = 1.5f)
         drawCircle(Color.White, radius = 4.5f, center = m(engine.px, engine.py))
         drawCircle(Color(0xFF29B6F6), radius = 3f, center = m(engine.px, engine.py))
-        if (!full) drawRect(Color.White.copy(alpha = 0.0f), size = size)
+        // Nama zona saat ini (bawah minimap)
+        run {
+            val lay = tm.measure(engine.zone.name, TextStyle(fontSize = 8.sp, color = Color.White, fontWeight = FontWeight.Bold))
+            drawRect(Color(0x99000000), topLeft = Offset(0f, size.height - lay.size.height - 2f), size = Size(size.width, lay.size.height + 2f))
+            drawText(lay, topLeft = Offset((size.width - lay.size.width) / 2f, size.height - lay.size.height - 1f))
+        }
+    }
+}
+
+@Composable
+private fun ZoneBanner(zone: FieldZone, id: Int, modifier: Modifier) {
+    var visible by remember(id) { mutableStateOf(true) }
+    LaunchedEffect(id) {
+        kotlinx.coroutines.delay(3000)
+        visible = false
+    }
+    if (!visible) return
+    Column(
+        modifier.clip(PanelShape).background(Color(0xCC0D1B2A)).border(1.dp, zone.color, PanelShape).padding(horizontal = 18.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(zone.name.uppercase(), style = SaoTypography.chip.copy(fontSize = 16.sp), color = zone.color)
+        Text(zone.levels + " · Mini boss: " + zone.miniBossName, style = SaoTypography.itemCaption, color = Color.White)
     }
 }
 

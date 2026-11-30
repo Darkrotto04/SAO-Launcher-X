@@ -63,6 +63,10 @@ private class MonsterItem(val m: FieldMonster) : Drawable {
     override val sortY get() = m.y
 }
 
+private class WallItem(val r: androidx.compose.ui.geometry.Rect) : Drawable {
+    override val sortY get() = r.bottom
+}
+
 private object PlayerItem : Drawable {
     override var sortY = 0f
 }
@@ -119,6 +123,8 @@ fun DrawScope.renderField(
         engine.decor.forEach { if (visible(it.x, it.y)) items += DecorItem(it) }
         engine.nodes.forEach { if (visible(it.x, it.y)) items += NodeItem(it) }
         engine.monsters.forEach { if (it.alive && visible(it.x, it.y)) items += MonsterItem(it) }
+        val view = androidx.compose.ui.geometry.Rect(left - margin, top - margin, right + margin, bottom + margin * 3)
+        Dungeon.walls.forEach { if (it.overlaps(view)) items += WallItem(it) }
         PlayerItem.sortY = engine.py
         PetItem.sortY = engine.petY
         if (!engine.dead) items += PlayerItem
@@ -134,7 +140,8 @@ fun DrawScope.renderField(
             when (item) {
                 is DecorItem -> drawDecor(item.d, engine.time)
                 is NodeItem -> drawNode(item.n, engine.time, engine.nearbyNode() === item.n)
-                is MonsterItem -> drawMonster(item.m)
+                is MonsterItem -> if (item.m.sizeMul == 1f) drawMonster(item.m) else withTransform({ scale(item.m.sizeMul, item.m.sizeMul, pivot = Offset(item.m.x, item.m.y)) }) { drawMonster(item.m) }
+                is WallItem -> drawDungeonWall(item.r)
                 PlayerItem -> {
                     val mount = engine.character.mountDef
                     val dir = if (engine.facing < 0f) -1f else 1f
@@ -169,10 +176,11 @@ fun DrawScope.renderField(
         // Label nama (di atas semua objek)
         engine.monsters.forEach { m ->
             if (!m.alive || !visible(m.x, m.y)) return@forEach
-            val h = monsterHeight(m)
-            label(textMeasurer, "Lv.${m.def.level} ${m.def.name}", m.x, m.y - h - 26f, if (m.def.isBoss) Color(0xFFFF8A80) else Color(0xFFFFE082), s)
-            if (m.hp < m.def.maxHp || engine.targetId == m.id) {
-                val w = 70f
+            val h = monsterHeight(m) * m.sizeMul
+            val tag = when (m.rank) { 2 -> "☠ BOSS · "; 1 -> "◆ MINI BOSS · "; else -> "" }
+            label(textMeasurer, "${tag}Lv.${m.def.level} ${m.def.name}", m.x, m.y - h - 26f, when (m.rank) { 2 -> Color(0xFFFF5252); 1 -> Color(0xFFFFAB40); else -> if (m.def.isBoss) Color(0xFFFF8A80) else Color(0xFFFFE082) }, s)
+            if (m.hp < m.def.maxHp || engine.targetId == m.id || m.rank > 0) {
+                val w = 70f * m.sizeMul
                 drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(m.x - w / 2, m.y - h - 14f), size = Size(w, 7f))
                 drawRect(Color(0xFFE53935), topLeft = Offset(m.x - w / 2, m.y - h - 14f), size = Size(w * m.hp / m.def.maxHp, 7f))
             }
@@ -190,6 +198,9 @@ fun DrawScope.renderField(
         }
 
         drawExits(engine, textMeasurer, s)
+        if (Dungeon.entrance.x in left - 600f..right + 600f && Dungeon.entrance.y in top - 600f..bottom + 600f) {
+            label(textMeasurer, "⚔ DUNGEON · Labirin Kobold", Dungeon.entrance.x + 120f, Dungeon.entrance.y - 360f, Color(0xFFFF8A80), s)
+        }
         drawEffects(engine)
         drawClouds(engine.time, left, top, right, bottom)
 
@@ -208,6 +219,11 @@ fun DrawScope.renderField(
             drawText(layout, color = Color.Black.copy(alpha = alpha * 0.6f), topLeft = tl + Offset(2f, 2f))
             drawText(layout, topLeft = tl)
         }
+    }
+    // Di dalam dungeon: gelap dengan cahaya obor di sekitar pemain
+    if (Dungeon.inside(engine.px, engine.py)) {
+        val pc = Offset((engine.px - left) * s, (engine.py - 60f - top) * s)
+        drawRect(Brush.radialGradient(listOf(Color(0x00000000), Color(0x66000010), Color(0xCC000010)), center = pc, radius = size.minDimension * 0.75f))
     }
     // Cahaya matahari hangat + vignette (ruang layar)
     drawRect(Brush.linearGradient(listOf(Color(0x22FFF3C4), Color.Transparent, Color(0x14203050)), start = Offset.Zero, end = Offset(size.width, size.height)))
@@ -315,6 +331,7 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
 
     drawLake(engine)
     drawRuins(engine)
+    drawDungeonFloor(left, top, right, bottom, engine.time)
 
     // Gerbang kota di spawn: pilar batu + gapura + panji
     val gx2 = engine.spawnX
@@ -330,6 +347,62 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
     }
     drawArc(Color(0xFF8D8D8D), 180f, 180f, false, topLeft = Offset(gx2 - 130f, gy2 - 190f), size = Size(260f, 140f), style = Stroke(width = 22f))
     drawArc(Color(0xFFE0E0E0), 190f, 160f, false, topLeft = Offset(gx2 - 130f, gy2 - 196f), size = Size(260f, 140f), style = Stroke(width = 6f))
+}
+
+/** Lantai batu dungeon + gerbang masuk. */
+private fun DrawScope.drawDungeonFloor(left: Float, top: Float, right: Float, bottom: Float, time: Float) {
+    val b = Dungeon.bounds
+    if (b.right < left || b.left > right || b.bottom < top || b.top > bottom) return
+    drawRect(Color(0x33000000), topLeft = Offset(b.left - 60f, b.top - 40f), size = Size(b.width + 120f, b.height + 120f))
+    drawRect(Color(0xFF4A4552), topLeft = Offset(b.left, b.top), size = Size(b.width, b.height))
+    // Ubin
+    val tile = 200f
+    var x = kotlin.math.max(b.left, (left / tile).toInt() * tile)
+    while (x < kotlin.math.min(b.right, right + tile)) {
+        var y = kotlin.math.max(b.top, (top / tile).toInt() * tile)
+        while (y < kotlin.math.min(b.bottom, bottom + tile)) {
+            val h = hash((x / tile).toInt(), (y / tile).toInt())
+            drawRect(if (h % 3 == 0) Color(0xFF524C5C) else Color(0xFF46414E), topLeft = Offset(x + 3f, y + 3f), size = Size(tile - 6f, tile - 6f))
+            if (h % 7 == 0) drawLine(Color(0x55201C26), Offset(x + 30f, y + 40f), Offset(x + 120f, y + 90f), strokeWidth = 3f)
+            y += tile
+        }
+        x += tile
+    }
+    // Lingkaran sihir di ruang boss
+    val c = Dungeon.bossAt
+    val glow = 0.6f + sin(time * 1.5f) * 0.2f
+    drawCircle(Color(0xFFB71C1C).copy(alpha = 0.35f * glow), radius = 380f, center = c, style = Stroke(10f))
+    drawCircle(Color(0xFFFF5252).copy(alpha = 0.25f * glow), radius = 300f, center = c, style = Stroke(4f))
+    drawCircle(Brush.radialGradient(listOf(Color(0x55FF1744), Color.Transparent), center = c, radius = 420f), radius = 420f, center = c)
+    // Gerbang timur: pilar + obor
+    val e = Dungeon.entrance
+    listOf(-560f, 560f).forEach { dy ->
+        val px = e.x - 60f; val py = e.y + dy
+        drawRect(Brush.horizontalGradient(listOf(Color(0xFF8D8A96), Color(0xFF4A4552)), startX = px, endX = px + 120f), topLeft = Offset(px, py - 300f), size = Size(120f, 300f))
+        val f = 0.8f + sin(time * 9f + dy) * 0.2f
+        drawCircle(Brush.radialGradient(listOf(Color(0xCCFFB74D), Color.Transparent), center = Offset(px + 60f, py - 330f), radius = 90f * f), radius = 90f * f, center = Offset(px + 60f, py - 330f))
+        drawCircle(Color(0xFFFFE082), radius = 14f * f, center = Offset(px + 60f, py - 330f))
+    }
+}
+
+/** Dinding batu dungeon setinggi 220 (tampak depan + atas). */
+private fun DrawScope.drawDungeonWall(r: androidx.compose.ui.geometry.Rect) {
+    val hgt = 220f
+    drawRect(Color(0x55000000), topLeft = Offset(r.left, r.bottom - 10f), size = Size(r.width, 40f))
+    // Sisi depan
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF6E6878), Color(0xFF3B3644)), startY = r.bottom - hgt, endY = r.bottom), topLeft = Offset(r.left, r.bottom - hgt), size = Size(r.width, hgt))
+    // Garis bata
+    var yy = r.bottom - hgt + 44f
+    var row = 0
+    while (yy < r.bottom) {
+        drawLine(Color(0x55201C26), Offset(r.left, yy), Offset(r.right, yy), strokeWidth = 3f)
+        var xx = r.left + (if (row % 2 == 0) 0f else 60f)
+        while (xx < r.right) { drawLine(Color(0x44201C26), Offset(xx, yy - 44f), Offset(xx, yy), strokeWidth = 2f); xx += 120f }
+        yy += 44f; row++
+    }
+    // Sisi atas
+    drawRect(Color(0xFF9A94A6), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, r.height))
+    drawRect(Color(0x33FFFFFF), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, 6f))
 }
 
 /** Pegunungan di utara + hutan lebat/tebing di batas lain. */

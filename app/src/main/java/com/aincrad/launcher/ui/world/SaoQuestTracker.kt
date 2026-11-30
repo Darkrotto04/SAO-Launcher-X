@@ -52,7 +52,7 @@ sealed interface QuestNav {
 
 /** Area field tempat target quest. */
 fun questTargetArea(def: QuestDef): WorldArea = when {
-    def.giver == "fisher" -> WorldArea.LAKE
+    def.giver == "fisher" && def.targetId == "slime" -> WorldArea.LAKE
     def.type == QuestType.GATHER && def.targetId == "ore" -> WorldArea.MINES
     def.targetId == "treant" && def.giver in setOf("miner", "ranger") -> WorldArea.RUINS
     else -> questArea(def.targetId, def.type)
