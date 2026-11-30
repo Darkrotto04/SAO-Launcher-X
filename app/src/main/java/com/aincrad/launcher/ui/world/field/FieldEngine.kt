@@ -81,7 +81,7 @@ class FloatText(val text: String, var x: Float, var y: Float, val color: Color, 
     var life = 1f
 }
 
-enum class EffectType { SLASH, RING, HEAL, BURST, LEVEL, WIND, FIRE, ICE, EARTH, LIGHTNING, HOLY, SHADOW, DASH }
+enum class EffectType { CLEAVE, SPARK, SLASH, RING, HEAL, BURST, LEVEL, WIND, FIRE, ICE, EARTH, LIGHTNING, HOLY, SHADOW, DASH }
 
 class Effect(val type: EffectType, val x: Float, val y: Float, val color: Color, val radius: Float, val duration: Float, val angle: Float = 0f) {
     var t = 0f
@@ -950,9 +950,32 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         val crit = rnd.nextFloat() < critChance
         val dmg = rollDamage(character.attack, t.def.defense) * (if (crit) 2 else 1)
         val angle = atan2(t.y - py, t.x - px)
+        val slashCol = Color(character.charClass.element.color)
         effects += Effect(EffectType.SLASH, t.x, t.y - 30f, Color.White, 46f, 0.22f, angle)
+        effects += Effect(EffectType.SPARK, t.x, t.y - 40f, slashCol, 34f, 0.3f, angle)
         damageMonster(t, dmg, crit)
         aggro(t)
+        // Serangan menyapu: ikut mengenai monster lain di dalam busur depan (jarak dekat) atau tembus (busur/sihir)
+        val ranged = character.charClass == CharClass.ARCHER || character.charClass == CharClass.MAGE
+        val reach = if (ranged) attackRange() else attackRange() + 40f
+        val extra = monsters.filter { m ->
+            m !== t && m.alive && dist(m.x, m.y, px, py) < reach && run {
+                var da = atan2(m.y - py, m.x - px) - angle
+                while (da > Math.PI.toFloat()) da -= (2 * Math.PI).toFloat()
+                while (da < -Math.PI.toFloat()) da += (2 * Math.PI).toFloat()
+                kotlin.math.abs(da) < (if (ranged) 0.25f else 1.1f)
+            }
+        }.sortedBy { dist(it.x, it.y, px, py) }.take(if (ranged) 2 else 4)
+        if (extra.isNotEmpty() || combo % 3 == 0) {
+            effects += Effect(EffectType.CLEAVE, px, py - 40f, slashCol, reach, 0.28f, angle)
+        }
+        extra.forEach { m ->
+            val c2 = rnd.nextFloat() < critChance
+            damageMonster(m, ((rollDamage(character.attack, m.def.defense) * (if (c2) 2 else 1)) * 0.65f).roundToInt().coerceAtLeast(1), c2)
+            effects += Effect(EffectType.SPARK, m.x, m.y - 40f, slashCol, 28f, 0.3f, atan2(m.y - py, m.x - px))
+            aggro(m)
+        }
+        if (extra.size >= 2) floats += FloatText("MULTI x${extra.size + 1}", px, py - 150f, Color(0xFFFFD54F), true)
     }
 
     private fun castClassSkill(t: FieldMonster?) {
@@ -999,6 +1022,15 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             effects += Effect(EffectType.SLASH, t.x, t.y - 30f, color, 70f, 0.3f, atan2(t.y - py, t.x - px))
         }
         damageMonster(t, dmg, cls == CharClass.ASSASSIN)
+        // Ledakan skill ke monster di sekitar target
+        val splash = when (cls) { CharClass.MAGE -> 150f; CharClass.KNIGHT -> 130f; CharClass.SWORDSMAN -> 120f; CharClass.ARCHER -> 90f; else -> 80f }
+        effects += Effect(EffectType.RING, t.x, t.y - 20f, color, splash, 0.45f)
+        monsters.filter { it !== t && it.alive && dist(it.x, it.y, t.x, t.y) < splash }.take(6).forEach { m ->
+            damageMonster(m, (dmg * 0.6f).roundToInt().coerceAtLeast(1), false)
+            effects += Effect(EffectType.SPARK, m.x, m.y - 40f, color, 30f, 0.35f, atan2(m.y - t.y, m.x - t.x))
+            if (cls == CharClass.KNIGHT) m.attackCd = 2f
+            aggro(m)
+        }
         if (cls == CharClass.KNIGHT) t.attackCd = 2.5f
         aggro(t)
     }

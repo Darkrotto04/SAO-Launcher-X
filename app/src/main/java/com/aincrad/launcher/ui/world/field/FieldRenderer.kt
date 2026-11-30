@@ -954,6 +954,29 @@ internal fun DrawScope.drawEffects(engine: FieldEngine) {
         val p = (e.t / e.duration).coerceIn(0f, 1f)
         val a = 1f - p
         when (e.type) {
+            EffectType.CLEAVE -> {
+                // Sapuan lebar di depan pemain: 3 lapis busur bercahaya
+                val deg = Math.toDegrees(e.angle.toDouble()).toFloat()
+                val sweep = 140f * (0.4f + p * 0.6f)
+                for (k in 0 until 3) {
+                    val rr = e.radius * (0.55f + k * 0.18f)
+                    drawArc(
+                        (if (k == 1) Color.White else e.color).copy(alpha = a * (1f - k * 0.25f)), startAngle = deg - 70f, sweepAngle = sweep, useCenter = false,
+                        topLeft = Offset(e.x - rr, e.y - rr * 0.6f), size = Size(rr * 2, rr * 1.2f),
+                        style = Stroke(width = (14f - k * 4f) * a + 2f, cap = StrokeCap.Round),
+                    )
+                }
+            }
+            EffectType.SPARK -> {
+                // Percikan benturan di titik kena
+                for (i in 0 until 7) {
+                    val ang = e.angle + (i - 3) * 0.45f
+                    val r0 = e.radius * p * 0.4f
+                    val r1 = e.radius * (0.5f + p)
+                    drawLine(e.color.copy(alpha = a), Offset(e.x + cos(ang) * r0, e.y + sin(ang) * r0), Offset(e.x + cos(ang) * r1, e.y + sin(ang) * r1), strokeWidth = 3f * a + 1f, cap = StrokeCap.Round)
+                }
+                drawCircle(Color.White.copy(alpha = a * 0.8f), radius = e.radius * 0.35f * (1f - p), center = Offset(e.x, e.y))
+            }
             EffectType.SLASH -> {
                 val deg = Math.toDegrees(e.angle.toDouble()).toFloat()
                 drawArc(
