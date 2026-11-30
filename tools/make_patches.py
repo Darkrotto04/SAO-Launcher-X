@@ -26,7 +26,12 @@ def main():
         if osha == info["sha256"] or osha in info["patches"]: continue
         ob = open(old, "rb").read()
         ctrl, diff, extra = core.diff(ob, nb)
-        cb = b"".join(struct.pack(">qqq", x, y, z) for (x, y, z) in ctrl)
+        flat = []
+        for c in ctrl:
+            if isinstance(c, (tuple, list)): flat.extend(c)
+            else: flat.append(c)
+        assert len(flat) % 3 == 0
+        cb = struct.pack(">%dq" % len(flat), *flat)
         zc, zd, ze = zlib.compress(cb, 9), zlib.compress(diff, 9), zlib.compress(extra, 9)
         name = f"patch-{osha[:16]}.saop"
         with open(os.path.join(outdir, name), "wb") as f:
