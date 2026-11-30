@@ -40,7 +40,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-data class Track(val uri: Uri, val title: String, val artist: String, val album: String, val duration: Long)
+data class Track(val uri: Uri, val title: String, val artist: String, val album: String, val duration: Long, val folder: String = "", val added: Long = 0L)
 
 data class MusicState(
     val queue: List<Track> = emptyList(),
@@ -61,11 +61,12 @@ fun loadTracks(ctx: Context): List<Track> {
     val proj = arrayOf(
         MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
         MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION,
+        MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.DATE_ADDED,
     )
     runCatching {
         ctx.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj,
-            "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 20000", null,
+            "${MediaStore.Audio.Media.DURATION} > 15000", null,
             "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
         )?.use { c ->
             while (c.moveToNext()) {
@@ -75,6 +76,9 @@ fun loadTracks(ctx: Context): List<Track> {
                     c.getString(2)?.takeIf { it != "<unknown>" } ?: "Artis tidak dikenal",
                     c.getString(3) ?: "",
                     c.getLong(4),
+                    // Nama folder induk (mis. "WhatsApp Audio", "Music", "Download")
+                    c.getString(5)?.substringBeforeLast('/')?.substringAfterLast('/').orEmpty(),
+                    c.getLong(6),
                 )
             }
         }
@@ -231,6 +235,7 @@ class SaoMusicService : Service() {
         exo.playWhenReady = true
         startTicker()
         updateSession()
+        LyricsOverlay.sync(this)
     }
 
     private fun startTicker() {
@@ -293,6 +298,7 @@ class SaoMusicService : Service() {
         exo.stop()
         prepared = false
         SaoMusic.mutable.update { it.copy(playing = false, buffering = false) }
+        LyricsOverlay.hide(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

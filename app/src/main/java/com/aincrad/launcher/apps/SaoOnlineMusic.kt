@@ -129,6 +129,18 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
     val accent = SaoTheme.colors.accent
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
+    val prefs = remember { MusicPrefs(ctx) }
+    val enabled = prefs.sources
+    // Tab sesuai sumber yang diaktifkan di Setelan Musik
+    val tabs = buildList {
+        if ("AUDIUS" in enabled) add("AUDIUS" to "Audius")
+        if ("ARCHIVE" in enabled) add("ARCHIVE" to "Internet Archive")
+        if ("RADIO" in enabled) { add("RADIO_ID" to "Radio Indonesia"); add("RADIO_WORLD" to "Radio Dunia") }
+        val ext = MusicSource.entries.filter { !it.inApp && it.name in enabled }
+        if (ext.isNotEmpty()) add("EXT" to "Spotify & lainnya ↗")
+        if (isEmpty()) add("AUDIUS" to "Audius")
+    }
+    val key = tabs.getOrElse(tab) { tabs.first() }.first
     var query by remember { mutableStateOf("") }
     var list by remember { mutableStateOf<List<Track>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -142,11 +154,13 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
         scope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    when (tab) {
-                        0 -> if (q.isNotBlank()) OnlineMusic.audiusSearch(q) else genres[genre].second.let { g ->
+                    when (key) {
+                        "EXT" -> emptyList()
+                        "ARCHIVE" -> ArchiveMusic.search(q)
+                        "AUDIUS" -> if (q.isNotBlank()) OnlineMusic.audiusSearch(q) else genres[genre].second.let { g ->
                             if (g != null && g.startsWith("q:")) OnlineMusic.audiusSearch(g.removePrefix("q:")) else OnlineMusic.audiusTrending(g)
                         }
-                        1 -> if (q.isBlank()) OnlineMusic.radioIndonesia() else OnlineMusic.radioSearch(q)
+                        "RADIO_ID" -> if (q.isBlank()) OnlineMusic.radioIndonesia() else OnlineMusic.radioSearch(q)
                         else -> OnlineMusic.radioTop()
                     }
                 }
@@ -154,10 +168,10 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
             r.onSuccess { list = it }.onFailure { error = "Gagal memuat (${it.javaClass.simpleName}). Cek koneksi internet." }
         }
     }
-    LaunchedEffect(tab, reload, genre) { load(query) }
+    LaunchedEffect(key, reload, genre) { load(query) }
 
     Column(modifier) {
-        SaoTabs(listOf("Audius (lagu)", "Radio Indonesia", "Radio Dunia"), tab, { tab = it; query = "" })
+        FilterChips(tabs.map { it.second }, tabs.indexOfFirst { it.first == key }, { tab = it; query = "" })
         Row(
             Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(50))
                 .background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 12.dp),
@@ -166,7 +180,10 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
             Icon(Icons.Filled.Search, contentDescription = null, tint = SaoAppColors.Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text(if (tab == 0) "Cari lagu / artis di Audius" else "Cari stasiun radio", style = SaoTypography.field, color = SaoAppColors.Muted)
+                if (query.isEmpty()) Text(
+                    when (key) { "AUDIUS" -> "Cari lagu / artis di Audius"; "ARCHIVE" -> "Cari di Internet Archive"; "EXT" -> "Ketik judul lagu, lalu pilih aplikasi"; else -> "Cari stasiun radio" },
+                    style = SaoTypography.field, color = SaoAppColors.Muted,
+                )
                 BasicTextField(
                     query, { query = it }, singleLine = true,
                     textStyle = SaoTypography.field.copy(color = SaoAppColors.Text), cursorBrush = SolidColor(accent),
@@ -176,7 +193,7 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
                 )
             }
         }
-        if (tab == 0) {
+        if (key == "AUDIUS") {
             Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                 genres.forEachIndexed { i, (n, _) ->
                     Text(
@@ -189,7 +206,24 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
         }
         music.error?.let { Text(it, style = SaoTypography.itemCaption, color = Color(0xFFFF8A80), modifier = Modifier.padding(horizontal = 12.dp)) }
         if (music.buffering) Text("Menyambungkan stream…", style = SaoTypography.itemCaption, color = accent, modifier = Modifier.padding(horizontal = 12.dp))
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        if (key == "EXT") {
+            Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                MusicSource.entries.filter { !it.inApp && it.name in enabled }.forEach { src ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(SaoCard).background(SaoAppColors.Panel)
+                            .clickable { openExternalSearch(ctx, src, query.ifBlank { music.current?.title ?: "top hits" }) }.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(src.label, style = SaoTypography.chip, color = SaoAppColors.Text)
+                            Text(if (query.isBlank()) "Buka ${src.label}" else "Cari \"$query\" di ${src.label}", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                        }
+                        Text("BUKA ↗", style = SaoTypography.chip, color = accent)
+                    }
+                }
+                Text("Layanan ini memutar lagu di aplikasinya sendiri sesuai akun & lisensi masing-masing.", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+            }
+        } else         Box(Modifier.weight(1f).fillMaxWidth()) {
             val l = list
             when {
                 error != null -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -205,7 +239,16 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(SaoCard)
                                 .background(if (cur) accent.copy(alpha = 0.18f) else Color.Transparent)
-                                .clickable { SaoMusic.play(ctx, l, i) }.padding(8.dp),
+                                .clickable {
+                                    if (t.uri.scheme == "archive") {
+                                        // Item arsip: ambil daftar MP3-nya dulu
+                                        scope.launch {
+                                            val tracks = resolveArchive(t)
+                                            if (tracks.isEmpty()) android.widget.Toast.makeText(ctx, "Tidak ada file MP3 di item ini", android.widget.Toast.LENGTH_SHORT).show()
+                                            else SaoMusic.play(ctx, tracks, 0)
+                                        }
+                                    } else SaoMusic.play(ctx, l, i)
+                                }.padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {

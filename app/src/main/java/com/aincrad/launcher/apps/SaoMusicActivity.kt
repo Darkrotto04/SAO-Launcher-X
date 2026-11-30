@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
@@ -112,16 +114,37 @@ class SaoMusicActivity : SaoAppActivity() {
         var query by remember { mutableStateOf("") }
         var full by remember { mutableStateOf(false) }
         var source by remember { mutableIntStateOf(0) }
+        var settingsOpen by remember { mutableStateOf(false) }
+        var settingsTick by remember { mutableIntStateOf(0) }
+        var folder by remember { mutableIntStateOf(0) }
+        var sort by remember { mutableIntStateOf(0) }
+        val mprefs = remember { MusicPrefs(ctx) }
         LaunchedEffect(granted) { if (granted) tracks = withContext(Dispatchers.IO) { loadTracks(ctx) } }
         BackHandler { if (full) full = false else finish() }
+        LaunchedEffect(music.current?.uri, music.playing) { LyricsOverlay.sync(ctx) }
 
         Column(Modifier.fillMaxSize()) {
-            SaoAppHeader("Musik", Icons.Filled.LibraryMusic, onBack = { finish() }, subtitle = if (source == 1) "Online" else tracks?.let { "${it.size} lagu" })
+            SaoAppHeader(
+                "Musik", Icons.Filled.LibraryMusic, onBack = { finish() },
+                subtitle = if (source == 1) "Online" else tracks?.let { "${it.size} lagu" },
+                actions = { SaoRoundButton(Icons.Filled.Settings, "Setelan musik") { settingsOpen = true } },
+            )
             SaoTabs(listOf("▣ LOKAL", "☁ ONLINE"), source, { source = it })
             if (source == 1) OnlineMusicPane(music, Modifier.weight(1f)) else Box(Modifier.weight(1f)) {
             PermissionGate(granted, "Musik butuh izin membaca file audio di HP.", request) {
                 Column(Modifier.fillMaxSize()) {
                     SaoTabs(listOf("Lagu", "Album", "Artis"), tab, { tab = it })
+                    // Filter lokal: folder & urutan (voice note WA & durasi minimum diatur di Setelan)
+                    val base = remember(tracks, settingsTick) {
+                        tracks.orEmpty().filter { t ->
+                            val vn = t.folder.contains("WhatsApp", true) || t.folder.contains("Voice", true) || t.folder.contains("Recorder", true) ||
+                                t.title.startsWith("AUD-") || t.title.startsWith("PTT-")
+                            (!mprefs.hideVoiceNotes || !vn) && t.duration >= mprefs.minDurationSec * 1000L
+                        }
+                    }
+                    val folders = remember(base) { listOf("Semua folder") + base.map { it.folder }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
+                    FilterChips(folders, folder.coerceIn(0, folders.lastIndex), { folder = it })
+                    FilterChips(listOf("A–Z", "Terbaru", "Terlama", "Durasi ↓", "Durasi ↑"), sort, { sort = it })
                     Row(
                         Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(50))
                             .background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 12.dp),
@@ -135,7 +158,16 @@ class SaoMusicActivity : SaoAppActivity() {
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    val all = tracks.orEmpty().filter {
+                    val fsel = folders.getOrNull(folder).takeIf { folder > 0 }
+                    val all = base.filter { fsel == null || it.folder == fsel }.let { l ->
+                        when (sort) {
+                            1 -> l.sortedByDescending { it.added }
+                            2 -> l.sortedBy { it.added }
+                            3 -> l.sortedByDescending { it.duration }
+                            4 -> l.sortedBy { it.duration }
+                            else -> l
+                        }
+                    }.filter {
                         query.isBlank() || it.title.contains(query, true) || it.artist.contains(query, true) || it.album.contains(query, true)
                     }
                     val list = when (tab) {
@@ -168,6 +200,7 @@ class SaoMusicActivity : SaoAppActivity() {
             music.current?.let { MiniPlayer(music) { full = true } }
         }
         if (full && music.current != null) FullPlayer(music) { full = false }
+        if (settingsOpen) MusicSettingsScreen { settingsOpen = false; settingsTick++ }
     }
 }
 
@@ -244,6 +277,7 @@ private fun FullPlayer(s: MusicState, onClose: () -> Unit) {
     val t = s.current ?: return
     val spin by rememberInfiniteTransition(label = "disc").animateFloat(0f, 360f, infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Restart), label = "spin")
     var dragging by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
     var dragPos by remember { mutableFloatStateOf(0f) }
     Column(
         Modifier
@@ -259,10 +293,10 @@ private fun FullPlayer(s: MusicState, onClose: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Text("NOW PLAYING", style = SaoTypography.sectionLabel, color = accent)
             Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(40.dp))
+            SaoRoundButton(Icons.Filled.Lyrics, "Lirik", active = showLyrics) { showLyrics = !showLyrics }
         }
         Spacer(Modifier.weight(0.5f))
-        Box(Modifier.fillMaxWidth(0.72f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+        if (showLyrics) LyricsPanel(s, Modifier.fillMaxWidth().weight(3f)) else Box(Modifier.fillMaxWidth(0.72f).aspectRatio(1f), contentAlignment = Alignment.Center) {
             // Cincin HUD berputar
             Canvas(Modifier.fillMaxSize().rotate(if (s.playing) spin else 0f)) {
                 val r = size.minDimension / 2f
