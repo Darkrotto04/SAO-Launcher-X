@@ -6,6 +6,9 @@ on:
     paths-ignore: [ "**.md" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -46,3 +49,17 @@ jobs:
           name: sao-launcher-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # APK langsung (tanpa zip) di halaman Releases:
+      # https://github.com/Darkrotto04/SAO-Launcher-X/releases/latest/download/SAO-Launcher-X.apk
+      - name: Prepare release APK
+        run: cp app/build/outputs/apk/debug/*.apk SAO-Launcher-X.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: SAO Launcher X v1.0.${{ github.run_number }}
+          body: "Unduh **SAO-Launcher-X.apk** di bawah lalu ketuk untuk memasang."
+          files: SAO-Launcher-X.apk
+          make_latest: true
