@@ -202,6 +202,7 @@ private class TownLayout(city: WorldArea) {
             n(NpcRole.GUARD, 1330f, 1580f, "⚔"),
             n(NpcRole.GUIDE, 1105f, 1095f, "i"),
             n(NpcRole.CLASS, 1295f, 1095f, "★"),
+            n(NpcRole.TELEPORT, 1200f, 380f, "✦"),
         ) + npcsFor(city).filter { it.role == NpcRole.SIDE }.mapIndexed { i, npc ->
             val spots = listOf(Offset(1000f, 745f), Offset(1400f, 1060f))
             val p = spots.getOrElse(i) { Offset(1000f + i * 60f, 1060f) }
@@ -319,6 +320,7 @@ fun SaoTownScreen(
     onNavDone: () -> Unit = {},
     quests: QuestActions = QuestActions(),
     pets: PetActions = PetActions(),
+    onTeleport: (WorldArea) -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
@@ -761,6 +763,7 @@ fun SaoTownScreen(
                     playerName = playerName,
                     quests = quests,
                     pets = pets,
+                    onTeleport = { a -> onPlaySound(SaoSfx.ALERT); active = null; onTeleport(a) },
                 )
             }
         }

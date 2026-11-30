@@ -259,9 +259,20 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             onClick = { viewModel.openCharacter() },
         )
 
+        // Bola melayang dinyalakan tapi layanannya mati (mis. setelah update APK) → ajak aktifkan lagi
+        if (state.gesture.ball && !state.gestureServiceOn && !state.isMenuOpen) {
+            Text(
+                "● Bola melayang nonaktif · ketuk untuk aktifkan",
+                style = SaoTypography.itemCaption, color = Color.White,
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 2.dp, end = 10.dp)
+                    .clip(RoundedCornerShape(50)).background(Color(0xCCE65100)).clickable { viewModel.openGestureService() }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+
         // Pulau mini musik di atas (seperti Dynamic Island / Now Bar)
         AnimatedVisibility(
-            visible = music.current != null && musicMini,
+            visible = music.current != null && musicMini && !(state.gestureServiceOn && state.gesture.island),
             enter = androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 400f), initialScale = 0.4f) + fadeIn(),
             exit = androidx.compose.animation.scaleOut(targetScale = 0.4f) + fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp),

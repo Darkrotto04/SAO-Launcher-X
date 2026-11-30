@@ -222,6 +222,27 @@ fun DrawScope.renderField(
 
 private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, right: Float, bottom: Float) {
     drawRect(Color(0xFF79B043), topLeft = Offset(left, top), size = Size(right - left, bottom - top))
+    // Warna bioma (hutan lebat, dataran tinggi, salju, pantai) — sama dengan minimap
+    run {
+        val cell = 500f
+        var gx = (left / cell).toInt() - 2
+        while (gx * cell < right + cell * 2) {
+            var gy = (top / cell).toInt() - 2
+            while (gy * cell < bottom + cell * 2) {
+                val cx = gx * cell + cell / 2; val cy = gy * cell + cell / 2
+                val col = when (engine.biomeAt(cx, cy)) {
+                    FieldEngine.Biome.FOREST -> Color(0xFF4E8A33)
+                    FieldEngine.Biome.HIGHLAND -> Color(0xFFA39A80)
+                    FieldEngine.Biome.SNOW -> Color(0xFFE9F2F8)
+                    FieldEngine.Biome.SHORE -> Color(0xFFE6D5A3)
+                    FieldEngine.Biome.MEADOW -> null
+                }
+                if (col != null) drawOval(col, topLeft = Offset(cx - cell * 0.85f, cy - cell * 0.85f), size = Size(cell * 1.7f, cell * 1.7f))
+                gy++
+            }
+            gx++
+        }
+    }
     // Lapisan noise rumput: petak besar (warna tanah) + petak kecil (tekstur)
     fun cells(cell: Float, block: (gx: Int, gy: Int, h: Int) -> Unit) {
         var gx = (left / cell).toInt() - 1
@@ -380,7 +401,7 @@ private fun DrawScope.drawBorders(engine: FieldEngine, left: Float, top: Float, 
 
 /** Reruntuhan Kuno: lantai batu pecah, cincin pilar patah, kristal liar ungu. */
 private fun DrawScope.drawRuins(engine: FieldEngine) {
-    val c = Offset(470f, 2380f)
+    val c = Offset(4700f, 23800f)
     val t = engine.time
     drawOval(Color(0x55B8AFA0), topLeft = Offset(c.x - 230f, c.y - 130f), size = Size(460f, 260f))
     for (i in 0 until 14) {
@@ -459,8 +480,10 @@ private fun DrawScope.drawLake(engine: FieldEngine) {
 private fun DrawScope.drawCloudShadows(time: Float, left: Float, top: Float, right: Float, bottom: Float) {
     for (i in 0 until 6) {
         val h = hash(i, 99)
-        val x = ((h % 3600) + time * 18f) % 3800f - 400f
-        val y = ((h / 3600) % 3000).toFloat()
+        val spanX = right - left + 800f
+        val spanY = bottom - top + 400f
+        val x = left + ((h % 3600) + time * 18f) % spanX - 400f
+        val y = top + ((h / 3600) % 4000) / 4000f * spanY - 200f
         if (x + 400f < left || x - 400f > right || y + 200f < top || y - 200f > bottom) continue
         drawOval(Color(0x14000000), topLeft = Offset(x - 260f, y - 90f), size = Size(520f, 180f))
         drawOval(Color(0x10000000), topLeft = Offset(x - 120f, y - 140f), size = Size(300f, 150f))
@@ -471,8 +494,10 @@ private fun DrawScope.drawCloudShadows(time: Float, left: Float, top: Float, rig
 private fun DrawScope.drawClouds(time: Float, left: Float, top: Float, right: Float, bottom: Float) {
     for (i in 0 until 5) {
         val h = hash(i, 313)
-        val x = ((h % 3600) + time * 30f) % 3900f - 450f
-        val y = ((h / 3600) % 3000).toFloat() - 300f
+        val spanX = right - left + 900f
+        val spanY = bottom - top + 300f
+        val x = left + ((h % 3600) + time * 30f) % spanX - 450f
+        val y = top + ((h / 3600) % 4000) / 4000f * spanY - 150f
         if (x + 300f < left || x - 300f > right || y + 150f < top || y - 150f > bottom) continue
         val a = 0.16f
         drawOval(Color.White.copy(alpha = a), topLeft = Offset(x - 170f, y - 40f), size = Size(340f, 90f))
@@ -630,7 +655,10 @@ internal fun monsterHeight(m: FieldMonster): Float = when (m.def.id) {
     else -> 70f
 }
 
-internal fun DrawScope.drawMonster(m: FieldMonster) {
+internal fun DrawScope.drawMonster(m: FieldMonster) = drawMonsterChibi(m)
+
+@Suppress("unused")
+private fun DrawScope.drawMonsterLegacy(m: FieldMonster) {
     val x = m.x
     val y = m.y
     val ph = m.animPhase

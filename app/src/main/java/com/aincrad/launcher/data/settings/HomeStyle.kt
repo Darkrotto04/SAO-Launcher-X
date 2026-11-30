@@ -70,10 +70,12 @@ data class GestureCfg(
     /** Sisi tepi untuk "kembali": 0 kanan, 1 kiri, 2 keduanya. */
     val backSide: Int = 0,
     val bottomRecents: Boolean = true,
+    /** Pulau musik di atas layar (seperti Dynamic Island) di semua aplikasi. */
+    val island: Boolean = true,
     val ballX: Int = -1,
     val ballY: Int = 600,
 ) {
-    fun encode(): String = "b=$ball;a=$ballAlpha;s=$ballSize;e=$edgeBack;k=$backSide;r=$bottomRecents;x=$ballX;y=$ballY"
+    fun encode(): String = "b=$ball;a=$ballAlpha;s=$ballSize;e=$edgeBack;k=$backSide;r=$bottomRecents;i=$island;x=$ballX;y=$ballY"
 
     companion object {
         fun decode(raw: String?): GestureCfg {
@@ -87,6 +89,7 @@ data class GestureCfg(
                 edgeBack = m["e"]?.toBooleanStrictOrNull() ?: d.edgeBack,
                 backSide = m["k"]?.toIntOrNull() ?: d.backSide,
                 bottomRecents = m["r"]?.toBooleanStrictOrNull() ?: d.bottomRecents,
+                island = m["i"]?.toBooleanStrictOrNull() ?: d.island,
                 ballX = m["x"]?.toIntOrNull() ?: d.ballX,
                 ballY = m["y"]?.toIntOrNull() ?: d.ballY,
             )

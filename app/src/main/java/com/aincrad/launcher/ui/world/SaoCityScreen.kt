@@ -109,6 +109,7 @@ enum class NpcRole(val title: String) {
     GUIDE("Pemandu Dunia"),
     CLASS("Guru Kelas"),
     SIDE("Quest Sampingan"),
+    TELEPORT("Teleport Antar Kota"),
 }
 
 internal data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float, val key: String = "")
@@ -129,6 +130,7 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
         CityNpc(NpcRole.GUARD, suffix[5], AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 0, outfitColor = 1, skinTone = 0, hairStyle = HairStyle.SHORT), 0.92f, 0.64f),
         CityNpc(NpcRole.GUIDE, suffix[6], AvatarLook(Race.ANGEL, CharClass.CLERIC, Gender.FEMALE, hairColor = 0, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0.06f, 0.72f),
         CityNpc(NpcRole.CLASS, suffix[7], AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 5, outfitColor = 2, skinTone = 0, hairStyle = HairStyle.SHORT), 0.86f, 0.46f),
+        CityNpc(NpcRole.TELEPORT, "Penjaga Kristal Teleport", AvatarLook(Race.ELF, CharClass.MAGE, Gender.FEMALE, hairColor = 7, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0.5f, 0.3f),
     ) + com.aincrad.launcher.domain.model.SideQuests.givers.filter { it.city == city.name }.mapIndexed { i, g ->
         CityNpc(
             NpcRole.SIDE, g.name,
@@ -454,6 +456,7 @@ internal fun NpcDialog(
     playerName: String = "",
     quests: QuestActions = QuestActions(),
     pets: PetActions = PetActions(),
+    onTeleport: (WorldArea) -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     Column(
@@ -493,6 +496,7 @@ internal fun NpcDialog(
             NpcRole.GUARD -> "Salam, $who. Gerbang siap dibuka kapan pun."
             NpcRole.GUIDE -> "Halo $who! Ada yang ingin kau ketahui tentang Aincrad?"
             NpcRole.CLASS -> "$who, kekuatanmu terus tumbuh. Mari kita lihat."
+            NpcRole.TELEPORT -> "Selamat datang di Aula Utama, $who. Kristal ini menghubungkan semua kota. Perjalanan antar kota hanya lewat sini."
             NpcRole.SIDE -> "Oh, $who! Kebetulan sekali, aku butuh bantuan."
         }
         Text(greet, style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
@@ -553,6 +557,7 @@ internal fun NpcDialog(
             }
             NpcRole.GUIDE -> GuideContent(character, city)
             NpcRole.CLASS -> ClassMasterTabs(character, onAdvanceClass, secret)
+            NpcRole.TELEPORT -> TeleportContent(city, character, onTeleport)
         }
     }
 }
@@ -651,4 +656,39 @@ internal fun TopIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onCl
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+}
+
+
+/** Syarat level & biaya teleport ke kota. */
+fun teleportReq(city: WorldArea): Pair<Int, Long> = when (city) {
+    WorldArea.PORT -> 10 to 300L
+    WorldArea.SYLVARIA -> 18 to 800L
+    WorldArea.FORTRESS -> 25 to 1_500L
+    else -> 1 to 100L
+}
+
+/** Daftar tujuan teleport di Aula Utama. */
+@Composable
+internal fun TeleportContent(current: WorldArea, character: CharacterState, onTeleport: (WorldArea) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        WorldArea.entries.filter { it.city && it != current }.forEach { dest ->
+            val (lv, cost) = teleportReq(dest)
+            val ok = character.level >= lv && character.col >= cost
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = if (ok) 0.1f else 0.04f))
+                    .border(1.dp, if (ok) Color(0xFFB388FF) else Color.White.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
+                    .clickable(enabled = ok) { onTeleport(dest) }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("✦ " + dest.label, style = SaoTypography.chip, color = Color.White)
+                    Text("LV $lv+ · ${com.aincrad.launcher.domain.model.formatAmount(cost)} Gold", style = SaoTypography.itemCaption, color = if (ok) Color(0xFFFFD54F) else Color(0xFFFF8A80))
+                }
+                Text(if (ok) "TELEPORT ›" else if (character.level < lv) "LV KURANG" else "GOLD KURANG", style = SaoTypography.chip, color = if (ok) Color(0xFFB388FF) else Color.Gray)
+            }
+        }
+        Text("Gerbang kota lain di field terkunci; pindah kota hanya lewat kristal ini.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+    }
 }

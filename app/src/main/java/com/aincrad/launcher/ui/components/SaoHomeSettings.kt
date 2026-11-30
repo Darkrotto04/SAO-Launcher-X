@@ -125,6 +125,7 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
     SliderRow("Ukuran bola ${bs.toInt()}dp", bs, 36f..80f, { bs = it }) { d.onGesture(g.copy(ballSize = bs.toInt())) }
     SaoSwitchRow("Swipe tepi = Kembali", "Geser dari tepi layar ke dalam.", g.edgeBack) { on -> gest { it.copy(edgeBack = on) } }
     ChipRow("Tepi untuk Kembali", listOf("Kanan", "Kiri", "Keduanya"), g.backSide) { i -> gest { it.copy(backSide = i) } }
+    SaoSwitchRow("Pulau musik (seperti iPhone)", "Saat musik diputar, pil kecil muncul di atas layar di semua aplikasi. Ketuk = kontrol, tahan = buka Musik.", g.island) { on -> gest { it.copy(island = on) } }
     SaoSwitchRow("Swipe bawah = Multitasking", "Geser pendek dari tepi bawah = jendela terbuka; geser panjang = Home.", g.bottomRecents) { on -> gest { it.copy(bottomRecents = on) } }
 }
 

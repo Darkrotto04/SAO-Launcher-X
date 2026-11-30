@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aincrad.launcher.apps.MusicState
@@ -115,6 +117,15 @@ fun NowPlayingCard(music: MusicState, onMinimize: () -> Unit) {
             .background(Brush.horizontalGradient(listOf(Color(0xE60B1424), Color(0xD91A2238))))
             .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
             .clickable { ctx.startActivity(Intent(ctx, SaoMusicActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            // Geser kartu ke atas = perkecil ke pulau di atas layar
+            .pointerInput(Unit) {
+                var dy = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dy = 0f },
+                    onVerticalDrag = { ch, d -> ch.consume(); dy += d },
+                    onDragEnd = { if (dy < -60f) onMinimize() },
+                )
+            }
             .padding(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -134,10 +145,10 @@ fun NowPlayingCard(music: MusicState, onMinimize: () -> Unit) {
                 Text(track.title, style = SaoTypography.chip, color = Color.White, maxLines = 1)
                 Text(track.artist, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.65f), maxLines = 1)
             }
-            Icon(
-                Icons.Filled.ExpandLess, contentDescription = "Perkecil ke atas", tint = Color.White,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onMinimize).padding(3.dp),
-            )
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onMinimize),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.ExpandLess, contentDescription = "Perkecil ke atas", tint = Color.White, modifier = Modifier.size(28.dp)) }
         }
         Spacer(Modifier.height(6.dp))
         if (!radio && track.duration > 0) {

@@ -780,12 +780,14 @@ class LauncherViewModel(
         val w = local.value.world ?: return
         val city = w.city
         val e = fieldEngine()
+        e.homeCity = city
         val p = e.entryFor(city)
         e.teleport(p.x, p.y)
         // Lanjutkan navigasi quest di field
         when (val nav = w.nav) {
             is QuestNav.Hunt -> nav.area.spawn?.let { (x, y) -> e.navTo(x, y, hunt = true) }
-            is QuestNav.Report -> if (nav.city != city) e.entryFor(nav.city).let { _ -> e.exits.firstOrNull { it.area == nav.city }?.let { ex -> e.navTo(ex.x, ex.y, hunt = false) } }
+            // Lapor ke kota lain: lewat kota ini lalu teleport di Aula Utama
+            is QuestNav.Report -> if (nav.city != city) fieldNotice("Lapor ke ${nav.city.label}: pakai Teleport di Aula Utama ${city.label}.")
             null -> Unit
         }
         val keepReport = w.nav is QuestNav.Report && (w.nav as QuestNav.Report).city != city
@@ -1053,7 +1055,39 @@ class LauncherViewModel(
 
     override fun worldOpenMap() = updateWorld { it.copy(stage = WorldStage.MAP, battle = null) }
 
+    /** Teleport antar kota dari kristal di Aula Utama (satu-satunya jalan pindah kota). */
+    override fun worldTeleport(city: WorldArea) {
+        val c = uiState.value.character
+        val (lv, cost) = com.aincrad.launcher.ui.world.teleportReq(city)
+        if (c.level < lv) { showInfo("Butuh LV $lv untuk teleport ke ${city.label}."); return }
+        if (c.col < cost) { showInfo("Gold kurang. Teleport ke ${city.label} butuh ${com.aincrad.launcher.domain.model.formatAmount(cost)} Gold."); return }
+        viewModelScope.launch {
+            characterRepo.addCol(-cost)
+            soundManager.play(SaoSfx.ALERT)
+            updateWorld { it.copy(stage = WorldStage.CITY, city = city, location = city, banner = null, statusOpen = false) }
+            fieldNotice("✦ Teleport ke ${city.label}")
+        }
+    }
+
     override fun worldGo(area: WorldArea) {
+        val w = local.value.world
+        // Pindah kota hanya lewat teleport di Aula Utama
+        if (area.city && w != null && area != w.city) {
+            showInfo("Perjalanan antar kota hanya lewat Kristal Teleport di Aula Utama kota (${w.city.label}).")
+            return
+        }
+        // Area field: masuk lewat gerbang kota lalu jalan kaki (tanpa lompat)
+        if (!area.city && area.spawn != null && w != null) {
+            if (w.stage == WorldStage.FIELD) {
+                area.spawn.let { (x, y) -> fieldEngine().navTo(x, y, hunt = false) }
+                updateWorld { it.copy(stage = WorldStage.FIELD) }
+            } else {
+                worldLeaveCity()
+                area.spawn.let { (x, y) -> fieldEngine().navTo(x, y, hunt = false) }
+            }
+            fieldNotice("Berjalan ke ${area.label}…")
+            return
+        }
         if (area != WorldArea.FLOOR2) updateWorld { it.copy(location = area) }
         when {
             area.city -> updateWorld { it.copy(stage = WorldStage.CITY, city = area, banner = null, statusOpen = false) }

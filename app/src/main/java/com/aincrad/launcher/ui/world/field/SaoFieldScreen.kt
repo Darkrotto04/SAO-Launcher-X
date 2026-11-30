@@ -218,7 +218,7 @@ fun SaoFieldScreen(
                         .background(Panel)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
-                Minimap(engine, Modifier.size(112.dp), frame, character)
+                Minimap(engine, Modifier.size(150.dp), frame, character)
                 Spacer(Modifier.height(6.dp))
                 com.aincrad.launcher.ui.world.QuestTracker(
                     character,
@@ -530,46 +530,60 @@ private fun Color.compositeOver(background: Color): Color {
 
 @Composable
 private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, character: CharacterState) {
+    // Ketuk: bergantian sekitar pemain (radius 5.000) ↔ seluruh dunia. Warna = bioma asli field.
+    var full by remember { mutableStateOf(false) }
     Canvas(
         modifier
             .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp))
             .background(Color(0xCC33691E))
-            .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp)),
+            .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp, topEnd = 8.dp))
+            .clickable { full = !full },
     ) {
         frame // redraw tiap frame agar posisi pemain di minimap ikut bergerak
-        val k = size.width / engine.worldW
+        val view = if (full) engine.worldW else 10_000f
+        val k = size.width / view
+        val ox = if (full) 0f else (engine.px - view / 2).coerceIn(0f, engine.worldW - view)
+        val oy = if (full) 0f else (engine.py - view / 2).coerceIn(0f, engine.worldH - view)
+        fun m(x: Float, y: Float) = Offset((x - ox) * k, (y - oy) * k)
+        drawImage(
+            engine.biomeMap,
+            dstOffset = androidx.compose.ui.unit.IntOffset((-ox * k).toInt(), (-oy * k).toInt()),
+            dstSize = androidx.compose.ui.unit.IntSize((engine.worldW * k).toInt(), (engine.worldH * k).toInt()),
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+        )
         engine.paths.forEach { p ->
             val path = Path().apply {
-                moveTo(p.first().x * k, p.first().y * k)
-                p.drop(1).forEach { lineTo(it.x * k, it.y * k) }
+                val f = m(p.first().x, p.first().y); moveTo(f.x, f.y)
+                p.drop(1).forEach { val q = m(it.x, it.y); lineTo(q.x, q.y) }
             }
-            drawPath(path, Color(0xFFD7C79A), style = Stroke(width = 4f))
+            drawPath(path, Color(0xFFD7C79A), style = Stroke(width = if (full) 2.5f else 4f))
         }
-        val (c, r) = engine.pond
-        drawOval(Color(0xFF29B6F6), topLeft = Offset((c.x - r.x) * k, (c.y - r.y) * k), size = Size(r.x * 2 * k, r.y * 2 * k))
-        engine.nodes.forEach { if (it.available) drawCircle(Color(0xFFFFF176), radius = 2f, center = Offset(it.x * k, it.y * k)) }
-        engine.monsters.forEach {
-            if (it.alive) drawCircle(if (it.def.isBoss) Color(0xFFFF1744) else Color(0xFFFF8A80), radius = if (it.def.isBoss) 5f else 2.2f, center = Offset(it.x * k, it.y * k))
+        if (!full) {
+            engine.nodes.forEach { if (it.available) drawCircle(Color(0xFFFFF176), radius = 2f, center = m(it.x, it.y)) }
+            engine.monsters.forEach {
+                if (it.alive) drawCircle(if (it.def.isBoss) Color(0xFFFF1744) else Color(0xFFFF8A80), radius = if (it.def.isBoss) 5f else 2.2f, center = m(it.x, it.y))
+            }
         }
-        // Penanda quest: area target (kuning) & gerbang kota untuk melapor (hijau)
+        // Penanda quest: area target (kuning) & gerbang kota asal untuk melapor (hijau)
         character.activeQuests.forEach { q ->
             if (q.ready) {
-                val city = com.aincrad.launcher.ui.world.questGiverCity(q.def, com.aincrad.launcher.ui.world.WorldArea.TOWN)
-                engine.exits.firstOrNull { it.area == city }?.let { ex ->
-                    drawCircle(Color(0xFF66BB6A), radius = 6f, center = Offset(ex.x * k, ex.y * k))
-                    drawCircle(Color.White, radius = 6f, center = Offset(ex.x * k, ex.y * k), style = Stroke(1.5f))
+                engine.exits.firstOrNull { it.area == engine.homeCity }?.let { ex ->
+                    drawCircle(Color(0xFF66BB6A), radius = 6f, center = m(ex.x, ex.y))
+                    drawCircle(Color.White, radius = 6f, center = m(ex.x, ex.y), style = Stroke(1.5f))
                 }
             } else {
                 com.aincrad.launcher.ui.world.questTargetArea(q.def).spawn?.let { (x, y) ->
-                    drawCircle(Color(0x55FFD54F), radius = 11f, center = Offset(x * k, y * k))
-                    drawCircle(Color(0xFFFFD54F), radius = 11f, center = Offset(x * k, y * k), style = Stroke(1.5f))
+                    drawCircle(Color(0x55FFD54F), radius = 11f, center = m(x, y))
+                    drawCircle(Color(0xFFFFD54F), radius = 11f, center = m(x, y), style = Stroke(1.5f))
                 }
             }
         }
-        engine.exits.forEach { ex -> drawCircle(Color.White.copy(alpha = 0.7f), radius = 3f, center = Offset(ex.x * k, ex.y * k)) }
-        if (engine.navigating) drawLine(Color(0xFFFFD54F), Offset(engine.px * k, engine.py * k), Offset(engine.navX * k, engine.navY * k), strokeWidth = 1.5f)
-        drawCircle(Color.White, radius = 4.5f, center = Offset(engine.px * k, engine.py * k))
-        drawCircle(Color(0xFF29B6F6), radius = 3f, center = Offset(engine.px * k, engine.py * k))
+        // Gerbang kota: kota asal terbuka (putih), lainnya terkunci (abu)
+        engine.exits.forEach { ex -> drawCircle(if (ex.area == engine.homeCity) Color.White else Color(0x88FFFFFF), radius = 4f, center = m(ex.x, ex.y)) }
+        if (engine.navigating) drawLine(Color(0xFFFFD54F), m(engine.px, engine.py), m(engine.navX, engine.navY), strokeWidth = 1.5f)
+        drawCircle(Color.White, radius = 4.5f, center = m(engine.px, engine.py))
+        drawCircle(Color(0xFF29B6F6), radius = 3f, center = m(engine.px, engine.py))
+        if (!full) drawRect(Color.White.copy(alpha = 0.0f), size = size)
     }
 }
 

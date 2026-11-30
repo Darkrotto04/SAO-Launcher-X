@@ -2,6 +2,7 @@ package com.aincrad.launcher.ui.world.field
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.Bestiary
 import com.aincrad.launcher.domain.model.CharClass
@@ -95,10 +96,14 @@ enum class FieldSkill(val label: String, val cooldown: Float, val mpCost: Int, v
  */
 class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
-    val worldW = 3000f
-    val worldH = 3000f
-    val spawnX = 1500f
-    val spawnY = 2780f
+    /** Dunia 30.000 × 30.000 (100× luas versi awal). Isi dimuat per-chunk di sekitar pemain. */
+    val worldW = 3000f * SCALE
+    val worldH = 3000f * SCALE
+    val spawnX = 1500f * SCALE
+    val spawnY = 2780f * SCALE
+
+    /** Kota asal (gerbang yang boleh dimasuki dari field). Kota lain hanya lewat teleport. */
+    var homeCity: com.aincrad.launcher.ui.world.WorldArea = com.aincrad.launcher.ui.world.WorldArea.TOWN
 
     var character: CharacterState = CharacterState()
         set(value) {
@@ -200,10 +205,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     /** Jalan keluar ke kota-kota tetangga (ujung jalan setapak). */
     val exits = listOf(
-        FieldExit(com.aincrad.launcher.ui.world.WorldArea.TOWN, 1500f, 2975f, 1500f, 2780f),
-        FieldExit(com.aincrad.launcher.ui.world.WorldArea.PORT, 2975f, 1080f, 2780f, 1110f),
-        FieldExit(com.aincrad.launcher.ui.world.WorldArea.FORTRESS, 25f, 2330f, 230f, 2290f),
-        FieldExit(com.aincrad.launcher.ui.world.WorldArea.SYLVARIA, 1900f, 65f, 1860f, 260f),
+        FieldExit(com.aincrad.launcher.ui.world.WorldArea.TOWN, 15000f, 29750f, 15000f, 29400f),
+        FieldExit(com.aincrad.launcher.ui.world.WorldArea.PORT, 29750f, 10800f, 29400f, 10900f),
+        FieldExit(com.aincrad.launcher.ui.world.WorldArea.FORTRESS, 250f, 23300f, 600f, 23200f),
+        FieldExit(com.aincrad.launcher.ui.world.WorldArea.SYLVARIA, 19000f, 650f, 18800f, 1000f),
     )
 
     /** Vektor joystick -1..1 (diisi layar). */
@@ -216,7 +221,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     val floats = mutableListOf<FloatText>()
     val effects = mutableListOf<Effect>()
     val paths: List<List<Offset>>
-    val pond = Offset(2250f, 1900f) to Offset(380f, 230f)
+    val pond = Offset(22500f, 19000f) to Offset(3800f, 2300f)
 
     private val rnd = Random(seed)
     private var nextId = 0
@@ -227,10 +232,11 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             listOf(Offset(1450f, 1500f), Offset(1900f, 1350f), Offset(2400f, 1200f), Offset(2800f, 1100f), Offset(3000f, 1080f)),
             listOf(Offset(1350f, 2000f), Offset(800f, 2100f), Offset(300f, 2300f), Offset(0f, 2330f)),
             listOf(Offset(1300f, 1000f), Offset(1600f, 600f), Offset(1850f, 250f), Offset(1900f, 0f)),
-        )
-        generateDecor()
-        generateNodes()
-        generateMonsters()
+            // Jalan cabang ke wilayah baru
+            listOf(Offset(1480f, 2500f), Offset(2000f, 2600f), Offset(2550f, 2500f)),
+            listOf(Offset(1350f, 2000f), Offset(900f, 2300f), Offset(470f, 2380f)),
+            listOf(Offset(2400f, 1200f), Offset(2300f, 1500f), Offset(2250f, 1650f)),
+        ).map { p -> p.map { Offset(it.x * SCALE, it.y * SCALE) } }
     }
 
     // ---------------- Generator dunia ----------------
@@ -246,60 +252,163 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         return dx * dx + dy * dy < 1f
     }
 
-    private fun generateDecor() {
-        repeat(260) {
-            val x = rnd.nextFloat() * worldW
-            val y = rnd.nextFloat() * worldH
-            if (nearPath(x, y, 90f) || inPond(x, y, 80f)) return@repeat
-            if (hypot(x - spawnX, y - spawnY) < 200f) return@repeat
-            val r = rnd.nextFloat()
-            val type = when {
-                r < 0.45f -> DecorType.TREE
-                r < 0.6f -> DecorType.PINE
-                r < 0.75f -> DecorType.BUSH
-                else -> DecorType.ROCK
+    // ---------------- Bioma & chunk (dunia 100× lebih luas) ----------------
+
+    enum class Biome { MEADOW, FOREST, HIGHLAND, SNOW, SHORE }
+
+    private fun h01(ix: Int, iy: Int, seed: Int): Float {
+        var h = ix * 374761393 + iy * 668265263 + seed * 982451653
+        h = (h xor (h ushr 13)) * 1274126177
+        return ((h xor (h ushr 16)) and 0xFFFFFF) / 16777215f
+    }
+
+    /** Value noise halus 0..1. */
+    private fun vnoise(x: Float, y: Float, cell: Float, seed: Int): Float {
+        val fx = x / cell; val fy = y / cell
+        val ix = kotlin.math.floor(fx).toInt(); val iy = kotlin.math.floor(fy).toInt()
+        val tx = fx - ix; val ty = fy - iy
+        val sx = tx * tx * (3 - 2 * tx); val sy = ty * ty * (3 - 2 * ty)
+        val a = h01(ix, iy, seed) + (h01(ix + 1, iy, seed) - h01(ix, iy, seed)) * sx
+        val b = h01(ix, iy + 1, seed) + (h01(ix + 1, iy + 1, seed) - h01(ix, iy + 1, seed)) * sx
+        return a + (b - a) * sy
+    }
+
+    /** Bioma di titik dunia (dipakai tanah, dekorasi, monster & minimap agar selalu sama). */
+    fun biomeAt(x: Float, y: Float): Biome {
+        if (inPond(x, y, 600f) && !inPond(x, y, 0f)) return Biome.SHORE
+        if (y < 5200f + vnoise(x, 0f, 4000f, 9) * 1600f) return Biome.SNOW
+        if (hypot(x - 25500f, y - 25000f) < 3200f) return Biome.HIGHLAND
+        if (hypot(x - 13000f, y - 16500f) < 3600f || hypot(x - 12000f, y - 9500f) < 3800f) return Biome.FOREST
+        if (vnoise(x, y, 3800f, 2) > 0.68f) return Biome.HIGHLAND
+        if (vnoise(x, y, 5200f, 1) > 0.57f) return Biome.FOREST
+        return Biome.MEADOW
+    }
+
+    private class Chunk(val decor: List<Decor>, val nodes: List<GatherNode>, val monsters: List<FieldMonster>)
+    private val chunks = HashMap<Long, Chunk>()
+    private var lastChunkKey = Long.MIN_VALUE
+    private fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) or (cy.toLong() and 0xffffffffL)
+
+    /** Muat chunk di sekitar pemain, lepas yang jauh. Murah: hanya bekerja saat pindah chunk. */
+    private fun updateChunks(force: Boolean = false) {
+        val cx = (px / CHUNK).toInt()
+        val cy = (py / CHUNK).toInt()
+        val k = key(cx, cy)
+        if (!force && k == lastChunkKey) return
+        lastChunkKey = k
+        for (dx in -2..2) for (dy in -2..2) {
+            val x = cx + dx; val y = cy + dy
+            if (x < 0 || y < 0 || x * CHUNK >= worldW || y * CHUNK >= worldH) continue
+            val kk = key(x, y)
+            if (kk !in chunks) {
+                val c = generateChunk(x, y)
+                chunks[kk] = c
+                decor += c.decor; nodes += c.nodes; monsters += c.monsters
             }
-            decor += Decor(type, x, y, 0.8f + rnd.nextFloat() * 0.5f, rnd.nextInt(3))
         }
-        // Kumpulan batu timur (area tambang)
-        repeat(30) {
-            val x = 2350f + rnd.nextFloat() * 500f
-            val y = 2300f + rnd.nextFloat() * 450f
-            decor += Decor(DecorType.ROCK, x, y, 0.8f + rnd.nextFloat() * 0.7f, rnd.nextInt(3))
-        }
-        repeat(500) {
-            val x = rnd.nextFloat() * worldW
-            val y = rnd.nextFloat() * worldH
-            if (inPond(x, y, 10f)) return@repeat
-            decor += Decor(if (rnd.nextFloat() < 0.35f) DecorType.FLOWER else DecorType.GRASS, x, y, 0.7f + rnd.nextFloat() * 0.6f, rnd.nextInt(4))
+        val far = chunks.keys.filter { kk -> val x = (kk shr 32).toInt(); val y = kk.toInt(); kotlin.math.abs(x - cx) > 3 || kotlin.math.abs(y - cy) > 3 }
+        far.forEach { kk ->
+            val c = chunks.remove(kk) ?: return@forEach
+            decor.removeAll(c.decor.toSet())
+            nodes.removeAll(c.nodes.toSet())
+            val gone = c.monsters.filter { it.mode != MonsterMode.CHASE }.toSet()
+            monsters.removeAll(gone)
+            if (targetId != null && gone.any { it.id == targetId }) targetId = null
         }
     }
 
-    private fun generateNodes() {
-        val herbAreas = listOf(Offset(1100f, 2450f), Offset(1800f, 2300f), Offset(800f, 1800f), Offset(1700f, 1600f))
-        herbAreas.forEach { a -> repeat(3) { nodes += GatherNode(nextId++, NodeType.HERB, a.x + rnd.nextFloat() * 260f - 130f, a.y + rnd.nextFloat() * 200f - 100f) } }
-        repeat(8) { nodes += GatherNode(nextId++, NodeType.ORE, 2400f + rnd.nextFloat() * 420f, 2340f + rnd.nextFloat() * 380f) }
+    /** Monster lebih kuat makin jauh dari Kota Dawnhold. */
+    private fun scaled(def: MonsterDef, x: Float, y: Float): MonsterDef {
+        val d = (hypot(x - 15000f, y - 29750f) / 30000f).coerceIn(0f, 1.2f)
+        val bonus = (d * 40f).toInt()
+        if (bonus <= 0) return def
+        return def.copy(
+            level = def.level + bonus,
+            maxHp = (def.maxHp * (1f + bonus * 0.2f)).toInt(),
+            attack = (def.attack * (1f + bonus * 0.1f)).toInt(),
+            defense = (def.defense * (1f + bonus * 0.08f)).toInt(),
+            exp = (def.exp * (1f + bonus * 0.3f)).toLong(),
+            col = (def.col * (1f + bonus * 0.18f)).toLong(),
+        )
     }
 
-    private fun generateMonsters() {
-        fun spawn(id: String, count: Int, cx: Float, cy: Float, spread: Float) {
+    /** Sarang tetap (area quest & boss), dalam koordinat dunia. */
+    private val lairs = listOf(
+        Triple("boar", 7, Offset(12500f, 23500f)), Triple("slime", 7, Offset(18500f, 24500f)),
+        Triple("wolf", 7, Offset(9000f, 17000f)), Triple("hornet", 6, Offset(19000f, 15500f)),
+        Triple("kobold", 7, Offset(13500f, 8500f)), Triple("treant", 4, Offset(23000f, 7000f)),
+        Triple("chief", 1, Offset(5600f, 4700f)),
+        Triple("kobold", 5, Offset(4700f, 23300f)), Triple("treant", 3, Offset(5600f, 25000f)),
+        Triple("slime", 5, Offset(22500f, 22600f)), Triple("hornet", 4, Offset(25600f, 17000f)),
+    )
+
+    private fun generateChunk(cx: Int, cy: Int): Chunk {
+        val r = Random(cx * 73856093 xor cy * 19349663 xor 1406)
+        val x0 = cx * CHUNK; val y0 = cy * CHUNK
+        val biome = biomeAt(x0 + CHUNK / 2, y0 + CHUNK / 2)
+        val dec = ArrayList<Decor>(); val nds = ArrayList<GatherNode>(); val mons = ArrayList<FieldMonster>()
+        fun ok(x: Float, y: Float, pathPad: Float) = x in 40f..(worldW - 40f) && y in 200f..(worldH - 40f) &&
+            !nearPath(x, y, pathPad) && !inPond(x, y, 60f) && hypot(x - spawnX, y - spawnY) > 350f &&
+            exits.none { hypot(it.x - x, it.y - y) < 300f }
+        fun place(type: DecorType, n: Int, pad: Float, size: Float = 0.8f) = repeat(n) {
+            val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
+            if (ok(x, y, pad)) dec += Decor(type, x, y, size + r.nextFloat() * 0.5f, r.nextInt(4))
+        }
+        when (biome) {
+            Biome.FOREST -> { place(DecorType.TREE, 45, 90f, 0.9f); place(DecorType.PINE, 30, 90f, 0.9f); place(DecorType.BUSH, 15, 70f); place(DecorType.GRASS, 30, 10f, 0.7f) }
+            Biome.MEADOW -> { place(DecorType.TREE, 10, 90f); place(DecorType.BUSH, 10, 70f); place(DecorType.ROCK, 4, 70f); place(DecorType.FLOWER, 35, 10f, 0.7f); place(DecorType.GRASS, 45, 10f, 0.7f) }
+            Biome.HIGHLAND -> { place(DecorType.ROCK, 34, 80f, 0.9f); place(DecorType.PINE, 8, 90f); place(DecorType.GRASS, 15, 10f, 0.6f) }
+            Biome.SNOW -> { place(DecorType.PINE, 34, 90f, 1f); place(DecorType.ROCK, 10, 80f) }
+            Biome.SHORE -> { place(DecorType.BUSH, 6, 60f); place(DecorType.FLOWER, 12, 10f, 0.7f); place(DecorType.GRASS, 20, 10f, 0.7f) }
+        }
+        // Bahan kumpul
+        repeat(if (biome == Biome.HIGHLAND) 5 else 2) {
+            val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
+            if (ok(x, y, 60f)) nds += GatherNode(nextId++, if (biome == Biome.HIGHLAND || biome == Biome.SNOW) NodeType.ORE else NodeType.HERB, x, y)
+        }
+        // Monster menurut bioma
+        val pool = when (biome) {
+            Biome.MEADOW -> listOf("boar", "slime")
+            Biome.FOREST -> listOf("wolf", "hornet", "treant")
+            Biome.HIGHLAND -> listOf("kobold", "slime", "boar")
+            Biome.SNOW -> listOf("wolf", "kobold", "treant")
+            Biome.SHORE -> listOf("slime", "hornet")
+        }
+        val gateDist = hypot(x0 + CHUNK / 2 - spawnX, y0 + CHUNK / 2 - spawnY)
+        if (gateDist > 900f) repeat(4 + r.nextInt(4)) {
+            val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
+            if (!inPond(x, y, 40f) && y > 300f) {
+                val def = Bestiary.floor1.first { it.id == pool[r.nextInt(pool.size)] }
+                mons += FieldMonster(nextId++, scaled(def, x, y), x, y)
+            }
+        }
+        // Sarang tetap yang berada di chunk ini
+        lairs.filter { (_, _, c) -> c.x >= x0 && c.x < x0 + CHUNK && c.y >= y0 && c.y < y0 + CHUNK }.forEach { (id, n, c) ->
             val def = Bestiary.floor1.first { it.id == id }
-            repeat(count) {
-                monsters += FieldMonster(nextId++, def, cx + rnd.nextFloat() * spread * 2 - spread, cy + rnd.nextFloat() * spread * 2 - spread)
+            repeat(n) {
+                val sp = if (n == 1) 0f else 500f
+                mons += FieldMonster(nextId++, scaled(def, c.x, c.y), c.x + r.nextFloat() * sp * 2 - sp, c.y + r.nextFloat() * sp * 2 - sp)
             }
         }
-        spawn("boar", 6, 1250f, 2350f, 260f)
-        spawn("slime", 6, 1850f, 2450f, 240f)
-        spawn("wolf", 5, 900f, 1700f, 260f)
-        spawn("hornet", 5, 1900f, 1550f, 260f)
-        spawn("kobold", 6, 1350f, 850f, 300f)
-        spawn("treant", 3, 2300f, 700f, 200f)
-        spawn("chief", 1, 560f, 470f, 10f)
-        // Reruntuhan Kuno (barat daya) & Danau Cermin (timur)
-        spawn("kobold", 4, 470f, 2330f, 200f)
-        spawn("treant", 2, 560f, 2500f, 150f)
-        spawn("slime", 4, 2250f, 2260f, 200f)
-        spawn("hornet", 3, 2560f, 1700f, 180f)
+        return Chunk(dec, nds, mons)
+    }
+
+    /** Peta bioma kecil untuk minimap & peta dunia (dihitung sekali). */
+    val biomeMap: androidx.compose.ui.graphics.ImageBitmap by lazy {
+        val n = 150
+        val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        for (j in 0 until n) for (i in 0 until n) {
+            val x = (i + 0.5f) / n * worldW; val y = (j + 0.5f) / n * worldH
+            val c = if (inPond(x, y)) 0xFF2E8BC9.toInt() else when (biomeAt(x, y)) {
+                Biome.MEADOW -> 0xFF7CB342.toInt()
+                Biome.FOREST -> 0xFF2E6B2A.toInt()
+                Biome.HIGHLAND -> 0xFF9E9079.toInt()
+                Biome.SNOW -> 0xFFE8F1F7.toInt()
+                Biome.SHORE -> 0xFFE3D19D.toInt()
+            }
+            bmp.setPixel(i, j, c)
+        }
+        bmp.asImageBitmap()
     }
 
     /** Pindah ke titik masuk area (dari World Map). */
@@ -315,6 +424,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         joyY = 0f
         exitCd = 2f
         chase = false
+        updateChunks(force = true)
     }
 
     /** Titik masuk field saat keluar dari kota [city]. */
@@ -587,14 +697,16 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             }
         }
         if (exitCd <= 0f) {
-            exits.firstOrNull { dist(it.x, it.y, px, py) < 70f }?.let {
+            exits.firstOrNull { dist(it.x, it.y, px, py) < 90f }?.let {
                 exitCd = 3f
                 joyX = 0f
                 joyY = 0f
-                events.onExit(it.area)
+                if (it.area == homeCity) events.onExit(it.area)
+                else floats += FloatText("Gerbang ${it.area.label} terkunci · pakai Teleport di Aula Utama", px, py - 130f, Color(0xFFFF8A80), false)
             }
         }
         walking = moved
+        updateChunks()
         if (moved) walkPhase += dt * 9f * (playerSpeed() / 230f).coerceIn(0.8f, 1.6f)
 
         // Gathering
@@ -909,6 +1021,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     companion object {
         const val GATHER_TIME = 2.2f
+        /** Faktor skala dunia (10× panjang & lebar = 100× luas). */
+        const val SCALE = 10f
+        const val CHUNK = 1500f
         /** Kecepatan animasi serangan (1/detik): 1 ayunan ≈ 0,42 dtk. */
         const val ATTACK_RATE = 2.4f
         const val GEAR_DROP_CHANCE = 0.06f
