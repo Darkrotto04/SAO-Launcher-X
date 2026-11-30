@@ -2,18 +2,27 @@ package com.aincrad.launcher.apps
 
 import android.annotation.SuppressLint
 import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.URLUtil
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +31,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,13 +41,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -44,14 +59,24 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +91,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
+import org.json.JSONArray
+import org.json.JSONObject
 
 private data class SpeedDial(val label: String, val url: String)
 
@@ -80,19 +107,95 @@ private val SPEED_DIALS = listOf(
     SpeedDial("Shopee", "https://shopee.co.id"),
 )
 
-/** Ubah teks bilah alamat menjadi URL atau pencarian Google. */
-private fun toUrl(input: String): String {
-    val t = input.trim()
-    if (t.isEmpty()) return ""
-    if (t.startsWith("http://") || t.startsWith("https://")) return t
-    if (!t.contains(' ') && t.contains('.')) return "https://$t"
-    return "https://www.google.com/search?q=" + Uri.encode(t)
+/** Mesin pencari yang bisa dipilih di Setelan. */
+private val SEARCH_ENGINES = listOf(
+    "Google" to "https://www.google.com/search?q=",
+    "Bing" to "https://www.bing.com/search?q=",
+    "DuckDuckGo" to "https://duckduckgo.com/?q=",
+    "Yahoo" to "https://search.yahoo.com/search?p=",
+    "Ecosia" to "https://www.ecosia.org/search?q=",
+)
+
+private const val DESKTOP_UA =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+/** Halaman tersimpan (bookmark / riwayat). */
+data class WebEntry(val title: String, val url: String, val time: Long = System.currentTimeMillis())
+
+/** Setelan & data browser (SharedPreferences). */
+class BrowserStore(ctx: Context) {
+    private val p = ctx.getSharedPreferences("sao_browser", Context.MODE_PRIVATE)
+    var engine by mutableIntStateOf(p.getInt("engine", 0))
+    var javascript by mutableStateOf(p.getBoolean("js", true))
+    var blockPopups by mutableStateOf(p.getBoolean("popups", true))
+    var textZoom by mutableIntStateOf(p.getInt("zoom", 100))
+    var darkPages by mutableStateOf(p.getBoolean("dark", false))
+    var saveHistory by mutableStateOf(p.getBoolean("history_on", true))
+    var thirdPartyCookies by mutableStateOf(p.getBoolean("3pc", true))
+    val bookmarks = mutableStateListOf<WebEntry>().apply { addAll(load("bookmarks")) }
+    val history = mutableStateListOf<WebEntry>().apply { addAll(load("history")) }
+
+    fun saveSettings() {
+        p.edit().putInt("engine", engine).putBoolean("js", javascript).putBoolean("popups", blockPopups)
+            .putInt("zoom", textZoom).putBoolean("dark", darkPages).putBoolean("history_on", saveHistory)
+            .putBoolean("3pc", thirdPartyCookies).apply()
+    }
+
+    private fun load(key: String): List<WebEntry> = runCatching {
+        val a = JSONArray(p.getString(key, "[]"))
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> WebEntry(o.optString("t"), o.optString("u"), o.optLong("d")) } }
+    }.getOrDefault(emptyList())
+
+    private fun store(key: String, list: List<WebEntry>) {
+        val a = JSONArray()
+        list.forEach { a.put(JSONObject().put("t", it.title).put("u", it.url).put("d", it.time)) }
+        p.edit().putString(key, a.toString()).apply()
+    }
+
+    fun toggleBookmark(title: String, url: String) {
+        val i = bookmarks.indexOfFirst { it.url == url }
+        if (i >= 0) bookmarks.removeAt(i) else bookmarks.add(0, WebEntry(title.ifBlank { url }, url))
+        store("bookmarks", bookmarks)
+    }
+
+    fun removeBookmark(e: WebEntry) { bookmarks.remove(e); store("bookmarks", bookmarks) }
+
+    fun addHistory(title: String, url: String) {
+        if (!saveHistory || url.isBlank() || url == "about:blank") return
+        history.removeAll { it.url == url }
+        history.add(0, WebEntry(title.ifBlank { url }, url))
+        while (history.size > 500) history.removeAt(history.lastIndex)
+        store("history", history)
+    }
+
+    fun clearHistory() { history.clear(); store("history", history) }
+
+    fun toUrl(input: String): String {
+        val t = input.trim()
+        if (t.isEmpty()) return ""
+        if (t.startsWith("http://") || t.startsWith("https://") || t.startsWith("about:")) return t
+        if (!t.contains(' ') && t.contains('.')) return "https://$t"
+        return SEARCH_ENGINES[engine.coerceIn(0, SEARCH_ENGINES.lastIndex)].second + Uri.encode(t)
+    }
 }
 
-/** Browser bergaya SAO berbasis WebView. Bisa dipilih sebagai browser default. */
+/** Satu tab browser. */
+class BrowserTab(val id: Long, val incognito: Boolean) {
+    var webView: WebView? = null
+    var url by mutableStateOf("")
+    var title by mutableStateOf("")
+    var progress by mutableIntStateOf(100)
+    var canBack by mutableStateOf(false)
+    var canForward by mutableStateOf(false)
+    var home by mutableStateOf(true)
+    var desktop by mutableStateOf(false)
+}
+
+/** Browser bergaya SAO: multi-tab, penyamaran, bookmark, riwayat, cari di halaman, situs desktop, setelan ala Chrome. */
 class SaoBrowserActivity : SaoAppActivity() {
 
     private var pendingUrl by mutableStateOf<String?>(null)
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -100,47 +203,151 @@ class SaoBrowserActivity : SaoAppActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    private fun applySettings(w: WebView, store: BrowserStore, tab: BrowserTab) {
+        w.settings.apply {
+            javaScriptEnabled = store.javascript
+            domStorageEnabled = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            mediaPlaybackRequiresUserGesture = false
+            javaScriptCanOpenWindowsAutomatically = !store.blockPopups
+            setSupportMultipleWindows(false)
+            textZoom = store.textZoom
+            cacheMode = if (tab.incognito) android.webkit.WebSettings.LOAD_NO_CACHE else android.webkit.WebSettings.LOAD_DEFAULT
+            userAgentString = if (tab.desktop) DESKTOP_UA else null
+            if (Build.VERSION.SDK_INT >= 33) isAlgorithmicDarkeningAllowed = store.darkPages
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(w, store.thirdPartyCookies && !tab.incognito)
+    }
+
+    private fun createWebView(ctx: Context, tab: BrowserTab, store: BrowserStore, onFullscreen: (View?) -> Unit): WebView =
+        WebView(ctx).apply {
+            applySettings(this, store, tab)
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val u = request.url
+                    if (u.scheme == "http" || u.scheme == "https" || u.scheme == "about") return false
+                    // tel:, mailto:, intent://, market:// dibuka aplikasi lain
+                    runCatching {
+                        val i = if (u.scheme == "intent") Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, u)
+                        startActivity(i)
+                    }
+                    return true
+                }
+
+                override fun onPageStarted(view: WebView, u: String, favicon: Bitmap?) { tab.url = u }
+
+                override fun onPageFinished(view: WebView, u: String) {
+                    tab.url = u
+                    tab.canBack = view.canGoBack()
+                    tab.canForward = view.canGoForward()
+                    if (!tab.incognito) store.addHistory(view.title.orEmpty(), u)
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView, newProgress: Int) { tab.progress = newProgress }
+                override fun onReceivedTitle(view: WebView, t: String?) { tab.title = t.orEmpty() }
+                override fun onShowCustomView(view: View?, callback: CustomViewCallback?) { onFullscreen(view) }
+                override fun onHideCustomView() { onFullscreen(null) }
+                override fun onShowFileChooser(webView: WebView?, cb: ValueCallback<Array<Uri>>?, params: FileChooserParams?): Boolean {
+                    fileCallback?.onReceiveValue(null)
+                    fileCallback = cb
+                    pickFiles?.invoke()
+                    return true
+                }
+            }
+            setDownloadListener { dUrl, ua, disposition, mime, _ ->
+                runCatching {
+                    val name = URLUtil.guessFileName(dUrl, disposition, mime)
+                    val req = DownloadManager.Request(Uri.parse(dUrl))
+                        .setMimeType(mime)
+                        .addRequestHeader("User-Agent", ua)
+                        .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(dUrl) ?: "")
+                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+                    getSystemService(DownloadManager::class.java).enqueue(req)
+                    Toast.makeText(ctx, "Mengunduh $name", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+    private var pickFiles: (() -> Unit)? = null
+
     @Composable
     override fun AppContent() {
         val accent = SaoTheme.colors.accent
-        val start = remember { intent?.dataString }
-        var webView by remember { mutableStateOf<WebView?>(null) }
-        var url by remember { mutableStateOf(start.orEmpty()) }
-        var address by remember { mutableStateOf(start.orEmpty()) }
-        var title by remember { mutableStateOf("") }
-        var progress by remember { mutableIntStateOf(100) }
-        var canBack by remember { mutableStateOf(false) }
-        var canForward by remember { mutableStateOf(false) }
-        var home by remember { mutableStateOf(start.isNullOrBlank()) }
+        val ctx = this
+        val store = remember { BrowserStore(ctx) }
+        val tabs = remember {
+            mutableStateListOf(BrowserTab(System.nanoTime(), false).apply { intent?.dataString?.takeIf { it.isNotBlank() }?.let { home = false; url = it } })
+        }
+        var current by remember { mutableIntStateOf(0) }
+        var address by remember { mutableStateOf("") }
         var editing by remember { mutableStateOf(false) }
+        var panel by remember { mutableStateOf<String?>(null) } // tabs, bookmarks, history, settings
+        var menu by remember { mutableStateOf(false) }
+        var finding by remember { mutableStateOf(false) }
+        var findQuery by remember { mutableStateOf("") }
+        var findInfo by remember { mutableStateOf("") }
+        var fullscreen by remember { mutableStateOf<View?>(null) }
+
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+            fileCallback?.onReceiveValue(uris.toTypedArray())
+            fileCallback = null
+        }
+        pickFiles = { picker.launch("*/*") }
+
+        fun newTab(incognito: Boolean, url: String? = null) {
+            val t = BrowserTab(System.nanoTime(), incognito)
+            tabs += t
+            current = tabs.lastIndex
+            if (!url.isNullOrBlank()) { t.home = false; t.url = url }
+            panel = null
+        }
+        val tab = tabs[current.coerceIn(0, tabs.lastIndex)]
 
         fun open(target: String) {
-            val u = toUrl(target)
+            val u = store.toUrl(target)
             if (u.isBlank()) return
-            home = false
+            tab.home = false
             editing = false
-            address = u
-            webView?.loadUrl(u)
+            panel = null
+            tab.url = u
+            tab.webView?.loadUrl(u)
         }
-        LaunchedEffect(pendingUrl) { pendingUrl?.let { p -> pendingUrl = null; open(p) } }
+        fun closeTab(t: BrowserTab) {
+            t.webView?.let { w -> (w.parent as? ViewGroup)?.removeView(w); w.destroy() }
+            val i = tabs.indexOf(t)
+            tabs.remove(t)
+            if (tabs.isEmpty()) newTab(false) else current = (if (i <= current) current - 1 else current).coerceIn(0, tabs.lastIndex)
+        }
+        LaunchedEffect(pendingUrl) { pendingUrl?.let { p -> pendingUrl = null; newTab(false, p) } }
 
         BackHandler {
-            val w = webView
+            val w = tab.webView
             when {
+                fullscreen != null -> fullscreen = null
+                finding -> { finding = false; w?.clearMatches() }
+                panel != null -> panel = null
                 editing -> editing = false
-                !home && w != null && w.canGoBack() -> w.goBack()
-                !home -> home = true
+                !tab.home && w != null && w.canGoBack() -> w.goBack()
+                !tab.home -> tab.home = true
+                tabs.size > 1 -> closeTab(tab)
                 else -> finish()
             }
         }
 
+        val bar = if (tab.incognito) Color(0xFF2A2140) else Color.Transparent
         Column(Modifier.fillMaxSize().imePadding()) {
             // Bilah atas
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().background(bar).statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                HexBadge(Icons.Filled.Language, accent, 34.dp)
+                if (tab.incognito) Icon(Icons.Filled.VisibilityOff, contentDescription = "Penyamaran", tint = Color(0xFFB39DDB), modifier = Modifier.size(26.dp))
+                else HexBadge(Icons.Filled.Language, accent, 34.dp)
                 Spacer(Modifier.width(8.dp))
                 Row(
                     Modifier
@@ -152,12 +359,12 @@ class SaoBrowserActivity : SaoAppActivity() {
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (!editing && url.startsWith("https://")) {
+                    if (!editing && tab.url.startsWith("https://") && !tab.home) {
                         Icon(Icons.Filled.Lock, contentDescription = "Aman", tint = SaoAppColors.Green, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
                     }
                     BasicTextField(
-                        value = if (editing || home) address else (title.ifBlank { url }),
+                        value = if (editing) address else if (tab.home) "" else tab.title.ifBlank { tab.url },
                         onValueChange = { address = it; editing = true },
                         singleLine = true,
                         textStyle = SaoTypography.field.copy(color = SaoAppColors.Text),
@@ -167,130 +374,162 @@ class SaoBrowserActivity : SaoAppActivity() {
                         modifier = Modifier.weight(1f),
                         decorationBox = { inner ->
                             Box {
-                                if (address.isEmpty() && (editing || home)) Text("Cari atau ketik alamat", style = SaoTypography.field, color = SaoAppColors.Muted)
+                                if ((editing && address.isEmpty()) || (!editing && tab.home)) {
+                                    Text(if (tab.incognito) "Cari secara pribadi" else "Cari ${SEARCH_ENGINES[store.engine].first} atau ketik alamat", style = SaoTypography.field, color = SaoAppColors.Muted)
+                                }
                                 inner()
                             }
                         },
                     )
-                    if (address.isNotEmpty() && (editing || home)) {
+                    if (editing && address.isNotEmpty()) {
+                        Icon(Icons.Filled.Close, contentDescription = "Hapus", tint = SaoAppColors.Muted, modifier = Modifier.size(18.dp).clickable { address = "" })
+                    } else if (!tab.home) {
+                        val marked = store.bookmarks.any { it.url == tab.url }
                         Icon(
-                            Icons.Filled.Close, contentDescription = "Hapus", tint = SaoAppColors.Muted,
-                            modifier = Modifier.size(18.dp).clickable { address = "" },
+                            if (marked) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = "Bookmark",
+                            tint = if (marked) Color(0xFFFFD54F) else SaoAppColors.Muted,
+                            modifier = Modifier.size(20.dp).clickable { store.toggleBookmark(tab.title, tab.url) },
                         )
                     }
                 }
                 Spacer(Modifier.width(6.dp))
-                SaoRoundButton(Icons.Filled.Close, "Tutup", size = 38.dp) { finish() }
+                // Penghitung tab ala Chrome
+                Box(
+                    Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).border(2.dp, Color.White, RoundedCornerShape(8.dp)).clickable { panel = if (panel == "tabs") null else "tabs" },
+                    contentAlignment = Alignment.Center,
+                ) { Text("${tabs.size}", style = SaoTypography.chip, color = Color.White) }
+                Box {
+                    SaoRoundButton(Icons.Filled.MoreVert, "Menu", size = 38.dp) { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        MenuItem("Tab baru", { menu = false }) { newTab(false) }
+                        MenuItem("Tab penyamaran baru", { menu = false }) { newTab(true) }
+                        MenuItem("Bookmark", { menu = false }) { panel = "bookmarks" }
+                        MenuItem("Riwayat", { menu = false }) { panel = "history" }
+                        MenuItem("Download", { menu = false }) { runCatching { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } }
+                        MenuItem("Cari di halaman", { menu = false }) { finding = true; findQuery = "" }
+                        MenuItem(if (tab.desktop) "✓ Situs desktop" else "Situs desktop", { menu = false }) {
+                            tab.desktop = !tab.desktop
+                            tab.webView?.let { applySettings(it, store, tab); it.reload() }
+                        }
+                        MenuItem("Bagikan", { menu = false }) {
+                            if (tab.url.isNotBlank()) startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tab.url), "Bagikan"))
+                        }
+                        MenuItem("Salin tautan", { menu = false }) {
+                            val cm = getSystemService(android.content.ClipboardManager::class.java)
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("url", tab.url))
+                            Toast.makeText(ctx, "Tautan disalin", Toast.LENGTH_SHORT).show()
+                        }
+                        MenuItem("Buka di aplikasi lain", { menu = false }) { runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)), "Buka dengan")) } }
+                        MenuItem("Setelan", { menu = false }) { panel = "settings" }
+                    }
+                }
+            }
+            if (finding) {
+                Row(Modifier.fillMaxWidth().background(SaoAppColors.Bg1).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicTextField(
+                        findQuery, { q -> findQuery = q; tab.webView?.findAllAsync(q) },
+                        singleLine = true, textStyle = SaoTypography.field.copy(color = SaoAppColors.Text), cursorBrush = SolidColor(accent),
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 12.dp, vertical = 8.dp),
+                        decorationBox = { inner -> Box { if (findQuery.isEmpty()) Text("Cari di halaman", style = SaoTypography.field, color = SaoAppColors.Muted); inner() } },
+                    )
+                    Text(findInfo, style = SaoTypography.itemCaption, color = SaoAppColors.Muted, modifier = Modifier.padding(horizontal = 6.dp))
+                    Text("▲", color = Color.White, modifier = Modifier.clickable { tab.webView?.findNext(false) }.padding(8.dp))
+                    Text("▼", color = Color.White, modifier = Modifier.clickable { tab.webView?.findNext(true) }.padding(8.dp))
+                    Icon(Icons.Filled.Close, contentDescription = "Tutup", tint = Color.White, modifier = Modifier.clickable { finding = false; tab.webView?.clearMatches() }.padding(6.dp))
+                }
             }
             // Progres memuat
             Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.05f))) {
-                if (progress in 1..99) Box(Modifier.fillMaxWidth(progress / 100f).height(2.dp).background(accent))
+                if (tab.progress in 1..99 && !tab.home) Box(Modifier.fillMaxWidth(tab.progress / 100f).height(2.dp).background(accent))
             }
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.loadWithOverviewMode = true
-                            settings.useWideViewPort = true
-                            settings.builtInZoomControls = true
-                            settings.displayZoomControls = false
-                            settings.mediaPlaybackRequiresUserGesture = false
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                    val u = request.url
-                                    if (u.scheme == "http" || u.scheme == "https") return false
-                                    // tel:, mailto:, intent://, market:// dibuka aplikasi lain
-                                    runCatching {
-                                        val i = if (u.scheme == "intent") Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, u)
-                                        startActivity(i)
-                                    }
-                                    return true
-                                }
-
-                                override fun onPageStarted(view: WebView, u: String, favicon: Bitmap?) {
-                                    url = u
-                                    if (!editing) address = u
-                                }
-
-                                override fun onPageFinished(view: WebView, u: String) {
-                                    url = u
-                                    canBack = view.canGoBack()
-                                    canForward = view.canGoForward()
-                                }
+                key(tab.id) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { c ->
+                            val w = tab.webView ?: createWebView(c, tab, store) { v -> fullscreen = v }.also { nw ->
+                                tab.webView = nw
+                                if (tab.url.isNotBlank()) nw.loadUrl(tab.url)
                             }
-                            webChromeClient = object : WebChromeClient() {
-                                override fun onProgressChanged(view: WebView, newProgress: Int) { progress = newProgress }
-                                override fun onReceivedTitle(view: WebView, t: String?) { title = t.orEmpty() }
-                            }
-                            setDownloadListener { dUrl, ua, disposition, mime, _ ->
-                                runCatching {
-                                    val name = URLUtil.guessFileName(dUrl, disposition, mime)
-                                    val req = DownloadManager.Request(Uri.parse(dUrl))
-                                        .setMimeType(mime)
-                                        .addRequestHeader("User-Agent", ua)
-                                        .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(dUrl) ?: "")
-                                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-                                    getSystemService(DownloadManager::class.java).enqueue(req)
-                                    Toast.makeText(ctx, "Mengunduh $name", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                            if (!start.isNullOrBlank()) loadUrl(start)
-                            webView = this
-                        }
-                    },
-                )
-                if (home) SpeedDialHome(accent) { open(it) }
+                            w.setFindListener { active, count, _ -> findInfo = if (count == 0) "0/0" else "${active + 1}/$count" }
+                            (w.parent as? ViewGroup)?.removeView(w)
+                            FrameLayout(c).apply { addView(w, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
+                        },
+                        onRelease = { fl -> fl.removeAllViews() },
+                    )
+                }
+                if (tab.home) SpeedDialHome(accent, tab.incognito, store.bookmarks.take(8)) { open(it) }
+                when (panel) {
+                    "tabs" -> TabsPanel(tabs, current, { current = it; panel = null }, { closeTab(it) }, { newTab(it) })
+                    "bookmarks" -> EntryPanel("BOOKMARK", store.bookmarks, "Belum ada bookmark. Ketuk ☆ di bilah alamat.", { open(it.url) }, { store.removeBookmark(it) }, null)
+                    "history" -> EntryPanel("RIWAYAT", store.history, "Riwayat kosong.", { open(it.url) }, null) { store.clearHistory() }
+                    "settings" -> SettingsPanel(store) {
+                        tabs.forEach { t -> t.webView?.let { applySettings(it, store, t) } }
+                    }
+                }
             }
 
             // Bilah bawah
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(SaoAppColors.Bg1.copy(alpha = 0.95f))
+                    .background(if (tab.incognito) Color(0xFF2A2140) else SaoAppColors.Bg1.copy(alpha = 0.95f))
                     .saoBottom()
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SaoRoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Mundur", tint = if (canBack) Color.White else SaoAppColors.Muted) {
-                    webView?.let { if (it.canGoBack()) { home = false; it.goBack() } }
+                SaoRoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Mundur", tint = if (tab.canBack) Color.White else SaoAppColors.Muted) {
+                    tab.webView?.let { if (it.canGoBack()) { tab.home = false; it.goBack() } }
                 }
-                SaoRoundButton(Icons.AutoMirrored.Filled.ArrowForward, "Maju", tint = if (canForward) Color.White else SaoAppColors.Muted) {
-                    webView?.let { if (it.canGoForward()) { home = false; it.goForward() } }
+                SaoRoundButton(Icons.AutoMirrored.Filled.ArrowForward, "Maju", tint = if (tab.canForward) Color.White else SaoAppColors.Muted) {
+                    tab.webView?.let { if (it.canGoForward()) { tab.home = false; it.goForward() } }
                 }
-                SaoRoundButton(Icons.Filled.Home, "Beranda", active = home) { home = true; address = "" }
-                SaoRoundButton(Icons.Filled.Refresh, "Muat ulang") { if (!home) webView?.reload() }
-                SaoRoundButton(Icons.Filled.Share, "Bagikan") {
-                    if (url.isNotBlank()) startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), "Bagikan"))
-                }
+                SaoRoundButton(Icons.Filled.Home, "Beranda", active = tab.home) { tab.home = true; panel = null; editing = false }
+                SaoRoundButton(Icons.Filled.Refresh, "Muat ulang") { if (!tab.home) tab.webView?.reload() }
+                SaoRoundButton(if (store.bookmarks.any { it.url == tab.url }) Icons.Filled.Star else Icons.Filled.StarBorder, "Bookmark") { panel = "bookmarks" }
             }
         }
+
+        // Video layar penuh
+        fullscreen?.let { v ->
+            AndroidView(
+                factory = { c -> (v.parent as? ViewGroup)?.removeView(v); FrameLayout(c).apply { setBackgroundColor(android.graphics.Color.BLACK); addView(v) } },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    override fun onDestroy() {
+        fileCallback?.onReceiveValue(null)
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun SpeedDialHome(accent: Color, onOpen: (String) -> Unit) {
+private fun SpeedDialHome(accent: Color, incognito: Boolean, bookmarks: List<WebEntry>, onOpen: (String) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(SaoAppColors.Bg2)
+            .background(if (incognito) Color(0xFF1B1530) else SaoAppColors.Bg2)
             .padding(16.dp),
     ) {
-        Text("SAO BROWSER", style = SaoTypography.hudClock, color = accent)
-        Text("LINK START · jelajahi dunia nyata", style = SaoTypography.hudDate, color = SaoAppColors.Muted)
+        if (incognito) {
+            Text("PENYAMARAN", style = SaoTypography.hudClock, color = Color(0xFFB39DDB))
+            Text("Riwayat & cache tab ini tidak disimpan. Unduhan dan bookmark tetap tersimpan.", style = SaoTypography.hudDate, color = SaoAppColors.Muted)
+        } else {
+            Text("SAO BROWSER", style = SaoTypography.hudClock, color = accent)
+            Text("LINK START · jelajahi dunia nyata", style = SaoTypography.hudDate, color = SaoAppColors.Muted)
+        }
         Spacer(Modifier.height(16.dp))
+        val dials = (bookmarks.map { SpeedDial(it.title, it.url) } + SPEED_DIALS).distinctBy { it.url }.take(12)
         LazyVerticalGrid(
             columns = GridCells.Adaptive(84.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(SPEED_DIALS) { d ->
+            items(dials) { d ->
                 Column(
                     Modifier
                         .clip(SaoCard)
@@ -303,11 +542,156 @@ private fun SpeedDialHome(accent: Color, onOpen: (String) -> Unit) {
                     Box(
                         Modifier.size(40.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center,
-                    ) { Text(d.label.take(1), style = SaoTypography.panelTitle, color = Color.White) }
+                    ) { Text(d.label.take(1).uppercase(), style = SaoTypography.panelTitle, color = Color.White) }
                     Spacer(Modifier.height(6.dp))
                     Text(d.label, style = SaoTypography.itemCaption, color = SaoAppColors.Text, maxLines = 1)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TabsPanel(tabs: List<BrowserTab>, current: Int, onSelect: (Int) -> Unit, onClose: (BrowserTab) -> Unit, onNew: (Boolean) -> Unit) {
+    val accent = SaoTheme.colors.accent
+    Column(Modifier.fillMaxSize().background(SaoAppColors.Bg2).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${tabs.size} TAB", style = SaoTypography.panelTitle, color = accent, modifier = Modifier.weight(1f))
+            SaoButton("+ TAB") { onNew(false) }
+            Spacer(Modifier.width(6.dp))
+            SaoButton("+ PENYAMARAN", color = Color(0xFF7E57C2)) { onNew(true) }
+        }
+        Spacer(Modifier.height(10.dp))
+        LazyVerticalGrid(columns = GridCells.Fixed(2), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(tabs.size) { i ->
+                val t = tabs[i]
+                Column(
+                    Modifier
+                        .aspectRatio(0.8f)
+                        .clip(SaoCard)
+                        .background(if (t.incognito) Color(0xFF2A2140) else SaoAppColors.Panel)
+                        .border(if (i == current) 2.dp else 1.dp, if (i == current) accent else SaoAppColors.Line, SaoCard)
+                        .clickable { onSelect(i) }
+                        .padding(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (t.incognito) Icon(Icons.Filled.VisibilityOff, contentDescription = null, tint = Color(0xFFB39DDB), modifier = Modifier.size(14.dp))
+                        Text(if (t.home) "Tab baru" else t.title.ifBlank { t.url }, style = SaoTypography.chip, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                        Icon(Icons.Filled.Close, contentDescription = "Tutup tab", tint = Color.White, modifier = Modifier.size(20.dp).clickable { onClose(t) })
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.fillMaxWidth().fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.05f)), contentAlignment = Alignment.Center) {
+                        Text(if (t.home) "BERANDA" else Uri.parse(t.url).host.orEmpty(), style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntryPanel(title: String, list: List<WebEntry>, empty: String, onOpen: (WebEntry) -> Unit, onRemove: ((WebEntry) -> Unit)?, onClear: (() -> Unit)?) {
+    val accent = SaoTheme.colors.accent
+    val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale("id")) }
+    Column(Modifier.fillMaxSize().background(SaoAppColors.Bg2).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = SaoTypography.panelTitle, color = accent, modifier = Modifier.weight(1f))
+            if (onClear != null && list.isNotEmpty()) SaoButton("HAPUS SEMUA", color = Color(0xFFE53935), onClick = onClear)
+        }
+        Spacer(Modifier.height(8.dp))
+        if (list.isEmpty()) Text(empty, style = SaoTypography.itemTitle, color = SaoAppColors.Muted)
+        LazyColumn {
+            items(list, key = { it.url + it.time }) { e ->
+                Row(
+                    Modifier.fillMaxWidth().clip(SaoCard).clickable { onOpen(e) }.padding(vertical = 8.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                        Text(e.title.take(1).uppercase(), style = SaoTypography.chip, color = Color.White)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(e.title, style = SaoTypography.chip, color = SaoAppColors.Text, maxLines = 1)
+                        Text(Uri.parse(e.url).host.orEmpty() + " · " + fmt.format(java.util.Date(e.time)), style = SaoTypography.itemCaption, color = SaoAppColors.Muted, maxLines = 1)
+                    }
+                    if (onRemove != null) Icon(Icons.Filled.Close, contentDescription = "Hapus", tint = SaoAppColors.Muted, modifier = Modifier.size(20.dp).clickable { onRemove(e) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPanel(store: BrowserStore, onApply: () -> Unit) {
+    val accent = SaoTheme.colors.accent
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun changed() { store.saveSettings(); onApply() }
+    Column(Modifier.fillMaxSize().background(SaoAppColors.Bg2).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("SETELAN BROWSER", style = SaoTypography.panelTitle, color = accent)
+        Label("Mesin pencari")
+        SEARCH_ENGINES.forEachIndexed { i, (n, _) ->
+            ToggleRow(n, null, store.engine == i, radio = true) { store.engine = i; changed() }
+        }
+        Label("Privasi & keamanan")
+        ToggleRow("Simpan riwayat", "Halaman yang dibuka dicatat di Riwayat.", store.saveHistory) { store.saveHistory = it; changed() }
+        ToggleRow("Blokir pop-up", "Situs tidak bisa membuka jendela otomatis.", store.blockPopups) { store.blockPopups = it; changed() }
+        ToggleRow("Cookie pihak ketiga", "Matikan untuk mengurangi pelacakan iklan.", store.thirdPartyCookies) { store.thirdPartyCookies = it; changed() }
+        Label("Setelan situs")
+        ToggleRow("JavaScript", "Dibutuhkan kebanyakan situs modern.", store.javascript) { store.javascript = it; changed() }
+        if (Build.VERSION.SDK_INT >= 33) ToggleRow("Mode gelap halaman", "Gelapkan situs yang tidak punya tema gelap.", store.darkPages) { store.darkPages = it; changed() }
+        Label("Aksesibilitas")
+        var zoom by remember { mutableFloatStateOf(store.textZoom.toFloat()) }
+        Text("Ukuran teks: ${zoom.toInt()}%", style = SaoTypography.chip, color = SaoAppColors.Text)
+        Slider(
+            value = zoom, onValueChange = { zoom = it }, valueRange = 50f..200f, steps = 14,
+            onValueChangeFinished = { store.textZoom = zoom.toInt(); changed() },
+            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = SaoAppColors.Line),
+        )
+        Label("Hapus data penjelajahan")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SaoButton("RIWAYAT", Modifier.weight(1f), color = Color(0xFFE53935)) { store.clearHistory(); Toast.makeText(ctx, "Riwayat dihapus", Toast.LENGTH_SHORT).show() }
+            SaoButton("CACHE", Modifier.weight(1f), color = Color(0xFFE53935)) {
+                WebView(ctx).apply { clearCache(true); destroy() }
+                Toast.makeText(ctx, "Cache dihapus", Toast.LENGTH_SHORT).show()
+            }
+            SaoButton("COOKIE & DATA", Modifier.weight(1f), color = Color(0xFFE53935)) {
+                CookieManager.getInstance().removeAllCookies(null)
+                WebStorage.getInstance().deleteAllData()
+                Toast.makeText(ctx, "Cookie & data situs dihapus", Toast.LENGTH_SHORT).show()
+            }
+        }
+        Label("Default")
+        SaoButton("JADIKAN BROWSER DEFAULT", Modifier.fillMaxWidth()) {
+            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+        }
+        Text("SAO Browser memakai mesin Android System WebView (Chromium). Perbarui lewat Play Store untuk keamanan terbaru.", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+    }
+}
+
+@Composable
+private fun Label(t: String) {
+    Text(t.uppercase(), style = SaoTypography.itemCaption, color = SaoAppColors.Muted, modifier = Modifier.padding(top = 6.dp))
+}
+
+@Composable
+private fun ToggleRow(title: String, sub: String?, on: Boolean, radio: Boolean = false, onChange: (Boolean) -> Unit) {
+    val accent = SaoTheme.colors.accent
+    Row(
+        Modifier.fillMaxWidth().clip(SaoCard).background(SaoAppColors.Panel).clickable { onChange(!on) }.padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = SaoTypography.chip, color = SaoAppColors.Text)
+            if (sub != null) Text(sub, style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+        }
+        Box(
+            Modifier.size(22.dp).clip(RoundedCornerShape(if (radio) 50 else 6)).border(2.dp, if (on) accent else SaoAppColors.Line, RoundedCornerShape(if (radio) 50 else 6))
+                .background(if (on) accent else Color.Transparent),
+        )
+    }
+}
+
+@Composable
+private fun MenuItem(text: String, dismiss: () -> Unit, action: () -> Unit) {
+    DropdownMenuItem(text = { Text(text) }, onClick = { dismiss(); action() })
 }
