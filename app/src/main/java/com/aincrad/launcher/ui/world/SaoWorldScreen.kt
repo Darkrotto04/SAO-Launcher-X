@@ -307,6 +307,8 @@ fun SaoWorldScreen(
                     onTopUp = actions::shopTopUp,
                     onClose = actions::shopClose,
                     onPlaySound = sound,
+                    city = state.city,
+                    playerName = playerName,
                 )
                 WorldStage.BATTLE -> state.battle?.let {
                     SaoArenaScreen(it, character, playerName, actions::worldBattleAction, actions::worldBattleFinish, sound)

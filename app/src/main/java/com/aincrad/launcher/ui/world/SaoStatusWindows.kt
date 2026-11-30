@@ -382,6 +382,7 @@ private fun Inventory(
         SkillList(character)
         return
     }
+    com.aincrad.launcher.ui.components.OptimizeButton(character, Modifier.fillMaxWidth().padding(vertical = 4.dp), onOptimize)
     Row(
         Modifier
             .fillMaxWidth()
@@ -476,8 +477,6 @@ private fun Inventory(
             )
         }
     }
-    Spacer(Modifier.height(4.dp))
-    com.aincrad.launcher.ui.components.OptimizeButton(character, Modifier.fillMaxWidth(), onOptimize)
     Text("Ketuk kotak untuk detail & perbandingan. ▲ = lebih baik dari yang dipakai.", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Label.copy(alpha = 0.7f))
     Spacer(Modifier.height(4.dp))
     // Detail item terpilih

@@ -120,6 +120,10 @@ private data class Building(
     val solid: Rect get() = Rect(base.left, base.bottom - min(base.height, 120f), base.right, base.bottom)
 }
 
+/** Penjual berada di dalam bangunan; papan di depan menandai toko. */
+private val SHOP_SIGNS = mapOf("SMITH" to NpcRole.SMITH, "POTION" to NpcRole.ALCHEMIST, "MARKET" to NpcRole.MERCHANT)
+private val SHOP_ROLES = setOf(NpcRole.SMITH, NpcRole.ALCHEMIST, NpcRole.MERCHANT)
+
 private data class TownNpc(val npc: CityNpc, val x: Float, val y: Float, val sign: String)
 
 private enum class GateKind { FIELD, COLOSSEUM, MAP }
@@ -370,7 +374,13 @@ fun SaoTownScreen(
                             walker.facingRight = n.x >= walker.x
                             walker.yawTarget = kotlin.math.atan2(n.x - walker.x, n.y - walker.y)
                             onPlaySound(SaoSfx.MENU_OPEN)
-                            active = n.npc
+                            // Penjual ada di dalam toko: masuk ke interior
+                            when (n.npc.role) {
+                                NpcRole.SMITH -> onOpenShop(ShopTab.EQUIPMENT)
+                                NpcRole.ALCHEMIST -> onOpenShop(ShopTab.ITEMS)
+                                NpcRole.MERCHANT -> onOpenShop(ShopTab.SELL)
+                                else -> active = n.npc
+                            }
                         }
                     } else {
                         dx = (t.x - walker.x) / d
@@ -445,8 +455,13 @@ fun SaoTownScreen(
                         val s = camera.effectiveScale
                         val wx = camera.cx + (p.x - size.width / 2f) / s
                         val wy = camera.cy + (p.y - size.height / 2f) / s
-                        val npc = layout.npcs.minByOrNull { hypot(it.x - wx, it.y - 70f - wy) }
-                            ?.takeIf { hypot(it.x - wx, it.y - 70f - wy) < 90f }
+                        // Ketuk bangunan toko = masuk ke dalam toko
+                        val shopRole = layout.buildings.firstOrNull { b ->
+                            b.sign in SHOP_SIGNS && Rect(b.base.left, b.base.bottom - b.wallH - b.base.height - 60f, b.base.right, b.base.bottom + 30f).contains(Offset(wx, wy))
+                        }?.let { SHOP_SIGNS.getValue(it.sign!!) }
+                        val npc = (if (shopRole != null) layout.npcs.firstOrNull { it.npc.role == shopRole } else null)
+                            ?: layout.npcs.filter { it.npc.role !in SHOP_ROLES }.minByOrNull { hypot(it.x - wx, it.y - 70f - wy) }
+                                ?.takeIf { hypot(it.x - wx, it.y - 70f - wy) < 90f }
                         if (npc != null) {
                             onPlaySound(SaoSfx.CLICK)
                             walker.pendingNpc = npc
@@ -877,7 +892,11 @@ private fun DrawScope.renderTown(
                 is BItem -> drawBuilding(d.b, tm, s)
                 is TreeItem -> drawTownTree(d.p, w.time)
                 is LampItem -> drawLamp(d.p, w.time)
-                is NpcItem -> {
+                is NpcItem -> if (d.n.npc.role in SHOP_ROLES) {
+                    // Penjual di dalam: tampilkan pintu bercahaya saja
+                    val pulse = (sin(w.time * 3f) + 1f) / 2f
+                    drawOval(Color(0xFFFFE082).copy(alpha = 0.25f + pulse * 0.3f), topLeft = Offset(d.n.x - 40f, d.n.y - 16f), size = Size(80f, 32f))
+                } else {
                     val n = d.n
                     drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(n.x - 26f, n.y - 7f), size = Size(52f, 14f))
                     drawAvatarAt(
@@ -1005,7 +1024,15 @@ private fun DrawScope.drawBuilding(b: Building, tm: TextMeasurer, s: Float) {
         }
     }
     // Papan nama
-    b.sign?.let { label ->
+    b.sign?.let { raw ->
+        val label = when (raw) {
+            "SMITH" -> "⚒ PANDAI BESI"
+            "POTION" -> "⚗ TOKO RAMUAN"
+            "MARKET" -> "$ PASAR & BANK"
+            "QUEST" -> "! BALAI TETUA"
+            "STABLE" -> "♞ KANDANG"
+            else -> raw
+        }
         val l = tm.measure(label, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (10f / s).sp, color = Color(0xFFFFF8E1)))
         val sx = r.center.x - l.size.width / 2f - 10f
         val sy = wallTop - 12f
