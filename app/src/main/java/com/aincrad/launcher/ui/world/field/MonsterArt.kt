@@ -49,13 +49,13 @@ private fun DrawScope.animeEye(c: Offset, r: Float, iris: Color, look: Float, an
 private fun DrawScope.blush(c: Offset, r: Float) = drawOval(Color(0x66FF6F91), topLeft = Offset(c.x - r, c.y - r * 0.45f), size = Size(r * 2, r * 0.9f))
 
 /** Monster chibi menurut jenisnya. */
-internal fun DrawScope.drawMonsterChibi(m: FieldMonster) {
+internal fun DrawScope.drawMonsterChibi(m: FieldMonster, forceRight: Boolean = false) {
     val x = m.x
     val y = m.y
     val ph = m.animPhase
     val flash = m.hitFlash
     fun t(c: Color) = if (flash > 0f) lerp(c, Color.White, flash * 0.75f) else c
-    val dir = if (m.facingLeft) -1f else 1f
+    val dir = if (forceRight) 1f else if (m.facingLeft) -1f else 1f
     val strong = m.def.level >= 15
     // Aura monster kuat (jauh dari kota)
     if (strong || m.def.isBoss) {

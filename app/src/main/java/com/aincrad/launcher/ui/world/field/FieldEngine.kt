@@ -69,6 +69,11 @@ class FieldMonster(val id: Int, val def: MonsterDef, val homeX: Float, val homeY
     var respawn = 0f
     var facingLeft = false
     var animPhase = Random.nextFloat() * 6f
+    /** Arah hadap halus -1..1 (untuk animasi berbalik), gerak & napas. */
+    var face = 1f
+    var moving = 0f
+    var prevX = homeX
+    var prevY = homeY
     val alive get() = mode != MonsterMode.DEAD
 }
 
@@ -803,6 +808,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             m.hitFlash = max(0f, m.hitFlash - dt * 4f)
             m.attackCd = max(0f, m.attackCd - dt)
             m.animPhase += dt * (if (m.mode == MonsterMode.CHASE) 9f else 4f)
+            // Animasi halus: berbalik bertahap, deteksi gerak
+            val wantFace = if (m.facingLeft) -1f else 1f
+            m.face += (wantFace - m.face) * min(1f, dt * 9f)
+            val mv = if (dt > 0f) hypot(m.x - m.prevX, m.y - m.prevY) / dt else 0f
+            m.moving += ((if (mv > 5f) 1f else 0f) - m.moving) * min(1f, dt * 8f)
+            m.prevX = m.x; m.prevY = m.y
             if (m.mode == MonsterMode.DEAD) {
                 m.respawn -= dt
                 if (m.respawn <= 0f) {

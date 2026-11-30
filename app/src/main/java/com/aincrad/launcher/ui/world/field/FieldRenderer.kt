@@ -727,7 +727,21 @@ internal fun monsterHeight(m: FieldMonster): Float = when (m.def.id) {
     else -> 70f
 }
 
-internal fun DrawScope.drawMonster(m: FieldMonster) = drawMonsterChibi(m)
+/** Monster dengan animasi halus: berbalik bertahap, melompat saat bergerak, napas saat diam, terhentak saat kena. */
+internal fun DrawScope.drawMonster(m: FieldMonster) {
+    val f = m.face
+    val sx = if (kotlin.math.abs(f) < 0.12f) 0.12f * (if (f < 0f) -1f else 1f) else f
+    val hop = kotlin.math.abs(sin(m.animPhase * 1.2f)) * 5f * m.moving
+    val breath = sin(m.animPhase * 0.9f) * 0.025f * (1f - m.moving)
+    val hit = m.hitFlash
+    val sqY = 1f + breath - hit * 0.12f + kotlin.math.abs(sin(m.animPhase * 1.2f)) * 0.04f * m.moving
+    val sqX = 1f - breath * 0.6f + hit * 0.1f
+    withTransform({
+        translate(0f, -hop)
+        rotate(hit * 9f * (if (f < 0f) 1f else -1f), pivot = Offset(m.x, m.y))
+        scale(sx * sqX, sqY, pivot = Offset(m.x, m.y))
+    }) { drawMonsterChibi(m, forceRight = true) }
+}
 
 @Suppress("unused")
 private fun DrawScope.drawMonsterLegacy(m: FieldMonster) {
