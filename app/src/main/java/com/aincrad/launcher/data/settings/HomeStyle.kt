@@ -19,10 +19,18 @@ data class HomeStyle(
     val panelAlpha: Float = 0.32f,
     /** Rotasi layar utama: 0 otomatis (sensor), 1 ikuti kunci rotasi sistem, 2 potret. */
     val rotation: Int = 0,
+    /** Widget jam: tampil, gaya (0 digital, 1 analog, 2 minimal, 3 panel), skala, detik, tanggal, posisi (fraksi layar, -1 = bawaan). */
+    val clockOn: Boolean = true,
+    val clockStyle: Int = 0,
+    val clockScale: Float = 1f,
+    val clockSec: Boolean = true,
+    val clockDate: Boolean = true,
+    val clockX: Float = -1f,
+    val clockY: Float = -1f,
 ) {
     fun encode(): String = listOf(
         "s=$iconShape", "r=$iconRing", "l=$showLabels", "f=$labelFont", "z=$labelSize",
-        "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "b=${customBg.replace(";", "%3B")}",
+        "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "k=$clockOn", "ks=$clockStyle", "kz=$clockScale", "kc=$clockSec", "kd=$clockDate", "kx=$clockX", "ky=$clockY", "b=${customBg.replace(";", "%3B")}",
     ).joinToString(";")
 
     companion object {
@@ -40,6 +48,13 @@ data class HomeStyle(
                 bgDim = m["d"]?.toFloatOrNull() ?: d.bgDim,
                 panelAlpha = m["p"]?.toFloatOrNull() ?: d.panelAlpha,
                 rotation = m["o"]?.toIntOrNull() ?: d.rotation,
+                clockOn = m["k"]?.toBooleanStrictOrNull() ?: d.clockOn,
+                clockStyle = m["ks"]?.toIntOrNull() ?: d.clockStyle,
+                clockScale = m["kz"]?.toFloatOrNull() ?: d.clockScale,
+                clockSec = m["kc"]?.toBooleanStrictOrNull() ?: d.clockSec,
+                clockDate = m["kd"]?.toBooleanStrictOrNull() ?: d.clockDate,
+                clockX = m["kx"]?.toFloatOrNull() ?: d.clockX,
+                clockY = m["ky"]?.toFloatOrNull() ?: d.clockY,
                 customBg = m["b"]?.replace("%3B", ";").orEmpty(),
             )
         }

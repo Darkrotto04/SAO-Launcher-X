@@ -24,12 +24,13 @@ enum class GestureAction(val label: String) {
     SYSTEM("Panel System"),
     FLASHLIGHT("Senter"),
     CAMERA("Kamera"),
+    NEWS("Berita SAO World"),
 }
 
 val DefaultGestureMap: Map<HomeGesture, GestureAction> = mapOf(
     HomeGesture.SWIPE_DOWN to GestureAction.OPEN_MENU,
     HomeGesture.SWIPE_UP to GestureAction.OPEN_SEARCH,
-    HomeGesture.SWIPE_LEFT to GestureAction.RECENT_APPS,
+    HomeGesture.SWIPE_LEFT to GestureAction.NEWS,
     HomeGesture.SWIPE_RIGHT to GestureAction.CHARACTER,
     HomeGesture.DOUBLE_TAP to GestureAction.SAO_WORLD,
     HomeGesture.LONG_PRESS to GestureAction.SYSTEM,

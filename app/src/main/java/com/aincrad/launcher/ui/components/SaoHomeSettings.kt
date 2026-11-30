@@ -84,6 +84,15 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
     var ls by remember(st.labelSize) { mutableFloatStateOf(st.labelSize) }
     SliderRow("Ukuran font ${ls.toInt()}", ls, 8f..16f, { ls = it }) { d.onStyle(st.copy(labelSize = ls)) }
 
+    PanelSectionLabel("Widget Jam")
+    Spacer(Modifier.height(4.dp))
+    SaoSwitchRow("Tampilkan jam", "Tahan jam di layar utama lalu geser ke posisi mana pun.", st.clockOn) { on -> style { it.copy(clockOn = on) } }
+    ChipRow("Gaya jam", listOf("Digital SAO", "Analog", "Minimal", "Panel kaca"), st.clockStyle) { i -> style { it.copy(clockStyle = i) } }
+    var cz by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
+    SliderRow("Ukuran jam ${(cz * 100).toInt()}%", cz, 0.6f..2f, { cz = it }) { d.onStyle(st.copy(clockScale = cz)) }
+    SaoSwitchRow("Detik", null, st.clockSec) { on -> style { it.copy(clockSec = on) } }
+    SaoSwitchRow("Tanggal", null, st.clockDate) { on -> style { it.copy(clockDate = on) } }
+    ActionChip("KEMBALIKAN POSISI JAM", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { style { it.copy(clockX = -1f, clockY = -1f) } }
     var pa by remember(st.panelAlpha) { mutableFloatStateOf(st.panelAlpha) }
     SliderRow("Gelap panel ikon ${(pa * 100).toInt()}%", pa, 0f..0.9f, { pa = it }) { d.onStyle(st.copy(panelAlpha = pa)) }
     var dim by remember(st.bgDim) { mutableFloatStateOf(st.bgDim) }

@@ -122,107 +122,85 @@ fun PlayerStatusHud(
                 contentDescription = "${state.playerName}, level ${state.level}, HP $battery persen"
             },
     ) {
-        // Baris 1: potret + plat nama + HP bar
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Potret di kiri; kanan: nama paling atas → HP + angka baterai sejajar → MP → ST
+        Row(verticalAlignment = Alignment.Top) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(54.dp)
                     .clip(CircleShape)
                     .background(colors.hudBarTrack)
-                    .border(1.5.dp, hpColor, CircleShape),
+                    .border(2.dp, hpColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                SaoAvatarPortrait(state.avatar, 38.dp, accent = colors.accent)
+                SaoAvatarPortrait(state.avatar, 52.dp, accent = colors.accent)
             }
-            Spacer(Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(SlantedPlateShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(colors.hudPlate, lerp(colors.hudPlate, Color.Black, 0.12f)),
-                        ),
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                // 1. Nama akun + level
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .clip(SlantedPlateShape)
+                            .background(Brush.verticalGradient(listOf(colors.hudPlate, lerp(colors.hudPlate, Color.Black, 0.12f))))
+                            .padding(start = 10.dp, end = 18.dp, top = 2.dp, bottom = 2.dp),
+                    ) {
+                        Text(text = state.playerName.uppercase(), style = SaoTypography.hudName, color = colors.hudPlateText, maxLines = 1)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(SkewedTagShape)
+                            .background(colors.hudBarTrack)
+                            .padding(horizontal = 10.dp, vertical = 1.dp),
+                    ) {
+                        Text(text = "LV ${state.level}", style = SaoTypography.hudLabel, color = colors.hudText)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                // 2. HP bar + angka baterai sejajar
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text = "HP", style = SaoTypography.hudLabel, color = colors.hudText, modifier = Modifier.width(22.dp))
+                    HpBar(
+                        fraction = hpFraction,
+                        color = hpColor,
+                        alpha = if (isCritical) blink else 1f,
+                        isCharging = state.isCharging,
+                        shimmerPosition = shimmer,
+                        colors = colors,
+                        modifier = Modifier.weight(1f).height(14.dp),
                     )
-                    .padding(start = 10.dp, end = 18.dp, top = 3.dp, bottom = 3.dp),
-            ) {
-                Text(
-                    text = state.playerName.uppercase(),
-                    style = SaoTypography.hudName,
-                    color = colors.hudPlateText,
-                    maxLines = 1,
+                    if (state.isCharging) {
+                        Icon(imageVector = Icons.Filled.Bolt, contentDescription = "Charging", tint = hpColor, modifier = Modifier.size(14.dp))
+                    }
+                    Text(
+                        text = "$battery/100",
+                        style = SaoTypography.hudValue,
+                        color = if (isCritical) hpColor.copy(alpha = blink) else colors.hudText,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.widthIn(min = 58.dp),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                // 3 & 4. MP (RAM) dan ST (sinyal)
+                HudSubBar(
+                    label = "MP",
+                    fraction = state.ramUsageFraction.coerceIn(0f, 1f),
+                    color = colors.mpBar,
+                    valueText = "RAM ${(state.ramUsageFraction.coerceIn(0f, 1f) * 100).toInt()}%",
+                    segments = 0,
+                    colors = colors,
+                )
+                Spacer(Modifier.height(3.dp))
+                HudSubBar(
+                    label = "ST",
+                    fraction = state.signalLevel.coerceIn(0, 4) / 4f,
+                    color = colors.staminaBar,
+                    valueText = state.networkLabel.uppercase(),
+                    segments = 4,
+                    colors = colors,
                 )
             }
-            Spacer(Modifier.width(4.dp))
-            HpBar(
-                fraction = hpFraction,
-                color = hpColor,
-                alpha = if (isCritical) blink else 1f,
-                isCharging = state.isCharging,
-                shimmerPosition = shimmer,
-                colors = colors,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(16.dp),
-            )
         }
-
-        // Baris 2: level + angka HP
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(SkewedTagShape)
-                    .background(colors.hudBarTrack)
-                    .padding(horizontal = 10.dp, vertical = 1.dp),
-            ) {
-                Text(text = "LV ${state.level}", style = SaoTypography.hudLabel, color = colors.hudText)
-            }
-            Spacer(Modifier.weight(1f))
-            if (state.isCharging) {
-                Icon(
-                    imageVector = Icons.Filled.Bolt,
-                    contentDescription = "Charging",
-                    tint = hpColor,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(2.dp))
-            }
-            Text(
-                text = "$battery / 100",
-                style = SaoTypography.hudValue,
-                color = if (isCritical) hpColor.copy(alpha = blink) else colors.hudText,
-                textAlign = TextAlign.End,
-            )
-            Spacer(Modifier.width(14.dp))
-        }
-
-        Spacer(Modifier.height(4.dp))
-
-        // Baris 3 & 4: sub-bar MP (RAM) dan ST (sinyal)
-        HudSubBar(
-            label = "MP",
-            fraction = state.ramUsageFraction.coerceIn(0f, 1f),
-            color = colors.mpBar,
-            valueText = "RAM ${(state.ramUsageFraction.coerceIn(0f, 1f) * 100).toInt()}%",
-            segments = 0,
-            colors = colors,
-        )
-        Spacer(Modifier.height(3.dp))
-        HudSubBar(
-            label = "ST",
-            fraction = state.signalLevel.coerceIn(0, 4) / 4f,
-            color = colors.staminaBar,
-            valueText = state.networkLabel.uppercase(),
-            segments = 4,
-            colors = colors,
-        )
-
-        Spacer(Modifier.height(6.dp))
-        HudClock(colors = colors)
     }
 }
 
@@ -352,7 +330,13 @@ private fun HudSubBar(
 }
 
 @Composable
-private fun HudClock(colors: SaoColorScheme) {
+fun HudClock(
+    colors: SaoColorScheme,
+    style: Int = 0,
+    scale: Float = 1f,
+    showSeconds: Boolean = true,
+    showDate: Boolean = true,
+) {
     val locale: Locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val secondsFormatter = remember { DateTimeFormatter.ofPattern(":ss") }
@@ -364,21 +348,66 @@ private fun HudClock(colors: SaoColorScheme) {
             delay(1000L - (System.currentTimeMillis() % 1000L))
         }
     }
-
-    Column {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(text = now.format(timeFormatter), style = SaoTypography.hudClock, color = colors.hudText)
-            Text(
-                text = now.format(secondsFormatter),
-                style = SaoTypography.hudClockSeconds,
-                color = colors.hudText.copy(alpha = 0.8f),
-                modifier = Modifier.padding(bottom = 6.dp, start = 2.dp),
+    val big = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * scale)
+    val sec = SaoTypography.hudClockSeconds.copy(fontSize = SaoTypography.hudClockSeconds.fontSize * scale)
+    val date = SaoTypography.hudDate.copy(fontSize = SaoTypography.hudDate.fontSize * scale)
+    when (style) {
+        // 1: Analog SAO
+        1 -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(120.dp * scale)) {
+                val r = size.minDimension / 2f
+                val c = center
+                drawCircle(colors.hudBarTrack, r)
+                drawCircle(colors.accent, r, style = Stroke(3.dp.toPx()))
+                for (i in 0 until 12) {
+                    val a = Math.toRadians(i * 30.0 - 90)
+                    val o = Offset(c.x + (r * 0.92f) * kotlin.math.cos(a).toFloat(), c.y + (r * 0.92f) * kotlin.math.sin(a).toFloat())
+                    val inr = Offset(c.x + (r * (if (i % 3 == 0) 0.74f else 0.82f)) * kotlin.math.cos(a).toFloat(), c.y + (r * (if (i % 3 == 0) 0.74f else 0.82f)) * kotlin.math.sin(a).toFloat())
+                    drawLine(colors.hudText, inr, o, (if (i % 3 == 0) 3 else 1.5f).dp.toPx())
+                }
+                fun hand(deg: Double, len: Float, w: Float, col: Color) {
+                    val a = Math.toRadians(deg - 90)
+                    drawLine(col, c, Offset(c.x + r * len * kotlin.math.cos(a).toFloat(), c.y + r * len * kotlin.math.sin(a).toFloat()), w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                hand((now.hour % 12 + now.minute / 60.0) * 30, 0.5f, 5.dp.toPx(), colors.hudText)
+                hand((now.minute + now.second / 60.0) * 6, 0.72f, 3.dp.toPx(), colors.hudText)
+                if (showSeconds) hand(now.second * 6.0, 0.82f, 1.5.dp.toPx(), colors.accent)
+                drawCircle(colors.accent, 4.dp.toPx())
+            }
+            if (showDate) Text(now.format(dateFormatter).uppercase(locale), style = date, color = colors.hudText.copy(alpha = 0.9f))
+        }
+        // 2: Minimal (jam besar tipis)
+        2 -> Column {
+            Text(now.format(timeFormatter), style = big.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Light, fontSize = big.fontSize * 1.5f), color = colors.hudText)
+            if (showDate) Text(now.format(dateFormatter).uppercase(locale), style = date, color = colors.hudText.copy(alpha = 0.9f))
+        }
+        // 3: Panel kaca SAO
+        3 -> Column(
+            Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(colors.panelBackground.copy(alpha = 0.55f))
+                .border(1.dp, colors.accent.copy(alpha = 0.7f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(now.format(timeFormatter), style = big, color = colors.accent)
+                if (showSeconds) Text(now.format(secondsFormatter), style = sec, color = colors.textPrimary.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 6.dp, start = 2.dp))
+            }
+            if (showDate) Text(now.format(dateFormatter).uppercase(locale), style = date, color = colors.textPrimary)
+        }
+        // 0: Digital SAO
+        else -> Column {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(text = now.format(timeFormatter), style = big, color = colors.hudText)
+                if (showSeconds) Text(
+                    text = now.format(secondsFormatter),
+                    style = sec,
+                    color = colors.hudText.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(bottom = 6.dp, start = 2.dp),
+                )
+            }
+            if (showDate) Text(
+                text = now.format(dateFormatter).uppercase(locale),
+                style = date,
+                color = colors.hudText.copy(alpha = 0.9f),
             )
         }
-        Text(
-            text = now.format(dateFormatter).uppercase(locale),
-            style = SaoTypography.hudDate,
-            color = colors.hudText.copy(alpha = 0.9f),
-        )
     }
 }

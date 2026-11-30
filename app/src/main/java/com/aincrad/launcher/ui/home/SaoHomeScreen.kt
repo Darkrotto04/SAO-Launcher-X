@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -144,7 +145,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
     val searchFocus = remember { FocusRequester() }
     val swipeThresholdPx = with(density) { 72.dp.toPx() }
     val menuOpen by rememberUpdatedState(state.isMenuOpen)
-    val overlayOpen by rememberUpdatedState(state.world != null)
+    val overlayOpen by rememberUpdatedState(state.world != null || state.isNewsOpen)
 
     val buttonCenters = remember { mutableStateMapOf<SaoMenuCategory, Float>() }
     var panelBounds by remember { mutableStateOf(Rect.Zero) }
@@ -249,6 +250,39 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 .graphicsLayer { alpha = hudAlpha },
             onClick = { viewModel.openCharacter() },
         )
+
+        // Widget jam: tahan lalu geser; posisi disimpan sebagai fraksi layar
+        if (state.homeStyle.clockOn) {
+            val st = state.homeStyle
+            val wPx = with(density) { maxWidth.toPx() }
+            val hPx = with(density) { maxHeight.toPx() }
+            var drag by remember { mutableStateOf<Offset?>(null) }
+            val base = Offset(
+                if (st.clockX < 0f) with(density) { EdgePadding.toPx() } else st.clockX * wPx,
+                if (st.clockY < 0f) with(density) { 150.dp.toPx() } else st.clockY * hPx,
+            )
+            val pos = drag ?: base
+            Box(
+                Modifier
+                    .offset { androidx.compose.ui.unit.IntOffset(pos.x.toInt(), pos.y.toInt()) }
+                    .graphicsLayer { alpha = hudAlpha; val k = if (drag != null) 1.06f else 1f; scaleX = k; scaleY = k }
+                    .pointerInput(st) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { drag = base; viewModel.playSound(SaoSfx.CLICK) },
+                            onDrag = { ch, d -> ch.consume(); drag = (drag ?: base) + d },
+                            onDragEnd = {
+                                val p0 = drag ?: base
+                                drag = null
+                                viewModel.setHomeStyle(st.copy(clockX = (p0.x / wPx).coerceIn(0f, 0.9f), clockY = (p0.y / hPx).coerceIn(0f, 0.92f)))
+                            },
+                            onDragCancel = { drag = null },
+                        )
+                    }
+                    .then(if (drag != null) Modifier.border(1.dp, colors.accent, RoundedCornerShape(8.dp)) else Modifier),
+            ) {
+                com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, st.clockScale, st.clockSec, st.clockDate)
+            }
+        }
 
         AnimatedVisibility(
             visible = !state.isMenuOpen,
@@ -515,6 +549,15 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 playerName = state.character.name.ifBlank { state.playerName },
                 actions = viewModel,
             )
+        }
+
+        // Berita SAO World (swipe kiri)
+        AnimatedVisibility(
+            visible = state.isNewsOpen,
+            enter = androidx.compose.animation.slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) { it } + fadeIn(tween(200)),
+            exit = androidx.compose.animation.slideOutHorizontally(tween(220)) { it } + fadeOut(tween(200)),
+        ) {
+            SaoNewsScreen(onClose = viewModel::closeNews)
         }
 
         SaoCharacterDialog(

@@ -148,6 +148,7 @@ data class LauncherUiState(
     val homeStyle: com.aincrad.launcher.data.settings.HomeStyle = com.aincrad.launcher.data.settings.HomeStyle(),
     val gesture: com.aincrad.launcher.data.settings.GestureCfg = com.aincrad.launcher.data.settings.GestureCfg(),
     val gestureServiceOn: Boolean = false,
+    val isNewsOpen: Boolean = false,
     val world: WorldState? = null,
     val homeShortcuts: List<AppInfo> = emptyList(),
     val pendingHomeAdd: Boolean = false,
@@ -180,6 +181,7 @@ private data class LocalState(
     val pendingHomeAdd: Boolean = false,
     val globalGestureNav: Boolean = false,
     val gestureServiceOn: Boolean = false,
+    val isNewsOpen: Boolean = false,
 )
 
 private data class DeviceSnapshot(
@@ -300,6 +302,7 @@ class LauncherViewModel(
         val action = uiState.value.gestures[gesture] ?: GestureAction.NONE
         when (action) {
             GestureAction.NONE -> Unit
+            GestureAction.NEWS -> local.update { it.copy(isNewsOpen = true) }
             GestureAction.OPEN_MENU -> openMenu()
             GestureAction.OPEN_SEARCH -> openSearch()
             GestureAction.RECENT_APPS -> openRecentApps()
@@ -332,7 +335,7 @@ class LauncherViewModel(
 
     /** Tombol Home ditekan saat launcher sudah di depan. */
     fun onHomePressed() {
-        local.update { it.copy(dialog = null, sheet = null, isCharacterOpen = false, isCategoryManagerOpen = false) }
+        local.update { it.copy(dialog = null, sheet = null, isCharacterOpen = false, isCategoryManagerOpen = false, isNewsOpen = false) }
         closeMenu()
     }
 
@@ -683,6 +686,7 @@ class LauncherViewModel(
     // ------------------------------------------------------------------ character
 
     fun openCharacter() = local.update { it.copy(isCharacterOpen = true) }
+    fun closeNews() = local.update { it.copy(isNewsOpen = false) }
 
     fun closeCharacter() = local.update { it.copy(isCharacterOpen = false) }
 
@@ -1525,6 +1529,7 @@ class LauncherViewModel(
             homeStyle = s.homeStyle,
             gesture = s.gesture,
             gestureServiceOn = l.gestureServiceOn,
+            isNewsOpen = l.isNewsOpen,
             world = l.world,
             homeShortcuts = s.homeShortcuts.mapNotNull { byKey[it] },
             pendingHomeAdd = l.pendingHomeAdd,
