@@ -1,5 +1,10 @@
 package com.aincrad.launcher.apps
 
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -322,9 +327,18 @@ private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onCl
                             )
                         }
                         .pointerInput(Unit) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                scale = (scale * zoom).coerceIn(1f, 6f)
-                                offset = if (scale > 1f) offset + pan else Offset.Zero
+                            // Cubit = zoom; geser 1 jari hanya dipakai saat diperbesar, selain itu untuk pindah foto
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val ev = awaitPointerEvent()
+                                    val fingers = ev.changes.count { it.pressed }
+                                    if (fingers > 1 || scale > 1.01f) {
+                                        scale = (scale * ev.calculateZoom()).coerceIn(1f, 6f)
+                                        offset = if (scale > 1f) offset + ev.calculatePan() else Offset.Zero
+                                        ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                } while (ev.changes.any { it.pressed })
                             }
                         }
                         .graphicsLayer {

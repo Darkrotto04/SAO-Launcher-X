@@ -129,7 +129,10 @@ import java.util.Date
 import java.util.Locale
 
 /** Mode kamera. */
-enum class CamMode(val label: String) { NIGHT("MALAM"), PORTRAIT("POTRET"), PHOTO("FOTO"), VIDEO("VIDEO"), PRO("PRO"), DOCUMENT("DOKUMEN") }
+enum class CamMode(val label: String) { NIGHT("MALAM"), PORTRAIT("POTRET"), MACRO("MAKRO"), PHOTO("FOTO"), VIDEO("VIDEO"), PRO("PRO"), DOCUMENT("DOKUMEN") }
+
+/** Profil warna/kualitas setara merek kamera papan atas. */
+val CamProfiles = listOf("Natural (iPhone)", "Vivid (Samsung)", "Leica Authentic", "Leica Vibrant", "Pro Datar")
 
 /** Format keluaran foto / dokumen. */
 enum class OutFormat(val label: String, val ext: String, val mime: String) {
@@ -155,7 +158,52 @@ data class CamSettings(
     val fps60: Boolean = false,
     val stabilize: Boolean = true,
     val hdrVideo: Boolean = false,
-)
+    /** Profil warna: 0 Natural, 1 Vivid, 2 Leica Authentic, 3 Leica Vibrant, 4 Pro datar. */
+    val profile: Int = 0,
+    /** Pipeline kualitas tinggi (noise reduction, ketajaman, tonemap, OIS). */
+    val pq: Boolean = true,
+) {
+    fun encode() = listOf(jpegQuality, if (ratio169) 1 else 0, if (grid) 1 else 0, videoQuality, if (hdr) 1 else 0, if (maxRes) 1 else 0, profile, if (pq) 1 else 0).joinToString(",")
+    companion object {
+        fun decode(s: String?): CamSettings {
+            val v = s?.split(",")?.mapNotNull { it.toIntOrNull() } ?: return CamSettings()
+            if (v.size < 8) return CamSettings()
+            return CamSettings(jpegQuality = v[0], ratio169 = v[1] == 1, grid = v[2] == 1, videoQuality = v[3], hdr = v[4] == 1, maxRes = v[5] == 1, profile = v[6], pq = v[7] == 1)
+        }
+    }
+}
+
+/** Gradasi warna sesuai profil (pasca-jepret). */
+fun gradePhoto(src: Bitmap, profile: Int): Bitmap {
+    data class G(val sat: Float, val contrast: Float, val warm: Float, val vignette: Float, val bright: Float)
+    val g = when (profile) {
+        1 -> G(1.28f, 1.08f, 0f, 0f, 6f)
+        2 -> G(0.94f, 1.14f, 0.025f, 0.38f, -2f)
+        3 -> G(1.16f, 1.18f, 0.035f, 0.30f, 0f)
+        else -> return src
+    }
+    val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+    val cv = android.graphics.Canvas(out)
+    val cm = android.graphics.ColorMatrix().apply { setSaturation(g.sat) }
+    val c = g.contrast
+    val t = (1f - c) * 128f + g.bright
+    cm.postConcat(android.graphics.ColorMatrix(floatArrayOf(
+        c * (1f + g.warm), 0f, 0f, 0f, t,
+        0f, c, 0f, 0f, t,
+        0f, 0f, c * (1f - g.warm), 0f, t,
+        0f, 0f, 0f, 1f, 0f,
+    )))
+    cv.drawBitmap(src, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(cm) })
+    if (g.vignette > 0f) {
+        val r = maxOf(src.width, src.height) * 0.75f
+        val p = android.graphics.Paint().apply {
+            shader = android.graphics.RadialGradient(src.width / 2f, src.height / 2f, r,
+                intArrayOf(0x00000000, 0x00000000, ((g.vignette * 255).toInt() shl 24)), floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        }
+        cv.drawRect(0f, 0f, src.width.toFloat(), src.height.toFloat(), p)
+    }
+    return out
+}
 
 /** Batas zoom aplikasi (di atas zoom hardware = zoom digital potong-tengah). */
 const val MAX_ZOOM = 200f
@@ -289,7 +337,9 @@ class SaoCameraActivity : SaoAppActivity() {
             else @Suppress("DEPRECATION") intent?.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT)
         }
         val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER; implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
-        var cfg by remember { mutableStateOf(CamSettings()) }
+        val camPrefs = remember { ctx.getSharedPreferences("sao_camera", android.content.Context.MODE_PRIVATE) }
+        var cfg by remember { mutableStateOf(CamSettings.decode(camPrefs.getString("cfg", null))) }
+        LaunchedEffect(cfg) { camPrefs.edit().putString("cfg", cfg.encode()).apply() }
         var mode by remember { mutableStateOf(CamMode.PHOTO) }
         var back by remember { mutableStateOf(true) }
         var flash by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
@@ -399,7 +449,7 @@ class SaoCameraActivity : SaoAppActivity() {
                     }
                     val wid = wideId
                     var selector = when {
-                        back && useWide && !wid.isNullOrEmpty() -> CameraSelector.Builder()
+                        back && (useWide || mode == CamMode.MACRO) && !wid.isNullOrEmpty() -> CameraSelector.Builder()
                             .addCameraFilter { infos -> infos.filter { runCatching { Camera2CameraInfo.from(it).cameraId == wid }.getOrDefault(false) } }
                             .build()
                         back -> CameraSelector.DEFAULT_BACK_CAMERA
@@ -451,11 +501,27 @@ class SaoCameraActivity : SaoAppActivity() {
         val maxFocus: Float = remember(camera) {
             camera?.let { runCatching { Camera2CameraInfo.from(it.cameraInfo).getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) }.getOrNull() } ?: 0f
         }
-        LaunchedEffect(camera, mode, isoAuto, iso, shutterIdx, wb, mfAuto, mf) {
+        LaunchedEffect(camera, mode, isoAuto, iso, shutterIdx, wb, mfAuto, mf, cfg.profile, cfg.pq) {
             val cam = camera ?: return@LaunchedEffect
             val c2 = Camera2CameraControl.from(cam.cameraControl)
-            if (mode != CamMode.PRO) { runCatching { c2.clearCaptureRequestOptions() }; return@LaunchedEffect }
             val b = CaptureRequestOptions.Builder()
+            // Pipeline kualitas (setara kamera flagship): noise reduction, ketajaman, tonemap, koreksi lensa, OIS
+            b.setCaptureRequestOption(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON)
+            if (mode != CamMode.VIDEO) {
+                if (cfg.profile == 4) {
+                    b.setCaptureRequestOption(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL)
+                    b.setCaptureRequestOption(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
+                } else if (cfg.pq) {
+                    b.setCaptureRequestOption(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY)
+                    b.setCaptureRequestOption(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_HIGH_QUALITY)
+                    b.setCaptureRequestOption(CaptureRequest.TONEMAP_MODE, CaptureRequest.TONEMAP_MODE_HIGH_QUALITY)
+                    b.setCaptureRequestOption(CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE, CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY)
+                    b.setCaptureRequestOption(CaptureRequest.HOT_PIXEL_MODE, CaptureRequest.HOT_PIXEL_MODE_HIGH_QUALITY)
+                    b.setCaptureRequestOption(CaptureRequest.SHADING_MODE, CaptureRequest.SHADING_MODE_HIGH_QUALITY)
+                }
+            }
+            if (mode == CamMode.MACRO) b.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_MACRO)
+            if (mode != CamMode.PRO) { runCatching { c2.setCaptureRequestOptions(b.build()) }; return@LaunchedEffect }
             if (!isoAuto) {
                 b.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
                 b.setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso.coerceIn(isoRange.lower, isoRange.upper))
@@ -521,11 +587,11 @@ class SaoCameraActivity : SaoAppActivity() {
                         override fun onError(e: ImageCaptureException) { busy = false }
                     })
                 }
-                mode == CamMode.DOCUMENT || cfg.photoFormat == OutFormat.PNG || mirror || digital > 1.01f -> {
+                mode == CamMode.DOCUMENT || cfg.photoFormat == OutFormat.PNG || mirror || digital > 1.01f || cfg.profile in 1..3 -> {
                     // Ambil ke bitmap: dokumen (perjelas + JPG/PNG/PDF), PNG, atau cermin kamera depan
                     imageCapture.takePicture(exec, object : ImageCapture.OnImageCapturedCallback() {
                         override fun onCaptureSuccess(image: ImageProxy) {
-                            val bmp = runCatching { image.toUprightBitmap(mirror, digital) }.getOrNull()
+                            val bmp = runCatching { image.toUprightBitmap(mirror, digital).let { if (mode != CamMode.DOCUMENT && cfg.profile in 1..3) gradePhoto(it, cfg.profile) else it } }.getOrNull()
                             image.close()
                             if (bmp == null) { busy = false; return }
                             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -583,6 +649,28 @@ class SaoCameraActivity : SaoAppActivity() {
                         recording = null
                     }
                 }
+        }
+
+        // Makro: perbesar 2x pada lensa ultrawide (fokus sangat dekat)
+        LaunchedEffect(camera, mode) { if (camera != null && mode == CamMode.MACRO) { delay(200); zoomRatio = 2f } }
+        // Orientasi fisik HP → rotasi hasil foto/video (foto landscape tidak lagi miring)
+        DisposableEffect(imageCapture, videoCapture) {
+            val listener = object : android.view.OrientationEventListener(ctx) {
+                override fun onOrientationChanged(o: Int) {
+                    if (o == ORIENTATION_UNKNOWN) return
+                    val rot = when (o) {
+                        in 45 until 135 -> android.view.Surface.ROTATION_270
+                        in 135 until 225 -> android.view.Surface.ROTATION_180
+                        in 225 until 315 -> android.view.Surface.ROTATION_90
+                        else -> android.view.Surface.ROTATION_0
+                    }
+                    imageCapture.targetRotation = rot
+                    videoCapture.targetRotation = rot
+                    fallbackVideo?.targetRotation = rot
+                }
+            }
+            listener.enable()
+            onDispose { listener.disable() }
         }
 
         fun capturePhoto() {
@@ -687,7 +775,8 @@ class SaoCameraActivity : SaoAppActivity() {
                         CamMode.DOCUMENT -> "Dokumen → ${cfg.docFormat.label}" + if (docPages.isNotEmpty()) " · ${docPages.size} halaman" else ""
                         CamMode.PORTRAIT -> if (bokehOk == false) "Bokeh tidak didukung HP ini · foto biasa" else "Bokeh"
                         CamMode.NIGHT -> if (bokehOk == false) "Mode malam tidak tersedia · foto biasa" else "Mode malam · tahan HP diam"
-                        else -> "${if (cfg.ratio169) "16:9" else "4:3"} · ${cfg.photoFormat.label} ${cfg.jpegQuality}%"
+                        CamMode.MACRO -> "Makro · dekatkan 3–10 cm · ${CamProfiles[cfg.profile]}"
+                        else -> "${if (cfg.ratio169) "16:9" else "4:3"} · ${cfg.photoFormat.label} ${cfg.jpegQuality}% · ${CamProfiles[cfg.profile].substringBefore(' ')}"
                     }
                     Text(info, style = SaoTypography.itemCaption, color = if (recording != null) Color(0xFFFF5252) else SaoAppColors.Muted)
                 }
@@ -840,6 +929,13 @@ class SaoCameraActivity : SaoAppActivity() {
             SaoPanel(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("PENGATURAN KAMERA", style = SaoTypography.dialogTitle, color = SaoTheme.colors.accent)
+                    SettingRow("Profil kualitas & warna") {
+                        CamProfiles.forEachIndexed { i, n -> CamChip(n, cfg.profile == i) { onChange(cfg.copy(profile = i)) } }
+                    }
+                    SettingRow("Pemrosesan") {
+                        CamChip("Kualitas tinggi (NR/ketajaman/tonemap)", cfg.pq) { onChange(cfg.copy(pq = !cfg.pq)) }
+                        CamChip("Preset flagship", cfg.jpegQuality == 100 && cfg.maxRes && cfg.hdr && cfg.pq) { onChange(cfg.copy(jpegQuality = 100, maxRes = true, hdr = true, pq = true)) }
+                    }
                     SettingRow("Kualitas foto") {
                         listOf(70, 85, 95, 100).forEach { q -> CamChip("$q%", cfg.jpegQuality == q) { onChange(cfg.copy(jpegQuality = q)) } }
                     }
