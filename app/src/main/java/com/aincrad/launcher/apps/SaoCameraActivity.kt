@@ -1,5 +1,16 @@
 package com.aincrad.launcher.apps
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.drawText
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -363,6 +374,9 @@ class SaoCameraActivity : SaoAppActivity() {
         /** Titik fokus terakhir (dipakai ulang saat jepret); null = tengah. Hasil fokus: true terkunci, false gagal. */
         var lockPoint by remember { mutableStateOf<Offset?>(null) }
         var focusOk by remember { mutableStateOf<Boolean?>(null) }
+        var evDrag by remember { mutableStateOf(false) }
+        LaunchedEffect(back, mode) { lockPoint = null; focusPoint = null; focusOk = null }
+        var evShownAt by remember { mutableLongStateOf(0L) }
         // Thumbnail: foto/video SAO Camera terbaru (berurutan dengan hasil sebelumnya)
         LaunchedEffect(Unit) {
             val latest = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadMedia(ctx, 300).firstOrNull { it.bucket == "SAO Camera" } }
@@ -552,7 +566,8 @@ class SaoCameraActivity : SaoAppActivity() {
             val f = previewView.meteringPointFactory
             val pt = if (p != null) f.createPoint(p.x, p.y, 0.12f) else f.createPoint(previewView.width / 2f, previewView.height / 2f, 0.18f)
             val action = FocusMeteringAction.Builder(pt, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB)
-                .setAutoCancelDuration(4, java.util.concurrent.TimeUnit.SECONDS)
+                // Titik yang diketuk dikunci (tidak kembali ke tengah); tanpa titik = AF kontinu tengah
+                .apply { if (p != null) disableAutoCancel() else setAutoCancelDuration(4, java.util.concurrent.TimeUnit.SECONDS) }
                 .build()
             val fut = runCatching { cam.cameraControl.startFocusAndMetering(action) }.getOrNull()
             if (fut == null) { then?.invoke(); return }
@@ -706,10 +721,39 @@ class SaoCameraActivity : SaoAppActivity() {
                     .clipToBounds()
                     .graphicsLayer { scaleX = digital; scaleY = digital }
                     .pointerInput(camera) {
-                        // Cubit untuk zoom
-                        detectTransformGestures { _, _, z, _ ->
-                            zoomRatio = (zoomRatio * z).coerceIn(minZoom, MAX_ZOOM)
+                        // Cubit 2 jari untuk zoom (1 jari dibiarkan untuk ketuk / tahan-geser)
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val e = awaitPointerEvent()
+                                if (e.changes.count { it.pressed } > 1) {
+                                    zoomRatio = (zoomRatio * e.calculateZoom()).coerceIn(minZoom, MAX_ZOOM)
+                                    e.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
+                            } while (e.changes.any { it.pressed })
                         }
+                    }
+                    .pointerInput(camera, evRange) {
+                        // Tahan lalu geser atas/bawah = atur cahaya (EV) di titik itu
+                        var startEv = 0
+                        var acc = 0f
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { p ->
+                                if (camera != null) {
+                                    focusOk = null; lockPoint = p; focusPoint = p; focusAt(p)
+                                    startEv = ev; acc = 0f; evDrag = true; evShownAt = System.currentTimeMillis()
+                                }
+                            },
+                            onDrag = { ch, d ->
+                                ch.consume()
+                                acc -= d.y
+                                val step = 14.dp.toPx()
+                                ev = (startEv + (acc / step).toInt()).coerceIn(evRange.lower, evRange.upper)
+                                evShownAt = System.currentTimeMillis()
+                            },
+                            onDragEnd = { evDrag = false },
+                            onDragCancel = { evDrag = false },
+                        )
                     }
                     .pointerInput(camera) {
                         detectTapGestures { p ->
@@ -719,7 +763,7 @@ class SaoCameraActivity : SaoAppActivity() {
                             lockPoint = p
                             focusPoint = p
                             focusAt(p)
-                            scope.launch { delay(2500); if (focusPoint == p) focusPoint = null }
+                            evShownAt = System.currentTimeMillis()
                         }
                     },
             )
@@ -755,6 +799,21 @@ class SaoCameraActivity : SaoAppActivity() {
                     drawLine(c, Offset(cc.x + 14.dp.toPx(), cc.y), Offset(cc.x + 40.dp.toPx(), cc.y), 2f)
                     drawLine(c, Offset(cc.x, cc.y - 40.dp.toPx()), Offset(cc.x, cc.y - 14.dp.toPx()), 2f)
                     drawLine(c, Offset(cc.x, cc.y + 14.dp.toPx()), Offset(cc.x, cc.y + 40.dp.toPx()), 2f)
+                    // Indikator cahaya (matahari) di samping titik fokus
+                    if (focusPoint != null && (evDrag || System.currentTimeMillis() - evShownAt < 2500 || ev != 0)) {
+                        val sx = cc.x + 52.dp.toPx()
+                        val half = 56.dp.toPx()
+                        val span = (evRange.upper - evRange.lower).coerceAtLeast(1)
+                        val k = (ev - evRange.lower).toFloat() / span
+                        val sy = cc.y + half - k * half * 2f
+                        drawLine(Color(0xFFFFD54F).copy(alpha = 0.6f), Offset(sx, cc.y - half), Offset(sx, sy - 12.dp.toPx()), 1.5.dp.toPx())
+                        drawLine(Color(0xFFFFD54F).copy(alpha = 0.6f), Offset(sx, sy + 12.dp.toPx()), Offset(sx, cc.y + half), 1.5.dp.toPx())
+                        drawCircle(Color(0xFFFFD54F), 6.dp.toPx(), Offset(sx, sy))
+                        for (i in 0 until 8) {
+                            val a = i * Math.PI.toFloat() / 4f
+                            drawLine(Color(0xFFFFD54F), Offset(sx + kotlin.math.cos(a) * 8.dp.toPx(), sy + kotlin.math.sin(a) * 8.dp.toPx()), Offset(sx + kotlin.math.cos(a) * 11.dp.toPx(), sy + kotlin.math.sin(a) * 11.dp.toPx()), 1.5.dp.toPx())
+                        }
+                    }
                 }
                 if (shutter.value > 0f) drawRect(Color.White.copy(alpha = shutter.value * 0.8f))
             }
@@ -841,41 +900,15 @@ class SaoCameraActivity : SaoAppActivity() {
                         }
                     }
                 }
-                // Tombol zoom cepat 0.6x … 200x
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(0.6f, 1f, 2f, 3f, 5f, 10f, 30f, 60f, 100f, 200f).forEach { z ->
-                        val sel = if (z < 1f) useWide || zoomRatio < 0.95f else !useWide && kotlin.math.abs(zoomRatio - z) < z * 0.05f
-                        Text(
-                            if (z < 1f) "${z}x" else "${z.toInt()}x",
-                            style = SaoTypography.chip,
-                            color = if (sel) Color(0xFF0B1424) else Color.White,
-                            modifier = Modifier.clip(CircleShape).background(if (sel) accent else Color.White.copy(alpha = 0.12f)).clickable {
-                                when {
-                                    z >= 1f -> { useWide = false; zoomRatio = z }
-                                    minZoom < 1f && !useWide -> zoomRatio = minZoom.coerceAtLeast(0.5f)
-                                    !wideId.isNullOrEmpty() -> { useWide = true; zoomRatio = 1f }
-                                    else -> toast("Lensa ultrawide 0.6x tidak dibuka Xiaomi untuk aplikasi lain")
-                                }
-                            }.padding(horizontal = 9.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (useWide) "0.6x UW" else (if (zoomRatio < 10f) "%.1fx" else "%.0fx").format(zoomRatio) + if (digital > 1.01f) " DIGITAL" else "",
-                        style = SaoTypography.chip, color = if (digital > 1.01f) Color(0xFFFFD54F) else Color.White,
-                        modifier = Modifier.width(96.dp),
-                    )
-                    // Slider logaritmik agar 1x–200x nyaman digeser
-                    val lo = kotlin.math.ln(minZoom.toDouble())
-                    val hi = kotlin.math.ln(MAX_ZOOM.toDouble())
-                    Slider(
-                        value = ((kotlin.math.ln(zoomRatio.toDouble()) - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f),
-                        onValueChange = { t -> useWide = false; zoomRatio = kotlin.math.exp(lo + (hi - lo) * t).toFloat() },
-                        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.2f)),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                // Cincin zoom ala lensa kamera: geser kiri/kanan, angka ikut berputar
+                ZoomDial(
+                    zoom = zoomRatio,
+                    min = minZoom,
+                    max = MAX_ZOOM,
+                    digitalFrom = hwMax,
+                    accent = accent,
+                    onZoom = { useWide = false; zoomRatio = it.coerceIn(minZoom, MAX_ZOOM) },
+                )
                 if (zoomRatio > hwMax * 1.01f && hwMax > 1f) {
                     Text("Di atas ${"%.0f".format(hwMax)}x = zoom digital (potong tengah), detail berkurang.", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
                 }
@@ -1022,3 +1055,100 @@ private fun ProSlider(label: String, value: Float, range: ClosedFloatingPointRan
 
 @Suppress("unused")
 private fun Context.hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+
+/**
+ * Cincin zoom berputar (gaya Xiaomi/kamera digital): skala logaritmik 0.6x–200x digambar melengkung
+ * seperti silinder lensa. Geser = zoom halus, getar kecil saat melewati angka utama, ketuk angka = lompat.
+ */
+@Composable
+private fun ZoomDial(zoom: Float, min: Float, max: Float, digitalFrom: Float, accent: Color, onZoom: (Float) -> Unit) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val tm = androidx.compose.ui.text.rememberTextMeasurer(32)
+    val presets = remember(min) { (listOf(min) + listOf(1f, 2f, 3f, 5f, 10f, 30f, 60f, 100f, 200f).filter { it > min * 1.05f && it <= max }) }
+    val cur by rememberUpdatedState(zoom)
+    val anim = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val unit = with(density) { 120.dp.toPx() } // piksel per kelipatan 2x
+    val ln2 = kotlin.math.ln(2f)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            (if (zoom < 10f) "%.1fx" else "%.0fx").format(zoom) + if (zoom > digitalFrom * 1.01f && digitalFrom > 1f) " DIGITAL" else "",
+            style = SaoTypography.chip,
+            color = if (zoom > digitalFrom * 1.01f && digitalFrom > 1f) Color(0xFFFFD54F) else accent,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 3.dp),
+        )
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .pointerInput(min, max) {
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { ch, dx ->
+                            ch.consume()
+                            val before = cur
+                            val next = kotlin.math.exp(kotlin.math.ln(before) - dx / unit * ln2).coerceIn(min, max)
+                            if (presets.any { p -> (before - p) * (next - p) < 0f }) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            onZoom(next)
+                        },
+                        onDragEnd = {
+                            // Tempel ke angka utama bila dekat
+                            presets.minByOrNull { kotlin.math.abs(kotlin.math.ln(it / cur)) }?.takeIf { kotlin.math.abs(kotlin.math.ln(it / cur)) < 0.06f }?.let { onZoom(it) }
+                        },
+                    )
+                }
+                .pointerInput(min, max) {
+                    detectTapGestures { p ->
+                        val cx = size.width / 2f
+                        val r = size.width / 2.2f
+                        val target = presets.minByOrNull { z ->
+                            val d = (kotlin.math.ln(z) - kotlin.math.ln(cur)) / ln2 * unit
+                            val sx = cx + r * kotlin.math.sin((d / r).coerceIn(-1.5f, 1.5f))
+                            kotlin.math.abs(sx - p.x)
+                        } ?: return@detectTapGestures
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        val from = cur
+                        scope.launch {
+                            anim.snapTo(0f)
+                            anim.animateTo(1f, tween(260)) { onZoom(kotlin.math.exp(kotlin.math.ln(from) + (kotlin.math.ln(target) - kotlin.math.ln(from)) * value)) }
+                        }
+                    }
+                },
+        ) {
+            val cx = size.width / 2f
+            val r = size.width / 2.2f
+            val baseY = size.height * 0.62f
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x66000000), Color.Transparent)))
+            fun screen(z: Float): Pair<Float, Float>? {
+                val d = (kotlin.math.ln(z) - kotlin.math.ln(zoom)) / ln2 * unit
+                val ang = d / r
+                if (kotlin.math.abs(ang) > 1.45f) return null
+                return (cx + r * kotlin.math.sin(ang)) to kotlin.math.cos(ang)
+            }
+            // Garis skala halus
+            var z = min
+            while (z <= max) {
+                screen(z)?.let { (x, depth) ->
+                    val a = (depth * depth).coerceIn(0f, 1f)
+                    drawLine(Color.White.copy(alpha = 0.55f * a), Offset(x, baseY - 7.dp.toPx() * depth), Offset(x, baseY + 7.dp.toPx() * depth), 1.dp.toPx())
+                }
+                z *= 1.06f
+            }
+            // Angka utama
+            presets.forEach { p ->
+                screen(p)?.let { (x, depth) ->
+                    val a = (depth * depth).coerceIn(0f, 1f)
+                    val near = kotlin.math.abs(kotlin.math.ln(p / zoom)) < 0.04f
+                    drawLine((if (near) accent else Color.White).copy(alpha = a), Offset(x, baseY - 12.dp.toPx() * depth), Offset(x, baseY + 12.dp.toPx() * depth), 2.dp.toPx())
+                    val label = if (p < 1f) "%.1f".format(p) else "%.0f".format(p)
+                    val lay = tm.measure(label, androidx.compose.ui.text.TextStyle(fontSize = (11f + 3f * depth).sp, color = (if (near) accent else Color.White).copy(alpha = a), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                    drawText(lay, topLeft = Offset(x - lay.size.width / 2f, baseY - 14.dp.toPx() - lay.size.height))
+                }
+            }
+            // Penanda tengah
+            drawLine(accent, Offset(cx, baseY - 18.dp.toPx()), Offset(cx, baseY + 16.dp.toPx()), 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawPath(Path().apply { moveTo(cx - 6.dp.toPx(), size.height); lineTo(cx + 6.dp.toPx(), size.height); lineTo(cx, size.height - 7.dp.toPx()); close() }, accent)
+        }
+    }
+}
