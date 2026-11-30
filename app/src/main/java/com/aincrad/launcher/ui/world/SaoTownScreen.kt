@@ -908,8 +908,22 @@ private fun DrawScope.renderTown(
         drawRect(wallC, topLeft = Offset(0f, TOWN_H - WALL), size = Size(TOWN_W, WALL))
         drawRect(wallC, topLeft = Offset(0f, 300f - WALL), size = Size(WALL, TOWN_H - 300f + WALL))
         drawRect(wallC, topLeft = Offset(TOWN_W - WALL, 300f - WALL), size = Size(WALL, TOWN_H - 300f + WALL))
+        // Tembok 3D: sisi atas terang, muka depan bata, gerigi benteng
+        drawRect(Brush.verticalGradient(listOf(lerp(wallC, Color.White, 0.25f), wallC), startY = 300f - WALL, endY = 300f), topLeft = Offset(0f, 300f - WALL), size = Size(TOWN_W, WALL))
+        drawRect(Brush.verticalGradient(listOf(lerp(wallC, Color.White, 0.2f), lerp(wallC, Color.Black, 0.25f)), startY = TOWN_H - WALL, endY = TOWN_H), topLeft = Offset(0f, TOWN_H - WALL), size = Size(TOWN_W, WALL))
         var bx = 0f
-        while (bx < TOWN_W) { drawRect(lerp(wallC, Color.Black, 0.2f), topLeft = Offset(bx, TOWN_H - WALL - 14f), size = Size(30f, 14f)); bx += 60f }
+        while (bx < TOWN_W) {
+            drawRect(lerp(wallC, Color.White, 0.15f), topLeft = Offset(bx, TOWN_H - WALL - 22f), size = Size(30f, 22f))
+            drawRect(lerp(wallC, Color.Black, 0.3f), topLeft = Offset(bx + 30f, TOWN_H - WALL - 18f), size = Size(6f, 18f))
+            drawRect(lerp(wallC, Color.White, 0.15f), topLeft = Offset(bx, 300f - WALL - 22f), size = Size(30f, 22f))
+            bx += 60f
+        }
+        var by = 300f
+        while (by < TOWN_H - WALL) {
+            drawLine(Color(0x22000000), Offset(0f, by), Offset(WALL, by), strokeWidth = 2f)
+            drawLine(Color(0x22000000), Offset(TOWN_W - WALL, by), Offset(TOWN_W, by), strokeWidth = 2f)
+            by += 30f
+        }
         layout.gates.forEach { g -> drawRect(t.road, topLeft = g.rect.topLeft, size = g.rect.size) }
         listOf(Offset(0f, 210f), Offset(TOWN_W - 140f, 210f), Offset(0f, TOWN_H - 140f), Offset(TOWN_W - 140f, TOWN_H - 140f)).forEach { o ->
             drawRect(lerp(wallC, Color.Black, 0.15f), topLeft = o, size = Size(140f, 140f))
@@ -969,10 +983,10 @@ private fun DrawScope.renderTown(
             }
         }
     }
-    if (layout.starter) {
-        // Cahaya golden hour: hangat dari timur, bayangan dingin di barat
-        drawRect(Brush.linearGradient(listOf(Color(0x26FFB74D), Color.Transparent, Color(0x1A3F6FB5)), start = Offset(size.width, 0f), end = Offset(0f, size.height)))
-    }
+    // Pencahayaan global: sinar matahari hangat dari kiri atas, bayangan sejuk di kanan bawah (semua kota)
+    drawRect(Brush.linearGradient(listOf(Color(0x2EFFD180), Color.Transparent, Color(0x223F6FB5)), start = Offset(0f, 0f), end = Offset(size.width, size.height)))
+    // Kabut kedalaman tipis di bagian atas layar (jauh)
+    drawRect(Brush.verticalGradient(listOf(Color(0x33E3F2FD), Color.Transparent), startY = 0f, endY = size.height * 0.35f))
     // Vignette
     drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color(0x44000000)), center = center, radius = size.maxDimension * 0.75f))
 }
