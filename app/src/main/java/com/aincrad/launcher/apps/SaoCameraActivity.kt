@@ -310,6 +310,14 @@ class SaoCameraActivity : SaoAppActivity() {
         val docPages = remember { mutableStateListOf<Bitmap>() }
         val shutter = remember { Animatable(0f) }
         var focusPoint by remember { mutableStateOf<Offset?>(null) }
+        /** Titik fokus terakhir (dipakai ulang saat jepret); null = tengah. Hasil fokus: true terkunci, false gagal. */
+        var lockPoint by remember { mutableStateOf<Offset?>(null) }
+        var focusOk by remember { mutableStateOf<Boolean?>(null) }
+        // Thumbnail: foto/video SAO Camera terbaru (berurutan dengan hasil sebelumnya)
+        LaunchedEffect(Unit) {
+            val latest = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadMedia(ctx, 300).firstOrNull { it.bucket == "SAO Camera" } }
+            if (latest != null && last == null) { last = latest.uri; lastVideo = latest.video }
+        }
         // Pro
         var ev by remember { mutableIntStateOf(0) }
         var isoAuto by remember { mutableStateOf(true) }
@@ -471,7 +479,25 @@ class SaoCameraActivity : SaoAppActivity() {
 
         fun flashFx() = scope.launch { shutter.snapTo(1f); shutter.animateTo(0f, tween(250)) }
 
-        fun capturePhoto() {
+        /** Fokus + ukur cahaya di titik [p] (koordinat preview) atau tengah; [then] dipanggil saat fokus selesai. */
+        fun focusAt(p: Offset?, then: (() -> Unit)? = null) {
+            val cam = camera
+            if (cam == null || (mode == CamMode.PRO && !mfAuto)) { then?.invoke(); return }
+            val f = previewView.meteringPointFactory
+            val pt = if (p != null) f.createPoint(p.x, p.y, 0.12f) else f.createPoint(previewView.width / 2f, previewView.height / 2f, 0.18f)
+            val action = FocusMeteringAction.Builder(pt, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB)
+                .setAutoCancelDuration(4, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            val fut = runCatching { cam.cameraControl.startFocusAndMetering(action) }.getOrNull()
+            if (fut == null) { then?.invoke(); return }
+            var done = false
+            val finish = { ok: Boolean? -> if (!done) { done = true; focusOk = ok; then?.invoke() } }
+            fut.addListener({ finish(runCatching { fut.get().isFocusSuccessful }.getOrNull()) }, ContextCompat.getMainExecutor(ctx))
+            // Batas tunggu agar jepretan tidak tertahan lama
+            scope.launch { delay(1100); finish(null) }
+        }
+
+        fun capturePhotoNow() {
             val exec = ContextCompat.getMainExecutor(ctx)
             busy = true
             flashFx()
@@ -559,6 +585,19 @@ class SaoCameraActivity : SaoAppActivity() {
                 }
         }
 
+        fun capturePhoto() {
+            if (captureIntent || mode == CamMode.DOCUMENT) { capturePhotoNow(); return }
+            busy = true
+            focusAt(lockPoint) { capturePhotoNow() }
+        }
+
+        // Fokus ulang otomatis setelah zoom berhenti & saat kamera siap (AF kontinu + kunci titik)
+        LaunchedEffect(camera, zoomRatio, mode) {
+            if (camera == null || mode == CamMode.VIDEO) return@LaunchedEffect
+            delay(450)
+            focusAt(lockPoint)
+        }
+
         fun shoot() {
             if (busy || countdown > 0) return
             if (mode == CamMode.VIDEO) { toggleRecord(); return }
@@ -587,11 +626,12 @@ class SaoCameraActivity : SaoAppActivity() {
                     .pointerInput(camera) {
                         detectTapGestures { p ->
                             // Ketuk untuk fokus & ukur cahaya
-                            val cam = camera ?: return@detectTapGestures
-                            val pt = previewView.meteringPointFactory.createPoint(p.x, p.y)
-                            runCatching { cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(pt).build()) }
+                            if (camera == null) return@detectTapGestures
+                            focusOk = null
+                            lockPoint = p
                             focusPoint = p
-                            scope.launch { delay(1200); focusPoint = null }
+                            focusAt(p)
+                            scope.launch { delay(2500); if (focusPoint == p) focusPoint = null }
                         }
                     },
             )
@@ -621,7 +661,8 @@ class SaoCameraActivity : SaoAppActivity() {
                     drawRect(c, topLeft = Offset((w - dw) / 2f, (h - dh) / 2f - 40.dp.toPx()), size = androidx.compose.ui.geometry.Size(dw, dh), style = Stroke(2.dp.toPx()))
                 } else {
                     val cc = focusPoint ?: Offset(w / 2f, h / 2f)
-                    drawCircle(c.copy(alpha = 0.8f), radius = 26.dp.toPx(), center = cc, style = Stroke(1.5.dp.toPx()))
+                    val fc = when (focusOk) { true -> Color(0xFF66BB6A); false -> Color(0xFFFFB74D); else -> c }
+                    drawCircle(fc.copy(alpha = 0.9f), radius = 26.dp.toPx(), center = cc, style = Stroke(if (focusOk == true) 2.5.dp.toPx() else 1.5.dp.toPx()))
                     drawLine(c, Offset(cc.x - 40.dp.toPx(), cc.y), Offset(cc.x - 14.dp.toPx(), cc.y), 2f)
                     drawLine(c, Offset(cc.x + 14.dp.toPx(), cc.y), Offset(cc.x + 40.dp.toPx(), cc.y), 2f)
                     drawLine(c, Offset(cc.x, cc.y - 40.dp.toPx()), Offset(cc.x, cc.y - 14.dp.toPx()), 2f)
@@ -768,7 +809,7 @@ class SaoCameraActivity : SaoAppActivity() {
                     Box(
                         Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.1f)).border(1.dp, accent, RoundedCornerShape(10.dp))
                             .clickable(enabled = last != null) {
-                                last?.let { startActivity(Intent(ctx, SaoGalleryActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(it, if (lastVideo) "video/mp4" else "image/*")) }
+                                last?.let { startActivity(Intent(ctx, SaoGalleryActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(it, if (lastVideo) "video/mp4" else "image/*").putExtra("sao_album", "SAO Camera")) }
                             },
                         contentAlignment = Alignment.Center,
                     ) {

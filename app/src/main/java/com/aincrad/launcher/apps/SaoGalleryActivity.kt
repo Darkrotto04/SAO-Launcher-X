@@ -126,7 +126,18 @@ class SaoGalleryActivity : SaoAppActivity() {
         val external = remember { intent?.data?.takeIf { intent?.action == Intent.ACTION_VIEW } }
         if (external != null) {
             val video = remember { intent?.type?.startsWith("video") == true }
-            Viewer(listOf(MediaEntry(external, external.lastPathSegment.orEmpty(), "", 0L, video, 0L)), 0, loader) { finish() }
+            val albumName = remember { intent?.getStringExtra("sao_album") }
+            val single = remember { MediaEntry(external, external.lastPathSegment.orEmpty(), "", 0L, video, 0L) }
+            // Dari SAO Camera: tampilkan seluruh album (geser untuk foto sebelumnya)
+            var seq by remember { mutableStateOf<List<MediaEntry>?>(if (albumName == null) emptyList() else null) }
+            LaunchedEffect(albumName) {
+                if (albumName != null) seq = withContext(Dispatchers.IO) { loadMedia(ctx).filter { it.bucket == albumName } }
+            }
+            val l = seq
+            if (l == null) { Box(Modifier.fillMaxSize().background(Color.Black)); return }
+            val idx = l.indexOfFirst { it.video == video && it.uri.lastPathSegment == external.lastPathSegment }
+            val list = if (idx >= 0) l else listOf(single) + l
+            Viewer(list, idx.coerceAtLeast(0), loader) { finish() }
             return
         }
         val (granted, request) = rememberPermissions(*mediaPermissions(), anyOf = true)
