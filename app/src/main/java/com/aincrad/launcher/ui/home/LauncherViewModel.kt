@@ -78,6 +78,7 @@ sealed interface DialogAction {
     data class RemoveFromSlot(val slot: Int) : DialogAction
     data class Uninstall(val packageName: String) : DialogAction
     data object ExitLauncher : DialogAction
+    data object OpenAccessibility : DialogAction
     data object Dismiss : DialogAction
 }
 
@@ -144,6 +145,9 @@ data class LauncherUiState(
     val honeycomb: Boolean = true,
     val iconScale: Float = 1f,
     val showHint: Boolean = true,
+    val homeStyle: com.aincrad.launcher.data.settings.HomeStyle = com.aincrad.launcher.data.settings.HomeStyle(),
+    val gesture: com.aincrad.launcher.data.settings.GestureCfg = com.aincrad.launcher.data.settings.GestureCfg(),
+    val gestureServiceOn: Boolean = false,
     val world: WorldState? = null,
     val homeShortcuts: List<AppInfo> = emptyList(),
     val pendingHomeAdd: Boolean = false,
@@ -175,6 +179,7 @@ private data class LocalState(
     val world: WorldState? = null,
     val pendingHomeAdd: Boolean = false,
     val globalGestureNav: Boolean = false,
+    val gestureServiceOn: Boolean = false,
 )
 
 private data class DeviceSnapshot(
@@ -333,6 +338,7 @@ class LauncherViewModel(
 
     fun onResume() {
         refreshGlobalGestureNav()
+        refreshGestureService()
         refreshSystemState()
         local.value.selectedCategory?.let { refreshFor(it) }
     }
@@ -439,7 +445,7 @@ class LauncherViewModel(
     private fun addHomeShortcut(app: AppInfo) {
         viewModelScope.launch {
             if (!settings.addHomeShortcut(app.key)) {
-                showInfo("Shortcut sudah ada atau penuh (maks ${com.aincrad.launcher.data.settings.MAX_HOME_SHORTCUTS}). Tekan lama shortcut untuk melepas.")
+                showInfo("Shortcut sudah ada di layar utama.")
             }
         }
     }
@@ -610,6 +616,27 @@ class LauncherViewModel(
     fun setHoneycomb(on: Boolean) { viewModelScope.launch { settings.setHoneycomb(on) } }
     fun setIconScale(v: Float) { viewModelScope.launch { settings.setIconScale(v) } }
     fun setShowHint(on: Boolean) { viewModelScope.launch { settings.setShowHint(on) } }
+    fun setHomeStyle(s: com.aincrad.launcher.data.settings.HomeStyle) { viewModelScope.launch { settings.setHomeStyle(s) } }
+    fun setGestureCfg(g: com.aincrad.launcher.data.settings.GestureCfg) { viewModelScope.launch { settings.setGestureCfg(g) } }
+
+    fun refreshGestureService() {
+        local.update { it.copy(gestureServiceOn = systemActions.isGestureServiceOn()) }
+    }
+
+    /** Buka Setelan Aksesibilitas untuk menyalakan layanan SAO Gesture. */
+    fun openGestureService() {
+        showDialog(
+            type = SaoDialogType.ALERT,
+            title = "SAO Gesture",
+            message = "Gesture kembali, multitasking & bola melayang memakai layanan Aksesibilitas Android (tanpa root/hack).\n\n" +
+                "1. Tekan O → Setelan Aksesibilitas.\n" +
+                "2. Pilih \"Aplikasi yang didownload\" › SAO Launcher X Gesture › ON.\n" +
+                "3. Jika abu-abu (\"Setelan dibatasi\"): Setelan › Aplikasi › SAO Launcher X › ⋮ (kanan atas) › Izinkan setelan terbatas, lalu ulangi langkah 2.\n" +
+                "4. Setelan › Aplikasi › SAO Launcher X › Mulai otomatis: ON, agar tidak dimatikan HyperOS.\n\n" +
+                "PERHATIAN: beberapa aplikasi bank menolak berjalan bila ada layanan Aksesibilitas aktif. Jika bank menolak, matikan layanan ini sebentar saat memakai bank.",
+            action = DialogAction.OpenAccessibility,
+        )
+    }
     fun moveHomeShortcut(app: AppInfo, delta: Int) { viewModelScope.launch { settings.moveHomeShortcut(app.key, delta) } }
 
     fun setSaoApps(on: Boolean) {
@@ -1284,6 +1311,7 @@ class LauncherViewModel(
                 closeMenu()
                 requireAvailable(systemActions.openDefaultLauncherSettings())
             }
+            DialogAction.OpenAccessibility -> requireAvailable(systemActions.openAccessibilitySettings())
             DialogAction.Dismiss -> Unit
         }
     }
@@ -1493,6 +1521,9 @@ class LauncherViewModel(
             honeycomb = s.honeycomb,
             iconScale = s.iconScale,
             showHint = s.showHint,
+            homeStyle = s.homeStyle,
+            gesture = s.gesture,
+            gestureServiceOn = l.gestureServiceOn,
             world = l.world,
             homeShortcuts = s.homeShortcuts.mapNotNull { byKey[it] },
             pendingHomeAdd = l.pendingHomeAdd,

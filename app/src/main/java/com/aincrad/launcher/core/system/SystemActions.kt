@@ -74,6 +74,17 @@ class SystemActions(context: Context) {
     fun canWriteSecureSettings(): Boolean =
         appContext.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
+    /** Layanan Aksesibilitas SAO Gesture aktif? */
+    fun isGestureServiceOn(): Boolean = runCatching {
+        val on = Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        on.contains(appContext.packageName + "/") && on.contains("SaoGestureService")
+    }.getOrDefault(false)
+
+    fun openAccessibilitySettings(): Boolean = runCatching {
+        appContext.startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }.getOrDefault(false)
+
     fun isGlobalGestureNav(): Boolean = runCatching {
         Settings.Global.getInt(appContext.contentResolver, "force_fsg_nav_bar", 0) == 1
     }.getOrDefault(false)

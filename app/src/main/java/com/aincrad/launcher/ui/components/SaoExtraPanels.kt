@@ -721,25 +721,7 @@ fun SaoSystemPanel(
                 onGlobalGestureNavChange(it)
             }
             Spacer(Modifier.height(10.dp))
-            PanelSectionLabel("Tampilan Layar")
-            Spacer(Modifier.height(6.dp))
-            SaoSwitchRow("Menu samping di kanan", "Pindahkan menu bulat SAO ke sisi kanan layar.", display.sidebarRight) {
-                onPlaySound(SaoSfx.CLICK); display.onSidebarRight(it)
-            }
-            SaoSwitchRow("Layar utama sarang lebah", "1 tombol Home; ketuk untuk memunculkan ikon bulat tersusun heksagonal. Mati = dock biasa.", display.honeycomb) {
-                onPlaySound(SaoSfx.CLICK); display.onHoneycomb(it)
-            }
-            SaoSwitchRow("Petunjuk gesture", "Tampilkan teks petunjuk di bawah layar utama.", display.showHint) {
-                onPlaySound(SaoSfx.CLICK); display.onShowHint(it)
-            }
-            var scale by remember(display.iconScale) { mutableFloatStateOf(display.iconScale) }
-            Text("Ukuran ikon: ${(scale * 100).toInt()}%", style = SaoTypography.chip, color = colors.textPrimary)
-            Slider(
-                value = scale, onValueChange = { scale = it }, valueRange = 0.8f..1.3f,
-                onValueChangeFinished = { display.onIconScale(scale); onPlaySound(SaoSfx.CLICK) },
-                colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent, inactiveTrackColor = colors.separator),
-            )
-            Text("Tema warna ada di menu Profil › Tema.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+            HomeScreenSettings(display, onPlaySound)
             Spacer(Modifier.height(10.dp))
             PanelSectionLabel("Aplikasi SAO")
             Spacer(Modifier.height(6.dp))
@@ -868,7 +850,7 @@ fun SaoSystemPanel(
 }
 
 @Composable
-private fun SaoSwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SaoSwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = SaoTheme.colors
     Row(
         modifier = Modifier
@@ -937,7 +919,7 @@ fun SaoActionRow(
 }
 
 @Composable
-private fun PanelSectionLabel(text: String) {
+internal fun PanelSectionLabel(text: String) {
     val colors = SaoTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -981,7 +963,7 @@ private fun formatDuration(millis: Long): String {
 }
 
 
-/** Pengaturan tampilan layar utama. */
+/** Pengaturan tampilan layar utama + gesture sistem. */
 data class DisplayActions(
     val sidebarRight: Boolean = false,
     val honeycomb: Boolean = true,
@@ -991,4 +973,10 @@ data class DisplayActions(
     val onHoneycomb: (Boolean) -> Unit = {},
     val onIconScale: (Float) -> Unit = {},
     val onShowHint: (Boolean) -> Unit = {},
+    val style: com.aincrad.launcher.data.settings.HomeStyle = com.aincrad.launcher.data.settings.HomeStyle(),
+    val onStyle: (com.aincrad.launcher.data.settings.HomeStyle) -> Unit = {},
+    val gesture: com.aincrad.launcher.data.settings.GestureCfg = com.aincrad.launcher.data.settings.GestureCfg(),
+    val onGesture: (com.aincrad.launcher.data.settings.GestureCfg) -> Unit = {},
+    val gestureOn: Boolean = false,
+    val onOpenGesture: () -> Unit = {},
 )

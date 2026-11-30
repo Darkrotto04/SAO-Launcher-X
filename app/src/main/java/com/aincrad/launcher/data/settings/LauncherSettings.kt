@@ -49,11 +49,13 @@ data class SettingsSnapshot(
     val iconScale: Float = 1f,
     /** Tampilkan teks petunjuk gesture di bawah. */
     val showHint: Boolean = true,
+    val homeStyle: HomeStyle = HomeStyle(),
+    val gesture: GestureCfg = GestureCfg(),
 )
 
 const val FAVORITE_SLOTS = 6
 const val DEFAULT_PLAYER_NAME = "Player"
-const val MAX_HOME_SHORTCUTS = 10
+const val MAX_HOME_SHORTCUTS = 200
 
 /** Pengaturan launcher yang persisten (DataStore Preferences). */
 class LauncherSettings(context: Context) {
@@ -86,6 +88,8 @@ class LauncherSettings(context: Context) {
                 honeycomb = prefs[KEY_HONEYCOMB] ?: true,
                 iconScale = prefs[KEY_ICON_SCALE] ?: 1f,
                 showHint = prefs[KEY_SHOW_HINT] ?: true,
+                homeStyle = HomeStyle.decode(prefs[KEY_HOME_STYLE]),
+                gesture = GestureCfg.decode(prefs[KEY_GESTURE_CFG]),
             )
         }
 
@@ -187,6 +191,8 @@ class LauncherSettings(context: Context) {
     suspend fun setHoneycomb(on: Boolean) { store.edit { it[KEY_HONEYCOMB] = on } }
     suspend fun setIconScale(v: Float) { store.edit { it[KEY_ICON_SCALE] = v.coerceIn(0.8f, 1.3f) } }
     suspend fun setShowHint(on: Boolean) { store.edit { it[KEY_SHOW_HINT] = on } }
+    suspend fun setHomeStyle(s: HomeStyle) { store.edit { it[KEY_HOME_STYLE] = s.encode() } }
+    suspend fun setGestureCfg(g: GestureCfg) { store.edit { it[KEY_GESTURE_CFG] = g.encode() } }
 
     // ---------------- Shortcut layar utama ----------------
 
@@ -260,6 +266,8 @@ class LauncherSettings(context: Context) {
         val KEY_HONEYCOMB = booleanPreferencesKey("home_honeycomb")
         val KEY_ICON_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("icon_scale")
         val KEY_SHOW_HINT = booleanPreferencesKey("show_hint")
+        val KEY_HOME_STYLE = stringPreferencesKey("home_style")
+        val KEY_GESTURE_CFG = stringPreferencesKey("gesture_cfg")
         val KEY_HOME_SHORTCUTS = stringPreferencesKey("home_shortcuts")
         val KEY_PLAYER_NAME = stringPreferencesKey("player_name")
         val KEY_THEME = stringPreferencesKey("theme_id")

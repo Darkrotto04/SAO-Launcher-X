@@ -8,6 +8,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -213,6 +216,16 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
         ).coerceAtLeast(160.dp)
         val panelMaxHeight = maxHeight * 0.82f
 
+        // Latar khusus + peredup (Setelan › Layar Utama)
+        if (state.homeStyle.customBg.isNotBlank()) {
+            coil.compose.AsyncImage(
+                model = state.homeStyle.customBg,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (state.homeStyle.bgDim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = state.homeStyle.bgDim)))
         Box(
             Modifier
                 .fillMaxSize()
@@ -243,6 +256,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 if (state.honeycomb) HoneycombHome(
                     apps = state.homeShortcuts,
                     iconScale = state.iconScale,
+                    style = state.homeStyle,
                     onClick = {
                         viewModel.playSound(SaoSfx.CLICK)
                         viewModel.onHomeShortcutClick(it)
@@ -438,6 +452,9 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         display = com.aincrad.launcher.ui.components.DisplayActions(
                             state.sidebarRight, state.honeycomb, state.iconScale, state.showHint,
                             viewModel::setSidebarRight, viewModel::setHoneycomb, viewModel::setIconScale, viewModel::setShowHint,
+                            style = state.homeStyle, onStyle = viewModel::setHomeStyle,
+                            gesture = state.gesture, onGesture = viewModel::setGestureCfg,
+                            gestureOn = state.gestureServiceOn, onOpenGesture = viewModel::openGestureService,
                         ),
                         modifier = panelModifier,
                     )
@@ -459,7 +476,9 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
         if (pointerAlpha > 0.01f) {
             Canvas(Modifier.fillMaxSize()) {
                 val b = panelBounds
-                val y = pointerY.coerceIn(b.top + 18.dp.toPx(), b.bottom - 18.dp.toPx())
+                val lo = b.top + 18.dp.toPx()
+                val hi = maxOf(lo, b.bottom - 18.dp.toPx())
+                val y = pointerY.coerceIn(lo, hi)
                 val left = if (sideRight) b.right + 1.dp.toPx() else b.left - 1.dp.toPx()
                 val tip = if (sideRight) -12.dp.toPx() else 12.dp.toPx()
                 val half = 11.dp.toPx()
@@ -709,6 +728,7 @@ private fun WorldOrientation(landscape: Boolean) {
 private fun HoneycombHome(
     apps: List<AppInfo>,
     iconScale: Float,
+    style: com.aincrad.launcher.data.settings.HomeStyle,
     onClick: (AppInfo) -> Unit,
     onLongClick: (AppInfo) -> Unit,
     onAdd: () -> Unit,
@@ -731,14 +751,27 @@ private fun HoneycombHome(
             // Baris berselang 4-3-4 dengan offset setengah sel → pola sarang lebah
             val rows = buildList {
                 var i = 0; var r = 0
-                while (i < cells.size) { val n = if (r % 2 == 0) 4 else 3; add(cells.subList(i, minOf(cells.size, i + n))); i += n; r++ }
+                while (i < cells.size) { val n = if (r % 2 == 0) style.columns else style.columns - 1; add(cells.subList(i, minOf(cells.size, i + n))); i += n; r++ }
             }
+            val shape = when (style.iconShape) {
+                1 -> HexShape
+                2 -> RoundedCornerShape(30)
+                3 -> RoundedCornerShape(12)
+                else -> CircleShape
+            }
+            val labelStyle = SaoTypography.itemCaption.copy(
+                fontFamily = com.aincrad.launcher.ui.components.HomeFonts.getOrNull(style.labelFont)?.second ?: com.aincrad.launcher.ui.theme.Rajdhani,
+                fontSize = style.labelSize.sp,
+            )
+            val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.62f).dp
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier
+                    .heightIn(max = maxH)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Color.Black.copy(alpha = 0.32f))
+                    .background(Color.Black.copy(alpha = style.panelAlpha))
+                    .verticalScroll(rememberScrollState())
                     .border(1.dp, colors.hudBarBorder.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
@@ -748,7 +781,7 @@ private fun HoneycombHome(
                         row.forEachIndexed { ci, app ->
                             val index = rows.take(ri).sumOf { it.size } + ci
                             var shown by remember { mutableStateOf(false) }
-                            LaunchedEffect(Unit) { kotlinx.coroutines.delay(30L * index); shown = true }
+                            LaunchedEffect(Unit) { kotlinx.coroutines.delay(25L * minOf(index, 16)); shown = true }
                             val sc by animateFloatAsState(if (shown) 1f else 0.3f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "hc")
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -757,16 +790,16 @@ private fun HoneycombHome(
                                 Box(
                                     modifier = Modifier
                                         .size(cell)
-                                        .clip(CircleShape)
+                                        .clip(shape)
                                         .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), colors.accent.copy(alpha = 0.35f))))
-                                        .border(2.dp, if (editing) Color(0xFFFFD54F) else colors.hudBarBorder, CircleShape)
+                                        .border(if (style.iconRing || editing) 2.dp else 0.dp, if (editing) Color(0xFFFFD54F) else if (style.iconRing) colors.hudBarBorder else Color.Transparent, shape)
                                         .combinedClickable(
                                             onClick = { if (app == null) onAdd() else if (!editing) { open = false; onClick(app) } },
                                             onLongClick = { if (app != null) onLongClick(app) },
                                         ),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    if (app != null) Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(cell * 0.72f).clip(CircleShape))
+                                    if (app != null) Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(cell * (if (style.iconRing) 0.72f else 0.86f)).clip(shape))
                                     else Icon(Icons.Filled.Add, contentDescription = "Tambah", tint = colors.accent)
                                 }
                                 if (editing && app != null) {
@@ -774,8 +807,8 @@ private fun HoneycombHome(
                                         Text("◀", color = Color.White, style = SaoTypography.chip, modifier = Modifier.clip(CircleShape).clickable { onPlaySound(SaoSfx.CLICK); onMove(app, -1) }.padding(horizontal = 6.dp))
                                         Text("▶", color = Color.White, style = SaoTypography.chip, modifier = Modifier.clip(CircleShape).clickable { onPlaySound(SaoSfx.CLICK); onMove(app, 1) }.padding(horizontal = 6.dp))
                                     }
-                                } else {
-                                    Text(app?.label ?: "TAMBAH", style = SaoTypography.itemCaption, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                } else if (style.showLabels) {
+                                    Text(app?.label ?: "TAMBAH", style = labelStyle, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             staggered++
@@ -814,4 +847,11 @@ private fun HoneycombHome(
             )
         }
     }
+}
+
+
+/** Bentuk heksagon untuk ikon. */
+private val HexShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    val w = size.width; val h = size.height
+    moveTo(w * 0.5f, 0f); lineTo(w, h * 0.25f); lineTo(w, h * 0.75f); lineTo(w * 0.5f, h); lineTo(0f, h * 0.75f); lineTo(0f, h * 0.25f); close()
 }
