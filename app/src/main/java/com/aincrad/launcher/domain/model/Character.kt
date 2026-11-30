@@ -175,6 +175,8 @@ object GearTiers {
         GearBase("armor", "Armor", EquipSlot.ARMOR, 0, 6, mapOf(StatType.VIT to 1), "Zirah badan."),
         GearBase("shield", "Shield", EquipSlot.SHIELD, 0, 5, mapOf(StatType.VIT to 1), "Perisai penahan serangan."),
         GearBase("ring", "Ring", EquipSlot.ACCESSORY, 0, 0, mapOf(StatType.LUK to 2, StatType.INT to 1), "Cincin bertuah."),
+        GearBase("amulet", "Amulet", EquipSlot.ACCESSORY, 0, 1, mapOf(StatType.VIT to 1, StatType.INT to 2), "Kalung pelindung jiwa."),
+        GearBase("earring", "Earring", EquipSlot.ACCESSORY, 0, 0, mapOf(StatType.DEX to 2, StatType.LUK to 1), "Anting penajam indra."),
         GearBase("boots", "Boots", EquipSlot.BOOTS, 0, 2, mapOf(StatType.AGI to 2), "Sepatu perjalanan."),
     )
 

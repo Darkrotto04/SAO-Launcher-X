@@ -696,13 +696,12 @@ fun DrawScope.drawMountedAt(
     time: Float,
     pose: AvatarPose = AvatarPose(),
 ) {
-    val M = com.aincrad.launcher.domain.model.MountKind
     val sp0 = specOf(kind)
     val pitch = 0.35f
     val cy = cos(yaw); val sy = sin(yaw); val cp = cos(pitch); val sp = sin(pitch)
     val saddleY = sp0.legLen + sp0.bodyR * 2f + 3f
     val s = saddleHeight / (saddleY * cp)
-    val flyer = kind == M.GRIFFIN || kind == M.DRAGON
+    val flyer = kind == com.aincrad.launcher.domain.model.MountKind.GRIFFIN || kind == com.aincrad.launcher.domain.model.MountKind.DRAGON
     val run = if (moving) 1f else 0f
     val hover = if (flyer) sin(time * 2.2f) * 1.6f else 0f
     val bob = abs(sin(phase)) * 1.8f * run + sin(time * 1.6f) * 0.4f * (1f - run) + hover
@@ -734,9 +733,9 @@ fun DrawScope.drawMountedAt(
         val lift = max(0f, -cos(phase + off)) * 0.7f * gait
         val hoofP = swing(knee, L * 0.5f + R * 0.5f - bob, a - lift * sz)
         val hoof = V3(hoofP.x, max(2.5f, hoofP.y), hoofP.z)
-        val thick = if (kind == M.DRAGON) 4.6f else 3.6f
-        cap(hip, knee, thick + 1.2f, thick, if (kind == M.GRIFFIN && sz > 0) sp0.mane else sp0.coat)
-        cap(knee, hoof, thick, thick * 0.75f, if (kind == M.GRIFFIN && sz > 0) Color(0xFFD9B05A) else lerp(sp0.coat, Color.Black, 0.08f))
+        val thick = if (kind == com.aincrad.launcher.domain.model.MountKind.DRAGON) 4.6f else 3.6f
+        cap(hip, knee, thick + 1.2f, thick, if (kind == com.aincrad.launcher.domain.model.MountKind.GRIFFIN && sz > 0) sp0.mane else sp0.coat)
+        cap(knee, hoof, thick, thick * 0.75f, if (kind == com.aincrad.launcher.domain.model.MountKind.GRIFFIN && sz > 0) Color(0xFFD9B05A) else lerp(sp0.coat, Color.Black, 0.08f))
         ell(V3(hoof.x, hoof.y, hoof.z + 1f), V3(thick * 0.95f, 2.4f, thick * 1.2f), sp0.hoof)
     }
 
@@ -752,7 +751,7 @@ fun DrawScope.drawMountedAt(
     cap(neckBase, headPos, R * 0.62f, R * 0.42f, sp0.coat)
     val look2 = if (moving) 0f else sin(time * 0.7f) * 1.5f
     when (kind) {
-        M.WOLF -> {
+        com.aincrad.launcher.domain.model.MountKind.WOLF -> {
             ell(headPos, V3(6f, 5.6f, 7f), sp0.coat, strong = true)
             ell(V3(0f, headPos.y - 1.5f, headPos.z + 7f), V3(3f, 2.6f, 5f), sp0.belly)
             ell(V3(0f, headPos.y - 0.5f, headPos.z + 11.5f), V3(1.4f, 1.2f, 1f), Color(0xFF111111))
@@ -761,7 +760,7 @@ fun DrawScope.drawMountedAt(
                 ell(V3(sx * 3.2f, headPos.y + 1.4f, headPos.z + 4.8f), V3(1.2f, 0.9f, 0.6f), Color(0xFF7DF9FF))
             }
         }
-        M.GRIFFIN -> {
+        com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> {
             ell(headPos, V3(6f, 6.4f, 6.5f), sp0.mane, strong = true)
             cone(V3(0f, headPos.y, headPos.z + 4.5f), V3(0f, headPos.y - 3.5f, headPos.z + 13f), 2.8f, Color(0xFFE8B030))
             listOf(-1f, 1f).forEach { sx ->
@@ -769,7 +768,7 @@ fun DrawScope.drawMountedAt(
                 cone(V3(sx * 2.6f, headPos.y + 4.5f, headPos.z - 3f), V3(sx * 3.6f, headPos.y + 9f, headPos.z - 7f), 1.8f, sp0.mane)
             }
         }
-        M.DRAGON -> {
+        com.aincrad.launcher.domain.model.MountKind.DRAGON -> {
             ell(headPos, V3(6.5f, 5.6f, 8f), sp0.coat, strong = true)
             ell(V3(0f, headPos.y - 1.5f, headPos.z + 8f), V3(4.2f, 3.4f, 6f), sp0.coat)
             listOf(-1f, 1f).forEach { sx ->
@@ -798,7 +797,7 @@ fun DrawScope.drawMountedAt(
                 ell(p, V3(1.6f, 3.4f, 2.6f), sp0.mane)
             }
             ell(V3(0f, headPos.y + 5.5f, headPos.z + 1f), V3(1.8f, 2.6f, 3f), sp0.mane)
-            if (kind == M.HORSE) { // barding tempur
+            if (kind == com.aincrad.launcher.domain.model.MountKind.HORSE) { // barding tempur
                 ell(V3(0f, headPos.y + 1.8f, headPos.z + 4f), V3(5.4f, 3f, 5f), Color(0xFFB0BEC5))
                 ell(V3(0f, by + 2f, BL * 0.62f), V3(W * 1.05f, R * 0.8f, 5f), lerp(accent, Color.Black, 0.25f))
             }
@@ -809,12 +808,12 @@ fun DrawScope.drawMountedAt(
     val swish = sin(time * 3f + phase * 0.5f) * 2.5f
     val t0 = V3(0f, by + R * 0.5f, -BL * 0.85f)
     when (kind) {
-        M.WOLF -> { cap(t0, V3(swish, by - 2f, -BL * 1.25f), 3.4f, 4.6f, sp0.coat); ell(V3(swish, by - 4f, -BL * 1.35f), V3(3.6f, 3.6f, 5f), sp0.belly) }
-        M.DRAGON -> {
+        com.aincrad.launcher.domain.model.MountKind.WOLF -> { cap(t0, V3(swish, by - 2f, -BL * 1.25f), 3.4f, 4.6f, sp0.coat); ell(V3(swish, by - 4f, -BL * 1.35f), V3(3.6f, 3.6f, 5f), sp0.belly) }
+        com.aincrad.launcher.domain.model.MountKind.DRAGON -> {
             val t1 = V3(swish * 0.5f, by - 2f, -BL * 1.3f); val t2 = V3(swish * 1.5f, by - 6f, -BL * 1.8f)
             cap(t0, t1, 6f, 4f, sp0.coat); cap(t1, t2, 4f, 1.5f, sp0.coat); cone(t2, V3(swish * 1.8f, by - 6f, -BL * 2.05f), 3f, sp0.mane)
         }
-        M.GRIFFIN -> { cap(t0, V3(swish, by - 8f, -BL * 1.3f), 1.6f, 1.2f, sp0.coat); ell(V3(swish, by - 10f, -BL * 1.38f), V3(2.4f, 3.4f, 2.6f), Color(0xFF6D4C41)) }
+        com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> { cap(t0, V3(swish, by - 8f, -BL * 1.3f), 1.6f, 1.2f, sp0.coat); ell(V3(swish, by - 10f, -BL * 1.38f), V3(2.4f, 3.4f, 2.6f), Color(0xFF6D4C41)) }
         else -> { cap(t0, V3(swish * 0.6f, by - 6f, -BL * 1.05f), 2.6f, 3.4f, sp0.mane); cap(V3(swish * 0.6f, by - 6f, -BL * 1.05f), V3(swish, by - 18f, -BL * 1.1f), 3.4f, 1.8f, sp0.mane) }
     }
 
@@ -823,15 +822,15 @@ fun DrawScope.drawMountedAt(
         val flap = sin(time * (if (moving) 7f else 2.4f)) * (if (moving) 0.9f else 0.35f)
         listOf(-1f, 1f).forEach { sx ->
             val root = V3(sx * W * 0.7f, by + R * 0.7f, BL * 0.25f)
-            val span = if (kind == M.DRAGON) 34f else 28f
+            val span = if (kind == com.aincrad.launcher.domain.model.MountKind.DRAGON) 34f else 28f
             val elbow = V3(sx * (W + span * 0.5f), root.y + 6f + flap * 10f, BL * 0.1f)
             val tip = V3(sx * (W + span), root.y + 4f + flap * 18f, -BL * 0.35f)
-            val wingCol = if (kind == M.DRAGON) Color(0xFF5E1A1A) else Color(0xFF8D6E4A)
+            val wingCol = if (kind == com.aincrad.launcher.domain.model.MountKind.DRAGON) Color(0xFF5E1A1A) else Color(0xFF8D6E4A)
             cap(root, elbow, 2.6f, 2f, wingCol)
             cap(elbow, tip, 2f, 1f, wingCol)
             // Selaput / bulu: elips pipih di antara tulang
-            ell(V3((root.x + tip.x) / 2f, (root.y + tip.y) / 2f - 2f, -BL * 0.15f), V3(span * 0.5f, 1.6f, BL * 0.42f), if (kind == M.DRAGON) Color(0xFF7A2626) else Color(0xFFB08A5C))
-            ell(V3((elbow.x + tip.x) / 2f, (elbow.y + tip.y) / 2f - 2f, -BL * 0.3f), V3(span * 0.3f, 1.4f, BL * 0.32f), if (kind == M.DRAGON) Color(0xFF6A2020) else Color(0xFFE6D3B5))
+            ell(V3((root.x + tip.x) / 2f, (root.y + tip.y) / 2f - 2f, -BL * 0.15f), V3(span * 0.5f, 1.6f, BL * 0.42f), if (kind == com.aincrad.launcher.domain.model.MountKind.DRAGON) Color(0xFF7A2626) else Color(0xFFB08A5C))
+            ell(V3((elbow.x + tip.x) / 2f, (elbow.y + tip.y) / 2f - 2f, -BL * 0.3f), V3(span * 0.3f, 1.4f, BL * 0.32f), if (kind == com.aincrad.launcher.domain.model.MountKind.DRAGON) Color(0xFF6A2020) else Color(0xFFE6D3B5))
         }
     }
 

@@ -55,25 +55,7 @@ val GearDown = Color(0xFFEF5350)
 /** Gambar item: senjata/perisai memakai glyph, lainnya ikon slot berwarna kualitas. */
 @Composable
 fun GearIcon(item: ItemDef, modifier: Modifier) {
-    val glyph: SkillGlyph? = when {
-        item.slot == EquipSlot.SHIELD -> SkillGlyph.SHIELD
-        item.slot != EquipSlot.WEAPON -> null
-        "bow" in item.id -> SkillGlyph.ARROW
-        "staff" in item.id || "rod" in item.id -> SkillGlyph.HOLY
-        "dagger" in item.id -> SkillGlyph.DAGGERS
-        else -> SkillGlyph.SWORD
-    }
-    if (glyph != null) {
-        SkillGlyphIcon(glyph, modifier)
-    } else {
-        val icon = when (item.slot) {
-            EquipSlot.HEAD -> Icons.Filled.Face
-            EquipSlot.ARMOR -> Icons.Filled.Checkroom
-            EquipSlot.ACCESSORY -> Icons.Filled.Diamond
-            else -> Icons.AutoMirrored.Filled.DirectionsWalk
-        }
-        Icon(icon, contentDescription = item.name, tint = item.rarity.color(), modifier = modifier)
-    }
+    com.aincrad.launcher.ui.components.ItemArt(item, modifier)
 }
 
 /** Satu baris perbandingan: nilai item terpilih dan selisihnya terhadap item yang sedang dipakai. */
