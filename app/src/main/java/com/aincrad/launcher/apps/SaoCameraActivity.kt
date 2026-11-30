@@ -110,6 +110,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -555,7 +556,7 @@ class SaoCameraActivity : SaoAppActivity() {
                     .graphicsLayer { scaleX = digital; scaleY = digital }
                     .pointerInput(camera) {
                         // Cubit untuk zoom
-                        androidx.compose.foundation.gestures.detectTransformGestures { _, _, z, _ ->
+                        detectTransformGestures { _, _, z, _ ->
                             zoomRatio = (zoomRatio * z).coerceIn(minZoom, MAX_ZOOM)
                         }
                     }
