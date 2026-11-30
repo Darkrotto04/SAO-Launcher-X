@@ -124,6 +124,13 @@ private data class Building(
 private val SHOP_SIGNS = mapOf("SMITH" to NpcRole.SMITH, "POTION" to NpcRole.ALCHEMIST, "MARKET" to NpcRole.MERCHANT)
 private val SHOP_ROLES = setOf(NpcRole.SMITH, NpcRole.ALCHEMIST, NpcRole.MERCHANT)
 
+private fun shopTabOf(role: NpcRole): ShopTab? = when (role) {
+    NpcRole.SMITH -> ShopTab.EQUIPMENT
+    NpcRole.ALCHEMIST -> ShopTab.ITEMS
+    NpcRole.MERCHANT -> ShopTab.SELL
+    else -> null
+}
+
 private data class TownNpc(val npc: CityNpc, val x: Float, val y: Float, val sign: String)
 
 private enum class GateKind { FIELD, COLOSSEUM, MAP }
@@ -316,6 +323,9 @@ fun SaoTownScreen(
     val colors = SaoTheme.colors
     val density = LocalDensity.current
     val layout = remember(city) { TownLayout(city) }
+    /** Titik di depan pintu toko (di luar dinding, bisa dilalui). */
+    fun shopDoor(role: NpcRole): Offset? = layout.buildings.firstOrNull { b -> b.sign != null && SHOP_SIGNS[b.sign] == role }
+        ?.let { Offset(it.base.center.x, it.base.bottom + 26f) }
     val walker = remember(city) { TownWalker() }
     var runTick by remember { mutableIntStateOf(0) }
     val currentCharacter by androidx.compose.runtime.rememberUpdatedState(character)
@@ -351,6 +361,8 @@ fun SaoTownScreen(
     LaunchedEffect(walker) {
         var last = withFrameNanos { it }
         var acc = 0f
+        var enterCd = 1.5f
+        var armed = false
         while (true) {
             withFrameNanos { now ->
                 val dt = ((now - last) / 1e9f).coerceIn(0f, 0.05f)
@@ -386,6 +398,20 @@ fun SaoTownScreen(
                     } else {
                         dx = (t.x - walker.x) / d
                         dy = (t.y - walker.y) / d
+                    }
+                }
+                // Berjalan ke pintu toko = otomatis masuk
+                if (enterCd > 0f) enterCd -= dt
+                val doorDist = SHOP_ROLES.mapNotNull { r -> shopDoor(r)?.let { hypot(it.x - walker.x, it.y - walker.y) } }.minOrNull() ?: Float.MAX_VALUE
+                if (doorDist > 70f) armed = true
+                if (armed && enterCd <= 0f && active == null) {
+                    SHOP_ROLES.firstNotNullOfOrNull { r -> shopDoor(r)?.takeIf { hypot(it.x - walker.x, it.y - walker.y) < 34f }?.let { r } }?.let { r ->
+                        enterCd = 1.5f
+                        armed = false
+                        walker.target = null
+                        walker.pendingNpc = null
+                        onPlaySound(SaoSfx.MENU_OPEN)
+                        shopTabOf(r)?.let(onOpenShop)
                     }
                 }
                 val moving = dx != 0f || dy != 0f
@@ -466,7 +492,8 @@ fun SaoTownScreen(
                         if (npc != null) {
                             onPlaySound(SaoSfx.CLICK)
                             walker.pendingNpc = npc
-                            walker.target = Offset(npc.x + (if (walker.x < npc.x) -70f else 70f), npc.y + 20f)
+                            // Toko: jalan ke depan pintu (di luar dinding), bukan ke posisi penjual di dalam
+                            walker.target = shopDoor(npc.npc.role) ?: Offset(npc.x + (if (walker.x < npc.x) -70f else 70f), npc.y + 20f)
                         } else {
                             walker.pendingNpc = null
                             walker.target = Offset(wx, wy)
@@ -587,13 +614,21 @@ fun SaoTownScreen(
                         .padding(20.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Color(0xE6FFD54F))
-                        .clickable { onPlaySound(SaoSfx.MENU_OPEN); walker.facingRight = near.x >= walker.x; active = near.npc }
+                        .clickable {
+                            onPlaySound(SaoSfx.MENU_OPEN)
+                            walker.facingRight = near.x >= walker.x
+                            val tab = shopTabOf(near.npc.role)
+                            if (tab != null) onOpenShop(tab) else active = near.npc
+                        }
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Filled.RecordVoiceOver, contentDescription = null, tint = Color(0xFF3E2723), modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("BICARA · ${near.npc.name.uppercase()}", style = SaoTypography.chip, color = Color(0xFF3E2723))
+                    Text(
+                        (if (near.npc.role in SHOP_ROLES) "MASUK TOKO · " else "BICARA · ") + near.npc.name.uppercase(),
+                        style = SaoTypography.chip, color = Color(0xFF3E2723),
+                    )
                 }
             } else if (active == null) {
                 Text(
