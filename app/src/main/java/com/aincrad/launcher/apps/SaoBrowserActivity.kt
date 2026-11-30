@@ -279,7 +279,7 @@ class SaoBrowserActivity : SaoAppActivity() {
     override fun AppContent() {
         val accent = SaoTheme.colors.accent
         val ctx = this
-        val store = remember { BrowserStore(ctx) }
+        val store = remember { BrowserStore(ctx).also { BrowserProxy.apply(ctx) } }
         val tabs = remember {
             mutableStateListOf(BrowserTab(System.nanoTime(), false).apply { intent?.dataString?.takeIf { it.isNotBlank() }?.let { home = false; url = it } })
         }
@@ -420,6 +420,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                             Toast.makeText(ctx, "Tautan disalin", Toast.LENGTH_SHORT).show()
                         }
                         MenuItem("Buka di aplikasi lain", { menu = false }) { runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)), "Buka dengan")) } }
+                        MenuItem("🛡 VPN & Privasi", { menu = false }) { panel = "vpn" }
                         MenuItem("Setelan", { menu = false }) { panel = "settings" }
                     }
                 }
@@ -464,6 +465,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                     "tabs" -> TabsPanel(tabs, current, { current = it; panel = null }, { closeTab(it) }, { newTab(it) })
                     "bookmarks" -> EntryPanel("BOOKMARK", store.bookmarks, "Belum ada bookmark. Ketuk ☆ di bilah alamat.", { open(it.url) }, { store.removeBookmark(it) }, null)
                     "history" -> EntryPanel("RIWAYAT", store.history, "Riwayat kosong.", { open(it.url) }, null) { store.clearHistory() }
+                    "vpn" -> BrowserVpnPanel()
                     "settings" -> SettingsPanel(store) {
                         tabs.forEach { t -> t.webView?.let { applySettings(it, store, t) } }
                     }

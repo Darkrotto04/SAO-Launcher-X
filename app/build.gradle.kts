@@ -107,6 +107,8 @@ dependencies {
     // Pemutar streaming andal (redirect, HLS radio)
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
+    // Proxy khusus browser (ProxyController)
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.media:media:1.7.0")
 
     // Penyimpanan pengaturan launcher (nama player, tema, volume SFX, favorit)

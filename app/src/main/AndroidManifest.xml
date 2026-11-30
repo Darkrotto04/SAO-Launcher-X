@@ -79,6 +79,9 @@
 
     <queries>
         <intent>
+            <action android:name="android.net.VpnService" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
@@ -136,6 +139,25 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/sao_gesture_service" />
         </service>
+
+        <!-- Keyboard SAO -->
+        <service
+            android:name=".keyboard.SaoKeyboardService"
+            android:exported="true"
+            android:label="@string/sao_keyboard_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/sao_ime" />
+        </service>
+        <activity
+            android:name=".keyboard.SaoKeyboardSettingsActivity"
+            android:exported="true"
+            android:label="@string/sao_keyboard_label"
+            android:taskAffinity="com.aincrad.saolauncherx.keyboard" />
 
         <!-- ================= Aplikasi SAO ================= -->
         <activity

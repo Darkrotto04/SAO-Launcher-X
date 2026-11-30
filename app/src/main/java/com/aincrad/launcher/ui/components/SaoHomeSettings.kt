@@ -103,6 +103,13 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
     }
 
     Spacer(Modifier.height(10.dp))
+    PanelSectionLabel("Keyboard SAO")
+    Spacer(Modifier.height(6.dp))
+    ActionChip("BUKA SETELAN KEYBOARD SAO", Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        onPlaySound(SaoSfx.CLICK)
+        runCatching { ctx.startActivity(Intent().setClassName(ctx, "com.aincrad.launcher.keyboard.SaoKeyboardSettingsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    Spacer(Modifier.height(10.dp))
     PanelSectionLabel("Gesture & Bola Melayang (semua aplikasi)")
     Spacer(Modifier.height(6.dp))
     Text(

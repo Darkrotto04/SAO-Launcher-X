@@ -4,4 +4,6 @@
     <string name="sao_gesture_label">SAO Launcher X Gesture</string>
     <string name="sao_gesture_summary">Swipe tepi = kembali, swipe bawah = multitasking, bola melayang SAO.</string>
     <string name="sao_gesture_desc">Menampilkan bola menu SAO melayang di atas semua aplikasi, swipe dari tepi layar untuk Kembali, dan swipe dari bawah untuk Multitasking. Layanan ini hanya menjalankan tombol sistem (Home, Kembali, Multitasking, Notifikasi, Screenshot, Kunci layar). Tidak membaca isi layar, ketikan, atau data apa pun.</string>
+    <string name="sao_keyboard_label">Keyboard SAO</string>
+    <string name="sao_keyboard_subtype">Indonesia &amp; English</string>
 </resources>
