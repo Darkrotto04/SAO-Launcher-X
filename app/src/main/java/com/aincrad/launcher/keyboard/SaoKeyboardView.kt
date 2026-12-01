@@ -86,7 +86,8 @@ fun SaoKeyboardView(svc: SaoKeyboardService) {
     val s by settings.collectAsState(initial = SettingsSnapshot())
     SaoTheme(themeId = s.themeId) {
         val tick by svc.styleTick
-        val kb = remember(tick, SaoTheme.colors) { kbStyle(svc.prefs.theme, svc.prefs.font, svc.prefs.fontScale, SaoTheme.colors) }
+        val sao = SaoTheme.colors
+        val kb = remember(tick, sao) { kbStyle(svc.prefs.theme, svc.prefs.font, svc.prefs.fontScale, sao) }
         androidx.compose.runtime.CompositionLocalProvider(LocalKb provides kb) { KeyboardBody(svc) }
     }
 }
