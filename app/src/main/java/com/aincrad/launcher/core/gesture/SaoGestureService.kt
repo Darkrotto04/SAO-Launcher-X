@@ -405,6 +405,10 @@ class SaoGestureService : AccessibilityService() {
                     setOnClickListener { _ -> closeMenu(); it.act() }
                 })
             }
+            repeat(cols - row.size) { k ->
+                line.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(tile, tile).apply { leftMargin = gap } })
+            }
+            grid.addView(line)
         }
         val scroll = ScrollView(this).apply {
             addView(grid)
