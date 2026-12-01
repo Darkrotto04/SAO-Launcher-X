@@ -342,7 +342,10 @@ fun HudClock(
     scale: Float = 1f,
     showSeconds: Boolean = true,
     showDate: Boolean = true,
+    font: androidx.compose.ui.text.font.FontFamily? = null,
+    tint: Color? = null,
 ) {
+    val colors = if (tint == null) colors else colors.copy(hudText = tint, textPrimary = tint, textSecondary = tint.copy(alpha = 0.8f), accent = colors.accent)
     val locale: Locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val secondsFormatter = remember { DateTimeFormatter.ofPattern(":ss") }
@@ -354,9 +357,9 @@ fun HudClock(
             delay(1000L - (System.currentTimeMillis() % 1000L))
         }
     }
-    val big = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * scale)
-    val sec = SaoTypography.hudClockSeconds.copy(fontSize = SaoTypography.hudClockSeconds.fontSize * scale)
-    val date = SaoTypography.hudDate.copy(fontSize = SaoTypography.hudDate.fontSize * scale)
+    val big = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * scale).let { if (font != null) it.copy(fontFamily = font) else it }
+    val sec = SaoTypography.hudClockSeconds.copy(fontSize = SaoTypography.hudClockSeconds.fontSize * scale).let { if (font != null) it.copy(fontFamily = font) else it }
+    val date = SaoTypography.hudDate.copy(fontSize = SaoTypography.hudDate.fontSize * scale).let { if (font != null) it.copy(fontFamily = font) else it }
     when (style) {
         // 1: Analog SAO
         1 -> Column(horizontalAlignment = Alignment.CenterHorizontally) {

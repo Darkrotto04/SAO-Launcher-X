@@ -284,130 +284,30 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             NowPlayingIsland(music) { musicMini = false }
         }
 
-        // Widget jam: tahan → mode atur (geser bebas + tarik pojok untuk ubah ukuran) → ✓ simpan
-        if (state.homeStyle.clockOn) {
+        // Widget jam & cuaca (terpisah): tahan → geser bebas · ⤡ ukuran · ✓ simpan
+        run {
             val st = state.homeStyle
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { maxHeight.toPx() }
-            var editing by remember { mutableStateOf(false) }
-            var pos by remember(st.clockX, st.clockY, wPx, hPx) {
-                mutableStateOf(
-                    Offset(
-                        if (st.clockX < 0f) with(density) { EdgePadding.toPx() } else st.clockX * wPx,
-                        if (st.clockY < 0f) with(density) { 150.dp.toPx() } else st.clockY * hPx,
-                    ),
-                )
-            }
-            var scale by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
-            var wFrac by remember(st.clockW) { mutableFloatStateOf(st.clockW) }
-            var measuredW by remember { mutableFloatStateOf(0f) }
             val edgePx = with(density) { EdgePadding.toPx() }
-            widgetGuard.editing = editing
-            fun save() {
-                editing = false
-                viewModel.setHomeStyle(st.copy(clockX = (pos.x / wPx).coerceIn(0f, 0.9f), clockY = (pos.y / hPx).coerceIn(0f, 0.92f), clockScale = scale, clockW = wFrac))
-            }
-            if (editing) {
-                // Ketuk di luar widget = selesai
-                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { save() } }.background(Color.Black.copy(alpha = 0.25f)))
-            }
-            Box(
-                Modifier
-                    .offset { androidx.compose.ui.unit.IntOffset(pos.x.toInt(), pos.y.toInt()) }
-                    .graphicsLayer { alpha = hudAlpha }
-                    .pointerInput(Unit) {
-                        // Tandai sentuhan widget lebih dulu (pass Initial) agar layar utama mengabaikannya
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                            widgetGuard.down()
-                            do {
-                                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                            } while (e.changes.any { it.pressed })
-                            widgetGuard.up()
-                        }
-                    }
-                    .pointerInput(editing) {
-                        if (editing) {
-                            detectDragGestures { ch, d -> ch.consume(); pos += d }
-                        } else {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { editing = true; viewModel.playSound(SaoSfx.CLICK) },
-                                onDrag = { ch, d -> ch.consume(); pos += d },
-                                onDragEnd = { },
-                            )
-                        }
-                    }
-                    .then(if (editing) Modifier.border(2.dp, colors.accent, RoundedCornerShape(12.dp)).padding(6.dp) else Modifier),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .then(if (wFrac > 0f) Modifier.width(with(density) { (wFrac * wPx).toDp() }) else Modifier)
-                        .onSizeChanged { if (wFrac <= 0f) measuredW = it.width.toFloat() },
-                    horizontalArrangement = if (wFrac > 0f) Arrangement.SpaceBetween else Arrangement.spacedBy(20.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, scale, st.clockSec, st.clockDate)
-                    if (st.weatherOn) com.aincrad.launcher.ui.components.WeatherCard(colors, st.weatherPlace, scale, framed = st.clockStyle == 3, fahrenheit = state.organizer.fahrenheit)
-                }
-                if (editing) {
-                    // Tepi kanan: tarik untuk memanjangkan kartu (rata kiri-kanan)
-                    Box(
-                        Modifier
-                            .align(Alignment.CenterEnd)
-                            .offset(14.dp, 0.dp)
-                            .size(width = 22.dp, height = 46.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(colors.accent)
-                            .pointerInput(Unit) {
-                                detectDragGestures { ch, d ->
-                                    ch.consume()
-                                    val cur = if (wFrac > 0f) wFrac * wPx else measuredW
-                                    wFrac = ((cur + d.x) / wPx).coerceIn(0.3f, ((wPx - pos.x - edgePx) / wPx).coerceAtLeast(0.3f))
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("↔", color = Color.White, style = SaoTypography.chip) }
-                    // Pojok kanan bawah: tarik untuk ubah ukuran
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(12.dp, 12.dp)
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(colors.accent)
-                            .pointerInput(Unit) {
-                                detectDragGestures { ch, d -> ch.consume(); scale = (scale + (d.x + d.y) / 600f).coerceIn(0.6f, 2.2f) }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("⤡", color = Color.White, style = SaoTypography.chip) }
-                    // Pojok kanan atas: selesai
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(12.dp, (-12).dp)
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF66BB6A))
-                            .clickable { viewModel.playSound(SaoSfx.CLICK); save() },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Filled.Check, contentDescription = "Selesai", tint = Color.White, modifier = Modifier.size(18.dp)) }
-                }
-            }
-            if (editing) {
-                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "Geser widget · ⤡ ukuran · ↔ panjang · ketuk ✓ atau area kosong untuk simpan",
-                        style = SaoTypography.itemCaption, color = Color.White,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("RATA KIRI-KANAN" to { pos = Offset(edgePx, pos.y); wFrac = (wPx - edgePx * 2) / wPx }, "UKURAN ASLI" to { wFrac = 0f }).forEach { (t, f) ->
-                            Text(t, style = SaoTypography.chip, color = Color.White,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).background(colors.accent.copy(alpha = 0.85f)).clickable { viewModel.playSound(SaoSfx.CLICK); f() }.padding(horizontal = 14.dp, vertical = 8.dp))
-                        }
-                    }
-                }
+            fun tintOf(i: Int): Color? = when (i) { 1 -> Color.White; 2 -> Color(0xFF1B1B1F); 3 -> colors.accent; 4 -> Color(0xFFFFD54F); else -> null }
+            fun fontOf(i: Int) = com.aincrad.launcher.ui.components.HomeFonts.getOrNull(i)?.second
+            if (st.clockOn) EditableWidget(
+                fx = st.clockX, fy = st.clockY, defX = edgePx, defY = with(density) { 150.dp.toPx() }, scale0 = st.clockScale,
+                wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
+                onSound = { viewModel.playSound(SaoSfx.CLICK) },
+                onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(clockX = x, clockY = y, clockScale = sc)) },
+            ) { sc -> com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, sc, st.clockSec, st.clockDate, font = fontOf(st.clockFont), tint = tintOf(st.clockColor)) }
+            if (st.weatherOn) EditableWidget(
+                fx = st.weatherX, fy = st.weatherY, defX = wPx * 0.55f, defY = with(density) { 150.dp.toPx() }, scale0 = st.weatherScale,
+                wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
+                onSound = { viewModel.playSound(SaoSfx.CLICK) },
+                onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(weatherX = x, weatherY = y, weatherScale = sc)) },
+            ) { sc ->
+                com.aincrad.launcher.ui.components.WeatherCard(
+                    colors, st.weatherPlace, sc, framed = st.weatherFrame, fahrenheit = state.organizer.fahrenheit,
+                    font = fontOf(st.weatherFont), tint = tintOf(st.weatherColor), iconStyle = st.weatherIcon,
+                )
             }
         }
 
@@ -1172,4 +1072,88 @@ private class WidgetGuard {
     fun down() { touching = true; lastDown = System.currentTimeMillis() }
     fun up() { touching = false }
     fun blocked() = touching || editing || System.currentTimeMillis() - lastDown < 650
+}
+
+
+/** Widget layar utama yang bisa digeser, diubah ukuran, dan diratakan kiri/tengah/kanan. Posisi disimpan sebagai fraksi layar. */
+@Composable
+private fun EditableWidget(
+    fx: Float, fy: Float, defX: Float, defY: Float, scale0: Float,
+    wPx: Float, hPx: Float, edgePx: Float, alpha: Float,
+    guard: WidgetGuard, accent: Color,
+    onSound: () -> Unit,
+    onSave: (Float, Float, Float) -> Unit,
+    content: @Composable (Float) -> Unit,
+) {
+    var editing by remember { mutableStateOf(false) }
+    var pos by remember(fx, fy, wPx, hPx) { mutableStateOf(Offset(if (fx < 0f) defX else fx * wPx, if (fy < 0f) defY else fy * hPx)) }
+    var scale by remember(scale0) { mutableFloatStateOf(scale0) }
+    var w by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(editing) { guard.editing = editing }
+    fun save() {
+        editing = false
+        onSave((pos.x / wPx).coerceIn(0f, 0.95f), (pos.y / hPx).coerceIn(0f, 0.92f), scale)
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (editing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { save() } }.background(Color.Black.copy(alpha = 0.25f)))
+        Box(
+            Modifier
+                .offset { androidx.compose.ui.unit.IntOffset(pos.x.toInt(), pos.y.toInt()) }
+                .onSizeChanged { w = it.width.toFloat() }
+                .graphicsLayer { this.alpha = alpha }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        guard.down()
+                        do {
+                            val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        } while (e.changes.any { it.pressed })
+                        guard.up()
+                    }
+                }
+                .pointerInput(editing) {
+                    if (editing) detectDragGestures { ch, d -> ch.consume(); pos += d }
+                    else detectDragGesturesAfterLongPress(
+                        onDragStart = { editing = true; onSound() },
+                        onDrag = { ch, d -> ch.consume(); pos += d },
+                        onDragEnd = { },
+                    )
+                }
+                .then(if (editing) Modifier.border(2.dp, accent, RoundedCornerShape(12.dp)).padding(6.dp) else Modifier),
+        ) {
+            content(scale)
+            if (editing) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).offset(12.dp, 12.dp).size(30.dp).clip(CircleShape).background(accent)
+                        .pointerInput(Unit) { detectDragGestures { ch, d -> ch.consume(); scale = (scale + (d.x + d.y) / 600f).coerceIn(0.5f, 2.4f) } },
+                    contentAlignment = Alignment.Center,
+                ) { Text("⤡", color = Color.White, style = SaoTypography.chip) }
+                Box(
+                    Modifier.align(Alignment.TopEnd).offset(12.dp, (-12).dp).size(30.dp).clip(CircleShape).background(Color(0xFF66BB6A))
+                        .clickable { onSound(); save() },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Check, contentDescription = "Selesai", tint = Color.White, modifier = Modifier.size(18.dp)) }
+            }
+        }
+        if (editing) {
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Geser widget · ⤡ ukuran · ketuk ✓ atau area kosong untuk simpan",
+                    style = SaoTypography.itemCaption, color = Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "RATA KIRI" to { pos = Offset(edgePx, pos.y) },
+                        "TENGAH" to { pos = Offset((wPx - w) / 2f, pos.y) },
+                        "RATA KANAN" to { pos = Offset(wPx - w - edgePx, pos.y) },
+                    ).forEach { (t, f) ->
+                        Text(t, style = SaoTypography.chip, color = Color.White,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.85f)).clickable { onSound(); f() }.padding(horizontal = 14.dp, vertical = 8.dp))
+                    }
+                }
+            }
+        }
+    }
 }

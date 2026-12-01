@@ -1,5 +1,6 @@
 package com.aincrad.launcher.keyboard
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,12 +84,16 @@ private val SYM2 = listOf("~`|•√π÷×¶∆", "£€¥^°={}\\", "%©®™�
 fun SaoKeyboardView(svc: SaoKeyboardService) {
     val settings = remember { (svc.application as SaoLauncherApp).container.settings.settings }
     val s by settings.collectAsState(initial = SettingsSnapshot())
-    SaoTheme(themeId = s.themeId) { KeyboardBody(svc) }
+    SaoTheme(themeId = s.themeId) {
+        val tick by svc.styleTick
+        val kb = remember(tick, SaoTheme.colors) { kbStyle(svc.prefs.theme, svc.prefs.font, svc.prefs.fontScale, SaoTheme.colors) }
+        androidx.compose.runtime.CompositionLocalProvider(LocalKb provides kb) { KeyboardBody(svc) }
+    }
 }
 
 @Composable
 private fun KeyboardBody(svc: SaoKeyboardService) {
-    val colors = SaoTheme.colors
+    val colors = LocalKb.current
     var page by remember { mutableStateOf(Page.LETTERS) }
     val shift by svc.shift
     val sugg by svc.suggestions
@@ -102,7 +107,7 @@ private fun KeyboardBody(svc: SaoKeyboardService) {
         Modifier
             .fillMaxWidth()
             .background(bg)
-            .border(1.dp, colors.accent.copy(alpha = 0.5f))
+            .border(1.dp, colors.separator)
             .navigationBarsPadding()
             .padding(horizontal = 3.dp, vertical = 4.dp),
     ) {
@@ -116,7 +121,7 @@ private fun KeyboardBody(svc: SaoKeyboardService) {
                         color = if (i == 0) colors.accent else colors.textPrimary,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { svc.pickSuggestion(w) }.padding(vertical = 8.dp),
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(colors.radius)).clickable { svc.pickSuggestion(w) }.padding(vertical = 8.dp),
                     )
                     if (i < sugg.lastIndex) Box(Modifier.width(1.dp).height(20.dp).background(colors.separator))
                 }
@@ -183,7 +188,7 @@ private fun KeyRow(pad: Float = 0f, content: @Composable RowScope.() -> Unit) {
 /** Tombol huruf: ketuk = ketik, tahan = karakter alternatif (ditampilkan kecil di pojok). */
 @Composable
 private fun RowScope.CharKey(svc: SaoKeyboardService, ch: String, hold: String?, h: androidx.compose.ui.unit.Dp, upper: Boolean = false) {
-    val colors = SaoTheme.colors
+    val colors = LocalKb.current
     val view = LocalView.current
     var pressed by remember { mutableStateOf(false) }
     Box(
@@ -192,9 +197,10 @@ private fun RowScope.CharKey(svc: SaoKeyboardService, ch: String, hold: String?,
             .height(h)
             .padding(horizontal = 2.dp)
             .graphicsLayer { val k = if (pressed) 1.12f else 1f; scaleX = k; scaleY = k }
-            .clip(RoundedCornerShape(8.dp))
+            .drawBehind { if (colors.keyShadow) drawRoundRect(androidx.compose.ui.graphics.Color(0x59000000), topLeft = androidx.compose.ui.geometry.Offset(0f, 1.5.dp.toPx()), size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(colors.radius.toPx())) }
+            .clip(RoundedCornerShape(colors.radius))
             .background(if (pressed) colors.accent.copy(alpha = 0.55f) else colors.fieldBackground.copy(alpha = 0.95f))
-            .border(1.dp, if (pressed && svc.prefs.glow) colors.accent else colors.separator, RoundedCornerShape(8.dp))
+            .border(1.dp, if (pressed && svc.prefs.glow) colors.accent else colors.separator, RoundedCornerShape(colors.radius))
             .pointerInput(ch, hold) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -214,7 +220,7 @@ private fun RowScope.CharKey(svc: SaoKeyboardService, ch: String, hold: String?,
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(if (upper) ch.uppercase() else ch, style = SaoTypography.itemTitle.copy(fontSize = 20.sp), color = colors.textPrimary)
+        Text(if (upper) ch.uppercase() else ch, style = SaoTypography.itemTitle.copy(fontSize = 20.sp * colors.fontScale, fontFamily = colors.font), color = colors.textPrimary)
         if (hold != null) Text(hold, style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = colors.textSecondary, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp))
     }
 }
@@ -230,7 +236,7 @@ private fun RowScope.FuncKey(
     onDouble: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val colors = SaoTheme.colors
+    val colors = LocalKb.current
     val view = LocalView.current
     var lastTap by remember { mutableStateOf(0L) }
     Box(
@@ -238,7 +244,7 @@ private fun RowScope.FuncKey(
             .weight(weight)
             .height(h)
             .padding(horizontal = 2.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(colors.radius))
             .background(if (accent || active) colors.accent else colors.buttonIdle.copy(alpha = 0.9f))
             .clickable {
                 view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
@@ -248,21 +254,21 @@ private fun RowScope.FuncKey(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = SaoTypography.chip.copy(fontSize = 14.sp), color = if (accent || active) colors.textOnAccent else colors.buttonIdleIcon, maxLines = 1)
+        Text(label, style = SaoTypography.chip.copy(fontSize = 14.sp * colors.fontScale, fontFamily = colors.font), color = if (accent || active) colors.textOnAccent else colors.buttonIdleIcon, maxLines = 1)
     }
 }
 
 /** Hapus: ketuk = 1 huruf, tahan = berulang, geser ke kiri = hapus kata. */
 @Composable
 private fun RowScope.BackspaceKey(svc: SaoKeyboardService, h: androidx.compose.ui.unit.Dp, weight: Float) {
-    val colors = SaoTheme.colors
+    val colors = LocalKb.current
     val view = LocalView.current
     Box(
         Modifier
             .weight(weight)
             .height(h)
             .padding(horizontal = 2.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(colors.radius))
             .background(colors.buttonIdle.copy(alpha = 0.9f))
             .pointerInput(Unit) {
                 coroutineScope {
@@ -295,16 +301,16 @@ private fun RowScope.BackspaceKey(svc: SaoKeyboardService, h: androidx.compose.u
 /** Spasi: ketuk = spasi, geser kiri/kanan = gerakkan kursor. */
 @Composable
 private fun RowScope.SpaceKey(svc: SaoKeyboardService, h: androidx.compose.ui.unit.Dp, weight: Float) {
-    val colors = SaoTheme.colors
+    val colors = LocalKb.current
     val view = LocalView.current
     Box(
         Modifier
             .weight(weight)
             .height(h)
             .padding(horizontal = 2.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(colors.radius))
             .background(colors.fieldBackground.copy(alpha = 0.95f))
-            .border(1.dp, colors.accent.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+            .border(1.dp, colors.accent.copy(alpha = 0.35f), RoundedCornerShape(colors.radius))
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -334,7 +340,7 @@ private fun RowScope.SpaceKey(svc: SaoKeyboardService, h: androidx.compose.ui.un
 
 @Composable
 private fun ToolIcon(icon: ImageVector, active: Boolean, onClick: () -> Unit) {
-    val colors = SaoTheme.colors
+    val colors = LocalKb.current
     Box(
         Modifier.padding(horizontal = 3.dp).height(34.dp).width(40.dp).clip(RoundedCornerShape(50))
             .background(if (active) colors.accent else Color.Transparent).clickable(onClick = onClick),
@@ -360,7 +366,7 @@ private fun NumPad(svc: SaoKeyboardService, h: androidx.compose.ui.unit.Dp, ente
 
 @Composable
 private fun EmojiPage(svc: SaoKeyboardService, h: androidx.compose.ui.unit.Dp, onBack: () -> Unit) {
-    val colors = SaoTheme.colors
+    val colors = LocalKb.current
     var cat by remember { mutableIntStateOf(if (svc.prefs.recentEmoji.isBlank()) 1 else 0) }
     val recent = svc.prefs.recentEmoji.split(" ").filter { it.isNotBlank() }
     val cats = listOf("🕘" to recent) + EMOJI_CATEGORIES
@@ -369,7 +375,7 @@ private fun EmojiPage(svc: SaoKeyboardService, h: androidx.compose.ui.unit.Dp, o
             cats.forEachIndexed { i, (k, _) ->
                 Text(
                     k, fontSize = 20.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (i == cat) colors.accent.copy(alpha = 0.4f) else Color.Transparent)
+                    modifier = Modifier.clip(RoundedCornerShape(colors.radius)).background(if (i == cat) colors.accent.copy(alpha = 0.4f) else Color.Transparent)
                         .clickable { cat = i }.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -378,7 +384,7 @@ private fun EmojiPage(svc: SaoKeyboardService, h: androidx.compose.ui.unit.Dp, o
             items(cats[cat].second) { e ->
                 Text(
                     e, fontSize = 26.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                    modifier = Modifier.clip(RoundedCornerShape(colors.radius)).clickable {
                         svc.commitRaw(e)
                         svc.prefs.recentEmoji = (listOf(e) + recent.filter { it != e }).take(32).joinToString(" ")
                     }.padding(4.dp),
@@ -395,7 +401,7 @@ private fun EmojiPage(svc: SaoKeyboardService, h: androidx.compose.ui.unit.Dp, o
 
 @Composable
 private fun ClipPage(svc: SaoKeyboardService, h: androidx.compose.ui.unit.Dp, onBack: () -> Unit) {
-    val colors = SaoTheme.colors
+    val colors = LocalKb.current
     Column(Modifier.fillMaxWidth().height(h * 4 + 16.dp)) {
         Text("RIWAYAT CLIPBOARD (hanya di memori, hilang saat keyboard ditutup)", style = SaoTypography.itemCaption, color = colors.textSecondary, modifier = Modifier.padding(4.dp))
         if (svc.clipboard.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -404,7 +410,7 @@ private fun ClipPage(svc: SaoKeyboardService, h: androidx.compose.ui.unit.Dp, on
             items(svc.clipboard.toList()) { t ->
                 Text(
                     t, maxLines = 2, style = SaoTypography.itemTitle, color = colors.textPrimary,
-                    modifier = Modifier.fillMaxWidth().padding(2.dp).clip(RoundedCornerShape(8.dp)).background(colors.fieldBackground)
+                    modifier = Modifier.fillMaxWidth().padding(2.dp).clip(RoundedCornerShape(colors.radius)).background(colors.fieldBackground)
                         .clickable { svc.commitRaw(t) }.padding(10.dp),
                 )
             }

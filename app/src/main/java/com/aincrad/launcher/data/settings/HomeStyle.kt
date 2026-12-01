@@ -33,10 +33,21 @@ data class HomeStyle(
     val weatherOn: Boolean = true,
     /** Lokasi cuaca "nama|lat|lon"; kosong = otomatis (perkiraan dari IP). */
     val weatherPlace: String = "",
+    /** Font & warna jam: font -1 = bawaan; warna 0 tema, 1 putih, 2 gelap, 3 aksen, 4 emas. */
+    val clockFont: Int = -1,
+    val clockColor: Int = 0,
+    /** Widget cuaca terpisah: posisi (-1 = bawaan), skala, font, warna, gaya ikon (0 SAO, 1 berwarna, 2 garis, 3 emoji), bingkai kartu. */
+    val weatherX: Float = -1f,
+    val weatherY: Float = -1f,
+    val weatherScale: Float = 1f,
+    val weatherFont: Int = -1,
+    val weatherColor: Int = 0,
+    val weatherIcon: Int = 1,
+    val weatherFrame: Boolean = false,
 ) {
     fun encode(): String = listOf(
         "s=$iconShape", "r=$iconRing", "l=$showLabels", "f=$labelFont", "z=$labelSize",
-        "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "k=$clockOn", "kst=$clockStyle", "kz=$clockScale", "kc=$clockSec", "kd=$clockDate", "kx=$clockX", "ky=$clockY", "kw=$clockW", "w=$weatherOn", "wp=${weatherPlace.replace(";", "%3B")}", "b=${customBg.replace(";", "%3B")}",
+        "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "k=$clockOn", "kst=$clockStyle", "kz=$clockScale", "kc=$clockSec", "kd=$clockDate", "kx=$clockX", "ky=$clockY", "kw=$clockW", "w=$weatherOn", "wp=${weatherPlace.replace(";", "%3B")}", "kf=$clockFont", "kcol=$clockColor", "wx=$weatherX", "wy=$weatherY", "wz=$weatherScale", "wf=$weatherFont", "wcol=$weatherColor", "wi=$weatherIcon", "wfr=$weatherFrame", "b=${customBg.replace(";", "%3B")}",
     ).joinToString(";")
 
     companion object {
@@ -64,6 +75,15 @@ data class HomeStyle(
                 clockW = m["kw"]?.toFloatOrNull() ?: d.clockW,
                 weatherOn = m["w"]?.toBooleanStrictOrNull() ?: d.weatherOn,
                 weatherPlace = m["wp"]?.replace("%3B", ";").orEmpty(),
+                clockFont = m["kf"]?.toIntOrNull() ?: d.clockFont,
+                clockColor = m["kcol"]?.toIntOrNull() ?: d.clockColor,
+                weatherX = m["wx"]?.toFloatOrNull() ?: d.weatherX,
+                weatherY = m["wy"]?.toFloatOrNull() ?: d.weatherY,
+                weatherScale = m["wz"]?.toFloatOrNull() ?: d.weatherScale,
+                weatherFont = m["wf"]?.toIntOrNull() ?: d.weatherFont,
+                weatherColor = m["wcol"]?.toIntOrNull() ?: d.weatherColor,
+                weatherIcon = m["wi"]?.toIntOrNull() ?: d.weatherIcon,
+                weatherFrame = m["wfr"]?.toBooleanStrictOrNull() ?: d.weatherFrame,
                 customBg = m["b"]?.replace("%3B", ";").orEmpty(),
             )
         }

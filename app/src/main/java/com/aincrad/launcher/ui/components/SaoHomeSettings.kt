@@ -97,12 +97,21 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
         ChipRow("Gaya jam", listOf("Digital SAO", "Analog", "Minimal", "Kartu"), st.clockStyle) { i -> style { it.copy(clockStyle = i) } }
         var cz by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
         SliderRow("Ukuran jam ${(cz * 100).toInt()}%", cz, 0.6f..2f, { cz = it }) { d.onStyle(st.copy(clockScale = cz)) }
+        ChipRow("Font jam", listOf("Bawaan") + HomeFonts.map { it.first }, st.clockFont + 1) { i -> style { it.copy(clockFont = i - 1) } }
+        ChipRow("Warna jam", WidgetColors, st.clockColor) { i -> style { it.copy(clockColor = i) } }
         SaoSwitchRow("Detik", null, st.clockSec) { on -> style { it.copy(clockSec = on) } }
         SaoSwitchRow("Tanggal", null, st.clockDate) { on -> style { it.copy(clockDate = on) } }
-        ActionChip("KEMBALIKAN POSISI & LEBAR JAM", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { style { it.copy(clockX = -1f, clockY = -1f, clockW = 0f) } }
-        Text("Tahan widget di layar utama → tarik ↔ di tepi kanan untuk memanjangkan kartu, atau ketuk RATA KIRI-KANAN.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+        ActionChip("KEMBALIKAN POSISI JAM", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { style { it.copy(clockX = -1f, clockY = -1f, clockW = 0f, clockScale = 1f) } }
+        Text("Jam & cuaca adalah widget terpisah. Tahan widget di layar utama untuk menggeser, ubah ukuran (⤡), atau ratakan kiri/tengah/kanan.", style = SaoTypography.itemCaption, color = colors.textSecondary)
         SaoSwitchRow("Kartu cuaca online", "Di sebelah kanan jam. Data Open-Meteo, diperbarui tiap 30 menit.", st.weatherOn) { on -> style { it.copy(weatherOn = on) } }
-        if (st.weatherOn) WeatherPlacePicker(st.weatherPlace) { p -> onPlaySound(SaoSfx.CLICK); d.onStyle(st.copy(weatherPlace = p)) }
+        if (st.weatherOn) {
+            WeatherPlacePicker(st.weatherPlace) { p -> onPlaySound(SaoSfx.CLICK); d.onStyle(st.copy(weatherPlace = p)) }
+            ChipRow("Ikon cuaca", listOf("SAO", "Berwarna", "Garis", "Emoji"), st.weatherIcon) { i -> style { it.copy(weatherIcon = i) } }
+            ChipRow("Font cuaca", listOf("Bawaan") + HomeFonts.map { it.first }, st.weatherFont + 1) { i -> style { it.copy(weatherFont = i - 1) } }
+            ChipRow("Warna cuaca", WidgetColors, st.weatherColor) { i -> style { it.copy(weatherColor = i) } }
+            SaoSwitchRow("Kartu cuaca berbingkai", "Latar panel + garis tepi. Mati = gaya SAO transparan.", st.weatherFrame) { on -> style { it.copy(weatherFrame = on) } }
+            ActionChip("KEMBALIKAN POSISI CUACA", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { style { it.copy(weatherX = -1f, weatherY = -1f, weatherScale = 1f) } }
+        }
         var pa by remember(st.panelAlpha) { mutableFloatStateOf(st.panelAlpha) }
         SliderRow("Gelap panel ikon ${(pa * 100).toInt()}%", pa, 0f..0.9f, { pa = it }) { d.onStyle(st.copy(panelAlpha = pa)) }
         var dim by remember(st.bgDim) { mutableFloatStateOf(st.bgDim) }
@@ -381,3 +390,6 @@ private fun CheckRow(title: String, subtitle: String?, checked: Boolean, onToggl
         Text(if (checked) "☑" else "☐", style = SaoTypography.panelTitle, color = colors.accent)
     }
 }
+
+
+private val WidgetColors = listOf("Tema", "Putih", "Gelap", "Aksen", "Emas")

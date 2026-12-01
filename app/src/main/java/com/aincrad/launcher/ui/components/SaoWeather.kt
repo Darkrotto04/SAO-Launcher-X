@@ -1,5 +1,13 @@
 package com.aincrad.launcher.ui.components
 
+import androidx.compose.material.icons.outlined.Thunderstorm
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.Umbrella
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.WbCloudy
+import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -128,7 +136,8 @@ object SaoWeatherApi {
 
 /** Kartu cuaca online (diperbarui tiap 30 menit). */
 @Composable
-fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifier: Modifier = Modifier, framed: Boolean = false, fahrenheit: Boolean = false) {
+fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifier: Modifier = Modifier, framed: Boolean = false, fahrenheit: Boolean = false,
+    font: androidx.compose.ui.text.font.FontFamily? = null, tint: Color? = null, iconStyle: Int = 1) {
     fun t(c: Double) = if (fahrenheit) (c * 9.0 / 5.0 + 32.0).toInt() else c.toInt()
     var w by remember { mutableStateOf<WeatherNow?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -141,8 +150,9 @@ fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifi
     }
     val shape = RoundedCornerShape(18.dp)
     // Gaya SAO (seperti jam): tanpa kotak & border, hanya isi. framed = gaya "Kartu".
-    val main = if (framed) colors.textPrimary else colors.hudText
-    val sub = if (framed) colors.textSecondary else colors.hudText.copy(alpha = 0.85f)
+    val main = tint ?: if (framed) colors.textPrimary else colors.hudText
+    val sub = tint?.copy(alpha = 0.8f) ?: if (framed) colors.textSecondary else colors.hudText.copy(alpha = 0.85f)
+    fun androidx.compose.ui.text.TextStyle.f() = if (font != null) copy(fontFamily = font) else this
     Column(
         if (framed) modifier
             .clip(shape)
@@ -152,18 +162,18 @@ fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifi
         else modifier.padding(horizontal = 4.dp),
     ) {
         val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = if (framed) 0f else 0.45f), androidx.compose.ui.geometry.Offset(1.5f, 1.5f), 4f)
-        val cap = SaoTypography.hudDate.copy(fontSize = SaoTypography.hudDate.fontSize * scale, shadow = shadow)
+        val cap = SaoTypography.hudDate.copy(fontSize = SaoTypography.hudDate.fontSize * scale, shadow = shadow).f()
         val cur = w
         if (cur == null) {
             Text(if (failed) "Cuaca offline" else "Memuat cuaca…", style = cap, color = sub)
             return@Column
         }
         val (label, icon) = SaoWeatherApi.describe(cur.code, cur.isDay)
-        val big = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * scale, shadow = shadow)
-        val small = SaoTypography.hudClockSeconds.copy(fontSize = SaoTypography.hudClockSeconds.fontSize * scale * 0.8f, shadow = shadow)
+        val big = SaoTypography.hudClock.copy(fontSize = SaoTypography.hudClock.fontSize * scale, shadow = shadow).f()
+        val small = SaoTypography.hudClockSeconds.copy(fontSize = SaoTypography.hudClockSeconds.fontSize * scale * 0.8f, shadow = shadow).f()
         // Ikon cuaca = titik utama; kolom kanan: kota, suhu (seukuran jam) + ↑↓, kondisi (sejajar tanggal)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = label, tint = if (cur.code == 0 && cur.isDay) Color(0xFFFFD54F) else main, modifier = Modifier.size(70.dp * scale))
+            WeatherIcon(cur.code, cur.isDay, iconStyle, main, Modifier.size(70.dp * scale))
             Spacer(Modifier.width(10.dp * scale))
             Column {
                 Text(cur.city.uppercase(), style = cap, color = if (framed) colors.accent else main, maxLines = 1)
@@ -178,4 +188,40 @@ fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifi
             }
         }
     }
+}
+
+
+/** Ikon cuaca dalam beberapa gaya: 0 SAO (satu warna), 1 berwarna, 2 garis, 3 emoji. */
+@Composable
+fun WeatherIcon(code: Int, day: Boolean, style: Int, tint: Color, modifier: Modifier) {
+    val (label, filled) = SaoWeatherApi.describe(code, day)
+    if (style == 3) {
+        val e = when (code) {
+            0 -> if (day) "☀️" else "🌙"; 1, 2 -> if (day) "⛅" else "☁️"; 3 -> "☁️"; 45, 48 -> "🌫️"
+            in 51..57 -> "🌦️"; in 61..67, in 80..82 -> "🌧️"; in 71..77, 85, 86 -> "❄️"; in 95..99 -> "⛈️"; else -> "☁️"
+        }
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Text(e, fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.toSp() })
+        }
+        return
+    }
+    val vec = if (style == 2) when (code) {
+        0 -> if (day) androidx.compose.material.icons.Icons.Outlined.WbSunny else androidx.compose.material.icons.Icons.Outlined.NightsStay
+        1, 2 -> androidx.compose.material.icons.Icons.Outlined.WbCloudy
+        3 -> androidx.compose.material.icons.Icons.Outlined.Cloud
+        in 61..67, in 80..82 -> androidx.compose.material.icons.Icons.Outlined.Umbrella
+        in 71..77, 85, 86 -> androidx.compose.material.icons.Icons.Outlined.AcUnit
+        in 95..99 -> androidx.compose.material.icons.Icons.Outlined.Thunderstorm
+        else -> androidx.compose.material.icons.Icons.Outlined.Cloud
+    } else filled
+    val col = if (style == 1) when (code) {
+        0 -> if (day) Color(0xFFFFC107) else Color(0xFFB0BEC5)
+        1, 2 -> Color(0xFFFFE082)
+        3, 45, 48 -> Color(0xFFCFD8DC)
+        in 51..67, in 80..82 -> Color(0xFF64B5F6)
+        in 71..77, 85, 86 -> Color(0xFFB3E5FC)
+        in 95..99 -> Color(0xFFB388FF)
+        else -> tint
+    } else tint
+    Icon(vec, contentDescription = label, tint = col, modifier = modifier)
 }

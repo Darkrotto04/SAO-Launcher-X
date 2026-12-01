@@ -94,6 +94,7 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        styleTick.intValue++
         super.onStartInputView(info, restarting)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         val type = info?.inputType ?: 0
@@ -149,6 +150,8 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
     // setiap ketukan, keyboard macet. Hasil disimpan di cache dan dipakai oleh aksi ketik.
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val icExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    /** Naik tiap keyboard tampil agar setelan tema/font terbaru dipakai. */
+    val styleTick = androidx.compose.runtime.mutableIntStateOf(0)
     @Volatile private var cachedBefore = ""
     @Volatile private var cachedCaps = 0
     private val refreshTask = Runnable {

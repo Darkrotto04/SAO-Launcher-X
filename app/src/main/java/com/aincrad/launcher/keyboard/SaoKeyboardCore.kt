@@ -32,6 +32,17 @@ class KeyboardPrefs(ctx: Context) {
     var glow: Boolean
         get() = p.getBoolean("glow", true)
         set(v) = p.edit().putBoolean("glow", v).apply()
+    /** Tema: 0 SAO (ikut launcher), 1 iPhone Terang, 2 iPhone Gelap, 3 Gboard Gelap, 4 Neon Cyber, 5 Sakura, 6 AMOLED, 7 Kayu Klasik. */
+    var theme: Int
+        get() = p.getInt("kb_theme", 0)
+        set(v) = p.edit().putInt("kb_theme", v).apply()
+    /** Font huruf: 0 SAO, 1 Sans (gaya iPhone), 2 Serif, 3 Mono, 4 Kursif. */
+    var font: Int
+        get() = p.getInt("kb_font", 0)
+        set(v) = p.edit().putInt("kb_font", v).apply()
+    var fontScale: Float
+        get() = p.getFloat("kb_font_scale", 1f)
+        set(v) = p.edit().putFloat("kb_font_scale", v).apply()
     var recentEmoji: String
         get() = p.getString("recent_emoji", "").orEmpty()
         set(v) = p.edit().putString("recent_emoji", v).apply()
@@ -125,3 +136,50 @@ val EMOJI_CATEGORIES: List<Pair<String, List<String>>> = listOf(
     "💡" to ((0x1F4A1..0x1F4FF) + (0x1F50A..0x1F53D)),
     "🕌" to listOf(0x1F54C, 0x1F54B, 0x1F54D, 0x1F4FF, 0x262A, 0x1F319, 0x2B50, 0x1F31F, 0x2728, 0x1F64F, 0x1F932),
 ).map { (k, v) -> k to v.map { String(Character.toChars(it)) } }
+
+
+/** Warna & gaya keyboard (dipakai seluruh tombol). */
+data class KbStyle(
+    val panelBackground: androidx.compose.ui.graphics.Color,
+    val panelBackgroundAlt: androidx.compose.ui.graphics.Color,
+    val fieldBackground: androidx.compose.ui.graphics.Color,
+    val textPrimary: androidx.compose.ui.graphics.Color,
+    val textSecondary: androidx.compose.ui.graphics.Color,
+    val separator: androidx.compose.ui.graphics.Color,
+    val buttonIdle: androidx.compose.ui.graphics.Color,
+    val buttonIdleIcon: androidx.compose.ui.graphics.Color,
+    val accent: androidx.compose.ui.graphics.Color,
+    val textOnAccent: androidx.compose.ui.graphics.Color,
+    val font: androidx.compose.ui.text.font.FontFamily,
+    val fontScale: Float,
+    val radius: androidx.compose.ui.unit.Dp,
+    /** Bayangan bawah tombol (gaya iPhone). */
+    val keyShadow: Boolean = false,
+)
+
+val KbThemeNames = listOf("SAO (ikut tema)", "iPhone Terang", "iPhone Gelap", "Gboard Gelap", "Neon Cyber", "Sakura", "AMOLED", "Kayu Klasik")
+val KbFontNames = listOf("SAO", "Sans (iPhone)", "Serif", "Mono", "Kursif")
+
+val LocalKb = androidx.compose.runtime.staticCompositionLocalOf<KbStyle> { error("KbStyle belum disediakan") }
+
+fun kbStyle(theme: Int, font: Int, scale: Float, sao: com.aincrad.launcher.ui.theme.SaoColorScheme): KbStyle {
+    val C = { v: Long -> androidx.compose.ui.graphics.Color(v) }
+    val ff = when (font) {
+        1 -> androidx.compose.ui.text.font.FontFamily.SansSerif
+        2 -> androidx.compose.ui.text.font.FontFamily.Serif
+        3 -> androidx.compose.ui.text.font.FontFamily.Monospace
+        4 -> androidx.compose.ui.text.font.FontFamily.Cursive
+        else -> com.aincrad.launcher.ui.theme.Rajdhani
+    }
+    val dp = { v: Int -> androidx.compose.ui.unit.Dp(v.toFloat()) }
+    return when (theme) {
+        1 -> KbStyle(C(0xFFD1D4DB), C(0xFFCDD0D7), C(0xFFFFFFFF), C(0xFF000000), C(0xFF6B6F78), C(0x00000000), C(0xFFABB0BA), C(0xFF000000), C(0xFF007AFF), C(0xFFFFFFFF), ff, scale, dp(6), keyShadow = true)
+        2 -> KbStyle(C(0xFF2B2B2D), C(0xFF262628), C(0xFF6B6B6E), C(0xFFFFFFFF), C(0xFFBDBDC2), C(0x00000000), C(0xFF464649), C(0xFFFFFFFF), C(0xFF0A84FF), C(0xFFFFFFFF), ff, scale, dp(6), keyShadow = true)
+        3 -> KbStyle(C(0xFF202124), C(0xFF202124), C(0xFF3C4043), C(0xFFE8EAED), C(0xFF9AA0A6), C(0x00000000), C(0xFF5F6368), C(0xFFE8EAED), C(0xFF8AB4F8), C(0xFF202124), ff, scale, dp(8))
+        4 -> KbStyle(C(0xFF07070F), C(0xFF0D0B1E), C(0xFF12122A), C(0xFF00E5FF), C(0xFFFF4FD8), C(0xFF00E5FF), C(0xFF1C1340), C(0xFFFF4FD8), C(0xFFFF4FD8), C(0xFF07070F), ff, scale, dp(8))
+        5 -> KbStyle(C(0xFFFCE4EC), C(0xFFF8BBD0), C(0xFFFFFFFF), C(0xFF880E4F), C(0xFFC2185B), C(0x33C2185B), C(0xFFF48FB1), C(0xFF880E4F), C(0xFFEC407A), C(0xFFFFFFFF), ff, scale, dp(12))
+        6 -> KbStyle(C(0xFF000000), C(0xFF000000), C(0xFF141414), C(0xFFFFFFFF), C(0xFF8A8A8A), C(0xFF222222), C(0xFF0A0A0A), C(0xFFFFFFFF), C(0xFF00E5FF), C(0xFF000000), ff, scale, dp(8))
+        7 -> KbStyle(C(0xFF5D4037), C(0xFF4E342E), C(0xFFD7CCC8), C(0xFF3E2723), C(0xFF6D4C41), C(0x553E2723), C(0xFF8D6E63), C(0xFFFFF8E1), C(0xFFFFB300), C(0xFF3E2723), ff, scale, dp(6), keyShadow = true)
+        else -> KbStyle(sao.panelBackground, sao.panelBackgroundAlt, sao.fieldBackground, sao.textPrimary, sao.textSecondary, sao.separator, sao.buttonIdle, sao.buttonIdleIcon, sao.accent, sao.textOnAccent, ff, scale, dp(8))
+    }
+}

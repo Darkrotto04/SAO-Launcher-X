@@ -1,5 +1,8 @@
 package com.aincrad.launcher.keyboard
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
 import android.content.Intent
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
@@ -87,6 +90,15 @@ class SaoKeyboardSettingsActivity : SaoAppActivity() {
                     Toggle("Getar saat ketik", null, prefs.vibrate) { prefs.vibrate = it; tick++ }
                     Toggle("Suara ketik", null, prefs.sound) { prefs.sound = it; tick++ }
                     Toggle("Efek cahaya tombol", null, prefs.glow) { prefs.glow = it; tick++ }
+                    Text("TEMA KEYBOARD", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                    KbChips(KbThemeNames, prefs.theme) { prefs.theme = it; tick++ }
+                    Text("MODEL FONT", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                    KbChips(KbFontNames, prefs.font) { prefs.font = it; tick++ }
+                    var fs by remember { mutableFloatStateOf(prefs.fontScale) }
+                    Text("Ukuran huruf ${(fs * 100).toInt()}%", style = SaoTypography.chip, color = SaoAppColors.Text)
+                    Slider(fs, { fs = it }, valueRange = 0.7f..1.5f, onValueChangeFinished = { prefs.fontScale = fs; tick++ },
+                        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = SaoAppColors.Line))
+                    KbPreview(prefs.theme, prefs.font, fs)
                     var hgt by remember { mutableFloatStateOf(prefs.heightScale) }
                     Text("Tinggi keyboard ${(hgt * 100).toInt()}%", style = SaoTypography.chip, color = SaoAppColors.Text)
                     Slider(hgt, { hgt = it }, valueRange = 0.8f..1.3f, onValueChangeFinished = { prefs.heightScale = hgt },
@@ -97,10 +109,43 @@ class SaoKeyboardSettingsActivity : SaoAppActivity() {
                 Text(
                     "• Tahan huruf = angka/simbol di pojoknya\n• Geser spasi kiri/kanan = gerakkan kursor\n• Tahan ⌫ = hapus cepat, geser ⌫ ke kiri = hapus satu kata\n" +
                         "• Ketuk ⇧ 2x = huruf besar terus (caps lock)\n• Bilah atas: emoji, clipboard, mode edit (pilih/salin/tempel), ketik suara, ganti keyboard\n" +
-                        "• Tema keyboard mengikuti tema SAO yang dipilih di launcher",
+                        "• Tema & font keyboard diatur di atas; tema SAO mengikuti tema launcher",
                     style = SaoTypography.itemTitle, color = SaoAppColors.Text,
                 )
                 Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+
+    @Composable
+    private fun KbChips(names: List<String>, sel: Int, onPick: (Int) -> Unit) {
+        val accent = SaoTheme.colors.accent
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            names.forEachIndexed { i, n ->
+                Text(n, style = SaoTypography.chip, color = if (i == sel) Color(0xFF0B1424) else SaoAppColors.Text,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (i == sel) accent else Color.White.copy(alpha = 0.1f)).clickable { onPick(i) }.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+        }
+    }
+
+    /** Pratinjau baris tombol dengan tema & font terpilih. */
+    @Composable
+    private fun KbPreview(theme: Int, font: Int, scale: Float) {
+        val k = kbStyle(theme, font, scale, SaoTheme.colors)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(k.panelBackground, k.panelBackgroundAlt))).padding(6.dp)) {
+            listOf("qwertyuiop", "asdfghjkl").forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { c ->
+                        Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(k.radius)).background(k.fieldBackground), contentAlignment = Alignment.Center) {
+                            Text(c.toString(), style = SaoTypography.itemTitle.copy(fontSize = 18.sp * k.fontScale, fontFamily = k.font), color = k.textPrimary)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.weight(1.5f).height(38.dp).clip(RoundedCornerShape(k.radius)).background(k.buttonIdle), contentAlignment = Alignment.Center) { Text("⇧", color = k.buttonIdleIcon) }
+                Box(Modifier.weight(5f).height(38.dp).clip(RoundedCornerShape(k.radius)).background(k.fieldBackground), contentAlignment = Alignment.Center) { Text("spasi", style = SaoTypography.chip.copy(fontFamily = k.font), color = k.textSecondary) }
+                Box(Modifier.weight(1.5f).height(38.dp).clip(RoundedCornerShape(k.radius)).background(k.accent), contentAlignment = Alignment.Center) { Text("OK", style = SaoTypography.chip.copy(fontFamily = k.font), color = k.textOnAccent) }
             }
         }
     }
