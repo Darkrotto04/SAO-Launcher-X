@@ -296,6 +296,8 @@ data class CharacterState(
     val activePet: String? = "pixie",
     /** Equipment pet yang dimiliki. */
     val petGearOwned: Set<String> = emptySet(),
+    /** Kota yang sudah pernah dimasuki (nama WorldArea). Kota awal selalu terbuka. */
+    val visitedCities: Set<String> = emptySet(),
     /** Equipment terpasang: id pet → id gear (maks 1 per slot). */
     val petGearEquip: Map<String, List<String>> = emptyMap(),
 ) {

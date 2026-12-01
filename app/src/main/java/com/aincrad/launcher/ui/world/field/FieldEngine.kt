@@ -119,6 +119,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     /** Kota asal (gerbang yang boleh dimasuki dari field). Kota lain hanya lewat teleport. */
     var homeCity: com.aincrad.launcher.ui.world.WorldArea = com.aincrad.launcher.ui.world.WorldArea.TOWN
+    /** Kota yang gerbangnya bisa dimasuki dari field (diisi ViewModel sesuai progres). */
+    var openCities: Set<com.aincrad.launcher.ui.world.WorldArea> = emptySet()
+    /** Pesan bila gerbang kota masih terkunci. */
+    var lockedReason: (com.aincrad.launcher.ui.world.WorldArea) -> String = { "Gerbang ${it.label} terkunci" }
 
     var character: CharacterState = CharacterState()
         set(value) {
@@ -765,8 +769,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 exitCd = 3f
                 joyX = 0f
                 joyY = 0f
-                if (it.area == homeCity) events.onExit(it.area)
-                else floats += FloatText("Gerbang ${it.area.label} terkunci · pakai Teleport di Aula Utama", px, py - 130f, Color(0xFFFF8A80), false)
+                if (it.area == homeCity || it.area in openCities) events.onExit(it.area)
+                else floats += FloatText(lockedReason(it.area), px, py - 130f, Color(0xFFFF8A80), false)
             }
         }
         walking = moved

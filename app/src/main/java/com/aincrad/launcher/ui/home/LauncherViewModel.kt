@@ -798,6 +798,7 @@ class LauncherViewModel(
         val city = w.city
         val e = fieldEngine()
         e.homeCity = city
+        refreshOpenCities()
         val p = e.entryFor(city)
         e.teleport(p.x, p.y)
         // Lanjutkan navigasi quest di field
@@ -1090,15 +1091,44 @@ class LauncherViewModel(
     override fun worldOpenMap() = updateWorld { it.copy(stage = WorldStage.MAP, battle = null) }
 
     /** Teleport antar kota dari kristal di Aula Utama (satu-satunya jalan pindah kota). */
+    /** Perbarui gerbang kota yang terbuka di field sesuai kota yang sudah dikunjungi. */
+    private fun refreshOpenCities() {
+        val c = uiState.value.character
+        val e = fieldEngine()
+        e.openCities = com.aincrad.launcher.ui.world.CITY_CHAIN.filter { com.aincrad.launcher.ui.world.cityWalkable(c, it) }.toSet()
+        e.lockedReason = { a ->
+            val prev = com.aincrad.launcher.ui.world.cityPrev(a)
+            "Gerbang ${a.label} terkunci · kunjungi ${prev?.label ?: "kota sebelumnya"} dulu"
+        }
+    }
+
+    /** Masuk kota: tandai sudah dikunjungi (membuka teleport & kota berikutnya). */
+    private fun enterCity(city: WorldArea) {
+        val first = !com.aincrad.launcher.ui.world.cityVisited(uiState.value.character, city)
+        updateWorld { it.copy(stage = WorldStage.CITY, city = city, location = city, banner = null, statusOpen = false) }
+        viewModelScope.launch {
+            characterRepo.markCityVisited(city.name)
+            if (first && city != WorldArea.TOWN) {
+                soundManager.play(SaoSfx.ALERT)
+                val next = com.aincrad.launcher.ui.world.CITY_CHAIN.getOrNull(com.aincrad.launcher.ui.world.CITY_CHAIN.indexOf(city) + 1)
+                fieldNotice("Kota baru ditemukan: ${city.label}! Teleport ke kota ini kini terbuka." + (next?.let { " Berikutnya: ${it.label}." } ?: ""))
+            }
+        }
+    }
+
     override fun worldTeleport(city: WorldArea) {
         val c = uiState.value.character
+        if (!com.aincrad.launcher.ui.world.cityVisited(c, city)) {
+            showInfo("${city.label} belum ditemukan. Jalan kaki lewat field dari ${com.aincrad.launcher.ui.world.cityPrev(city)?.label ?: "kota sebelumnya"} ke gerbang ${city.label}, lalu teleport akan terbuka.")
+            return
+        }
         val (lv, cost) = com.aincrad.launcher.ui.world.teleportReq(city)
         if (c.level < lv) { showInfo("Butuh LV $lv untuk teleport ke ${city.label}."); return }
         if (c.col < cost) { showInfo("Gold kurang. Teleport ke ${city.label} butuh ${com.aincrad.launcher.domain.model.formatAmount(cost)} Gold."); return }
         viewModelScope.launch {
             characterRepo.addCol(-cost)
             soundManager.play(SaoSfx.ALERT)
-            updateWorld { it.copy(stage = WorldStage.CITY, city = city, location = city, banner = null, statusOpen = false) }
+            enterCity(city)
             fieldNotice("✦ Teleport ke ${city.label}")
         }
     }
@@ -1107,8 +1137,20 @@ class LauncherViewModel(
         val w = local.value.world
         // Pindah kota hanya lewat teleport di Aula Utama
         if (area.city && w != null && area != w.city) {
-            // Pilih kota lain di World Map = langsung teleport (syarat LV & Gold tetap berlaku).
-            worldTeleport(area)
+            val c = uiState.value.character
+            when {
+                // Dari gerbang field (jalan kaki) atau kota sudah ditemukan → masuk/teleport
+                w.stage == WorldStage.FIELD && com.aincrad.launcher.ui.world.cityWalkable(c, area) -> enterCity(area)
+                com.aincrad.launcher.ui.world.cityVisited(c, area) -> worldTeleport(area)
+                com.aincrad.launcher.ui.world.cityWalkable(c, area) -> {
+                    // Belum ditemukan tapi kota sebelumnya sudah: jalan otomatis ke gerbangnya lewat field
+                    if (w.stage != WorldStage.FIELD) worldLeaveCity()
+                    fieldEngine().exits.firstOrNull { it.area == area }?.let { ex -> fieldEngine().navTo(ex.x + (ex.entryX - ex.x) * 0.15f, ex.y + (ex.entryY - ex.y) * 0.15f, hunt = false) }
+                    updateWorld { it.copy(stage = WorldStage.FIELD) }
+                    fieldNotice("Berjalan ke ${area.label}…")
+                }
+                else -> showInfo("${area.label} masih terkunci. Kota harus dibuka berurutan: Dawnhold → Pelabuhan Marisa → Desa Sylvaria → Benteng Ironcrest. Kunjungi ${com.aincrad.launcher.ui.world.cityPrev(area)?.label} dulu.")
+            }
             return
         }
         // Area field: masuk lewat gerbang kota lalu jalan kaki (tanpa lompat)
@@ -1125,7 +1167,7 @@ class LauncherViewModel(
         }
         if (area != WorldArea.FLOOR2) updateWorld { it.copy(location = area) }
         when {
-            area.city -> updateWorld { it.copy(stage = WorldStage.CITY, city = area, banner = null, statusOpen = false) }
+            area.city -> enterCity(area)
             area == WorldArea.ARENA -> worldHunt()
             area == WorldArea.FLOOR2 -> showInfo(
                 if (uiState.value.character.questIndex >= QuestBook.main.size) "Floor 2 segera hadir di update berikutnya."

@@ -664,6 +664,17 @@ internal fun TopIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onCl
 }
 
 
+/** Urutan kota di Floor 1: harus dikunjungi bertahap lewat field, tidak bisa dilompati. */
+val CITY_CHAIN = listOf(WorldArea.TOWN, WorldArea.PORT, WorldArea.SYLVARIA, WorldArea.FORTRESS)
+
+fun cityVisited(c: CharacterState, city: WorldArea): Boolean = city == WorldArea.TOWN || city.name in c.visitedCities
+
+/** Kota sebelumnya di rantai (harus dikunjungi dulu sebelum masuk [city] lewat field). */
+fun cityPrev(city: WorldArea): WorldArea? = CITY_CHAIN.indexOf(city).takeIf { it > 0 }?.let { CITY_CHAIN[it - 1] }
+
+/** Boleh masuk lewat gerbang field: sudah pernah dikunjungi, atau kota sebelumnya sudah dikunjungi. */
+fun cityWalkable(c: CharacterState, city: WorldArea): Boolean = cityVisited(c, city) || cityPrev(city)?.let { cityVisited(c, it) } == true
+
 /** Syarat level & biaya teleport ke kota. */
 fun teleportReq(city: WorldArea): Pair<Int, Long> = when (city) {
     WorldArea.PORT -> 10 to 300L
@@ -678,7 +689,8 @@ internal fun TeleportContent(current: WorldArea, character: CharacterState, onTe
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         WorldArea.entries.filter { it.city && it != current }.forEach { dest ->
             val (lv, cost) = teleportReq(dest)
-            val ok = character.level >= lv && character.col >= cost
+            val found = cityVisited(character, dest)
+            val ok = found && character.level >= lv && character.col >= cost
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                     .background(Color.White.copy(alpha = if (ok) 0.1f else 0.04f))
@@ -689,11 +701,15 @@ internal fun TeleportContent(current: WorldArea, character: CharacterState, onTe
             ) {
                 Column(Modifier.weight(1f)) {
                     Text("✦ " + dest.label, style = SaoTypography.chip, color = Color.White)
-                    Text("LV $lv+ · ${com.aincrad.launcher.domain.model.formatAmount(cost)} Gold", style = SaoTypography.itemCaption, color = if (ok) Color(0xFFFFD54F) else Color(0xFFFF8A80))
+                    Text(
+                        if (found) "LV $lv+ · ${com.aincrad.launcher.domain.model.formatAmount(cost)} Gold"
+                        else "Belum ditemukan · jalan kaki dari ${cityPrev(dest)?.label ?: "-"} lewat field",
+                        style = SaoTypography.itemCaption, color = if (ok) Color(0xFFFFD54F) else Color(0xFFFF8A80),
+                    )
                 }
-                Text(if (ok) "TELEPORT ›" else if (character.level < lv) "LV KURANG" else "GOLD KURANG", style = SaoTypography.chip, color = if (ok) Color(0xFFB388FF) else Color.Gray)
+                Text(if (ok) "TELEPORT ›" else if (!found) "TERKUNCI" else if (character.level < lv) "LV KURANG" else "GOLD KURANG", style = SaoTypography.chip, color = if (ok) Color(0xFFB388FF) else Color.Gray)
             }
         }
-        Text("Gerbang kota lain di field terkunci; pindah kota hanya lewat kristal ini.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+        Text("Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Dawnhold → Marisa → Sylvaria → Ironcrest.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
     }
 }

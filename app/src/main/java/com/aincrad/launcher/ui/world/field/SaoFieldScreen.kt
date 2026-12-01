@@ -660,7 +660,7 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
             drawPath(Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close() }, Color.White, style = Stroke(1f))
         }
         // Gerbang kota: kota asal terbuka (putih), lainnya terkunci (abu)
-        engine.exits.forEach { ex -> drawCircle(if (ex.area == engine.homeCity) Color.White else Color(0x88FFFFFF), radius = 4f, center = m(ex.x, ex.y)) }
+        engine.exits.forEach { ex -> drawCircle(if (ex.area == engine.homeCity || ex.area in engine.openCities) Color.White else Color(0x88FFFFFF), radius = 4f, center = m(ex.x, ex.y)) }
         if (engine.navigating) drawLine(Color(0xFFFFD54F), m(engine.px, engine.py), m(engine.navX, engine.navY), strokeWidth = 1.5f)
         drawCircle(Color.White, radius = 4.5f, center = m(engine.px, engine.py))
         drawCircle(Color(0xFF29B6F6), radius = 3f, center = m(engine.px, engine.py))

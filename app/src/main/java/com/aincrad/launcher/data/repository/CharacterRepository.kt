@@ -416,6 +416,14 @@ class CharacterRepository(context: Context) {
 
     private fun encodePetEquip(m: Map<String, List<String>>) = m.entries.filter { it.value.isNotEmpty() }.joinToString(";") { "${it.key}:${it.value.joinToString(",")}" }
 
+    /** Tandai kota sudah dikunjungi (membuka teleport & kota berikutnya). */
+    suspend fun markCityVisited(name: String) {
+        store.edit { prefs ->
+            val set = prefs[KEY_VISITED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+            if (name !in set) prefs[KEY_VISITED] = (set + name).joinToString(",")
+        }
+    }
+
     suspend fun buyPetGear(id: String): String? {
         val g = com.aincrad.launcher.domain.model.PetGears.get(id) ?: return "Item tidak dikenal."
         var error: String? = null
@@ -829,6 +837,7 @@ class CharacterRepository(context: Context) {
             pets = decodePets(prefs),
             activePet = prefs[KEY_ACTIVE_PET] ?: "pixie",
             petGearOwned = prefs[KEY_PET_GEAR]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            visitedCities = prefs[KEY_VISITED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             petGearEquip = decodePetEquip(prefs),
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             hybrid = prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList(),
@@ -916,6 +925,7 @@ class CharacterRepository(context: Context) {
         val KEY_PETS = stringPreferencesKey("pets")
         val KEY_ACTIVE_PET = stringPreferencesKey("active_pet")
         val KEY_PET_GEAR = stringPreferencesKey("pet_gear")
+        val KEY_VISITED = stringPreferencesKey("visited_cities")
         val KEY_PET_EQUIP = stringPreferencesKey("pet_equip")
     }
 }

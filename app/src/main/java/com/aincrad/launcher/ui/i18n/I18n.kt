@@ -1490,6 +1490,7 @@ object L {
         m["\$ PASAR & BANK"] = "\$ MARKET & BANK"
         m["! BALAI TETUA"] = "! ELDER HALL"
         m["♞ KANDANG"] = "♞ STABLE"
+        m["Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Dawnhold → Marisa → Sylvaria → Ironcrest."] = "Two ways to travel: teleport to a city you have visited, or walk through the field to the next city's gate. Cities unlock in order: Dawnhold → Marisa → Sylvaria → Ironcrest."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -1705,6 +1706,12 @@ object L {
         m["EXP didapat dari monster, quest, bonus login harian, dan membuka aplikasi di HP (+2, maks 100/hari).\n\nTiap naik level kamu dapat 3 poin atribut (sekarang: {0} poin).\n• STR: serangan fisik.  • AGI: kecepatan & pertahanan.\n• VIT: HP & pertahanan.  • INT: MP & sihir.\n• DEX: kritikal & serangan.  • LUK: peluang drop."] = "EXP comes from monsters, quests, the daily login bonus, and opening apps on the phone (+2, max 100/day).\n\nEach level up gives 3 attribute points (now: {0} points).\n• STR: physical attack.  • AGI: speed & defense.\n• VIT: HP & defense.  • INT: MP & magic.\n• DEX: critical & attack.  • LUK: drop chance."
         m["Tas mulai 16 slot dan bertambah 4 slot tiap 5 level (sekarang {0}). Tab tas baru terbuka tiap 24 slot.\n\nSlot buff aktif: {1} (bertambah tiap 10 level). Buff datang dari ras, kelas, tunggangan dan berkah harian."] = "The bag starts at 16 slots and grows by 4 slots every 5 levels (now {0}). A new bag tab opens every 24 slots.\n\nActive buff slots: {1} (more every 10 levels). Buffs come from race, class, mounts and daily blessings."
         m["Tingkat berikutnya: {0}.\nSyarat: LV {1} (kamu LV {2}) dan {3} Gold (kamu {4}).\nHadiah: {5}."] = "Next rank: {0}.\nRequirements: LV {1} (you LV {2}) and {3} Gold (you {4}).\nReward: {5}."
+        m["Belum ditemukan · jalan kaki dari {0} lewat field"] = "Not discovered · walk from {0} through the field"
+        m["Gerbang {0} terkunci · kunjungi {1} dulu"] = "{0} gate locked · visit {1} first"
+        m["Kota baru ditemukan: {0}! Teleport ke kota ini kini terbuka.{1}"] = "New city discovered: {0}! Teleport to this city is now unlocked.{1}"
+        m[" Berikutnya: {0}."] = " Next: {0}."
+        m["{0} belum ditemukan. Jalan kaki lewat field dari {1} ke gerbang {2}, lalu teleport akan terbuka."] = "{0} not discovered yet. Walk through the field from {1} to the {2} gate, then teleport unlocks."
+        m["{0} masih terkunci. Kota harus dibuka berurutan: Dawnhold → Pelabuhan Marisa → Desa Sylvaria → Benteng Ironcrest. Kunjungi {1} dulu."] = "{0} is still locked. Cities unlock in order: Dawnhold → Marisa Harbor → Sylvaria Village → Ironcrest Fortress. Visit {1} first."
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {
