@@ -236,7 +236,8 @@ fun DrawScope.renderField(
 // ---------------------------------------------------------------------------
 
 private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, right: Float, bottom: Float) {
-    drawRect(Color(0xFF79B043), topLeft = Offset(left, top), size = Size(right - left, bottom - top))
+    // Tekstur rumput lebat (seamless) sebagai dasar
+    drawRect(GroundTextures.meadow, topLeft = Offset(left, top), size = Size(right - left, bottom - top))
     // Warna bioma (hutan lebat, dataran tinggi, salju, pantai) — sama dengan minimap
     run {
         val cell = 500f
@@ -245,14 +246,18 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
             var gy = (top / cell).toInt() - 2
             while (gy * cell < bottom + cell * 2) {
                 val cx = gx * cell + cell / 2; val cy = gy * cell + cell / 2
-                val col = when (engine.biomeAt(cx, cy)) {
-                    FieldEngine.Biome.FOREST -> Color(0xFF4E8A33)
-                    FieldEngine.Biome.HIGHLAND -> Color(0xFFA39A80)
-                    FieldEngine.Biome.SNOW -> Color(0xFFE9F2F8)
-                    FieldEngine.Biome.SHORE -> Color(0xFFE6D5A3)
+                val tex = when (engine.biomeAt(cx, cy)) {
+                    FieldEngine.Biome.FOREST -> GroundTextures.forest
+                    FieldEngine.Biome.HIGHLAND -> GroundTextures.highland
+                    FieldEngine.Biome.SNOW -> GroundTextures.snow
+                    FieldEngine.Biome.SHORE -> GroundTextures.shore
                     FieldEngine.Biome.MEADOW -> null
                 }
-                if (col != null) drawOval(col, topLeft = Offset(cx - cell * 0.85f, cy - cell * 0.85f), size = Size(cell * 1.7f, cell * 1.7f))
+                if (tex != null) {
+                    // Tepi lembut: lingkar luar tipis lalu inti penuh
+                    drawOval(tex, topLeft = Offset(cx - cell * 0.95f, cy - cell * 0.95f), size = Size(cell * 1.9f, cell * 1.9f), alpha = 0.45f)
+                    drawOval(tex, topLeft = Offset(cx - cell * 0.82f, cy - cell * 0.82f), size = Size(cell * 1.64f, cell * 1.64f))
+                }
                 gy++
             }
             gx++
@@ -305,8 +310,8 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
         }
         drawPath(path, Color(0x22000000), style = Stroke(width = 150f, cap = StrokeCap.Round, join = join))
         drawPath(path, Color(0xFFA48A5C), style = Stroke(width = 124f, cap = StrokeCap.Round, join = join))
-        drawPath(path, Color(0xFFCDB884), style = Stroke(width = 104f, cap = StrokeCap.Round, join = join))
-        drawPath(path, Color(0xFFDCCB9C), style = Stroke(width = 60f, cap = StrokeCap.Round, join = join))
+        drawPath(path, GroundTextures.path, style = Stroke(width = 108f, cap = StrokeCap.Round, join = join))
+        drawPath(path, Color(0x22FFF3D6), style = Stroke(width = 50f, cap = StrokeCap.Round, join = join))
         drawPath(path, Color(0x33A48A5C), style = Stroke(width = 4f, cap = StrokeCap.Round, join = join, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(30f, 22f))))
         // Kerikil deterministik di sepanjang jalan
         p.zipWithNext().forEachIndexed { si, (a, b) ->

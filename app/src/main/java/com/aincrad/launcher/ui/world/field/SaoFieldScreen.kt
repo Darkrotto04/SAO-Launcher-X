@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.world.field
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -448,7 +449,11 @@ fun SaoFieldScreen(
                         .border(2.dp, if (engine.dashCd > 0f) Color.Gray else Color(0xFFFFD54F), CircleShape)
                         .pressAction { onPlaySound(SaoSfx.CLICK); engine.dash() },
                     contentAlignment = Alignment.Center,
-                ) { Text("DASH", style = SaoTypography.chip.copy(fontSize = 10.sp), color = Color.White) }
+                ) {
+                    val dcd by androidx.compose.runtime.produceState(0f, engine) { while (true) { androidx.compose.runtime.withFrameNanos { }; value = engine.dashCd } }
+                    if (dcd > 0f) Text("%.1f".format(dcd), style = SaoTypography.chip.copy(fontSize = 13.sp), color = Color.White)
+                    else Text("DASH", style = SaoTypography.chip.copy(fontSize = 10.sp), color = Color.White)
+                }
                 // LARI (toggle)
                 Text(
                     if (engine.running) "LARI ✓" else "LARI",
@@ -776,23 +781,43 @@ private fun SkillButton(
     onPlaySound: (SaoSfx) -> Unit,
     ring: Color = Color(0xFF80DEEA),
 ) {
-    val cd = engine.skillCd[skill.ordinal]
-    val fraction = if (cd > 0f) cd / engine.cooldownOf(skill) else 0f
+    // Dibaca tiap frame agar hitung mundur cooldown selalu tampil (gaya MOBA)
+    val cd by androidx.compose.runtime.produceState(0f, engine, skill) {
+        while (true) { androidx.compose.runtime.withFrameNanos { }; value = engine.skillCd[skill.ordinal] }
+    }
+    val total = engine.cooldownOf(skill).coerceAtLeast(0.1f)
+    val fraction = if (cd > 0f) (cd / total).coerceIn(0f, 1f) else 0f
     val locked = !engine.skillUnlocked(skill)
+    val cost = when {
+        skill == FieldSkill.CLASS_SKILL -> engine.character.charClass.skillMpCost
+        skill.scrollSlot >= 0 -> engine.scrollOf(skill)?.mpCost ?: 0
+        else -> skill.mpCost
+    }
+    val noMp = engine.mp < cost
+    // Kilatan saat skill siap lagi
+    val flash = remember { androidx.compose.animation.core.Animatable(0f) }
+    var wasCooling by remember { mutableStateOf(false) }
+    LaunchedEffect(cd > 0f) {
+        if (cd > 0f) wasCooling = true
+        else if (wasCooling) { wasCooling = false; flash.snapTo(1f); flash.animateTo(0f, androidx.compose.animation.core.tween(450)) }
+    }
     Box(
         modifier = modifier
             .size(58.dp)
+            .graphicsLayer { val k = 1f + flash.value * 0.12f; scaleX = k; scaleY = k }
             .clip(CircleShape)
             .background(Brush.radialGradient(listOf(Color(0xE62B3A4A), Color(0xE60E141B))))
-            .border(2.dp, ring, CircleShape)
+            .border(2.dp, if (fraction > 0f || locked) Color(0xFF546E7A) else ring, CircleShape)
             .pressAction {
                 if (engine.skillCd[skill.ordinal] <= 0f) onPlaySound(SaoSfx.CLICK)
                 engine.pressSkill(skill)
             },
         contentAlignment = Alignment.Center,
     ) {
-        SkillGlyphIcon(glyph, Modifier.size(30.dp).offset(y = (-4).dp))
-        Text(
+        Box(Modifier.graphicsLayer { alpha = if (fraction > 0f || locked) 0.35f else 1f }) {
+            SkillGlyphIcon(glyph, Modifier.size(30.dp).offset(y = (-4).dp))
+        }
+        if (fraction <= 0f && !locked) Text(
             label,
             style = SaoTypography.chip.copy(fontSize = 8.sp),
             color = Color.White,
@@ -804,11 +829,22 @@ private fun SkillButton(
             }
         } else if (fraction > 0f) {
             Canvas(Modifier.fillMaxSize()) {
-                drawArc(Color(0xB3000000), -90f + 360f * (1f - fraction), 360f * fraction, useCenter = true)
-                drawArc(ring, -90f, 360f * (1f - fraction), useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+                // Sapuan gelap searah jarum jam + cincin progres (seperti Mobile Legends)
+                drawArc(Color(0xA6000000), -90f + 360f * (1f - fraction), 360f * fraction, useCenter = true)
+                drawArc(ring, -90f, 360f * (1f - fraction), useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(3.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
-            Text(if (cd < 10f) "%.1f".format(cd) else "${cd.roundToInt()}", style = SaoTypography.itemTitle, color = Color.White)
+            Text(
+                if (cd < 10f) "%.1f".format(cd) else "${cd.roundToInt()}",
+                style = SaoTypography.itemTitle.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(1f, 1f), 4f)),
+                color = Color.White,
+            )
+        } else if (noMp) {
+            Box(Modifier.fillMaxSize().background(Color(0x663949AB)), contentAlignment = Alignment.BottomCenter) {
+                Text("MP", style = SaoTypography.chip.copy(fontSize = 9.sp), color = Color(0xFF90CAF9), modifier = Modifier.padding(bottom = 4.dp))
+            }
         }
+        if (flash.value > 0f) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash.value * 0.5f)))
     }
 }
 

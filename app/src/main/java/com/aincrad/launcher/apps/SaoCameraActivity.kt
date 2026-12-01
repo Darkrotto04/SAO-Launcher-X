@@ -1,5 +1,6 @@
 package com.aincrad.launcher.apps
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -734,20 +735,21 @@ class SaoCameraActivity : SaoAppActivity() {
                         }
                     }
                     .pointerInput(camera, evRange) {
-                        // Tahan lalu geser atas/bawah = atur cahaya (EV) di titik itu
+                        // Geser atas/bawah (langsung, tanpa tahan) = atur cahaya (EV); ringan: seluruh rentang ±EV ≈ 180dp
                         var startEv = 0
                         var acc = 0f
-                        detectDragGesturesAfterLongPress(
+                        detectVerticalDragGestures(
                             onDragStart = { p ->
                                 if (camera != null) {
-                                    focusOk = null; lockPoint = p; focusPoint = p; focusAt(p)
+                                    if (focusPoint == null) { focusOk = null; lockPoint = p; focusPoint = p; focusAt(p) }
                                     startEv = ev; acc = 0f; evDrag = true; evShownAt = System.currentTimeMillis()
                                 }
                             },
-                            onDrag = { ch, d ->
+                            onVerticalDrag = { ch, dy ->
                                 ch.consume()
-                                acc -= d.y
-                                val step = 14.dp.toPx()
+                                acc -= dy
+                                val span = (evRange.upper - evRange.lower).coerceAtLeast(1)
+                                val step = (180.dp.toPx() / span).coerceIn(3.dp.toPx(), 14.dp.toPx())
                                 ev = (startEv + (acc / step).toInt()).coerceIn(evRange.lower, evRange.upper)
                                 evShownAt = System.currentTimeMillis()
                             },
