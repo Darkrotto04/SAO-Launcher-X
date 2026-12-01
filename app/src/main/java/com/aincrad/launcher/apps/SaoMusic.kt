@@ -297,7 +297,8 @@ class SaoMusicService : Service() {
         ticker?.cancel()
         exo.stop()
         prepared = false
-        SaoMusic.mutable.update { it.copy(playing = false, buffering = false) }
+        // Musik dihentikan: kosongkan lagu aktif agar pulau musik ikut hilang.
+        SaoMusic.mutable.update { it.copy(playing = false, buffering = false, index = -1, position = 0) }
         LyricsOverlay.hide(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -365,13 +366,20 @@ class SaoMusicService : Service() {
         runCatching { ServiceCompat.startForeground(this, NOTIF_ID, n, type) }
     }
 
+    /** Aplikasi musik ditutup dari Recent Apps: hentikan musik & pulau musik. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopAll()
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         SaoMusic.service = null
         ticker?.cancel()
         scope.cancel()
         exo.release()
         session.release()
-        SaoMusic.mutable.update { it.copy(playing = false) }
+        SaoMusic.mutable.update { it.copy(playing = false, index = -1, position = 0) }
         super.onDestroy()
     }
 }
