@@ -339,7 +339,7 @@ class SaoGestureService : AccessibilityService() {
                 add(MenuItem("📷", "Screenshot") { scope.launch { kotlinx.coroutines.delay(350); performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) } })
                 add(MenuItem("🔒", "Kunci layar") { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) })
             }
-            add(MenuItem("⏻", "Menu daya") { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) })
+            add(MenuItem("POWER", "Menu daya") { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) })
             add(MenuItem("◫", "Layar terpisah") { performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) })
             add(MenuItem("◉", "SAO Kamera") { openApp("SaoCameraActivity") })
             add(MenuItem("🌐", "SAO Browser") { openApp("SaoBrowserActivity") })
@@ -392,7 +392,11 @@ class SaoGestureService : AccessibilityService() {
                         setStroke(dp(1), if (home) accent else Color.argb(150, 79, 195, 247))
                     }
                     layoutParams = LinearLayout.LayoutParams(tile, tile).apply { if (i > 0) leftMargin = gap }
-                    addView(TextView(this@SaoGestureService).apply {
+                    if (it.icon == "POWER") {
+                        addView(PowerIconView(this@SaoGestureService).apply {
+                            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+                        })
+                    } else addView(TextView(this@SaoGestureService).apply {
                         text = it.icon; textSize = 24f; gravity = Gravity.CENTER
                         setTextColor(if (home) Color.parseColor("#0B1424") else Color.WHITE)
                     })
@@ -507,5 +511,24 @@ private class BottomView(ctx: Context, private val onUp: () -> Unit, private val
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
         c.drawRoundRect(w * 0.3f, height * 0.45f, w * 0.7f, height * 0.45f + 4 * d, 2 * d, 2 * d, bar)
+    }
+}
+
+/** Ikon power standar: lingkaran terbuka di atas + garis vertikal di tengah. */
+private class PowerIconView(ctx: Context) : View(ctx) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = Color.parseColor("#FF5252")
+    }
+
+    override fun onDraw(c: Canvas) {
+        val s = minOf(width, height).toFloat()
+        paint.strokeWidth = s * 0.11f
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = s * 0.36f
+        c.drawArc(cx - r, cy - r + s * 0.04f, cx + r, cy + r + s * 0.04f, -55f, 290f, false, paint)
+        c.drawLine(cx, cy - r - s * 0.04f, cx, cy + s * 0.02f, paint)
     }
 }

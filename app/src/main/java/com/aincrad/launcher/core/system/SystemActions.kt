@@ -166,7 +166,11 @@ class SystemActions(context: Context) {
         val target = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
         val sao = Intent(appContext, com.aincrad.launcher.apps.SaoMusicActivity::class.java)
         val chooser = Intent.createChooser(target, com.aincrad.launcher.ui.i18n.tr("Pilih aplikasi musik"))
-            .putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(sao))
+            .putExtra(
+                Intent.EXTRA_INITIAL_INTENTS,
+                // LabeledIntent agar ikon khusus SAO Music dipakai, bukan ikon launcher.
+                arrayOf(android.content.pm.LabeledIntent(sao, appContext.packageName, "SAO Music", com.aincrad.launcher.R.mipmap.ic_app_music)),
+            )
         return start(chooser) || start(sao) || openFirstInstalled(MUSIC_PACKAGES)
     }
 

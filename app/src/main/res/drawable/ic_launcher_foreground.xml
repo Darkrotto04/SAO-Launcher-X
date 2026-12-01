@@ -1,22 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ikon orisinal: cincin menu oranye + pedang sederhana -->
+<!-- Ikon orisinal SAO Launcher X: dua pedang lengkung menyilang di bawah -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFF9800"
-        android:strokeWidth="3"
-        android:pathData="M54,30a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M52.5,38L54,33L55.5,38L55.5,63L52.5,63Z" />
-    <path
-        android:fillColor="#FFFFA726"
-        android:pathData="M46,63L62,63L62,66L46,66Z" />
-    <path
-        android:fillColor="#FFDCDCDC"
-        android:pathData="M53,66L55,66L55,74L53,74Z" />
+    <path android:fillColor="#FFE8EEF5" android:pathData="M42.52,72.81 L43.55,71.45 L44.59,70.10 L45.65,68.76 L46.71,67.42 L47.78,66.09 L48.85,64.76 L49.94,63.45 L51.04,62.14 L52.14,60.83 L53.25,59.54 L54.37,58.25 L55.50,56.96 L56.64,55.69 L57.79,54.42 L58.95,53.16 L60.11,51.90 L61.28,50.65 L62.47,49.41 L63.66,48.18 L64.86,46.95 L66.06,45.73 L67.28,44.52 L68.51,43.31 L69.74,42.11 L71.41,41.26 L73.09,40.42 L74.78,39.59 L76.48,38.76 L78.19,37.94 L79.90,37.12 L83.03,36.42 L79.90,37.12 L78.80,38.42 L77.70,39.73 L76.61,41.05 L75.53,42.37 L74.46,43.70 L73.40,45.04 L72.11,46.19 L70.82,47.35 L69.55,48.52 L68.29,49.70 L67.03,50.88 L65.78,52.07 L64.54,53.26 L63.31,54.46 L62.09,55.67 L60.88,56.89 L59.68,58.11 L58.48,59.34 L57.29,60.58 L56.12,61.83 L54.95,63.08 L53.79,64.34 L52.64,65.60 L51.49,66.87 L50.36,68.15 L49.23,69.44 L48.12,70.73 L47.01,72.03 L45.91,73.34 L44.82,74.65 Z" />
+    <path android:fillColor="#FF5D3A1A" android:pathData="M36.27,81.26 L41.95,74.16 L44.30,76.03 L38.61,83.14 Z" />
+    <path android:fillColor="#FFFFA726" android:pathData="M38.44,71.35 L40.19,69.16 L49.56,76.65 L47.81,78.84 Z" />
+    <path android:fillColor="#FFFFA726" android:pathData="M33.99,83.76 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 Z" />
+    <path android:fillColor="#FFE8EEF5" android:pathData="M65.48,72.81 L64.45,71.45 L63.41,70.10 L62.35,68.76 L61.29,67.42 L60.22,66.09 L59.15,64.76 L58.06,63.45 L56.96,62.14 L55.86,60.83 L54.75,59.54 L53.63,58.25 L52.50,56.96 L51.36,55.69 L50.21,54.42 L49.05,53.16 L47.89,51.90 L46.72,50.65 L45.53,49.41 L44.34,48.18 L43.14,46.95 L41.94,45.73 L40.72,44.52 L39.49,43.31 L38.26,42.11 L36.59,41.26 L34.91,40.42 L33.22,39.59 L31.52,38.76 L29.81,37.94 L28.10,37.12 L24.97,36.42 L28.10,37.12 L29.20,38.42 L30.30,39.73 L31.39,41.05 L32.47,42.37 L33.54,43.70 L34.60,45.04 L35.89,46.19 L37.18,47.35 L38.45,48.52 L39.71,49.70 L40.97,50.88 L42.22,52.07 L43.46,53.26 L44.69,54.46 L45.91,55.67 L47.12,56.89 L48.32,58.11 L49.52,59.34 L50.71,60.58 L51.88,61.83 L53.05,63.08 L54.21,64.34 L55.36,65.60 L56.51,66.87 L57.64,68.15 L58.77,69.44 L59.88,70.73 L60.99,72.03 L62.09,73.34 L63.18,74.65 Z" />
+    <path android:fillColor="#FF5D3A1A" android:pathData="M71.73,81.26 L66.05,74.16 L63.70,76.03 L69.39,83.14 Z" />
+    <path android:fillColor="#FFFFA726" android:pathData="M69.56,71.35 L67.81,69.16 L58.44,76.65 L60.19,78.84 Z" />
+    <path android:fillColor="#FFFFA726" android:pathData="M69.61,83.76 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 Z" />
 </vector>
