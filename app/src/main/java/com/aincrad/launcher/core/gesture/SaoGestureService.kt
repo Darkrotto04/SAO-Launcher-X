@@ -80,7 +80,7 @@ class SaoGestureService : AccessibilityService() {
         edges.forEach { it.visibility = vis }
         bottom?.visibility = vis
         ball?.visibility = vis
-        island?.visibility = if (l || !islandWanted) View.GONE else View.VISIBLE
+        if (l || !islandWanted) island?.detach() else island?.attach()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -112,7 +112,7 @@ class SaoGestureService : AccessibilityService() {
 
     override fun onDestroy() {
         removeAll()
-        safeRemove(island); island = null
+        island?.detach(); island = null
         runCatching { unregisterReceiver(screenReceiver) }
         scope.cancel()
         super.onDestroy()
@@ -222,107 +222,27 @@ class SaoGestureService : AccessibilityService() {
 
     // ------------------------------------------------------------------ pulau musik (Dynamic Island)
 
-    private var island: LinearLayout? = null
+    private var island: SaoDynamicIsland? = null
     private var islandWanted = false
-    private var islandExpanded = false
-    private var islandDisc: android.widget.ImageView? = null
-    private var islandTitle: TextView? = null
-    private var islandControls: LinearLayout? = null
-    private var islandPlay: TextView? = null
-    private var islandArtist: TextView? = null
-    private var discAnim: android.animation.ObjectAnimator? = null
     private var lastArtUri: String? = null
+    private var islandArt: android.graphics.Bitmap? = null
 
     private fun startIsland() {
         scope.launch {
             com.aincrad.launcher.apps.SaoMusic.state.collect { s ->
                 islandWanted = cfg.island && s.current != null
-                if (!islandWanted) { island?.visibility = View.GONE; discAnim?.pause(); return@collect }
-                if (island == null) addIsland()
-                island?.visibility = if (locked) View.GONE else View.VISIBLE
+                if (!islandWanted) { island?.collapse(); island?.detach(); return@collect }
+                if (island == null) {
+                    island = SaoDynamicIsland(this@SaoGestureService, wm) { openApp("SaoMusicActivity") }
+                }
+                if (locked) island?.detach() else island?.attach()
                 val t = s.current!!
-                islandTitle?.text = t.title
-                islandArtist?.text = t.artist
-                islandPlay?.text = if (s.playing) "❚❚" else "▶"
-                if (s.playing) { if (discAnim?.isStarted == true) discAnim?.resume() else discAnim?.start() } else discAnim?.pause()
                 val key = t.uri.toString()
                 if (key != lastArtUri) {
                     lastArtUri = key
-                    val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.aincrad.launcher.apps.loadArt(this@SaoGestureService, t.uri, 160) }
-                    islandDisc?.setImageBitmap(bmp ?: discPlaceholder())
+                    islandArt = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.aincrad.launcher.apps.loadArt(this@SaoGestureService, t.uri, 200) }
                 }
-            }
-        }
-    }
-
-    private fun discPlaceholder(): android.graphics.Bitmap {
-        val b = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
-        val c = Canvas(b)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = RadialGradient(32f, 32f, 32f, Color.parseColor("#3A3A40"), Color.BLACK, Shader.TileMode.CLAMP)
-        c.drawCircle(32f, 32f, 32f, p)
-        p.shader = null; p.color = Color.parseColor("#FFA726"); c.drawCircle(32f, 32f, 8f, p)
-        return b
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun addIsland() {
-        val pill = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(5), dp(12), dp(5))
-            background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(Color.BLACK) }
-        }
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val disc = object : android.widget.ImageView(this) {
-            private val clip = Path()
-            override fun onDraw(c: Canvas) {
-                clip.reset(); clip.addCircle(width / 2f, height / 2f, width / 2f, Path.Direction.CW)
-                c.save(); c.clipPath(clip); super.onDraw(c); c.restore()
-            }
-        }.apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-            setImageBitmap(discPlaceholder())
-            layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
-        }
-        val title = TextView(this).apply {
-            setTextColor(Color.WHITE); textSize = 12f; maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.MARQUEE; isSelected = true; marqueeRepeatLimit = -1
-            setPadding(dp(8), 0, dp(8), 0)
-            layoutParams = LinearLayout.LayoutParams(dp(130), LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
-        val eq = TextView(this).apply { text = "♫"; setTextColor(Color.parseColor("#FFA726")); textSize = 13f }
-        row.addView(disc); row.addView(title); row.addView(eq)
-        val artist = TextView(this).apply { setTextColor(Color.argb(170, 255, 255, 255)); textSize = 11f; maxLines = 1; setPadding(dp(34), 0, 0, dp(2)) }
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; visibility = View.GONE; setPadding(0, dp(4), 0, dp(4)) }
-        fun ctl(label: String, big: Boolean = false, act: () -> Unit) = TextView(this).apply {
-            text = label; setTextColor(if (big) Color.BLACK else Color.WHITE); textSize = if (big) 18f else 16f; gravity = Gravity.CENTER
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (big) Color.parseColor("#FFA726") else Color.argb(40, 255, 255, 255)) }
-            layoutParams = LinearLayout.LayoutParams(dp(if (big) 44 else 36), dp(if (big) 44 else 36)).apply { marginStart = dp(10); marginEnd = dp(10) }
-            setOnClickListener { act() }
-        }
-        val music = com.aincrad.launcher.apps.SaoMusic
-        controls.addView(ctl("⏮") { music.prev(this) })
-        val play = ctl("▶", big = true) { music.toggle(this) }
-        controls.addView(play)
-        controls.addView(ctl("⏭") { music.next(this) })
-        pill.addView(row); pill.addView(artist); pill.addView(controls)
-        artist.visibility = View.GONE
-        val p = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { y = dp(6) }
-        val gd = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                islandExpanded = !islandExpanded
-                controls.visibility = if (islandExpanded) View.VISIBLE else View.GONE
-                artist.visibility = controls.visibility
-                (pill.background as GradientDrawable).cornerRadius = dp(if (islandExpanded) 26 else 22).toFloat()
-                return true
-            }
-            override fun onLongPress(e: MotionEvent) { openApp("SaoMusicActivity") }
-        })
-        row.setOnTouchListener { _, e -> gd.onTouchEvent(e) }
-        runCatching { wm.addView(pill, p) }.onSuccess {
-            island = pill; islandDisc = disc; islandTitle = title; islandControls = controls; islandPlay = play; islandArtist = artist
-            discAnim = android.animation.ObjectAnimator.ofFloat(disc, "rotation", 0f, 360f).apply {
-                duration = 6000; repeatCount = android.animation.ValueAnimator.INFINITE; interpolator = android.view.animation.LinearInterpolator()
+                island?.update(s, islandArt)
             }
         }
     }
