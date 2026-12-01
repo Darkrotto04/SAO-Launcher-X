@@ -264,7 +264,7 @@ private class TownLayout(val city: WorldArea) {
                 gl += Gate(GateKind.FIELD, "Gerbang Selatan → Field", Rect(820f, TOWN_H - WALL - 30f, 960f, TOWN_H))
                 gl += Gate(GateKind.MAP, "Gerbang Barat → World Map", Rect(0f, 980f, WALL + 30f, 1100f))
                 gl += Gate(GateKind.COLOSSEUM, "Gerbang Utara → Colosseum", Rect(1540f, 180f, 1660f, 330f))
-                guard = Offset(1020f, 1560f)
+                guard = Offset(1070f, 1650f)
                 guide = Offset(780f, 1250f); cls = Offset(1000f, 1250f)
                 teleport = Offset(890f, 590f)
                 sideSpots = listOf(Offset(600f, 1050f), Offset(1250f, 1150f), Offset(640f, 700f), Offset(1560f, 1300f))
