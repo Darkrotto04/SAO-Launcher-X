@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        handleExtras(intent)
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             SaoTheme(themeId = state.themeId) {
@@ -38,6 +39,19 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             viewModel.onHomePressed()
         }
+        handleExtras(intent)
+    }
+
+    private fun handleExtras(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_RECENT, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_RECENT)
+            viewModel.openRecentApps()
+        }
+    }
+
+    companion object {
+        /** Dari bola melayang: buka daftar Recent Apps SAO bila Recent sistem tidak muncul. */
+        const val EXTRA_OPEN_RECENT = "sao_open_recent"
     }
 
     override fun onResume() {

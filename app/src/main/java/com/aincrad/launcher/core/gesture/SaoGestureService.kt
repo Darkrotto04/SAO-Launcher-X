@@ -106,7 +106,39 @@ class SaoGestureService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         // Cadangan: cek ulang status lockscreen saat jendela berganti
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) setLocked(isKeyguard())
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            setLocked(isKeyguard())
+            val pkg = event.packageName?.toString().orEmpty()
+            if (recentsAt > 0 && System.currentTimeMillis() - recentsAt < 1500 && pkg in RECENTS_PACKAGES) recentsAt = 0
+        }
+    }
+
+    // ------------------------------------------------------------------ multitasking
+
+    private var recentsAt = 0L
+
+    /**
+     * Buka Multitasking (Recent Apps). Di HyperOS dengan launcher pihak ketiga, layar Recent
+     * kadang tidak muncul; bila dalam 1 detik tidak ada jendela Recent, buka daftar
+     * Recent Apps milik SAO Launcher sebagai gantinya.
+     */
+    private fun openRecents() {
+        scope.launch {
+            kotlinx.coroutines.delay(220) // tunggu menu melayang tertutup
+            recentsAt = System.currentTimeMillis()
+            val ok = performGlobalAction(GLOBAL_ACTION_RECENTS)
+            kotlinx.coroutines.delay(if (ok) 1000 else 0)
+            if (recentsAt != 0L) {
+                recentsAt = 0
+                runCatching {
+                    startActivity(
+                        Intent(this@SaoGestureService, MainActivity::class.java)
+                            .putExtra(MainActivity.EXTRA_OPEN_RECENT, true)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    )
+                }
+            }
+        }
     }
     override fun onInterrupt() = Unit
 
@@ -146,7 +178,7 @@ class SaoGestureService : AccessibilityService() {
             }
         }
         if (cfg.bottomRecents) {
-            val v = BottomView(this, onUp = { performGlobalAction(GLOBAL_ACTION_RECENTS) }, onLongUp = { goHome() })
+            val v = BottomView(this, onUp = { openRecents() }, onLongUp = { goHome() })
             runCatching { wm.addView(v, overlayParams((resources.displayMetrics.widthPixels * 0.5f).toInt(), dp(16), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)) }.onSuccess { bottom = v }
         }
         if (cfg.ball) addBall()
@@ -252,7 +284,7 @@ class SaoGestureService : AccessibilityService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun openMenu() {
         val others = buildList {
-            add(MenuItem("▤", "Multitasking") { performGlobalAction(GLOBAL_ACTION_RECENTS) })
+            add(MenuItem("▤", "Multitasking") { openRecents() })
             add(MenuItem("🔔", "Notifikasi") { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) })
             add(MenuItem("⚙", "Setelan cepat") { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) })
             if (Build.VERSION.SDK_INT >= 28) {
@@ -265,7 +297,6 @@ class SaoGestureService : AccessibilityService() {
             add(MenuItem("🌐", "SAO Browser") { openApp("SaoBrowserActivity") })
             add(MenuItem("♪", "SAO Musik") { openApp("SaoMusicActivity") })
             add(MenuItem("☎", "SAO Telepon") { openApp("SaoDialerActivity") })
-            add(MenuItem("✕", "Tutup") { })
         }
         // Home di tengah kotak 3x3 pertama, sisanya mengalir dan bisa di-scroll.
         val items = others.toMutableList().apply { add(minOf(4, size), MenuItem("HOME", "Home") { goHome() }) }
@@ -485,3 +516,9 @@ private class HomeIconView(ctx: Context) : View(ctx) {
         c.drawPath(path, paint)
     }
 }
+
+/** Paket yang menampilkan layar Recent Apps di berbagai HP. */
+private val RECENTS_PACKAGES = setOf(
+    "com.miui.home", "com.mi.android.globallauncher", "com.android.systemui",
+    "com.android.launcher3", "com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher",
+)
