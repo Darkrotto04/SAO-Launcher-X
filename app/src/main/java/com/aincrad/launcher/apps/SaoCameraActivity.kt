@@ -940,6 +940,11 @@ class SaoCameraActivity : SaoAppActivity() {
                         }
                     }
                 }
+                if (mode == CamMode.VIDEO) Text(
+                    if (recording == null) "● Rekam · saat merekam: ❚❚ jeda/▶ lanjut (kiri) · ■ berhenti (kanan)" else if (recPaused) "JEDA · ▶ lanjut · ■ berhenti & simpan" else "MEREKAM · ❚❚ jeda · ■ berhenti & simpan",
+                    style = SaoTypography.itemCaption, color = if (recording != null) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     val activeRec = recording
                     if (activeRec != null) Box(
@@ -968,7 +973,13 @@ class SaoCameraActivity : SaoAppActivity() {
                             .background(if (busy) Color.Gray else if (mode == CamMode.VIDEO) Color(0xFFFF5252) else Color.White)
                             .clickable { shoot() },
                     )
-                    SaoRoundButton(Icons.Filled.Cameraswitch, "Ganti kamera", size = 54.dp) { if (recording == null) back = !back }
+                    if (recording != null) Box(
+                        // Berhenti & simpan
+                        Modifier.size(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f)).border(2.dp, Color.White, CircleShape)
+                            .clickable { toggleRecord() },
+                        contentAlignment = Alignment.Center,
+                    ) { Box(Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFFF5252))) }
+                    else SaoRoundButton(Icons.Filled.Cameraswitch, "Ganti kamera", size = 54.dp) { back = !back }
                 }
             }
             if (showSettings) SettingsSheet(cfg, mode) { cfg = it }
