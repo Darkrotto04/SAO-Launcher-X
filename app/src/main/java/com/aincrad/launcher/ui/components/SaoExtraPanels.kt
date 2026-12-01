@@ -1,5 +1,8 @@
 package com.aincrad.launcher.ui.components
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -368,7 +371,8 @@ fun SaoPartyPanel(
                 else -> members.forEachIndexed { index, member ->
                     PartyMemberRow(
                         member = member,
-                        modifier = Modifier.saoCascadeItem(cascade, member.id, index),
+                        modifier = Modifier.saoCascadeItem(cascade, member.id, index)
+                            .pointerInput(member.id) { detectTapGestures(onLongPress = { onPlaySound(SaoSfx.CLICK); assignFor = member }) },
                         onCall = {
                             onPlaySound(SaoSfx.CLICK)
                             onCall(member)
@@ -500,9 +504,15 @@ fun SaoContactsPanel(
     onAddContact: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
     modifier: Modifier = Modifier,
+    folders: List<String> = emptyList(),
+    folder: String? = null,
+    folderOf: Map<Long, String> = emptyMap(),
+    onFolder: (String?) -> Unit = {},
+    onAssignFolder: (Long, String?) -> Unit = { _, _ -> },
 ) {
     val colors = SaoTheme.colors
     val cascade = rememberSaoCascadeState(query, hasPermission)
+    var assignFor by remember { mutableStateOf<PartyMember?>(null) }
 
     SaoPanelFrame(
         title = "Contacts",
@@ -539,6 +549,32 @@ fun SaoContactsPanel(
 
         ContactSearchField(query = query, onQueryChange = onQueryChange)
         Spacer(Modifier.height(6.dp))
+        if (folders.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (listOf<String?>(null) + folders).forEach { f ->
+                    val on = folder == f
+                    Text(f ?: "SEMUA", style = SaoTypography.chip, color = if (on) colors.panelBackground else colors.textPrimary,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) colors.accent else colors.accent.copy(alpha = 0.12f))
+                            .clickable { onPlaySound(SaoSfx.CLICK); onFolder(f) }.padding(horizontal = 12.dp, vertical = 5.dp))
+                }
+            }
+        }
+        assignFor?.let { m ->
+            Column(Modifier.fillMaxWidth().clip(RowShape).background(colors.accent.copy(alpha = 0.12f)).padding(8.dp)) {
+                Text("Folder untuk ${m.name}", style = SaoTypography.chip, color = colors.textPrimary)
+                if (folders.isEmpty()) Text("Belum ada folder. Buat di System › Kontak: Filter, Urutan & Folder.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (listOf<String?>(null) + folders).forEach { f ->
+                        val on = folderOf[m.id] == f
+                        Text(f ?: "TANPA FOLDER", style = SaoTypography.chip, color = if (on) colors.panelBackground else colors.textPrimary,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) colors.accent else colors.accent.copy(alpha = 0.15f))
+                                .clickable { onPlaySound(SaoSfx.CLICK); onAssignFolder(m.id, f); assignFor = null }.padding(horizontal = 10.dp, vertical = 5.dp))
+                    }
+                    Text("BATAL", style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.clickable { assignFor = null }.padding(horizontal = 8.dp, vertical = 5.dp))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+        }
 
         if (contacts.isEmpty()) {
             Text(
@@ -979,4 +1015,10 @@ data class DisplayActions(
     val onOpenGesture: () -> Unit = {},
     val theme: SaoThemeId = SaoThemeId.AINCRAD_CLASSIC,
     val onTheme: (SaoThemeId) -> Unit = {},
+    val organizer: com.aincrad.launcher.data.settings.Organizer = com.aincrad.launcher.data.settings.Organizer(),
+    val onOrganizer: ((com.aincrad.launcher.data.settings.Organizer) -> com.aincrad.launcher.data.settings.Organizer) -> Unit = {},
+    val allApps: List<com.aincrad.launcher.domain.model.AppInfo> = emptyList(),
+    val allContacts: List<PartyMember> = emptyList(),
+    val playerName: String = "",
+    val onPlayerName: (String) -> Unit = {},
 )

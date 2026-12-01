@@ -128,7 +128,8 @@ object SaoWeatherApi {
 
 /** Kartu cuaca online (diperbarui tiap 30 menit). */
 @Composable
-fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifier: Modifier = Modifier, framed: Boolean = false) {
+fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifier: Modifier = Modifier, framed: Boolean = false, fahrenheit: Boolean = false) {
+    fun t(c: Double) = if (fahrenheit) (c * 9.0 / 5.0 + 32.0).toInt() else c.toInt()
     var w by remember { mutableStateOf<WeatherNow?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(place) {
@@ -167,10 +168,10 @@ fun WeatherCard(colors: SaoColorScheme, place: String, scale: Float = 1f, modifi
             Column {
                 Text(cur.city.uppercase(), style = cap, color = if (framed) colors.accent else main, maxLines = 1)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("${cur.temp.toInt()}°", style = big, color = main)
+                    Text("${t(cur.temp)}°", style = big, color = main)
                     Column(Modifier.padding(start = 6.dp, bottom = 8.dp * scale)) {
-                        Text("↑${cur.max.toInt()}°", style = small, color = sub, maxLines = 1)
-                        Text("↓${cur.min.toInt()}°", style = small, color = sub, maxLines = 1)
+                        Text("↑${t(cur.max)}°", style = small, color = sub, maxLines = 1)
+                        Text("↓${t(cur.min)}°", style = small, color = sub, maxLines = 1)
                     }
                 }
                 Text("${label.uppercase()} · ${cur.humidity}%", style = cap, color = sub, maxLines = 1)

@@ -135,6 +135,12 @@ data class LauncherUiState(
     val contacts: List<PartyMember> = emptyList(),
     val contactsTotal: Int = 0,
     val contactsQuery: String = "",
+    val organizer: com.aincrad.launcher.data.settings.Organizer = com.aincrad.launcher.data.settings.Organizer(),
+    /** Semua aplikasi (untuk daftar sembunyikan) & kontak (untuk filter/folder). */
+    val allApps: List<AppInfo> = emptyList(),
+    val allContacts: List<PartyMember> = emptyList(),
+    val menuCategories: List<SaoMenuCategory> = SaoMenuCategory.entries,
+    val contactFolder: String? = null,
     val otherLaunchers: List<HomeApp> = emptyList(),
     val gestures: Map<HomeGesture, GestureAction> = emptyMap(),
     val hideNavBar: Boolean = false,
@@ -177,6 +183,7 @@ private data class LocalState(
     val isCharacterOpen: Boolean = false,
     val allContacts: List<PartyMember> = emptyList(),
     val contactsQuery: String = "",
+    val contactFolder: String? = null,
     val otherLaunchers: List<HomeApp> = emptyList(),
     val world: WorldState? = null,
     val pendingHomeAdd: Boolean = false,
@@ -623,6 +630,9 @@ class LauncherViewModel(
     fun setShowHint(on: Boolean) { viewModelScope.launch { settings.setShowHint(on) } }
     fun setHomeStyle(s: com.aincrad.launcher.data.settings.HomeStyle) { viewModelScope.launch { settings.setHomeStyle(s) } }
     fun setGestureCfg(g: com.aincrad.launcher.data.settings.GestureCfg) { viewModelScope.launch { settings.setGestureCfg(g) } }
+    fun updateOrganizer(f: (com.aincrad.launcher.data.settings.Organizer) -> com.aincrad.launcher.data.settings.Organizer) { viewModelScope.launch { settings.updateOrganizer(f) } }
+    fun setContactFolder(name: String?) = local.update { it.copy(contactFolder = name) }
+    fun assignContactFolder(id: Long, folder: String?) = updateOrganizer { o -> o.copy(contactFolderOf = if (folder == null) o.contactFolderOf - id else o.contactFolderOf + (id to folder)) }
 
     fun refreshGestureService() {
         local.update { it.copy(gestureServiceOn = systemActions.isGestureServiceOn()) }
@@ -1499,20 +1509,38 @@ class LauncherViewModel(
             }
             else -> apps.filter { it.category == tab }
         }
+        val org = s.organizer
         val filtered = base
             .asSequence()
+            // Aplikasi tersembunyi tidak tampil di daftar (tetap bisa dicari)
+            .filter { q.isNotEmpty() || it.key !in org.hiddenApps }
             .filter { q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
-            .let { seq -> if (q.isEmpty()) seq.toList() else seq.sortedByDescending { it.label.startsWith(q, ignoreCase = true) }.toList() }
+            .let { seq ->
+                if (q.isNotEmpty()) seq.sortedByDescending { it.label.startsWith(q, ignoreCase = true) }.toList()
+                else if (tab == BuiltInCategories.RECENT) seq.toList()
+                else when (org.appSort) {
+                    1 -> seq.sortedByDescending { it.label.lowercase() }.toList()
+                    2 -> seq.sortedWith(compareBy({ categoryNames[it.category] ?: it.category }, { it.label.lowercase() })).toList()
+                    3 -> { val rank = l.recentPackages.withIndex().associate { it.value to it.index }; seq.sortedWith(compareBy({ rank[it.packageName] ?: Int.MAX_VALUE }, { it.label.lowercase() })).toList() }
+                    else -> seq.sortedBy { it.label.lowercase() }.toList()
+                }
+            }
 
         val byKey = apps.associateBy { it.key }
         val favorites = List(FAVORITE_SLOTS) { i -> s.favoriteKeys.getOrNull(i)?.let(byKey::get) }
 
         val cq = l.contactsQuery.trim()
+        val folder = l.contactFolder?.takeIf { it in org.contactFolders }
+        val visibleContacts = l.allContacts
+            .filter { it.id !in org.hiddenContacts }
+            .filter { when (org.contactFilter) { 1 -> !it.phone.isNullOrBlank(); 2 -> it.photoUri != null; else -> true } }
+            .filter { folder == null || org.contactFolderOf[it.id] == folder }
+            .let { if (org.contactSort == 1) it.sortedByDescending { m -> m.name.lowercase() } else it.sortedBy { m -> m.name.lowercase() } }
         val contactList = if (cq.isEmpty()) {
-            l.allContacts
+            visibleContacts
         } else {
             val digits = cq.filter { it.isDigit() }
-            l.allContacts.filter { m ->
+            visibleContacts.filter { m ->
                 m.name.contains(cq, ignoreCase = true) ||
                     (digits.isNotEmpty() && m.phone?.filter { it.isDigit() }?.contains(digits) == true)
             }
@@ -1569,6 +1597,14 @@ class LauncherViewModel(
             isCharacterOpen = l.isCharacterOpen,
             contacts = contactList,
             contactsTotal = l.allContacts.size,
+            organizer = org,
+            allApps = apps.sortedBy { it.label.lowercase() },
+            allContacts = l.allContacts,
+            menuCategories = run {
+                val order = org.menuOrder.mapNotNull { n -> SaoMenuCategory.entries.firstOrNull { it.name == n } }
+                (order + SaoMenuCategory.entries.filter { it !in order }).filter { it == SaoMenuCategory.SYSTEM || it.name !in org.menuHidden }
+            },
+            contactFolder = folder,
             contactsQuery = l.contactsQuery,
             otherLaunchers = l.otherLaunchers,
             gestures = s.gestures,

@@ -347,7 +347,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, scale, st.clockSec, st.clockDate)
-                    if (st.weatherOn) com.aincrad.launcher.ui.components.WeatherCard(colors, st.weatherPlace, scale, framed = st.clockStyle == 3)
+                    if (st.weatherOn) com.aincrad.launcher.ui.components.WeatherCard(colors, st.weatherPlace, scale, framed = st.clockStyle == 3, fahrenheit = state.organizer.fahrenheit)
                 }
                 if (editing) {
                     // Tepi kanan: tarik untuk memanjangkan kartu (rata kiri-kanan)
@@ -504,6 +504,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
         ) {
           val menu: @Composable () -> Unit = {
             SaoCircularMenu(
+                categories = state.menuCategories,
                 visible = state.isMenuOpen,
                 selected = state.selectedCategory,
                 onSelect = viewModel::onSelectCategory,
@@ -616,6 +617,11 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         onAddContact = viewModel::addNewContact,
                         onPlaySound = viewModel::playSound,
                         modifier = panelModifier,
+                        folders = state.organizer.contactFolders,
+                        folder = state.contactFolder,
+                        folderOf = state.organizer.contactFolderOf,
+                        onFolder = viewModel::setContactFolder,
+                        onAssignFolder = viewModel::assignContactFolder,
                     )
 
                     SaoMenuCategory.SYSTEM -> SaoSystemPanel(
@@ -650,6 +656,9 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                             gesture = state.gesture, onGesture = viewModel::setGestureCfg,
                             gestureOn = state.gestureServiceOn, onOpenGesture = viewModel::openGestureService,
                             theme = state.themeId, onTheme = viewModel::setTheme,
+                            organizer = state.organizer, onOrganizer = viewModel::updateOrganizer,
+                            allApps = state.allApps, allContacts = state.allContacts,
+                            playerName = state.playerName, onPlayerName = viewModel::setPlayerName,
                         ),
                         modifier = panelModifier,
                     )

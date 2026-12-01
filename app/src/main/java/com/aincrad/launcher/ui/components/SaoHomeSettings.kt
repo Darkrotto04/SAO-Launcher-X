@@ -138,6 +138,7 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
         SaoSwitchRow("Pulau musik (seperti iPhone)", "Saat musik diputar, pil kecil muncul di atas layar di semua aplikasi. Ketuk = kontrol, tahan = buka Musik.", g.island) { on -> gest { it.copy(island = on) } }
         SaoSwitchRow("Swipe bawah = Multitasking", "Geser pendek dari tepi bawah = jendela terbuka; geser panjang = Home.", g.bottomRecents) { on -> gest { it.copy(bottomRecents = on) } }
     }
+    OrganizerSections(d, onPlaySound)
     FoldSection("Pembaruan Aplikasi") {
         UpdateSection(onPlaySound)
     }
@@ -278,5 +279,105 @@ private fun UpdateSection(onPlaySound: (SaoSfx) -> Unit) {
         if (st is SaoUpdater.State.Available || st is SaoUpdater.State.Error || st is SaoUpdater.State.Installing) ActionChip("PERBARUI", Modifier.weight(1f)) {
             if (!busy) { onPlaySound(SaoSfx.CLICK); scope.launch { SaoUpdater.update(ctx) } }
         }
+    }
+}
+
+
+/** Filter, urutan, folder, urutan & visibilitas menu, dan lain-lain. */
+@Composable
+private fun OrganizerSections(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit) {
+    val colors = SaoTheme.colors
+    val o = d.organizer
+    fun up(f: (com.aincrad.launcher.data.settings.Organizer) -> com.aincrad.launcher.data.settings.Organizer) { onPlaySound(SaoSfx.CLICK); d.onOrganizer(f) }
+
+    FoldSection("Aplikasi: Filter & Urutan") {
+        ChipRow("Urutkan aplikasi", listOf("A–Z", "Z–A", "Kategori", "Terakhir dibuka"), o.appSort) { i -> up { it.copy(appSort = i) } }
+        Text("SEMBUNYIKAN APLIKASI (${o.hiddenApps.size}) · tetap bisa dicari", style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.padding(top = 6.dp))
+        var q by remember { mutableStateOf("") }
+        SettingsSearch(q, "Cari aplikasi…") { q = it }
+        val list = d.allApps.filter { q.isBlank() || it.label.contains(q, true) }.sortedByDescending { it.key in o.hiddenApps }.take(60)
+        list.forEach { app ->
+            val hidden = app.key in o.hiddenApps
+            CheckRow(app.label, if (hidden) "Disembunyikan" else null, hidden) { up { it.copy(hiddenApps = if (hidden) it.hiddenApps - app.key else it.hiddenApps + app.key) } }
+        }
+        if (d.allApps.size > list.size && q.isBlank()) Text("Ketik nama untuk mencari aplikasi lain.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+    }
+
+    FoldSection("Kontak: Filter, Urutan & Folder") {
+        ChipRow("Urutkan kontak", listOf("A–Z", "Z–A"), o.contactSort) { i -> up { it.copy(contactSort = i) } }
+        ChipRow("Tampilkan", listOf("Semua", "Punya nomor", "Punya foto"), o.contactFilter) { i -> up { it.copy(contactFilter = i) } }
+        Text("FOLDER KONTAK · tahan kontak di menu Contacts untuk memindah", style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.padding(top = 6.dp))
+        var name by remember { mutableStateOf("") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) { SettingsSearch(name, "Nama folder baru…") { name = it } }
+            ActionChip("TAMBAH", Modifier) { val n = name.trim(); if (n.isNotEmpty() && n !in o.contactFolders) { up { it.copy(contactFolders = it.contactFolders + n) }; name = "" } }
+        }
+        o.contactFolders.forEach { f ->
+            val count = o.contactFolderOf.count { it.value == f }
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("📁 $f · $count kontak", style = SaoTypography.chip, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                Text("HAPUS", style = SaoTypography.chip, color = Color(0xFFFF8A80),
+                    modifier = Modifier.clickable { up { it.copy(contactFolders = it.contactFolders - f, contactFolderOf = it.contactFolderOf.filterValues { v -> v != f }) } }.padding(6.dp))
+            }
+        }
+        Text("SEMBUNYIKAN KONTAK (${o.hiddenContacts.size})", style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.padding(top = 6.dp))
+        var cq by remember { mutableStateOf("") }
+        SettingsSearch(cq, "Cari kontak…") { cq = it }
+        d.allContacts.filter { cq.isBlank() || it.name.contains(cq, true) }.sortedByDescending { it.id in o.hiddenContacts }.take(50).forEach { c ->
+            val hidden = c.id in o.hiddenContacts
+            CheckRow(c.name, c.phone, hidden) { up { it.copy(hiddenContacts = if (hidden) it.hiddenContacts - c.id else it.hiddenContacts + c.id) } }
+        }
+    }
+
+    FoldSection("Urutan & Visibilitas Menu") {
+        val order = o.menuOrder.mapNotNull { n -> SaoMenuCategory.entries.firstOrNull { it.name == n } }.let { it + SaoMenuCategory.entries.filter { c -> c !in it } }
+        order.forEachIndexed { i, cat ->
+            val fixed = cat == SaoMenuCategory.SYSTEM
+            val shown = fixed || cat.name !in o.menuHidden
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.05f)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("▲", style = SaoTypography.chip, color = if (i > 0) colors.accent else colors.textSecondary.copy(alpha = 0.3f),
+                    modifier = Modifier.clickable(enabled = i > 0) { up { it.copy(menuOrder = order.toMutableList().apply { add(i - 1, removeAt(i)) }.map { c -> c.name }) } }.padding(6.dp))
+                Text("▼", style = SaoTypography.chip, color = if (i < order.lastIndex) colors.accent else colors.textSecondary.copy(alpha = 0.3f),
+                    modifier = Modifier.clickable(enabled = i < order.lastIndex) { up { it.copy(menuOrder = order.toMutableList().apply { add(i + 1, removeAt(i)) }.map { c -> c.name }) } }.padding(6.dp))
+                Text(cat.label.uppercase(), style = SaoTypography.chip, color = colors.textPrimary, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                Text(if (shown) "☑" else "☐", style = SaoTypography.panelTitle, color = if (fixed) colors.textSecondary else colors.accent,
+                    modifier = Modifier.clickable(enabled = !fixed) { up { it.copy(menuHidden = if (shown) it.menuHidden + cat.name else it.menuHidden - cat.name) } }.padding(horizontal = 8.dp))
+            }
+        }
+        Text("System selalu tampil.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+    }
+
+    FoldSection("Lain-lain") {
+        var nm by remember(d.playerName) { mutableStateOf(d.playerName) }
+        Text("NAMA PEMAIN", style = SaoTypography.chip, color = colors.textSecondary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) { SettingsSearch(nm, "Nama…") { nm = it.take(20) } }
+            ActionChip("SIMPAN", Modifier) { if (nm.isNotBlank()) { onPlaySound(SaoSfx.CLICK); d.onPlayerName(nm.trim()) } }
+        }
+        ChipRow("Satuan suhu cuaca", listOf("Celsius °C", "Fahrenheit °F"), if (o.fahrenheit) 1 else 0) { i -> up { it.copy(fahrenheit = i == 1) } }
+    }
+}
+
+@Composable
+private fun SettingsSearch(value: String, hint: String, onChange: (String) -> Unit) {
+    val colors = SaoTheme.colors
+    androidx.compose.foundation.text.BasicTextField(
+        value, onChange, singleLine = true,
+        textStyle = SaoTypography.chip.copy(color = colors.textPrimary),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f)).padding(10.dp),
+        decorationBox = { inner -> if (value.isEmpty()) Text(hint, style = SaoTypography.chip, color = colors.textSecondary); inner() },
+    )
+}
+
+@Composable
+private fun CheckRow(title: String, subtitle: String?, checked: Boolean, onToggle: () -> Unit) {
+    val colors = SaoTheme.colors
+    Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = SaoTypography.chip, color = colors.textPrimary, maxLines = 1)
+            if (subtitle != null) Text(subtitle, style = SaoTypography.itemCaption, color = colors.textSecondary, maxLines = 1)
+        }
+        Text(if (checked) "☑" else "☐", style = SaoTypography.panelTitle, color = colors.accent)
     }
 }

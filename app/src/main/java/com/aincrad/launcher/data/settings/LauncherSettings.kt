@@ -51,6 +51,7 @@ data class SettingsSnapshot(
     val showHint: Boolean = true,
     val homeStyle: HomeStyle = HomeStyle(),
     val gesture: GestureCfg = GestureCfg(),
+    val organizer: Organizer = Organizer(),
 )
 
 const val FAVORITE_SLOTS = 6
@@ -90,6 +91,7 @@ class LauncherSettings(context: Context) {
                 showHint = prefs[KEY_SHOW_HINT] ?: true,
                 homeStyle = HomeStyle.decode(prefs[KEY_HOME_STYLE]),
                 gesture = GestureCfg.decode(prefs[KEY_GESTURE_CFG]),
+                organizer = Organizer.decode(prefs[KEY_ORGANIZER]),
             )
         }
 
@@ -193,6 +195,7 @@ class LauncherSettings(context: Context) {
     suspend fun setShowHint(on: Boolean) { store.edit { it[KEY_SHOW_HINT] = on } }
     suspend fun setHomeStyle(s: HomeStyle) { store.edit { it[KEY_HOME_STYLE] = s.encode() } }
     suspend fun setGestureCfg(g: GestureCfg) { store.edit { it[KEY_GESTURE_CFG] = g.encode() } }
+    suspend fun updateOrganizer(f: (Organizer) -> Organizer) { store.edit { it[KEY_ORGANIZER] = f(Organizer.decode(it[KEY_ORGANIZER])).encode() } }
 
     // ---------------- Shortcut layar utama ----------------
 
@@ -279,6 +282,7 @@ class LauncherSettings(context: Context) {
         val KEY_SHOW_HINT = booleanPreferencesKey("show_hint")
         val KEY_HOME_STYLE = stringPreferencesKey("home_style")
         val KEY_GESTURE_CFG = stringPreferencesKey("gesture_cfg")
+        val KEY_ORGANIZER = stringPreferencesKey("organizer")
         val KEY_HOME_SHORTCUTS = stringPreferencesKey("home_shortcuts")
         val KEY_PLAYER_NAME = stringPreferencesKey("player_name")
         val KEY_THEME = stringPreferencesKey("theme_id")
