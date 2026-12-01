@@ -1,5 +1,7 @@
 package com.aincrad.launcher.apps
 
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.Brush
@@ -369,6 +371,9 @@ class SaoCameraActivity : SaoAppActivity() {
         var fallbackVideo by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
         var recStart by remember { mutableLongStateOf(0L) }
         var recElapsed by remember { mutableLongStateOf(0L) }
+        var recPaused by remember { mutableStateOf(false) }
+        /** Durasi terekam dari CameraX (tidak menghitung saat jeda). */
+        var recNanos by remember { mutableLongStateOf(0L) }
         val docPages = remember { mutableStateListOf<Bitmap>() }
         val shutter = remember { Animatable(0f) }
         var focusPoint by remember { mutableStateOf<Offset?>(null) }
@@ -551,7 +556,7 @@ class SaoCameraActivity : SaoAppActivity() {
         }
         LaunchedEffect(camera, ev) { runCatching { camera?.cameraControl?.setExposureCompensationIndex(ev) } }
         LaunchedEffect(recording) {
-            while (recording != null) { recElapsed = System.currentTimeMillis() - recStart; delay(200) }
+            while (recording != null) { recElapsed = recNanos / 1_000_000L; delay(200) }
         }
         DisposableEffect(Unit) { onDispose { recording?.stop() } }
 
@@ -656,10 +661,16 @@ class SaoCameraActivity : SaoAppActivity() {
             val opts = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI).setContentValues(values).build()
             val audioOk = cfg.audio && ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             recStart = System.currentTimeMillis()
+            recPaused = false
+            recNanos = 0L
             recording = (fallbackVideo ?: videoCapture).output.prepareRecording(ctx, opts)
                 .apply { if (audioOk) withAudioEnabled() }
                 .start(ContextCompat.getMainExecutor(ctx)) { e ->
+                    recNanos = e.recordingStats.recordedDurationNanos
+                    if (e is VideoRecordEvent.Pause) recPaused = true
+                    if (e is VideoRecordEvent.Resume) recPaused = false
                     if (e is VideoRecordEvent.Finalize) {
+                        recPaused = false
                         if (!e.hasError()) { last = e.outputResults.outputUri; lastVideo = true; toast("Video tersimpan") }
                         else toast("Rekam gagal (kode ${e.error})")
                         recording = null
@@ -832,7 +843,7 @@ class SaoCameraActivity : SaoAppActivity() {
                 Column(Modifier.weight(1f)) {
                     Text(if (captureIntent) "AMBIL FOTO" else "SAO CAMERA", style = SaoTypography.panelTitle, color = Color.White)
                     val info = when (mode) {
-                        CamMode.VIDEO -> VideoQualityNames[cfg.videoQuality] + if (recording != null) " · ● REC ${formatDuration(recElapsed)}" else ""
+                        CamMode.VIDEO -> VideoQualityNames[cfg.videoQuality] + if (recording != null) (if (recPaused) " · ❚❚ JEDA " else " · ● REC ") + formatDuration(recElapsed) else ""
                         CamMode.DOCUMENT -> "Dokumen → ${cfg.docFormat.label}" + if (docPages.isNotEmpty()) " · ${docPages.size} halaman" else ""
                         CamMode.PORTRAIT -> if (bokehOk == false) "Bokeh tidak didukung HP ini · foto biasa" else "Bokeh"
                         CamMode.NIGHT -> if (bokehOk == false) "Mode malam tidak tersedia · foto biasa" else "Mode malam · tahan HP diam"
@@ -930,7 +941,15 @@ class SaoCameraActivity : SaoAppActivity() {
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Box(
+                    val activeRec = recording
+                    if (activeRec != null) Box(
+                        // Jeda / lanjut rekam
+                        Modifier.size(54.dp).clip(CircleShape).background(if (recPaused) Color(0xFFFF5252) else Color.White.copy(alpha = 0.15f)).border(2.dp, Color.White, CircleShape)
+                            .clickable { if (recPaused) activeRec.resume() else activeRec.pause() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(if (recPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = if (recPaused) "Lanjut" else "Jeda", tint = Color.White, modifier = Modifier.size(28.dp))
+                    } else Box(
                         Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.1f)).border(1.dp, accent, RoundedCornerShape(10.dp))
                             .clickable(enabled = last != null) {
                                 last?.let { startActivity(Intent(ctx, SaoGalleryActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(it, if (lastVideo) "video/mp4" else "image/*").putExtra("sao_album", "SAO Camera")) }
