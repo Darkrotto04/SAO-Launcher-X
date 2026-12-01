@@ -327,66 +327,106 @@ class SaoGestureService : AccessibilityService() {
         }
     }
 
-    private fun item(label: String, act: () -> Unit): Pair<String, () -> Unit> = label to act
+    private class MenuItem(val icon: String, val label: String, val act: () -> Unit)
 
     @SuppressLint("ClickableViewAccessibility")
     private fun openMenu() {
-        val items = buildList<Pair<String, () -> Unit>> {
-            add(item("⌂  Home") { goHome() })
-            add(item("▤  Multitasking") { performGlobalAction(GLOBAL_ACTION_RECENTS) })
-            add(item("🔔  Notifikasi") { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) })
-            add(item("⚙  Setelan cepat") { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) })
+        val others = buildList {
+            add(MenuItem("▤", "Multitasking") { performGlobalAction(GLOBAL_ACTION_RECENTS) })
+            add(MenuItem("🔔", "Notifikasi") { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) })
+            add(MenuItem("⚙", "Setelan cepat") { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) })
             if (Build.VERSION.SDK_INT >= 28) {
-                add(item("📷  Screenshot") { scope.launch { kotlinx.coroutines.delay(350); performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) } })
-                add(item("🔒  Kunci layar") { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) })
+                add(MenuItem("📷", "Screenshot") { scope.launch { kotlinx.coroutines.delay(350); performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) } })
+                add(MenuItem("🔒", "Kunci layar") { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) })
             }
-            add(item("⏻  Menu daya") { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) })
-            add(item("◫  Layar terpisah") { performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) })
-            add(item("◉  SAO Kamera") { openApp("SaoCameraActivity") })
-            add(item("🌐  SAO Browser") { openApp("SaoBrowserActivity") })
-            add(item("♪  SAO Musik") { openApp("SaoMusicActivity") })
-            add(item("☎  SAO Telepon") { openApp("SaoDialerActivity") })
-            add(item("✕  Tutup menu  (ketuk bola 2x = Home)") { })
+            add(MenuItem("⏻", "Menu daya") { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) })
+            add(MenuItem("◫", "Layar terpisah") { performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) })
+            add(MenuItem("◉", "SAO Kamera") { openApp("SaoCameraActivity") })
+            add(MenuItem("🌐", "SAO Browser") { openApp("SaoBrowserActivity") })
+            add(MenuItem("♪", "SAO Musik") { openApp("SaoMusicActivity") })
+            add(MenuItem("☎", "SAO Telepon") { openApp("SaoDialerActivity") })
+            add(MenuItem("✕", "Tutup") { })
         }
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
-        val title = TextView(this).apply {
-            text = "SAO MENU"; setTextColor(Color.parseColor("#FFA726")); textSize = 13f; typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.2f; setPadding(dp(12), dp(6), dp(12), dp(8))
+        // Home di tengah kotak 3x3 pertama, sisanya mengalir dan bisa di-scroll.
+        val items = others.toMutableList().apply { add(minOf(4, size), MenuItem("⌂", "Home") { goHome() }) }
+
+        val accent = Color.parseColor("#4FC3F7")
+        val cols = 3
+        val w = dp(300)
+        val gap = dp(8)
+        val pad = dp(12)
+        val tile = (w - pad * 2 - gap * (cols - 1)) / cols
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, dp(10), pad, pad)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#F00B1424"))
+                setStroke(dp(2), accent)
+            }
         }
-        list.addView(title)
-        items.forEach { (label, act) ->
-            list.addView(TextView(this).apply {
-                text = label
-                setTextColor(Color.WHITE)
-                textSize = 15f
-                setPadding(dp(14), dp(11), dp(18), dp(11))
-                background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(Color.parseColor("#1AFFFFFF")) }
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) }
-                setOnClickListener { closeMenu(); act() }
-            })
+        root.addView(TextView(this).apply {
+            text = "SAO MENU"; setTextColor(Color.WHITE); textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.25f; setPadding(dp(2), dp(2), 0, dp(6))
+        })
+        root.addView(View(this).apply {
+            setBackgroundColor(accent)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2)).apply { bottomMargin = dp(10) }
+        })
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        items.chunked(cols).forEachIndexed { r, row ->
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, tile).apply { if (r > 0) topMargin = gap }
+            }
+            row.forEachIndexed { i, it ->
+                val home = it.label == "Home"
+                line.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(4).toFloat()
+                        setColor(if (home) accent else Color.parseColor("#E6141C2A"))
+                        setStroke(dp(1), if (home) accent else Color.argb(150, 79, 195, 247))
+                    }
+                    layoutParams = LinearLayout.LayoutParams(tile, tile).apply { if (i > 0) leftMargin = gap }
+                    addView(TextView(this@SaoGestureService).apply {
+                        text = it.icon; textSize = 24f; gravity = Gravity.CENTER
+                        setTextColor(if (home) Color.parseColor("#0B1424") else Color.WHITE)
+                    })
+                    addView(TextView(this@SaoGestureService).apply {
+                        text = com.aincrad.launcher.ui.i18n.tr(it.label).uppercase(); textSize = 10f; gravity = Gravity.CENTER
+                        typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f; maxLines = 2
+                        setTextColor(if (home) Color.parseColor("#0B1424") else Color.WHITE)
+                        setPadding(0, dp(4), 0, 0)
+                    })
+                    setOnClickListener { _ -> closeMenu(); it.act() }
+                })
+            }
         }
         val scroll = ScrollView(this).apply {
-            addView(list)
-            isVerticalScrollBarEnabled = true
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.parseColor("#E60B1424"))
-                setStroke(dp(2), Color.parseColor("#FFA726"))
-            }
+            addView(grid)
+            isVerticalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
+        root.addView(scroll)
+
         val sw = resources.displayMetrics.widthPixels
         val sh = resources.displayMetrics.heightPixels
         val bp = ballParams
-        val w = dp(210)
-        val h = (sh * 0.5f).toInt()
+        val rows = (items.size + cols - 1) / cols
+        val full = dp(60) + rows * tile + (rows - 1) * gap + pad
+        val h = minOf(full, (sh * 0.62f).toInt())
         val p = overlayParams(w, h, Gravity.TOP or Gravity.START).apply {
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             val bs = dp(cfg.ballSize)
             x = if (bp == null) (sw - w) / 2 else if (bp.x + bs / 2 > sw / 2) (bp.x - w - dp(6)).coerceAtLeast(0) else (bp.x + bs + dp(6)).coerceAtMost(sw - w)
-            y = ((bp?.y ?: (sh / 3)) - h / 3).coerceIn(dp(24), sh - h - dp(24))
+            y = ((bp?.y ?: (sh / 3)) - h / 3).coerceIn(dp(24), (sh - h - dp(24)).coerceAtLeast(dp(24)))
         }
-        scroll.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { closeMenu(); true } else false }
-        runCatching { wm.addView(scroll, p) }.onSuccess { menu = scroll }
+        root.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { closeMenu(); true } else false }
+        runCatching { wm.addView(root, p) }.onSuccess { menu = root }
     }
 
     private fun closeMenu() { safeRemove(menu); menu = null }

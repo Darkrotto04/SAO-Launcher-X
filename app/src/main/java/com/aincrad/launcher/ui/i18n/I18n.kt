@@ -1473,6 +1473,13 @@ object L {
         m["KIRIM VIA"] = "SEND VIA"
         m["Pilih SIM 1/2: izinkan akses status telepon ›"] = "Choose SIM 1/2: allow phone status access ›"
         m["Pilih aplikasi musik"] = "Choose a music app"
+        m["Notifikasi"] = "Notifications"
+        m["Setelan cepat"] = "Quick settings"
+        m["Kunci layar"] = "Lock screen"
+        m["Menu daya"] = "Power menu"
+        m["Layar terpisah"] = "Split screen"
+        m["SAO Kamera"] = "SAO Camera"
+        m["SAO Telepon"] = "SAO Phone"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
