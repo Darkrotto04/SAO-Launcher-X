@@ -25,7 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
+import com.aincrad.launcher.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,6 +64,15 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
         }
     }
 
+    FoldSection("Bahasa / Language") {
+        val langs = com.aincrad.launcher.ui.i18n.AppLang.entries
+        val cur = com.aincrad.launcher.ui.i18n.L.lang
+        ChipRow("Bahasa aplikasi", langs.map { it.label }, langs.indexOf(cur)) { i ->
+            onPlaySound(SaoSfx.CLICK)
+            com.aincrad.launcher.ui.i18n.L.set(ctx, langs[i])
+        }
+        Text("Bahasa lain akan ditambahkan menyusul.", style = SaoTypography.chip, color = SaoTheme.colors.textSecondary)
+    }
     FoldSection("Tema SAO") {
         Spacer(Modifier.height(6.dp))
         com.aincrad.launcher.ui.theme.SaoThemeId.entries.forEach { id ->

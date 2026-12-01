@@ -25,6 +25,7 @@ class SaoLauncherApp : Application() {
             runCatching { java.io.File(filesDir, "last_crash.txt").writeText(error.stackTraceToString().take(6000)) }
             previous?.uncaughtException(thread, error)
         }
+        com.aincrad.launcher.ui.i18n.L.init(this)
         container = AppContainer(this)
     }
 }

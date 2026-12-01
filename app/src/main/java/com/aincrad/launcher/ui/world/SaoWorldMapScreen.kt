@@ -49,7 +49,7 @@ import androidx.compose.material.icons.filled.SportsKabaddi
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.aincrad.launcher.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
