@@ -1480,6 +1480,7 @@ object L {
         m["Layar terpisah"] = "Split screen"
         m["SAO Kamera"] = "SAO Camera"
         m["SAO Telepon"] = "SAO Phone"
+        m["Pilih"] = "Select"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

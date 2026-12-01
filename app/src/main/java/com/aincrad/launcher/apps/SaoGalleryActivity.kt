@@ -139,7 +139,7 @@ class SaoGalleryActivity : SaoAppActivity() {
         val loader = remember { ImageLoader.Builder(ctx).components { add(VideoFrameDecoder.Factory()) }.crossfade(true).build() }
         val external = remember { intent?.data?.takeIf { intent?.action == Intent.ACTION_VIEW } }
         var reload by remember { mutableIntStateOf(0) }
-        val selected = remember { androidx.compose.runtime.mutableStateListOf<Uri>() }
+        val selected = remember { MediaSelection() }
         val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
             if (r.resultCode == android.app.Activity.RESULT_OK) { selected.clear(); reload++ }
         }
@@ -210,7 +210,7 @@ class SaoGalleryActivity : SaoAppActivity() {
                 }
                 SaoRoundButton(Icons.Filled.Share, "Bagikan") {
                     val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
-                        .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(selected))
+                        .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(selected.toList()))
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     ctx.startActivity(Intent.createChooser(send, "Bagikan ${selected.size} item"))
                 }
@@ -242,7 +242,7 @@ class SaoGalleryActivity : SaoAppActivity() {
                         shown.isEmpty() -> SaoEmpty("Tidak ada item di filter ini.")
                         else -> MediaGrid(
                             shown, loader, selected,
-                            onToggle = { u -> if (u in selected) selected.remove(u) else selected.add(u) },
+                            onToggle = { u -> selected.toggle(u) },
                         ) { viewing = it }
                     }
                 }
@@ -257,67 +257,123 @@ class SaoGalleryActivity : SaoAppActivity() {
     }
 }
 
+/** Pilihan multi item: O(1) per cek, tiap kotak hanya recompose sendiri saat berubah. */
+@androidx.compose.runtime.Stable
+class MediaSelection {
+    private val map = androidx.compose.runtime.mutableStateMapOf<Uri, Boolean>()
+    val size: Int get() = map.size
+    fun isNotEmpty() = map.isNotEmpty()
+    fun isEmpty() = map.isEmpty()
+    operator fun contains(u: Uri) = map.containsKey(u)
+    fun add(u: Uri) { map[u] = true }
+    fun remove(u: Uri) { map.remove(u) }
+    fun toggle(u: Uri) { if (map.containsKey(u)) map.remove(u) else map[u] = true }
+    fun addAll(list: Collection<Uri>) { list.forEach { map[it] = true } }
+    fun removeAll(list: Collection<Uri>) { list.forEach { map.remove(it) } }
+    fun containsAll(list: Collection<Uri>) = list.all { map.containsKey(it) }
+    fun clear() = map.clear()
+    fun toList(): List<Uri> = map.keys.toList()
+}
+
+private class DayGroup(val day: String, val items: List<Pair<Int, MediaEntry>>) {
+    val uris = items.map { it.second.uri }
+}
+
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun MediaGrid(list: List<MediaEntry>, loader: ImageLoader, selected: List<Uri>, onToggle: (Uri) -> Unit, onOpen: (Int) -> Unit) {
-    val selecting = selected.isNotEmpty()
+private fun MediaGrid(list: List<MediaEntry>, loader: ImageLoader, selected: MediaSelection, onToggle: (Uri) -> Unit, onOpen: (Int) -> Unit) {
+    // Kelompok per tanggal dihitung sekali per daftar (bukan tiap ketukan).
+    val groups = remember(list) {
+        val fmt = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale("id"))
+        val out = ArrayList<DayGroup>()
+        var cur = ""
+        var buf = ArrayList<Pair<Int, MediaEntry>>()
+        list.forEachIndexed { i, m ->
+            val day = fmt.format(java.util.Date(m.date * 1000))
+            if (day != cur && buf.isNotEmpty()) { out += DayGroup(cur, buf); buf = ArrayList() }
+            cur = day
+            buf += i to m
+        }
+        if (buf.isNotEmpty()) out += DayGroup(cur, buf)
+        out
+    }
+    val accent = SaoTheme.colors.accent
     LazyVerticalGrid(
         columns = GridCells.Adaptive(104.dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val fmt = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale("id"))
-        var lastDay = ""
-        list.forEachIndexed { i, m ->
-            val day = fmt.format(java.util.Date(m.date * 1000))
-            if (day != lastDay) {
-                lastDay = day
-                val count = list.count { fmt.format(java.util.Date(it.date * 1000)) == day }
-                item(key = "h$day", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(SaoTheme.colors.accent))
-                        Spacer(Modifier.width(6.dp))
-                        Text(day.uppercase(), style = SaoTypography.chip, color = SaoAppColors.Text)
-                        Spacer(Modifier.width(6.dp))
-                        Box(Modifier.weight(1f).height(1.dp).background(SaoAppColors.Line))
-                        Spacer(Modifier.width(6.dp))
-                        Text("$count", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
-                    }
-                }
-            }
-            item(key = m.uri.toString()) {
-            Box(
-                Modifier
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(SaoAppColors.Panel)
-                    .border(1.dp, if (m.video) SaoTheme.colors.accent.copy(alpha = 0.7f) else SaoAppColors.Line, RoundedCornerShape(6.dp))
-                    .combinedClickable(
-                        onClick = { if (selecting) onToggle(m.uri) else onOpen(i) },
-                        onLongClick = { onToggle(m.uri) },
-                    ),
-            ) {
-                val sel = m.uri in selected
-                AsyncImage(model = m.uri, imageLoader = loader, contentDescription = m.name, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { val k = if (sel) 0.86f else 1f; scaleX = k; scaleY = k })
-                if (selecting) Box(
-                    Modifier.align(Alignment.TopEnd).padding(5.dp).size(22.dp).clip(CircleShape)
-                        .background(if (sel) SaoTheme.colors.accent else Color(0x66000000))
-                        .border(2.dp, Color.White, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { if (sel) Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF0B1424), modifier = Modifier.size(15.dp)) }
-                if (m.video) {
+        groups.forEach { g ->
+            item(key = "h" + g.day, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "h") {
+                val all = selected.isNotEmpty() && selected.containsAll(g.uris)
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(accent))
+                    Spacer(Modifier.width(6.dp))
+                    Text(g.day.uppercase(), style = SaoTypography.chip, color = SaoAppColors.Text)
+                    Spacer(Modifier.width(6.dp))
+                    Box(Modifier.weight(1f).height(1.dp).background(SaoAppColors.Line))
+                    Spacer(Modifier.width(6.dp))
+                    Text("${g.items.size}", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                    Spacer(Modifier.width(6.dp))
+                    // Pilih / batal pilih satu tanggal sekaligus
                     Row(
-                        Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x99000000)).padding(horizontal = 4.dp),
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(if (all) accent else Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, if (all) accent else SaoAppColors.Line, RoundedCornerShape(50))
+                            .clickable { if (all) selected.removeAll(g.uris) else selected.addAll(g.uris) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
-                        Spacer(Modifier.width(2.dp))
-                        Text(formatDuration(m.duration), style = SaoTypography.itemCaption, color = Color.White)
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = if (all) Color(0xFF0B1424) else SaoAppColors.Text, modifier = Modifier.size(12.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(if (all) "Batal" else "Pilih", style = SaoTypography.itemCaption, color = if (all) Color(0xFF0B1424) else SaoAppColors.Text)
                     }
                 }
             }
+            g.items.forEach { (i, m) ->
+                item(key = m.uri.toString(), contentType = "m") {
+                    MediaCell(m, loader, selected, onToggle = { onToggle(m.uri) }, onOpen = { onOpen(i) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun MediaCell(m: MediaEntry, loader: ImageLoader, selected: MediaSelection, onToggle: () -> Unit, onOpen: () -> Unit) {
+    val accent = SaoTheme.colors.accent
+    val selecting = selected.isNotEmpty()
+    val sel = m.uri in selected
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Box(
+        Modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(6.dp))
+            .background(SaoAppColors.Panel)
+            .border(if (sel) 2.dp else 1.dp, if (sel) accent else if (m.video) accent.copy(alpha = 0.7f) else SaoAppColors.Line, RoundedCornerShape(6.dp))
+            .combinedClickable(
+                onClick = { if (selecting) onToggle() else onOpen() },
+                onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onToggle() },
+            ),
+    ) {
+        AsyncImage(model = m.uri, imageLoader = loader, contentDescription = m.name, contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer { val k = if (sel) 0.88f else 1f; scaleX = k; scaleY = k })
+        if (selecting) Box(
+            Modifier.align(Alignment.TopEnd).padding(5.dp).size(22.dp).clip(CircleShape)
+                .background(if (sel) accent else Color(0x66000000))
+                .border(2.dp, Color.White, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { if (sel) Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF0B1424), modifier = Modifier.size(15.dp)) }
+        if (m.video) {
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x99000000)).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(2.dp))
+                Text(formatDuration(m.duration), style = SaoTypography.itemCaption, color = Color.White)
             }
         }
     }
