@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aincrad.launcher.ui.theme.SaoTheme
@@ -63,8 +64,17 @@ import com.aincrad.launcher.ui.theme.SaoTypography
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-data class SmsMessage(val id: Long, val thread: Long, val address: String, val body: String, val date: Long, val incoming: Boolean)
-data class SmsThread(val thread: Long, val address: String, val name: String?, val snippet: String, val date: Long, val incoming: Boolean)
+data class SmsMessage(val id: Long, val thread: Long, val address: String, val body: String, val date: Long, val incoming: Boolean, val sub: Int = -1)
+data class SmsThread(
+    val thread: Long, val address: String, val name: String?, val snippet: String, val date: Long, val incoming: Boolean,
+    /** subId SIM pesan terakhir (-1 = tidak diketahui). */
+    val sub: Int = -1,
+    /** Semua subId SIM yang pernah dipakai di percakapan ini. */
+    val subs: Set<Int> = emptySet(),
+)
+
+/** Kontak bernomor untuk saran penerima. */
+data class SmsContact(val name: String, val number: String)
 
 private val nameCache = HashMap<String, String?>()
 
@@ -77,11 +87,21 @@ fun contactName(ctx: Context, address: String): String? = nameCache.getOrPut(add
     }.getOrNull()
 }
 
+/** Kolom SIM di database SMS. Sebagian HP tidak punya kolom ini; maka query diulang tanpanya. */
+private const val SUB_COL = "sub_id"
+
+private fun querySms(ctx: Context, cols: Array<String>, sel: String?, args: Array<String>?, order: String): android.database.Cursor? =
+    runCatching { ctx.contentResolver.query(Telephony.Sms.CONTENT_URI, cols + SUB_COL, sel, args, order) }.getOrNull()
+        ?: runCatching { ctx.contentResolver.query(Telephony.Sms.CONTENT_URI, cols, sel, args, order) }.getOrNull()
+
+private fun android.database.Cursor.subAt(i: Int): Int =
+    if (columnCount > i && !isNull(i)) runCatching { getInt(i) }.getOrDefault(-1) else -1
+
 fun loadThreads(ctx: Context, scan: Int = 3000): List<SmsThread> {
     val seen = LinkedHashMap<Long, SmsThread>()
     runCatching {
-        ctx.contentResolver.query(
-            Telephony.Sms.CONTENT_URI,
+        querySms(
+            ctx,
             arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE),
             null, null, "${Telephony.Sms.DATE} DESC",
         )?.use { c ->
@@ -89,9 +109,17 @@ fun loadThreads(ctx: Context, scan: Int = 3000): List<SmsThread> {
             while (c.moveToNext() && n < scan) {
                 n++
                 val t = c.getLong(0)
-                if (t in seen) continue
+                val sub = c.subAt(5)
+                val prev = seen[t]
+                if (prev != null) {
+                    if (sub >= 0 && sub !in prev.subs) seen[t] = prev.copy(subs = prev.subs + sub)
+                    continue
+                }
                 val addr = c.getString(1).orEmpty()
-                seen[t] = SmsThread(t, addr, contactName(ctx, addr), c.getString(2).orEmpty(), c.getLong(3), c.getInt(4) == Telephony.Sms.MESSAGE_TYPE_INBOX)
+                seen[t] = SmsThread(
+                    t, addr, contactName(ctx, addr), c.getString(2).orEmpty(), c.getLong(3), c.getInt(4) == Telephony.Sms.MESSAGE_TYPE_INBOX,
+                    sub, if (sub >= 0) setOf(sub) else emptySet(),
+                )
             }
         }
     }
@@ -101,17 +129,62 @@ fun loadThreads(ctx: Context, scan: Int = 3000): List<SmsThread> {
 fun loadMessages(ctx: Context, thread: Long): List<SmsMessage> {
     val out = ArrayList<SmsMessage>()
     runCatching {
-        ctx.contentResolver.query(
-            Telephony.Sms.CONTENT_URI,
+        querySms(
+            ctx,
             arrayOf(Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE),
             "${Telephony.Sms.THREAD_ID} = ?", arrayOf(thread.toString()), "${Telephony.Sms.DATE} ASC",
         )?.use { c ->
             while (c.moveToNext()) {
-                out += SmsMessage(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), c.getString(3).orEmpty(), c.getLong(4), c.getInt(5) == Telephony.Sms.MESSAGE_TYPE_INBOX)
+                out += SmsMessage(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), c.getString(3).orEmpty(), c.getLong(4), c.getInt(5) == Telephony.Sms.MESSAGE_TYPE_INBOX, c.subAt(6))
             }
         }
     }
     return out
+}
+
+/** Semua kontak yang punya nomor telepon (untuk saran saat mengetik penerima). */
+fun loadSmsContacts(ctx: Context): List<SmsContact> {
+    val out = ArrayList<SmsContact>()
+    val seen = HashSet<String>()
+    runCatching {
+        ctx.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            null, null, "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC",
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(0).orEmpty()
+                val num = c.getString(1).orEmpty()
+                val key = name + "|" + num.filter { it.isDigit() }.takeLast(9)
+                if (num.isNotBlank() && seen.add(key)) out += SmsContact(name.ifBlank { num }, num)
+            }
+        }
+    }
+    return out
+}
+
+/** Label "SIM 1"/"SIM 2" dari subId; null bila tidak diketahui. */
+fun simLabel(sub: Int): String? {
+    if (sub < 0) return null
+    val s = SaoSim.sims.firstOrNull { it.subId == sub } ?: return null
+    return "SIM ${s.slot + 1}"
+}
+
+@Composable
+private fun SimBadge(sub: Int) {
+    val label = simLabel(sub) ?: return
+    val slot = SaoSim.sims.firstOrNull { it.subId == sub }?.slot ?: 0
+    val color = if (slot == 0) Color(0xFF4FC3F7) else Color(0xFFFFB74D)
+    Text(
+        label,
+        style = SaoTypography.itemCaption,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .border(1.dp, color.copy(alpha = 0.7f), RoundedCornerShape(50))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
 }
 
 private fun sendSms(ctx: Context, to: String, text: String): Boolean = runCatching {
@@ -148,7 +221,9 @@ class SaoMessagesActivity : SaoAppActivity() {
             if (granted) runCatching { ctx.contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, obs) }
             onDispose { runCatching { ctx.contentResolver.unregisterContentObserver(obs) } }
         }
+        var simFilter by remember { mutableIntStateOf(-1) }
         LaunchedEffect(granted, refresh) {
+            SaoSim.refresh(ctx)
             if (granted) {
                 val list = withContext(Dispatchers.IO) { loadThreads(ctx) }
                 threads = list
@@ -197,8 +272,27 @@ class SaoMessagesActivity : SaoAppActivity() {
                                 ?: SmsThread(-1, addr, contactName(ctx, addr), "", 0, false)
                         }
                     }
+                    if (SaoSim.sims.size >= 2) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (listOf(-1 to "Semua") + SaoSim.sims.map { it.subId to "SIM ${it.slot + 1} · ${it.carrier}" }).forEach { (id, label) ->
+                                val sel = simFilter == id
+                                Text(
+                                    label,
+                                    style = SaoTypography.chip,
+                                    color = if (sel) Color(0xFF0B1424) else SaoAppColors.Text,
+                                    maxLines = 1,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (sel) accent else Color.White.copy(alpha = 0.08f))
+                                        .border(1.dp, if (sel) accent else SaoAppColors.Line, RoundedCornerShape(50))
+                                        .clickable { simFilter = id }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        val t = threads
+                        val t = threads?.let { all -> if (simFilter < 0) all else all.filter { simFilter in it.subs } }
                         when {
                             t == null -> SaoEmpty("Memuat…")
                             t.isEmpty() -> SaoEmpty("Belum ada pesan.")
@@ -213,6 +307,7 @@ class SaoMessagesActivity : SaoAppActivity() {
                                         Column(Modifier.weight(1f)) {
                                             Row {
                                                 Text(th.name ?: th.address, style = SaoTypography.itemTitle, color = SaoAppColors.Text, maxLines = 1, modifier = Modifier.weight(1f))
+                                                th.subs.sorted().forEach { sb -> SimBadge(sb); Spacer(Modifier.width(4.dp)) }
                                                 Text(DateUtils.getRelativeTimeSpanString(th.date).toString(), style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
                                             }
                                             Text((if (th.incoming) "" else "Kamu: ") + th.snippet, style = SaoTypography.itemCaption, color = SaoAppColors.Muted, maxLines = 2)
@@ -230,17 +325,63 @@ class SaoMessagesActivity : SaoAppActivity() {
 
 @Composable
 private fun NewMessage(onOpen: (String) -> Unit) {
+    val ctx = LocalContext.current
     val accent = SaoTheme.colors.accent
     var to by remember { mutableStateOf("") }
-    Row(Modifier.padding(horizontal = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        BasicTextField(
-            to, { to = it }, singleLine = true,
-            textStyle = SaoTypography.field.copy(color = SaoAppColors.Text), cursorBrush = SolidColor(accent),
-            modifier = Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f)).border(1.dp, accent, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 11.dp),
-            decorationBox = { inner -> Box { if (to.isEmpty()) Text("Nomor tujuan", style = SaoTypography.field, color = SaoAppColors.Muted); inner() } },
-        )
-        Spacer(Modifier.width(8.dp))
-        SaoButton("Tulis", enabled = to.isNotBlank()) { onOpen(to.trim()) }
+    var contacts by remember { mutableStateOf<List<SmsContact>>(emptyList()) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) {
+        contacts = withContext(Dispatchers.IO) { loadSmsContacts(ctx) }
+        runCatching { focus.requestFocus() }
+    }
+    val q = to.trim()
+    val qDigits = q.filter { it.isDigit() }
+    val matches = remember(q, contacts) {
+        if (q.isEmpty()) emptyList()
+        else contacts.filter { c ->
+            c.name.contains(q, ignoreCase = true) ||
+                c.name.split(' ').any { it.startsWith(q, ignoreCase = true) } ||
+                (qDigits.length >= 2 && c.number.filter { it.isDigit() }.contains(qDigits.trimStart('0')))
+        }.sortedBy { if (it.name.startsWith(q, ignoreCase = true)) 0 else 1 }.take(30)
+    }
+    Column(Modifier.padding(horizontal = 10.dp).fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(
+                to, { to = it }, singleLine = true,
+                textStyle = SaoTypography.field.copy(color = SaoAppColors.Text), cursorBrush = SolidColor(accent),
+                modifier = Modifier.weight(1f).height(42.dp).focusRequester(focus).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f)).border(1.dp, accent, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 11.dp),
+                decorationBox = { inner -> Box { if (to.isEmpty()) Text("Nama atau nomor tujuan", style = SaoTypography.field, color = SaoAppColors.Muted); inner() } },
+            )
+            Spacer(Modifier.width(8.dp))
+            SaoButton("Tulis", enabled = q.isNotBlank()) {
+                // Bila yang diketik nama dan cocok, pakai nomor kontak teratas.
+                val target = if (qDigits.length >= 3 && q.none { it.isLetter() }) q else matches.firstOrNull()?.number ?: q
+                onOpen(target)
+            }
+        }
+        if (matches.isNotEmpty()) {
+            LazyColumn(
+                Modifier.fillMaxWidth().heightIn(max = 280.dp).padding(top = 6.dp).clip(SaoCard).background(SaoAppColors.PanelHi)
+                    .border(1.dp, SaoAppColors.Line, SaoCard),
+            ) {
+                items(matches, key = { it.name + it.number }) { c ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpen(c.number) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Avatar(c.name)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(c.name, style = SaoTypography.itemTitle, color = SaoAppColors.Text, maxLines = 1)
+                            Text(c.number, style = SaoTypography.itemCaption, color = SaoAppColors.Muted, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        } else if (q.isNotEmpty() && q.any { it.isLetter() }) {
+            Text("Kontak \"$q\" tidak ditemukan.", style = SaoTypography.itemCaption, color = SaoAppColors.Muted, modifier = Modifier.padding(6.dp))
+        }
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -252,6 +393,12 @@ private fun ChatScreen(thread: SmsThread, refresh: Int, onBack: () -> Unit) {
     var tid by remember { mutableStateOf(thread.thread) }
     var text by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val (phoneOk, askPhone) = rememberPermissions(Manifest.permission.READ_PHONE_STATE)
+    // Balas otomatis lewat SIM yang terakhir dipakai percakapan ini.
+    LaunchedEffect(phoneOk) {
+        SaoSim.refresh(ctx)
+        if (thread.sub >= 0 && SaoSim.sims.any { it.subId == thread.sub }) SaoSim.selected = thread.sub
+    }
     LaunchedEffect(tid, refresh) {
         if (tid < 0) {
             // Percakapan baru: cari thread setelah pesan pertama terkirim
@@ -277,13 +424,23 @@ private fun ChatScreen(thread: SmsThread, refresh: Int, onBack: () -> Unit) {
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
                         Text(m.body, style = SaoTypography.field, color = Color.White)
+                        simLabel(m.sub)?.let { Text(it, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.8f)) }
                         Text(DateUtils.formatDateTime(ctx, m.date, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL), style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f))
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth().background(SaoAppColors.Bg1), verticalAlignment = Alignment.CenterVertically) {
-            SimSelector(Modifier.weight(1f))
+            if (!phoneOk) {
+                Text(
+                    "Pilih SIM 1/2: izinkan akses status telepon ›",
+                    style = SaoTypography.itemCaption, color = accent,
+                    modifier = Modifier.weight(1f).clickable { askPhone() }.padding(10.dp),
+                )
+            } else {
+                Text("KIRIM VIA", style = SaoTypography.itemCaption, color = SaoAppColors.Muted, modifier = Modifier.padding(start = 10.dp))
+                SimSelector(Modifier.weight(1f))
+            }
             if (text.isNotEmpty()) {
                 val parts = (text.length + 152) / 153
                 Text("${text.length} · ${if (text.length <= 160) 1 else parts} SMS", style = SaoTypography.itemCaption, color = SaoAppColors.Muted, modifier = Modifier.padding(end = 10.dp))

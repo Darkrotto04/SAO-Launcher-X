@@ -50,6 +50,13 @@ object L {
 
     private val cache = HashMap<String, String>()
 
+    val isEn: Boolean get() = lang == AppLang.EN
+
+    /** Pilih teks sesuai bahasa aktif, untuk teks yang disusun di kode. */
+    fun pick(id: String, en: String): String = if (lang == AppLang.EN) en else id
+
+    private val cache = HashMap<String, String>()
+
     /** Terjemahkan teks UI. Bila tidak ada di kamus, teks asli dikembalikan. */
     fun tr(text: String): String {
         if (lang == AppLang.ID || text.isEmpty()) return text
@@ -1469,6 +1476,9 @@ object L {
         m["Equipment punya tier material (Bronze → Iron → Steel → Mithril → Adamant → Celestial) dan kualitas Common, Rare, Epic, Legendary, Myth, God. Kualitas God hanya ada di tier 5–6 (Benteng Ironcrest).\n\nDi Inventori, ketuk kotak item untuk melihat perbandingan: ▲ hijau = lebih kuat dari yang kamu pakai, ▼ merah = lebih lemah. Tombol OPTIMIZE memakai item terbaik secara otomatis."] = "Equipment has material tiers (Bronze → Iron → Steel → Mithril → Adamant → Celestial) and qualities Common, Rare, Epic, Legendary, Myth, God. God quality only exists at tier 5–6 (Ironcrest Fortress).\n\nIn Inventory, tap an item box to see a comparison: green ▲ = stronger than what you wear, red ▼ = weaker. The OPTIMIZE button equips the best items automatically."
         m["Setiap kota punya:\n• Tetua: quest & hadiah.\n• Pandai Besi: senjata & armor.\n• Alkemis: potion.\n• Saudagar: jual barang, premium, kode kupon.\n• Kandang: tunggangan sampai Naga.\n• Guru Kelas: naik kelas.\n• Penjaga Gerbang: Colosseum, Floor Boss, field.\n\nKota: Dawnhold (awal), Pelabuhan Marisa (timur), Desa Sylvaria (hutan utara), Benteng Ironcrest (barat)."] = "Every city has:\n• Elder: quests & rewards.\n• Blacksmith: weapons & armor.\n• Alchemist: potions.\n• Merchant: sell items, premium, coupon codes.\n• Stable: mounts up to Dragons.\n• Class Master: class up.\n• Gatekeeper: Colosseum, Floor Boss, field.\n\nCities: Dawnhold (start), Marisa Harbor (east), Sylvaria Village (northern forest), Ironcrest Fortress (west)."
         m["Di World Map, pilih tujuan lalu PERGI. Karaktermu berjalan melewati setiap lokasi di rute.\n\nDi setiap ruas jalan liar ada peluang ±22% dihadang monster (ambush). Menang atau kabur: lanjut dari titik itu. Kalah: kamu bangun lagi di kota terakhir. Bawa potion dan jangan jalan terlalu jauh di atas levelmu."] = "On the World Map, choose a destination then GO. Your character walks through every location on the route.\n\nEach wild road leg has a ±22% chance of a monster ambush. Win or flee: continue from that point. Lose: you wake up in the last city. Bring potions and don't travel too far above your level."
+        m["Nama atau nomor tujuan"] = "Recipient name or number"
+        m["KIRIM VIA"] = "SEND VIA"
+        m["Pilih SIM 1/2: izinkan akses status telepon ›"] = "Choose SIM 1/2: allow phone status access ›"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -1743,6 +1753,11 @@ fun Text(
 
 /** Terjemahan untuk teks non-Compose (Toast, placeholder). */
 fun tr(text: String): String = L.tr(text)
+
+fun tr(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.AnnotatedString = text
+
+/** Teks dua bahasa langsung di kode. */
+fun ln(id: String, en: String): String = L.pick(id, en)
 
 fun tr(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.AnnotatedString = text
 
