@@ -503,7 +503,7 @@ class SaoCameraActivity : SaoAppActivity() {
                     } else provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, imageCapture)
                     zoomRatio = 1f
                     ev = 0
-                }.onFailure { Toast.makeText(ctx, "Kamera tidak bisa dibuka: ${it.message}", Toast.LENGTH_LONG).show() }
+                }.onFailure { Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Kamera tidak bisa dibuka: ${it.message}"), Toast.LENGTH_LONG).show() }
             }, ContextCompat.getMainExecutor(ctx))
         }
         LaunchedEffect(flash, imageCapture) { imageCapture.flashMode = flash }
@@ -594,7 +594,7 @@ class SaoCameraActivity : SaoAppActivity() {
                     if (stream == null) { busy = false; setResult(Activity.RESULT_CANCELED); finish(); return }
                     imageCapture.takePicture(ImageCapture.OutputFileOptions.Builder(stream).build(), exec, object : ImageCapture.OnImageSavedCallback {
                         override fun onImageSaved(r: ImageCapture.OutputFileResults) { stream.close(); setResult(Activity.RESULT_OK); finish() }
-                        override fun onError(e: ImageCaptureException) { stream.close(); busy = false; Toast.makeText(ctx, "Gagal: ${e.message}", Toast.LENGTH_SHORT).show() }
+                        override fun onError(e: ImageCaptureException) { stream.close(); busy = false; Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Gagal: ${e.message}"), Toast.LENGTH_SHORT).show() }
                     })
                 }
                 captureIntent -> {
@@ -986,7 +986,7 @@ class SaoCameraActivity : SaoAppActivity() {
         }
     }
 
-    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    private fun toast(msg: String) = Toast.makeText(this, com.aincrad.launcher.ui.i18n.tr(msg), Toast.LENGTH_SHORT).show()
 
     @Composable
     private fun SettingsSheet(cfg: CamSettings, mode: CamMode, onChange: (CamSettings) -> Unit) {
@@ -1174,7 +1174,7 @@ private fun ZoomDial(zoom: Float, min: Float, max: Float, digitalFrom: Float, ac
                     val near = kotlin.math.abs(kotlin.math.ln(p / zoom)) < 0.04f
                     drawLine((if (near) accent else Color.White).copy(alpha = a), Offset(x, baseY - 12.dp.toPx() * depth), Offset(x, baseY + 12.dp.toPx() * depth), 2.dp.toPx())
                     val label = if (p < 1f) "%.1f".format(p) else "%.0f".format(p)
-                    val lay = tm.measure(label, androidx.compose.ui.text.TextStyle(fontSize = (11f + 3f * depth).sp, color = (if (near) accent else Color.White).copy(alpha = a), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                    val lay = tm.measure(com.aincrad.launcher.ui.i18n.tr(label), androidx.compose.ui.text.TextStyle(fontSize = (11f + 3f * depth).sp, color = (if (near) accent else Color.White).copy(alpha = a), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                     drawText(lay, topLeft = Offset(x - lay.size.width / 2f, baseY - 14.dp.toPx() - lay.size.height))
                 }
             }

@@ -647,7 +647,7 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
         FieldZones.all.forEach { z ->
             val c = m(z.center.x, z.center.y)
             if (c.x < -20f || c.y < -20f || c.x > size.width + 20f || c.y > size.height + 20f) return@forEach
-            val lay = tm.measure(z.name, nameStyle.copy(color = z.color))
+            val lay = tm.measure(com.aincrad.launcher.ui.i18n.tr(z.name), nameStyle.copy(color = z.color))
             drawText(lay, topLeft = Offset((c.x - lay.size.width / 2f).coerceIn(0f, (size.width - lay.size.width).coerceAtLeast(0f)), (c.y - lay.size.height / 2f).coerceIn(0f, (size.height - lay.size.height).coerceAtLeast(0f))))
         }
         // Penanda mini boss (◆ oranye) & boss dungeon (☠ merah besar)
@@ -666,7 +666,7 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
         drawCircle(Color(0xFF29B6F6), radius = 3f, center = m(engine.px, engine.py))
         // Nama zona saat ini (bawah minimap)
         run {
-            val lay = tm.measure(engine.zone.name, TextStyle(fontSize = 8.sp, color = Color.White, fontWeight = FontWeight.Bold))
+            val lay = tm.measure(com.aincrad.launcher.ui.i18n.tr(engine.zone.name), TextStyle(fontSize = 8.sp, color = Color.White, fontWeight = FontWeight.Bold))
             drawRect(Color(0x99000000), topLeft = Offset(0f, size.height - lay.size.height - 2f), size = Size(size.width, lay.size.height + 2f))
             drawText(lay, topLeft = Offset((size.width - lay.size.width) / 2f, size.height - lay.size.height - 1f))
         }

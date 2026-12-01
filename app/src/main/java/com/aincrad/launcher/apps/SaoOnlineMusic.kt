@@ -248,7 +248,7 @@ fun OnlineMusicPane(music: MusicState, modifier: Modifier = Modifier) {
                                         // Item arsip: ambil daftar MP3-nya dulu
                                         scope.launch {
                                             val tracks = resolveArchive(t)
-                                            if (tracks.isEmpty()) android.widget.Toast.makeText(ctx, "Tidak ada file MP3 di item ini", android.widget.Toast.LENGTH_SHORT).show()
+                                            if (tracks.isEmpty()) android.widget.Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Tidak ada file MP3 di item ini"), android.widget.Toast.LENGTH_SHORT).show()
                                             else SaoMusic.play(ctx, tracks, 0)
                                         }
                                     } else SaoMusic.play(ctx, l, i)

@@ -259,11 +259,11 @@ fun SaoCityScreen(
                     val bounce = sin(time * 4f) * 4f
                     if (mark != null) {
                         drawCircle(Color(0xFFFFD54F), radius = 13.dp.toPx(), center = Offset(foot.x, markY - 12.dp.toPx() + bounce))
-                        val l = textMeasurer.measure(mark, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF3E2723)))
+                        val l = textMeasurer.measure(com.aincrad.launcher.ui.i18n.tr(mark), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF3E2723)))
                         drawText(l, topLeft = Offset(foot.x - l.size.width / 2f, markY - 12.dp.toPx() + bounce - l.size.height / 2f))
                     }
-                    val name = textMeasurer.measure(npc.name, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFFFFF59D)))
-                    val role = textMeasurer.measure(npc.role.title, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 9.sp, color = Color.White))
+                    val name = textMeasurer.measure(com.aincrad.launcher.ui.i18n.tr(npc.name), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFFFFF59D)))
+                    val role = textMeasurer.measure(com.aincrad.launcher.ui.i18n.tr(npc.role.title), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 9.sp, color = Color.White))
                     val tagW = maxOf(name.size.width, role.size.width) + 14.dp.toPx()
                     val tagTop = foot.y + 4.dp.toPx()
                     drawRoundRect(Color(0xB3000000), topLeft = Offset(foot.x - tagW / 2f, tagTop), size = Size(tagW, (name.size.height + role.size.height).toFloat() + 4.dp.toPx()), cornerRadius = CornerRadius(8.dp.toPx()))
@@ -288,7 +288,7 @@ fun SaoCityScreen(
                         drawAvatarAt(character.look, colors.accent, foot, nh,
                             AvatarPose(walkPhase = ph, isWalking = walking, turn = 0.55f, bob = if (walking) 0f else sin(time * 2.6f) * 1.1f, blink = time % 3.6f > 3.45f), facing = dir)
                     }
-                    val pn = textMeasurer.measure(playerName, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White))
+                    val pn = textMeasurer.measure(com.aincrad.launcher.ui.i18n.tr(playerName), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White))
                     val top = foot.y - nh * (if (mount != null) 1.5f else 1.08f)
                     drawRoundRect(Color(0x99000000), topLeft = Offset(foot.x - pn.size.width / 2f - 6.dp.toPx(), top), size = Size(pn.size.width + 12.dp.toPx(), pn.size.height.toFloat()), cornerRadius = CornerRadius(8.dp.toPx()))
                     drawText(pn, topLeft = Offset(foot.x - pn.size.width / 2f, top))

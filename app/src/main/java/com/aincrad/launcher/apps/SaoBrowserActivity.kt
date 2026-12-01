@@ -268,7 +268,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
                     getSystemService(DownloadManager::class.java).enqueue(req)
-                    Toast.makeText(ctx, "Mengunduh $name", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Mengunduh $name"), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -417,7 +417,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                         MenuItem("Salin tautan", { menu = false }) {
                             val cm = getSystemService(android.content.ClipboardManager::class.java)
                             cm.setPrimaryClip(android.content.ClipData.newPlainText("url", tab.url))
-                            Toast.makeText(ctx, "Tautan disalin", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Tautan disalin"), Toast.LENGTH_SHORT).show()
                         }
                         MenuItem("Buka di aplikasi lain", { menu = false }) { runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)), "Buka dengan")) } }
                         MenuItem("🛡 VPN & Privasi", { menu = false }) { panel = "vpn" }
@@ -651,15 +651,15 @@ private fun SettingsPanel(store: BrowserStore, onApply: () -> Unit) {
         )
         Label("Hapus data penjelajahan")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SaoButton("RIWAYAT", Modifier.weight(1f), color = Color(0xFFE53935)) { store.clearHistory(); Toast.makeText(ctx, "Riwayat dihapus", Toast.LENGTH_SHORT).show() }
+            SaoButton("RIWAYAT", Modifier.weight(1f), color = Color(0xFFE53935)) { store.clearHistory(); Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Riwayat dihapus"), Toast.LENGTH_SHORT).show() }
             SaoButton("CACHE", Modifier.weight(1f), color = Color(0xFFE53935)) {
                 WebView(ctx).apply { clearCache(true); destroy() }
-                Toast.makeText(ctx, "Cache dihapus", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Cache dihapus"), Toast.LENGTH_SHORT).show()
             }
             SaoButton("COOKIE & DATA", Modifier.weight(1f), color = Color(0xFFE53935)) {
                 CookieManager.getInstance().removeAllCookies(null)
                 WebStorage.getInstance().deleteAllData()
-                Toast.makeText(ctx, "Cookie & data situs dihapus", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Cookie & data situs dihapus"), Toast.LENGTH_SHORT).show()
             }
         }
         Label("Default")

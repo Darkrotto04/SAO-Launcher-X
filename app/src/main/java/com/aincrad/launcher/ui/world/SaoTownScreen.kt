@@ -1130,7 +1130,7 @@ private fun DrawScope.renderTown(
                     drawCircle(if (quest && character.questReady) Color(0xFF66BB6A) else Color(0xFFFFD54F), radius = 18f, center = Offset(n.x, markY))
                     drawCircle(Color(0xFF3E2723), radius = 18f, center = Offset(n.x, markY), style = Stroke(width = 2.5f))
                     val mark = if (quest && character.questReady) "?" else n.sign
-                    val l = tm.measure(mark, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (16f / s).sp, color = Color(0xFF3E2723)))
+                    val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(mark), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (16f / s).sp, color = Color(0xFF3E2723)))
                     drawText(l, topLeft = Offset(n.x - l.size.width / 2f, markY - l.size.height / 2f))
                     tag(tm, n.npc.name, n.npc.role.title, n.x, n.y + 6f, s)
                 }
@@ -1142,7 +1142,7 @@ private fun DrawScope.renderTown(
                         AvatarPose(walkPhase = v.phase, isWalking = v.walking, bob = if (v.walking) 0f else sin(w.time * 2.2f + v.x) * 1.1f, blink = (w.time + v.x * 0.01f) % 4f > 3.85f, yaw = v.yaw, pitch = 0.35f),
                         facing = if (sin(v.yaw) < 0f) -1f else 1f)
                     v.say?.let { text ->
-                        val l = tm.measure(text, TextStyle(fontFamily = Rajdhani, fontSize = (11f / s).sp, color = Color(0xFF2B1D14)), constraints = androidx.compose.ui.unit.Constraints(maxWidth = (220f * s).toInt().coerceAtLeast(1)))
+                        val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(text), TextStyle(fontFamily = Rajdhani, fontSize = (11f / s).sp, color = Color(0xFF2B1D14)), constraints = androidx.compose.ui.unit.Constraints(maxWidth = (220f * s).toInt().coerceAtLeast(1)))
                         val bw = l.size.width + 20f; val bh = l.size.height + 12f
                         val by = v.y - PLAYER_HEIGHT - 50f - bh
                         drawRoundRect(Color(0xF2FFF8E1), topLeft = Offset(v.x - bw / 2f, by), size = Size(bw, bh), cornerRadius = CornerRadius(12f))
@@ -1188,15 +1188,15 @@ private fun DrawScope.drawTownPlayer(w: TownWalker, character: CharacterState, p
         drawMountedAt(mount.kind, character.look, accent, Offset(w.x, w.y), mount.kind.saddleHeight(), PLAYER_HEIGHT, w.yaw, w.phase, w.walking, w.time, pose)
         headY = saddle - PLAYER_HEIGHT * 0.47f
     }
-    val l = tm.measure(playerName, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (12f / s).sp, color = Color.White))
+    val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(playerName), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (12f / s).sp, color = Color.White))
     val ty = headY - 30f
     drawRoundRect(Color(0x99000000), topLeft = Offset(w.x - l.size.width / 2f - 8f, ty), size = Size(l.size.width + 16f, l.size.height.toFloat()), cornerRadius = CornerRadius(10f))
     drawText(l, topLeft = Offset(w.x - l.size.width / 2f, ty))
 }
 
 private fun DrawScope.tag(tm: TextMeasurer, name: String, role: String, x: Float, y: Float, s: Float) {
-    val a = tm.measure(name, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (11f / s).sp, color = Color(0xFFFFF59D)))
-    val b = tm.measure(role, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = (9f / s).sp, color = Color.White))
+    val a = tm.measure(com.aincrad.launcher.ui.i18n.tr(name), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (11f / s).sp, color = Color(0xFFFFF59D)))
+    val b = tm.measure(com.aincrad.launcher.ui.i18n.tr(role), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = (9f / s).sp, color = Color.White))
     val tw = maxOf(a.size.width, b.size.width) + 16f
     drawRoundRect(Color(0xB3000000), topLeft = Offset(x - tw / 2f, y), size = Size(tw, (a.size.height + b.size.height).toFloat() + 4f), cornerRadius = CornerRadius(10f))
     drawText(a, topLeft = Offset(x - a.size.width / 2f, y + 1f))
@@ -1342,7 +1342,7 @@ private fun DrawScope.drawBuilding(b: Building, tm: TextMeasurer, s: Float) {
             "STABLE" -> "♞ KANDANG"
             else -> raw
         }
-        val l = tm.measure(label, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (10f / s).sp, color = Color(0xFFFFF8E1)))
+        val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(label), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (10f / s).sp, color = Color(0xFFFFF8E1)))
         val sx = r.center.x - l.size.width / 2f - 10f
         val sy = wallTop - 12f
         drawRoundRect(Color(0xFF4E342E), topLeft = Offset(sx, sy - l.size.height), size = Size(l.size.width + 20f, l.size.height + 6f), cornerRadius = CornerRadius(6f))
@@ -1510,7 +1510,7 @@ private fun DrawScope.drawTownMap(layout: TownLayout, w: TownWalker, tm: TextMea
         drawRect(Color(0xFF5D4037), topLeft = p(b.base.left, b.base.top), size = Size(b.base.width * k, b.base.height * k))
         drawRect(Color(0xFF3E2723), topLeft = p(b.base.left, b.base.top), size = Size(b.base.width * k, b.base.height * k), style = Stroke(width = 1.5f))
         if (labels) {
-            val l = tm.measure(b.name, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF3E2723)))
+            val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(b.name), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF3E2723)))
             val c = p(b.base.center.x, b.base.bottom)
             drawText(l, topLeft = Offset(c.x - l.size.width / 2f, c.y + 2f))
         }
@@ -1521,7 +1521,7 @@ private fun DrawScope.drawTownMap(layout: TownLayout, w: TownWalker, tm: TextMea
         drawRoundRect(Color(0xFFFFD54F), topLeft = c - Offset(r, r), size = Size(r * 2, r * 2), cornerRadius = CornerRadius(3f))
         drawRoundRect(Color(0xFF3E2723), topLeft = c - Offset(r, r), size = Size(r * 2, r * 2), cornerRadius = CornerRadius(3f), style = Stroke(1.5f))
         if (labels) {
-            val l = tm.measure(n.npc.role.title, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, color = Color(0xFF4E342E)))
+            val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(n.npc.role.title), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, color = Color(0xFF4E342E)))
             drawText(l, topLeft = Offset(c.x - l.size.width / 2f, c.y + r + 1f))
         }
     }
@@ -1529,7 +1529,7 @@ private fun DrawScope.drawTownMap(layout: TownLayout, w: TownWalker, tm: TextMea
         val c = p(g.rect.center.x, g.rect.center.y)
         drawCircle(Color(0xFF7E57C2), radius = if (labels) 10f else 4f, center = c)
         if (labels) {
-            val l = tm.measure(g.label, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color(0xFF6A1B9A)))
+            val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(g.label), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color(0xFF6A1B9A)))
             val tx = (c.x - l.size.width / 2f).coerceIn(4f, size.width - l.size.width - 4f)
             val tyy = (c.y - 24f).coerceIn(4f, size.height - 20f)
             drawText(l, topLeft = Offset(tx, tyy))

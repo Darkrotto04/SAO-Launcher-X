@@ -130,7 +130,7 @@ fun BrowserVpnPanel() {
                 Modifier.fillMaxWidth().clip(SaoCard).background(SaoAppColors.Panel).border(1.dp, SaoAppColors.Line, SaoCard)
                     .clickable {
                         ctx.packageManager.getLaunchIntentForPackage(v.pkg)?.let { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            ?: Toast.makeText(ctx, "Tidak bisa membuka ${v.label}", Toast.LENGTH_SHORT).show()
+                            ?: Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Tidak bisa membuka ${v.label}"), Toast.LENGTH_SHORT).show()
                     }.padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -176,11 +176,11 @@ fun BrowserVpnPanel() {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SaoButton(if (proxyOn) "MATIKAN PROXY" else "AKTIFKAN PROXY", Modifier.weight(1f), color = if (proxyOn) Color(0xFFE53935) else accent) {
                     val p = port.toIntOrNull() ?: 0
-                    if (!proxyOn && (host.isBlank() || p <= 0)) { Toast.makeText(ctx, "Isi host & port dulu", Toast.LENGTH_SHORT).show(); return@SaoButton }
+                    if (!proxyOn && (host.isBlank() || p <= 0)) { Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Isi host & port dulu"), Toast.LENGTH_SHORT).show(); return@SaoButton }
                     proxyOn = !proxyOn
                     prefs.edit().putBoolean("proxy_on", proxyOn).putString("proxy_host", host).putInt("proxy_port", p).putBoolean("proxy_socks", socks).apply()
                     BrowserProxy.apply(ctx)
-                    Toast.makeText(ctx, if (proxyOn) "Proxy aktif untuk SAO Browser" else "Proxy dimatikan", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr(if (proxyOn) "Proxy aktif untuk SAO Browser" else "Proxy dimatikan"), Toast.LENGTH_SHORT).show()
                 }
             }
             Text(

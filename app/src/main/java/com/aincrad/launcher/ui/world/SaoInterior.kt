@@ -228,7 +228,7 @@ fun InteriorScene(
                 // Nama & tanda
                 residents.forEach { r ->
                     val label = if (r.keeper) "${r.name} · ${r.title}" else r.name
-                    val l = tm.measure(label, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (13f / scale).sp, color = Color.White))
+                    val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(label), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (13f / scale).sp, color = Color.White))
                     val ly = r.y - HUMAN - 40f
                     drawRoundRect(Color(0xAA000000), Offset(r.x - l.size.width / 2f - 8f, ly), Size(l.size.width + 16f, l.size.height.toFloat()), CornerRadius(10f))
                     drawText(l, topLeft = Offset(r.x - l.size.width / 2f, ly))
@@ -236,16 +236,16 @@ fun InteriorScene(
                         val b = sin(time * 4f) * 5f
                         drawCircle(Color(0xFFFFD54F), 16f, Offset(r.x, ly - 24f + b))
                         drawCircle(Color(0xFF3E2723), 16f, Offset(r.x, ly - 24f + b), style = Stroke(2.5f))
-                        val m = tm.measure(if (r.keeper) "$" else "!", TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (15f / scale).sp, color = Color(0xFF3E2723)))
+                        val m = tm.measure(com.aincrad.launcher.ui.i18n.tr(if (r.keeper) "$" else "!"), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (15f / scale).sp, color = Color(0xFF3E2723)))
                         drawText(m, topLeft = Offset(r.x - m.size.width / 2f, ly - 24f + b - m.size.height / 2f))
                     }
                 }
-                val pl = tm.measure(playerName, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (12f / scale).sp, color = Color.White))
+                val pl = tm.measure(com.aincrad.launcher.ui.i18n.tr(playerName), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (12f / scale).sp, color = Color.White))
                 drawRoundRect(Color(0x88000000), Offset(px - pl.size.width / 2f - 8f, py - HUMAN - 36f), Size(pl.size.width + 16f, pl.size.height.toFloat()), CornerRadius(10f))
                 drawText(pl, topLeft = Offset(px - pl.size.width / 2f, py - HUMAN - 36f))
                 // Gelembung bicara
                 bubble?.let { (r, text) ->
-                    val l = tm.measure(text, TextStyle(fontFamily = Rajdhani, fontSize = (14f / scale).sp, color = Color(0xFF2B1D14)), constraints = androidx.compose.ui.unit.Constraints(maxWidth = (360f * scale).toInt().coerceAtLeast(1)))
+                    val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(text), TextStyle(fontFamily = Rajdhani, fontSize = (14f / scale).sp, color = Color(0xFF2B1D14)), constraints = androidx.compose.ui.unit.Constraints(maxWidth = (360f * scale).toInt().coerceAtLeast(1)))
                     val bw = l.size.width / 1f + 24f; val bh = l.size.height + 18f
                     val bx = (r.x - bw / 2f).coerceIn(10f, RW - bw - 10f); val by = r.y - HUMAN - 60f - bh
                     drawRoundRect(Color(0xF2FFF8E1), Offset(bx, by), Size(bw, bh), CornerRadius(14f))

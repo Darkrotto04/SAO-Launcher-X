@@ -245,7 +245,7 @@ fun SaoPhotoEditor(uri: Uri, onClose: () -> Unit) {
         scope.launch {
             val r = withContext(Dispatchers.Default) { runCatching { f(b) } }
             r.onSuccess { history += b; base = it; if (makesTransparent) transparent = true }
-                .onFailure { Toast.makeText(ctx, "AI gagal: ${it.message}", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("AI gagal: ${it.message}"), Toast.LENGTH_LONG).show() }
             busy = null
         }
     }
@@ -264,7 +264,7 @@ fun SaoPhotoEditor(uri: Uri, onClose: () -> Unit) {
                     scope.launch {
                         val ok = withContext(Dispatchers.Default) { saveEdit(ctx, applyMatrix(b, matrix), transparent) }
                         busy = null
-                        Toast.makeText(ctx, if (ok) "Tersimpan di Pictures/SAO Edit" else "Gagal menyimpan", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr(if (ok) "Tersimpan di Pictures/SAO Edit" else "Gagal menyimpan"), Toast.LENGTH_SHORT).show()
                     }
                 }
             }

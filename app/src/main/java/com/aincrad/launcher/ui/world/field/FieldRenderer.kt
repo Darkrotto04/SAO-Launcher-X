@@ -213,7 +213,7 @@ fun DrawScope.renderField(
             )
             // Selalu pakai layout yang sudah diukur: varian drawText(textMeasurer, …) menghitung lebar
             // dari ukuran kanvas dikurangi topLeft, sehingga crash bila posisi dunia di luar lebar layar.
-            val layout = textMeasurer.measure(f.text, style)
+            val layout = textMeasurer.measure(com.aincrad.launcher.ui.i18n.tr(f.text), style)
             val tl = Offset(f.x - layout.size.width / 2f, f.y)
             drawText(layout, color = Color.Black.copy(alpha = alpha * 0.6f), topLeft = tl + Offset(2f, 2f))
             drawText(layout, topLeft = tl)
@@ -1123,7 +1123,7 @@ private fun DrawScope.label(tm: TextMeasurer, text: String, x: Float, y: Float, 
         color = color,
         textAlign = TextAlign.Center,
     )
-    val layout = tm.measure(text, style, constraints = Constraints(maxWidth = 600))
+    val layout = tm.measure(com.aincrad.launcher.ui.i18n.tr(text), style, constraints = Constraints(maxWidth = 600))
     val tl = Offset(x - layout.size.width / 2f, y - layout.size.height / 2f)
     drawRoundRect(Color.Black.copy(alpha = 0.35f), topLeft = tl - Offset(6f, 1f), size = Size(layout.size.width + 12f, layout.size.height + 2f), cornerRadius = CornerRadius(8f))
     drawText(layout, topLeft = tl)

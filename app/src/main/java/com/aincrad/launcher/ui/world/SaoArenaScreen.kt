@@ -401,13 +401,13 @@ private fun DrawScope.drawColosseum(time: Float) {
 }
 
 private fun DrawScope.floatText(tm: androidx.compose.ui.text.TextMeasurer, text: String, x: Float, y: Float, color: Color, alpha: Float) {
-    val l = tm.measure(text, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = color.copy(alpha = alpha.coerceIn(0f, 1f))))
+    val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(text), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = color.copy(alpha = alpha.coerceIn(0f, 1f))))
     drawText(l, color = Color.Black.copy(alpha = alpha.coerceIn(0f, 1f) * 0.6f), topLeft = Offset(x - l.size.width / 2f + 2f, y + 2f))
     drawText(l, topLeft = Offset(x - l.size.width / 2f, y))
 }
 
 private fun DrawScope.label(tm: androidx.compose.ui.text.TextMeasurer, text: String, x: Float, y: Float, color: Color) {
-    val l = tm.measure(text, TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = color, textAlign = TextAlign.Center))
+    val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(text), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = color, textAlign = TextAlign.Center))
     drawRoundRect(Color(0x88000000), topLeft = Offset(x - l.size.width / 2f - 8f, y - 2f), size = Size(l.size.width + 16f, l.size.height + 4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f))
     drawText(l, topLeft = Offset(x - l.size.width / 2f, y))
 }

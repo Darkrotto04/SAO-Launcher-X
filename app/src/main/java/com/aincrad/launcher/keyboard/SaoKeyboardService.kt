@@ -318,7 +318,7 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
     fun toggleVoice() {
         if (listening.value) { stopVoice(); return }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "Izinkan Mikrofon untuk SAO Launcher X di Setelan › Aplikasi", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, com.aincrad.launcher.ui.i18n.tr("Izinkan Mikrofon untuk SAO Launcher X di Setelan › Aplikasi"), Toast.LENGTH_LONG).show()
             runCatching {
                 startActivity(
                     Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))
@@ -328,7 +328,7 @@ class SaoKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreO
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "Pengenalan suara tidak tersedia di HP ini", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, com.aincrad.launcher.ui.i18n.tr("Pengenalan suara tidak tersedia di HP ini"), Toast.LENGTH_SHORT).show()
             return
         }
         val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }

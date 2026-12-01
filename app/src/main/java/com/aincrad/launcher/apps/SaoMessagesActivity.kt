@@ -306,7 +306,7 @@ private fun ChatScreen(thread: SmsThread, refresh: Int, onBack: () -> Unit) {
                 if (sendSms(ctx, thread.address, text.trim())) {
                     text = ""
                 } else {
-                    Toast.makeText(ctx, "Gagal mengirim. Cek pulsa/izin SMS.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Gagal mengirim. Cek pulsa/izin SMS."), Toast.LENGTH_SHORT).show()
                 }
             }
         }

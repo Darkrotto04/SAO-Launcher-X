@@ -76,10 +76,13 @@ private val TOPICS = listOf(
     },
     GuideTopic("Kelas") { c, _ ->
         val names = ClassRanks.names(c.charClass)
-        "Kelasmu: ${c.className} (tingkat ${c.classRank}/${ClassRanks.MAX_RANK}).\n\n" +
-            "Jalur ${c.charClass.label}: " + names.joinToString(" → ") + ".\n" +
+        val en = com.aincrad.launcher.ui.i18n.L.isEn
+        (if (en) "Your class: ${c.className} (rank ${c.classRank}/${ClassRanks.MAX_RANK}).\n\n" + "${c.charClass.label} path: "
+        else "Kelasmu: ${c.className} (tingkat ${c.classRank}/${ClassRanks.MAX_RANK}).\n\n" + "Jalur ${c.charClass.label}: ") +
+            names.joinToString(" → ") + ".\n" +
             ClassRanks.requirements.entries.joinToString("\n") { (r, req) -> "• ${names[r - 1]}: LV ${req.first}, ${formatAmount(req.second)} Gold" } +
-            "\n\nTemui Guru Kelas di kota untuk naik kelas. Ras dan kelas dasar tidak bisa diganti; untuk mencoba yang lain, buat karakter di slot baru."
+            (if (en) "\n\nVisit the Class Master in town to class up. Race and base class can't be changed; to try another, create a character in a new slot."
+            else "\n\nTemui Guru Kelas di kota untuk naik kelas. Ras dan kelas dasar tidak bisa diganti; untuk mencoba yang lain, buat karakter di slot baru.")
     },
     GuideTopic("Tas & Buff") { c, _ ->
         "Tas mulai 16 slot dan bertambah 4 slot tiap 5 level (sekarang ${c.bagCapacity}). Tab tas baru terbuka tiap 24 slot.\n\n" +
