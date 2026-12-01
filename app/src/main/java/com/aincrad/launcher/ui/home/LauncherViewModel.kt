@@ -1107,7 +1107,8 @@ class LauncherViewModel(
         val w = local.value.world
         // Pindah kota hanya lewat teleport di Aula Utama
         if (area.city && w != null && area != w.city) {
-            showInfo("Perjalanan antar kota hanya lewat Kristal Teleport di Aula Utama kota (${w.city.label}).")
+            // Pilih kota lain di World Map = langsung teleport (syarat LV & Gold tetap berlaku).
+            worldTeleport(area)
             return
         }
         // Area field: masuk lewat gerbang kota lalu jalan kaki (tanpa lompat)

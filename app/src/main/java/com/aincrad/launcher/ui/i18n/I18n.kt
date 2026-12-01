@@ -1481,6 +1481,15 @@ object L {
         m["SAO Kamera"] = "SAO Camera"
         m["SAO Telepon"] = "SAO Phone"
         m["Pilih"] = "Select"
+        m["Pasar Ikan & Bank"] = "Fish Market & Bank"
+        m["Galangan Kapal"] = "Shipyard"
+        m["Gerbang Utara → Colosseum"] = "North Gate → Colosseum"
+        m["♦ SARANG NAGA"] = "♦ DRAGON NEST"
+        m["⚒ PANDAI BESI"] = "⚒ BLACKSMITH"
+        m["⚗ TOKO RAMUAN"] = "⚗ POTION SHOP"
+        m["\$ PASAR & BANK"] = "\$ MARKET & BANK"
+        m["! BALAI TETUA"] = "! ELDER HALL"
+        m["♞ KANDANG"] = "♞ STABLE"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

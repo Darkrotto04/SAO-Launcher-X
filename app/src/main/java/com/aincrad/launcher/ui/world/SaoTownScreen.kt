@@ -121,6 +121,7 @@ private data class Building(
     val wall: Color,
     val sign: String? = null,
     val big: Boolean = false,
+    val style: BStyle = BStyle.TIMBER,
 ) {
     /** Area tabrakan: bagian depan bangunan. */
     val solid: Rect get() = Rect(base.left, base.bottom - min(base.height, 120f), base.right, base.bottom)
@@ -143,125 +144,336 @@ private enum class GateKind { FIELD, COLOSSEUM, MAP }
 
 private data class Gate(val kind: GateKind, val label: String, val rect: Rect)
 
-private class TownLayout(city: WorldArea) {
+private enum class BStyle { TIMBER, STONE, TREEHOUSE }
+
+private enum class TreeKind { OAK, PALM, PINE }
+
+private enum class WallStyle { STONE, PALISADE, FORTRESS }
+
+/** Properti dekorasi kota; [solid] = radius tabrakan (0 = bisa dilewati). */
+private enum class PropKind(val solid: Float) {
+    SHIP(0f), BOAT(0f), CRATES(34f), BARRELS(28f), STALL(46f), NETS(26f), ANCHOR(0f),
+    DUMMY(22f), WEAPON_RACK(30f), ANVIL(30f), MINE(70f), TOWER(46f), BANNER(10f),
+    MUSHROOM(0f), FLOWERS(0f), ROCK(26f), LOG(30f), MOONSTONE(18f), WELL(40f),
+}
+
+private data class Prop(val kind: PropKind, val p: Offset, val flip: Boolean = false)
+
+private class TownLayout(val city: WorldArea) {
     val theme = townTheme(city)
     /** Kota Awal (desain paket 3D): Menara Kristal, distrik kanal, Katedral & Monumen Kehidupan. */
     val starter = city == WorldArea.TOWN
-    /** Pelabuhan Marisa: dermaga & mercusuar di tenggara. */
+    /** Pelabuhan Marisa: kota pantai, dermaga, kapal, pasar ikan, mercusuar. */
     val port = city == WorldArea.PORT
-    /** Benteng Ironcrest: Api Abadi & Sarang Naga. */
+    /** Benteng Ironcrest: benteng berlapis, parit lava, Api Abadi, tambang & Sarang Naga. */
     val fortress = city == WorldArea.FORTRESS
-    /** Desa Sylvaria: Pohon Dunia & hutan lebat. */
+    /** Desa Sylvaria: desa elf di hutan, Pohon Dunia, sungai, rumah pohon. */
     val sylvan = city == WorldArea.SYLVARIA
-    val harbor: Rect? = if (port) Rect(2000f, 1080f, TOWN_W - WALL, TOWN_H - WALL) else null
-    val water = listOf(
-        Rect(430f, 380f, 500f, 1380f),
-        Rect(1900f, 380f, 1970f, 1380f),
-        Rect(500f, 300f, 1900f, 360f),
-    ) + (if (starter) listOf(Rect(90f, 1360f, 1060f, 1412f)) else emptyList()) + listOfNotNull(harbor)
-    val bridges = listOf(Rect(410f, 830f, 520f, 970f), Rect(1880f, 830f, 1990f, 970f), Rect(1140f, 280f, 1260f, 380f)) +
-        (if (starter) listOf(Rect(220f, 1344f, 320f, 1428f), Rect(560f, 1344f, 660f, 1428f), Rect(930f, 1344f, 1030f, 1428f)) else emptyList()) +
-        (if (port) listOf(Rect(2000f, 1180f, 2220f, 1232f), Rect(2000f, 1420f, 2250f, 1472f)) else emptyList())
-    /** Landmark alun-alun selain air mancur biasa. */
     val landmark = starter || fortress || sylvan
-    val lighthouse = Offset(2230f, 1640f)
-    val monument: Rect? = if (starter) Rect(1140f, 430f, 1260f, 470f) else null
-    val plaza = Offset(1200f, 900f)
-    val buildings: List<Building>
+
+    var plaza = Offset(1200f, 900f); private set
+    var plazaR = 240f; private set
+    var spawn = Offset(1200f, TOWN_H - 220f); private set
+    var lighthouse = Offset(2230f, 1640f); private set
+    var monument: Rect? = null; private set
+    var tiles = true; private set
+    var wallStyle = WallStyle.STONE; private set
+    /** Sisi timur terbuka ke laut (tanpa tembok). */
+    var openEast = false; private set
+
+    val roads = ArrayList<Rect>()
+    val rings = ArrayList<Pair<Offset, Float>>()
+    val parks = ArrayList<Rect>()
+    val water = ArrayList<Rect>()
+    val sea = ArrayList<Rect>()
+    val lava = ArrayList<Rect>()
+    val sand = ArrayList<Rect>()
+    val bridges = ArrayList<Rect>()
+    /** Daratan di atas air yang bisa dipijak (pulau batu, dek). */
+    val islands = ArrayList<Rect>()
+    val props = ArrayList<Prop>()
     val trees = mutableListOf<Offset>()
+    var treeKind = TreeKind.OAK; private set
+    val palms = mutableListOf<Offset>()
     val lamps = mutableListOf<Offset>()
-    val gates = listOf(
-        Gate(GateKind.FIELD, "Gerbang Selatan → Field", Rect(1110f, TOWN_H - WALL - 30f, 1290f, TOWN_H)),
-        Gate(GateKind.COLOSSEUM, "Gerbang Timur → Colosseum", Rect(TOWN_W - WALL - 30f, 830f, TOWN_W, 970f)),
-        Gate(GateKind.MAP, "Gerbang Barat → World Map", Rect(0f, 830f, WALL + 30f, 970f)),
-    )
+    val walkSpots = ArrayList<Offset>()
+    val buildings: List<Building>
+    val gates: List<Gate>
     val npcs: List<TownNpc>
 
     init {
         val r = theme.roofs
-        buildings = listOf(
-            Building(
-                when { starter -> "Katedral"; fortress -> "Benteng Utama"; sylvan -> "Aula Elder"; port -> "Balai Pelabuhan"; else -> "Kastil" },
-                Rect(980f, 110f, 1420f, 290f), 200f, r[if (starter) 1 else 0], theme.wall, big = true,
-            ),
-            Building("Balai Tetua", Rect(620f, 470f, 900f, 650f), 150f, r[1], theme.wall, "QUEST"),
-            Building("Pandai Besi", Rect(620f, 1120f, 900f, 1290f), 130f, Color(0xFF5D4037), theme.wall, "SMITH"),
-            Building("Toko Ramuan", Rect(1500f, 1120f, 1780f, 1290f), 130f, r[2], theme.wall, "POTION"),
-            Building("Pasar & Bank", Rect(1500f, 470f, 1780f, 650f), 150f, r[0], theme.wall, "MARKET"),
-            Building("Kandang", Rect(1560f, 1440f, 1820f, 1600f), 100f, Color(0xFF8D6E63), Color(0xFFD7B98E), "STABLE"),
-            Building("Rumah", Rect(150f, 200f, 360f, 360f), 120f, r[2], theme.wall),
-            Building("Rumah", Rect(150f, 1150f, 360f, 1310f), 120f, r[1], theme.wall),
-            Building("Rumah", Rect(2040f, 200f, 2250f, 360f), 120f, r[1], theme.wall),
-            Building("Rumah", Rect(2040f, 1150f, 2250f, 1310f), 120f, r[0], theme.wall),
-            Building("Rumah", Rect(600f, 1440f, 820f, 1600f), 110f, r[0], theme.wall),
-            Building("Gudang", Rect(150f, 1440f, 380f, 1600f), 110f, Color(0xFF6D4C41), theme.wall),
-        ).filter { b -> harbor == null || !b.base.overlaps(harbor) } +
-            (if (fortress) listOf(Building("Sarang Naga", Rect(1880f, 1440f, 2250f, 1620f), 150f, Color(0xFF8E1B1B), Color(0xFF6E6A66), "DRAGON")) else emptyList())
+        val bl = ArrayList<Building>()
+        val gl = ArrayList<Gate>()
+        var guard = Offset(1330f, 1580f)
+        var guide = Offset(1105f, 1095f)
+        var cls = Offset(1295f, 1095f)
+        var teleport = Offset(1200f, 380f)
+        var sideSpots = listOf(Offset(1000f, 745f), Offset(1400f, 1060f), Offset(1400f, 745f), Offset(1000f, 1060f))
+        when (city) {
+            WorldArea.PORT -> {
+                // ---------------- Pelabuhan Marisa ----------------
+                openEast = true
+                plaza = Offset(890f, 1040f); plazaR = 200f
+                spawn = Offset(890f, 1590f)
+                sea += Rect(1800f, 300f, TOWN_W + 400f, TOWN_H + 200f)
+                sea += Rect(1500f, TOWN_H - WALL, TOWN_W + 400f, TOWN_H + 200f)
+                sand += Rect(1640f, 300f, 1800f, TOWN_H - WALL)
+                islands += Rect(2110f, 370f, 2310f, 560f)
+                lighthouse = Offset(2215f, 500f)
+                bridges += Rect(1780f, 535f, 2180f, 600f)
+                bridges += Rect(1780f, 990f, 2280f, 1060f)
+                bridges += Rect(1780f, 1390f, 2140f, 1450f)
+                roads += Rect(0f, 980f, 1800f, 1100f)
+                roads += Rect(820f, 300f, 960f, TOWN_H)
+                roads += Rect(1540f, 180f, 1660f, TOWN_H - WALL)
+                parks += Rect(380f, 820f, 760f, 940f)
+                parks += Rect(380f, 1140f, 760f, 1200f)
+                bl += Building("Balai Pelabuhan", Rect(600f, 320f, 1180f, 500f), 200f, r[0], theme.wall, big = true)
+                bl += Building("Balai Tetua", Rect(220f, 560f, 480f, 720f), 150f, r[1], theme.wall, "QUEST")
+                bl += Building("Pasar Ikan & Bank", Rect(1200f, 640f, 1480f, 800f), 150f, r[2], theme.wall, "MARKET")
+                bl += Building("Galangan Kapal", Rect(1180f, 1240f, 1460f, 1400f), 130f, Color(0xFF5D4037), theme.wall, "SMITH")
+                bl += Building("Toko Ramuan", Rect(300f, 1240f, 560f, 1400f), 130f, r[1], theme.wall, "POTION")
+                bl += Building("Kandang", Rect(300f, 1460f, 560f, 1600f), 100f, Color(0xFF8D6E63), Color(0xFFD7B98E), "STABLE")
+                bl += Building("Rumah", Rect(130f, 190f, 340f, 350f), 120f, r[2], theme.wall)
+                bl += Building("Rumah", Rect(1220f, 190f, 1440f, 350f), 120f, r[1], theme.wall)
+                bl += Building("Rumah", Rect(1000f, 1460f, 1180f, 1600f), 110f, r[0], theme.wall)
+                bl += Building("Gudang", Rect(1230f, 1480f, 1500f, 1640f), 110f, Color(0xFF6D4C41), Color(0xFFCBB89A))
+                props += Prop(PropKind.SHIP, Offset(2020f, 800f))
+                props += Prop(PropKind.SHIP, Offset(2060f, 1250f), flip = true)
+                props += Prop(PropKind.BOAT, Offset(1900f, 690f))
+                props += Prop(PropKind.BOAT, Offset(1930f, 1560f), flip = true)
+                props += Prop(PropKind.BOAT, Offset(2230f, 1150f))
+                props += Prop(PropKind.STALL, Offset(1040f, 900f))
+                props += Prop(PropKind.STALL, Offset(1170f, 900f), flip = true)
+                props += Prop(PropKind.STALL, Offset(1300f, 900f))
+                props += Prop(PropKind.CRATES, Offset(1720f, 700f))
+                props += Prop(PropKind.CRATES, Offset(1720f, 1180f))
+                props += Prop(PropKind.CRATES, Offset(1600f, 1520f))
+                props += Prop(PropKind.BARRELS, Offset(1720f, 1260f))
+                props += Prop(PropKind.BARRELS, Offset(1720f, 880f))
+                props += Prop(PropKind.NETS, Offset(1700f, 1600f))
+                props += Prop(PropKind.NETS, Offset(1710f, 460f))
+                props += Prop(PropKind.WELL, Offset(420f, 1060f))
+                treeKind = TreeKind.PALM
+                listOf(Offset(1700f, 400f), Offset(1720f, 1340f), Offset(1700f, 790f), Offset(1590f, 1660f), Offset(250f, 900f), Offset(700f, 1220f), Offset(260f, 1180f), Offset(1500f, 560f), Offset(1500f, 1180f), Offset(560f, 800f))
+                    .forEach { trees += it }
+                var lx = 160f
+                while (lx < 1780f) { if (abs(lx - 890f) > 260f) { lamps += Offset(lx, 968f); lamps += Offset(lx, 1112f) }; lx += 240f }
+                lamps += Offset(2170f, 1000f); lamps += Offset(2120f, 1400f)
+                gl += Gate(GateKind.FIELD, "Gerbang Selatan → Field", Rect(820f, TOWN_H - WALL - 30f, 960f, TOWN_H))
+                gl += Gate(GateKind.MAP, "Gerbang Barat → World Map", Rect(0f, 980f, WALL + 30f, 1100f))
+                gl += Gate(GateKind.COLOSSEUM, "Gerbang Utara → Colosseum", Rect(1540f, 180f, 1660f, 330f))
+                guard = Offset(1020f, 1560f)
+                guide = Offset(780f, 1250f); cls = Offset(1000f, 1250f)
+                teleport = Offset(890f, 590f)
+                sideSpots = listOf(Offset(600f, 1050f), Offset(1250f, 1150f), Offset(640f, 700f), Offset(1560f, 1300f))
+            }
+            WorldArea.SYLVARIA -> {
+                // ---------------- Desa Sylvaria ----------------
+                tiles = false
+                wallStyle = WallStyle.PALISADE
+                plaza = Offset(1100f, 900f); plazaR = 250f
+                spawn = Offset(1100f, 1600f)
+                water += Rect(1600f, 300f, 1680f, TOWN_H - WALL)
+                water += Rect(1600f, TOWN_H - WALL, 1680f, TOWN_H)
+                bridges += Rect(1580f, 520f, 1700f, 600f)
+                bridges += Rect(1580f, 860f, 1700f, 940f)
+                bridges += Rect(1580f, 1200f, 1700f, 1280f)
+                bridges += Rect(1580f, 1520f, 1700f, 1600f)
+                rings += plaza to 340f
+                roads += Rect(1040f, 1220f, 1160f, TOWN_H)
+                roads += Rect(0f, 850f, 770f, 950f)
+                roads += Rect(1430f, 860f, TOWN_W, 940f)
+                roads += Rect(1040f, 300f, 1160f, 580f)
+                roads += Rect(420f, 620f, 480f, 850f)
+                roads += Rect(420f, 950f, 480f, 1160f)
+                roads += Rect(1900f, 620f, 1960f, 860f)
+                roads += Rect(1900f, 940f, 1960f, 1460f)
+                bl += Building("Aula Elder", Rect(850f, 320f, 1350f, 500f), 190f, r[0], theme.wall, big = true)
+                bl += Building("Balai Tetua", Rect(320f, 470f, 580f, 620f), 140f, r[2], theme.wall, "QUEST")
+                bl += Building("Pasar & Bank", Rect(1800f, 470f, 2060f, 620f), 140f, r[1], theme.wall, "MARKET")
+                bl += Building("Pandai Besi", Rect(320f, 1160f, 580f, 1300f), 130f, Color(0xFF5D4037), theme.wall, "SMITH")
+                bl += Building("Toko Ramuan", Rect(1800f, 1160f, 2060f, 1300f), 130f, r[2], theme.wall, "POTION")
+                bl += Building("Kandang", Rect(1800f, 1470f, 2060f, 1600f), 100f, Color(0xFF8D6E63), Color(0xFFD7B98E), "STABLE")
+                bl += Building("Rumah", Rect(150f, 320f, 300f, 440f), 90f, r[1], theme.wall, style = BStyle.TREEHOUSE)
+                bl += Building("Rumah", Rect(620f, 330f, 770f, 450f), 90f, r[2], theme.wall, style = BStyle.TREEHOUSE)
+                bl += Building("Rumah", Rect(2080f, 320f, 2230f, 440f), 90f, r[0], theme.wall, style = BStyle.TREEHOUSE)
+                bl += Building("Rumah", Rect(150f, 1460f, 300f, 1580f), 90f, r[0], theme.wall, style = BStyle.TREEHOUSE)
+                bl += Building("Rumah", Rect(620f, 1460f, 770f, 1580f), 90f, r[1], theme.wall, style = BStyle.TREEHOUSE)
+                bl += Building("Gudang", Rect(1300f, 1460f, 1500f, 1600f), 100f, Color(0xFF6D4C41), theme.wall)
+                for (i in 0 until 6) {
+                    val a = i * PI_F / 3f + PI_F / 6f
+                    props += Prop(PropKind.MOONSTONE, plaza + Offset(cos(a) * 300f, sin(a) * 190f))
+                }
+                val rndM = kotlin.random.Random(11)
+                repeat(26) {
+                    val p = Offset(WALL + 60f + rndM.nextFloat() * (TOWN_W - WALL * 2 - 120f), 360f + rndM.nextFloat() * (TOWN_H - 480f - WALL))
+                    props += Prop(if (it % 3 == 0) PropKind.FLOWERS else PropKind.MUSHROOM, p)
+                }
+                props += Prop(PropKind.LOG, Offset(760f, 1140f))
+                props += Prop(PropKind.ROCK, Offset(1450f, 1080f))
+                props += Prop(PropKind.ROCK, Offset(250f, 760f))
+                val rnd = kotlin.random.Random(7)
+                repeat(90) {
+                    val p = Offset(WALL + 40f + rnd.nextFloat() * (TOWN_W - WALL * 2 - 80f), 340f + rnd.nextFloat() * (TOWN_H - 440f - WALL))
+                    trees += p
+                }
+                gl += Gate(GateKind.FIELD, "Gerbang Selatan → Field", Rect(1040f, TOWN_H - WALL - 30f, 1160f, TOWN_H))
+                gl += Gate(GateKind.MAP, "Gerbang Barat → World Map", Rect(0f, 850f, WALL + 30f, 950f))
+                gl += Gate(GateKind.COLOSSEUM, "Gerbang Timur → Colosseum", Rect(TOWN_W - WALL - 30f, 860f, TOWN_W, 940f))
+                guard = Offset(1230f, 1600f)
+                guide = Offset(930f, 1200f); cls = Offset(1270f, 1200f)
+                teleport = Offset(1100f, 580f)
+                sideSpots = listOf(Offset(700f, 760f), Offset(1480f, 700f), Offset(760f, 1300f), Offset(1460f, 1180f))
+            }
+            WorldArea.FORTRESS -> {
+                // ---------------- Benteng Ironcrest ----------------
+                wallStyle = WallStyle.FORTRESS
+                plaza = Offset(1200f, 1000f); plazaR = 240f
+                spawn = Offset(1200f, 1600f)
+                lava += Rect(560f, 600f, 1840f, 660f)
+                lava += Rect(1880f, 600f, 1940f, 1400f)
+                bridges += Rect(1130f, 580f, 1270f, 680f)
+                bridges += Rect(1860f, 880f, 1960f, 990f)
+                roads += Rect(1110f, 660f, 1290f, TOWN_H)
+                roads += Rect(0f, 880f, TOWN_W, 990f)
+                roads += Rect(560f, 540f, 1840f, 600f)
+                parks += Rect(240f, 1100f, 640f, 1380f) // lapangan latihan (tanah)
+                bl += Building("Benteng Utama", Rect(800f, 320f, 1600f, 540f), 220f, r[1], theme.wall, big = true, style = BStyle.STONE)
+                bl += Building("Balai Tetua", Rect(250f, 680f, 520f, 840f), 150f, r[0], theme.wall, "QUEST", style = BStyle.STONE)
+                bl += Building("Pandai Besi", Rect(1420f, 1100f, 1700f, 1270f), 140f, Color(0xFF3E2723), theme.wall, "SMITH", style = BStyle.STONE)
+                bl += Building("Toko Ramuan", Rect(700f, 1100f, 960f, 1270f), 130f, r[2], theme.wall, "POTION", style = BStyle.STONE)
+                bl += Building("Pasar & Bank", Rect(1990f, 1060f, 2250f, 1220f), 150f, r[0], theme.wall, "MARKET", style = BStyle.STONE)
+                bl += Building("Kandang", Rect(1480f, 1460f, 1740f, 1600f), 100f, Color(0xFF5D4037), Color(0xFFB59B7A), "STABLE")
+                bl += Building("Sarang Naga", Rect(1880f, 1440f, 2250f, 1620f), 150f, Color(0xFF8E1B1B), Color(0xFF6E6A66), "DRAGON", style = BStyle.STONE)
+                bl += Building("Rumah", Rect(130f, 330f, 360f, 480f), 120f, r[1], theme.wall, style = BStyle.STONE)
+                bl += Building("Rumah", Rect(250f, 1460f, 480f, 1600f), 110f, r[2], theme.wall, style = BStyle.STONE)
+                bl += Building("Rumah", Rect(720f, 1460f, 950f, 1600f), 110f, r[0], theme.wall, style = BStyle.STONE)
+                bl += Building("Gudang", Rect(1990f, 700f, 2240f, 840f), 110f, Color(0xFF4E342E), theme.wall, style = BStyle.STONE)
+                props += Prop(PropKind.MINE, Offset(2120f, 520f))
+                props += Prop(PropKind.CRATES, Offset(1990f, 600f))
+                props += Prop(PropKind.TOWER, Offset(250f, 560f))
+                props += Prop(PropKind.TOWER, Offset(2150f, 1360f))
+                props += Prop(PropKind.DUMMY, Offset(330f, 1200f))
+                props += Prop(PropKind.DUMMY, Offset(450f, 1230f))
+                props += Prop(PropKind.DUMMY, Offset(570f, 1200f))
+                props += Prop(PropKind.WEAPON_RACK, Offset(440f, 1350f))
+                props += Prop(PropKind.ANVIL, Offset(1760f, 1180f))
+                props += Prop(PropKind.ANVIL, Offset(1770f, 1290f))
+                props += Prop(PropKind.BARRELS, Offset(1360f, 1300f))
+                props += Prop(PropKind.BANNER, Offset(760f, 560f))
+                props += Prop(PropKind.BANNER, Offset(1640f, 560f))
+                props += Prop(PropKind.BANNER, Offset(1060f, 870f))
+                props += Prop(PropKind.BANNER, Offset(1340f, 870f))
+                props += Prop(PropKind.ROCK, Offset(640f, 1400f))
+                treeKind = TreeKind.PINE
+                listOf(Offset(560f, 420f), Offset(660f, 470f), Offset(1700f, 420f), Offset(1780f, 470f), Offset(160f, 1050f), Offset(2240f, 1320f), Offset(1020f, 1650f), Offset(1380f, 1650f))
+                    .forEach { trees += it }
+                listOf(Offset(1060f, 760f), Offset(1340f, 760f), Offset(980f, 1250f), Offset(1420f, 1400f), Offset(600f, 940f), Offset(1800f, 940f), Offset(700f, 560f), Offset(1700f, 560f))
+                    .forEach { lamps += it }
+                gl += Gate(GateKind.FIELD, "Gerbang Selatan → Field", Rect(1110f, TOWN_H - WALL - 30f, 1290f, TOWN_H))
+                gl += Gate(GateKind.MAP, "Gerbang Barat → World Map", Rect(0f, 880f, WALL + 30f, 990f))
+                gl += Gate(GateKind.COLOSSEUM, "Gerbang Timur → Colosseum", Rect(TOWN_W - WALL - 30f, 880f, TOWN_W, 990f))
+                guard = Offset(1350f, 1580f)
+                guide = Offset(1090f, 1290f); cls = Offset(1310f, 1290f)
+                teleport = Offset(1200f, 570f)
+                sideSpots = listOf(Offset(700f, 800f), Offset(1560f, 800f), Offset(860f, 1380f), Offset(1600f, 1380f))
+            }
+            else -> {
+                // ---------------- Kota Awal Dawnhold (desain asli) ----------------
+                monument = Rect(1140f, 430f, 1260f, 470f)
+                water += Rect(430f, 380f, 500f, 1380f)
+                water += Rect(1900f, 380f, 1970f, 1380f)
+                water += Rect(500f, 300f, 1900f, 360f)
+                water += Rect(90f, 1360f, 1060f, 1412f)
+                bridges += listOf(Rect(410f, 830f, 520f, 970f), Rect(1880f, 830f, 1990f, 970f), Rect(1140f, 280f, 1260f, 380f),
+                    Rect(220f, 1344f, 320f, 1428f), Rect(560f, 1344f, 660f, 1428f), Rect(930f, 1344f, 1030f, 1428f))
+                roads += Rect(1110f, 300f, 1290f, TOWN_H)
+                roads += Rect(0f, 830f, TOWN_W, 970f)
+                parks += listOf(Rect(560f, 700f, 1060f, 800f), Rect(1340f, 700f, 1840f, 800f), Rect(560f, 1000f, 1060f, 1100f), Rect(1340f, 1000f, 1840f, 1100f))
+                bl += Building("Katedral", Rect(980f, 110f, 1420f, 290f), 200f, r[1], theme.wall, big = true)
+                bl += Building("Balai Tetua", Rect(620f, 470f, 900f, 650f), 150f, r[1], theme.wall, "QUEST")
+                bl += Building("Pandai Besi", Rect(620f, 1120f, 900f, 1290f), 130f, Color(0xFF5D4037), theme.wall, "SMITH")
+                bl += Building("Toko Ramuan", Rect(1500f, 1120f, 1780f, 1290f), 130f, r[2], theme.wall, "POTION")
+                bl += Building("Pasar & Bank", Rect(1500f, 470f, 1780f, 650f), 150f, r[0], theme.wall, "MARKET")
+                bl += Building("Kandang", Rect(1560f, 1440f, 1820f, 1600f), 100f, Color(0xFF8D6E63), Color(0xFFD7B98E), "STABLE")
+                bl += Building("Rumah", Rect(150f, 200f, 360f, 360f), 120f, r[2], theme.wall)
+                bl += Building("Rumah", Rect(150f, 1150f, 360f, 1310f), 120f, r[1], theme.wall)
+                bl += Building("Rumah", Rect(2040f, 200f, 2250f, 360f), 120f, r[1], theme.wall)
+                bl += Building("Rumah", Rect(2040f, 1150f, 2250f, 1310f), 120f, r[0], theme.wall)
+                bl += Building("Rumah", Rect(600f, 1440f, 820f, 1600f), 110f, r[0], theme.wall)
+                bl += Building("Gudang", Rect(150f, 1440f, 380f, 1600f), 110f, Color(0xFF6D4C41), theme.wall)
+                for (i in 0 until 6) { trees += Offset(1080f, 420f + i * 75f); trees += Offset(1320f, 420f + i * 75f) }
+                for (i in 0 until 5) { trees += Offset(1080f, 1150f + i * 70f); trees += Offset(1320f, 1150f + i * 70f) }
+                listOf(Offset(260f, 600f), Offset(300f, 760f), Offset(2140f, 620f), Offset(2120f, 1030f), Offset(260f, 1050f), Offset(1040f, 1620f), Offset(2000f, 1550f)).forEach { trees += it }
+                listOf(Offset(950f, 760f), Offset(1450f, 760f), Offset(950f, 1040f), Offset(1450f, 1040f), Offset(1200f, 1480f), Offset(600f, 900f), Offset(1800f, 900f)).forEach { lamps += it }
+                var lx = 200f
+                while (lx < TOWN_W - 150f) {
+                    if (abs(lx - 1200f) > 300f && abs(lx - 465f) > 80f && abs(lx - 1935f) > 80f) { lamps += Offset(lx, 818f); lamps += Offset(lx, 984f) }
+                    lx += 200f
+                }
+                lamps += Offset(1100f, 1520f); lamps += Offset(1300f, 1520f)
+                gl += Gate(GateKind.FIELD, "Gerbang Selatan → Field", Rect(1110f, TOWN_H - WALL - 30f, 1290f, TOWN_H))
+                gl += Gate(GateKind.COLOSSEUM, "Gerbang Timur → Colosseum", Rect(TOWN_W - WALL - 30f, 830f, TOWN_W, 970f))
+                gl += Gate(GateKind.MAP, "Gerbang Barat → World Map", Rect(0f, 830f, WALL + 30f, 970f))
+            }
+        }
+        buildings = bl
+        gates = gl
+        // Pohon tidak boleh menutupi jalan, bangunan, air, atau alun-alun.
+        if (!starter) trees.retainAll { p ->
+            hypot(p.x - plaza.x, p.y - plaza.y) > plazaR + 60f &&
+                buildings.none { it.base.inflate(70f).contains(p) || Rect(it.base.left, it.base.bottom - it.wallH - it.base.height, it.base.right, it.base.bottom).contains(p) } &&
+                (water + sea + lava + bridges).none { it.inflate(40f).contains(p) } &&
+                (starter || roads.none { it.inflate(30f).contains(p) }) &&
+                gates.none { it.rect.inflate(80f).contains(p) } &&
+                props.none { hypot(it.p.x - p.x, it.p.y - p.y) < 70f } &&
+                rings.none { (c, rr) -> abs(hypot(p.x - c.x, (p.y - c.y) * 1.6f) - rr) < 80f }
+        }
         val base = npcsFor(city).associateBy { it.role }
-        fun n(role: NpcRole, x: Float, y: Float, sign: String) = TownNpc(base.getValue(role), x, y, sign)
+        fun n(role: NpcRole, p: Offset, sign: String) = TownNpc(base.getValue(role), p.x, p.y, sign)
+        fun front(sign: String, dy: Float = 50f): Offset = buildings.first { it.sign == sign }.base.let { Offset(it.center.x, it.bottom + dy) }
         npcs = listOf(
-            n(NpcRole.QUEST, 760f, 700f, "!"),
-            n(NpcRole.SMITH, 760f, 1340f, "⚒"),
-            n(NpcRole.ALCHEMIST, 1640f, 1340f, "✚"),
-            n(NpcRole.MERCHANT, 1640f, 700f, "$"),
-            n(NpcRole.STABLE, 1690f, 1650f, "♞"),
-            n(NpcRole.GUARD, 1330f, 1580f, "⚔"),
-            n(NpcRole.GUIDE, 1105f, 1095f, "i"),
-            n(NpcRole.CLASS, 1295f, 1095f, "★"),
-            n(NpcRole.TELEPORT, 1200f, 380f, "✦"),
+            n(NpcRole.QUEST, front("QUEST"), "!"),
+            n(NpcRole.SMITH, front("SMITH"), "⚒"),
+            n(NpcRole.ALCHEMIST, front("POTION"), "✚"),
+            n(NpcRole.MERCHANT, front("MARKET"), "$"),
+            n(NpcRole.STABLE, front("STABLE").let { Offset(it.x, min(it.y, TOWN_H - WALL - 60f)) }, "♞"),
+            n(NpcRole.GUARD, guard, "⚔"),
+            n(NpcRole.GUIDE, guide, "i"),
+            n(NpcRole.CLASS, cls, "★"),
+            n(NpcRole.TELEPORT, teleport, "✦"),
         ) + npcsFor(city).filter { it.role == NpcRole.SIDE && com.aincrad.launcher.domain.model.SideQuests.giver(it.key)?.indoor != true }.mapIndexed { i, npc ->
-            val spots = listOf(Offset(1000f, 745f), Offset(1400f, 1060f), Offset(1400f, 745f), Offset(1000f, 1060f))
-            val p = spots.getOrElse(i) { Offset(1000f + i * 60f, 1060f) }
+            val p = sideSpots.getOrElse(i) { Offset(plaza.x - 200f + i * 60f, plaza.y + plazaR + 80f) }
             TownNpc(npc, p.x, p.y, "!")
         }
-        // Pohon sepanjang jalan utama & taman
-        for (i in 0 until 6) {
-            trees += Offset(1080f, 420f + i * 75f)
-            trees += Offset(1320f, 420f + i * 75f)
-        }
-        for (i in 0 until 5) {
-            trees += Offset(1080f, 1150f + i * 70f)
-            trees += Offset(1320f, 1150f + i * 70f)
-        }
-        listOf(Offset(260f, 600f), Offset(300f, 760f), Offset(2140f, 620f), Offset(2120f, 1030f), Offset(260f, 1050f), Offset(1040f, 1620f), Offset(2000f, 1550f))
-            .forEach { trees += it }
-        listOf(Offset(950f, 760f), Offset(1450f, 760f), Offset(950f, 1040f), Offset(1450f, 1040f), Offset(1200f, 1480f), Offset(600f, 900f), Offset(1800f, 900f))
-            .forEach { lamps += it }
-        if (sylvan) {
-            // Hutan lebat di dalam desa
-            val rnd = kotlin.random.Random(7)
-            repeat(60) {
-                val p = Offset(WALL + 40f + rnd.nextFloat() * (TOWN_W - WALL * 2 - 80f), 340f + rnd.nextFloat() * (TOWN_H - 440f - WALL))
-                val clear = hypot(p.x - plaza.x, p.y - plaza.y) > 300f && abs(p.x - 1200f) > 120f && abs(p.y - 900f) > 100f &&
-                    buildings.none { it.base.inflate(60f).contains(p) } && water.none { it.inflate(30f).contains(p) }
-                if (clear) trees += p
+        // Titik jalan-jalan warga: di sepanjang jalan & sekitar alun-alun.
+        val rw = kotlin.random.Random(city.ordinal * 13 + 3)
+        roads.forEach { rd ->
+            repeat(6) {
+                walkSpots += Offset(
+                    (rd.left + rw.nextFloat() * rd.width).coerceIn(WALL + 60f, TOWN_W - WALL - 60f),
+                    (rd.top + rw.nextFloat() * rd.height).coerceIn(340f, TOWN_H - WALL - 60f),
+                )
             }
         }
-        if (starter) {
-            // Deret lentera sepanjang jalan timur-barat (titik cahaya hangat)
-            var lx = 200f
-            while (lx < TOWN_W - 150f) {
-                if (abs(lx - 1200f) > 300f && abs(lx - 465f) > 80f && abs(lx - 1935f) > 80f) {
-                    lamps += Offset(lx, 818f)
-                    lamps += Offset(lx, 984f)
-                }
-                lx += 200f
-            }
-            lamps += Offset(1100f, 1520f)
-            lamps += Offset(1300f, 1520f)
-        } else {
-            lamps += Offset(1200f, 420f)
-        }
+        repeat(10) { val a = rw.nextFloat() * 6.283f; walkSpots += plaza + Offset(cos(a) * (plazaR - 30f), sin(a) * (plazaR - 30f)) }
     }
 
     fun blocked(x: Float, y: Float): Boolean {
         if (x < WALL || y < 300f || x > TOWN_W - WALL || y > TOWN_H - WALL) {
             return gates.none { it.rect.contains(Offset(x, y)) }
         }
-        if (water.any { it.contains(Offset(x, y)) } && bridges.none { it.contains(Offset(x, y)) }) return true
-        if (buildings.any { it.solid.inflate(16f).contains(Offset(x, y)) }) return true
+        val o = Offset(x, y)
+        if ((water.any { it.contains(o) } || sea.any { it.contains(o) } || lava.any { it.contains(o) }) &&
+            bridges.none { it.contains(o) } && islands.none { it.contains(o) }
+        ) return true
+        if (buildings.any { it.solid.inflate(16f).contains(o) }) return true
         if (hypot(x - plaza.x, y - plaza.y) < (if (landmark) 125f else 70f)) return true // air mancur / landmark
-        monument?.let { if (it.inflate(6f).contains(Offset(x, y))) return true }
+        if (port && hypot(x - lighthouse.x, y - lighthouse.y) < 60f) return true
+        monument?.let { if (it.inflate(6f).contains(o)) return true }
+        if (props.any { it.kind.solid > 0f && hypot(it.p.x - x, (it.p.y - y) * 1.6f) < it.kind.solid }) return true
         return false
     }
 }
@@ -344,6 +556,7 @@ fun SaoTownScreen(
         ?.let { Offset(it.base.center.x, it.base.bottom + 26f) }
     val walker = remember(city) {
         TownWalker().also { w ->
+            w.x = layout.spawn.x; w.y = layout.spawn.y
             // Kembali dari toko: muncul di depan pintu toko tsb (bukan di gerbang)
             TownReturn.take(city)?.let { p -> w.x = p.x; w.y = p.y; w.yaw = 0f; w.yawTarget = 0f }
         }
@@ -455,7 +668,7 @@ fun SaoTownScreen(
                     val vd = hypot(v.tx - v.x, v.ty - v.y)
                     if (vd < 8f) {
                         val rnd = kotlin.random.Random(System.nanoTime())
-                        val n = villagerSpot(rnd)
+                        val n = villagerSpot(rnd, layout)
                         if (!layout.blocked(n.x, n.y)) { v.tx = n.x; v.ty = n.y }
                         v.wait = 1f + rnd.nextFloat() * 4f
                         v.walking = false
@@ -933,7 +1146,7 @@ private fun makeVillagers(city: WorldArea, layout: TownLayout): List<Villager> {
     var tries = 0
     while (out.size < 10 && tries < 200) {
         tries++
-        val p = villagerSpot(rnd)
+        val p = villagerSpot(rnd, layout)
         if (layout.blocked(p.x, p.y)) continue
         val i = out.size
         val look = AvatarLook(
@@ -947,10 +1160,9 @@ private fun makeVillagers(city: WorldArea, layout: TownLayout): List<Villager> {
     return out
 }
 
-private fun villagerSpot(rnd: kotlin.random.Random): Offset = when (rnd.nextInt(3)) {
-    0 -> Offset(260f + rnd.nextFloat() * 1880f, 850f + rnd.nextFloat() * 100f)
-    1 -> Offset(1130f + rnd.nextFloat() * 140f, 400f + rnd.nextFloat() * 1300f)
-    else -> { val a = rnd.nextFloat() * 6.283f; Offset(1200f + kotlin.math.cos(a) * 200f, 900f + kotlin.math.sin(a) * 200f) }
+private fun villagerSpot(rnd: kotlin.random.Random, layout: TownLayout): Offset {
+    val base = layout.walkSpots.getOrElse(rnd.nextInt(maxOf(1, layout.walkSpots.size))) { layout.plaza }
+    return base + Offset((rnd.nextFloat() - 0.5f) * 80f, (rnd.nextFloat() - 0.5f) * 60f)
 }
 private class CrystalItem(val p: Offset) : TownDrawable { override val sortY get() = p.y + 40f }
 private class MonumentItem(val r: Rect) : TownDrawable { override val sortY get() = r.bottom }
@@ -983,12 +1195,12 @@ private fun DrawScope.renderTown(
         scale(s, s, pivot = Offset.Zero)
         translate(-left, -top)
     }) {
-        // Rumput di luar & dalam tembok
+        // Rumput di luar & tanah di dalam kota
         drawRect(t.grass, topLeft = Offset(left - 10f, top - 10f), size = Size(halfW * 2 + 20f, halfH * 2 + 20f))
         drawRect(t.ground, topLeft = Offset(WALL, 300f), size = Size(TOWN_W - WALL * 2, TOWN_H - 300f - WALL))
-        // Ubin batu bulat (cobblestone) dengan sorot cahaya
-        run {
-            val tile = 46f
+        if (layout.tiles) {
+            // Ubin batu (cobblestone; di benteng lebih besar & gelap) dengan sorot cahaya
+            val tile = if (layout.fortress) 64f else 46f
             val x0 = maxOf(WALL, left - tile); val x1 = minOf(TOWN_W - WALL, left + halfW * 2 + tile)
             val y0 = maxOf(300f, top - tile); val y1 = minOf(TOWN_H - WALL, top + halfH * 2 + tile)
             var yy = (y0 / tile).toInt() * tile
@@ -997,39 +1209,87 @@ private fun DrawScope.renderTown(
                 var xx = (x0 / tile).toInt() * tile + (if (rowI % 2 == 0) 0f else tile / 2)
                 while (xx < x1) {
                     val hh = ((xx * 31 + yy * 17).toInt() and 0x7)
-                    drawRoundRect(lerp(t.ground, Color.Black, 0.05f + hh * 0.01f), topLeft = Offset(xx + 2f, yy + 2f), size = Size(tile - 4f, tile - 5f), cornerRadius = CornerRadius(12f))
-                    drawRoundRect(Color(0x1FFFFFFF), topLeft = Offset(xx + 5f, yy + 4f), size = Size(tile - 16f, 6f), cornerRadius = CornerRadius(3f))
+                    if (layout.fortress) {
+                        drawRect(lerp(t.ground, Color.Black, 0.06f + hh * 0.015f), topLeft = Offset(xx + 2f, yy + 2f), size = Size(tile - 4f, tile - 4f))
+                        drawRect(Color(0x14FFFFFF), topLeft = Offset(xx + 4f, yy + 4f), size = Size(tile - 10f, 4f))
+                    } else {
+                        drawRoundRect(lerp(t.ground, Color.Black, 0.05f + hh * 0.01f), topLeft = Offset(xx + 2f, yy + 2f), size = Size(tile - 4f, tile - 5f), cornerRadius = CornerRadius(12f))
+                        drawRoundRect(Color(0x1FFFFFFF), topLeft = Offset(xx + 5f, yy + 4f), size = Size(tile - 16f, 6f), cornerRadius = CornerRadius(3f))
+                    }
                     xx += tile
                 }
                 yy += tile; rowI++
             }
+        } else {
+            // Lantai hutan: rumput lembut dengan bercak lumut & rumpun kecil
+            val step = 70f
+            var yy = (maxOf(300f, top) / step).toInt() * step
+            while (yy < minOf(TOWN_H - WALL, top + halfH * 2 + step)) {
+                var xx = (maxOf(WALL, left) / step).toInt() * step
+                while (xx < minOf(TOWN_W - WALL, left + halfW * 2 + step)) {
+                    val h = ((xx * 13 + yy * 7).toInt() and 0xF)
+                    drawCircle(lerp(t.ground, if (h % 2 == 0) Color(0xFF3E6B2E) else Color(0xFFE8F5C8), 0.12f), radius = 26f + h, center = Offset(xx + h * 3f, yy + h * 2f))
+                    if (h < 5) for (g in 0 until 3) drawLine(Color(0xFF4C7F35), Offset(xx + g * 6f, yy + 30f), Offset(xx + g * 6f - 3f, yy + 18f), strokeWidth = 2f)
+                    xx += step
+                }
+                yy += step
+            }
         }
-        // Jalan utama berbatu
-        val road = t.road
-        drawRect(road, topLeft = Offset(1110f, 300f), size = Size(180f, TOWN_H - 300f))
-        drawRect(road, topLeft = Offset(0f, 830f), size = Size(TOWN_W, 140f))
-        drawRect(Color(0x22000000), topLeft = Offset(1110f, 300f), size = Size(6f, TOWN_H - 300f))
-        drawRect(Color(0x22000000), topLeft = Offset(1284f, 300f), size = Size(6f, TOWN_H - 300f))
-        // Taman berumput di empat penjuru alun-alun
-        listOf(Rect(560f, 700f, 1060f, 800f), Rect(1340f, 700f, 1840f, 800f), Rect(560f, 1000f, 1060f, 1100f), Rect(1340f, 1000f, 1840f, 1100f)).forEach {
-            drawRoundRect(lerp(t.grass, Color.White, 0.1f), topLeft = it.topLeft, size = it.size, cornerRadius = CornerRadius(20f))
-            for (i in 0 until 8) drawCircle(listOf(Color(0xFFF48FB1), Color(0xFFFFF176), Color.White)[i % 3], radius = 6f, center = Offset(it.left + 30f + i * 58f, it.center.y + if (i % 2 == 0) -18f else 18f))
+        // Pasir pantai
+        layout.sand.forEach { sd ->
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFFE9D9AE), Color(0xFFF4E7C3), Color(0xFFE3CF9C)), startX = sd.left, endX = sd.right), topLeft = sd.topLeft, size = sd.size)
+            var yy = sd.top + 20f
+            while (yy < sd.bottom) { drawCircle(Color(0x22806040), radius = 3f, center = Offset(sd.left + ((yy * 7) % sd.width), yy)); yy += 37f }
         }
-        // Alun-alun bundar + air mancur / kolam Menara Kristal
-        drawCircle(lerp(t.road, Color.White, 0.15f), radius = 240f, center = layout.plaza)
-        drawCircle(Color(0x22000000), radius = 240f, center = layout.plaza, style = Stroke(width = 6f))
-        drawCircle(Color(0x18000000), radius = 170f, center = layout.plaza, style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 14f))))
+        // Jalan
+        val road = if (layout.sylvan) Color(0xFFB59A72) else t.road
+        layout.roads.forEach { rd ->
+            if (layout.sylvan) {
+                drawRoundRect(road, topLeft = rd.topLeft, size = rd.size, cornerRadius = CornerRadius(40f))
+                drawRoundRect(Color(0x22000000), topLeft = rd.topLeft, size = rd.size, cornerRadius = CornerRadius(40f), style = Stroke(4f))
+            } else {
+                drawRect(road, topLeft = rd.topLeft, size = rd.size)
+                if (rd.height > rd.width) {
+                    drawRect(Color(0x22000000), topLeft = Offset(rd.left, rd.top), size = Size(6f, rd.height))
+                    drawRect(Color(0x22000000), topLeft = Offset(rd.right - 6f, rd.top), size = Size(6f, rd.height))
+                } else {
+                    drawRect(Color(0x22000000), topLeft = Offset(rd.left, rd.top), size = Size(rd.width, 6f))
+                    drawRect(Color(0x22000000), topLeft = Offset(rd.left, rd.bottom - 6f), size = Size(rd.width, 6f))
+                }
+            }
+        }
+        layout.rings.forEach { (c, rr) ->
+            val ry = rr / 1.6f
+            drawOval(road, topLeft = Offset(c.x - rr - 55f, c.y - ry - 34f), size = Size((rr + 55f) * 2, (ry + 34f) * 2), style = Stroke(110f / 1.3f))
+        }
+        // Taman berumput / lapangan
+        layout.parks.forEach {
+            if (layout.fortress) {
+                drawRect(Color(0xFF8C7A62), topLeft = it.topLeft, size = it.size)
+                drawRect(Color(0xFF5D4E3C), topLeft = it.topLeft, size = it.size, style = Stroke(8f))
+            } else {
+                drawRoundRect(lerp(t.grass, Color.White, 0.1f), topLeft = it.topLeft, size = it.size, cornerRadius = CornerRadius(20f))
+                val n = (it.width / 60f).toInt()
+                for (i in 0 until n) drawCircle(listOf(Color(0xFFF48FB1), Color(0xFFFFF176), Color.White)[i % 3], radius = 6f, center = Offset(it.left + 30f + i * 60f, it.center.y + if (i % 2 == 0) -18f else 18f))
+            }
+        }
+        // Alun-alun & landmark lantai
+        val pr = layout.plazaR
+        if (!layout.sylvan) {
+            drawCircle(lerp(t.road, Color.White, 0.15f), radius = pr, center = layout.plaza)
+            drawCircle(Color(0x22000000), radius = pr, center = layout.plaza, style = Stroke(width = 6f))
+            drawCircle(Color(0x18000000), radius = pr * 0.7f, center = layout.plaza, style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 14f))))
+        }
         if (layout.fortress) {
             drawCircle(Color(0xFF5E5A56), radius = 130f, center = layout.plaza)
             drawCircle(Brush.radialGradient(listOf(Color(0x66FF7A2A), Color.Transparent), center = layout.plaza, radius = 280f), radius = 280f, center = layout.plaza)
         } else if (layout.sylvan) {
-            drawCircle(Color(0xFF6FAF4E), radius = 140f, center = layout.plaza)
+            drawCircle(Color(0xFF6FAF4E), radius = 150f, center = layout.plaza)
             for (i in 0 until 8) {
                 val a = i * PI_F / 4f
-                drawLine(Color(0xFF5B4030), layout.plaza, layout.plaza + Offset(cos(a) * 150f, sin(a) * 80f), strokeWidth = 18f, cap = StrokeCap.Round)
+                drawLine(Color(0xFF5B4030), layout.plaza, layout.plaza + Offset(cos(a) * 170f, sin(a) * 90f), strokeWidth = 18f, cap = StrokeCap.Round)
             }
         } else if (layout.starter) {
-            // Cahaya kristal di lantai alun-alun
             val glow = 0.85f + sin(w.time * 1.6f) * 0.15f
             drawCircle(Brush.radialGradient(listOf(Color(0x557FE7FF), Color.Transparent), center = layout.plaza, radius = 300f * glow), radius = 300f * glow, center = layout.plaza)
             drawOval(Color(0xFFE8E4DC), topLeft = layout.plaza - Offset(135f, 70f), size = Size(270f, 140f))
@@ -1039,55 +1299,88 @@ private fun DrawScope.renderTown(
                 drawOval(Color.White.copy(alpha = 0.35f * (1f - p)), topLeft = layout.plaza - Offset(60f + p * 55f, 28f + p * 26f), size = Size(120f + p * 110f, 56f + p * 52f), style = Stroke(width = 3f))
             }
         } else {
+            // Pelabuhan: kolam bundar dengan patung jangkar & kompas di lantai
+            for (i in 0 until 8) {
+                val a = i * PI_F / 4f
+                drawLine(Color(0x33204060), layout.plaza, layout.plaza + Offset(cos(a) * pr * 0.95f, sin(a) * pr * 0.95f), strokeWidth = if (i % 2 == 0) 6f else 3f)
+            }
             drawCircle(Color(0xFF9E9E9E), radius = 92f, center = layout.plaza)
             drawCircle(Brush.radialGradient(listOf(Color(0xFF81D4FA), Color(0xFF0288D1)), center = layout.plaza, radius = 80f), radius = 78f, center = layout.plaza)
             for (i in 0 until 3) {
                 val p = ((w.time * 0.6f + i / 3f) % 1f)
                 drawCircle(Color.White.copy(alpha = 0.4f * (1f - p)), radius = 20f + p * 55f, center = layout.plaza, style = Stroke(width = 3f))
             }
-            drawCircle(Color(0xFFBDBDBD), radius = 16f, center = layout.plaza - Offset(0f, 10f))
         }
-        // Air kanal + jembatan
+        // Laut (berombak), sungai/kanal, lava
+        layout.sea.forEach { r ->
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFF4FC3F7), Color(0xFF0277BD), Color(0xFF01447A)), startX = r.left, endX = r.left + 700f), topLeft = r.topLeft, size = r.size)
+            // Buih di tepi pantai
+            var yy = r.top
+            while (yy < r.bottom) {
+                val wv = sin(w.time * 1.8f + yy * 0.02f) * 10f
+                drawLine(Color.White.copy(alpha = 0.55f), Offset(r.left + 6f + wv, yy), Offset(r.left + 6f + wv, yy + 26f), strokeWidth = 8f, cap = StrokeCap.Round)
+                yy += 40f
+            }
+            // Riak ombak
+            var wy = maxOf(r.top, top) + 30f
+            while (wy < minOf(r.bottom, top + halfH * 2)) {
+                var wx = r.left + 80f + ((wy * 3) % 120f)
+                while (wx < minOf(r.right, left + halfW * 2)) {
+                    val ph = sin(w.time * 1.5f + wx * 0.01f + wy * 0.02f)
+                    drawArc(Color.White.copy(alpha = 0.18f + ph * 0.08f), 200f, 140f, false, topLeft = Offset(wx + ph * 8f, wy), size = Size(60f, 18f), style = Stroke(3f))
+                    wx += 170f
+                }
+                wy += 70f
+            }
+        }
         layout.water.forEach { r ->
             drawRect(Brush.verticalGradient(listOf(Color(0xFF4FC3F7), Color(0xFF0277BD)), startY = r.top, endY = r.bottom), topLeft = r.topLeft, size = r.size)
             drawRect(Color(0x55FFFFFF), topLeft = Offset(r.left + 6f, r.top), size = Size(4f, r.height))
             val sh = (sin(w.time * 2f) + 1f) / 2f
             drawRect(Color.White.copy(alpha = 0.12f + sh * 0.1f), topLeft = Offset(r.left + r.width * 0.4f, r.top), size = Size(r.width * 0.15f, r.height))
+            if (layout.sylvan) {
+                // Batu tepi sungai
+                var yy = r.top + 30f
+                while (yy < r.bottom) { drawOval(Color(0xFF7D7A70), topLeft = Offset(r.left - 14f, yy), size = Size(22f, 14f)); drawOval(Color(0xFF7D7A70), topLeft = Offset(r.right - 8f, yy + 40f), size = Size(22f, 14f)); yy += 110f }
+            }
         }
+        layout.lava.forEach { r ->
+            drawRect(Brush.verticalGradient(listOf(Color(0xFFFFB300), Color(0xFFFF5722), Color(0xFFB71C1C)), startY = r.top, endY = r.bottom), topLeft = r.topLeft, size = r.size)
+            drawRect(Brush.radialGradient(listOf(Color(0x55FF6E40), Color.Transparent), center = r.center, radius = maxOf(r.width, r.height)), topLeft = r.topLeft - Offset(40f, 40f), size = Size(r.width + 80f, r.height + 80f))
+            for (i in 0 until (maxOf(r.width, r.height) / 90f).toInt()) {
+                val p = ((w.time * 0.7f + i * 0.37f) % 1f)
+                val bx = if (r.width > r.height) r.left + i * 90f + 30f else r.center.x
+                val by = if (r.width > r.height) r.center.y else r.top + i * 90f + 30f
+                drawCircle(Color(0xFFFFF176).copy(alpha = 0.7f * (1f - p)), radius = 4f + p * 10f, center = Offset(bx, by), style = Stroke(2f))
+            }
+            drawRect(Color(0xFF3A2E28), topLeft = Offset(r.left - 6f, r.top - 6f), size = Size(r.width + 12f, r.height + 12f), style = Stroke(10f))
+        }
+        // Pulau batu
+        layout.islands.forEach { il ->
+            drawOval(Color(0xFF6D665C), topLeft = il.topLeft - Offset(10f, 0f), size = Size(il.width + 20f, il.height + 20f))
+            drawOval(Color(0xFF8D857A), topLeft = il.topLeft, size = Size(il.width, il.height - 10f))
+            drawOval(Color.White.copy(alpha = 0.3f + sin(w.time * 2f) * 0.1f), topLeft = il.topLeft - Offset(16f, -10f), size = Size(il.width + 32f, il.height + 6f), style = Stroke(4f))
+        }
+        // Jembatan / dermaga kayu
         layout.bridges.forEach { b ->
             drawRect(Color(0xFF8D6E63), topLeft = b.topLeft, size = b.size)
-            var yy = b.top
-            while (yy < b.bottom) { drawLine(Color(0xFF5D4037), Offset(b.left, yy), Offset(b.right, yy), strokeWidth = 3f); yy += 18f }
+            if (b.width > b.height * 1.5f) {
+                var xx = b.left
+                while (xx < b.right) { drawLine(Color(0xFF5D4037), Offset(xx, b.top), Offset(xx, b.bottom), strokeWidth = 3f); xx += 18f }
+                if (layout.port) {
+                    var px2 = b.left + 60f
+                    while (px2 < b.right) { drawRect(Color(0xFF4E342E), topLeft = Offset(px2, b.bottom), size = Size(10f, 24f)); px2 += 140f }
+                }
+            } else {
+                var yy = b.top
+                while (yy < b.bottom) { drawLine(Color(0xFF5D4037), Offset(b.left, yy), Offset(b.right, yy), strokeWidth = 3f); yy += 18f }
+            }
             drawRect(Color(0xFF4E342E), topLeft = b.topLeft, size = Size(b.width, 6f))
             drawRect(Color(0xFF4E342E), topLeft = Offset(b.left, b.bottom - 6f), size = Size(b.width, 6f))
         }
-        // Tembok kota + menara
-        val wallC = lerp(t.wall, Color.Gray, 0.5f)
-        drawRect(wallC, topLeft = Offset(0f, 300f - WALL), size = Size(TOWN_W, WALL))
-        drawRect(wallC, topLeft = Offset(0f, TOWN_H - WALL), size = Size(TOWN_W, WALL))
-        drawRect(wallC, topLeft = Offset(0f, 300f - WALL), size = Size(WALL, TOWN_H - 300f + WALL))
-        drawRect(wallC, topLeft = Offset(TOWN_W - WALL, 300f - WALL), size = Size(WALL, TOWN_H - 300f + WALL))
-        // Tembok 3D: sisi atas terang, muka depan bata, gerigi benteng
-        drawRect(Brush.verticalGradient(listOf(lerp(wallC, Color.White, 0.25f), wallC), startY = 300f - WALL, endY = 300f), topLeft = Offset(0f, 300f - WALL), size = Size(TOWN_W, WALL))
-        drawRect(Brush.verticalGradient(listOf(lerp(wallC, Color.White, 0.2f), lerp(wallC, Color.Black, 0.25f)), startY = TOWN_H - WALL, endY = TOWN_H), topLeft = Offset(0f, TOWN_H - WALL), size = Size(TOWN_W, WALL))
-        var bx = 0f
-        while (bx < TOWN_W) {
-            drawRect(lerp(wallC, Color.White, 0.15f), topLeft = Offset(bx, TOWN_H - WALL - 22f), size = Size(30f, 22f))
-            drawRect(lerp(wallC, Color.Black, 0.3f), topLeft = Offset(bx + 30f, TOWN_H - WALL - 18f), size = Size(6f, 18f))
-            drawRect(lerp(wallC, Color.White, 0.15f), topLeft = Offset(bx, 300f - WALL - 22f), size = Size(30f, 22f))
-            bx += 60f
-        }
-        var by = 300f
-        while (by < TOWN_H - WALL) {
-            drawLine(Color(0x22000000), Offset(0f, by), Offset(WALL, by), strokeWidth = 2f)
-            drawLine(Color(0x22000000), Offset(TOWN_W - WALL, by), Offset(TOWN_W, by), strokeWidth = 2f)
-            by += 30f
-        }
-        layout.gates.forEach { g -> drawRect(t.road, topLeft = g.rect.topLeft, size = g.rect.size) }
-        listOf(Offset(0f, 210f), Offset(TOWN_W - 140f, 210f), Offset(0f, TOWN_H - 140f), Offset(TOWN_W - 140f, TOWN_H - 140f)).forEach { o ->
-            drawRect(lerp(wallC, Color.Black, 0.15f), topLeft = o, size = Size(140f, 140f))
-            drawRect(lerp(t.roofs[0], Color.Black, 0.2f), topLeft = o + Offset(10f, -40f), size = Size(120f, 50f))
-        }
+        // Tembok kota
+        drawTownWalls(layout)
+        layout.gates.forEach { g -> drawRect(road, topLeft = g.rect.topLeft, size = g.rect.size) }
 
         // Objek urut kedalaman
         val items = ArrayList<TownDrawable>(64)
@@ -1102,6 +1395,7 @@ private fun DrawScope.renderTown(
         if (layout.sylvan) items += WorldTreeItem(layout.plaza)
         if (layout.port) items += LighthouseItem(layout.lighthouse)
         layout.monument?.let { items += MonumentItem(it) }
+        layout.props.forEach { items += PropItem(it) }
         items.sortBy { it.sortY }
         w.target?.let { tg ->
             val pulse = (w.time * 2f) % 1f
@@ -1109,8 +1403,13 @@ private fun DrawScope.renderTown(
         }
         items.forEach { d ->
             when (d) {
-                is BItem -> drawBuilding(d.b, tm, s)
-                is TreeItem -> drawTownTree(d.p, w.time)
+                is BItem -> if (d.b.style == BStyle.TREEHOUSE) drawTreehouse(d.b, w.time) else drawBuilding(d.b, tm, s)
+                is TreeItem -> when (layout.treeKind) {
+                    TreeKind.PALM -> drawPalm(d.p, w.time)
+                    TreeKind.PINE -> drawPine(d.p, w.time)
+                    TreeKind.OAK -> drawTownTree(d.p, w.time)
+                }
+                is PropItem -> drawProp(d.pr, w.time)
                 is LampItem -> drawLamp(d.p, w.time)
                 is NpcItem -> if (d.n.npc.role in SHOP_ROLES) {
                     // Penjual di dalam: tampilkan pintu bercahaya saja
@@ -1157,6 +1456,7 @@ private fun DrawScope.renderTown(
                 is LighthouseItem -> drawLighthouse(d.p, w.time)
             }
         }
+        if (layout.sylvan) drawFireflies(left, top, halfW * 2, halfH * 2, w.time)
     }
     // Pencahayaan global: sinar matahari hangat dari kiri atas, bayangan sejuk di kanan bawah (semua kota)
     drawRect(Brush.linearGradient(listOf(Color(0x2EFFD180), Color.Transparent, Color(0x223F6FB5)), start = Offset(0f, 0f), end = Offset(size.width, size.height)))
@@ -1230,15 +1530,29 @@ private fun DrawScope.drawBuilding(b: Building, tm: TextMeasurer, s: Float) {
         drawRoundRect(Color(0xFF948C80), topLeft = Offset(sx + 19f, front - baseH * 0.5f + 1f), size = Size(34f, baseH * 0.42f), cornerRadius = CornerRadius(4f))
         sx += 36f; row++
     }
-    // Rangka kayu (gaya Tudor) dengan bayangan
-    val beam = Color(0xFF5D4037)
-    drawLine(beam, Offset(r.left, wallTop + 6f), Offset(r.right, wallTop + 6f), strokeWidth = 10f)
-    drawLine(beam, Offset(r.left, wallTop + b.wallH * 0.44f), Offset(r.right, wallTop + b.wallH * 0.44f), strokeWidth = 7f)
-    var px = r.left
-    while (px <= r.right + 1f) {
-        drawLine(Color(0x33000000), Offset(px + 4f, wallTop), Offset(px + 4f, front - baseH), strokeWidth = 6f)
-        drawLine(beam, Offset(px, wallTop), Offset(px, front - baseH), strokeWidth = 6f)
-        px += r.width / 4f
+    val stone = b.style == BStyle.STONE
+    val beam = if (stone) Color(0xFF3A3530) else Color(0xFF5D4037)
+    if (stone) {
+        // Dinding batu blok (benteng)
+        var yy = wallTop + 10f
+        var rr = 0
+        while (yy < front - baseH) {
+            drawLine(Color(0x33000000), Offset(r.left, yy), Offset(r.right, yy), strokeWidth = 2f)
+            var xx = r.left + (if (rr % 2 == 0) 0f else 26f)
+            while (xx < r.right) { drawLine(Color(0x26000000), Offset(xx, yy), Offset(xx, yy + 22f), strokeWidth = 2f); xx += 52f }
+            yy += 22f; rr++
+        }
+        drawLine(beam, Offset(r.left, wallTop + 6f), Offset(r.right, wallTop + 6f), strokeWidth = 8f)
+    } else {
+        // Rangka kayu (gaya Tudor) dengan bayangan
+        drawLine(beam, Offset(r.left, wallTop + 6f), Offset(r.right, wallTop + 6f), strokeWidth = 10f)
+        drawLine(beam, Offset(r.left, wallTop + b.wallH * 0.44f), Offset(r.right, wallTop + b.wallH * 0.44f), strokeWidth = 7f)
+        var px = r.left
+        while (px <= r.right + 1f) {
+            drawLine(Color(0x33000000), Offset(px + 4f, wallTop), Offset(px + 4f, front - baseH), strokeWidth = 6f)
+            drawLine(beam, Offset(px, wallTop), Offset(px, front - baseH), strokeWidth = 6f)
+            px += r.width / 4f
+        }
     }
     // Jendela 3D: kusen, kaca bercahaya, ambang
     for (i in 0 until 3) {
@@ -1253,8 +1567,8 @@ private fun DrawScope.drawBuilding(b: Building, tm: TextMeasurer, s: Float) {
         drawRoundRect(beam, topLeft = Offset(wx, wy), size = Size(ww, wh), cornerRadius = CornerRadius(ww / 2f, ww / 2f), style = Stroke(5f))
         drawRect(Color(0xFFBCAAA4), topLeft = Offset(wx - 6f, wy + wh), size = Size(ww + 12f, 6f))
         // Pot bunga
-        drawRect(Color(0xFF8D4F3A), topLeft = Offset(wx - 2f, wy + wh + 6f), size = Size(ww + 4f, 9f))
-        for (f in 0 until 3) drawCircle(listOf(Color(0xFFE57373), Color(0xFFFFF176), Color(0xFFBA68C8))[f], radius = 4f, center = Offset(wx + ww * (0.2f + f * 0.3f), wy + wh + 4f))
+        if (!stone) drawRect(Color(0xFF8D4F3A), topLeft = Offset(wx - 2f, wy + wh + 6f), size = Size(ww + 4f, 9f))
+        if (!stone) for (f in 0 until 3) drawCircle(listOf(Color(0xFFE57373), Color(0xFFFFF176), Color(0xFFBA68C8))[f], radius = 4f, center = Offset(wx + ww * (0.2f + f * 0.3f), wy + wh + 4f))
     }
     // Pintu berbingkai batu + anak tangga
     val dw = r.width * 0.2f
@@ -1340,6 +1654,7 @@ private fun DrawScope.drawBuilding(b: Building, tm: TextMeasurer, s: Float) {
             "MARKET" -> "$ PASAR & BANK"
             "QUEST" -> "! BALAI TETUA"
             "STABLE" -> "♞ KANDANG"
+            "DRAGON" -> "♦ SARANG NAGA"
             else -> raw
         }
         val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(label), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (10f / s).sp, color = Color(0xFFFFF8E1)))
@@ -1493,9 +1808,10 @@ private fun DrawScope.drawTownMap(layout: TownLayout, w: TownWalker, tm: TextMea
     fun p(x: Float, y: Float) = Offset(ox + x * k, oy + y * k)
     drawRect(Brush.radialGradient(listOf(Color(0xFFF3E5C0), Color(0xFFD9C394)), center = center, radius = size.maxDimension))
     drawRect(Color(0xFFB8A27A), topLeft = p(0f, 300f - WALL), size = Size(TOWN_W * k, (TOWN_H - 300f + WALL) * k), style = Stroke(width = WALL * k))
-    drawRect(Color(0xFFCBB68D), topLeft = p(1110f, 300f), size = Size(180f * k, (TOWN_H - 300f) * k))
-    drawRect(Color(0xFFCBB68D), topLeft = p(0f, 830f), size = Size(TOWN_W * k, 140f * k))
-    drawCircle(Color(0xFFCBB68D), radius = 240f * k, center = p(layout.plaza.x, layout.plaza.y))
+    layout.sand.forEach { drawRect(Color(0xFFF1E2B8), topLeft = p(it.left, it.top), size = Size(it.width * k, it.height * k)) }
+    layout.roads.forEach { drawRect(Color(0xFFCBB68D), topLeft = p(it.left, it.top), size = Size(it.width * k, it.height * k)) }
+    layout.rings.forEach { (c, rr) -> drawOval(Color(0xFFCBB68D), topLeft = p(c.x - rr, c.y - rr / 1.6f), size = Size(rr * 2 * k, rr / 1.6f * 2 * k), style = Stroke(70f * k)) }
+    drawCircle(Color(0xFFCBB68D), radius = layout.plazaR * k, center = p(layout.plaza.x, layout.plaza.y))
     drawCircle(Color(0xFF64B5F6), radius = (if (layout.starter) 120f else 80f) * k, center = p(layout.plaza.x, layout.plaza.y))
     if (layout.starter) {
         val c = p(layout.plaza.x, layout.plaza.y)
@@ -1503,7 +1819,12 @@ private fun DrawScope.drawTownMap(layout: TownLayout, w: TownWalker, tm: TextMea
         drawPath(Path().apply { moveTo(c.x, c.y - d * 1.6f); lineTo(c.x + d, c.y); lineTo(c.x, c.y + d); lineTo(c.x - d, c.y); close() }, Color(0xFF26C6DA))
         layout.monument?.let { m -> drawRect(Color(0xFF212121), topLeft = p(m.left, m.top), size = Size(m.width * k, m.height * k)) }
     }
-    layout.water.forEach { drawRect(Color(0xFF64B5F6), topLeft = p(it.left, it.top), size = Size(it.width * k, it.height * k)) }
+    (layout.water + layout.sea).forEach { r0 ->
+        val r = Rect(r0.left, r0.top, minOf(r0.right, TOWN_W), minOf(r0.bottom, TOWN_H))
+        drawRect(Color(0xFF64B5F6), topLeft = p(r.left, r.top), size = Size(r.width * k, r.height * k))
+    }
+    layout.lava.forEach { drawRect(Color(0xFFFF7043), topLeft = p(it.left, it.top), size = Size(it.width * k, it.height * k)) }
+    layout.islands.forEach { drawOval(Color(0xFF8D857A), topLeft = p(it.left, it.top), size = Size(it.width * k, it.height * k)) }
     layout.bridges.forEach { drawRect(Color(0xFF8D6E63), topLeft = p(it.left, it.top), size = Size(it.width * k, it.height * k)) }
     layout.trees.forEach { drawCircle(Color(0xFF558B2F), radius = maxOf(2f, 26f * k), center = p(it.x, it.y - 30f)) }
     layout.buildings.forEach { b ->
@@ -1574,4 +1895,331 @@ private fun houseResidents(city: WorldArea, buildingIdx: Int, homeIdx: Int, home
         out += Resident("Si Kecil " + listOf("Pipo", "Lala", "Riri", "Tino")[rnd.nextInt(4)], "Anak", look(buildingIdx * 13 + 1), 560f, 780f, listOf("Kakak petualang ya? Keren!", "Aku mau ikut berburu slime!", "Jangan bilang ibu aku main pedang kayu."))
     }
     return out
+}
+
+private class PropItem(val pr: Prop) : TownDrawable { override val sortY get() = pr.p.y }
+
+/** Tembok kota sesuai gaya: batu (kota biasa), benteng (lebih tebal & menara), pagar kayu (desa elf). */
+private fun DrawScope.drawTownWalls(layout: TownLayout) {
+    val t = layout.theme
+    val east = !layout.openEast
+    if (layout.wallStyle == WallStyle.PALISADE) {
+        // Pagar kayu runcing + semak di kakinya
+        fun stakes(x0: Float, y0: Float, x1: Float, y1: Float) {
+            val len = hypot(x1 - x0, y1 - y0)
+            var d = 0f
+            while (d < len) {
+                val f = d / len
+                val x = x0 + (x1 - x0) * f
+                val y = y0 + (y1 - y0) * f
+                drawRect(Brush.horizontalGradient(listOf(Color(0xFF8D6E63), Color(0xFF5D4037)), startX = x - 10f, endX = x + 10f), topLeft = Offset(x - 10f, y - 70f), size = Size(20f, 70f))
+                drawPath(Path().apply { moveTo(x - 10f, y - 70f); lineTo(x, y - 92f); lineTo(x + 10f, y - 70f); close() }, Color(0xFF6D4C41))
+                d += 24f
+            }
+            drawLine(Color(0xFF4E342E), Offset(x0, y0 - 50f), Offset(x1, y1 - 50f), strokeWidth = 6f)
+        }
+        drawRect(Color(0xFF3F6B2E), topLeft = Offset(0f, 300f - WALL), size = Size(TOWN_W, WALL - 20f))
+        drawRect(Color(0xFF3F6B2E), topLeft = Offset(0f, TOWN_H - WALL + 20f), size = Size(TOWN_W, WALL))
+        drawRect(Color(0xFF3F6B2E), topLeft = Offset(0f, 300f - WALL), size = Size(WALL - 20f, TOWN_H))
+        drawRect(Color(0xFF3F6B2E), topLeft = Offset(TOWN_W - WALL + 20f, 300f - WALL), size = Size(WALL, TOWN_H))
+        stakes(40f, 290f, TOWN_W - 40f, 290f)
+        stakes(40f, TOWN_H - 30f, TOWN_W - 40f, TOWN_H - 30f)
+        stakes(45f, 300f, 45f, TOWN_H - 30f)
+        stakes(TOWN_W - 45f, 300f, TOWN_W - 45f, TOWN_H - 30f)
+        return
+    }
+    val fort = layout.wallStyle == WallStyle.FORTRESS
+    val wallC = lerp(t.wall, Color.Gray, if (fort) 0.2f else 0.5f).let { if (fort) lerp(it, Color.Black, 0.25f) else it }
+    drawRect(Brush.verticalGradient(listOf(lerp(wallC, Color.White, 0.25f), wallC), startY = 300f - WALL, endY = 300f), topLeft = Offset(0f, 300f - WALL), size = Size(TOWN_W, WALL))
+    drawRect(Brush.verticalGradient(listOf(lerp(wallC, Color.White, 0.2f), lerp(wallC, Color.Black, 0.25f)), startY = TOWN_H - WALL, endY = TOWN_H), topLeft = Offset(0f, TOWN_H - WALL), size = Size(if (east) TOWN_W else 1500f, WALL))
+    drawRect(wallC, topLeft = Offset(0f, 300f - WALL), size = Size(WALL, TOWN_H - 300f + WALL))
+    if (east) drawRect(wallC, topLeft = Offset(TOWN_W - WALL, 300f - WALL), size = Size(WALL, TOWN_H - 300f + WALL))
+    val merlon = if (fort) 40f else 30f
+    var bx = 0f
+    while (bx < TOWN_W) {
+        if (east || bx < 1500f) {
+            drawRect(lerp(wallC, Color.White, 0.15f), topLeft = Offset(bx, TOWN_H - WALL - 22f), size = Size(merlon, 22f))
+            drawRect(lerp(wallC, Color.Black, 0.3f), topLeft = Offset(bx + merlon, TOWN_H - WALL - 18f), size = Size(6f, 18f))
+        }
+        if (east || bx < 1800f) drawRect(lerp(wallC, Color.White, 0.15f), topLeft = Offset(bx, 300f - WALL - 22f), size = Size(merlon, 22f))
+        bx += merlon * 2
+    }
+    var by = 300f
+    while (by < TOWN_H - WALL) {
+        drawLine(Color(0x22000000), Offset(0f, by), Offset(WALL, by), strokeWidth = 2f)
+        if (east) drawLine(Color(0x22000000), Offset(TOWN_W - WALL, by), Offset(TOWN_W, by), strokeWidth = 2f)
+        by += 30f
+    }
+    val towers = mutableListOf(Offset(0f, 210f), Offset(0f, TOWN_H - 140f))
+    if (east) { towers += Offset(TOWN_W - 140f, 210f); towers += Offset(TOWN_W - 140f, TOWN_H - 140f) }
+    if (fort) { towers += Offset(700f, 210f); towers += Offset(1560f, 210f); towers += Offset(0f, 620f); towers += Offset(0f, 1250f); towers += Offset(TOWN_W - 140f, 620f); towers += Offset(TOWN_W - 140f, 1250f) }
+    towers.forEach { o ->
+        val ts = if (fort) 160f else 140f
+        drawRect(Brush.horizontalGradient(listOf(lerp(wallC, Color.White, 0.1f), lerp(wallC, Color.Black, 0.3f)), startX = o.x, endX = o.x + ts), topLeft = o, size = Size(ts, ts))
+        if (fort) {
+            for (i in 0 until 4) drawRect(lerp(wallC, Color.White, 0.2f), topLeft = o + Offset(i * 42f, -24f), size = Size(28f, 26f))
+            drawRect(Color(0xFF8E1B1B), topLeft = o + Offset(ts / 2f - 3f, -110f), size = Size(6f, 90f))
+            drawPath(Path().apply { moveTo(o.x + ts / 2f + 3f, o.y - 110f); lineTo(o.x + ts / 2f + 60f, o.y - 95f); lineTo(o.x + ts / 2f + 3f, o.y - 75f); close() }, Color(0xFFB71C1C))
+        } else {
+            drawRect(lerp(t.roofs[0], Color.Black, 0.2f), topLeft = o + Offset(10f, -40f), size = Size(120f, 50f))
+        }
+    }
+}
+
+private fun DrawScope.drawPalm(p: Offset, time: Float) {
+    val sway = sin(time * 0.9f + p.x * 0.01f) * 5f
+    drawOval(Color(0x44000000), topLeft = Offset(p.x - 30f, p.y - 10f), size = Size(90f, 22f))
+    val trunk = Path().apply { moveTo(p.x - 9f, p.y); quadraticTo(p.x - 4f, p.y - 80f, p.x + 14f + sway, p.y - 170f); lineTo(p.x + 24f + sway, p.y - 168f); quadraticTo(p.x + 8f, p.y - 80f, p.x + 9f, p.y); close() }
+    drawPath(trunk, Brush.horizontalGradient(listOf(Color(0xFFBCA27C), Color(0xFF7B5E3B)), startX = p.x - 9f, endX = p.x + 24f))
+    for (i in 0 until 6) drawLine(Color(0x33000000), Offset(p.x - 6f + i * 3.5f, p.y - 25f - i * 25f), Offset(p.x + 8f + i * 3.5f, p.y - 22f - i * 25f), strokeWidth = 2f)
+    val top = Offset(p.x + 19f + sway, p.y - 172f)
+    for (i in 0 until 7) {
+        val a = -PI_F + i * PI_F / 6f + sin(time + i) * 0.05f
+        val tip = top + Offset(cos(a) * 95f, sin(a) * 40f + 45f)
+        drawPath(Path().apply { moveTo(top.x, top.y); quadraticTo(top.x + cos(a) * 55f, top.y + sin(a) * 40f - 25f, tip.x, tip.y); quadraticTo(top.x + cos(a) * 45f, top.y + sin(a) * 30f, top.x, top.y + 6f); close() },
+            if (i % 2 == 0) Color(0xFF2E7D32) else Color(0xFF43A047))
+    }
+    drawCircle(Color(0xFF6D4C41), radius = 7f, center = top + Offset(-6f, 8f))
+    drawCircle(Color(0xFF5D4037), radius = 7f, center = top + Offset(6f, 10f))
+}
+
+private fun DrawScope.drawPine(p: Offset, time: Float) {
+    drawOval(Color(0x44000000), topLeft = Offset(p.x - 34f, p.y - 10f), size = Size(90f, 22f))
+    drawRect(Color(0xFF4E342E), topLeft = Offset(p.x - 7f, p.y - 40f), size = Size(14f, 42f))
+    val sway = sin(time * 0.7f + p.x * 0.01f) * 2f
+    for (i in 0 until 4) {
+        val w = 70f - i * 14f
+        val y = p.y - 30f - i * 38f
+        drawPath(Path().apply { moveTo(p.x - w + sway * i * 0.3f, y); lineTo(p.x + sway * i, y - 70f); lineTo(p.x + w + sway * i * 0.3f, y); close() },
+            Brush.horizontalGradient(listOf(Color(0xFF2E5D3A), Color(0xFF1B3D26)), startX = p.x - w, endX = p.x + w))
+        drawLine(Color(0xCCEFF4F7), Offset(p.x - w * 0.7f, y - 6f), Offset(p.x - w * 0.2f, y - 30f), strokeWidth = 3f)
+    }
+}
+
+/** Rumah pohon elf: batang tebal, rumah bulat di atas, tangga spiral ke pintu bawah. */
+private fun DrawScope.drawTreehouse(b: Building, time: Float) {
+    val r = b.base
+    val cx = r.center.x
+    val front = r.bottom
+    drawOval(Color(0x44000000), topLeft = Offset(r.left - 10f, front - 20f), size = Size(r.width + 60f, 44f))
+    // Akar & batang
+    drawPath(Path().apply {
+        moveTo(cx - 60f, front); quadraticTo(cx - 30f, front - 60f, cx - 34f, front - 190f)
+        lineTo(cx + 34f, front - 190f); quadraticTo(cx + 30f, front - 60f, cx + 60f, front); close()
+    }, Brush.horizontalGradient(listOf(Color(0xFFA1887F), Color(0xFF6D4C41), Color(0xFF3E2723)), startX = cx - 60f, endX = cx + 60f))
+    // Pintu kecil di batang
+    drawRoundRect(Color(0xFF3E2723), topLeft = Offset(cx - 18f, front - 62f), size = Size(36f, 60f), cornerRadius = CornerRadius(18f, 18f))
+    drawCircle(Color(0xFFFFC94A), radius = 3.5f, center = Offset(cx + 10f, front - 32f))
+    // Rumah bulat di atas
+    val hy = front - 250f
+    drawOval(Brush.verticalGradient(listOf(lerp(b.wall, Color.White, 0.15f), lerp(b.wall, Color.Black, 0.2f)), startY = hy - 60f, endY = hy + 60f), topLeft = Offset(cx - r.width / 2f, hy - 60f), size = Size(r.width, 120f))
+    drawRect(Color(0xFF6D4C41), topLeft = Offset(cx - r.width / 2f - 10f, hy + 44f), size = Size(r.width + 20f, 12f))
+    for (i in 0 until 2) {
+        val wx = cx - r.width * 0.3f + i * r.width * 0.42f
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3C4), Color(0xFFFFB74D)), center = Offset(wx + 12f, hy), radius = 16f), radius = 15f, center = Offset(wx + 12f, hy))
+        drawCircle(Color(0xFF5D4037), radius = 15f, center = Offset(wx + 12f, hy), style = Stroke(4f))
+    }
+    // Atap daun berbentuk kerucut
+    drawPath(Path().apply { moveTo(cx - r.width / 2f - 26f, hy - 40f); quadraticTo(cx, hy - 200f, cx + r.width / 2f + 26f, hy - 40f); close() },
+        Brush.verticalGradient(listOf(lerp(b.roof, Color.White, 0.15f), lerp(b.roof, Color.Black, 0.25f)), startY = hy - 160f, endY = hy - 40f))
+    drawCircle(Color(0x66C5E1A5), radius = 30f, center = Offset(cx - 30f, hy - 110f))
+    // Lentera gantung
+    val f = 0.8f + sin(time * 4f + cx) * 0.2f
+    drawLine(Color(0xFF4E342E), Offset(cx + r.width / 2f, hy + 50f), Offset(cx + r.width / 2f, hy + 80f), strokeWidth = 2f)
+    drawCircle(Color(0x66FFE082), radius = 22f * f, center = Offset(cx + r.width / 2f, hy + 90f))
+    drawCircle(Color(0xFFFFE082), radius = 7f, center = Offset(cx + r.width / 2f, hy + 90f))
+    // Tangga spiral
+    for (i in 0 until 7) {
+        val a = i * 0.9f
+        val sx = cx + cos(a) * 46f
+        val sy = front - 30f - i * 28f
+        drawRect(Color(0xFF8D6E63), topLeft = Offset(sx - 16f, sy), size = Size(32f, 7f))
+    }
+}
+
+private fun DrawScope.drawProp(pr: Prop, time: Float) {
+    val p = pr.p
+    val fx = if (pr.flip) -1f else 1f
+    when (pr.kind) {
+        PropKind.SHIP -> {
+            val bob = sin(time * 1.2f + p.x) * 4f
+            val c = p + Offset(0f, bob)
+            drawOval(Color(0x33002040), topLeft = Offset(c.x - 200f, c.y - 10f), size = Size(400f, 50f))
+            val hull = Path().apply {
+                moveTo(c.x - 190f * fx, c.y - 60f); lineTo(c.x + 210f * fx, c.y - 70f)
+                quadraticTo(c.x + 170f * fx, c.y + 10f, c.x + 110f * fx, c.y + 14f)
+                lineTo(c.x - 140f * fx, c.y + 14f); quadraticTo(c.x - 190f * fx, c.y - 10f, c.x - 190f * fx, c.y - 60f); close()
+            }
+            drawPath(hull, Brush.verticalGradient(listOf(Color(0xFF8D5A3B), Color(0xFF4E2E1C)), startY = c.y - 70f, endY = c.y + 14f))
+            drawLine(Color(0xFFFFD54F), Offset(c.x - 180f * fx, c.y - 44f), Offset(c.x + 190f * fx, c.y - 52f), strokeWidth = 5f)
+            for (i in 0 until 6) drawCircle(Color(0xFF2B1B12), radius = 6f, center = Offset(c.x + (-120f + i * 45f) * fx, c.y - 28f))
+            listOf(-60f, 70f).forEachIndexed { k, mx ->
+                val x = c.x + mx * fx
+                val h = if (k == 0) 260f else 300f
+                drawLine(Color(0xFF5D4037), Offset(x, c.y - 60f), Offset(x, c.y - 60f - h), strokeWidth = 8f)
+                val sw = sin(time * 0.8f + k) * 6f
+                drawPath(Path().apply {
+                    moveTo(x - 70f, c.y - 80f - h * 0.85f); quadraticTo(x + sw, c.y - 60f - h * 0.95f, x + 70f, c.y - 80f - h * 0.85f)
+                    lineTo(x + 64f, c.y - 90f - h * 0.35f); quadraticTo(x + sw + 10f, c.y - 70f - h * 0.3f, x - 64f, c.y - 90f - h * 0.35f); close()
+                }, Brush.horizontalGradient(listOf(Color(0xFFFFFDF5), Color(0xFFE6DCC6)), startX = x - 70f, endX = x + 70f))
+                drawPath(Path().apply { moveTo(x, c.y - 60f - h); lineTo(x + 40f * fx, c.y - 48f - h); lineTo(x, c.y - 36f - h); close() }, Color(0xFF1565C0))
+            }
+        }
+        PropKind.BOAT -> {
+            val bob = sin(time * 1.6f + p.x) * 3f
+            val c = p + Offset(0f, bob)
+            drawPath(Path().apply { moveTo(c.x - 60f, c.y - 20f); lineTo(c.x + 60f, c.y - 20f); quadraticTo(c.x + 50f, c.y + 8f, c.x, c.y + 10f); quadraticTo(c.x - 50f, c.y + 8f, c.x - 60f, c.y - 20f); close() }, Color(0xFF8D6E63))
+            drawLine(Color(0xFF5D4037), Offset(c.x - 56f, c.y - 18f), Offset(c.x + 56f, c.y - 18f), strokeWidth = 4f)
+            drawLine(Color(0xFFBCAAA4), Offset(c.x - 30f * fx, c.y - 16f), Offset(c.x + 70f * fx, c.y + 14f), strokeWidth = 3f)
+        }
+        PropKind.STALL -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 60f, p.y - 10f), size = Size(120f, 22f))
+            drawRect(Color(0xFF8D6E63), topLeft = Offset(p.x - 52f, p.y - 46f), size = Size(104f, 42f))
+            listOf(Color(0xFF90CAF9), Color(0xFFFFCC80), Color(0xFFEF9A9A)).forEachIndexed { i, cc -> drawOval(cc, topLeft = Offset(p.x - 44f + i * 30f, p.y - 58f), size = Size(26f, 14f)) }
+            drawLine(Color(0xFF5D4037), Offset(p.x - 50f, p.y - 46f), Offset(p.x - 50f, p.y - 120f), strokeWidth = 5f)
+            drawLine(Color(0xFF5D4037), Offset(p.x + 50f, p.y - 46f), Offset(p.x + 50f, p.y - 120f), strokeWidth = 5f)
+            for (i in 0 until 5) drawRect(if (i % 2 == 0) Color(0xFFE53935) else Color(0xFFFFF8E1), topLeft = Offset(p.x - 60f + i * 24f, p.y - 132f), size = Size(24f, 26f))
+            for (i in 0 until 5) drawArc(if (i % 2 == 0) Color(0xFFE53935) else Color(0xFFFFF8E1), 0f, 180f, true, topLeft = Offset(p.x - 60f + i * 24f, p.y - 118f), size = Size(24f, 16f))
+        }
+        PropKind.CRATES -> {
+            fun crate(x: Float, y: Float, s: Float) {
+                drawRect(Color(0xFFA1785A), topLeft = Offset(x - s / 2f, y - s), size = Size(s, s))
+                drawRect(Color(0xFF6D4C41), topLeft = Offset(x - s / 2f, y - s), size = Size(s, s), style = Stroke(4f))
+                drawLine(Color(0xFF6D4C41), Offset(x - s / 2f, y - s), Offset(x + s / 2f, y), strokeWidth = 4f)
+            }
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 50f, p.y - 8f), size = Size(100f, 18f))
+            crate(p.x - 22f, p.y, 44f); crate(p.x + 22f, p.y, 44f); crate(p.x, p.y - 44f, 40f)
+        }
+        PropKind.BARRELS -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 40f, p.y - 8f), size = Size(80f, 18f))
+            listOf(-18f, 18f).forEach { dx ->
+                drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF8D6E63), Color(0xFF4E342E)), startX = p.x + dx - 16f, endX = p.x + dx + 16f), topLeft = Offset(p.x + dx - 16f, p.y - 46f), size = Size(32f, 46f), cornerRadius = CornerRadius(10f))
+                drawLine(Color(0xFF37474F), Offset(p.x + dx - 16f, p.y - 36f), Offset(p.x + dx + 16f, p.y - 36f), strokeWidth = 3f)
+                drawLine(Color(0xFF37474F), Offset(p.x + dx - 16f, p.y - 10f), Offset(p.x + dx + 16f, p.y - 10f), strokeWidth = 3f)
+            }
+        }
+        PropKind.NETS -> {
+            drawLine(Color(0xFF5D4037), Offset(p.x - 40f, p.y), Offset(p.x - 40f, p.y - 90f), strokeWidth = 6f)
+            drawLine(Color(0xFF5D4037), Offset(p.x + 40f, p.y), Offset(p.x + 40f, p.y - 90f), strokeWidth = 6f)
+            drawLine(Color(0xFF5D4037), Offset(p.x - 44f, p.y - 88f), Offset(p.x + 44f, p.y - 88f), strokeWidth = 5f)
+            for (i in 0 until 7) drawLine(Color(0x99CFD8DC), Offset(p.x - 36f + i * 12f, p.y - 86f), Offset(p.x - 30f + i * 10f, p.y - 30f), strokeWidth = 1.5f)
+            for (j in 0 until 4) drawLine(Color(0x99CFD8DC), Offset(p.x - 36f, p.y - 76f + j * 13f), Offset(p.x + 36f, p.y - 72f + j * 13f), strokeWidth = 1.5f)
+        }
+        PropKind.ANCHOR -> Unit
+        PropKind.DUMMY -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 22f, p.y - 6f), size = Size(44f, 12f))
+            drawLine(Color(0xFF6D4C41), p, p - Offset(0f, 90f), strokeWidth = 8f)
+            drawLine(Color(0xFF6D4C41), p - Offset(34f, 64f), p - Offset(-34f, 64f), strokeWidth = 7f)
+            drawRoundRect(Color(0xFFD7B98E), topLeft = Offset(p.x - 18f, p.y - 80f), size = Size(36f, 46f), cornerRadius = CornerRadius(8f))
+            drawCircle(Color(0xFFD7B98E), radius = 15f, center = p - Offset(0f, 100f))
+            drawLine(Color(0xFFB71C1C), Offset(p.x - 10f, p.y - 62f), Offset(p.x + 10f, p.y - 50f), strokeWidth = 3f)
+        }
+        PropKind.WEAPON_RACK -> {
+            drawRect(Color(0xFF5D4037), topLeft = Offset(p.x - 60f, p.y - 12f), size = Size(120f, 12f))
+            drawRect(Color(0xFF5D4037), topLeft = Offset(p.x - 60f, p.y - 80f), size = Size(120f, 8f))
+            for (i in 0 until 5) {
+                val x = p.x - 48f + i * 24f
+                drawLine(Color(0xFFCFD8DC), Offset(x, p.y - 12f), Offset(x, p.y - 110f), strokeWidth = 4f)
+                if (i % 2 == 0) drawPath(Path().apply { moveTo(x - 7f, p.y - 110f); lineTo(x, p.y - 126f); lineTo(x + 7f, p.y - 110f); close() }, Color(0xFFCFD8DC))
+                else drawCircle(Color(0xFF8D6E63), radius = 7f, center = Offset(x, p.y - 112f))
+            }
+        }
+        PropKind.ANVIL -> {
+            val f = 0.8f + sin(time * 8f + p.x) * 0.2f
+            drawCircle(Brush.radialGradient(listOf(Color(0x66FF7A2A), Color.Transparent), center = p - Offset(0f, 30f), radius = 90f * f), radius = 90f * f, center = p - Offset(0f, 30f))
+            drawRect(Color(0xFF5D4037), topLeft = Offset(p.x - 20f, p.y - 30f), size = Size(40f, 30f))
+            drawPath(Path().apply { moveTo(p.x - 40f, p.y - 30f); lineTo(p.x + 46f, p.y - 30f); lineTo(p.x + 30f, p.y - 50f); lineTo(p.x - 30f, p.y - 50f); close() }, Color(0xFF37474F))
+            drawRect(Color(0xFF546E7A), topLeft = Offset(p.x - 30f, p.y - 54f), size = Size(60f, 6f))
+            for (i in 0 until 3) {
+                val ph = (time * 2f + i * 0.33f) % 1f
+                drawCircle(Color(0xFFFFD54F).copy(alpha = 1f - ph), radius = 3f, center = Offset(p.x + (i - 1) * 18f * ph, p.y - 56f - ph * 40f))
+            }
+        }
+        PropKind.MINE -> {
+            drawOval(Color(0x44000000), topLeft = Offset(p.x - 120f, p.y - 20f), size = Size(240f, 50f))
+            drawPath(Path().apply { moveTo(p.x - 130f, p.y); quadraticTo(p.x - 120f, p.y - 190f, p.x, p.y - 210f); quadraticTo(p.x + 120f, p.y - 190f, p.x + 130f, p.y); close() },
+                Brush.verticalGradient(listOf(Color(0xFF8D857A), Color(0xFF5D564E)), startY = p.y - 210f, endY = p.y))
+            drawPath(Path().apply { moveTo(p.x - 60f, p.y); lineTo(p.x - 60f, p.y - 90f); quadraticTo(p.x, p.y - 130f, p.x + 60f, p.y - 90f); lineTo(p.x + 60f, p.y); close() }, Color(0xFF1A1512))
+            drawLine(Color(0xFF6D4C41), Offset(p.x - 66f, p.y), Offset(p.x - 66f, p.y - 100f), strokeWidth = 12f)
+            drawLine(Color(0xFF6D4C41), Offset(p.x + 66f, p.y), Offset(p.x + 66f, p.y - 100f), strokeWidth = 12f)
+            drawLine(Color(0xFF6D4C41), Offset(p.x - 74f, p.y - 100f), Offset(p.x + 74f, p.y - 100f), strokeWidth = 12f)
+            // Rel tambang
+            drawLine(Color(0xFF8D6E63), Offset(p.x - 20f, p.y), Offset(p.x - 180f, p.y + 120f), strokeWidth = 4f)
+            drawLine(Color(0xFF8D6E63), Offset(p.x + 20f, p.y), Offset(p.x - 140f, p.y + 120f), strokeWidth = 4f)
+            for (i in 0 until 6) drawLine(Color(0xFF5D4037), Offset(p.x - 20f - i * 27f, p.y + i * 20f), Offset(p.x + 20f - i * 27f, p.y + i * 20f), strokeWidth = 5f)
+            drawRoundRect(Color(0xFF546E7A), topLeft = Offset(p.x - 120f, p.y + 50f), size = Size(60f, 30f), cornerRadius = CornerRadius(4f))
+            drawCircle(Color(0xFF7E57C2), radius = 7f, center = Offset(p.x - 100f, p.y + 46f))
+            drawCircle(Color(0xFF26C6DA), radius = 6f, center = Offset(p.x - 82f, p.y + 48f))
+            val f = 0.8f + sin(time * 5f) * 0.2f
+            drawCircle(Color(0x66FFB74D), radius = 20f * f, center = Offset(p.x + 66f, p.y - 120f))
+            drawCircle(Color(0xFFFFB74D), radius = 6f, center = Offset(p.x + 66f, p.y - 120f))
+        }
+        PropKind.TOWER -> {
+            drawOval(Color(0x44000000), topLeft = Offset(p.x - 60f, p.y - 12f), size = Size(140f, 30f))
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFF9E968A), Color(0xFF5E5850)), startX = p.x - 46f, endX = p.x + 46f), topLeft = Offset(p.x - 46f, p.y - 260f), size = Size(92f, 260f))
+            for (i in 0 until 4) drawRect(Color(0xFFB0A89E), topLeft = Offset(p.x - 56f + i * 30f, p.y - 288f), size = Size(20f, 30f))
+            drawRect(Color(0xFF8A8278), topLeft = Offset(p.x - 56f, p.y - 262f), size = Size(112f, 8f))
+            drawRoundRect(Color(0xFF2B2622), topLeft = Offset(p.x - 8f, p.y - 200f), size = Size(16f, 34f), cornerRadius = CornerRadius(8f))
+            drawRoundRect(Color(0xFF3E2723), topLeft = Offset(p.x - 18f, p.y - 54f), size = Size(36f, 54f), cornerRadius = CornerRadius(18f, 18f))
+        }
+        PropKind.BANNER -> {
+            drawLine(Color(0xFF37474F), p, p - Offset(0f, 170f), strokeWidth = 6f)
+            val sw = sin(time * 2f + p.x) * 6f
+            drawPath(Path().apply { moveTo(p.x + 3f, p.y - 165f); lineTo(p.x + 58f + sw, p.y - 160f); lineTo(p.x + 54f + sw, p.y - 80f); lineTo(p.x + 30f + sw * 0.5f, p.y - 96f); lineTo(p.x + 3f, p.y - 80f); close() }, Color(0xFFB71C1C))
+            drawCircle(Color(0xFFFFD54F), radius = 10f, center = Offset(p.x + 30f + sw * 0.5f, p.y - 128f))
+        }
+        PropKind.MUSHROOM -> {
+            val f = 0.7f + sin(time * 2.5f + p.x) * 0.3f
+            drawCircle(Color(0x334DD0E1).copy(alpha = 0.25f * f), radius = 34f, center = p - Offset(0f, 18f))
+            drawRect(Color(0xFFF5F0E6), topLeft = Offset(p.x - 4f, p.y - 20f), size = Size(8f, 20f))
+            drawArc(Brush.verticalGradient(listOf(Color(0xFF80DEEA), Color(0xFF26A69A)), startY = p.y - 36f, endY = p.y - 18f), 180f, 180f, true, topLeft = Offset(p.x - 16f, p.y - 36f), size = Size(32f, 30f))
+            drawCircle(Color.White.copy(alpha = 0.8f), radius = 2.5f, center = p - Offset(5f, 28f))
+        }
+        PropKind.FLOWERS -> {
+            for (i in 0 until 5) {
+                val o = Offset(p.x + (i - 2) * 12f, p.y - (i % 2) * 8f)
+                drawLine(Color(0xFF558B2F), o, o - Offset(0f, 16f), strokeWidth = 2f)
+                drawCircle(listOf(Color(0xFFF48FB1), Color(0xFFFFF176), Color(0xFFCE93D8))[i % 3], radius = 5f, center = o - Offset(0f, 18f))
+            }
+        }
+        PropKind.ROCK -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 36f, p.y - 8f), size = Size(80f, 18f))
+            drawPath(Path().apply { moveTo(p.x - 34f, p.y); lineTo(p.x - 24f, p.y - 34f); lineTo(p.x + 4f, p.y - 46f); lineTo(p.x + 32f, p.y - 26f); lineTo(p.x + 36f, p.y); close() },
+                Brush.horizontalGradient(listOf(Color(0xFFA19B90), Color(0xFF6A645B)), startX = p.x - 34f, endX = p.x + 36f))
+            drawLine(Color(0x55FFFFFF), Offset(p.x - 22f, p.y - 32f), Offset(p.x + 2f, p.y - 42f), strokeWidth = 3f)
+        }
+        PropKind.LOG -> {
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF8D6E63), Color(0xFF5D4037)), startY = p.y - 30f, endY = p.y), topLeft = Offset(p.x - 70f, p.y - 30f), size = Size(140f, 30f), cornerRadius = CornerRadius(15f))
+            drawOval(Color(0xFFD7B98E), topLeft = Offset(p.x + 56f, p.y - 30f), size = Size(20f, 30f))
+            drawCircle(Color(0xFF7CB342), radius = 8f, center = Offset(p.x - 30f, p.y - 30f))
+        }
+        PropKind.MOONSTONE -> {
+            val f = 0.6f + sin(time * 1.5f + p.x) * 0.4f
+            drawCircle(Color(0x4480DEEA).copy(alpha = 0.3f * f), radius = 40f, center = p - Offset(0f, 40f))
+            drawPath(Path().apply { moveTo(p.x - 16f, p.y); lineTo(p.x - 12f, p.y - 70f); lineTo(p.x, p.y - 84f); lineTo(p.x + 12f, p.y - 70f); lineTo(p.x + 16f, p.y); close() },
+                Brush.horizontalGradient(listOf(Color(0xFFCFD8DC), Color(0xFF78909C)), startX = p.x - 16f, endX = p.x + 16f))
+            drawLine(Color(0xFF80DEEA).copy(alpha = 0.5f + f * 0.5f), Offset(p.x - 4f, p.y - 60f), Offset(p.x + 4f, p.y - 30f), strokeWidth = 3f)
+        }
+        PropKind.WELL -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 46f, p.y - 10f), size = Size(92f, 22f))
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFFB0A898), Color(0xFF7D7568)), startX = p.x - 40f, endX = p.x + 40f), topLeft = Offset(p.x - 40f, p.y - 40f), size = Size(80f, 40f))
+            drawOval(Color(0xFF1E4F6E), topLeft = Offset(p.x - 36f, p.y - 50f), size = Size(72f, 20f))
+            drawLine(Color(0xFF5D4037), Offset(p.x - 38f, p.y - 40f), Offset(p.x - 38f, p.y - 110f), strokeWidth = 6f)
+            drawLine(Color(0xFF5D4037), Offset(p.x + 38f, p.y - 40f), Offset(p.x + 38f, p.y - 110f), strokeWidth = 6f)
+            drawPath(Path().apply { moveTo(p.x - 54f, p.y - 104f); lineTo(p.x, p.y - 140f); lineTo(p.x + 54f, p.y - 104f); close() }, Color(0xFF00838F))
+        }
+    }
+}
+
+/** Kunang-kunang di desa elf (di atas semua objek). */
+private fun DrawScope.drawFireflies(left: Float, top: Float, w: Float, h: Float, time: Float) {
+    for (i in 0 until 40) {
+        val bx = ((i * 977f) % TOWN_W)
+        val byy = 320f + ((i * 613f) % (TOWN_H - 420f))
+        val p = Offset(bx + sin(time * 0.5f + i) * 60f, byy + cos(time * 0.4f + i * 1.3f) * 40f)
+        if (p.x < left - 20f || p.x > left + w + 20f || p.y < top - 20f || p.y > top + h + 20f) continue
+        val b = (sin(time * 3f + i * 2.1f) + 1f) / 2f
+        drawCircle(Color(0xFFDFFF8F).copy(alpha = 0.15f + b * 0.3f), radius = 12f, center = p)
+        drawCircle(Color(0xFFF4FF81).copy(alpha = 0.4f + b * 0.6f), radius = 3.5f, center = p)
+    }
 }
