@@ -50,13 +50,6 @@ object L {
 
     private val cache = HashMap<String, String>()
 
-    val isEn: Boolean get() = lang == AppLang.EN
-
-    /** Pilih teks sesuai bahasa aktif, untuk teks yang disusun di kode. */
-    fun pick(id: String, en: String): String = if (lang == AppLang.EN) en else id
-
-    private val cache = HashMap<String, String>()
-
     /** Terjemahkan teks UI. Bila tidak ada di kamus, teks asli dikembalikan. */
     fun tr(text: String): String {
         if (lang == AppLang.ID || text.isEmpty()) return text
@@ -1753,11 +1746,6 @@ fun Text(
 
 /** Terjemahan untuk teks non-Compose (Toast, placeholder). */
 fun tr(text: String): String = L.tr(text)
-
-fun tr(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.AnnotatedString = text
-
-/** Teks dua bahasa langsung di kode. */
-fun ln(id: String, en: String): String = L.pick(id, en)
 
 fun tr(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.AnnotatedString = text
 
