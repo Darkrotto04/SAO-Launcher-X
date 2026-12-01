@@ -308,7 +308,7 @@ fun SaoInventoryPanel(
 ) {
     val colors = SaoTheme.colors
     val cascade = rememberSaoCascadeState(selectedTab, query)
-    val listState = rememberLazyListState()
+    val listState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
 
     LaunchedEffect(selectedTab, query) {
         listState.scrollToItem(0)
@@ -402,19 +402,21 @@ fun SaoInventoryPanel(
                 )
             }
         } else {
-            LazyColumn(
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
                 state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 4.dp),
             ) {
-                itemsIndexed(items = apps, key = { _, app -> app.key }) { index, app ->
-                    InventoryItemRow(
+                items(count = apps.size, key = { apps[it].key }) { index ->
+                    val app = apps[index]
+                    InventoryTile(
                         app = app,
-                        categoryName = categoryNames[app.category] ?: app.category,
                         modifier = Modifier.saoCascadeItem(cascade, app.key, index),
-                        showDivider = index < apps.lastIndex,
                         onClick = {
                             onPlaySound(SaoSfx.CLICK)
                             onAppClick(app)
@@ -529,6 +531,41 @@ private fun InventoryTabs(tabs: List<AppCategoryDef>, selected: String, onSelect
     }
 }
 
+/** Kotak aplikasi 3 kolom, gaya sama dengan slot Sword Skills. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun InventoryTile(
+    app: AppInfo,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SaoTheme.colors
+    Column(
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(ItemShape)
+            .background(colors.fieldBackground)
+            .border(1.dp, colors.accent.copy(alpha = 0.5f), ItemShape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(32.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = app.label,
+            style = SaoTypography.itemCaption,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Suppress("unused")
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun InventoryItemRow(
@@ -600,7 +637,7 @@ val QuickSkill.icon: ImageVector
     }
 
 /**
- * @param favorites aplikasi favorit; index = nomor slot (maks [maxFavoriteSlots]).
+ * @param favorites aplikasi favorit; index = nomor slot (tanpa batas).
  *                  Gunakan null untuk slot kosong di tengah.
  */
 @Composable
@@ -613,11 +650,13 @@ fun SaoSkillsPanel(
     onEmptySlotClick: (slot: Int) -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
     modifier: Modifier = Modifier,
-    maxFavoriteSlots: Int = 6,
+    minFavoriteSlots: Int = 6,
 ) {
     val colors = SaoTheme.colors
     val cascade = rememberSaoCascadeState(Unit)
-    val usedSlots = favorites.take(maxFavoriteSlots).count { it != null }
+    val usedSlots = favorites.count { it != null }
+    // Tanpa batas: selalu sisakan minimal satu slot kosong, dibulatkan ke baris 3 kolom.
+    val totalSlots = maxOf(minFavoriteSlots, ((favorites.size + 1 + 2) / 3) * 3)
 
     SaoPanelFrame(
         title = "Skills",
@@ -656,10 +695,10 @@ fun SaoSkillsPanel(
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(text = "Sword Skills", modifier = Modifier.weight(1f))
-                Text(text = "$usedSlots / $maxFavoriteSlots", style = SaoTypography.itemCaption, color = colors.textSecondary)
+                Text(text = "$usedSlots", style = SaoTypography.itemCaption, color = colors.textSecondary)
             }
             Spacer(Modifier.height(6.dp))
-            (0 until maxFavoriteSlots).chunked(3).forEach { slotRow ->
+            (0 until totalSlots).chunked(3).forEach { slotRow ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

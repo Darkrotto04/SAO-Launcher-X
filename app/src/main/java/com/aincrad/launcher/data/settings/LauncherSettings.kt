@@ -27,7 +27,7 @@ data class SettingsSnapshot(
     val sfxVolume: Float = 0.8f,
     val sfxMuted: Boolean = false,
     /** Panjang selalu [FAVORITE_SLOTS]; null = slot kosong. Isi = AppInfo.key. */
-    val favoriteKeys: List<String?> = List(FAVORITE_SLOTS) { null },
+    val favoriteKeys: List<String?> = emptyList(),
     /** Kategori buatan pengguna, berurutan. */
     val customCategories: List<AppCategoryDef> = emptyList(),
     /** Nama baru untuk kategori bawaan (id → nama). */
@@ -54,7 +54,11 @@ data class SettingsSnapshot(
     val organizer: Organizer = Organizer(),
 )
 
+/** Jumlah slot Sword Skill minimum yang ditampilkan. */
 const val FAVORITE_SLOTS = 6
+
+/** Batas teknis slot Sword Skill (praktis tanpa batas). */
+const val FAVORITE_MAX = 500
 const val DEFAULT_PLAYER_NAME = "Player"
 const val MAX_HOME_SHORTCUTS = 200
 
@@ -112,13 +116,14 @@ class LauncherSettings(context: Context) {
     }
 
     suspend fun setFavorite(slot: Int, appKey: String?) {
-        if (slot !in 0 until FAVORITE_SLOTS) return
+        if (slot !in 0 until FAVORITE_MAX) return
         store.edit { prefs ->
             val current = decodeFavorites(prefs[KEY_FAVORITES]).toMutableList()
             if (appKey != null) {
                 // Satu aplikasi hanya boleh menempati satu slot.
                 for (i in current.indices) if (current[i] == appKey) current[i] = null
             }
+            while (current.size <= slot) current.add(null)
             current[slot] = appKey
             prefs[KEY_FAVORITES] = encodeFavorites(current)
         }
@@ -257,11 +262,11 @@ class LauncherSettings(context: Context) {
 
     private fun decodeFavorites(raw: String?): List<String?> {
         val parts = raw?.split(SEPARATOR).orEmpty()
-        return List(FAVORITE_SLOTS) { i -> parts.getOrNull(i)?.takeIf { it.isNotBlank() } }
+        return parts.map { it.takeIf { p -> p.isNotBlank() } }.dropLastWhile { it == null }
     }
 
     private fun encodeFavorites(list: List<String?>): String =
-        list.take(FAVORITE_SLOTS).joinToString(SEPARATOR) { it.orEmpty() }
+        list.dropLastWhile { it == null }.take(FAVORITE_MAX).joinToString(SEPARATOR) { it.orEmpty() }
 
     private companion object {
         const val SEPARATOR = "|"

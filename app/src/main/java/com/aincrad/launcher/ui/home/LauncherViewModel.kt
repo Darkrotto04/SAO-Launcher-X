@@ -16,7 +16,6 @@ import com.aincrad.launcher.data.repository.CharacterRepository
 import com.aincrad.launcher.data.repository.ContactsRepository
 import com.aincrad.launcher.data.repository.DeviceStatusRepository
 import com.aincrad.launcher.data.repository.ExpResult
-import com.aincrad.launcher.data.settings.FAVORITE_SLOTS
 import com.aincrad.launcher.data.settings.LauncherSettings
 import com.aincrad.launcher.data.settings.SettingsSnapshot
 import com.aincrad.launcher.domain.model.AppCategoryDef
@@ -114,7 +113,7 @@ data class LauncherUiState(
     val recentNeedsPermission: Boolean = false,
     val isLoadingApps: Boolean = true,
     val skills: List<QuickSkillState> = emptyList(),
-    val favorites: List<AppInfo?> = List(FAVORITE_SLOTS) { null },
+    val favorites: List<AppInfo?> = emptyList(),
     val pendingSlot: Int? = null,
     val party: List<PartyMember> = emptyList(),
     val hasContactsPermission: Boolean = false,
@@ -1390,8 +1389,7 @@ class LauncherViewModel(
     private fun assignToFirstEmptySlot(appKey: String) {
         val favorites = uiState.value.favorites
         if (favorites.any { it?.key == appKey }) return showInfo("Item ini sudah ada di slot Sword Skill.")
-        val slot = favorites.indexOfFirst { it == null }
-        if (slot < 0) return showInfo("Semua slot Sword Skill penuh. Tekan lama sebuah slot untuk melepasnya.")
+        val slot = favorites.indexOfFirst { it == null }.takeIf { it >= 0 } ?: favorites.size
         viewModelScope.launch { settings.setFavorite(slot, appKey) }
     }
 
@@ -1527,7 +1525,7 @@ class LauncherViewModel(
             }
 
         val byKey = apps.associateBy { it.key }
-        val favorites = List(FAVORITE_SLOTS) { i -> s.favoriteKeys.getOrNull(i)?.let(byKey::get) }
+        val favorites = s.favoriteKeys.map { k -> k?.let(byKey::get) }
 
         val cq = l.contactsQuery.trim()
         val folder = l.contactFolder?.takeIf { it in org.contactFolders }
