@@ -161,9 +161,14 @@ class SystemActions(context: Context) {
         start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)) ||
             openFirstInstalled(CALCULATOR_PACKAGES)
 
-    fun openMusic(): Boolean =
-        start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)) ||
-            openFirstInstalled(MUSIC_PACKAGES)
+    /** Pilihan aplikasi musik; SAO Music selalu ada di daftar paling atas. */
+    fun openMusic(): Boolean {
+        val target = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
+        val sao = Intent(appContext, com.aincrad.launcher.apps.SaoMusicActivity::class.java)
+        val chooser = Intent.createChooser(target, com.aincrad.launcher.ui.i18n.tr("Pilih aplikasi musik"))
+            .putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(sao))
+        return start(chooser) || start(sao) || openFirstInstalled(MUSIC_PACKAGES)
+    }
 
     // ---------------- Party ----------------
 

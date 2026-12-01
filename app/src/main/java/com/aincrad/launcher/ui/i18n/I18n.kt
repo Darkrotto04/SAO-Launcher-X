@@ -1472,6 +1472,7 @@ object L {
         m["Nama atau nomor tujuan"] = "Recipient name or number"
         m["KIRIM VIA"] = "SEND VIA"
         m["Pilih SIM 1/2: izinkan akses status telepon ›"] = "Choose SIM 1/2: allow phone status access ›"
+        m["Pilih aplikasi musik"] = "Choose a music app"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
