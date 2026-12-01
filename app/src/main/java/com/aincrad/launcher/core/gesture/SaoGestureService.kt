@@ -348,7 +348,7 @@ class SaoGestureService : AccessibilityService() {
             add(MenuItem("✕", "Tutup") { })
         }
         // Home di tengah kotak 3x3 pertama, sisanya mengalir dan bisa di-scroll.
-        val items = others.toMutableList().apply { add(minOf(4, size), MenuItem("⌂", "Home") { goHome() }) }
+        val items = others.toMutableList().apply { add(minOf(4, size), MenuItem("HOME", "Home") { goHome() }) }
 
         val accent = Color.parseColor("#4FC3F7")
         val cols = 3
@@ -395,6 +395,10 @@ class SaoGestureService : AccessibilityService() {
                     if (it.icon == "POWER") {
                         addView(PowerIconView(this@SaoGestureService).apply {
                             layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+                        })
+                    } else if (it.icon == "HOME") {
+                        addView(HomeIconView(this@SaoGestureService).apply {
+                            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
                         })
                     } else addView(TextView(this@SaoGestureService).apply {
                         text = it.icon; textSize = 24f; gravity = Gravity.CENTER
@@ -530,5 +534,34 @@ private class PowerIconView(ctx: Context) : View(ctx) {
         val r = s * 0.36f
         c.drawArc(cx - r, cy - r + s * 0.04f, cx + r, cy + r + s * 0.04f, -55f, 290f, false, paint)
         c.drawLine(cx, cy - r - s * 0.04f, cx, cy + s * 0.02f, paint)
+    }
+}
+
+/** Ikon rumah terisi (seperti tombol Home di layar utama), tanpa lingkaran. */
+private class HomeIconView(ctx: Context) : View(ctx) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0B1424"); style = Paint.Style.FILL }
+    private val path = Path()
+
+    override fun onDraw(c: Canvas) {
+        val s = minOf(width, height).toFloat()
+        val ox = (width - s) / 2f
+        val oy = (height - s) / 2f
+        fun x(v: Float) = ox + v * s / 24f
+        fun y(v: Float) = oy + v * s / 24f
+        // Bentuk Material "home": atap segitiga + badan dengan pintu.
+        path.reset()
+        path.moveTo(x(10f), y(20f))
+        path.lineTo(x(10f), y(14f))
+        path.lineTo(x(14f), y(14f))
+        path.lineTo(x(14f), y(20f))
+        path.lineTo(x(19f), y(20f))
+        path.lineTo(x(19f), y(12f))
+        path.lineTo(x(22f), y(12f))
+        path.lineTo(x(12f), y(3f))
+        path.lineTo(x(2f), y(12f))
+        path.lineTo(x(5f), y(12f))
+        path.lineTo(x(5f), y(20f))
+        path.close()
+        c.drawPath(path, paint)
     }
 }

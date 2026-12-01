@@ -649,6 +649,14 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
 
         SheetHost(state = state, viewModel = viewModel)
 
+        val musicPicker by viewModel.musicPickerOpen.collectAsState()
+        if (musicPicker) {
+            com.aincrad.launcher.ui.components.MusicPickerDialog(
+                onDismiss = { viewModel.closeMusicPicker(false) },
+                onLaunched = { viewModel.closeMusicPicker(true) },
+            )
+        }
+
         val dialog = state.dialog
         SaoDialogAlert(
             visible = dialog != null,

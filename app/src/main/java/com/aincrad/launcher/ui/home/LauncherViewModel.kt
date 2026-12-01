@@ -483,6 +483,14 @@ class LauncherViewModel(
 
     // ------------------------------------------------------------------ skills
 
+    /** Pemilih aplikasi musik bergaya SAO (SAO Music + aplikasi musik terpasang). */
+    val musicPickerOpen = MutableStateFlow(false)
+
+    fun closeMusicPicker(launched: Boolean) {
+        musicPickerOpen.value = false
+        if (launched) closeMenu()
+    }
+
     fun onSkillClick(skill: QuickSkill) {
         val ok = when (skill) {
             QuickSkill.WIFI -> systemActions.toggleWifi()
@@ -490,7 +498,7 @@ class LauncherViewModel(
             QuickSkill.FLASHLIGHT -> systemActions.toggleTorch()
             QuickSkill.CAMERA -> systemActions.openCamera().also { if (it) closeMenu() }
             QuickSkill.CALCULATOR -> systemActions.openCalculator().also { if (it) closeMenu() }
-            QuickSkill.MUSIC -> systemActions.openMusic().also { if (it) closeMenu() }
+            QuickSkill.MUSIC -> true.also { musicPickerOpen.value = true }
         }
         if (!ok) showInfo("Skill \"${skill.label}\" belum bisa digunakan di perangkat ini.")
         refreshSystemState()
