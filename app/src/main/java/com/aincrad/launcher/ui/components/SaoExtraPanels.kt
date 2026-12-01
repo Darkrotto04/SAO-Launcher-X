@@ -371,8 +371,7 @@ fun SaoPartyPanel(
                 else -> members.forEachIndexed { index, member ->
                     PartyMemberRow(
                         member = member,
-                        modifier = Modifier.saoCascadeItem(cascade, member.id, index)
-                            .pointerInput(member.id) { detectTapGestures(onLongPress = { onPlaySound(SaoSfx.CLICK); assignFor = member }) },
+                        modifier = Modifier.saoCascadeItem(cascade, member.id, index),
                         onCall = {
                             onPlaySound(SaoSfx.CLICK)
                             onCall(member)
@@ -592,7 +591,8 @@ fun SaoContactsPanel(
                 itemsIndexed(contacts, key = { _, c -> c.id }) { index, member ->
                     PartyMemberRow(
                         member = member,
-                        modifier = Modifier.saoCascadeItem(cascade, member.id, index),
+                        modifier = Modifier.saoCascadeItem(cascade, member.id, index)
+                            .pointerInput(member.id) { detectTapGestures(onLongPress = { onPlaySound(SaoSfx.CLICK); assignFor = member }) },
                         onCall = {
                             onPlaySound(SaoSfx.CLICK)
                             onCall(member)
