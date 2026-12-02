@@ -348,6 +348,7 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
     drawLake(engine)
     if (engine.region.landmark == Landmark.RUINS) withTransform({ scale(2.4f, 2.4f, pivot = engine.region.hub) }) { drawRuins(engine, engine.region.hub) }
     if (engine.region.landmark == Landmark.LABYRINTH) drawDungeonFloor(left, top, right, bottom, engine.time)
+    drawBossAltars(engine, left, top, right, bottom)
 }
 
 /** Lantai batu dungeon + gerbang masuk. */

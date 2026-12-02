@@ -82,13 +82,22 @@ build and release, and the rules the owner has set.
   - Pelabuhan Marisa: open sea to the east, piers, ships, lighthouse, fish market.
   - Desa Sylvaria: palisade fence, World Tree, river, treehouses, fireflies.
   - Benteng Ironcrest: lava moat, Eternal Flame, mine, training yard, Dragon Nest.
-- Moving between cities (`LauncherViewModel`: `enterCity`, `worldTeleport`, `refreshOpenCities`; helpers in `SaoCityScreen.kt`):
+- Moving between cities (`LauncherViewModel`: `enterCity`, `worldTeleport`, `refreshOpenCities` (sets `FieldEngine.gateLock`); helpers in `SaoCityScreen.kt`):
   - Cities unlock in order (`CITY_CHAIN`): Dawnhold → Marisa → Sylvaria → Ironcrest.
-  - On foot through the field: a city gate opens only once the previous city has been visited.
+  - On foot through the open world: a city gate opens only once the previous city has been visited.
   - Teleport (crystal in each Main Hall, or the World Map): only to visited cities; LV and Gold requirements apply.
   - Visited cities are stored per character in `visited_cities`.
-- Field: 9 zones with mini bosses; the dungeon "Labirin Kobold" with the Kobold Overlord; timed buffs;
-  3 scroll-skill slots; multi-hit attacks; pets with gear; mounts.
+- Open world (`ui/world/field`), since v1.0.96:
+  - 8 separate areas in `FieldRegions.kt` (Verdant, Mirror Lake, Copper Hills, Ruins, Whisper Woods, Hornet Nest, Kobold Lair, Kobold Labyrinth), each 15000 × 11000 (Labyrinth 10000 × 8000).
+  - `FieldEngine.loadRegion(region, from)` swaps the map; gates come from `WORLD_LINKS` and sit on the map edge in the direction of the neighbour.
+  - Gates (`FieldGate`): spinning portal with a destination label (`FieldLandmarks.kt`); stand in the circle for `GATE_TIME` to travel. `gateLock` returns the lock reason.
+  - Each area: 3 sub-zones, 3 mini bosses with unique drops (`domain/model/UniqueItems.kt`, 15%); main bosses (35% drop) in Ruins, Copper Hills, Labyrinth.
+  - Bosses and NPC fighters cast telegraphed area skills (red circle, dodge with DASH); main bosses enrage below 50% HP.
+  - Cross-area auto-walk: `navToArea` + `FieldRegions.route` (never through cities). The World Map has no ambush any more.
+- World Map (`SaoWorldMapScreen.kt`): tab Floor 1 (area info, WALK HERE / TELEPORT) and tab Aincrad F1–F7 (F2+ locked).
+- Colosseum (`SaoColosseumScreen.kt`, stage `COLOSSEUM`): real-time fights in an elliptical arena region (`FieldRegions.arena`, Roman Colosseum size) with the field engine. Modes: Boss (pick/random), NPC (same/random level, 1–3 foes); PvP and Party are placeholders until online play exists.
+- Floor Boss in town still uses the old turn-based `SaoArenaScreen`.
+- `.github/workflows/check.yml`: compile-only check for `dev/**` branches (no release). Use a dev branch to test risky changes before merging to main.
 
 ## Open ideas (not started)
 
@@ -101,6 +110,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.96 (2026-12-02): open world split into 8 areas with glowing gates, 24 mini bosses + 3 main bosses with unique drops, new World Map (Floor 1 + Aincrad F1–F7), real-time Colosseum (Boss / NPC). Ambush removed.
 - v1.0.95 (2026-12-02): city travel by teleport or on foot, unlocked in order.
 - Before that:
   - unique city layouts;

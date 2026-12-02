@@ -682,6 +682,13 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     fun leaveArena() {
         arena = null
         monsters.clear()
+        effects.clear()
+        // Colosseum tanpa penalti: pulih penuh
+        dead = false
+        hp = maxHp
+        mp = maxMp
+        targetId = null
+        auto = false
     }
 
     fun toggleRun() {

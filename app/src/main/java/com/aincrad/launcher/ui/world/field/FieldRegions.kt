@@ -110,8 +110,8 @@ class FieldRegion(
 }
 
 object FieldRegions {
-    private val W = 12000f
-    private val H = 9000f
+    private val W = 15000f
+    private val H = 11000f
     private val G = Color(0xFF9CCC65)
 
     val all: List<FieldRegion> = listOf(
@@ -128,7 +128,7 @@ object FieldRegions {
                 BossSpec("Serigala Padang", "wolf", 0.14f, 0.22f, 1, "u_gale_fang", "v_wind"),
             ),
             landmark = Landmark.VERDANT,
-            pond = Offset(0.72f, 0.30f) to Offset(900f, 560f),
+            pond = Offset(0.72f, 0.30f) to Offset(1100f, 700f),
             mood = "Padang hijau berangin dengan kincir tua dan kolam jernih.",
         ),
         FieldRegion(
@@ -139,12 +139,12 @@ object FieldRegions {
                 SubZone("l_cliff", "Tebing Tawon", 0.84f, 0.22f, "hornet", 0.9f, Color(0xFFFFD54F)),
             ),
             bosses = listOf(
-                BossSpec("Slime Kristal", "slime", 0.12f, 0.70f, 1, "u_mirror_veil", "l_beach"),
+                BossSpec("Slime Kristal", "slime", 0.10f, 0.92f, 1, "u_mirror_veil", "l_beach"),
                 BossSpec("Ratu Lumpur", "slime", 0.90f, 0.90f, 1, "u_mud_mail", "l_mangrove"),
                 BossSpec("Penjaga Tebing", "hornet", 0.70f, 0.10f, 1, "u_tide_bow", "l_cliff"),
             ),
             landmark = Landmark.LAKE, hubFy = 0.88f,
-            pond = Offset(0.45f, 0.48f) to Offset(2600f, 1600f),
+            pond = Offset(0.45f, 0.48f) to Offset(3200f, 2000f),
             mood = "Danau luas sebening cermin, dermaga kayu dan rawa bakau.",
         ),
         FieldRegion(
@@ -189,7 +189,7 @@ object FieldRegions {
             bosses = listOf(
                 BossSpec("Alpha Serigala", "wolf", 0.18f, 0.45f, 1, "u_alpha_pelt", "w_wolf"),
                 BossSpec("Treant Berbisik", "treant", 0.84f, 0.50f, 1, "u_whisper_bow", "w_treant"),
-                BossSpec("Babi Taring Besi", "boar", 0.62f, 0.88f, 1, "u_ironhide_boots", "w_boar"),
+                BossSpec("Babi Taring Besi", "boar", 0.40f, 0.90f, 1, "u_ironhide_boots", "w_boar"),
             ),
             landmark = Landmark.WOODS,
             mood = "Hutan lebat yang berbisik, dengan Pohon Tua raksasa di tengahnya.",
@@ -218,7 +218,7 @@ object FieldRegions {
             ),
             bosses = listOf(
                 BossSpec("Kapten Kobold", "kobold", 0.36f, 0.70f, 1, "u_captain_shield", "k_camp"),
-                BossSpec("Pawang Serigala", "wolf", 0.84f, 0.88f, 1, "u_tamer_whip", "k_kennel"),
+                BossSpec("Pawang Serigala", "wolf", 0.92f, 0.80f, 1, "u_tamer_whip", "k_kennel"),
                 BossSpec("Dukun Kobold", "kobold", 0.40f, 0.10f, 1, "u_shaman_mask", "k_snow"),
             ),
             landmark = Landmark.LAIR,

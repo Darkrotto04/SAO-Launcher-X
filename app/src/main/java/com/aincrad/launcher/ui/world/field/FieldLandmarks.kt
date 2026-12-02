@@ -28,10 +28,6 @@ internal fun landmarkProps(engine: FieldEngine, view: androidx.compose.ui.geomet
     engine.gates.forEach { g ->
         if (near(g.x, g.y, 500f)) out += Prop(g.y) { drawGate(engine, g, tm, s) }
     }
-    // Altar boss utama
-    engine.bosses.filter { it.rank == 2 }.forEach { b ->
-        if (near(b.at.x, b.at.y, 700f)) out += Prop(b.at.y - 400f) { drawBossAltar(b.at, t, r.landmark) }
-    }
     val hub = r.hub
     when (r.landmark) {
         Landmark.VERDANT -> {
@@ -42,7 +38,7 @@ internal fun landmarkProps(engine: FieldEngine, view: androidx.compose.ui.geomet
             val p = Offset(c.x + rr.x * 0.15f, c.y + rr.y + 40f)
             if (near(p.x, p.y, 700f)) out += Prop(p.y) { drawPier(p, t) }
         }
-        Landmark.MINES -> listOf(Offset(0.62f, 0.12f), Offset(0.18f, 0.12f), Offset(0.72f, 0.33f)).forEach { f ->
+        Landmark.MINES -> listOf(Offset(0.72f, 0.14f), Offset(0.18f, 0.12f), Offset(0.72f, 0.33f)).forEach { f ->
             val p = Offset(f.x * r.w, f.y * r.h)
             if (near(p.x, p.y, 500f)) out += Prop(p.y) { drawMineEntrance(p, t) }
         }
@@ -151,7 +147,13 @@ private fun DrawScope.gateLabel(tm: TextMeasurer, text: String, x: Float, y: Flo
 // Landmark
 // ---------------------------------------------------------------------------
 
-/** Altar boss utama: lingkaran sihir merah + obelisk. */
+/** Altar boss utama: lingkaran sihir + obelisk (lapisan tanah). */
+internal fun DrawScope.drawBossAltars(engine: FieldEngine, left: Float, top: Float, right: Float, bottom: Float) {
+    engine.bosses.filter { it.rank == 2 }.forEach { b ->
+        if (b.at.x + 700f > left && b.at.x - 700f < right && b.at.y + 400f > top && b.at.y - 600f < bottom) drawBossAltar(b.at, engine.time, engine.region.landmark)
+    }
+}
+
 private fun DrawScope.drawBossAltar(c: Offset, t: Float, lm: Landmark) {
     val glow = 0.6f + sin(t * 1.5f) * 0.2f
     val col = when (lm) { Landmark.RUINS -> Color(0xFFB388FF); Landmark.MINES -> Color(0xFFFF9100); else -> Color(0xFFFF1744) }

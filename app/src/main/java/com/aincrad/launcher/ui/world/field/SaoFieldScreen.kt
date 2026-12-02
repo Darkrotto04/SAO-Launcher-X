@@ -691,7 +691,7 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
             .clickable { full = !full },
     ) {
         frame // redraw tiap frame agar posisi pemain di minimap ikut bergerak
-        val view = if (full) kotlin.math.max(engine.worldW, engine.worldH) else 5_000f
+        val view = if (full) kotlin.math.max(engine.worldW, engine.worldH) else 6_000f
         val k = size.width / view
         val ox = if (full) (engine.worldW - view) / 2f else (engine.px - view / 2).coerceIn(0f, (engine.worldW - view).coerceAtLeast(0f))
         val oy = if (full) (engine.worldH - view) / 2f else (engine.py - view / 2).coerceIn(0f, (engine.worldH - view).coerceAtLeast(0f))
