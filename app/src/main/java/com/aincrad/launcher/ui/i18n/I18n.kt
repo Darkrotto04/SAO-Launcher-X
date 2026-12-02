@@ -106,6 +106,7 @@ object L {
             en7(this)
             en8(this)
             en9(this)
+            en10(this)
         }
     }
 
@@ -1655,6 +1656,55 @@ object L {
         m["Aura Dark Knight"] = "Dark Knight Aura"
         m["TITIK SIMPAN"] = "SAVE POINT"
         m["Quest dibagi 3:\n• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n• Side Story (tanda ! biru): dari warga kota, maks 10 quest aktif.\n• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Marisa, mulai LV 15.\n\nSelesaikan 3 Special Story (Kobold, Serigala, Kobold Overlord), lalu jawab ujian Zarek untuk membuka Secret Job DARK KNIGHT (LV 30, 100K Gold): gabungan sampai 3 kelas dengan skill rahasia Dark Requiem.\n\nSave point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir."] = "Quests come in 3 groups:\n• Main Story (gold !): from the Elder in any city.\n• Side Story (blue !): from townsfolk, max 10 active.\n• Special Story (purple !): from Black Knight Zarek in Marisa Port, from LV 15.\n\nFinish the 3 Special Stories (Kobolds, Wolves, Kobold Overlord), then pass Zarek's trial to unlock the Secret Job DARK KNIGHT (LV 30, 100K Gold): up to 3 classes combined with the secret skill Dark Requiem.\n\nSave point: touch the glowing altar in a city or field area. When you log in again, you appear at the last altar."
+        m["Ahli kombo cepat: serangan beruntun tanpa jeda."] = "Fast combo master: relentless strikes without pause."
+        m["Kecepatan serang +25%. Tiap pukulan ke-4 menebas dua kali."] = "Attack speed +25%. Every 4th hit strikes twice."
+        m["8 tebasan beruntun ke target (0.6x tiap tebasan) + kecepatan +20% 5 dtk."] = "8 rapid slashes on the target (0.6x each) + speed +20% for 5 s."
+        m["Petarung nekat: makin terluka makin kuat."] = "Reckless fighter: the more wounded, the stronger."
+        m["ATK naik sampai +25% saat HP rendah. Menyerap 5% damage sebagai HP."] = "ATK up to +25% at low HP. Absorbs 5% of damage as HP."
+        m["Raungan: ATK +35% & serap HP 12% selama 8 dtk, musuh sekitar terkena 1.5x."] = "Roar: ATK +35% & 12% life steal for 8 s, nearby enemies take 1.5x."
+        m["Ksatria suci: bertahan sambil menyembuhkan diri, pet, summon & party."] = "Holy knight: holds the line while healing self, pet, summons & party."
+        m["Tiap 5 pukulan memulihkan 4% HP. Penyembuhan +20%."] = "Every 5 hits restores 4% HP. Healing +20%."
+        m["Pulihkan 25% HP (juga pet & sekutu), perisai cahaya: damage diterima -40% 6 dtk."] = "Restore 25% HP (also pet & allies), light shield: damage taken -40% for 6 s."
+        m["Tembok hidup: menarik semua musuh dan menahan serangan."] = "Living wall: pulls every enemy and absorbs their attacks."
+        m["DEF +20%. Peluang 15% memblokir serangan (0 damage)."] = "DEF +20%. 15% chance to block an attack (0 damage)."
+    }
+
+    private fun en10(m: HashMap<String, String>) {
+        m["Semua musuh dalam 450 mengincarmu (taunt), DEF +50% 6 dtk, musuh terdekat pingsan 1 dtk."] = "All enemies within 450 target you (taunt), DEF +50% for 6 s, nearest enemies stunned 1 s."
+        m["Pembunuh senyap: kritikal mematikan dari bayangan."] = "Silent killer: deadly criticals from the shadows."
+        m["Crit +10%. Damage kritikal 2.5x (bukan 2x)."] = "Crit +10%. Critical damage 2.5x (instead of 2x)."
+        m["Menghilang ke belakang target, pasti kritikal 3.2x, kebal 1.5 dtk."] = "Vanish behind the target, guaranteed 3.2x critical, invulnerable 1.5 s."
+        m["Ahli racun: luka kecil yang terus menggerogoti."] = "Poison expert: small wounds that keep eating away."
+        m["Tiap serangan meracuni 3 dtk (damage per detik, bertumpuk dengan skill)."] = "Every attack poisons for 3 s (damage per second, stacks with skills)."
+        m["Awan racun di sekitar: semua musuh dalam 200 teracuni 6 dtk dan melambat."] = "Poison cloud around you: all enemies within 200 are poisoned for 6 s and slowed."
+        m["Penyihir elemen: ledakan area paling besar."] = "Elemental sorcerer: the biggest area blasts."
+        m["Damage skill +20%. Pemulihan MP +50%."] = "Skill damage +20%. MP recovery +50%."
+        m["Meteor jatuh di target: 3.5x ke semua musuh dalam 230, membakar."] = "A meteor falls on the target: 3.5x to all enemies within 230, burning."
+        m["Pemanggil roh: bertarung bersama pasukan panggilan."] = "Spirit caller: fights alongside summoned allies."
+        m["Summon lebih kuat (+INT). Summon aktif menambah DEF-mu 5% tiap summon."] = "Stronger summons (+INT). Each active summon adds 5% to your DEF."
+        m["Panggil sekutu 25 dtk: Roh Api (rank 2), + Golem Batu yang men-taunt (rank 3), + Phoenix (rank 4)."] = "Summon allies for 25 s: Fire Spirit (rank 2), + taunting Stone Golem (rank 3), + Phoenix (rank 4)."
+        m["Penembak jitu: jarak terjauh, satu tembakan mematikan."] = "Marksman: longest range, one deadly shot."
+        m["Jarak serang +80. Crit +5%. Tembakan pertama ke musuh HP penuh 1.5x."] = "Attack range +80. Crit +5%. First shot on a full-HP enemy deals 1.5x."
+        m["Tembakan bidik 4x menembus semua musuh dalam satu garis."] = "Aimed 4x shot piercing every enemy in a line."
+        m["Pemanah badai: hujan panah ke banyak musuh."] = "Storm archer: rains arrows on many enemies."
+        m["Serangan biasa menembak 3 panah ke 3 musuh berbeda."] = "Basic attacks fire 3 arrows at 3 different enemies."
+        m["Hujan panah 2 dtk di area target (radius 220), 5 gelombang."] = "2 s arrow rain on the target area (radius 220), 5 waves."
+        m["Penyembuh: menjaga diri, pet, summon & party tetap hidup."] = "Healer: keeps self, pet, summons & party alive."
+        m["Penyembuhan +30%. Regenerasi HP 1% per detik untuk diri & sekutu."] = "Healing +30%. 1% HP regeneration per second for self & allies."
+        m["Lingkaran suci 6 dtk: pulih 5% HP/dtk untuk kamu & sekutu, musuh di dalam melambat."] = "Holy circle for 6 s: 5% HP/s for you & allies, enemies inside are slowed."
+        m["Biksu petarung: tinju suci jarak dekat yang menyembuhkan."] = "Fighting monk: close-range holy fists that heal."
+        m["Serangan jarak dekat & cepat. Tiap pukulan memulihkan 1.5% HP."] = "Fast close-range attacks. Every hit restores 1.5% HP."
+        m["6 pukulan cahaya beruntun (0.8x), pukulan terakhir membuat pingsan 1.5 dtk."] = "6 rapid light strikes (0.8x), the last one stuns for 1.5 s."
+        m["Roh Api"] = "Fire Spirit"
+        m["Golem Batu"] = "Stone Golem"
+        m["PILIH CABANG DULU"] = "CHOOSE A BRANCH FIRST"
+        m["Pilih cabang job dulu."] = "Choose a job branch first."
+        m["Cabang tidak dikenal."] = "Unknown branch."
+        m["Skill cabang menguat (cooldown -25%, efek lebih besar), atribut +4, ATK/DEF +16%"] = "Branch skill empowered (cooldown -25%, bigger effect), attributes +4, ATK/DEF +16%"
+        m["Di rank 2 pilih cabang:\n"] = "At rank 2 choose a branch:\n"
+        m["PINGSAN"] = "STUNNED"
+        m["Zirah Kegelapan"] = "Armor of Darkness"
+        m["Awan racun menyebar"] = "Poison cloud spreads"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -1908,6 +1958,21 @@ object L {
         m["Titik simpan: {0}"] = "Save point: {0}"
         m["Titik simpan diperbarui: {0}"] = "Save point updated: {0}"
         m["Kembali ke save point: {0}"] = "Back at save point: {0}"
+        m["Pasif: {0}"] = "Passive: {0}"
+        m["Skill cabang: {0} — {1} (MP {2}, CD {3} dtk)"] = "Branch skill: {0} — {1} (MP {2}, CD {3} s)"
+        m["Rank 3: skill cabang cooldown -25% & lebih kuat · Rank 4: {0} bangkit 1.5x."] = "Rank 3: branch skill cooldown -25% & stronger · Rank 4: {0} awakens 1.5x."
+        m["GANTI KE {0} · {1}"] = "SWITCH TO {0} · {1}"
+        m["PILIH CABANG {0} (GRATIS)"] = "CHOOSE {0} BRANCH (FREE)"
+        m["LV {0} · {1} GOLD"] = "LV {0} · {1} GOLD"
+        m["Cabang {0} sudah dipilih."] = "The {0} branch is already chosen."
+        m["Ganti cabang butuh {0} Gold."] = "Switching branch needs {0} Gold."
+        m["Cabang dipilih: {0}.\nPeran: {1}. Skill cabang: {2}."] = "Branch chosen: {0}.\nRole: {1}. Branch skill: {2}."
+        m["Cabang job & skill cabang terbuka, atribut +2, ATK/DEF +8%, {0} +15%"] = "Job branch & branch skill unlocked, attributes +2, ATK/DEF +8%, {0} +15%"
+        m["{0} bangkit (1.5x, area lebih luas), atribut +6, ATK/DEF +24%, gelar legenda"] = "{0} awakens (1.5x, wider area), attributes +6, ATK/DEF +24%, legendary title"
+        m["TAUNT x{0}"] = "TAUNT x{0}"
+        m["SUMMON: {0}"] = "SUMMON: {0}"
+        m["KOMBO: {0}"] = "COMBO: {0}"
+        m["Rank {0}: LV {1}, {2} Gold"] = "Rank {0}: LV {1}, {2} Gold"
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {
