@@ -1,0 +1,6 @@
+SAO Pesan adalah aplikasi SMS default. SMS & kode OTP masuk langsung ke sini, lengkap dengan tombol SALIN KODE di notifikasi.	SAO Messages is the default SMS app. SMS & OTP codes arrive here instantly, with a COPY CODE button in the notification.
+Kode OTP baru muncul di sini setelah ±3 jam (aturan keamanan Android 16). Jadikan SAO Pesan aplikasi SMS default agar OTP langsung muncul.	OTP codes only show here after ~3 hours (Android 16 security rule). Make SAO Messages the default SMS app so OTPs appear instantly.
+Kembalikan ke Pesan bawaan ›	Switch back to the built-in Messages ›
+JADIKAN DEFAULT ›	MAKE DEFAULT ›
+SMS gagal terkirim.	SMS failed to send.
+Kode {0} disalin	Code {0} copied

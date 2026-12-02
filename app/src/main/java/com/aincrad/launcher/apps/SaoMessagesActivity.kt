@@ -188,15 +188,14 @@ private fun SimBadge(sub: Int) {
 }
 
 private fun sendSms(ctx: Context, to: String, text: String): Boolean = runCatching {
-    val sm = SaoSim.smsManager(ctx)
-    val parts = sm.divideMessage(text)
-    if (parts.size > 1) sm.sendMultipartTextMessage(to, null, parts, null, null) else sm.sendTextMessage(to, null, text, null, null)
+    SaoSmsDefault.send(ctx, SaoSim.smsManager(ctx), to, text, SaoSim.selected ?: -1)
     true
 }.getOrDefault(false)
 
 /**
  * Pesan bergaya SAO: daftar percakapan, chat, kirim SMS.
- * Penerimaan SMS (termasuk OTP) tetap ditangani aplikasi Pesan bawaan HP.
+ * Bisa dijadikan aplikasi SMS default ([SaoSmsDefault]) agar SMS OTP langsung terlihat:
+ * Android 16 menyembunyikan SMS OTP ±3 jam dari aplikasi yang bukan default.
  */
 class SaoMessagesActivity : SaoAppActivity() {
 
@@ -222,6 +221,27 @@ class SaoMessagesActivity : SaoAppActivity() {
             onDispose { runCatching { ctx.contentResolver.unregisterContentObserver(obs) } }
         }
         var simFilter by remember { mutableIntStateOf(-1) }
+        // Status aplikasi SMS default (diperbarui setelah dialog sistem ditutup)
+        var isDefault by remember { mutableStateOf(SaoSmsDefault.isDefault(ctx)) }
+        val roleLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+        ) {
+            isDefault = SaoSmsDefault.isDefault(ctx)
+            refresh++
+            if (isDefault) request()
+        }
+        val notifPerm = if (Build.VERSION.SDK_INT >= 33) rememberPermissions(Manifest.permission.POST_NOTIFICATIONS) else null
+        LaunchedEffect(isDefault) { if (isDefault && notifPerm?.first == false) notifPerm.second() }
+        // Cek ulang saat kembali dari Setelan (mis. setelah mengubah aplikasi SMS default)
+        @Suppress("DEPRECATION")
+        val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        DisposableEffect(owner) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) isDefault = SaoSmsDefault.isDefault(ctx)
+            }
+            owner.lifecycle.addObserver(obs)
+            onDispose { owner.lifecycle.removeObserver(obs) }
+        }
         LaunchedEffect(granted, refresh) {
             SaoSim.refresh(ctx)
             if (granted) {
@@ -259,10 +279,21 @@ class SaoMessagesActivity : SaoAppActivity() {
                     ) {
                         Icon(Icons.Filled.Info, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(
-                            "SMS masuk & OTP tetap diterima aplikasi Pesan bawaan HP. Di sini kamu bisa membaca & membalas.",
-                            style = SaoTypography.itemCaption, color = SaoAppColors.Text,
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (isDefault) "SAO Pesan adalah aplikasi SMS default. SMS & kode OTP masuk langsung ke sini, lengkap dengan tombol SALIN KODE di notifikasi."
+                                else "Kode OTP baru muncul di sini setelah ±3 jam (aturan keamanan Android 16). Jadikan SAO Pesan aplikasi SMS default agar OTP langsung muncul.",
+                                style = SaoTypography.itemCaption, color = SaoAppColors.Text,
+                            )
+                            Text(
+                                if (isDefault) "Kembalikan ke Pesan bawaan ›" else "JADIKAN DEFAULT ›",
+                                style = SaoTypography.chip, color = accent,
+                                modifier = Modifier.padding(top = 4.dp).clickable {
+                                    if (isDefault) runCatching { ctx.startActivity(SaoSmsDefault.defaultAppsSettings()) }
+                                    else runCatching { roleLauncher.launch(SaoSmsDefault.requestIntent(ctx)) }
+                                },
+                            )
+                        }
                     }
                     if (compose) {
                         NewMessage { addr ->
@@ -405,7 +436,10 @@ private fun ChatScreen(thread: SmsThread, refresh: Int, onBack: () -> Unit) {
             val digits = thread.address.filter { it.isDigit() }.takeLast(9)
             withContext(Dispatchers.IO) { loadThreads(ctx, 300) }.firstOrNull { digits.isNotEmpty() && it.address.filter { c -> c.isDigit() }.endsWith(digits) }?.let { tid = it.thread }
         }
-        if (tid >= 0) messages = withContext(Dispatchers.IO) { loadMessages(ctx, tid) }
+        if (tid >= 0) {
+            messages = withContext(Dispatchers.IO) { loadMessages(ctx, tid) }
+            withContext(Dispatchers.IO) { SaoSmsDefault.markThreadRead(ctx, tid) }
+        }
         if (messages.isNotEmpty()) listState.scrollToItem(messages.size - 1)
     }
     Column(Modifier.fillMaxSize().imePadding()) {
