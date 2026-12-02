@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -295,7 +296,7 @@ fun InteriorScene(
                         joy[0] = k.x / rad; joy[1] = k.y / rad
                     }
                     fun clear() { joyKnob = Offset.Zero; joy[0] = 0f; joy[1] = 0f; joyActive = false }
-                    androidx.compose.foundation.gestures.detectDragGestures(
+                    detectDragGestures(
                         onDragStart = { p -> joyActive = true; set(p) },
                         onDragEnd = { clear() },
                         onDragCancel = { clear() },
