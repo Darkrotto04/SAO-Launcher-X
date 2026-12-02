@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
 import com.aincrad.launcher.ui.i18n.Text
+import com.aincrad.launcher.ui.i18n.tr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -161,7 +163,7 @@ private val AINCRAD_FLOORS = listOf(
     FloorInfo(4, "Tidewater", "Kota kanal; perjalanan dengan gondola.", "LV 50-65", Color(0xFF4FC3F7)),
     FloorInfo(5, "Ashenreach", "Reruntuhan kota batu penuh relik kuno.", "LV 60-75", Color(0xFFBCAAA4)),
     FloorInfo(6, "Cogspire", "Kastel teka-teki dan mesin jam raksasa.", "LV 70-85", Color(0xFFB0BEC5)),
-    FloorInfo(7, "Pesisir Mirage", "Pantai, kasino dan arena monster.", "LV 80-99", Color(0xFFFFE082)),
+    FloorInfo(7, "Kahyangan Nirvana", "Pulau melayang di atas awan: kuil emas, taman surga dan Gerbang Nirvana. Lantai terakhir Aincrad.", "LV 80-99", Color(0xFFFFF3C4)),
 )
 
 @Composable
@@ -516,7 +518,12 @@ private fun Floor1Canvas(route: List<WorldArea>, selected: WorldArea, pulse: Flo
     }
 }
 
-/** Aincrad: kastil melayang bertingkat F1 (bawah, terluas) sampai F7. Ketuk lantai untuk info. */
+/** Posisi tengah pulau tiap lantai (0..1 dari kanvas), jalur berliku naik ke Kahyangan. */
+private val ISLAND_POS = listOf(
+    0.12f to 0.78f, 0.34f to 0.84f, 0.56f to 0.68f, 0.33f to 0.54f, 0.12f to 0.41f, 0.37f to 0.27f, 0.74f to 0.36f,
+)
+
+/** Aincrad: peta perkamen pulau-pulau melayang F1..F7; F7 = Kahyangan Nirvana. Ketuk pulau untuk info. */
 @Composable
 private fun AincradCanvas(selected: Int, pulse: Float, onSelect: (Int) -> Unit) {
     val tm = androidx.compose.ui.text.rememberTextMeasurer()
@@ -525,55 +532,195 @@ private fun AincradCanvas(selected: Int, pulse: Float, onSelect: (Int) -> Unit) 
             .fillMaxSize()
             .pointerInput(Unit) {
                 detectTapGestures { p ->
-                    val n = (1..7).minBy { kotlin.math.abs(size.height * floorY(it) - p.y) }
+                    val n = (1..7).minBy {
+                        val (fx, fy) = ISLAND_POS[it - 1]
+                        kotlin.math.hypot(size.width * fx - p.x, size.height * fy - p.y)
+                    }
                     onSelect(n)
                 }
             },
     ) {
         val W = size.width
         val H = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF0B1634), Color(0xFF27477A), Color(0xFFF2B880))))
-        for (i in 0 until 40) {
-            val x = ((i * 97) % 100) / 100f * W
-            val y = ((i * 53) % 45) / 100f * H
-            drawCircle(Color.White.copy(alpha = 0.3f + ((i * 31) % 7) / 10f), radius = 1.6f, center = Offset(x, y))
+        val ink = Color(0xFF4E3B26)
+        // Perkamen
+        drawRect(Brush.radialGradient(listOf(Color(0xFFF1E6CC), Color(0xFFDCC9A0), Color(0xFFB39B70)), center = center, radius = size.maxDimension * 0.75f))
+        drawRect(ink.copy(alpha = 0.6f), topLeft = Offset(6f, 6f), size = Size(W - 12f, H - 12f), style = Stroke(3f))
+        drawRect(ink.copy(alpha = 0.35f), topLeft = Offset(14f, 14f), size = Size(W - 28f, H - 28f), style = Stroke(1.2f))
+        // Awan
+        fun cloud(cx: Float, cy: Float, r: Float, a: Float = 0.75f) {
+            listOf(-1.1f to 0.15f, -0.4f to -0.25f, 0.35f to -0.3f, 1.0f to 0.1f, 0f to 0.2f).forEach { (dx, dy) ->
+                drawCircle(Color.White.copy(alpha = a), radius = r * (0.7f + (dx * dx) * -0.1f + 0.3f), center = Offset(cx + dx * r, cy + dy * r))
+            }
+            drawLine(ink.copy(alpha = 0.25f), Offset(cx - r * 1.6f, cy + r * 0.55f), Offset(cx + r * 1.6f, cy + r * 0.55f), strokeWidth = 1.5f)
         }
-        listOf(0.12f to 0.80f, 0.85f to 0.70f, 0.30f to 0.93f, 0.70f to 0.95f).forEach { (cx, cy) ->
-            for (k in 0 until 4) drawCircle(Color.White.copy(alpha = 0.35f), radius = W * (0.05f + k * 0.012f), center = Offset(W * (cx + k * 0.03f), H * cy))
+        val drift = pulse * W * 0.02f
+        cloud(W * 0.80f + drift, H * 0.80f, W * 0.035f)
+        cloud(W * 0.55f - drift, H * 0.90f, W * 0.028f)
+        cloud(W * 0.92f, H * 0.55f, W * 0.025f)
+        cloud(W * 0.22f + drift, H * 0.56f, W * 0.025f, 0.6f)
+        cloud(W * 0.58f - drift, H * 0.22f, W * 0.03f, 0.6f)
+
+        val unit = minOf(W * 0.075f, H * 0.11f)
+        fun pos(n: Int): Offset {
+            val (fx, fy) = ISLAND_POS[n - 1]
+            val bob = kotlin.math.sin(pulse * 6.283f + n) * unit * 0.04f
+            return Offset(W * fx, H * fy + bob)
         }
-        // Tiang penghubung antar lantai
+        fun rad(n: Int) = unit * (if (n == 7) 1.65f else 1f - (n - 1) * 0.03f)
+
+        // Jalur putus-putus antar lantai
+        val dash = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
         for (n in 1..6) {
-            val y0 = H * floorY(n)
-            val y1 = H * floorY(n + 1)
-            val r0 = W * floorR(n)
-            listOf(-0.85f, -0.4f, 0.4f, 0.85f).forEach { k ->
-                drawLine(Color(0xFF5D5A66), Offset(W / 2f + r0 * k * 0.85f, y0), Offset(W / 2f + W * floorR(n + 1) * k * 0.85f, y1), strokeWidth = 4f)
-            }
+            val a = pos(n); val b = pos(n + 1)
+            val mid = Offset((a.x + b.x) / 2f + (b.y - a.y) * 0.18f, (a.y + b.y) / 2f - (b.x - a.x) * 0.18f)
+            val path = Path().apply { moveTo(a.x, a.y); quadraticTo(mid.x, mid.y, b.x, b.y) }
+            drawPath(path, ink.copy(alpha = if (n == 1) 0.85f else 0.45f), style = Stroke(3f, pathEffect = dash))
         }
-        for (n in 1..7) {
+
+        // Cahaya surgawi dari Kahyangan
+        val heaven = pos(7)
+        drawRect(
+            Brush.verticalGradient(listOf(Color(0x00FFF59D), Color(0x55FFF59D), Color(0x00FFF59D)), startY = 0f, endY = heaven.y),
+            topLeft = Offset(heaven.x - rad(7) * 0.35f, 0f), size = Size(rad(7) * 0.7f, heaven.y),
+        )
+        drawCircle(Brush.radialGradient(listOf(Color(0x88FFF8E1), Color(0x00FFF8E1)), center = heaven, radius = rad(7) * 2.2f), radius = rad(7) * 2.2f, center = heaven)
+
+        fun island(n: Int) {
             val f = AINCRAD_FLOORS[n - 1]
-            val cy = H * floorY(n)
-            val rx = W * floorR(n)
-            val ry = rx * 0.16f
+            val c = pos(n); val r = rad(n); val ry = r * 0.42f
             val open = n == 1
-            // Sisi bawah (batu)
-            drawOval(Color(0xFF3E3B44), topLeft = Offset(W / 2f - rx, cy - ry + ry * 0.7f), size = Size(rx * 2f, ry * 2f))
-            drawOval(if (open) f.land else f.land.copy(alpha = 0.55f), topLeft = Offset(W / 2f - rx, cy - ry), size = Size(rx * 2f, ry * 2f))
-            if (!open) drawOval(Color(0x66000000), topLeft = Offset(W / 2f - rx, cy - ry), size = Size(rx * 2f, ry * 2f))
-            if (n == selected) {
-                drawOval(Color(0xFFFFD54F).copy(alpha = 0.4f + pulse * 0.5f), topLeft = Offset(W / 2f - rx - 6f, cy - ry - 4f), size = Size(rx * 2f + 12f, ry * 2f + 8f), style = Stroke(4f))
+            // Bawah pulau: batu menggantung bergerigi
+            val under = Path().apply {
+                moveTo(c.x - r, c.y)
+                lineTo(c.x - r * 0.75f, c.y + r * 0.45f)
+                lineTo(c.x - r * 0.5f, c.y + r * 0.55f)
+                lineTo(c.x - r * 0.3f, c.y + r * 0.95f)
+                lineTo(c.x - r * 0.05f, c.y + r * 0.8f)
+                lineTo(c.x + r * 0.08f, c.y + r * 1.25f)
+                lineTo(c.x + r * 0.25f, c.y + r * 0.78f)
+                lineTo(c.x + r * 0.5f, c.y + r * 0.7f)
+                lineTo(c.x + r * 0.72f, c.y + r * 0.4f)
+                lineTo(c.x + r, c.y)
+                close()
             }
-            val lay = tm.measure("F$n · ${f.name}" + if (open) "" else " 🔒", androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 11.sp))
-            drawText(lay, topLeft = Offset(W / 2f + rx + 10f, cy - lay.size.height / 2f))
+            val rock = if (n == 7) Color(0xFFE8DCC0) else Color(0xFF8C7458)
+            drawPath(under, Brush.verticalGradient(listOf(rock, lerp(rock, Color(0xFF2E2216), 0.55f)), startY = c.y, endY = c.y + r * 1.2f))
+            drawPath(under, ink, style = Stroke(2f))
+            for (i in 0..2) drawLine(ink.copy(alpha = 0.4f), Offset(c.x - r * 0.4f + i * r * 0.35f, c.y + r * 0.15f), Offset(c.x - r * 0.3f + i * r * 0.3f, c.y + r * 0.55f), strokeWidth = 1.4f)
+            if (n == 7) {
+                // Air terjun cahaya dari tepi Kahyangan
+                drawLine(Color(0xAAFFFFFF), Offset(c.x - r * 0.55f, c.y + r * 0.2f), Offset(c.x - r * 0.55f, c.y + r * 1.4f), strokeWidth = 4f)
+                drawLine(Color(0x88FFFFFF), Offset(c.x + r * 0.6f, c.y + r * 0.15f), Offset(c.x + r * 0.6f, c.y + r * 1.1f), strokeWidth = 3f)
+            }
+            // Permukaan
+            val top = androidx.compose.ui.geometry.Rect(c.x - r, c.y - ry, c.x + r, c.y + ry)
+            drawOval(lerp(f.land, Color(0xFF3E2C1A), 0.35f), topLeft = Offset(top.left, top.top + 5f), size = top.size)
+            drawOval(Brush.radialGradient(listOf(lerp(f.land, Color.White, 0.25f), f.land), center = Offset(c.x - r * 0.3f, c.y - ry * 0.4f), radius = r), topLeft = top.topLeft, size = top.size)
+            drawOval(ink, topLeft = top.topLeft, size = top.size, style = Stroke(2f))
+            // Ikon tema lantai
+            fun tree(x: Float, y: Float, h: Float, col: Color = Color(0xFF2E7D32)) {
+                drawLine(Color(0xFF5D4037), Offset(x, y), Offset(x, y - h * 0.4f), strokeWidth = h * 0.15f)
+                drawCircle(col, radius = h * 0.38f, center = Offset(x, y - h * 0.6f))
+                drawCircle(ink, radius = h * 0.38f, center = Offset(x, y - h * 0.6f), style = Stroke(1.2f))
+            }
+            fun house(x: Float, y: Float, h: Float, roof: Color) {
+                drawRect(Color(0xFFF5E6C8), topLeft = Offset(x - h * 0.4f, y - h * 0.6f), size = Size(h * 0.8f, h * 0.6f))
+                drawPath(Path().apply { moveTo(x - h * 0.55f, y - h * 0.6f); lineTo(x, y - h * 1.05f); lineTo(x + h * 0.55f, y - h * 0.6f); close() }, roof)
+                drawRect(ink, topLeft = Offset(x - h * 0.4f, y - h * 0.6f), size = Size(h * 0.8f, h * 0.6f), style = Stroke(1.2f))
+            }
+            val u = r * 0.32f
+            when (n) {
+                1 -> { tree(c.x - r * 0.55f, c.y + ry * 0.2f, u); tree(c.x - r * 0.35f, c.y - ry * 0.3f, u * 0.8f); house(c.x + r * 0.1f, c.y + ry * 0.2f, u, Color(0xFFC62828)); house(c.x + r * 0.45f, c.y - ry * 0.1f, u * 0.8f, Color(0xFF1565C0))
+                    drawLine(Color(0xFF29B6F6), Offset(c.x - r * 0.2f, c.y - ry * 0.7f), Offset(c.x + r * 0.7f, c.y + ry * 0.5f), strokeWidth = 3f) }
+                2 -> listOf(-0.45f, 0.05f, 0.5f).forEach { dx ->
+                    val x = c.x + r * dx; val y = c.y + ry * 0.2f
+                    drawRect(Color(0xFFBCAAA4), topLeft = Offset(x - u * 0.45f, y - u * 0.9f), size = Size(u * 0.9f, u * 0.9f))
+                    drawRect(Color(0xFF8D6E63), topLeft = Offset(x - u * 0.5f, y - u * 0.95f), size = Size(u, u * 0.18f))
+                    drawRect(ink, topLeft = Offset(x - u * 0.45f, y - u * 0.9f), size = Size(u * 0.9f, u * 0.9f), style = Stroke(1.2f))
+                }
+                3 -> { listOf(-0.55f, -0.2f, 0.15f, 0.5f).forEachIndexed { i, dx -> tree(c.x + r * dx, c.y + ry * (if (i % 2 == 0) 0.2f else -0.2f), u * 1.5f, Color(0xFF1B5E20)) } }
+                4 -> {
+                    drawOval(Color(0xFF4FC3F7), topLeft = Offset(c.x - r * 0.6f, c.y - ry * 0.35f), size = Size(r * 1.2f, ry * 0.7f))
+                    house(c.x - r * 0.55f, c.y - ry * 0.1f, u * 0.8f, Color(0xFF00838F)); house(c.x + r * 0.55f, c.y + ry * 0.1f, u * 0.8f, Color(0xFF00838F))
+                    drawPath(Path().apply { moveTo(c.x - u * 0.4f, c.y); quadraticTo(c.x, c.y + u * 0.3f, c.x + u * 0.4f, c.y) }, Color(0xFF5D4037), style = Stroke(3f))
+                }
+                5 -> listOf(-0.5f, -0.2f, 0.15f, 0.45f).forEachIndexed { i, dx ->
+                    val x = c.x + r * dx; val hh = u * (if (i % 2 == 0) 1.1f else 0.6f)
+                    drawRect(Color(0xFFD7CCC8), topLeft = Offset(x - u * 0.12f, c.y + ry * 0.1f - hh), size = Size(u * 0.24f, hh))
+                    drawRect(ink, topLeft = Offset(x - u * 0.12f, c.y + ry * 0.1f - hh), size = Size(u * 0.24f, hh), style = Stroke(1f))
+                }
+                6 -> {
+                    drawRect(Color(0xFF90A4AE), topLeft = Offset(c.x - u * 0.35f, c.y - u * 1.4f), size = Size(u * 0.7f, u * 1.4f))
+                    drawPath(Path().apply { moveTo(c.x - u * 0.5f, c.y - u * 1.4f); lineTo(c.x, c.y - u * 2.1f); lineTo(c.x + u * 0.5f, c.y - u * 1.4f); close() }, Color(0xFF455A64))
+                    listOf(-0.55f, 0.55f).forEach { dx ->
+                        val g = Offset(c.x + r * dx, c.y - ry * 0.1f)
+                        drawCircle(Color(0xFFB08D57), radius = u * 0.4f, center = g)
+                        for (t in 0 until 8) { val an = t * 0.785f + pulse * 6.283f * (if (dx > 0) 1f else -1f); drawLine(Color(0xFFB08D57), g, Offset(g.x + kotlin.math.cos(an) * u * 0.55f, g.y + kotlin.math.sin(an) * u * 0.55f), strokeWidth = 3f) }
+                        drawCircle(ink, radius = u * 0.15f, center = g)
+                    }
+                }
+                7 -> {
+                    // Kuil emas Kahyangan + taman surga + halo
+                    val tw = r * 0.5f
+                    drawRect(Color(0xFFFFF8E1), topLeft = Offset(c.x - tw / 2f, c.y - u * 1.2f), size = Size(tw, u * 1.1f))
+                    for (i in 0..4) drawLine(Color(0xFFE0C068), Offset(c.x - tw / 2f + tw * (0.1f + i * 0.2f), c.y - u * 1.15f), Offset(c.x - tw / 2f + tw * (0.1f + i * 0.2f), c.y - u * 0.1f), strokeWidth = 2.5f)
+                    drawPath(Path().apply { moveTo(c.x - tw * 0.65f, c.y - u * 1.2f); lineTo(c.x, c.y - u * 1.9f); lineTo(c.x + tw * 0.65f, c.y - u * 1.2f); close() }, Color(0xFFFFC94A))
+                    drawPath(Path().apply { moveTo(c.x - tw * 0.65f, c.y - u * 1.2f); lineTo(c.x, c.y - u * 1.9f); lineTo(c.x + tw * 0.65f, c.y - u * 1.2f); close() }, ink, style = Stroke(1.5f))
+                    drawCircle(Color(0xFFFFE082).copy(alpha = 0.5f + pulse * 0.4f), radius = u * 0.45f, center = Offset(c.x, c.y - u * 2.4f), style = Stroke(3f))
+                    tree(c.x - r * 0.65f, c.y + ry * 0.1f, u, Color(0xFFF48FB1)); tree(c.x + r * 0.65f, c.y + ry * 0.1f, u, Color(0xFFF48FB1))
+                    tree(c.x - r * 0.4f, c.y + ry * 0.5f, u * 0.7f, Color(0xFFCE93D8)); tree(c.x + r * 0.4f, c.y + ry * 0.5f, u * 0.7f, Color(0xFFCE93D8))
+                    for (i in 0 until 6) {
+                        val an = i * 1.047f + pulse * 6.283f
+                        drawCircle(Color(0xFFFFF59D), radius = 2.5f, center = Offset(c.x + kotlin.math.cos(an) * r * 0.9f, c.y - u + kotlin.math.sin(an) * r * 0.3f))
+                    }
+                }
+            }
+            if (!open) {
+                drawOval(Color(0x553E2C1A), topLeft = top.topLeft, size = top.size)
+                val l = Offset(c.x + r * 0.8f, c.y - ry)
+                drawCircle(Color(0xFF3E2C1A), radius = 11f, center = l)
+                drawRect(Color(0xFFFFD54F), topLeft = Offset(l.x - 5f, l.y - 2f), size = Size(10f, 8f))
+                drawArc(Color(0xFFFFD54F), 180f, 180f, false, topLeft = Offset(l.x - 4f, l.y - 7f), size = Size(8f, 10f), style = Stroke(2f))
+            } else {
+                // Penanda "kamu di sini"
+                drawCircle(Color(0xFFE53935).copy(alpha = 1f - pulse), radius = r * 0.3f + pulse * r * 0.5f, center = c, style = Stroke(3f))
+                drawCircle(Color(0xFFE53935), radius = 6f, center = c)
+            }
+            if (n == selected) {
+                drawOval(Color(0xFFFFD54F).copy(alpha = 0.5f + pulse * 0.5f), topLeft = Offset(top.left - 8f, top.top - 6f), size = Size(top.width + 16f, top.height + 12f), style = Stroke(4f))
+            }
+            // Pita nama
+            val lay = tm.measure("F$n · " + tr(f.name), androidx.compose.ui.text.TextStyle(color = Color(0xFFFFF8E1), fontSize = if (n == 7) 12.sp else 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+            val bw = lay.size.width + 16f; val bh = lay.size.height + 6f
+            val bx = c.x - bw / 2f; val byy = c.y + r * (if (n == 7) 1.1f else 0.95f)
+            val ribbonCol = if (n == 7) Color(0xFFB8860B) else if (open) Color(0xFF8D2B1E) else Color(0xFF5D4A36)
+            drawPath(Path().apply { moveTo(bx - 8f, byy + 3f); lineTo(bx, byy + bh / 2f); lineTo(bx - 8f, byy + bh - 3f); lineTo(bx + 4f, byy + bh); lineTo(bx + 4f, byy); close() }, lerp(ribbonCol, Color.Black, 0.3f))
+            drawPath(Path().apply { moveTo(bx + bw + 8f, byy + 3f); lineTo(bx + bw, byy + bh / 2f); lineTo(bx + bw + 8f, byy + bh - 3f); lineTo(bx + bw - 4f, byy + bh); lineTo(bx + bw - 4f, byy); close() }, lerp(ribbonCol, Color.Black, 0.3f))
+            drawRect(ribbonCol, topLeft = Offset(bx, byy), size = Size(bw, bh))
+            drawRect(ink, topLeft = Offset(bx, byy), size = Size(bw, bh), style = Stroke(1.2f))
+            drawText(lay, topLeft = Offset(bx + 8f, byy + 3f))
         }
-        // Puncak menara
-        val topY = H * floorY(7) - W * floorR(7) * 0.5f
-        drawPath(Path().apply { moveTo(W / 2f - 14f, topY + 30f); lineTo(W / 2f, topY - 40f); lineTo(W / 2f + 14f, topY + 30f); close() }, Color(0xFF8E8AA0))
+        for (n in 1..7) island(n)
+
+        // Kompas
+        val cc = Offset(W * 0.88f, H * 0.82f); val cr = unit * 0.6f
+        drawCircle(Color(0xFFF1E6CC), radius = cr, center = cc)
+        drawCircle(ink, radius = cr, center = cc, style = Stroke(2f))
+        drawCircle(ink, radius = cr * 0.8f, center = cc, style = Stroke(1f))
+        listOf(0f, 90f, 180f, 270f).forEachIndexed { i, deg ->
+            val an = Math.toRadians(deg.toDouble() - 90.0)
+            val tip = Offset(cc.x + kotlin.math.cos(an).toFloat() * cr * 0.95f, cc.y + kotlin.math.sin(an).toFloat() * cr * 0.95f)
+            val side = Offset(-(tip.y - cc.y) * 0.18f, (tip.x - cc.x) * 0.18f)
+            drawPath(Path().apply { moveTo(tip.x, tip.y); lineTo(cc.x + side.x, cc.y + side.y); lineTo(cc.x - side.x, cc.y - side.y); close() }, if (i == 0) Color(0xFF8D2B1E) else ink)
+        }
+        val nl = tm.measure("N", androidx.compose.ui.text.TextStyle(color = ink, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+        drawText(nl, topLeft = Offset(cc.x - nl.size.width / 2f, cc.y - cr - nl.size.height))
+        // Judul
+        val tl = tm.measure("AINCRAD", androidx.compose.ui.text.TextStyle(color = ink, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 4.sp))
+        drawText(tl, topLeft = Offset(W - tl.size.width - 24f, 22f))
     }
 }
-
-private fun floorY(n: Int) = 0.88f - (n - 1) * 0.118f
-private fun floorR(n: Int) = 0.34f - (n - 1) * 0.038f
 
 @Composable
 private fun MapSmallButton(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {

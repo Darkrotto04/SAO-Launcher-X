@@ -95,6 +95,8 @@ import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
 import com.aincrad.launcher.ui.world.field.drawMount
 import com.aincrad.launcher.ui.world.field.saddleHeight
+import com.aincrad.launcher.ui.world.field.seat2D
+import com.aincrad.launcher.ui.world.field.sizeMul
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sin
@@ -282,8 +284,9 @@ fun SaoCityScreen(
                         withTransform({ scale(mk, mk, pivot = foot) }) {
                             drawMount(mount.kind, foot.x, foot.y, dir, ph, walking, time, colors.accent)
                         }
-                        val saddle = foot.y - mount.kind.saddleHeight() * mk
-                        drawAvatarAt(character.look, colors.accent, Offset(foot.x - dir * 4f * mk, saddle + nh * 0.53f), nh,
+                        val (seatFwd, seatH) = mount.kind.seat2D()
+                        val saddle = foot.y - seatH * mk
+                        drawAvatarAt(character.look, colors.accent, Offset(foot.x + dir * seatFwd * mk, saddle + nh * 0.53f), nh,
                             AvatarPose(walkPhase = ph, mounted = true, turn = 0.5f, bob = sin(time * 2.6f) * 1.1f), facing = dir)
                     } else {
                         drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(foot.x - nh * 0.22f, foot.y - nh * 0.06f), size = Size(nh * 0.44f, nh * 0.12f))
@@ -599,7 +602,7 @@ private fun MountCard(m: MountDef, character: CharacterState, onBuyMount: (Strin
         ) {
             val k = size.height / 150f
             withTransform({ scale(k, k, pivot = Offset(size.width / 2f, size.height)) }) {
-                drawMountedAt(m.kind, null, Color(0xFF4FC3F7), Offset(size.width / 2f, size.height - 4f), m.kind.saddleHeight(), 0f, t * 0.9f, t * 9f, true, t)
+                drawMountedAt(m.kind, null, Color(0xFF4FC3F7), Offset(size.width / 2f, size.height - 4f), m.kind.saddleHeight() / m.kind.sizeMul(), 0f, t * 0.9f, t * 9f, true, t)
             }
         }
         Text(m.name.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)

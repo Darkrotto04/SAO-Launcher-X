@@ -15,6 +15,13 @@ import kotlin.math.sin
 
 private val MountInk = Color(0xE6261A1E)
 
+/** Pengali ukuran agar skalatis terhadap pemain: griffin 2×, naga 4× dari ukuran lama. */
+fun MountKind.sizeMul(): Float = when (this) {
+    MountKind.GRIFFIN -> 2f
+    MountKind.DRAGON -> 4f
+    else -> 1f
+}
+
 /** Skala ukuran tiap jenis tunggangan. */
 fun MountKind.scale(): Float = when (this) {
     MountKind.PONY -> 0.85f
@@ -22,6 +29,15 @@ fun MountKind.scale(): Float = when (this) {
     MountKind.WOLF -> 1.0f
     MountKind.GRIFFIN -> 1.1f
     MountKind.DRAGON -> 1.35f
+} * sizeMul()
+
+/** Tinggi duduk penunggang (naga: di pangkal leher, lebih tinggi dari punggung). */
+fun MountKind.riderHeight(): Float = saddleHeight() * (if (this == MountKind.DRAGON) 1.12f else 1f)
+
+/** Titik duduk penunggang di tampilan samping 2D: (maju, tinggi) dalam unit dunia sebelum transformasi kartu. */
+fun MountKind.seat2D(): Pair<Float, Float> = when (this) {
+    MountKind.DRAGON -> 50f * scale() to 102f * scale()
+    else -> -4f to saddleHeight()
 }
 
 /** Tinggi pelana dari tanah (unit dunia, sebelum skala). */

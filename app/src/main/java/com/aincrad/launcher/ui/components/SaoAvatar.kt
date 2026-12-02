@@ -975,18 +975,21 @@ fun DrawScope.drawMountedAt(
         }
     }
 
-    // ---------- Pelana & pijakan ----------
-    val seatY = by + R
-    ell(V3(0f, seatY - 1f, 0f), V3(W + 1.5f, 2.2f, 11f), lerp(accent, Color.Black, 0.35f)) // selimut
-    ell(V3(0f, seatY + 1f, -1f), V3(W * 0.75f, 2.4f, 7.5f), Color(0xFF5D3A22), strong = true)
-    ell(V3(0f, seatY + 3f, 5f), V3(2.4f, 2.4f, 2f), Color(0xFF4A2C18))
+    // ---------- Pelana & pijakan (naga: di pangkal leher) ----------
+    val neckT = 0.38f
+    val seatY = if (isDragon) neckBase.y + (headPos.y - neckBase.y) * neckT + R * 0.5f else by + R
+    val seatZ = if (isDragon) neckBase.z + (headPos.z - neckBase.z) * neckT else 0f
+    val seatW = if (isDragon) R * 0.6f else W
+    ell(V3(0f, seatY - 1f, seatZ), V3(seatW + 1.5f, 2.2f, 11f), lerp(accent, Color.Black, 0.35f)) // selimut
+    ell(V3(0f, seatY + 1f, seatZ - 1f), V3(seatW * 0.75f, 2.4f, 7.5f), Color(0xFF5D3A22), strong = true)
+    ell(V3(0f, seatY + 3f, seatZ + 5f), V3(2.4f, 2.4f, 2f), Color(0xFF4A2C18))
 
     // ---------- Kaki penunggang ----------
     val riding = look != null
     if (riding) listOf(-1f, 1f).forEach { sx ->
-        val hip = V3(sx * 4.5f, seatY + 5f, 1f)
-        val knee = V3(sx * (W + 3f), seatY - 2f, 5f)
-        val ankle = V3(sx * (W + 3.5f), seatY - 13f, 2f)
+        val hip = V3(sx * 4.5f, seatY + 5f, seatZ + 1f)
+        val knee = V3(sx * (seatW + 3f), seatY - 2f, seatZ + 5f)
+        val ankle = V3(sx * (seatW + 3.5f), seatY - 13f, seatZ + 2f)
         cap(hip, knee, 3.8f, 3.4f, Color(0xFF2B2B33))
         cap(knee, ankle, 3.4f, 3f, Color(0xFF2B2B33))
         ell(V3(ankle.x, ankle.y - 1f, ankle.z + 2f), V3(3.6f, 3.2f, 5f), Color(0xFF6B4A33))
@@ -994,7 +997,7 @@ fun DrawScope.drawMountedAt(
 
     // Lapisan: bagian belakang tunggangan → penunggang → bagian depan
     renderParts(parts, s, cy, sy, cp, sp, ::proj, projectOnly = true)
-    val (sx0, sy0, sz0) = proj(V3(0f, seatY + 2f, 0f))
+    val (sx0, sy0, sz0) = proj(V3(0f, seatY + 2f, seatZ))
     val cut = sz0
     renderParts(parts, s, cy, sy, cp, sp, ::proj, filter = { it.depth <= cut })
     if (look != null) {

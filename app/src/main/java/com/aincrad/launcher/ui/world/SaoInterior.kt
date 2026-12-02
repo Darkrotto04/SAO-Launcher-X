@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -121,6 +122,10 @@ fun InteriorScene(
     val isPaused by rememberUpdatedState(paused)
     var scale by remember { mutableFloatStateOf(1f) }
     var origin by remember { mutableStateOf(Offset.Zero) }
+    // Joystick analog (seperti di kota / open world); ketuk lantai tetap bisa
+    val joy = remember { floatArrayOf(0f, 0f) }
+    var joyKnob by remember { mutableStateOf(Offset.Zero) }
+    var joyActive by remember { mutableStateOf(false) }
 
     fun blocked(x: Float, y: Float): Boolean {
         if (x < 90f || x > RW - 90f || y < WALL_H + 40f || y > RH - 30f) return !(y > RH - 60f && abs(x - RW / 2f) < 90f)
@@ -138,8 +143,24 @@ fun InteriorScene(
                 time += dt
                 if (bubble != null) { bubbleT -= dt; if (bubbleT <= 0f) bubble = null }
                 var moving = false
+                val jl = hypot(joy[0], joy[1])
+                if (jl > 0.15f && !isPaused) {
+                    target = null; pending = null
+                    val sp = 300f * dt * jl.coerceAtMost(1f)
+                    val dx = joy[0] / jl; val dy = joy[1] / jl
+                    val nx = px + dx * sp; val ny = py + dy * sp
+                    when {
+                        !blocked(nx, ny) -> { px = nx; py = ny; moving = true }
+                        !blocked(nx, py) -> { px = nx; moving = true }
+                        !blocked(px, ny) -> { py = ny; moving = true }
+                    }
+                    var dyaw = atan2(dx, dy) - yaw
+                    while (dyaw > PI_F) dyaw -= 2 * PI_F
+                    while (dyaw < -PI_F) dyaw += 2 * PI_F
+                    yaw += dyaw * min(1f, dt * 12f)
+                }
                 val t = target
-                if (t != null && !isPaused) {
+                if (t != null && !isPaused && jl <= 0.15f) {
                     val d = hypot(t.x - px, t.y - py)
                     if (d < 10f) {
                         target = null
@@ -256,6 +277,38 @@ fun InteriorScene(
             // Cahaya hangat & vignette
             drawRect(Brush.radialGradient(listOf(Color(0x22FFC870), Color.Transparent, Color(0x99000000)), center = Offset(size.width / 2f, size.height * 0.45f), radius = size.maxDimension * 0.7f))
         }
+        // Joystick analog kiri bawah
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(start = 20.dp, bottom = 34.dp)
+                .size(120.dp)
+                .pointerInput(Unit) {
+                    val rad = size.width / 2f
+                    val c = Offset(rad, rad)
+                    fun set(p: Offset) {
+                        var k = p - c
+                        val len = k.getDistance()
+                        if (len > rad) k = k * (rad / len)
+                        joyKnob = k
+                        joy[0] = k.x / rad; joy[1] = k.y / rad
+                    }
+                    fun clear() { joyKnob = Offset.Zero; joy[0] = 0f; joy[1] = 0f; joyActive = false }
+                    androidx.compose.foundation.gestures.detectDragGestures(
+                        onDragStart = { p -> joyActive = true; set(p) },
+                        onDragEnd = { clear() },
+                        onDragCancel = { clear() },
+                    ) { change, _ -> change.consume(); set(change.position) }
+                },
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.width / 2f
+                drawCircle(Color.Black.copy(alpha = 0.3f), radius = r, center = center)
+                drawCircle(Color.White.copy(alpha = if (joyActive) 0.7f else 0.4f), radius = r, center = center, style = Stroke(3f))
+                drawCircle(Color.White.copy(alpha = if (joyActive) 0.8f else 0.5f), radius = r * 0.4f, center = center + joyKnob)
+            }
+        }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp)) {
             Text(title.uppercase(), style = SaoTypography.chip, color = Color(0xFFFFE082), modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xB3000000)).padding(horizontal = 12.dp, vertical = 6.dp))
         }
@@ -274,7 +327,7 @@ fun InteriorScene(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
         Text(
-            "Ketuk lantai untuk berjalan · ketuk penghuni untuk bicara · jalan ke pintu bawah untuk keluar",
+            "Joystick atau ketuk lantai untuk berjalan · ketuk penghuni untuk bicara · jalan ke pintu bawah untuk keluar",
             style = SaoTypography.itemCaption,
             color = Color.White,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp).widthIn(max = 520.dp)
