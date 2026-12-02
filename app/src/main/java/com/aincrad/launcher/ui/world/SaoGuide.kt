@@ -70,9 +70,10 @@ private val TOPICS = listOf(
             "Kota: Dawnhold (awal), Pelabuhan Marisa (timur), Desa Sylvaria (hutan utara), Benteng Ironcrest (barat)."
     },
     GuideTopic("Perjalanan") { _, _ ->
-        "Di World Map, pilih tujuan lalu PERGI. Karaktermu berjalan melewati setiap lokasi di rute.\n\n" +
-            "Di setiap ruas jalan liar ada peluang ±22% dihadang monster (ambush). Menang atau kabur: lanjut dari titik itu. " +
-            "Kalah: kamu bangun lagi di kota terakhir. Bawa potion dan jangan jalan terlalu jauh di atas levelmu."
+        "Floor 1 terbagi menjadi 8 area open world terpisah. Tiap area punya 3 mini boss (drop item unik), " +
+            "dan boss utama ada di Reruntuhan Kuno, Bukit Tembaga dan Labirin Kobold.\n\n" +
+            "Pindah area lewat GATE bercahaya di tepi peta: label di atasnya menunjukkan tujuan. Berdiri di lingkaran gate sebentar untuk masuk.\n\n" +
+            "Di World Map, pilih tujuan lalu JALAN KE SINI: karaktermu berjalan otomatis melewati gate. Kota yang sudah ditemukan bisa di-TELEPORT."
     },
     GuideTopic("Kelas") { c, _ ->
         val names = ClassRanks.names(c.charClass)

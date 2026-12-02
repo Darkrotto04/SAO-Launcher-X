@@ -46,7 +46,7 @@ import com.aincrad.launcher.ui.theme.SaoTypography
 
 /** Navigasi otomatis untuk quest: jalan ke area target, atau jalan ke NPC untuk melapor. */
 sealed interface QuestNav {
-    data class Hunt(val area: WorldArea) : QuestNav
+    data class Hunt(val area: WorldArea, val monsterId: String? = null) : QuestNav
     data class Report(val questId: String, val city: WorldArea, val npcKey: String) : QuestNav
 }
 

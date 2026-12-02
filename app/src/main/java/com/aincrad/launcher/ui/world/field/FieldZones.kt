@@ -5,8 +5,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 
 /**
- * Zona field: tiap zona dihuni satu jenis monster (berkelompok) dan dijaga satu mini boss.
- * Zona ditentukan oleh pusat terdekat (Voronoi), sehingga seluruh dunia terbagi habis.
+ * Sub-zona di dalam satu area open world (lihat [FieldRegions]): dihuni satu jenis monster
+ * dan dijaga satu mini boss. Zona ditentukan oleh pusat terdekat.
  */
 data class FieldZone(
     val id: String,
@@ -20,24 +20,7 @@ data class FieldZone(
     val color: Color,
 )
 
-object FieldZones {
-    val all = listOf(
-        FieldZone("verdant", "Padang Verdant", Offset(15000f, 25000f), "boar", "LV 1-6", "Raja Babi Hutan", Offset(13200f, 23200f), Color(0xFF9CCC65)),
-        FieldZone("marsh", "Rawa Biru", Offset(22000f, 24500f), "slime", "LV 4-10", "Slime Raksasa", Offset(23400f, 26200f), Color(0xFF4FC3F7)),
-        FieldZone("ruins", "Reruntuhan Kuno", Offset(5500f, 24500f), "treant", "LV 10-18", "Treant Purba", Offset(5200f, 26200f), Color(0xFFB39DDB)),
-        FieldZone("hills", "Bukit Tembaga", Offset(27500f, 27500f), "kobold", "LV 6-12", "Mandor Kobold", Offset(27800f, 26000f), Color(0xFFFFB74D)),
-        FieldZone("woods", "Hutan Bisikan", Offset(9500f, 16500f), "wolf", "LV 12-22", "Alpha Serigala", Offset(8200f, 15200f), Color(0xFF66BB6A)),
-        FieldZone("lake", "Danau Cermin", Offset(24000f, 17500f), "hornet", "LV 10-20", "Ratu Tawon", Offset(26800f, 15600f), Color(0xFF26C6DA)),
-        FieldZone("lair", "Dataran Kobold", Offset(14000f, 9000f), "kobold", "LV 20-30", "Kapten Kobold", Offset(14600f, 8200f), Color(0xFFFF8A65)),
-        FieldZone("frost", "Tebing Salju", Offset(25000f, 5000f), "wolf", "LV 28-38", "Serigala Es", Offset(26000f, 3800f), Color(0xFFE1F5FE)),
-        FieldZone("dungeon", "Labirin Kobold", Offset(5000f, 4000f), "kobold", "DUNGEON · LV 30+", "Penjaga Labirin", Offset(4400f, 3000f), Color(0xFFEF5350)),
-    )
-
-    fun at(x: Float, y: Float): FieldZone =
-        if (Dungeon.inside(x, y)) all.last() else all.dropLast(1).minBy { (it.center.x - x) * (it.center.x - x) + (it.center.y - y) * (it.center.y - y) }
-}
-
-/** Dungeon utama (Labirin Kobold) di barat laut: berdinding, berlorong, ruang boss di utara. */
+/** Dungeon Labirin Kobold (area DUNGEON): berdinding, berlorong, ruang boss di utara. */
 object Dungeon {
     val bounds = Rect(2000f, 1200f, 8000f, 6800f)
     private const val T = 120f

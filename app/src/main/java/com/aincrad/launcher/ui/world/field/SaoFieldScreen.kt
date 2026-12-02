@@ -115,6 +115,8 @@ fun SaoFieldScreen(
     onQuestReport: (com.aincrad.launcher.domain.model.QuestDef) -> Unit = {},
     onQuestAbandon: (com.aincrad.launcher.domain.model.QuestDef) -> Unit = {},
     areaLabel: String = "VERDANT PLAINS · F1",
+    onArenaAgain: () -> Unit = {},
+    onArenaExit: () -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
@@ -247,7 +249,7 @@ fun SaoFieldScreen(
                     }
                 }
                 Text(
-                    engine.zone.name.uppercase() + " · " + engine.zone.levels,
+                    engine.region.name.uppercase() + " · " + engine.zone.name + " · " + engine.zone.levels,
                     style = SaoTypography.itemCaption,
                     color = Color.White,
                     modifier = Modifier
@@ -343,9 +345,16 @@ fun SaoFieldScreen(
                         onPlaySound(SaoSfx.CLICK)
                         onOpenPage(3)
                     }
-                    SmallButton(Icons.Filled.Map, "Map") {
-                        onPlaySound(SaoSfx.CLICK)
-                        onOpenMap()
+                    if (engine.arena != null) {
+                        SmallButton(Icons.AutoMirrored.Filled.ExitToApp, "Keluar") {
+                            onPlaySound(SaoSfx.CLICK)
+                            onArenaExit()
+                        }
+                    } else {
+                        SmallButton(Icons.Filled.Map, "Map") {
+                            onPlaySound(SaoSfx.CLICK)
+                            onOpenMap()
+                        }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -532,7 +541,92 @@ fun SaoFieldScreen(
                 }
             }
 
-            if (engine.dead) {
+            // Gerbang: keterangan tujuan + progres pindah
+            engine.gateNear?.let { g ->
+                val lock = engine.gateLock(g.target)
+                val reg = FieldRegions.of(g.target)
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 120.dp)
+                        .widthIn(max = 320.dp)
+                        .clip(PanelShape)
+                        .background(Color(0xE60D1B2A))
+                        .border(1.dp, if (lock != null) Color(0xFFFF5252) else Color(0xFF4DD0E1), PanelShape)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("GATE → ${g.target.label.uppercase()}", style = SaoTypography.chip, color = if (lock != null) Color(0xFFFF8A80) else Color(0xFF80DEEA))
+                    Text(
+                        lock ?: when {
+                            g.target.city -> "Kota · Safe Zone · berdiri di lingkaran untuk masuk"
+                            reg != null -> "${reg.levels} · ${reg.mood}"
+                            else -> ""
+                        },
+                        style = SaoTypography.itemCaption, color = Color.White, textAlign = TextAlign.Center,
+                    )
+                    if (lock == null) {
+                        Spacer(Modifier.height(4.dp))
+                        Bar(engine.gateCharge, Color(0xFF4DD0E1), "", 200.dp, thin = true)
+                    }
+                }
+            }
+
+            // Colosseum: info pertandingan & hasil
+            engine.arena?.let { a ->
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = if (engine.target != null) 64.dp else 8.dp)
+                        .clip(PanelShape)
+                        .background(Color(0xCC2B1A10))
+                        .border(1.dp, Color(0xFFFFB300), PanelShape)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("COLOSSEUM · ${a.modeLabel}", style = SaoTypography.chip, color = Color(0xFFFFD54F))
+                    val left = engine.monsters.count { it.alive }
+                    Text("Lawan tersisa $left/${a.total} · ${"%d:%02d".format(a.elapsed.toInt() / 60, a.elapsed.toInt() % 60)}", style = SaoTypography.itemCaption, color = Color.White)
+                }
+                if (a.countdown > 0f) {
+                    Text(
+                        if (a.countdown > 0.5f) "${kotlin.math.ceil(a.countdown).toInt()}" else "FIGHT!",
+                        style = SaoTypography.hudClock.copy(fontSize = 72.sp),
+                        color = Color(0xFFFFD54F),
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                if (a.result != 0) {
+                    Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
+                        Column(
+                            Modifier.clip(PanelShape).background(Color(0xF00D1B2A)).border(2.dp, if (a.result > 0) Color(0xFFFFD54F) else Color(0xFFFF5252), PanelShape).padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(if (a.result > 0) "VICTORY" else "DEFEAT", style = SaoTypography.hudClock, color = if (a.result > 0) Color(0xFFFFD54F) else SaoPalette.CancelRed)
+                            Text(a.title, style = SaoTypography.itemTitle, color = Color.White)
+                            Text(
+                                if (a.result > 0) "Waktu ${"%d:%02d".format(a.elapsed.toInt() / 60, a.elapsed.toInt() % 60)} · hadiah EXP, Gold & bonus juara sudah masuk."
+                                else "Kamu tumbang. Tidak ada penalti di Colosseum, coba lagi!",
+                                style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("TANDING LAGI", style = SaoTypography.chip, color = Color.Black,
+                                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFFFD54F)).clickable { onPlaySound(SaoSfx.MENU_OPEN); onArenaAgain() }.padding(horizontal = 16.dp, vertical = 8.dp))
+                                Text("LOBBY", style = SaoTypography.chip, color = Color.White,
+                                    modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, Color.White, RoundedCornerShape(50)).clickable { onPlaySound(SaoSfx.CLICK); onArenaExit() }.padding(horizontal = 16.dp, vertical = 8.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Transisi pindah area: layar gelap memudar + nama area
+            RegionTransition(engine)
+
+            if (engine.dead && engine.arena == null) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -541,7 +635,7 @@ fun SaoFieldScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("YOU DIED", style = SaoTypography.hudClock, color = SaoPalette.CancelRed)
-                        Text("Bangkit di gerbang kota dalam ${engine.respawnTimer.coerceAtLeast(0f).roundToInt()}...", style = SaoTypography.itemTitle, color = Color.White)
+                        Text("Bangkit di gerbang area dalam ${engine.respawnTimer.coerceAtLeast(0f).roundToInt()}...", style = SaoTypography.itemTitle, color = Color.White)
                     }
                 }
             }
@@ -597,10 +691,10 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
             .clickable { full = !full },
     ) {
         frame // redraw tiap frame agar posisi pemain di minimap ikut bergerak
-        val view = if (full) engine.worldW else 10_000f
+        val view = if (full) kotlin.math.max(engine.worldW, engine.worldH) else 6_000f
         val k = size.width / view
-        val ox = if (full) 0f else (engine.px - view / 2).coerceIn(0f, engine.worldW - view)
-        val oy = if (full) 0f else (engine.py - view / 2).coerceIn(0f, engine.worldH - view)
+        val ox = if (full) (engine.worldW - view) / 2f else (engine.px - view / 2).coerceIn(0f, (engine.worldW - view).coerceAtLeast(0f))
+        val oy = if (full) (engine.worldH - view) / 2f else (engine.py - view / 2).coerceIn(0f, (engine.worldH - view).coerceAtLeast(0f))
         fun m(x: Float, y: Float) = Offset((x - ox) * k, (y - oy) * k)
         drawImage(
             engine.biomeMap,
@@ -622,21 +716,21 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
             }
         }
         // Penanda quest: area target (kuning) & gerbang kota asal untuk melapor (hijau)
-        character.activeQuests.forEach { q ->
+        if (engine.arena == null) character.activeQuests.forEach { q ->
             if (q.ready) {
-                engine.exits.firstOrNull { it.area == engine.homeCity }?.let { ex ->
-                    drawCircle(Color(0xFF66BB6A), radius = 6f, center = m(ex.x, ex.y))
-                    drawCircle(Color.White, radius = 6f, center = m(ex.x, ex.y), style = Stroke(1.5f))
+                engine.markerFor(com.aincrad.launcher.ui.world.questGiverCity(q.def, com.aincrad.launcher.ui.world.WorldArea.TOWN))?.let { p ->
+                    drawCircle(Color(0xFF66BB6A), radius = 6f, center = m(p.x, p.y))
+                    drawCircle(Color.White, radius = 6f, center = m(p.x, p.y), style = Stroke(1.5f))
                 }
             } else {
-                com.aincrad.launcher.ui.world.questTargetArea(q.def).spawn?.let { (x, y) ->
-                    drawCircle(Color(0x55FFD54F), radius = 11f, center = m(x, y))
-                    drawCircle(Color(0xFFFFD54F), radius = 11f, center = m(x, y), style = Stroke(1.5f))
+                engine.markerFor(com.aincrad.launcher.ui.world.questTargetArea(q.def), q.def.targetId)?.let { p ->
+                    drawCircle(Color(0x55FFD54F), radius = 11f, center = m(p.x, p.y))
+                    drawCircle(Color(0xFFFFD54F), radius = 11f, center = m(p.x, p.y), style = Stroke(1.5f))
                 }
             }
         }
-        // Dungeon (kotak merah) & nama zona
-        run {
+        // Dungeon (kotak merah)
+        if (engine.region.landmark == Landmark.LABYRINTH) run {
             val b = Dungeon.bounds
             val tl = m(b.left, b.top); val br = m(b.right, b.bottom)
             drawRect(Color(0x664A4552), topLeft = tl, size = Size(br.x - tl.x, br.y - tl.y))
@@ -644,7 +738,7 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
         }
         val nameStyle = TextStyle(fontSize = (if (full) 7f else 8f).sp, color = Color.White, fontWeight = FontWeight.Bold,
             shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(1f, 1f), 2f))
-        FieldZones.all.forEach { z ->
+        engine.region.fieldZones.forEach { z ->
             val c = m(z.center.x, z.center.y)
             if (c.x < -20f || c.y < -20f || c.x > size.width + 20f || c.y > size.height + 20f) return@forEach
             val lay = tm.measure(com.aincrad.launcher.ui.i18n.tr(z.name), nameStyle.copy(color = z.color))
@@ -659,8 +753,17 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
             drawPath(Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close() }, col)
             drawPath(Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close() }, Color.White, style = Stroke(1f))
         }
-        // Gerbang kota: kota asal terbuka (putih), lainnya terkunci (abu)
-        engine.exits.forEach { ex -> drawCircle(if (ex.area == engine.homeCity || ex.area in engine.openCities) Color.White else Color(0x88FFFFFF), radius = 4f, center = m(ex.x, ex.y)) }
+        // Gerbang: cyan = area, emas = kota, merah = terkunci (+ nama tujuan saat peta penuh)
+        engine.gates.forEach { g ->
+            val c = m(g.x, g.y)
+            val col = when { engine.gateLock(g.target) != null -> Color(0xFFFF5252); g.target.city -> Color(0xFFFFD54F); else -> Color(0xFF4DD0E1) }
+            drawCircle(col, radius = 5f, center = c)
+            drawCircle(Color.White, radius = 5f, center = c, style = Stroke(1.2f))
+            if (full) {
+                val lay = tm.measure(com.aincrad.launcher.ui.i18n.tr(g.target.label), TextStyle(fontSize = 6.sp, color = col, fontWeight = FontWeight.Bold))
+                drawText(lay, topLeft = Offset((c.x - lay.size.width / 2f).coerceIn(0f, (size.width - lay.size.width).coerceAtLeast(0f)), (c.y + 5f).coerceAtMost(size.height - lay.size.height)))
+            }
+        }
         if (engine.navigating) drawLine(Color(0xFFFFD54F), m(engine.px, engine.py), m(engine.navX, engine.navY), strokeWidth = 1.5f)
         drawCircle(Color.White, radius = 4.5f, center = m(engine.px, engine.py))
         drawCircle(Color(0xFF29B6F6), radius = 3f, center = m(engine.px, engine.py))
@@ -873,6 +976,32 @@ private fun Modifier.pressAction(repeatMs: Long = 0L, onPress: () -> Unit): Modi
             } else {
                 waitForUpOrCancellation()
             }
+        }
+    }
+}
+
+/** Layar gelap memudar + nama area saat pindah area lewat gerbang. */
+@Composable
+private fun RegionTransition(engine: FieldEngine) {
+    val serial = engine.regionSerial
+    val fade = remember { androidx.compose.animation.core.Animatable(0f) }
+    var shownFor by remember { mutableIntStateOf(serial) }
+    LaunchedEffect(serial) {
+        if (serial == shownFor) return@LaunchedEffect
+        shownFor = serial
+        fade.snapTo(1f)
+        kotlinx.coroutines.delay(250)
+        fade.animateTo(0f, androidx.compose.animation.core.tween(900))
+    }
+    val r = engine.region
+    var banner by remember { mutableIntStateOf(0) }
+    LaunchedEffect(serial) { banner = serial; kotlinx.coroutines.delay(3200); banner = -1 }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(Color.Black))
+    if (banner == serial && r.landmark != Landmark.ARENA) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text("FLOOR 1 · AINCRAD", style = SaoTypography.chip, color = Color.White.copy(alpha = 0.8f))
+            Text(r.name.uppercase(), style = SaoTypography.hudClock.copy(fontSize = 34.sp, shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(2f, 2f), 6f)), color = Color.White)
+            Text(r.levels + " · " + r.mood, style = SaoTypography.itemCaption.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(1f, 1f), 4f)), color = Color(0xFFFFE082), textAlign = TextAlign.Center)
         }
     }
 }

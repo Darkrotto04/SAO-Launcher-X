@@ -89,7 +89,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-enum class WorldStage { LOGIN, LINKING, CREATE, MAP, HUB, CITY, BATTLE, FIELD, SHOP }
+enum class WorldStage { LOGIN, LINKING, CREATE, MAP, HUB, CITY, BATTLE, FIELD, SHOP, COLOSSEUM }
 
 @Immutable
 data class WorldState(
@@ -116,8 +116,10 @@ data class WorldState(
     val fieldArea: WorldArea = WorldArea.PLAINS,
     /** Posisi pemain di World Map. */
     val location: WorldArea = WorldArea.TOWN,
-    /** true = battle ini ambush di perjalanan; selesai battle kembali ke World Map. */
-    val ambush: Boolean = false,
+    /** Stage tujuan saat World Map ditutup (KEMBALI). LOGIN = dibuka langsung setelah login. */
+    val mapReturn: WorldStage = WorldStage.LOGIN,
+    /** Pengaturan Colosseum terakhir. */
+    val arena: ArenaConfig = ArenaConfig(),
     /** Slot karakter (null = kosong) untuk layar login. */
     val slots: List<SlotSummary?> = emptyList(),
     val activeSlot: Int = 0,
@@ -170,8 +172,11 @@ interface WorldActions {
     fun worldSelectSlot(slot: Int)
     fun worldDeleteSlot(slot: Int)
     fun worldRenameSlot(slot: Int, name: String)
-    fun worldTravelStep(area: WorldArea)
-    fun worldAmbush(area: WorldArea)
+    fun worldMapBack()
+    fun worldOpenColosseum()
+    fun worldArenaStart(config: ArenaConfig)
+    fun worldArenaAgain()
+    fun worldArenaExit()
     fun worldOptimize()
     fun worldAdvanceClass()
     fun worldLeaveCity()
@@ -238,9 +243,9 @@ fun SaoWorldScreen(
                     character = character,
                     playerName = playerName,
                     location = state.location,
+                    canReturn = state.mapReturn == WorldStage.FIELD || state.mapReturn == WorldStage.CITY,
                     onGo = actions::worldGo,
-                    onTravelStep = actions::worldTravelStep,
-                    onAmbush = actions::worldAmbush,
+                    onBack = actions::worldMapBack,
                     onOpenStatus = actions::worldOpenStatus,
                     onLogout = actions::closeWorld,
                     onPlaySound = sound,
@@ -263,7 +268,7 @@ fun SaoWorldScreen(
                     onOpenShop = actions::worldOpenShopTab,
                     onClaimQuest = actions::worldClaimQuest,
                     onGoArea = actions::worldGo,
-                    onArena = actions::worldHunt,
+                    onArena = actions::worldOpenColosseum,
                     onBoss = actions::worldBoss,
                     onOpenMap = actions::worldOpenMap,
                     onOpenStatus = actions::worldOpenStatus,
@@ -307,6 +312,16 @@ fun SaoWorldScreen(
                     onQuestReport = { actions.worldQuestReport(it.id) },
                     onQuestAbandon = { actions.worldQuestAbandon(it.id) },
                     areaLabel = state.fieldArea.label.uppercase() + " · F1",
+                    onArenaAgain = actions::worldArenaAgain,
+                    onArenaExit = actions::worldArenaExit,
+                )
+                WorldStage.COLOSSEUM -> SaoColosseumScreen(
+                    character = character,
+                    city = state.city,
+                    initial = state.arena,
+                    onStart = actions::worldArenaStart,
+                    onBack = { actions.worldGo(state.city) },
+                    onPlaySound = sound,
                 )
                 WorldStage.SHOP -> SaoShopScreen(
                     initialTab = state.shopTab,

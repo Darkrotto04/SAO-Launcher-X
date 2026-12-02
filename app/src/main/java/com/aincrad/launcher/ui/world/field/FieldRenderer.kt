@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.aincrad.launcher.domain.model.AvatarLook
+import com.aincrad.launcher.domain.model.element
 import com.aincrad.launcher.ui.components.AvatarPose
 import com.aincrad.launcher.ui.components.drawAvatarAt
 import com.aincrad.launcher.ui.theme.Rajdhani
@@ -66,6 +67,10 @@ private class MonsterItem(val m: FieldMonster) : Drawable {
 
 private class WallItem(val r: androidx.compose.ui.geometry.Rect) : Drawable {
     override val sortY get() = r.bottom
+}
+
+private class PropItem(val p: Prop) : Drawable {
+    override val sortY get() = p.y
 }
 
 private object PlayerItem : Drawable {
@@ -114,8 +119,10 @@ fun DrawScope.renderField(
         scale(s, s, pivot = Offset.Zero)
         translate(-left, -top)
     }) {
-        drawGround(engine, left, top, right, bottom)
-        drawCloudShadows(engine.time, left, top, right, bottom)
+        val arenaMode = engine.region.landmark == Landmark.ARENA
+        if (arenaMode) drawColosseum(engine, left, top, right, bottom) else drawGround(engine, left, top, right, bottom)
+        if (!arenaMode) drawCloudShadows(engine.time, left, top, right, bottom)
+        drawTelegraphs(engine)
 
         // Kumpulkan objek terlihat lalu urutkan berdasarkan y (pseudo-3D)
         val margin = 160f
@@ -125,7 +132,8 @@ fun DrawScope.renderField(
         engine.nodes.forEach { if (visible(it.x, it.y)) items += NodeItem(it) }
         engine.monsters.forEach { if (it.alive && visible(it.x, it.y)) items += MonsterItem(it) }
         val view = androidx.compose.ui.geometry.Rect(left - margin, top - margin, right + margin, bottom + margin * 3)
-        Dungeon.walls.forEach { if (it.overlaps(view)) items += WallItem(it) }
+        if (engine.region.landmark == Landmark.LABYRINTH) Dungeon.walls.forEach { if (it.overlaps(view)) items += WallItem(it) }
+        landmarkProps(engine, view, textMeasurer, s).forEach { items += PropItem(it) }
         PlayerItem.sortY = engine.py
         PetItem.sortY = engine.petY
         if (!engine.dead) items += PlayerItem
@@ -141,8 +149,13 @@ fun DrawScope.renderField(
             when (item) {
                 is DecorItem -> drawDecor(item.d, engine.time)
                 is NodeItem -> drawNode(item.n, engine.time, engine.nearbyNode() === item.n)
-                is MonsterItem -> if (item.m.sizeMul == 1f) drawMonster(item.m) else withTransform({ scale(item.m.sizeMul, item.m.sizeMul, pivot = Offset(item.m.x, item.m.y)) }) { drawMonster(item.m) }
+                is MonsterItem -> when {
+                    item.m.npc != null -> drawNpcFighter(item.m, accent)
+                    item.m.sizeMul == 1f -> drawMonster(item.m)
+                    else -> withTransform({ scale(item.m.sizeMul, item.m.sizeMul, pivot = Offset(item.m.x, item.m.y)) }) { drawMonster(item.m) }
+                }
                 is WallItem -> drawDungeonWall(item.r)
+                is PropItem -> item.p.draw(this)
                 PlayerItem -> {
                     val mount = engine.character.mountDef
                     val dir = if (engine.facing < 0f) -1f else 1f
@@ -175,8 +188,8 @@ fun DrawScope.renderField(
         // Label nama (di atas semua objek)
         engine.monsters.forEach { m ->
             if (!m.alive || !visible(m.x, m.y)) return@forEach
-            val h = monsterHeight(m) * m.sizeMul
-            val tag = when (m.rank) { 2 -> "☠ BOSS · "; 1 -> "◆ MINI BOSS · "; else -> "" }
+            val h = if (m.npc != null) PLAYER_HEIGHT + 10f else monsterHeight(m) * m.sizeMul
+            val tag = when { m.npc != null -> "⚔ "; m.rank == 2 -> "☠ BOSS · "; m.rank == 1 -> "◆ MINI BOSS · "; else -> "" }
             label(textMeasurer, "${tag}Lv.${m.def.level} ${m.def.name}", m.x, m.y - h - 26f, when (m.rank) { 2 -> Color(0xFFFF5252); 1 -> Color(0xFFFFAB40); else -> if (m.def.isBoss) Color(0xFFFF8A80) else Color(0xFFFFE082) }, s)
             if (m.hp < m.def.maxHp || engine.targetId == m.id || m.rank > 0) {
                 val w = 70f * m.sizeMul
@@ -196,8 +209,7 @@ fun DrawScope.renderField(
             label(textMeasurer, "${com.aincrad.launcher.domain.model.Pets.nameOf(pd, pp)} Lv${pp.level}", engine.petX, engine.petY - 60f, Color(pd.quality.color), s, small = true)
         }
 
-        drawExits(engine, textMeasurer, s)
-        if (Dungeon.entrance.x in left - 600f..right + 600f && Dungeon.entrance.y in top - 600f..bottom + 600f) {
+        if (engine.region.landmark == Landmark.LABYRINTH && Dungeon.entrance.x in left - 600f..right + 600f && Dungeon.entrance.y in top - 600f..bottom + 600f) {
             label(textMeasurer, "⚔ DUNGEON · Labirin Kobold", Dungeon.entrance.x + 120f, Dungeon.entrance.y - 360f, Color(0xFFFF8A80), s)
         }
         drawEffects(engine)
@@ -220,7 +232,7 @@ fun DrawScope.renderField(
         }
     }
     // Di dalam dungeon: gelap dengan cahaya obor di sekitar pemain
-    if (Dungeon.inside(engine.px, engine.py)) {
+    if (engine.inDungeon) {
         val pc = Offset((engine.px - left) * s, (engine.py - 60f - top) * s)
         drawRect(Brush.radialGradient(listOf(Color(0x00000000), Color(0x66000010), Color(0xCC000010)), center = pc, radius = size.minDimension * 0.75f))
     }
@@ -334,23 +346,9 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
     }
 
     drawLake(engine)
-    drawRuins(engine)
-    drawDungeonFloor(left, top, right, bottom, engine.time)
-
-    // Gerbang kota di spawn: pilar batu + gapura + panji
-    val gx2 = engine.spawnX
-    val gy2 = engine.spawnY + 110f
-    listOf(-150f, 110f).forEach { ox ->
-        drawOval(Color(0x33000000), topLeft = Offset(gx2 + ox - 10f, gy2 + 20f), size = Size(60f, 18f))
-        drawRect(Brush.horizontalGradient(listOf(Color(0xFFBDBDBD), Color(0xFF757575)), startX = gx2 + ox, endX = gx2 + ox + 40f), topLeft = Offset(gx2 + ox, gy2 - 120f), size = Size(40f, 150f))
-        for (r in 0 until 5) drawLine(Color(0x55424242), Offset(gx2 + ox, gy2 - 120f + r * 30f), Offset(gx2 + ox + 40f, gy2 - 120f + r * 30f), strokeWidth = 2f)
-        drawRect(Color(0xFF616161), topLeft = Offset(gx2 + ox - 6f, gy2 - 132f), size = Size(52f, 14f))
-        drawRect(Color(0xFFB71C1C), topLeft = Offset(gx2 + ox + 8f, gy2 - 112f), size = Size(24f, 56f))
-        drawPath(Path().apply { moveTo(gx2 + ox + 8f, gy2 - 56f); lineTo(gx2 + ox + 20f, gy2 - 44f); lineTo(gx2 + ox + 32f, gy2 - 56f); close() }, Color(0xFFB71C1C))
-        drawCircle(Color(0xFFFFC94A), radius = 6f, center = Offset(gx2 + ox + 20f, gy2 - 90f))
-    }
-    drawArc(Color(0xFF8D8D8D), 180f, 180f, false, topLeft = Offset(gx2 - 130f, gy2 - 190f), size = Size(260f, 140f), style = Stroke(width = 22f))
-    drawArc(Color(0xFFE0E0E0), 190f, 160f, false, topLeft = Offset(gx2 - 130f, gy2 - 196f), size = Size(260f, 140f), style = Stroke(width = 6f))
+    if (engine.region.landmark == Landmark.RUINS) withTransform({ scale(2.4f, 2.4f, pivot = engine.region.hub) }) { drawRuins(engine, engine.region.hub) }
+    if (engine.region.landmark == Landmark.LABYRINTH) drawDungeonFloor(left, top, right, bottom, engine.time)
+    drawBossAltars(engine, left, top, right, bottom)
 }
 
 /** Lantai batu dungeon + gerbang masuk. */
@@ -477,8 +475,7 @@ private fun DrawScope.drawBorders(engine: FieldEngine, left: Float, top: Float, 
 }
 
 /** Reruntuhan Kuno: lantai batu pecah, cincin pilar patah, kristal liar ungu. */
-private fun DrawScope.drawRuins(engine: FieldEngine) {
-    val c = Offset(4700f, 23800f)
+private fun DrawScope.drawRuins(engine: FieldEngine, c: Offset) {
     val t = engine.time
     drawOval(Color(0x55B8AFA0), topLeft = Offset(c.x - 230f, c.y - 130f), size = Size(460f, 260f))
     for (i in 0 until 14) {
@@ -508,7 +505,7 @@ private fun DrawScope.drawRuins(engine: FieldEngine) {
 }
 
 private fun DrawScope.drawLake(engine: FieldEngine) {
-    val (c, r) = engine.pond
+    val (c, r) = engine.pond ?: return
     val t = engine.time
     // Pasir tepi, rumput basah, air dangkal → dalam
     drawOval(Color(0xFF8DB255), topLeft = Offset(c.x - r.x - 34f, c.y - r.y - 24f), size = Size(r.x * 2 + 68f, r.y * 2 + 48f))
@@ -934,26 +931,6 @@ internal fun DrawScope.drawPet(x: Float, y: Float, time: Float, def: com.aincrad
 // Efek
 // ---------------------------------------------------------------------------
 
-/** Gerbang keluar field: pilar batu + papan arah ke kota tujuan. */
-private fun DrawScope.drawExits(engine: FieldEngine, tm: TextMeasurer, s: Float) {
-    engine.exits.forEach { e ->
-        if (e.area == com.aincrad.launcher.ui.world.WorldArea.TOWN) {
-            label(tm, "▼ ${e.area.label}", e.x, e.y - 210f, Color(0xFFFFE082), s)
-            return@forEach
-        }
-        val pulse = (sin(engine.time * 3f) + 1f) / 2f
-        drawCircle(Brush.radialGradient(listOf(Color(0x66FFE082), Color.Transparent), center = Offset(e.x, e.y), radius = 120f), radius = 120f, center = Offset(e.x, e.y))
-        drawCircle(Color(0xFFFFE082).copy(alpha = 0.35f + pulse * 0.4f), radius = 60f + pulse * 12f, center = Offset(e.x, e.y), style = Stroke(width = 4f))
-        listOf(-60f, 60f).forEach { dx ->
-            val x = e.x + dx
-            drawRect(Brush.horizontalGradient(listOf(Color(0xFFD8D0C0), Color(0xFF8F877A)), startX = x - 12f, endX = x + 12f), topLeft = Offset(x - 12f, e.y - 150f), size = Size(24f, 150f))
-            drawRect(Color(0xFFC62828), topLeft = Offset(x - 9f, e.y - 140f), size = Size(18f, 50f))
-        }
-        drawRect(Color(0xFF8F877A), topLeft = Offset(e.x - 80f, e.y - 165f), size = Size(160f, 20f))
-        label(tm, "→ ${e.area.label}", e.x, e.y - 195f, Color(0xFFFFE082), s)
-    }
-}
-
 internal fun DrawScope.drawEffects(engine: FieldEngine) {
     engine.effects.forEach { e ->
         val p = (e.t / e.duration).coerceIn(0f, 1f)
@@ -1133,4 +1110,29 @@ private fun hash(x: Int, y: Int): Int {
     var h = x * 374761393 + y * 668265263
     h = (h xor (h ushr 13)) * 1274126177
     return (h xor (h ushr 16)) and 0x7fffffff
+}
+
+internal fun DrawScope.fieldLabel(tm: TextMeasurer, text: String, x: Float, y: Float, color: Color, scale: Float, small: Boolean = false) =
+    label(tm, text, x, y, color, scale, small)
+
+internal fun fieldHash(x: Int, y: Int) = hash(x, y)
+
+/** Petarung NPC Colosseum: avatar penuh dengan animasi jalan & ayunan senjata. */
+private fun DrawScope.drawNpcFighter(m: FieldMonster, accent: Color) {
+    val look = m.npc ?: return
+    val yaw = if (m.facingLeft) -(PI / 2).toFloat() else (PI / 2).toFloat()
+    val pose = AvatarPose(
+        walkPhase = m.walkPhase,
+        isWalking = m.moving > 0.3f,
+        bob = sin(m.animPhase) * 1.1f,
+        swing = if (m.swing > 0f) 1f - m.swing else 0f,
+        combo = m.id,
+        stance = 1f,
+        hurt = m.hitFlash,
+        yaw = yaw,
+        pitch = 0.35f,
+    )
+    drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(m.x - 28f, m.y - 8f), size = Size(56f, 16f))
+    if (m.castT > 0f) drawCircle(Color(look.charClass.element.color).copy(alpha = 0.35f), radius = 70f, center = Offset(m.x, m.y - 60f))
+    drawAvatarAt(look, Color(0xFFE53935), Offset(m.x, m.y), PLAYER_HEIGHT, pose, if (m.facingLeft) -1f else 1f)
 }
