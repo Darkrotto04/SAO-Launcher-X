@@ -700,7 +700,7 @@ private fun specOf(kind: com.aincrad.launcher.domain.model.MountKind): MountSpec
     // Griffin: badan singa (cokelat keemasan), dada & kepala elang putih, cakar elang kuning
     com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> MountSpec(25f, 13f, 26f, 11f, Color(0xFFB9834A), Color(0xFFE6CFA4), Color(0xFFF7F3EA), Color(0xFF2A2018), 16f, 13f)
     // Naga Aincrad: sisik ungu-nila, perut krem bersisik, tanduk emas, sirip ungu muda
-    com.aincrad.launcher.domain.model.MountKind.DRAGON -> MountSpec(28f, 17f, 34f, 14f, Color(0xFF5646A8), Color(0xFFE2C392), Color(0xFFB39DDB), Color(0xFFF3EEF9), 24f, 16f)
+    com.aincrad.launcher.domain.model.MountKind.DRAGON -> MountSpec(17f, 17f, 30f, 14.5f, Color(0xFF5646A8), Color(0xFFE2C392), Color(0xFFB39DDB), Color(0xFFF3EEF9), 24f, 16f)
 }
 
 /**
@@ -772,7 +772,7 @@ fun DrawScope.drawMountedAt(
     // Kaki binatang buas digitigrade (singa / naga): paha berotot, lutut ke depan, tumit ke belakang, telapak/cakar
     fun beastLeg(hip: V3, a: Float, lift: Float, scale: Float, front: Boolean) {
         val len = L * scale
-        val thick = if (isDragon) 6f else 4.4f
+        val thick = if (isDragon) 6.8f else 4.4f
         ell(V3(hip.x, hip.y - len * 0.16f, hip.z), V3(thick * 1.35f, len * 0.32f, thick * (if (front) 1.3f else 1.75f)), sp0.coat, strong = true)
         val swingZ = sin(a) * len * 0.45f
         val knee = V3(hip.x, hip.y - len * 0.42f, hip.z + (if (front) -len * 0.05f else len * 0.16f) + swingZ * 0.5f)
@@ -794,7 +794,7 @@ fun DrawScope.drawMountedAt(
         val lift = max(0f, -cos(phase + off)) * 0.7f * gait
         when {
             isGriffin && sz > 0 -> talonLeg(hip, a, lift)
-            isGriffin || isDragon -> beastLeg(hip, a, lift, if (isDragon && sz > 0) 0.88f else 1f, front = sz > 0)
+            isGriffin || isDragon -> beastLeg(hip, a, lift, 1f, front = sz > 0)
             else -> {
                 val knee = swing(hip, L * 0.5f, a)
                 val hoofP = swing(knee, L * 0.5f + R * 0.5f - bob, a - lift * sz)
