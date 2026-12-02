@@ -94,7 +94,8 @@ build and release, and the rules the owner has set.
   - Each area: 3 sub-zones, 3 mini bosses with unique drops (`domain/model/UniqueItems.kt`, 15%); main bosses (35% drop) in Ruins, Copper Hills, Labyrinth.
   - Bosses and NPC fighters cast telegraphed area skills (red circle, dodge with DASH); main bosses enrage below 50% HP.
   - Cross-area auto-walk: `navToArea` + `FieldRegions.route` (never through cities). The World Map has no ambush any more.
-- World Map (`SaoWorldMapScreen.kt`): tab Floor 1 (area info, WALK HERE / TELEPORT) and tab Aincrad F1–F7 (F2+ locked).
+- World Map (`SaoWorldMapScreen.kt`): tab Floor 1 (area info, WALK HERE / TELEPORT) and tab Aincrad F1–F7 (F2+ locked), drawn as floating islands (`ISLAND_POS`); F7 = Kahyangan Nirvana.
+- Mount size: `MountKind.sizeMul()` (griffin 2×, dragon 4×) in `MountRenderer.kt`; `riderHeight()` / `seat2D()` give the rider seat (dragon: neck).
 - Colosseum (`SaoColosseumScreen.kt`, stage `COLOSSEUM`): real-time fights in an elliptical arena region (`FieldRegions.arena`, Roman Colosseum size) with the field engine. Modes: Boss (pick/random), NPC (same/random level, 1–3 foes); PvP and Party are placeholders until online play exists.
 - Colosseum terrain: `FieldRegions.arenaRocks` (4 hills, 5 big rocks, 14 small rocks) block movement; monsters steer around obstacles in `stepToward`.
 - Save points (since v1.0.97): an altar in every city (`FieldRegions.townAltar`, drawn by `drawSaveAltar`) and every field area (`FieldRegion.altar`).
@@ -138,6 +139,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.101 (2026-12-02): griffin (eagle talons + lion paws, 2× size) and dragon (claws, membrane wings, 4× size, rider sits on the neck) redrawn with wide wings; Aincrad tab is a parchment floating-island map, F7 = Kahyangan Nirvana; house interiors have an analog joystick besides tap-to-move.
 - v1.0.100 (2026-12-02): SAO Pesan search, folding groups by date/sender, SAO spam filter + block.
 - v1.0.99 (2026-12-02): SAO Pesan can be the default SMS app so OTP codes arrive instantly (notification + copy code).
 - v1.0.98 (2026-12-02): job branches for all 6 classes (incl. Paladin/Guardian, Summoner), branch skills, per-class attack rhythm, summons/taunt/heal roles, Dark Knight combos.

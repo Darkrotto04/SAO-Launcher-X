@@ -98,6 +98,7 @@ import com.aincrad.launcher.ui.world.field.drawSaveAltar
 import com.aincrad.launcher.ui.world.field.drawMount
 import com.aincrad.launcher.ui.world.field.drawRiderLeg
 import com.aincrad.launcher.ui.world.field.saddleHeight
+import com.aincrad.launcher.ui.world.field.riderHeight
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -1518,7 +1519,7 @@ private fun DrawScope.drawTownPlayer(w: TownWalker, character: CharacterState, p
         drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(w.x - 26f, w.y - 7f), size = Size(52f, 14f))
         drawAvatarAt(character.look, accent, Offset(w.x, w.y), PLAYER_HEIGHT, pose, w.facing)
     } else {
-        val saddle = w.y - mount.kind.saddleHeight()
+        val saddle = w.y - mount.kind.riderHeight()
         val bounce = if (w.walking) abs(sin(w.phase)) * 4f else 0f
         drawMountedAt(mount.kind, character.look, accent, Offset(w.x, w.y), mount.kind.saddleHeight(), PLAYER_HEIGHT, w.yaw, w.phase, w.walking, w.time, pose)
         headY = saddle - PLAYER_HEIGHT * 0.47f

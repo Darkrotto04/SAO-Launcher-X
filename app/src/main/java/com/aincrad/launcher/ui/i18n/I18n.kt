@@ -1727,6 +1727,9 @@ object L {
         m["Ditandai bukan spam"] = "Marked as not spam"
         m["Blokir"] = "Block"
         m["Nomor diblokir (daftar blokir HP)"] = "Number blocked (phone block list)"
+        m["Kahyangan Nirvana"] = "Nirvana Sky Haven"
+        m["Pulau melayang di atas awan: kuil emas, taman surga dan Gerbang Nirvana. Lantai terakhir Aincrad."] = "A floating island above the clouds: a golden temple, heavenly gardens and the Nirvana Gate. The final floor of Aincrad."
+        m["Joystick atau ketuk lantai untuk berjalan · ketuk penghuni untuk bicara · jalan ke pintu bawah untuk keluar"] = "Use the joystick or tap the floor to walk · tap a resident to talk · walk to the bottom door to leave"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

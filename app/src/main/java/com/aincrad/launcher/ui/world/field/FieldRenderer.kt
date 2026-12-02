@@ -182,7 +182,7 @@ fun DrawScope.renderField(
                         drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(engine.px - 28f, engine.py - 8f), size = Size(56f, 16f))
                         drawAvatarAt(look, accent, Offset(engine.px, engine.py), PLAYER_HEIGHT, pose, engine.facing)
                     } else {
-                        val saddle = engine.py - mount.kind.saddleHeight()
+                        val saddle = engine.py - mount.kind.riderHeight()
                         val bounce = if (engine.walking) kotlin.math.abs(sin(engine.walkPhase)) * 4f else 0f
                         drawMountedAt(mount.kind, look, accent, Offset(engine.px, engine.py), mount.kind.saddleHeight(), PLAYER_HEIGHT, engine.yaw, engine.walkPhase, engine.walking, engine.time, pose)
                     }
@@ -208,7 +208,7 @@ fun DrawScope.renderField(
                 label(textMeasurer, n.type.label, n.x, n.y - 64f, Color(0xFFFFF59D), s)
             }
         }
-        val nameY = engine.py - PLAYER_HEIGHT - 20f - (engine.character.mountDef?.kind?.saddleHeight()?.minus(20f) ?: 0f)
+        val nameY = engine.py - PLAYER_HEIGHT - 20f - (engine.character.mountDef?.kind?.riderHeight()?.minus(20f) ?: 0f)
         if (!engine.dead) label(textMeasurer, playerName, engine.px, nameY, Color.White, s)
         engine.character.petDef?.let { pd ->
             val pp = engine.character.petProgress ?: com.aincrad.launcher.domain.model.PetProgress()
