@@ -1,0 +1,726 @@
+Mengunduh {0}	Downloading {0}
+Cari {0} atau ketik alamat	Search {0} or type an address
+Ukuran teks: {0}%	Text size: {0}%
+Tidak bisa membuka {0}	Can't open {0}
+Kamera tidak bisa dibuka: {0}	Camera can't be opened: {0}
+Gagal: {0}	Failed: {0}
+Dokumen tersimpan ({0})	Document saved ({0})
+Gagal menyimpan: {0}	Failed to save: {0}
+Rekam gagal (kode {0})	Recording failed (code {0})
+Dokumen → {0}	Document → {0}
+ · {0} halaman	 · {0} pages
+Makro · dekatkan 3–10 cm · {0}	Macro · move to 3–10 cm · {0}
+Fokus {0}%	Focus {0}%
+MF tidak didukung	MF not supported
+SIMPAN PDF ({0})	SAVE PDF ({0})
+Preset flagship	Flagship preset
+Foto: Pictures/SAO Camera · Video: Movies/SAO Camera · Dokumen: Documents/SAO Scan	Photos: Pictures/SAO Camera · Videos: Movies/SAO Camera · Documents: Documents/SAO Scan
+{0} dipilih	{0} selected
+Bagikan {0} item	Share {0} items
+{0} foto · {1} video	{0} photos · {1} videos
+Gagal memutar: {0}	Playback failed: {0}
+{0} lagu	{0} songs
+{0} file audio disembunyikan (voice note WhatsApp / terlalu pendek).	{0} audio files hidden (WhatsApp voice notes / too short).
+Putar/Jeda	Play/Pause
+Lagu terbaru & terpopuler (katalog Apple/iTunes): cuplikan 30 detik + putar penuh di aplikasi favorit	Newest & most popular songs (Apple/iTunes catalog): 30-second previews + full play in your favorite app
+Lirik tidak ditemukan	Lyrics not found
+Lirik tanpa sinkron · buka aplikasi Musik	Unsynced lyrics · open the Music app
+Lirik tidak ditemukan untuk \"{0}\".	No lyrics found for \"{0}\".
+↗ = dibuka di aplikasi/web resminya (Spotify, Apple Music, dll. tidak mengizinkan lagu diputar di aplikasi lain tanpa akun & SDK resmi).	↗ = opens in its official app/web (Spotify, Apple Music, etc. don't allow songs to play in other apps without an official account & SDK).
+Durasi minimum {0} detik	Minimum duration {0} seconds
+Gelap latar lirik {0}% (0 = transparan penuh)	Lyrics background darkness {0}% (0 = fully transparent)
+Ukuran teks {0}	Text size {0}
+{0} baris	{0} lines
+Di HyperOS, aktifkan juga: Setelan › Aplikasi › SAO Launcher X › Izin lainnya › \"Tampilkan jendela pop-up saat berjalan di latar\".	On HyperOS, also enable: Settings › Apps › SAO Launcher X › Other permissions › \"Display pop-up windows while running in the background\".
+Gagal memuat ({0}). Cek koneksi internet.	Failed to load ({0}). Check your internet connection.
+Buka {0}	Open {0}
+Cari \"{0}\" di {1}	Search \"{0}\" in {1}
+Layanan ini memutar lagu di aplikasinya sendiri sesuai akun & lisensi masing-masing.	These services play songs in their own apps according to each account & license.
+Putar penuh di {0}	Play full in {0}
+Chart diperbarui harian. Cuplikan 30 detik diputar di sini; ketuk PENUH ↗ untuk lagu lengkap di YouTube Music/Spotify/dll.	Charts update daily. 30-second previews play here; tap FULL ↗ for the full song in YouTube Music/Spotify/etc.
+Gratis & tanpa iklan: Audius, Internet Archive, dan radio internet publik.	Free & ad-free: Audius, Internet Archive, and public internet radio.
+AI gagal: {0}	AI failed: {0}
+⌂  Home	⌂  Home
+🔔  Notifikasi	🔔  Notifications
+⚙  Setelan cepat	⚙  Quick settings
+🔒  Kunci layar	🔒  Lock screen
+⏻  Menu daya	⏻  Power menu
+◫  Layar terpisah	◫  Split screen
+◉  SAO Kamera	◉  SAO Camera
+♪  SAO Musik	♪  SAO Music
+☎  SAO Telepon	☎  SAO Phone
+✕  Tutup menu  (ketuk bola 2x = Home)	✕  Close menu  (double-tap ball = Home)
+Pilih Wallpaper	Choose Wallpaper
+Item tidak dikenal.	Unknown item.
+Item ini belum dimiliki.	You don't own this item yet.
+Butuh LV {0} untuk memakai {1}.	Requires LV {0} to use {1}.
+Kamu sudah memiliki {0}.	You already own {0}.
+Gold tidak cukup.	Not enough Gold.
+Item ini tidak dijual.	This item isn't for sale.
+Kode {0} tidak valid.	Invalid {0} code.
+Kode ini sudah pernah diklaim.	This code has already been claimed.
+Berhasil! +{0} {1}.	Success! +{0} {1}.
+Pet tidak dikenal.	Unknown pet.
+Kamu sudah punya {0}.	You already have {0}.
+Butuh LV {0}.	Requires LV {0}.
+Sudah punya {0}.	Already owned: {0}.
+Pet belum dimiliki.	You don't own this pet yet.
+{0} sudah di tahap evolusi tertinggi.	{0} is already at the highest evolution stage.
+Pet butuh LV {0} untuk berevolusi.	Pet needs LV {0} to evolve.
+Butuh {0} Gold.	Requires {0} Gold.
+Quest tidak dikenal.	Unknown quest.
+Quest ini sudah berjalan.	This quest is already in progress.
+Quest ini sudah selesai.	This quest is already completed.
+Maksimal {0} quest berjalan.	Maximum {0} active quests.
+Gulungan tidak dikenal.	Unknown scroll.
+Gulungan ini tidak dijual.	This scroll isn't for sale.
+Kamu sudah mempelajari {0}.	You already learned {0}.
+Gold tidak cukup (butuh {0}).	Not enough Gold (need {0}).
+Selesaikan ujian Tetua dulu.	Complete the Elder's test first.
+Butuh LV {0} untuk bangkit.	Requires LV {0} to awaken.
+Pilih minimal 1 kelas tambahan.	Choose at least 1 extra class.
+Kamu sudah mencapai tingkat kelas tertinggi.	You have reached the highest class rank.
+Butuh LV {0} untuk naik kelas.	Requires LV {0} to class up.
+Tunggangan tidak dikenal.	Unknown mount.
+{0} butuh LV {1}.	{0} requires LV {1}.
+Serba bisa, cepat belajar.	Versatile, learns quickly.
++10% EXP dari semua sumber	+10% EXP from all sources
+Lincah dan kuat sihir, tubuh rapuh.	Agile and strong in magic, fragile body.
++15% MP maksimum	+15% max MP
+Kokoh seperti batu, lambat.	Sturdy as stone, slow.
+Insting pemburu, refleks tinggi.	Hunter instincts, high reflexes.
++6% peluang menghindar	+6% evasion chance
+Kekuatan gelap yang buas.	Savage dark power.
+Berkah cahaya dan keberuntungan.	Blessing of light and luck.
+Potion menyembuhkan 55% (bukan 40%)	Potions heal 55% (instead of 40%)
+Petarung pedang seimbang.	Balanced sword fighter.
+Tebasan 2.4x damage	Slash for 2.4x damage
+Tank berperisai, +15% DEF.	Shielded tank, +15% DEF.
+1.8x damage + musuh pingsan 1 giliran	1.8x damage + stuns the enemy for 1 turn
+Serangan cepat & kritikal, +10% crit.	Fast & critical attacks, +10% crit.
+Pasti kritikal 2.6x damage	Guaranteed critical 2.6x damage
+Penyihir, skill berbasis INT, +20% MP.	Spellcaster, INT-based skills, +20% MP.
+Damage sihir INT x4, tembus setengah DEF	Magic damage INT x4, pierces half DEF
+Penembak jitu, +5% crit.	Sharpshooter, +5% crit.
+2.2x damage, abaikan DEF	2.2x damage, ignores DEF
+Penyembuh cahaya.	Healer of light.
+Pulihkan 35% HP + damage INT x2	Restore 35% HP + INT x2 damage
+Pria	Male
+Wanita	Female
+Pendek	Short
+Jabrik	Spiky
+Panjang	Long
+Kuncir	Ponytail
+Tajam	Sharp
+Sayu	Droopy
+Kucing	Cat
+Senyum	Smile
+Datar	Neutral
+Ceria	Cheerful
+Garang	Fierce
+Sedih	Sad
+Tirus	Slim
+Semua atribut +2, ATK/DEF +8%, {0} lebih kuat	All attributes +2, ATK/DEF +8%, stronger {0}
+Semua atribut +4, ATK/DEF +16%, aura kelas	All attributes +4, ATK/DEF +16%, class aura
+Semua atribut +6, ATK/DEF +24%, gelar legenda	All attributes +6, ATK/DEF +24%, legendary title
+Kelas awal	Starting class
+{0} (LV {1}) muncul!	{0} (LV {1}) appeared!
+CRITICAL! Kamu menebas {0} damage.	CRITICAL! You slash for {0} damage.
+Kamu menyerang: {0} damage.	You attack: {0} damage.
+MP tidak cukup untuk {0}.	Not enough MP for {0}.
+{0}! {1} damage.	{0}! {1} damage.
+{0}! {1} damage, musuh pingsan.	{0}! {1} damage, enemy stunned.
+{0}! {1} damage sihir.	{0}! {1} magic damage.
+{0}! {1} damage menembus armor.	{0}! {1} armor-piercing damage.
+Potion habis.	Out of potions.
+Minum potion: +{0} HP.	Drank a potion: +{0} HP.
+Berhasil kabur.	Escaped successfully.
+Gagal kabur!	Failed to escape!
+{0} dikalahkan! +{1} EXP, +{2} Gold.	{0} defeated! +{1} EXP, +{2} Gold.
+{0} pingsan dan tidak bisa menyerang.	{0} is stunned and can't attack.
+Kamu menghindari serangan {0}.	You dodged {0}'s attack.
+{0} menyerang: {1} damage.	{0} attacks: {1} damage.
+HP habis... Kamu kembali ke Town of Beginnings.	HP depleted... You return to the Town of Beginnings.
+Pedang besi standar untuk petualang pemula.	Standard iron sword for beginner adventurers.
+Belati ringan.	Light dagger.
+Tongkat kayu ek pemula.	Beginner oak staff.
+Busur pemburu.	Hunter's bow.
+Rapier ringan, serangan cepat.	Light rapier, fast attacks.
+Pedang panjang ksatria.	A knight's longsword.
+Tongkat bertatah permata biru.	Staff inlaid with blue gems.
+Bilah kristal yang berkilau biru.	A crystal blade glowing blue.
+Anak panah sekencang badai.	Arrows as fast as a storm.
+Pedang hitam dari lantai tertinggi.	A black sword from the highest floor.
+Tongkat cahaya para bijak.	Staff of light of the sages.
+Tudung kain sederhana.	Simple cloth hood.
+Helm besi yang kokoh.	Sturdy iron helm.
+Mahkota tipis penyalur mana.	Thin circlet that channels mana.
+Mahkota bersisik naga.	Dragon-scaled crown.
+Mantel kulit ringan.	Light leather coat.
+Zirah rantai baja.	Steel chain armor.
+Mantel panjang hitam, tahan tebasan.	Long black coat, slash-resistant.
+Zirah bersayap emas.	Golden winged armor.
+Perisai kecil perunggu.	Small bronze shield.
+Perisai ksatria berlambang salib.	Knight's shield with a cross emblem.
+Perisai legendaris penangkal sihir.	Legendary shield that repels magic.
+Cincin perak pembawa keberuntungan.	Silver ring that brings luck.
+Liontin yang memperkuat konsentrasi.	Pendant that strengthens focus.
+Jimat merah membara.	Burning red amulet.
+Berkilau seperti langit malam.	Sparkles like the night sky.
+Sepatu nyaman untuk perjalanan jauh.	Comfortable boots for long journeys.
+Langkah seringan angin.	Steps as light as the wind.
+Jejak api yang tak pernah padam.	A trail of fire that never dies.
+Pedang satu tangan.	One-handed sword.
+Belati cepat untuk assassin.	Fast dagger for assassins.
+Tongkat penyalur sihir.	Magic-channeling staff.
+Busur jarak jauh.	Long-range bow.
+Pelindung kepala.	Head protection.
+Zirah badan.	Body armor.
+Perisai penahan serangan.	Shield that blocks attacks.
+Cincin bertuah.	Enchanted ring.
+Kalung pelindung jiwa.	Necklace that guards the soul.
+Anting penajam indra.	Earring that sharpens the senses.
+Sepatu perjalanan.	Travel boots.
+{0} Material {1} (Tier {2}), kualitas {3}.	{0} Material {1} (Tier {2}), {3} quality.
+Kuda Poni	Pony
+Tunggangan pemula yang jinak.	A tame beginner mount.
+Kuda Perang	Warhorse
+Kuda berzirah, tangguh di medan perang.	Armored horse, tough on the battlefield.
+Serigala Bayangan	Shadow Wolf
+Serigala raksasa secepat angin malam.	Giant wolf as fast as the night wind.
+Griffin Langit	Sky Griffin
+Setengah elang, setengah singa.	Half eagle, half lion.
+Naga Aincrad	Aincrad Dragon
+Tunggangan tertinggi: naga bersayap merah.	The ultimate mount: a red-winged dragon.
+Jurus khas class kamu.	Your class's signature move.
+Pulih	Heal
+Pulihkan 25% HP.	Restore 25% HP.
+Tebasan berputar mengenai musuh di sekitar.	A spinning slash that hits nearby enemies.
+Mawar Hitam	Black Rose
+Mawar Hitam ({0})	Black Rose ({0})
+Gabungan {0} kelas, semua atribut +{1}, ATK/DEF +10%	Fusion of {0} classes, all attributes +{1}, ATK/DEF +10%
+Kecepatan +{0}%	Speed +{0}%
+Berkah Harian	Daily Blessing
+Bonus login hari ini sudah diklaim	Today's login bonus has been claimed
+Swipe ke bawah	Swipe down
+Swipe ke atas	Swipe up
+Swipe ke kiri	Swipe left
+Swipe ke kanan	Swipe right
+Ketuk 2x	Double tap
+Tekan lama	Long press
+Tidak ada	None
+Buka Main Menu	Open Main Menu
+Cari aplikasi	Search apps
+Berita SAO World	SAO World News
+Kalung	Collar
+Jimat	Charm
+Kalung Kulit	Leather Collar
+Kalung sederhana, serangan pet +3.	Simple collar, pet attack +3.
+Kalung Kristal	Crystal Collar
+Kristal Aincrad, serangan +10 & buff +1.	Aincrad crystal, attack +10 & buff +1.
+Kalung Taring Naga	Dragon Fang Collar
+Taring naga, serangan +28 & buff +2.	Dragon fang, attack +28 & buff +2.
+Rompi Kain	Cloth Vest
+Buff atribut pet +1.	Pet attribute buff +1.
+Zirah Mithril Mini	Mini Mithril Armor
+Buff +3, serangan +4.	Buff +3, attack +4.
+Jimat Semanggi	Clover Charm
+Keberuntungan kecil: serangan +2, buff +1.	Small luck: attack +2, buff +1.
+Jimat Bintang	Star Charm
+Cahaya bintang: serangan +12, buff +2.	Starlight: attack +12, buff +2.
+Memulihkan 40% HP.	Restores 40% HP.
+Memulihkan 50% MP.	Restores 50% MP.
+Herbal	Herb
+Tanaman obat dari padang.	Medicinal plant from the plains.
+Bijih Tembaga	Copper Ore
+Bahan tempa dasar.	Basic forging material.
+Kulit Babi Hutan	Boar Hide
+Jeli Slime	Slime Jelly
+Taring Serigala	Wolf Fang
+Sengat Tawon	Hornet Stinger
+Lencana Kobold	Kobold Badge
+Ranting Treant	Treant Branch
+Mahkota Chieftain	Chieftain Crown
+Drop langka Kobold Chieftain.	Rare drop from Kobold Chieftain.
+Petani Rowan	Farmer Rowan
+Petani	Farmer
+Pemburu Kael	Hunter Kael
+Pemburu	Hunter
+Nelayan Dido	Fisher Dido
+Nelayan	Fisher
+Kelasi Rina	Sailor Rina
+Kelasi	Sailor
+Penjaga Lisel	Ranger Lisel
+Penjaga Hutan	Forest Ranger
+Peracik Nim	Brewer Nim
+Peracik	Brewer
+Kapten Bram	Captain Bram
+Kapten	Captain
+Penambang Dorn	Miner Dorn
+Penambang	Miner
+Tukang Roti Sela	Baker Sela
+Tukang Roti	Baker
+Cendekia Ivo	Scholar Ivo
+Cendekia	Scholar
+Nenek Hana	Granny Hana
+Warga	Villager
+Kadet Rio	Cadet Rio
+Kadet Garda	Guard Cadet
+Tukang Kapal Gus	Shipwright Gus
+Tukang Kapal	Shipwright
+Koki Mara	Cook Mara
+Koki	Cook
+Anak Pasar Tio	Market Kid Tio
+Anak Pasar	Market Kid
+Penempa Zirah Vik	Armorer Vik
+Penempa	Armorer
+Tabib Elsa	Medic Elsa
+Tabib	Medic
+Pengintai Rook	Scout Rook
+Pengintai	Scout
+Penenun Ilya	Weaver Ilya
+Penenun	Weaver
+Penyair Fen	Bard Fen
+Penyair	Bard
+Peramal Oona	Seer Oona
+Peramal	Seer
+Babi Perusak Ladang	Field-Wrecking Boars
+Babi hutan merusak ladangku. Usir mereka di padang selatan.	Wild boars are wrecking my fields. Drive them off in the southern plains.
+Ramuan Panen	Harvest Brew
+Petikkan herbal untuk ramuan panen.	Pick herbs for the harvest brew.
+Lendir di Kebun	Slime in the Garden
+Slime biru menyumbat irigasi. Bersihkan!	Blue slimes are clogging the irrigation. Clear them out!
+Kalahkan Dire Wolf di Whisper Woods.	Defeat Dire Wolves in Whisper Woods.
+Sengat Berbisa	Venomous Stings
+Giant Hornet makin banyak. Kurangi jumlahnya.	Giant Hornets keep multiplying. Thin their numbers.
+Pengintai Kobold	Kobold Scouts
+Kobold Scout mengintai jalan. Hadang mereka.	Kobold Scouts are watching the roads. Stop them.
+Danau Tercemar	Polluted Lake
+Slime mengotori Danau Cermin. Bersihkan tepiannya.	Slimes are polluting Mirror Lake. Clean its shores.
+Tawon Dermaga	Dock Hornets
+Hornet bersarang dekat danau. Usir mereka.	Hornets are nesting near the lake. Drive them off.
+Tembaga untuk Kapal	Copper for the Ship
+Kapal butuh paku tembaga. Tambang bijih di Copper Hills.	The ship needs copper nails. Mine ore in Copper Hills.
+Bajak Laut Kobold	Kobold Pirates
+Kobold mencuri muatan. Kalahkan mereka.	Kobolds are stealing cargo. Defeat them.
+Treant Gila	Rampaging Treants
+Little Treant mengamuk. Tenangkan mereka.	Little Treants are rampaging. Calm them down.
+Kawanan Serigala	Wolf Pack
+Kawanan Dire Wolf mendekati desa.	A pack of Dire Wolves is approaching the village.
+Daun Penyembuh	Healing Leaves
+Aku butuh banyak herbal untuk desa elf.	I need lots of herbs for the elf village.
+Racun Tawon	Hornet Venom
+Kumpulkan sengat dari Giant Hornet.	Collect stingers from Giant Hornets.
+Garis Depan	Front Line
+Pukul mundur pasukan Kobold.	Push back the Kobold forces.
+Kepala Suku	The Chieftain
+Tumbangkan Kobold Chieftain sekali lagi.	Bring down the Kobold Chieftain once more.
+Tambang Benteng	Fortress Mine
+Benteng butuh bijih untuk senjata.	The fortress needs ore for weapons.
+Akar Pengganggu	Troublesome Roots
+Treant merusak terowongan tambang.	Treants are damaging the mine tunnels.
+Gandum Liar	Wild Wheat
+Petik herbal gandum liar untuk roti festival.	Pick wild wheat herbs for the festival bread.
+Pencuri Tepung	Flour Thieves
+Babi hutan menyerbu gudang tepung!	Wild boars are raiding the flour storehouse!
+Sampel Lendir	Slime Samples
+Aku meneliti Blue Slime. Kalahkan beberapa untuk sampel.	I'm studying Blue Slimes. Defeat a few for samples.
+Batu Bertuliskan Rune	Rune-Inscribed Stones
+Bijih tembaga menyimpan rune kuno. Bawakan untukku.	Copper ore holds ancient runes. Bring me some.
+Ramuan Nenek	Granny's Remedy
+Lututku sakit. Tolong petikkan herbal.	My knees hurt. Please pick some herbs for me.
+Serigala di Kebun	Wolves in the Garden
+Serigala menakuti ayam-ayamku.	Wolves are scaring my chickens.
+Latihan Pertama	First Training
+Uji pedangmu melawan Wild Boar bersamaku.	Test your sword against Wild Boars with me.
+Patroli Hutan	Forest Patrol
+Bantu patroliku menghadang Dire Wolf.	Help my patrol hold off the Dire Wolves.
+Papan Lambung	Hull Planks
+Kapal bocor! Aku butuh bijih untuk paku.	The ship is leaking! I need ore for nails.
+Tawon di Tiang Layar	Hornets on the Mast
+Giant Hornet bersarang di tiang layar.	Giant Hornets are nesting on the mast.
+Rempah Laut	Sea Spices
+Herbal pantai untuk sup ikan istimewa.	Coastal herbs for a special fish soup.
+Daging Babi Panggang	Roast Boar
+Pesanan pesta! Buru Wild Boar.	A feast order! Hunt Wild Boars.
+Kucing Hilang… eh, Slime	Lost Cat… er, Slime
+Slime menelan bolaku! Kalahkan mereka.	A slime swallowed my ball! Defeat them.
+Bijih Zirah	Armor Ore
+Zirah benteng butuh banyak bijih.	The fortress armor needs lots of ore.
+Uji Zirah Baru	New Armor Trial
+Kalahkan Kobold untuk menguji zirah buatanku.	Defeat Kobolds to test my new armor.
+Persediaan Tabib	Medic's Supplies
+Prajurit terluka. Kumpulkan herbal penyembuh.	Soldiers are wounded. Gather healing herbs.
+Mata-mata Kobold	Kobold Spies
+Kobold mengintai benteng dari dataran utara.	Kobolds are spying on the fortress from the northern plains.
+Penguasa Labirin	Lord of the Labyrinth
+Kalahkan Kobold Overlord di Labirin Kobold.	Defeat the Kobold Overlord in the Kobold Labyrinth.
+Benang Lendir	Slime Thread
+Lendir slime jadi benang terbaik. Kumpulkan!	Slime goo makes the finest thread. Collect it!
+Pewarna Alami	Natural Dye
+Herbal hutan untuk pewarna kain elf.	Forest herbs for elven fabric dye.
+Lagu Serigala	Wolf Song
+Laguku butuh kisah nyata: kalahkan Dire Wolf.	My song needs a true story: defeat Dire Wolves.
+Balada Treant	Treant Ballad
+Kisah Treant Purba! Kalahkan Treant.	The tale of the Ancient Treant! Defeat Treants.
+Penglihatan Tawon	Hornet Vision
+Aku melihat kawanan Hornet dalam mimpiku.	I saw a swarm of Hornets in my dream.
+Langkah Pertama	First Steps
+Kalahkan Wild Boar di padang selatan.	Defeat Wild Boars in the southern plains.
+Tanaman Obat	Medicinal Plants
+Kumpulkan Herbal yang bercahaya.	Gather glowing Herbs.
+Tambang Tembaga	Copper Mine
+Tambang bijih di bebatuan timur.	Mine ore in the eastern rocks.
+Hama Ladang	Field Pests
+Basmi Blue Slime.	Exterminate Blue Slimes.
+Serigala Malam	Night Wolves
+Usir Dire Wolf di hutan tengah.	Drive off Dire Wolves in the central forest.
+Sarang Tawon	Hornet Nest
+Kalahkan Giant Hornet.	Defeat Giant Hornets.
+Pemburu Kobold	Kobold Hunter
+Kalahkan Kobold Scout di utara.	Defeat Kobold Scouts in the north.
+Penguasa Lantai	Floor Lord
+Kalahkan Kobold Chieftain di sarang barat laut.	Defeat the Kobold Chieftain in the northwest lair.
+Angin	Wind
+Tanah	Earth
+Petir	Lightning
+Cahaya	Light
+Bayangan	Shadow
+Tebasan angin jarak jauh ke satu musuh.	Long-range wind slash at one enemy.
+Bola api meledak dan membakar musuh di sekitar target.	A fireball explodes and burns enemies around the target.
+Ledakan es di sekeliling. Musuh membeku 2 detik.	An ice burst all around. Enemies freeze for 2 seconds.
+Duri batu muncul dari tanah di bawah target.	Stone spikes erupt from the ground under the target.
+Petir menyambar target dan musuh di sekitarnya.	Lightning strikes the target and nearby enemies.
+Tombak cahaya menembus satu musuh dan memulihkan 10% HP.	A lance of light pierces one enemy and restores 10% HP.
+Skill rahasia Mawar Hitam: kelopak hitam menebas semua musuh di sekitar.	Black Rose secret skill: black petals slash all nearby enemies.
+Berapa jumlah lantai kastil melayang Aincrad?	How many floors does the floating castle Aincrad have?
+Siapa penguasa lantai 1 yang harus dikalahkan untuk membuka lantai 2?	Who is the floor 1 lord that must be defeated to unlock floor 2?
+Desa elf yang dijaga Pohon Dunia bernama…	The elf village guarded by the World Tree is called…
+Apa yang tercatat di Monumen Kehidupan Dawnhold?	What is recorded on Dawnhold's Monument of Life?
+Harga barang	Item prices
+Nama para pemain	Players' names
+Peta lantai	Floor maps
+Daftar monster	Monster list
+Bunga apa yang menjadi lambang kelas rahasia?	Which flower is the emblem of the secret class?
+Mawar Putih	White Rose
+Lili Merah	Red Lily
+Teratai	Lotus
+Ukuran huruf {0}%	Font size {0}%
+Tinggi keyboard {0}%	Keyboard height {0}%
+{0}, level {1}, HP {2} persen	{0}, level {1}, HP {2} percent
+{0} poin tersedia	{0} points available
+Tambah {0}	Add {0}
+Serangan +{0}	Attack +{0}
+Pertahanan +{0}	Defense +{0}
+Folder untuk {0}	Folder for {0}
+Kontak \"{0}\" tidak ditemukan.	Contact \"{0}\" not found.
+{0}j {1}m	{0}h {1}m
+Slot {0} kosong: item ini menambah kekuatan.	{0} slot is empty: this item adds power.
+Lebih kuat dari {0} (skor +{1}).	Stronger than {0} (score +{1}).
+Lebih lemah dari {0} (skor {1}).	Weaker than {0} (score {1}).
+Setara dengan {0}.	Equal to {0}.
+OPTIMIZE · {0} item lebih baik	OPTIMIZE · {0} better items
+TAS · {0} item	BAG · {0} items
+Harga jual: {0} Gold	Sell price: {0} Gold
+BUTUH LV {0}	REQUIRES LV {0}
+Ukuran ikon {0}%	Icon size {0}%
+Ukuran font {0}	Font size {0}
+Ukuran jam {0}%	Clock size {0}%
+Gelap panel ikon {0}%	Icon panel darkness {0}%
+Gelapkan latar {0}%	Dim wallpaper {0}%
+Transparansi bola {0}%	Ball transparency {0}%
+Ukuran bola {0}dp	Ball size {0}dp
+Sudah versi terbaru ({0}).	Already the latest version ({0}).
+Versi {0} tersedia · unduh {1}	Version {0} available · download {1}
+ (patch, APK penuh {0})	 (patch, full APK {0})
+ (APK penuh)	 (full APK)
+{0}… {1}%	{0}… {1}%
+SEMBUNYIKAN APLIKASI ({0}) · tetap bisa dicari	HIDDEN APPS ({0}) · still searchable
+📁 {0} · {1} kontak	📁 {0} · {1} contacts
+SEMBUNYIKAN KONTAK ({0})	HIDDEN CONTACTS ({0})
+ · {0} app	 · {0} apps
+Item \"{0}\" tidak ditemukan.	Item \"{0}\" not found.
+Slot {0} kosong	Slot {0} empty
+Sword Skill	Sword Skill
+Buang item \"{0}\" dari Inventory?\n(uninstall aplikasi)	Discard item \"{0}\" from Inventory?\n(uninstall app)
+Skill \"{0}\" belum bisa digunakan di perangkat ini.	Skill \"{0}\" can't be used on this device yet.
+Lepas \"{0}\" dari slot {1}?	Remove \"{0}\" from slot {1}?
+{0} tidak punya nomor telepon.	{0} has no phone number.
+{0} tidak terpasang.	{0} is not installed.
+HP menolak perubahan ini. Coba pakai pengaturan Xiaomi: Settings > Additional settings > Full screen display.	The phone rejected this change. Try the Xiaomi setting: Settings > Additional settings > Full screen display.
+Navigasi gesture aktif di semua aplikasi. Swipe dari tepi bawah = Home, dari tepi kiri/kanan = Back.\n\nJika tidak berubah, restart HP sekali.	Gesture navigation is active in all apps. Swipe from the bottom edge = Home, from the left/right edge = Back.\n\nIf nothing changes, restart the phone once.
+Gagal membuka {0}.	Failed to open {0}.
+\n\nLEVEL UP!  LV {0}	\n\nLEVEL UP!  LV {0}
+Selamat! Kamu naik ke LV {0}.\n+{1} stat points.\n\nBuka Character Status untuk membagi poin.	Congratulations! You reached LV {0}.\n+{1} stat points.\n\nOpen Character Status to assign points.
+Karakter di slot {0} dihapus.	Character in slot {0} deleted.
+Optimize: {0} item diganti.\n	Optimize: {0} items replaced.\n
+Lapor ke {0}: pakai Teleport di Aula Utama {1}.	Report to {0}: use the Teleport in the {1} Main Hall.
+Berjalan ke {0}…	Walking to {0}…
+Kembali ke {0} untuk melapor…	Returning to {0} to report…
+Gulungan dipelajari! {0} terpasang di slot skill (atur di menu Skill).	Scroll learned! {0} equipped in a skill slot (set it in the Skill menu).
+Tetua menatapmu bingung. \"Aku tidak mengerti maksudmu, Nak.\"	The Elder looks at you, puzzled. \"I don't understand what you mean, child.\"
+KELAS RAHASIA BANGKIT!\nKamu sekarang {0}.\nSkill rahasia Black Rose Requiem terpasang di SKILL 2.	SECRET CLASS AWAKENED!\nYou are now {0}.\nSecret skill Black Rose Requiem equipped in SKILL 2.
+NAIK KELAS! Kamu sekarang {0}.\n{1}.	CLASS UP! You are now {0}.\n{1}.
+Floor Boss butuh LV {0}. Hunt dulu untuk naik level.	Floor Boss requires LV {0}. Hunt first to level up.
+Menang melawan {0}: +{1} EXP, +{2} Gold.	Won against {0}: +{1} EXP, +{2} Gold.
+ Drop: {0}. Pasang di STATUS.	 Drop: {0}. Equip it in STATUS.
+Butuh LV {0} untuk teleport ke {1}.	Requires LV {0} to teleport to {1}.
+Gold kurang. Teleport ke {0} butuh {1} Gold.	Not enough Gold. Teleport to {0} costs {1} Gold.
+✦ Teleport ke {0}	✦ Teleport to {0}
+Perjalanan antar kota hanya lewat Kristal Teleport di Aula Utama kota ({0}).	Travel between cities is only via the Teleport Crystal in the city's Main Hall ({0}).
+QUEST SELESAI: {0}\n+{1} EXP, +{2} Gold{3}{4}	QUEST COMPLETE: {0}\n+{1} EXP, +{2} Gold{3}{4}
+QUEST SELESAI: {0}\n+{1} EXP, +{2} Gold{3}	QUEST COMPLETE: {0}\n+{1} EXP, +{2} Gold{3}
+Kamu mendapatkan {0}! Tunggangan langsung dinaiki.	You got {0}! Mounted right away.
+Item drop: {0}! Pasang di Status.	Item drop: {0}! Equip it in Status.
+Drop {0} (duplikat) dijual: +{1} Gold	Drop {0} (duplicate) sold: +{1} Gold
+Pet naik ke LV {0}!	Pet reached LV {0}!
+Target \"{0}\" tercapai!\nKetuk quest di panel kiri → LAPOR ke {1}.	Target \"{0}\" reached!\nTap the quest in the left panel → REPORT to {1}.
+{0} segera hadir di update berikutnya.	{0} is coming in the next update.
+Pilih item untuk Sword Skill slot {0}	Choose an item for Sword Skill slot {0}
+Kategori: {0}	Category: {0}
+Otomatis ({0})	Automatic ({0})
+Pendidikan	Education
+Berita nyata · {0}	Real news · {0}
+{0} mnt lalu	{0} min ago
+{0} jam lalu	{0} h ago
+{0} hari lalu	{0} days ago
+  memuat…	  loading…
+Putar/Stop	Play/Stop
+COLOSSEUM · RONDE {0}	COLOSSEUM · ROUND {0}
+Tetua Maren	Elder Maren
+Pandai Besi Odo	Blacksmith Odo
+Alkemis Sela	Alchemist Sela
+Saudagar Rafi	Merchant Rafi
+Pawang Liora	Tamer Liora
+Kapten Garda	Guard Captain
+Laksamana Bren	Admiral Bren
+Tetua Valen	Elder Valen
+Empu Grom	Master Smith Grom
+Alkemis Nyx	Alchemist Nyx
+Saudagar Kael	Merchant Kael
+Penjinak Drakon	Drake Tamer
+Komandan Hale	Commander Hale
+Juru Kisah Orin	Storyteller Orin
+Tetua Elowen	Elder Elowen
+Penempa Thalor	Smith Thalor
+Peracik Lyra	Brewer Lyra
+Saudagar Fae	Merchant Fae
+Penunggang Griffin Sena	Griffin Rider Sena
+Penjaga Akar	Root Warden
+Penjaga Pohon Aeris	Tree Keeper Aeris
+Tetua Aldric	Elder Aldric
+Pandai Besi Brom	Blacksmith Brom
+Alkemis Mira	Alchemist Mira
+Saudagar Fenn	Merchant Fenn
+Penjaga Kandang Tara	Stablekeeper Tara
+Penjaga Gerbang	Gatekeeper
+Pemandu Yui	Guide Yui
+Guru Kelas Heath	Class Master Heath
+Penjaga Kristal Teleport	Teleport Crystal Keeper
+Ah, {0}! Senang melihatmu kembali di {1}.	Ah, {0}! Good to see you back in {1}.
+Hei {0}! Butuh pedang yang lebih tajam?	Hey {0}! Need a sharper sword?
+Selamat datang, {0}. Jaga kesehatanmu di luar sana.	Welcome, {0}. Take care of yourself out there.
+Wah, {0}! Pelanggan favoritku datang.	Oh, {0}! My favorite customer is here.
+Halo {0}! Hewan-hewanku sedang semangat hari ini.	Hello {0}! My animals are lively today.
+Salam, {0}. Gerbang siap dibuka kapan pun.	Greetings, {0}. The gate is ready to open anytime.
+Halo {0}! Ada yang ingin kau ketahui tentang Aincrad?	Hello {0}! Anything you want to know about Aincrad?
+{0}, kekuatanmu terus tumbuh. Mari kita lihat.	{0}, your strength keeps growing. Let's take a look.
+Selamat datang di Aula Utama, {0}. Kristal ini menghubungkan semua kota. Perjalanan antar kota hanya lewat sini.	Welcome to the Main Hall, {0}. This crystal connects all cities. Travel between cities is only through here.
+Oh, {0}! Kebetulan sekali, aku butuh bantuan.	Oh, {0}! What luck, I need some help.
+Kau telah menyelesaikan semua tugas di lantai ini. Aincrad bangga padamu!	You've completed every task on this floor. Aincrad is proud of you!
+Luar biasa! \"{0}\" selesai. Terimalah hadiahmu: {1} EXP, {2} Gold.	Amazing! \"{0}\" complete. Accept your reward: {1} EXP, {2} Gold.
+Tugasmu: {0}. {1} ({2}/{3})\nHadiah: {4} EXP, {5} Gold.	Your task: {0}. {1} ({2}/{3})\nReward: {4} EXP, {5} Gold.
+Potion segar! HP dan MP Potion siap menemani perburuanmu.	Fresh potions! HP and MP Potions ready for your hunt.
+Jual hasil buruanmu di sini. Ada juga barang premium dan penukaran kode kupon.	Sell your loot here. There are also premium goods and coupon code redemption.
+Tungganganmu terlihat sehat! Mau ganti atau turun?	Your mount looks healthy! Want to switch or dismount?
+Pilih tunggangan. Semakin tinggi grade, semakin cepat. Puncaknya: Naga!	Choose a mount. The higher the grade, the faster. The best: a Dragon!
+Gerbang kota. Mau bertarung di Colosseum, menantang penguasa lantai, atau keluar kota?	City gate. Fight in the Colosseum, challenge the floor lord, or leave the city?
+Gerbang kota lain di field terkunci; pindah kota hanya lewat kristal ini.	Other city gates in the field are locked; change cities only through this crystal.
+Kau telah mencapai puncak: {0}. Legenda Aincrad menyebut namamu.	You have reached the peak: {0}. Aincrad's legends speak your name.
+Hadiah: {0}.	Reward: {0}.
+NAIK KELAS → {0}	CLASS UP → {0}
+✿ Mawar Hitam bersemi di dalam dirimu: {0}.	✿ The Black Rose blooms within you: {0}.
+…bisikkan sesuatu	…whisper something
+Tetua mendekat. \"Ada yang ingin kau bisikkan padaku?\"	The Elder leans in. \"Is there something you wish to whisper to me?\"
+\"Kode itu… Mawar Hitam. Jawab ujianku ({0}/{1}).\"	\"That code… the Black Rose. Answer my test ({0}/{1}).\"
+\"Salah. Ulangi dari awal.\" (Tanya Pemandu bila ragu.)	\"Wrong. Start over.\" (Ask the Guide if unsure.)
+\"Kau lulus. Kelas rahasia Mawar Hitam menggabungkan sampai {0} kelas. Pilih hingga {1} kelas tambahan.\"	\"You passed. The secret Black Rose class combines up to {0} classes. Choose up to {1} extra classes.\"
+Syarat: LV {0} (kamu {1}) · {2} Gold (kamu {3})	Requirements: LV {0} (you {1}) · {2} Gold (you {3})
+ (dasar)	 (base)
+Elemen {0} · ATK {1} · Buff {2} +{3}	Element {0} · ATK {1} · Buff {2} +{3}
+ · LV {0} · Tahap {1}/3	 · LV {0} · Stage {1}/3
+{0} siap	{0} ready
+[Utama] 	[Main] 
+Selesai, lapor ke {0}	Done, report to {0}
+Area: {0} · Pemberi: {1}	Area: {0} · Giver: {1}
+Hadiah: {0} EXP, {1} Gold	Reward: {0} EXP, {1} Gold
+Quest aktif: {0}/{1}	Active quests: {0}/{1}
+Murid Tempa	Smith Apprentice
+Guru sedang menempa pedang pesanan kapten.	Master is forging the captain's sword order.
+Senjata di dinding itu semua buatan kami!	Every weapon on that wall is our work!
+Pilih senjata sesuai kelasmu ya.	Pick a weapon that fits your class.
+Pelanggan Tua	Old Customer
+Ramuan hijau itu bikin mual, tapi manjur.	That green potion makes you queasy, but it works.
+Selalu bawa potion MP sebelum ke dungeon.	Always bring MP potions before a dungeon.
+Kuali itu tak pernah berhenti bergelembung…	That cauldron never stops bubbling…
+Penjaga Brankas	Vault Keeper
+Brankas ini aman dari pencuri Kobold.	This vault is safe from Kobold thieves.
+Tukar Diamond? Bicara dengan bos di meja.	Exchange Diamonds? Talk to the boss at the counter.
+Jangan sentuh peti itu!	Don't touch that chest!
+Terima kasih! Semoga cocok di tanganmu.	Thank you! Hope it suits your hand.
+Ini ramuanmu. Hati-hati di luar sana!	Here's your potion. Be careful out there!
+Transaksi beres. Ini Gold-mu.	Deal done. Here's your Gold.
+Selamat datang di bengkelku, {0}! Ketuk barang untuk membandingkan dengan perlengkapanmu.	Welcome to my workshop, {0}! Tap an item to compare it with your gear.
+Halo {0}~ Potion segar baru saja selesai diracik.	Hello {0}~ Fresh potions just finished brewing.
+Ah, {0}! Mau jual hasil buruan atau lihat barang langka?	Ah, {0}! Want to sell loot or see rare goods?
+{0}? Slot {1}-mu masih kosong, ini pas!	{0}? Your {1} slot is still empty, this fits!
+Pilihan bagus! Lebih kuat dari {0}.	Good choice! Stronger than {0}.
+Hmm, {0} milikmu masih lebih kuat.	Hmm, your {0} is still stronger.
+EQUIPMENT CADANGAN ({0})	SPARE EQUIPMENT ({0})
+{0}? Kuhargai {1} Gold.	{0}? I'll pay {1} Gold.
+JUAL +{0}	SELL +{0}
+   (God hanya di tier 5-6)	   (God only at tier 5-6)
+{0}  ·  Dimiliki: {1}	{0}  ·  Owned: {1}
+Harga jual {0} / pcs	Sell price {0} / pcs
+JUAL SEMUA (+{0})	SELL ALL (+{0})
+Paket dasar	Base pack
+Poin atribut: {0}	Attribute points: {0}
+MP maks	Max MP
+{0}/{1} slot	{0}/{1} slots
+Harga jual: {0} / pcs	Sell price: {0} / pcs
+ · dipakai {0}	 · used by {0}
+Kecepatan +{0}% · {1}	Speed +{0}% · {1}
+GULUNGAN DIPELAJARI · ketuk untuk pasang di SLOT {0}	LEARNED SCROLLS · tap to equip in SLOT {0}
+Katedral	Cathedral
+Benteng Utama	Main Fortress
+Aula Elder	Elder Hall
+Balai Pelabuhan	Harbor Hall
+Kastil	Castle
+Balai Tetua	Elder's Hall
+Pandai Besi	Blacksmith
+Kandang	Stable
+Rumah	House
+Gudang	Warehouse
+Sarang Naga	Dragon's Nest
+Cuaca bagus untuk berburu hari ini!	Great weather for hunting today!
+Katanya ada mini boss di tiap zona.	They say every zone has a mini boss.
+Roti Sela paling enak se-Aincrad.	Sela's bread is the best in all of Aincrad.
+Sudah coba masuk ke rumah-rumah warga?	Have you tried visiting the villagers' houses?
+Hati-hati di Labirin Kobold…	Be careful in the Kobold Labyrinth…
+Overlord-nya besar sekali!	Its Overlord is huge!
+Aku sedang menabung untuk beli kuda.	I'm saving up to buy a horse.
+Kandang di dekat gerbang selatan.	The stable is near the south gate.
+Pandai besi baru dapat bijih Mithril!	The blacksmith just got Mithril ore!
+Pedang Kristal itu cantik ya.	That Crystal Sword sure is pretty.
+Anak-anak suka main di air mancur.	The kids love playing at the fountain.
+Hari ini pasar ramai.	The market is busy today.
+Teleport ke kota lain ada di Aula Utama.	Teleport to other cities is in the Main Hall.
+Sylvaria indah saat malam.	Sylvaria is beautiful at night.
+Pernah lihat naga? Aku pernah… dalam mimpi.	Ever seen a dragon? I have… in a dream.
+Benteng Ironcrest dijaga ketat.	Ironcrest Fortress is heavily guarded.
+Warga {0}	Villager {0}
+Juru Tulis Pel	Scribe Pel
+Selamat datang di {0}.	Welcome to {0}.
+Kristal Teleport ada di depan aula ini.	The Teleport Crystal is in front of this hall.
+Catatan sejarah Aincrad tersimpan di rak-rak ini.	Aincrad's historical records are kept on these shelves.
+Penjaga Gudang Bo	Warehouse Keeper Bo
+Jangan ambil apa pun tanpa izin!	Don't take anything without permission!
+Peti-peti ini untuk festival panen.	These crates are for the harvest festival.
+Ada tikus? Ah, cuma bayangan.	A rat? Ah, just a shadow.
+Bu Rani	Mrs. Rani
+Pak Tomo	Mr. Tomo
+Kakek Jun	Grandpa Jun
+Mbak Lusi	Miss Lusi
+Mas Dimas	Brother Dimas
+Nona Elin	Lady Elin
+Selamat datang di rumah kami!	Welcome to our home!
+Duduklah dekat perapian, hangat lho.	Sit by the fireplace, it's warm.
+Hati-hati kalau keluar kota malam-malam.	Be careful leaving town at night.
+Anakku ingin jadi pendekar sepertimu.	My child wants to be a warrior like you.
+Roti di meja itu masih hangat.	The bread on that table is still warm.
+Sudah mampir ke toko ramuan?	Have you stopped by the potion shop?
+Dulu aku juga petualang… sampai lututku kena panah.	I used to be an adventurer too… until I took an arrow to the knee.
+Lukisan itu pemandangan Floor 1.	That painting shows Floor 1.
+Dengar-dengar ada boss di Labirin Kobold.	I hear there's a boss in the Kobold Labyrinth.
+Juru Tulis	Scribe
+Si Kecil {0}	Little {0}
+Anak	Child
+Kakak petualang ya? Keren!	You're an adventurer? Cool!
+Aku mau ikut berburu slime!	I want to hunt slimes too!
+Jangan bilang ibu aku main pedang kayu.	Don't tell mom I'm playing with a wooden sword.
+Kota Dawnhold	Dawnhold City
+Kota awal. Di dalamnya: Tetua (quest & hadiah), pandai besi, alkemis, pasar, kandang tunggangan, gerbang Colosseum.	Starting city. Inside: Elder (quests & rewards), blacksmith, alchemist, market, mount stable, Colosseum gate.
+Kota · Safe Zone	City · Safe Zone
+Pelabuhan Marisa	Marisa Harbor
+Kota pelabuhan. Equipment tier 2-4 sampai kualitas Myth. Kandang menjual Serigala Bayangan & Griffin.	Harbor city. Equipment tier 2-4 up to Myth quality. The stable sells Shadow Wolves & Griffins.
+Kota · disarankan LV 10+	City · recommended LV 10+
+Benteng Ironcrest	Ironcrest Fortress
+Kota benteng di barat. Equipment tier 4-6 termasuk kualitas God. Kandang menjual Naga.	Fortress city in the west. Equipment tier 4-6 including God quality. The stable sells Dragons.
+Kota · disarankan LV 25+	City · recommended LV 25+
+Desa Sylvaria	Sylvaria Village
+Desa elf di dalam hutan raksasa, dijaga Pohon Dunia. Equipment tier 3-5 sampai Myth. Kandang menjual Griffin.	An elf village inside a giant forest, guarded by the World Tree. Equipment tier 3-5 up to Myth. The stable sells Griffins.
+Kota · disarankan LV 18+	City · recommended LV 18+
+Padang luas: Wild Boar, Blue Slime, herbal.	Wide plains: Wild Boar, Blue Slime, herbs.
+Bebatuan timur berisi bijih tembaga. Dijaga Kobold penambang.	Eastern rocks full of copper ore. Guarded by Kobold miners.
+Reruntuhan Kuno	Ancient Ruins
+Pilar runtuh dan kristal liar. Treant menjaga sisa peradaban lama.	Fallen pillars and wild crystals. Treants guard the remains of an old civilization.
+Danau Cermin	Mirror Lake
+Danau tenang di timur padang. Kawanan Slime di tepi selatannya.	A calm lake east of the plains. Slime swarms on its southern shore.
+Tebing timur danau: koloni Giant Hornet & Ratu Tawon.	Cliffs east of the lake: Giant Hornet colony & Hornet Queen.
+Hutan tengah: kawanan Dire Wolf & Alpha Serigala.	Central forest: Dire Wolf packs & Wolf Alpha.
+Labirin Kobold	Kobold Labyrinth
+Dungeon utama berdinding batu. Boss: Kobold Overlord di ruang utara.	Main stone-walled dungeon. Boss: Kobold Overlord in the north chamber.
+Dataran Kobold. Dungeon Labirin Kobold di barat laut.	Kobold plains. The Kobold Labyrinth dungeon is in the northwest.
+Terbuka setelah Kobold Chieftain dikalahkan.	Unlocks after the Kobold Chieftain is defeated.
+Lokasi: {0}	Location: {0}
+Floor 2 terbuka! Konten segera hadir di update berikutnya.	Floor 2 unlocked! Content coming in the next update.
+Risiko dihadang monster: ±{0}%	Monster ambush risk: ±{0}%
+PERGI · {0} RUAS	GO · {0} LEGS
+Pemain {0}	Player {0}
+Akun {0}	Account {0}
+Level: {0}	Level: {0}
+Ras: {0}	Race: {0}
+Kelas: {0}	Class: {0}
+Nama: {0}	Name: {0}
+{0} stat points belum dibagi → buka STATUS	{0} unassigned stat points → open STATUS
+Jelajah bebas, gather, auto-hunt	Free roam, gather, auto-hunt
+Butuh LV {0}	Requires LV {0}
+Terbuka di LV {0}	Unlocks at LV {0}
+Angin Kencang	Strong Wind
+Kulit Batu	Stone Skin
+Perisai Cahaya	Light Shield
+Semangat Api	Fire Spirit
+Refleks Petir	Lightning Reflexes
+Aura Mawar Hitam	Black Rose Aura
+Zirah Es	Ice Armor
+Amarah	Rage
+Gerbang {0} terkunci · pakai Teleport di Aula Utama	{0} gate locked · use the Teleport in the Main Hall
+Benteng Ksatria	Knight's Bastion
+Berkat Suci	Holy Blessing
+Langkah Bayangan	Shadow Step
+⚔ DUNGEON · Labirin Kobold	⚔ DUNGEON · Kobold Labyrinth
+Padang Verdant	Verdant Plains
+Raja Babi Hutan	Boar King
+Rawa Biru	Blue Marsh
+Slime Raksasa	Giant Slime
+Treant Purba	Ancient Treant
+Bukit Tembaga	Copper Hills
+Mandor Kobold	Kobold Foreman
+Hutan Bisikan	Whisper Woods
+Alpha Serigala	Wolf Alpha
+Ratu Tawon	Hornet Queen
+Dataran Kobold	Kobold Plains
+Kapten Kobold	Kobold Captain
+Tebing Salju	Snow Cliffs
+Serigala Es	Ice Wolf
+Penjaga Labirin	Labyrinth Guardian
+PETIK {0}	PICK {0}
+TAMBANG {0}	MINE {0}
+Bangkit di gerbang kota dalam {0}...	Reviving at the town gate in {0}...
+ · Mini boss: 	 · Mini boss: 
+update.json belum ada di rilis terbaru (HTTP {0}).	update.json not found in the latest release (HTTP {0}).
+Unduhan gagal (HTTP {0}).	Download failed (HTTP {0}).
+Pemasangan dibatalkan/gagal	Installation canceled/failed
+Pemasangan dibatalkan/gagal{0}.	Installation canceled/failed{0}.
+Es	Ice
+Api	Fire
