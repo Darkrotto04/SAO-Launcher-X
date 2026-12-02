@@ -379,6 +379,29 @@ internal fun DrawScope.drawColosseum(engine: FieldEngine, left: Float, top: Floa
 
 /** Lingkaran telegraf skill area (merah mengisi) di bawah semua objek. */
 internal fun DrawScope.drawTelegraphs(engine: FieldEngine) {
+    // Sanctuary (lingkaran suci)
+    engine.sanctuary?.let { c ->
+        val r = 240f
+        val pulse = 0.7f + sin(engine.time * 4f) * 0.3f
+        drawOval(Color(0x33FFF59D), topLeft = Offset(c.x - r, c.y - r * 0.45f), size = Size(r * 2f, r * 0.9f))
+        drawOval(Color(0xFFFFF59D).copy(alpha = pulse), topLeft = Offset(c.x - r, c.y - r * 0.45f), size = Size(r * 2f, r * 0.9f), style = Stroke(5f))
+        rotate(engine.time * 25f, pivot = c) {
+            for (i in 0 until 6) {
+                val a = i / 6f * 2f * PI.toFloat()
+                drawCircle(Color(0xCCFFF59D), radius = 7f, center = Offset(c.x + cos(a) * r * 0.75f, c.y + sin(a) * r * 0.34f))
+            }
+        }
+    }
+    // Penanda racun (hijau) & pingsan (bintang kuning) di kaki monster
+    engine.monsters.forEach { m ->
+        if (!m.alive) return@forEach
+        if (m.poisonT > 0f) drawOval(Color(0x669CCC65), topLeft = Offset(m.x - 34f, m.y - 10f), size = Size(68f, 20f))
+        if (m.stunT > 0f) for (i in 0 until 3) {
+            val a = engine.time * 5f + i * 2.1f
+            drawCircle(Color(0xFFFFEB3B), radius = 5f, center = Offset(m.x + cos(a) * 26f, m.y - 120f * m.sizeMul + sin(a) * 8f))
+        }
+        if (m.tauntAllyId != null) drawOval(Color(0x5590CAF9), topLeft = Offset(m.x - 30f, m.y - 9f), size = Size(60f, 18f), style = Stroke(3f))
+    }
     engine.monsters.forEach { m ->
         if (!m.alive || m.castT <= 0f) return@forEach
         val p = 1f - (m.castT / m.castTotal).coerceIn(0f, 1f)

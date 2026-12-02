@@ -103,6 +103,14 @@ build and release, and the rules the owner has set.
 - Secret Job **Dark Knight** (renamed from "Mawar Hitam"; stored data unchanged: `secretStage`, `hybrid`, skill id `BLACK_ROSE` shown as "Dark Requiem"):
   NPC Ksatria Hitam Zarek (key `darkknight`, Pelabuhan Marisa) gives Special Story `sp_dk1`–`sp_dk3` (LV 15/20/25, chained by `requires`),
   then the quiz, then awaken at LV 30 + 100K Gold (base class + up to 2 extra). The old hidden whisper in the Elder dialog is gone.
+- Job branches (since v1.0.98, `domain/model/ClassBranches.kt`): each class has 2 branches chosen at the Class Master before rank 2
+  (first pick free, later switch `ClassBranch.CHANGE_COST`; stored `class_branch`; old rank 2+ saves default to the first branch).
+  Swordsman: Blademaster / Berserker · Knight: Paladin / Guardian · Assassin: Phantom / Venom · Mage: Archmage / Summoner ·
+  Archer: Sniper / Tempest · Cleric: Saint / Monk. `CharacterState.branch` / `rankName`.
+- Field combat per class (`FieldEngine`): `profile` (attack speed, range, damage, crit, ranged projectile), branch passives in
+  `tryAttack`/`onPlayerHit`, branch skill on the 2nd button (`FieldSkill.WHIRL`, `castBranchSkill`), rank 3 = cooldown -25% & stronger,
+  rank 4 = class skill ×1.3 and wider. Statuses on monsters: poison, slow, stun, taunt by ally. Allies (`Ally`, `AllyKind`):
+  Summoner spirits/golem (taunts)/phoenix; Paladin/Saint/Cleric heals also heal allies. Dark Knight: Soul Drain 6% + Dark Requiem combo by hybrid classes.
 - Floor Boss in town still uses the old turn-based `SaoArenaScreen`.
 - `.github/workflows/check.yml`: compile-only check for `dev/**` branches (no release). Use a dev branch to test risky changes before merging to main.
 
@@ -117,6 +125,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.98 (2026-12-02): job branches for all 6 classes (incl. Paladin/Guardian, Summoner), branch skills, per-class attack rhythm, summons/taunt/heal roles, Dark Knight combos.
 - v1.0.97 (2026-12-02): save point altars + login at last save point, Colosseum rocks/hills, bigger minimap player marker, quests grouped Main/Side/Special, Secret Job Dark Knight via Special Story.
 - v1.0.96 (2026-12-02): open world split into 8 areas with glowing gates, 24 mini bosses + 3 main bosses with unique drops, new World Map (Floor 1 + Aincrad F1–F7), real-time Colosseum (Boss / NPC). Ambush removed.
 - v1.0.95 (2026-12-02): city travel by teleport or on foot, unlocked in order.

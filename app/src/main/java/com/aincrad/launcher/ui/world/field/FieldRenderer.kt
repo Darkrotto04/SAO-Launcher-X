@@ -61,6 +61,10 @@ private class NodeItem(val n: GatherNode) : Drawable {
     override val sortY get() = n.y
 }
 
+private class AllyItem(val a: Ally) : Drawable {
+    override val sortY get() = a.y
+}
+
 private class MonsterItem(val m: FieldMonster) : Drawable {
     override val sortY get() = m.y
 }
@@ -131,6 +135,7 @@ fun DrawScope.renderField(
         engine.decor.forEach { if (visible(it.x, it.y)) items += DecorItem(it) }
         engine.nodes.forEach { if (visible(it.x, it.y)) items += NodeItem(it) }
         engine.monsters.forEach { if (it.alive && visible(it.x, it.y)) items += MonsterItem(it) }
+        engine.allies.forEach { if (it.alive && visible(it.x, it.y)) items += AllyItem(it) }
         val view = androidx.compose.ui.geometry.Rect(left - margin, top - margin, right + margin, bottom + margin * 3)
         if (engine.region.landmark == Landmark.LABYRINTH) Dungeon.walls.forEach { if (it.overlaps(view)) items += WallItem(it) }
         landmarkProps(engine, view, textMeasurer, s).forEach { items += PropItem(it) }
@@ -156,6 +161,7 @@ fun DrawScope.renderField(
                 }
                 is WallItem -> drawDungeonWall(item.r)
                 is PropItem -> item.p.draw(this)
+                is AllyItem -> drawAlly(item.a, engine.time)
                 PlayerItem -> {
                     val mount = engine.character.mountDef
                     val dir = if (engine.facing < 0f) -1f else 1f
@@ -1135,4 +1141,65 @@ private fun DrawScope.drawNpcFighter(m: FieldMonster, accent: Color) {
     drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(m.x - 28f, m.y - 8f), size = Size(56f, 16f))
     if (m.castT > 0f) drawCircle(Color(look.charClass.element.color).copy(alpha = 0.35f), radius = 70f, center = Offset(m.x, m.y - 60f))
     drawAvatarAt(look, Color(0xFFE53935), Offset(m.x, m.y), PLAYER_HEIGHT, pose, if (m.facingLeft) -1f else 1f)
+}
+
+/** Sekutu panggilan: Roh Api (bola api melayang), Golem Batu, Phoenix. */
+private fun DrawScope.drawAlly(a: Ally, t: Float) {
+    val x = a.x
+    val y = a.y
+    val flash = a.hitFlash
+    drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(x - 26f, y - 7f), size = Size(52f, 14f))
+    when (a.kind) {
+        AllyKind.SPIRIT -> {
+            val bob = sin(a.phase) * 8f
+            val c = Offset(x, y - 70f + bob)
+            drawCircle(Brush.radialGradient(listOf(Color(0xAAFFE0B2), Color(0x00FF6D00)), center = c, radius = 50f), radius = 50f, center = c)
+            for (i in 0 until 4) {
+                val f = sin(t * 9f + i) * 6f
+                drawPath(Path().apply { moveTo(c.x - 18f + i * 12f, c.y + 6f); quadraticTo(c.x - 12f + i * 12f, c.y - 40f - f, c.x - 6f + i * 12f, c.y + 6f); close() }, if (i % 2 == 0) Color(0xFFFF6D00) else Color(0xFFFFB74D))
+            }
+            drawCircle(Color(0xFFFFE082), radius = 16f, center = c)
+            drawCircle(Color(0xFF3E2723), radius = 3f, center = Offset(c.x - 5f, c.y - 2f))
+            drawCircle(Color(0xFF3E2723), radius = 3f, center = Offset(c.x + 5f, c.y - 2f))
+        }
+        AllyKind.GOLEM -> {
+            val sway = sin(a.phase * 0.5f) * 3f
+            drawOval(Color(0xFF757575), topLeft = Offset(x - 34f, y - 40f), size = Size(26f, 40f))
+            drawOval(Color(0xFF757575), topLeft = Offset(x + 8f, y - 40f), size = Size(26f, 40f))
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFA1A1A1), Color(0xFF616161)), startY = y - 140f, endY = y - 30f), topLeft = Offset(x - 46f, y - 140f + sway), size = Size(92f, 104f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(26f))
+            drawOval(Color(0xFF8D8D8D), topLeft = Offset(x - 66f, y - 130f + sway), size = Size(30f, 70f))
+            drawOval(Color(0xFF8D8D8D), topLeft = Offset(x + 36f, y - 130f + sway), size = Size(30f, 70f))
+            drawRoundRect(Color(0xFF9E9E9E), topLeft = Offset(x - 28f, y - 186f + sway), size = Size(56f, 50f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f))
+            val glow = 0.7f + sin(t * 3f) * 0.3f
+            drawCircle(Color(0xFF4DD0E1).copy(alpha = glow), radius = 5f, center = Offset(x - 10f, y - 164f + sway))
+            drawCircle(Color(0xFF4DD0E1).copy(alpha = glow), radius = 5f, center = Offset(x + 10f, y - 164f + sway))
+            drawLine(Color(0x55000000), Offset(x - 20f, y - 110f + sway), Offset(x + 6f, y - 80f + sway), strokeWidth = 3f)
+            drawCircle(Color(0x334DD0E1), radius = 22f, center = Offset(x, y - 100f + sway))
+        }
+        AllyKind.PHOENIX -> {
+            val bob = sin(a.phase * 0.8f) * 10f
+            val c = Offset(x, y - 120f + bob)
+            val flap = sin(t * 10f) * 30f
+            drawCircle(Brush.radialGradient(listOf(Color(0x88FFD54F), Color.Transparent), center = c, radius = 90f), radius = 90f, center = c)
+            listOf(-1f, 1f).forEach { side ->
+                drawPath(Path().apply {
+                    moveTo(c.x, c.y)
+                    quadraticTo(c.x + side * 60f, c.y - 50f - flap, c.x + side * 110f, c.y - 20f - flap)
+                    quadraticTo(c.x + side * 70f, c.y + 10f, c.x, c.y + 10f)
+                    close()
+                }, Brush.linearGradient(listOf(Color(0xFFFFEB3B), Color(0xFFFF5722)), start = c, end = Offset(c.x + side * 110f, c.y - 20f)))
+            }
+            drawPath(Path().apply { moveTo(c.x - 10f, c.y + 10f); lineTo(c.x, c.y + 80f); lineTo(c.x + 10f, c.y + 10f); close() }, Color(0xFFFF7043))
+            drawOval(Color(0xFFFF8F00), topLeft = Offset(c.x - 16f, c.y - 18f), size = Size(32f, 40f))
+            drawCircle(Color(0xFFFFCA28), radius = 12f, center = Offset(c.x, c.y - 26f))
+            drawPath(Path().apply { moveTo(c.x + 8f, c.y - 28f); lineTo(c.x + 22f, c.y - 24f); lineTo(c.x + 8f, c.y - 20f); close() }, Color(0xFF5D4037))
+        }
+    }
+    if (flash > 0f) drawCircle(Color.White.copy(alpha = flash * 0.5f), radius = 40f, center = Offset(x, y - 80f))
+    // Bar HP & sisa waktu
+    val w = 60f
+    val by = y - (if (a.kind == AllyKind.GOLEM) 205f else 170f)
+    drawRect(Color(0xAA000000), topLeft = Offset(x - w / 2f, by), size = Size(w, 7f))
+    drawRect(Color(0xFF66BB6A), topLeft = Offset(x - w / 2f, by), size = Size(w * a.hp / a.maxHp.coerceAtLeast(1), 7f))
+    drawRect(a.kind.color, topLeft = Offset(x - w / 2f, by + 8f), size = Size(w * (a.life / 25f).coerceIn(0f, 1f), 3f))
 }

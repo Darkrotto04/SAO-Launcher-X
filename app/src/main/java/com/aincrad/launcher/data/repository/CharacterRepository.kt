@@ -680,6 +680,26 @@ class CharacterRepository(context: Context) {
     }
 
     /** Naik ke tingkat kelas berikutnya. null = sukses, selain itu pesan kesalahan. */
+    /** Pilih/ganti cabang job. Pilihan pertama gratis, ganti berikutnya [ClassBranch.CHANGE_COST] Gold. null = sukses. */
+    suspend fun chooseBranch(name: String): String? {
+        val b = com.aincrad.launcher.domain.model.ClassBranch.get(name) ?: return "Cabang tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val current = prefs[KEY_CLASS_BRANCH].orEmpty()
+            val gold = prefs[KEY_COL] ?: 0L
+            when {
+                current == name -> error = "Cabang ${b.names.first()} sudah dipilih."
+                current.isNotEmpty() && gold < com.aincrad.launcher.domain.model.ClassBranch.CHANGE_COST ->
+                    error = "Ganti cabang butuh ${formatAmount(com.aincrad.launcher.domain.model.ClassBranch.CHANGE_COST)} Gold."
+                else -> {
+                    if (current.isNotEmpty()) prefs[KEY_COL] = gold - com.aincrad.launcher.domain.model.ClassBranch.CHANGE_COST
+                    prefs[KEY_CLASS_BRANCH] = name
+                }
+            }
+        }
+        return error
+    }
+
     suspend fun advanceClass(): String? {
         var error: String? = null
         store.edit { prefs ->
@@ -689,6 +709,7 @@ class CharacterRepository(context: Context) {
             val gold = prefs[KEY_COL] ?: 0L
             when {
                 req == null -> error = "Kamu sudah mencapai tingkat kelas tertinggi."
+                rank == 1 && prefs[KEY_CLASS_BRANCH].isNullOrEmpty() -> error = "Pilih cabang job dulu."
                 level < req.first -> error = "Butuh LV ${req.first} untuk naik kelas."
                 gold < req.second -> error = "Gold tidak cukup (butuh ${formatAmount(req.second)})."
                 else -> {
@@ -835,6 +856,7 @@ class CharacterRepository(context: Context) {
             diamond = prefs[KEY_DIAMOND] ?: 0L,
             ownedMounts = prefs[KEY_MOUNTS]?.split(",")?.filter { it.isNotBlank() }?.toSet().orEmpty(),
             classRank = (prefs[KEY_CLASS_RANK] ?: 1).coerceIn(1, ClassRanks.MAX_RANK),
+            classBranchRaw = prefs[KEY_CLASS_BRANCH] ?: "",
             learnedScrolls = prefs[KEY_SCROLLS]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             secondSkill = prefs[KEY_SECOND],
             secretStage = prefs[KEY_SECRET] ?: 0,
@@ -922,6 +944,7 @@ class CharacterRepository(context: Context) {
         val KEY_FACE = stringPreferencesKey("face_shape")
         val KEY_MOUNT = stringPreferencesKey("active_mount")
         val KEY_CLASS_RANK = intPreferencesKey("class_rank")
+        val KEY_CLASS_BRANCH = stringPreferencesKey("class_branch")
         val KEY_SCROLLS = stringPreferencesKey("learned_scrolls")
         val KEY_SECOND = stringPreferencesKey("second_skill")
         val KEY_SECRET = intPreferencesKey("secret_stage")

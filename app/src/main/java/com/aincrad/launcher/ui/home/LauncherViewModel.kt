@@ -954,6 +954,19 @@ class LauncherViewModel(
         }
     }
 
+    override fun worldChooseBranch(branch: String) {
+        viewModelScope.launch {
+            val error = characterRepo.chooseBranch(branch)
+            if (error != null) {
+                showInfo(error)
+            } else {
+                val b = com.aincrad.launcher.domain.model.ClassBranch.get(branch) ?: return@launch
+                soundManager.play(SaoSfx.ALERT)
+                showInfo("Cabang dipilih: ${b.names.joinToString(" → ")}.\nPeran: ${b.role.label}. Skill cabang: ${b.skillName}.")
+            }
+        }
+    }
+
     override fun worldAdvanceClass() {
         viewModelScope.launch {
             val error = characterRepo.advanceClass()

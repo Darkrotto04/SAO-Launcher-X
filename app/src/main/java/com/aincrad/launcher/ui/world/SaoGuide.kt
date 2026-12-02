@@ -85,12 +85,12 @@ private val TOPICS = listOf(
             "Save point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir."
     },
     GuideTopic("Kelas") { c, _ ->
-        val names = ClassRanks.names(c.charClass)
         val en = com.aincrad.launcher.ui.i18n.L.isEn
-        (if (en) "Your class: ${c.className} (rank ${c.classRank}/${ClassRanks.MAX_RANK}).\n\n" + "${c.charClass.label} path: "
-        else "Kelasmu: ${c.className} (tingkat ${c.classRank}/${ClassRanks.MAX_RANK}).\n\n" + "Jalur ${c.charClass.label}: ") +
-            names.joinToString(" → ") + ".\n" +
-            ClassRanks.requirements.entries.joinToString("\n") { (r, req) -> "• ${names[r - 1]}: LV ${req.first}, ${formatAmount(req.second)} Gold" } +
+        val br = com.aincrad.launcher.domain.model.ClassBranch.of(c.charClass)
+        (if (en) "Your class: ${c.className} (rank ${c.classRank}/${ClassRanks.MAX_RANK}).\n\n" else "Kelasmu: ${c.className} (tingkat ${c.classRank}/${ClassRanks.MAX_RANK}).\n\n") +
+            (if (en) "At rank 2 choose a branch:\n" else "Di rank 2 pilih cabang:\n") +
+            br.joinToString("\n") { b -> "• ${b.names.joinToString(" → ")} (${b.role.label}): ${b.skillName}" } + "\n" +
+            ClassRanks.requirements.entries.joinToString("\n") { (r, req) -> "• Rank $r: LV ${req.first}, ${formatAmount(req.second)} Gold" } +
             (if (en) "\n\nVisit the Class Master in town to class up. Race and base class can't be changed; to try another, create a character in a new slot."
             else "\n\nTemui Guru Kelas di kota untuk naik kelas. Ras dan kelas dasar tidak bisa diganti; untuk mencoba yang lain, buat karakter di slot baru.")
     },
@@ -128,60 +128,124 @@ internal fun GuideContent(character: CharacterState, city: WorldArea) {
     }
 }
 
-/** Isi dialog NPC Guru Kelas: pohon kelas + tombol naik kelas. */
+/** Isi dialog NPC Guru Kelas: kelas dasar → 2 cabang job (rank 2-4), pilih cabang, naik kelas. */
 @Composable
-internal fun ClassMasterContent(character: CharacterState, onAdvance: () -> Unit) {
-    val names = ClassRanks.names(character.charClass)
+internal fun ClassMasterContent(character: CharacterState, onAdvance: () -> Unit, onChooseBranch: (String) -> Unit = {}) {
+    val branches = com.aincrad.launcher.domain.model.ClassBranch.of(character.charClass)
+    val current = character.chosenBranch ?: character.branch
+    var view by remember { mutableStateOf(current ?: branches.first()) }
     val next = character.classRank + 1
     val req = ClassRanks.requirements[next]
-    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-        names.forEachIndexed { i, n ->
-            val rank = i + 1
-            val done = rank <= character.classRank
-            Column(
-                Modifier
-                    .width(118.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (rank == character.classRank) Color(0x5581D4FA) else Color.White.copy(alpha = 0.06f))
-                    .border(1.dp, if (done) Color(0xFF81D4FA) else Color.White.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
-                    .padding(6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier.size(22.dp).clip(CircleShape).background(if (done) Color(0xFF66BB6A) else Color.White.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center,
-                ) { Text("$rank", style = SaoTypography.chip, color = Color.White) }
-                Text(n, style = SaoTypography.chip, color = Color.White, maxLines = 1)
-                val r = ClassRanks.requirements[rank]
-                Text(if (r == null) "Awal" else "LV ${r.first}", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
-            }
-            if (i < names.lastIndex) Text(" › ", style = SaoTypography.panelTitle, color = Color.White.copy(alpha = 0.6f))
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    val text = if (req == null) {
-        "Kau telah mencapai puncak: ${character.className}. Legenda Aincrad menyebut namamu."
-    } else {
-        "Tingkat berikutnya: ${names[next - 1]}.\nSyarat: LV ${req.first} (kamu LV ${character.level}) dan ${formatAmount(req.second)} Gold (kamu ${formatAmount(character.col)}).\n" +
-            "Hadiah: ${ClassRanks.perk(character.charClass, next)}."
-    }
-    Text(text, style = SaoTypography.dialogBody.copy(fontSize = 14.sp, lineHeight = 19.sp), color = Color.White)
-    Spacer(Modifier.height(8.dp))
-    if (req != null) {
-        val ok = character.level >= req.first && character.col >= req.second
-        Box(
+    // Pohon: kelas dasar di kiri, dua cabang bertingkat di kanan
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(
             Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (ok) Color(0xFF66BB6A).copy(alpha = 0.35f) else Color.Gray.copy(alpha = 0.25f))
-                .border(1.dp, if (ok) Color(0xFF66BB6A) else Color.Gray, RoundedCornerShape(6.dp))
-                .clickable(enabled = ok, onClick = onAdvance),
-            contentAlignment = Alignment.Center,
+                .width(92.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (character.classRank == 1) Color(0x5581D4FA) else Color.White.copy(alpha = 0.06f))
+                .border(1.dp, Color(0xFF81D4FA), RoundedCornerShape(8.dp))
+                .padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(if (ok) "NAIK KELAS → ${names[next - 1].uppercase()}" else "BELUM MEMENUHI SYARAT", style = SaoTypography.chip, color = Color.White)
+            Text("RANK 1", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
+            Text(character.charClass.label, style = SaoTypography.chip, color = Color.White, maxLines = 1)
+        }
+        Text(" › ", style = SaoTypography.panelTitle, color = Color.White.copy(alpha = 0.6f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            branches.forEach { b ->
+                val mine = b == current
+                val sel = b == view
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (sel) Color(b.color).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
+                        .border(if (sel) 2.dp else 1.dp, if (mine) Color(b.color) else Color.White.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                        .clickable { view = b }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(b.role.label.uppercase(), style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color(b.role.color), modifier = Modifier.width(58.dp))
+                    b.names.forEachIndexed { i, n ->
+                        val rank = i + 2
+                        val reached = mine && character.classRank >= rank
+                        Text(
+                            n,
+                            style = SaoTypography.chip.copy(fontSize = 11.sp),
+                            color = if (reached) Color(b.color) else Color.White.copy(alpha = if (mine) 0.9f else 0.6f),
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (i < 2) Text("›", style = SaoTypography.chip, color = Color.White.copy(alpha = 0.4f))
+                    }
+                    if (mine) Text(" ✓", style = SaoTypography.chip, color = Color(b.color))
+                }
+            }
         }
     }
+    Spacer(Modifier.height(6.dp))
+    // Rincian cabang yang dilihat
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.25f))
+            .padding(8.dp),
+    ) {
+        Text("${view.names.first().uppercase()} · ${view.role.label}", style = SaoTypography.chip, color = Color(view.color))
+        Text(view.summary, style = SaoTypography.itemCaption, color = Color.White)
+        Text("Pasif: ${view.passive}", style = SaoTypography.itemCaption, color = Color(0xFFB2FF59))
+        Text("Skill cabang: ${view.skillName} — ${view.skillDescription} (MP ${view.skillMp}, CD ${view.skillCooldown.toInt()} dtk)", style = SaoTypography.itemCaption, color = Color(0xFFFFE082))
+        Text("Rank 3: skill cabang cooldown -25% & lebih kuat · Rank 4: ${character.charClass.skillName} bangkit 1.5x.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+    }
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (view != character.chosenBranch) {
+            val change = character.chosenBranch != null
+            val ok = !change || character.col >= com.aincrad.launcher.domain.model.ClassBranch.CHANGE_COST
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(view.color).copy(alpha = if (ok) 0.35f else 0.12f))
+                    .border(1.dp, Color(view.color), RoundedCornerShape(6.dp))
+                    .clickable(enabled = ok) { onChooseBranch(view.name) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (change) "GANTI KE ${view.names.first().uppercase()} · ${formatAmount(com.aincrad.launcher.domain.model.ClassBranch.CHANGE_COST)}"
+                    else "PILIH CABANG ${view.names.first().uppercase()} (GRATIS)",
+                    style = SaoTypography.chip, color = Color.White, maxLines = 1,
+                )
+            }
+        }
+        if (req != null) {
+            val needBranch = character.classRank == 1 && character.chosenBranch == null
+            val ok = !needBranch && character.level >= req.first && character.col >= req.second
+            val nextName = (character.chosenBranch ?: character.branch)?.names?.getOrNull(next - 2) ?: ClassRanks.name(character.charClass, next)
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (ok) Color(0xFF66BB6A).copy(alpha = 0.35f) else Color.Gray.copy(alpha = 0.25f))
+                    .border(1.dp, if (ok) Color(0xFF66BB6A) else Color.Gray, RoundedCornerShape(6.dp))
+                    .clickable(enabled = ok, onClick = onAdvance),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    when {
+                        needBranch -> "PILIH CABANG DULU"
+                        ok -> "NAIK KELAS → ${nextName.uppercase()}"
+                        else -> "LV ${req.first} · ${formatAmount(req.second)} GOLD"
+                    },
+                    style = SaoTypography.chip, color = Color.White, maxLines = 1,
+                )
+            }
+        }
+    }
+    if (req == null) Text("Kau telah mencapai puncak: ${character.className}. Legenda Aincrad menyebut namamu.", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
 }
 
 /** Aksi untuk gulungan skill & quest rahasia (diteruskan ke dialog NPC). */
@@ -191,6 +255,7 @@ data class SecretActions(
     val onCode: (String) -> Unit = {},
     val onQuizPassed: () -> Unit = {},
     val onAwaken: (List<com.aincrad.launcher.domain.model.CharClass>) -> Unit = {},
+    val onChooseBranch: (String) -> Unit = {},
 )
 
 /** Daftar gulungan skill di Guru Kelas: beli/pelajari & pasang ke tombol SKILL 2. */
@@ -263,7 +328,7 @@ internal fun ClassMasterTabs(character: CharacterState, onAdvance: () -> Unit, a
         }
     }
     Spacer(Modifier.height(8.dp))
-    if (tab == 0) ClassMasterContent(character, onAdvance) else ScrollShop(character, actions)
+    if (tab == 0) ClassMasterContent(character, onAdvance, actions.onChooseBranch) else ScrollShop(character, actions)
 }
 
 /**
