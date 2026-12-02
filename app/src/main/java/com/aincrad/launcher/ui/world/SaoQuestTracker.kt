@@ -83,7 +83,7 @@ fun QuestTracker(
     onReport: (QuestDef) -> Unit,
     onAbandon: (QuestDef) -> Unit,
 ) {
-    val quests = character.activeQuests
+    val quests = character.activeQuests.sortedBy { it.category.ordinal }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     Column(
@@ -109,7 +109,17 @@ fun QuestTracker(
             Text("Tidak ada quest. Bicara dengan NPC bertanda ! di kota.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(8.dp))
         }
         Column(Modifier.heightIn(max = 230.dp).verticalScroll(rememberScrollState())) {
+            var lastCat: com.aincrad.launcher.domain.model.QuestCategory? = null
             shown.forEach { q ->
+                if (expanded && q.category != lastCat) {
+                    lastCat = q.category
+                    Text(
+                        q.category.label.uppercase(),
+                        style = SaoTypography.chip.copy(fontSize = 10.sp),
+                        color = Color(q.category.color),
+                        modifier = Modifier.fillMaxWidth().background(Color(q.category.color).copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
                 QuestRow(q, openId == q.def.id, { openId = if (openId == q.def.id) null else q.def.id }, onGo, onReport, onAbandon)
             }
         }
@@ -135,7 +145,16 @@ private fun QuestRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                (if (q.main) "[Utama] " else "") + q.def.title,
+                when (q.category) {
+                    com.aincrad.launcher.domain.model.QuestCategory.MAIN -> "◆ "
+                    com.aincrad.launcher.domain.model.QuestCategory.SPECIAL -> "✦ "
+                    else -> "• "
+                },
+                style = SaoTypography.chip.copy(fontSize = 11.sp),
+                color = Color(q.category.color),
+            )
+            Text(
+                q.def.title,
                 style = SaoTypography.itemCaption.copy(fontSize = 11.sp),
                 color = Color.White,
                 maxLines = 1,
@@ -151,7 +170,7 @@ private fun QuestRow(
         AnimatedVisibility(open) {
             Column {
                 Text(q.def.description, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.8f))
-                Text("Area: ${questTargetArea(q.def).label} · Pemberi: ${questGiverName(q.def)}", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.6f))
+                Text(q.category.label + " · Area: ${questTargetArea(q.def).label} · Pemberi: ${questGiverName(q.def)}", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.6f))
                 val reward = buildString {
                     append("Hadiah: ${q.def.rewardExp} EXP, ${formatAmount(q.def.rewardCol)} Gold")
                     q.def.rewardItemId?.let { append(", ${ItemCatalog.get(it)?.name}") }
@@ -205,6 +224,7 @@ internal fun SideQuestContent(key: String, character: CharacterState, actions: Q
             val progress = character.sideQuests[q.id]
             val done = q.id in character.sideDone
             val ready = progress != null && progress >= q.count
+            val lockedBy = q.requires?.takeIf { it !in character.sideDone }?.let { SideQuests.get(it)?.title }
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -215,6 +235,7 @@ internal fun SideQuestContent(key: String, character: CharacterState, actions: Q
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
+                    Text(q.category.label.uppercase(), style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color(q.category.color))
                     Text(q.title, style = SaoTypography.chip, color = Color.White)
                     Text(q.description, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.75f))
                     Text(
@@ -227,6 +248,7 @@ internal fun SideQuestContent(key: String, character: CharacterState, actions: Q
                     done -> Text("SELESAI ✓", style = SaoTypography.chip, color = Done)
                     ready -> TrackerButton("LAPOR", Done, Modifier) { actions.onClaimSide(q.id) }
                     progress != null -> Text("$progress/${q.count}", style = SaoTypography.chip, color = Amber)
+                    lockedBy != null -> Text("Selesaikan\n\"$lockedBy\"", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color.Gray, textAlign = androidx.compose.ui.text.style.TextAlign.End)
                     character.level < q.minLevel -> Text("LV ${q.minLevel}", style = SaoTypography.chip, color = Color.Gray)
                     activeCount >= SideQuests.MAX_ACTIVE -> Text("PENUH", style = SaoTypography.chip, color = Color.Gray)
                     else -> TrackerButton("AMBIL", Amber, Modifier) { actions.onAccept(q.id) }

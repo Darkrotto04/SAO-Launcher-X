@@ -94,6 +94,7 @@ import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
 import com.aincrad.launcher.ui.world.field.FieldCamera
 import com.aincrad.launcher.ui.world.field.PLAYER_HEIGHT
+import com.aincrad.launcher.ui.world.field.drawSaveAltar
 import com.aincrad.launcher.ui.world.field.drawMount
 import com.aincrad.launcher.ui.world.field.drawRiderLeg
 import com.aincrad.launcher.ui.world.field.saddleHeight
@@ -155,6 +156,8 @@ private enum class PropKind(val solid: Float) {
     SHIP(0f), BOAT(0f), CRATES(34f), BARRELS(28f), STALL(46f), NETS(26f), ANCHOR(0f),
     DUMMY(22f), WEAPON_RACK(30f), ANVIL(30f), MINE(70f), TOWER(46f), BANNER(10f),
     MUSHROOM(0f), FLOWERS(0f), ROCK(26f), LOG(30f), MOONSTONE(18f), WELL(40f),
+    /** Altar save point (cahaya naik). */
+    SAVE_ALTAR(40f),
 }
 
 private data class Prop(val kind: PropKind, val p: Offset, val flip: Boolean = false)
@@ -419,6 +422,7 @@ private class TownLayout(val city: WorldArea) {
                 gl += Gate(GateKind.MAP, "Gerbang Barat → World Map", Rect(0f, 830f, WALL + 30f, 970f))
             }
         }
+        props += Prop(PropKind.SAVE_ALTAR, com.aincrad.launcher.ui.world.field.FieldRegions.townAltar(city))
         buildings = bl
         gates = gl
         // Pohon tidak boleh menutupi jalan, bangunan, air, atau alun-alun.
@@ -513,6 +517,14 @@ private class TownWalker {
     var target: Offset? = null
     var pendingNpc: TownNpc? = null
     var homeArmed = true
+    /** Altar save point aktif lagi setelah menjauh. */
+    var altarArmed = true
+}
+
+/** Login kembali di kota: muncul di depan altar save point. */
+internal fun requestAltarSpawn(city: WorldArea) {
+    val a = com.aincrad.launcher.ui.world.field.FieldRegions.townAltar(city)
+    TownReturn.put(city, Offset(a.x, a.y + 80f))
 }
 
 // ---------------------------------------------------------------------------
@@ -547,6 +559,7 @@ fun SaoTownScreen(
     quests: QuestActions = QuestActions(),
     pets: PetActions = PetActions(),
     onTeleport: (WorldArea) -> Unit = {},
+    onSavePoint: () -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
@@ -559,8 +572,11 @@ fun SaoTownScreen(
             w.x = layout.spawn.x; w.y = layout.spawn.y
             // Kembali dari toko: muncul di depan pintu toko tsb (bukan di gerbang)
             TownReturn.take(city)?.let { p -> w.x = p.x; w.y = p.y; w.yaw = 0f; w.yawTarget = 0f }
+            val a = com.aincrad.launcher.ui.world.field.FieldRegions.townAltar(city)
+            w.altarArmed = hypot(a.x - w.x, a.y - w.y) > 160f
         }
     }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     /** Buka toko & ingat pintunya agar saat keluar berdiri di depan toko itu. */
     val openShopAt: (ShopTab) -> Unit = { tab ->
         val role = when (tab) { ShopTab.EQUIPMENT -> NpcRole.SMITH; ShopTab.ITEMS -> NpcRole.ALCHEMIST; ShopTab.SELL -> NpcRole.MERCHANT; else -> null }
@@ -682,6 +698,18 @@ fun SaoTownScreen(
                         v.yaw += dyaw * min(1f, dt * 8f)
                         v.phase += dt * 7f
                         v.walking = true
+                    }
+                }
+                // Altar save point
+                if (insideNow == null) {
+                    val alt = com.aincrad.launcher.ui.world.field.FieldRegions.townAltar(city)
+                    val da = hypot(alt.x - walker.x, alt.y - walker.y)
+                    if (da > 170f) walker.altarArmed = true
+                    if (walker.altarArmed && da < 95f) {
+                        walker.altarArmed = false
+                        onPlaySound(SaoSfx.ALERT)
+                        android.widget.Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Titik simpan: ${city.label}"), android.widget.Toast.LENGTH_SHORT).show()
+                        onSavePoint()
                     }
                 }
                 // Berjalan ke pintu rumah = masuk
@@ -1426,7 +1454,14 @@ private fun DrawScope.renderTown(
                     val bounce = sin(w.time * 4f) * 5f
                     val quest = n.npc.role == NpcRole.QUEST
                     val markY = n.y - PLAYER_HEIGHT - 26f + bounce
-                    drawCircle(if (quest && character.questReady) Color(0xFF66BB6A) else Color(0xFFFFD54F), radius = 18f, center = Offset(n.x, markY))
+                    // Warna tanda: emas = Main Story (Tetua), biru = Side Story, ungu = Special Story
+                    val markColor = when {
+                        quest && character.questReady -> Color(0xFF66BB6A)
+                        n.npc.key == com.aincrad.launcher.domain.model.SideQuests.DARK_KNIGHT -> Color(0xFFB388FF)
+                        n.npc.role == NpcRole.SIDE -> Color(0xFF4FC3F7)
+                        else -> Color(0xFFFFD54F)
+                    }
+                    drawCircle(markColor, radius = 18f, center = Offset(n.x, markY))
                     drawCircle(Color(0xFF3E2723), radius = 18f, center = Offset(n.x, markY), style = Stroke(width = 2.5f))
                     val mark = if (quest && character.questReady) "?" else n.sign
                     val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(mark), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (16f / s).sp, color = Color(0xFF3E2723)))
@@ -1856,9 +1891,32 @@ private fun DrawScope.drawTownMap(layout: TownLayout, w: TownWalker, tm: TextMea
             drawText(l, topLeft = Offset(tx, tyy))
         }
     }
+    // Altar save point
+    run {
+        val a = com.aincrad.launcher.ui.world.field.FieldRegions.townAltar(layout.city)
+        val c = p(a.x, a.y)
+        val d = if (labels) 10f else 6f
+        drawCircle(Color(0x5580DEEA), radius = d * 1.4f, center = c)
+        drawPath(Path().apply { moveTo(c.x, c.y - d); lineTo(c.x + d * 0.7f, c.y); lineTo(c.x, c.y + d); lineTo(c.x - d * 0.7f, c.y); close() }, Color(0xFF26C6DA))
+        drawPath(Path().apply { moveTo(c.x, c.y - d); lineTo(c.x + d * 0.7f, c.y); lineTo(c.x, c.y + d); lineTo(c.x - d * 0.7f, c.y); close() }, Color.White, style = Stroke(1.2f))
+        if (labels) {
+            val l = tm.measure(com.aincrad.launcher.ui.i18n.tr("Save Point"), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color(0xFF00838F)))
+            drawText(l, topLeft = Offset(c.x - l.size.width / 2f, c.y + d + 1f))
+        }
+    }
+    // Pemain: lingkaran besar + panah arah hadap
     val me = p(w.x, w.y)
-    drawCircle(Color.White, radius = if (labels) 9f else 5f, center = me)
-    drawCircle(Color(0xFFE53935), radius = if (labels) 6f else 3.5f, center = me)
+    val pr = if (labels) 13f else 8f
+    drawCircle(Color(0x66E53935), radius = pr * 1.6f, center = me)
+    drawCircle(Color.White, radius = pr, center = me)
+    drawCircle(Color(0xFFE53935), radius = pr * 0.72f, center = me)
+    val tip = Offset(me.x + sin(w.yaw) * pr * 2f, me.y + cos(w.yaw) * pr * 2f)
+    drawPath(Path().apply {
+        moveTo(tip.x, tip.y)
+        lineTo(me.x + sin(w.yaw + 2.5f) * pr, me.y + cos(w.yaw + 2.5f) * pr)
+        lineTo(me.x + sin(w.yaw - 2.5f) * pr, me.y + cos(w.yaw - 2.5f) * pr)
+        close()
+    }, Color.White)
     w.target?.let { t -> drawLine(Color(0xFF43A047), me, p(t.x, t.y), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))) }
 }
 
@@ -2200,6 +2258,7 @@ private fun DrawScope.drawProp(pr: Prop, time: Float) {
                 Brush.horizontalGradient(listOf(Color(0xFFCFD8DC), Color(0xFF78909C)), startX = p.x - 16f, endX = p.x + 16f))
             drawLine(Color(0xFF80DEEA).copy(alpha = 0.5f + f * 0.5f), Offset(p.x - 4f, p.y - 60f), Offset(p.x + 4f, p.y - 30f), strokeWidth = 3f)
         }
+        PropKind.SAVE_ALTAR -> drawSaveAltar(p, time, 0.6f)
         PropKind.WELL -> {
             drawOval(Color(0x33000000), topLeft = Offset(p.x - 46f, p.y - 10f), size = Size(92f, 22f))
             drawRect(Brush.horizontalGradient(listOf(Color(0xFFB0A898), Color(0xFF7D7568)), startX = p.x - 40f, endX = p.x + 40f), topLeft = Offset(p.x - 40f, p.y - 40f), size = Size(80f, 40f))

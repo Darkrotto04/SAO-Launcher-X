@@ -765,8 +765,30 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
             }
         }
         if (engine.navigating) drawLine(Color(0xFFFFD54F), m(engine.px, engine.py), m(engine.navX, engine.navY), strokeWidth = 1.5f)
-        drawCircle(Color.White, radius = 4.5f, center = m(engine.px, engine.py))
-        drawCircle(Color(0xFF29B6F6), radius = 3f, center = m(engine.px, engine.py))
+        // Altar save point (berlian cyan bercahaya)
+        engine.altar?.let { a ->
+            val c = m(a.x, a.y)
+            drawCircle(Color(0x5580DEEA), radius = 9f, center = c)
+            drawPath(Path().apply { moveTo(c.x, c.y - 7f); lineTo(c.x + 5f, c.y); lineTo(c.x, c.y + 7f); lineTo(c.x - 5f, c.y); close() }, Color(0xFF80DEEA))
+            drawPath(Path().apply { moveTo(c.x, c.y - 7f); lineTo(c.x + 5f, c.y); lineTo(c.x, c.y + 7f); lineTo(c.x - 5f, c.y); close() }, Color.White, style = Stroke(1.2f))
+        }
+        // Medan arena
+        if (engine.region.landmark == Landmark.ARENA) FieldRegions.arenaRocks.forEach { r ->
+            val c = m(r.x, r.y)
+            drawOval(if (r.hill) Color(0xFF9A7B52) else Color(0xFF6E6A63), topLeft = Offset(c.x - r.r * k, c.y - r.r * FieldRegions.ArenaRock.FLAT * k), size = Size(r.r * 2f * k, r.r * 2f * FieldRegions.ArenaRock.FLAT * k))
+        }
+        // Pemain: panah arah hadap + lingkaran (lebih besar agar mudah dilihat)
+        run {
+            val c = m(engine.px, engine.py)
+            val ang = engine.yaw
+            drawCircle(Color(0x6629B6F6), radius = 12f, center = c)
+            drawCircle(Color.White, radius = 7.5f, center = c)
+            drawCircle(Color(0xFF29B6F6), radius = 5.5f, center = c)
+            val tip = Offset(c.x + kotlin.math.sin(ang) * 14f, c.y + kotlin.math.cos(ang) * 14f)
+            val l = Offset(c.x + kotlin.math.sin(ang + 2.5f) * 7f, c.y + kotlin.math.cos(ang + 2.5f) * 7f)
+            val r = Offset(c.x + kotlin.math.sin(ang - 2.5f) * 7f, c.y + kotlin.math.cos(ang - 2.5f) * 7f)
+            drawPath(Path().apply { moveTo(tip.x, tip.y); lineTo(l.x, l.y); lineTo(r.x, r.y); close() }, Color.White)
+        }
         // Nama zona saat ini (bawah minimap)
         run {
             val lay = tm.measure(com.aincrad.launcher.ui.i18n.tr(engine.zone.name), TextStyle(fontSize = 8.sp, color = Color.White, fontWeight = FontWeight.Bold))

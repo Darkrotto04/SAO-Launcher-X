@@ -96,6 +96,13 @@ build and release, and the rules the owner has set.
   - Cross-area auto-walk: `navToArea` + `FieldRegions.route` (never through cities). The World Map has no ambush any more.
 - World Map (`SaoWorldMapScreen.kt`): tab Floor 1 (area info, WALK HERE / TELEPORT) and tab Aincrad F1–F7 (F2+ locked).
 - Colosseum (`SaoColosseumScreen.kt`, stage `COLOSSEUM`): real-time fights in an elliptical arena region (`FieldRegions.arena`, Roman Colosseum size) with the field engine. Modes: Boss (pick/random), NPC (same/random level, 1–3 foes); PvP and Party are placeholders until online play exists.
+- Colosseum terrain: `FieldRegions.arenaRocks` (4 hills, 5 big rocks, 14 small rocks) block movement; monsters steer around obstacles in `stepToward`.
+- Save points (since v1.0.97): an altar in every city (`FieldRegions.townAltar`, drawn by `drawSaveAltar`) and every field area (`FieldRegion.altar`).
+  Touching one stores `save_point` (WorldArea name) per character; `worldLinked` restores it on login (`requestAltarSpawn` / `FieldEngine.loadAtAltar`). No save point yet = World Map as before.
+- Quests have `QuestCategory` MAIN / SIDE / SPECIAL (tracker groups them; NPC marks: gold Elder, blue side, purple special).
+- Secret Job **Dark Knight** (renamed from "Mawar Hitam"; stored data unchanged: `secretStage`, `hybrid`, skill id `BLACK_ROSE` shown as "Dark Requiem"):
+  NPC Ksatria Hitam Zarek (key `darkknight`, Pelabuhan Marisa) gives Special Story `sp_dk1`–`sp_dk3` (LV 15/20/25, chained by `requires`),
+  then the quiz, then awaken at LV 30 + 100K Gold (base class + up to 2 extra). The old hidden whisper in the Elder dialog is gone.
 - Floor Boss in town still uses the old turn-based `SaoArenaScreen`.
 - `.github/workflows/check.yml`: compile-only check for `dev/**` branches (no release). Use a dev branch to test risky changes before merging to main.
 
@@ -110,6 +117,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.97 (2026-12-02): save point altars + login at last save point, Colosseum rocks/hills, bigger minimap player marker, quests grouped Main/Side/Special, Secret Job Dark Knight via Special Story.
 - v1.0.96 (2026-12-02): open world split into 8 areas with glowing gates, 24 mini bosses + 3 main bosses with unique drops, new World Map (Floor 1 + Aincrad F1–F7), real-time Colosseum (Boss / NPC). Ambush removed.
 - v1.0.95 (2026-12-02): city travel by teleport or on foot, unlocked in order.
 - Before that:

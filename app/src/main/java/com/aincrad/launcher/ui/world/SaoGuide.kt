@@ -75,6 +75,15 @@ private val TOPICS = listOf(
             "Pindah area lewat GATE bercahaya di tepi peta: label di atasnya menunjukkan tujuan. Berdiri di lingkaran gate sebentar untuk masuk.\n\n" +
             "Di World Map, pilih tujuan lalu JALAN KE SINI: karaktermu berjalan otomatis melewati gate. Kota yang sudah ditemukan bisa di-TELEPORT."
     },
+    GuideTopic("Quest") { _, _ ->
+        "Quest dibagi 3:\n" +
+            "• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n" +
+            "• Side Story (tanda ! biru): dari warga kota, maks 10 quest aktif.\n" +
+            "• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Marisa, mulai LV 15.\n\n" +
+            "Selesaikan 3 Special Story (Kobold, Serigala, Kobold Overlord), lalu jawab ujian Zarek untuk membuka Secret Job DARK KNIGHT " +
+            "(LV 30, 100K Gold): gabungan sampai 3 kelas dengan skill rahasia Dark Requiem.\n\n" +
+            "Save point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir."
+    },
     GuideTopic("Kelas") { c, _ ->
         val names = ClassRanks.names(c.charClass)
         val en = com.aincrad.launcher.ui.i18n.L.isEn
@@ -258,26 +267,18 @@ internal fun ClassMasterTabs(character: CharacterState, onAdvance: () -> Unit, a
 }
 
 /**
- * Bagian rahasia di dialog Tetua: bisikkan kode → kuis → bangkit sebagai Mawar Hitam (hybrid maks 3 kelas).
+ * Secret Job Dark Knight di dialog Ksatria Hitam Zarek (Pelabuhan Marisa):
+ * selesaikan 3 Special Story → ujian ingatan (kuis) → bangkit sebagai Dark Knight (hybrid maks 3 kelas).
  */
 @Composable
-internal fun SecretElder(character: CharacterState, actions: SecretActions) {
+internal fun DarkKnightTrial(character: CharacterState, actions: SecretActions) {
     val sc = com.aincrad.launcher.domain.model.SecretClass
-    var open by remember { mutableStateOf(character.secretStage in 1..2) }
-    var code by remember { mutableStateOf("") }
     if (character.secretStage >= sc.STAGE_AWAKENED) {
-        Text("✿ Mawar Hitam bersemi di dalam dirimu: ${character.className}.", style = SaoTypography.itemCaption, color = Color(0xFFB388FF))
+        Text("⚔ Kegelapan tunduk padamu: ${character.className}.", style = SaoTypography.itemCaption, color = Color(0xFFB388FF))
         return
     }
-    if (!open) {
-        Text(
-            "…bisikkan sesuatu",
-            style = SaoTypography.itemCaption,
-            color = Color.White.copy(alpha = 0.35f),
-            modifier = Modifier.clickable { open = true }.padding(vertical = 6.dp),
-        )
-        return
-    }
+    val chain = com.aincrad.launcher.domain.model.SideQuests.of(com.aincrad.launcher.domain.model.SideQuests.DARK_KNIGHT)
+    val done = chain.count { it.id in character.sideDone }
     Spacer(Modifier.height(6.dp))
     Column(
         Modifier
@@ -287,34 +288,26 @@ internal fun SecretElder(character: CharacterState, actions: SecretActions) {
             .border(1.dp, Color(0xFFB388FF), RoundedCornerShape(8.dp))
             .padding(10.dp),
     ) {
+        Text("SECRET JOB · DARK KNIGHT", style = SaoTypography.chip, color = Color(0xFFB388FF))
         when (character.secretStage) {
             0 -> {
-                Text("Tetua mendekat. \"Ada yang ingin kau bisikkan padaku?\"", style = SaoTypography.itemCaption, color = Color.White)
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.foundation.text.BasicTextField(
-                        value = code,
-                        onValueChange = { code = it.take(30) },
-                        singleLine = true,
-                        textStyle = SaoTypography.chip.copy(color = Color.White),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFB388FF)),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.Black.copy(alpha = 0.3f))
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
+                if (done < chain.size) {
                     Text(
-                        "BISIKKAN",
-                        style = SaoTypography.chip,
-                        color = Color.White,
-                        modifier = Modifier
+                        "\"Selesaikan ketiga Special Story-ku ($done/${chain.size}). Setelah itu, ujian terakhir menunggumu.\"",
+                        style = SaoTypography.itemCaption, color = Color.White,
+                    )
+                } else {
+                    Text("\"Kau telah menaklukkan kegelapan Floor 1. Siap menghadapi ujian terakhir?\"", style = SaoTypography.itemCaption, color = Color.White)
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color(0xFF7E57C2))
-                            .clickable { actions.onCode(code) }
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                    )
+                            .clickable { actions.onCode(sc.CODE) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("TERIMA UJIAN TERAKHIR", style = SaoTypography.chip, color = Color.White) }
                 }
             }
             1 -> SecretQuiz(actions.onQuizPassed)
@@ -329,7 +322,7 @@ private fun SecretQuiz(onPassed: () -> Unit) {
     var index by remember { mutableIntStateOf(0) }
     var wrong by remember { mutableStateOf(false) }
     val q = quiz[index]
-    Text("\"Kode itu… Mawar Hitam. Jawab ujianku (${index + 1}/${quiz.size}).\"", style = SaoTypography.itemCaption, color = Color(0xFFB388FF))
+    Text("\"Ujian Ingatan Aincrad. Jawab semuanya dengan benar (${index + 1}/${quiz.size}).\"", style = SaoTypography.itemCaption, color = Color(0xFFB388FF))
     Spacer(Modifier.height(4.dp))
     Text(q.text, style = SaoTypography.chip, color = Color.White)
     Spacer(Modifier.height(6.dp))
@@ -367,7 +360,7 @@ private fun SecretAwaken(character: CharacterState, onAwaken: (List<com.aincrad.
     var picked by remember { mutableStateOf(listOf<com.aincrad.launcher.domain.model.CharClass>()) }
     val base = character.charClass
     Text(
-        "\"Kau lulus. Kelas rahasia Mawar Hitam menggabungkan sampai ${sc.MAX_CLASSES} kelas. Pilih hingga ${sc.MAX_CLASSES - 1} kelas tambahan.\"",
+        "\"Kau lulus. Dark Knight menggabungkan sampai ${sc.MAX_CLASSES} kelas. Pilih hingga ${sc.MAX_CLASSES - 1} kelas tambahan.\"",
         style = SaoTypography.itemCaption, color = Color.White,
     )
     Text(
@@ -405,7 +398,7 @@ private fun SecretAwaken(character: CharacterState, onAwaken: (List<com.aincrad.
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (ready) "BANGKIT: MAWAR HITAM (" + (listOf(base) + picked).joinToString("/") { it.label } + ")" else "PILIH KELAS & PENUHI SYARAT",
+            if (ready) "BANGKIT: DARK KNIGHT (" + (listOf(base) + picked).joinToString("/") { it.label } + ")" else "PILIH KELAS & PENUHI SYARAT",
             style = SaoTypography.chip, color = Color.White, maxLines = 1,
         )
     }

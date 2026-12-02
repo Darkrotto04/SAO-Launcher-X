@@ -36,6 +36,8 @@ interface FieldEvents {
     fun onExit(area: com.aincrad.launcher.ui.world.WorldArea) {}
     /** Pertandingan Colosseum selesai. */
     fun onArenaEnd(win: Boolean) {}
+    /** Pemain menyentuh altar save point area ini. */
+    fun onSavePoint(area: com.aincrad.launcher.ui.world.WorldArea) {}
 }
 
 /** Lawan Colosseum: monster/boss, atau NPC petarung (punya [look]). */
@@ -457,7 +459,11 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     private fun blocked(x: Float, y: Float, pad: Float = 18f): Boolean = when (region.landmark) {
         Landmark.LABYRINTH -> Dungeon.blocked(x, y, pad)
-        Landmark.ARENA -> !inArenaFloor(x, y, pad)
+        Landmark.ARENA -> !inArenaFloor(x, y, pad) || FieldRegions.arenaRocks.any { r ->
+            val dx = (x - r.x) / (r.r + pad)
+            val dy = (y - r.y) / (r.r * FieldRegions.ArenaRock.FLAT + pad)
+            dx * dx + dy * dy < 1f
+        }
         else -> false
     }
 
@@ -582,7 +588,35 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         dead = false
         regionSerial++
         teleport(p.x, p.y)
+        altarArmed = altar?.let { dist(it.x, it.y, px, py) > 320f } ?: false
         navArea?.let { navToArea(it, navAreaHunt, navMonster) }
+    }
+
+    /** Altar save point area aktif (null di arena). */
+    val altar: Offset? get() = if (region.landmark == Landmark.ARENA) null else region.altar
+    private var altarArmed = true
+
+    /** Login kembali: muncul tepat di depan altar save point area [r]. */
+    fun loadAtAltar(r: FieldRegion) {
+        navArea = null
+        loadRegion(r, null)
+        val a = r.altar
+        spawnX = a.x
+        spawnY = a.y + 160f
+        teleport(spawnX, spawnY)
+        altarArmed = false
+    }
+
+    private fun updateAltar() {
+        val a = altar ?: return
+        val d = dist(a.x, a.y, px, py)
+        if (d > 320f) altarArmed = true
+        if (altarArmed && d < 130f && !dead) {
+            altarArmed = false
+            effects += Effect(EffectType.HOLY, a.x, a.y - 80f, Color(0xFF80DEEA), 160f, 0.9f)
+            floats += FloatText("TITIK SIMPAN", a.x, a.y - 260f, Color(0xFF80DEEA), true)
+            events.onSavePoint(region.area)
+        }
     }
 
     /** Pindah ke titik dalam area aktif. */
@@ -837,7 +871,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                     Element.HOLY -> addBuff(TimedBuff("Perisai Cahaya", Color(0xFFFFF59D), 8f, def = 0.2f))
                     Element.FIRE -> addBuff(TimedBuff("Semangat Api", Color(0xFFFF7043), 8f, atk = 0.15f))
                     Element.LIGHTNING -> addBuff(TimedBuff("Refleks Petir", Color(0xFFFFEB3B), 6f, speed = 0.15f, atk = 0.1f))
-                    Element.SHADOW -> addBuff(TimedBuff("Aura Mawar Hitam", Color(0xFFB388FF), 12f, atk = 0.3f))
+                    Element.SHADOW -> addBuff(TimedBuff("Aura Dark Knight", Color(0xFFB388FF), 12f, atk = 0.3f))
                     Element.ICE -> addBuff(TimedBuff("Zirah Es", Color(0xFF81D4FA), 8f, def = 0.15f))
                 }
             }
@@ -1001,6 +1035,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             }
         }
         updateGates(dt)
+        updateAltar()
         walking = moved
         updateChunks()
         if (moved) walkPhase += dt * 9f * (playerSpeed() / 230f).coerceIn(0.8f, 1.6f)
@@ -1451,8 +1486,14 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             if (!inPond(nx, py, 20f)) ny = py else if (!inPond(px, ny, 20f)) nx = px else return
         }
         if (blocked(nx, ny)) {
-            // Geser sepanjang dinding dungeon
-            if (!blocked(nx, py)) ny = py else if (!blocked(px, ny)) nx = px else return
+            // Geser sepanjang dinding dungeon / batu arena
+            if (!blocked(nx, py)) ny = py else if (!blocked(px, ny)) nx = px else {
+                val len = kotlin.math.hypot(dx, dy)
+                val base = atan2(dy, dx)
+                val ok = floatArrayOf(0.7f, -0.7f, 1.3f, -1.3f).firstOrNull { off -> !blocked(px + kotlin.math.cos(base + off) * len, py + kotlin.math.sin(base + off) * len) } ?: return
+                nx = px + kotlin.math.cos(base + ok) * len
+                ny = py + kotlin.math.sin(base + ok) * len
+            }
         }
         if (dx != 0f) facingLeft = dx < 0f
         if (dx != 0f || dy != 0f) yawTarget = atan2(dx, dy)
@@ -1468,12 +1509,18 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             m.y = ty
             return true
         }
-        val nx = m.x + (tx - m.x) / d * step
-        val ny = m.y + (ty - m.y) / d * step
-        if (!inPond(nx, ny, 10f) && (ghost || !blocked(nx, ny, 10f))) {
-            m.facingLeft = tx < m.x
-            m.x = nx
-            m.y = ny
+        val base = atan2(ty - m.y, tx - m.x)
+        // Lurus dulu; bila terhalang (batu, dinding, kolam) coba belok agar tidak macet
+        for (off in floatArrayOf(0f, 0.7f, -0.7f, 1.3f, -1.3f, 1.9f, -1.9f)) {
+            val nx = m.x + kotlin.math.cos(base + off) * step
+            val ny = m.y + kotlin.math.sin(base + off) * step
+            if (!inPond(nx, ny, 10f) && (ghost || !blocked(nx, ny, 10f))) {
+                m.facingLeft = tx < m.x
+                m.x = nx
+                m.y = ny
+                return false
+            }
+            if (ghost) break
         }
         return false
     }

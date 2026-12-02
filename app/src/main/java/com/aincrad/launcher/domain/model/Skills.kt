@@ -45,7 +45,7 @@ enum class ScrollSkill(
     STONE_SPIKE("Stone Spike", Element.EARTH, 14, 20_000, 2.6f, 70f, 6f, 16, "Duri batu muncul dari tanah di bawah target."),
     THUNDER_STRIKE("Thunder Strike", Element.LIGHTNING, 20, 40_000, 3.0f, 130f, 7f, 22, "Petir menyambar target dan musuh di sekitarnya."),
     HOLY_LANCE("Holy Lance", Element.HOLY, 25, 60_000, 2.8f, 0f, 5f, 18, "Tombak cahaya menembus satu musuh dan memulihkan 10% HP."),
-    BLACK_ROSE("Black Rose Requiem", Element.SHADOW, 30, 0, 4.0f, 220f, 10f, 30, "Skill rahasia Mawar Hitam: kelopak hitam menebas semua musuh di sekitar.", selfCentered = true, secret = true),
+    BLACK_ROSE("Dark Requiem", Element.SHADOW, 30, 0, 4.0f, 220f, 10f, 30, "Skill rahasia Dark Knight: gelombang kegelapan menebas semua musuh di sekitar.", selfCentered = true, secret = true),
     ;
 
     companion object {
@@ -53,10 +53,10 @@ enum class ScrollSkill(
     }
 }
 
-/** Kelas rahasia "Mawar Hitam": gabungan sampai 3 kelas. */
+/** Secret Job "Dark Knight": gabungan sampai 3 kelas. Dibuka lewat Special Story Ksatria Hitam Zarek (Pelabuhan Marisa). */
 object SecretClass {
-    /** Kata sandi yang dibisikkan ke Tetua. */
-    const val CODE = "mawar hitam"
+    /** Kode internal untuk memulai ujian (dipakai dialog Ksatria Hitam). */
+    const val CODE = "dark knight"
     const val MIN_LEVEL = 30
     const val COST = 100_000L
     const val MAX_CLASSES = 3
@@ -71,13 +71,13 @@ object SecretClass {
 
     val quiz = listOf(
         Question("Berapa jumlah lantai kastil melayang Aincrad?", listOf("10", "50", "100", "75"), 2),
-        Question("Siapa penguasa lantai 1 yang harus dikalahkan untuk membuka lantai 2?", listOf("Kobold Chieftain", "Dire Wolf", "Little Treant", "Giant Hornet"), 0),
+        Question("Siapa penguasa lantai 1 yang harus dikalahkan untuk membuka lantai 2?", listOf("Kobold Overlord", "Dire Wolf", "Little Treant", "Giant Hornet"), 0),
         Question("Desa elf yang dijaga Pohon Dunia bernama…", listOf("Marisa", "Ironcrest", "Sylvaria", "Dawnhold"), 2),
         Question("Apa yang tercatat di Monumen Kehidupan Dawnhold?", listOf("Harga barang", "Nama para pemain", "Peta lantai", "Daftar monster"), 1),
-        Question("Bunga apa yang menjadi lambang kelas rahasia?", listOf("Mawar Putih", "Mawar Hitam", "Lili Merah", "Teratai"), 1),
+        Question("Apa nama Secret Job yang ditawarkan Ksatria Hitam?", listOf("Paladin", "Dark Knight", "Sword Saint", "Nightlord"), 1),
     )
 
-    fun matches(code: String): Boolean = code.trim().lowercase().replace(Regex("\\s+"), " ") == CODE
+    fun matches(code: String): Boolean = code.trim().lowercase().replace(Regex("\\s+"), " ").let { it == CODE || it == "mawar hitam" }
 
     /** Bonus pasif kelas rahasia: semua atribut +3, ATK/DEF +10%. */
     const val STAT_BONUS = 3

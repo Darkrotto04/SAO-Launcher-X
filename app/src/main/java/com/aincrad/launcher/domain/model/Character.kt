@@ -282,9 +282,9 @@ data class CharacterState(
     val learnedScrolls: Set<String> = emptySet(),
     /** Skill kedua yang dipasang di tombol SKILL 2. */
     val secondSkill: String? = null,
-    /** Progres quest rahasia Mawar Hitam (lihat [SecretClass]). */
+    /** Progres Secret Job Dark Knight (lihat [SecretClass]). */
     val secretStage: Int = 0,
-    /** Kelas gabungan (hybrid) setelah bangkit sebagai Mawar Hitam, termasuk kelas dasar. */
+    /** Kelas gabungan (hybrid) setelah bangkit sebagai Dark Knight, termasuk kelas dasar. */
     val hybrid: List<CharClass> = emptyList(),
     /** Quest sampingan aktif: id → progres. */
     val sideQuests: Map<String, Int> = emptyMap(),
@@ -298,6 +298,8 @@ data class CharacterState(
     val petGearOwned: Set<String> = emptySet(),
     /** Kota yang sudah pernah dimasuki (nama WorldArea). Kota awal selalu terbuka. */
     val visitedCities: Set<String> = emptySet(),
+    /** Save point terakhir (nama WorldArea kota/area field); login kembali muncul di altarnya. */
+    val savePoint: String = "",
     /** Equipment terpasang: id pet → id gear (maks 1 per slot). */
     val petGearEquip: Map<String, List<String>> = emptyMap(),
 ) {
@@ -318,9 +320,9 @@ data class CharacterState(
 
     val isSecretClass: Boolean get() = secretStage >= SecretClass.STAGE_AWAKENED && hybrid.isNotEmpty()
 
-    /** Nama kelas sesuai tingkat, mis. Knight → Paladin; kelas rahasia → Mawar Hitam (A/B/C). */
+    /** Nama kelas sesuai tingkat, mis. Knight → Paladin; Secret Job → Dark Knight (A/B/C). */
     val className: String
-        get() = if (isSecretClass) "Mawar Hitam (" + hybrid.joinToString("/") { it.label } + ")" else ClassRanks.name(charClass, classRank)
+        get() = if (isSecretClass) "Dark Knight (" + hybrid.joinToString("/") { it.label } + ")" else ClassRanks.name(charClass, classRank)
 
     val secondSkillDef: ScrollSkill? get() = scrollSlots.firstOrNull()
     /** 3 slot skill gulungan (null = kosong). Disimpan "A,B,C" di [secondSkill]. */
@@ -350,7 +352,7 @@ data class CharacterState(
     val buffs: List<BuffInfo>
         get() = buildList {
             add(BuffInfo(race.label, race.passive, 0xFF81C784))
-            if (isSecretClass) add(BuffInfo("Mawar Hitam", "Gabungan ${hybrid.size} kelas, semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%", 0xFFB388FF))
+            if (isSecretClass) add(BuffInfo("Dark Knight", "Gabungan ${hybrid.size} kelas, semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%", 0xFFB388FF))
             add(BuffInfo(ClassRanks.name(charClass, classRank), if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
             mountDef?.let { add(BuffInfo(it.name, "Kecepatan +${(it.speedBonus * 100).toInt()}%", 0xFFFFB74D)) }
             petDef?.let { d -> val p = petProgress ?: PetProgress(); add(BuffInfo("Pet: ${Pets.nameOf(d, p)}", "${d.buffStat.name} +${petBuffOf(d, p)} · ATK pet ${petAttackOf(d, p)}", d.quality.color)) }

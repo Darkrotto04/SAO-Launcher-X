@@ -416,6 +416,11 @@ class CharacterRepository(context: Context) {
 
     private fun encodePetEquip(m: Map<String, List<String>>) = m.entries.filter { it.value.isNotEmpty() }.joinToString(";") { "${it.key}:${it.value.joinToString(",")}" }
 
+    /** Simpan save point terakhir (nama WorldArea). */
+    suspend fun setSavePoint(name: String) {
+        store.edit { prefs -> prefs[KEY_SAVE_POINT] = name }
+    }
+
     /** Tandai kota sudah dikunjungi (membuka teleport & kota berikutnya). */
     suspend fun markCityVisited(name: String) {
         store.edit { prefs ->
@@ -648,7 +653,7 @@ class CharacterRepository(context: Context) {
         store.edit { prefs -> if ((prefs[KEY_SECRET] ?: 0) == SecretClass.STAGE_QUIZ) prefs[KEY_SECRET] = SecretClass.STAGE_TRIAL }
     }
 
-    /** Bangkit sebagai Mawar Hitam dengan 2-3 kelas (harus termasuk kelas dasar). null = sukses. */
+    /** Bangkit sebagai Dark Knight dengan 2-3 kelas (harus termasuk kelas dasar). null = sukses. */
     suspend fun secretAwaken(classes: List<CharClass>): String? {
         var error: String? = null
         store.edit { prefs ->
@@ -838,6 +843,7 @@ class CharacterRepository(context: Context) {
             activePet = prefs[KEY_ACTIVE_PET] ?: "pixie",
             petGearOwned = prefs[KEY_PET_GEAR]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             visitedCities = prefs[KEY_VISITED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            savePoint = prefs[KEY_SAVE_POINT] ?: "",
             petGearEquip = decodePetEquip(prefs),
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             hybrid = prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList(),
@@ -926,6 +932,7 @@ class CharacterRepository(context: Context) {
         val KEY_ACTIVE_PET = stringPreferencesKey("active_pet")
         val KEY_PET_GEAR = stringPreferencesKey("pet_gear")
         val KEY_VISITED = stringPreferencesKey("visited_cities")
+        val KEY_SAVE_POINT = stringPreferencesKey("save_point")
         val KEY_PET_EQUIP = stringPreferencesKey("pet_equip")
     }
 }
