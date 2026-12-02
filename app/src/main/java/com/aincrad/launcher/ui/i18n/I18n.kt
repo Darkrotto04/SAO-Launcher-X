@@ -1710,6 +1710,23 @@ object L {
         m["Kembalikan ke Pesan bawaan ›"] = "Switch back to the built-in Messages ›"
         m["JADIKAN DEFAULT ›"] = "MAKE DEFAULT ›"
         m["SMS gagal terkirim."] = "SMS failed to send."
+        m["Cari pesan, nama, atau nomor…"] = "Search messages, names or numbers…"
+        m["Percakapan"] = "Conversations"
+        m["Per Tanggal"] = "By Date"
+        m["Per Pengirim"] = "By Sender"
+        m["Hari ini"] = "Today"
+        m["Kemarin"] = "Yesterday"
+        m["Masuk"] = "Incoming"
+        m["Kamu"] = "You"
+        m["Tidak ada spam."] = "No spam."
+        m["Spam terdeteksi otomatis (pinjol, judi online, undian palsu, tautan mencurigakan) dan nomor yang kamu blokir. Buka percakapan untuk menandai bukan spam."] = "Spam detected automatically (loan scams, online gambling, fake prizes, suspicious links) and numbers you blocked. Open a conversation to mark it as not spam."
+        m["Buka percakapan ›"] = "Open conversation ›"
+        m["Tandai spam"] = "Mark as spam"
+        m["Bukan spam"] = "Not spam"
+        m["Ditandai spam"] = "Marked as spam"
+        m["Ditandai bukan spam"] = "Marked as not spam"
+        m["Blokir"] = "Block"
+        m["Nomor diblokir (daftar blokir HP)"] = "Number blocked (phone block list)"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -1979,6 +1996,11 @@ object L {
         m["KOMBO: {0}"] = "COMBO: {0}"
         m["Rank {0}: LV {1}, {2} Gold"] = "Rank {0}: LV {1}, {2} Gold"
         m["Kode {0} disalin"] = "Code {0} copied"
+        m["Spam {0}"] = "Spam {0}"
+        m["SALIN {0}"] = "COPY {0}"
+        m["{0} hasil untuk "{1}""] = "{0} results for "{1}""
+        m["{0} pesan · {1} pengirim"] = "{0} messages · {1} senders"
+        m["{0} pesan · terakhir {1}"] = "{0} messages · last {1}"
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {

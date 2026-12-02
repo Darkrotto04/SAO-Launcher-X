@@ -114,6 +114,15 @@ build and release, and the rules the owner has set.
 - Floor Boss in town still uses the old turn-based `SaoArenaScreen`.
 - `.github/workflows/check.yml`: compile-only check for `dev/**` branches (no release). Use a dev branch to test risky changes before merging to main.
 
+## SAO Messages as default SMS app (since v1.0.99)
+
+- Android 16 hides OTP SMS for ~3 hours from apps that only hold READ_SMS; the default SMS app is exempt.
+  So SAO Pesan can now be the default SMS app (`apps/SaoSmsDefault.kt`): `SmsDeliverReceiver` stores incoming SMS and
+  notifies with a SALIN KODE action (`OtpCopyReceiver`), `HeadlessSmsSendService` (respond via message),
+  `MmsWapPushReceiver` (MMS not supported: only a notice), sent SMS are written to the Sent box (`SmsStatusReceiver` marks failures).
+- The banner in SAO Pesan has JADIKAN DEFAULT (RoleManager) / Kembalikan ke Pesan bawaan.
+- Known gaps: MMS download, RCS, Xiaomi spam filter.
+
 ## Open ideas (not started)
 
 - **Online party/team** (owner asked 2026-12-02 and chose town detail first). Plan:
@@ -125,6 +134,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.99 (2026-12-02): SAO Pesan can be the default SMS app so OTP codes arrive instantly (notification + copy code).
 - v1.0.98 (2026-12-02): job branches for all 6 classes (incl. Paladin/Guardian, Summoner), branch skills, per-class attack rhythm, summons/taunt/heal roles, Dark Knight combos.
 - v1.0.97 (2026-12-02): save point altars + login at last save point, Colosseum rocks/hills, bigger minimap player marker, quests grouped Main/Side/Special, Secret Job Dark Knight via Special Story.
 - v1.0.96 (2026-12-02): open world split into 8 areas with glowing gates, 24 mini bosses + 3 main bosses with unique drops, new World Map (Floor 1 + Aincrad F1–F7), real-time Colosseum (Boss / NPC). Ambush removed.

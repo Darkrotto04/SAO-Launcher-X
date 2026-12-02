@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Report
 import androidx.compose.material3.Icon
 import com.aincrad.launcher.ui.i18n.Text
 import androidx.compose.runtime.Composable
@@ -171,7 +173,7 @@ fun simLabel(sub: Int): String? {
 }
 
 @Composable
-private fun SimBadge(sub: Int) {
+internal fun SimBadge(sub: Int) {
     val label = simLabel(sub) ?: return
     val slot = SaoSim.sims.firstOrNull { it.subId == sub }?.slot ?: 0
     val color = if (slot == 0) Color(0xFF4FC3F7) else Color(0xFFFFB74D)
@@ -221,6 +223,9 @@ class SaoMessagesActivity : SaoAppActivity() {
             onDispose { runCatching { ctx.contentResolver.unregisterContentObserver(obs) } }
         }
         var simFilter by remember { mutableIntStateOf(-1) }
+        var query by remember { mutableStateOf("") }
+        var view by remember { mutableStateOf(SmsView.THREADS) }
+        var spamCount by remember { mutableIntStateOf(0) }
         // Status aplikasi SMS default (diperbarui setelah dialog sistem ditutup)
         var isDefault by remember { mutableStateOf(SaoSmsDefault.isDefault(ctx)) }
         val roleLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -273,7 +278,9 @@ class SaoMessagesActivity : SaoAppActivity() {
             }
             PermissionGate(granted, "Pesan butuh izin membaca & mengirim SMS dan membaca kontak.", request) {
                 Column(Modifier.fillMaxSize()) {
-                    Row(
+                    SmsSearchBar(query) { query = it }
+                    if (query.isBlank()) SmsViewChips(view, spamCount) { view = it }
+                    if (query.isBlank() && view == SmsView.THREADS) Row(
                         Modifier.padding(10.dp).fillMaxWidth().clip(SaoCard).background(accent.copy(alpha = 0.1f)).padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -323,27 +330,26 @@ class SaoMessagesActivity : SaoAppActivity() {
                         }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        val t = threads?.let { all -> if (simFilter < 0) all else all.filter { simFilter in it.subs } }
-                        when {
-                            t == null -> SaoEmpty("Memuat…")
-                            t.isEmpty() -> SaoEmpty("Belum ada pesan.")
-                            else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                                items(t, key = { it.thread }) { th ->
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(SaoCard).clickable { open = th }.padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Avatar(th.name ?: th.address)
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Row {
-                                                Text(th.name ?: th.address, style = SaoTypography.itemTitle, color = SaoAppColors.Text, maxLines = 1, modifier = Modifier.weight(1f))
-                                                th.subs.sorted().forEach { sb -> SimBadge(sb); Spacer(Modifier.width(4.dp)) }
-                                                Text(DateUtils.getRelativeTimeSpanString(th.date).toString(), style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
-                                            }
-                                            Text((if (th.incoming) "" else "Kamu: ") + th.snippet, style = SaoTypography.itemCaption, color = SaoAppColors.Muted, maxLines = 2)
-                                        }
+                        val all = threads
+                        if (all == null) SaoEmpty("Memuat…")
+                        else SmsListBody(
+                            threads = all, refresh = refresh, query = query, view = view, simFilter = simFilter,
+                            onSpamCount = { spamCount = it },
+                            onOpenThread = { open = it },
+                        ) { th ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(SaoCard).clickable { open = th }.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Avatar(th.name ?: th.address)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Row {
+                                        Text(th.name ?: th.address, style = SaoTypography.itemTitle, color = SaoAppColors.Text, maxLines = 1, modifier = Modifier.weight(1f))
+                                        th.subs.sorted().forEach { sb -> SimBadge(sb); Spacer(Modifier.width(4.dp)) }
+                                        Text(DateUtils.getRelativeTimeSpanString(th.date).toString(), style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
                                     }
+                                    Text((if (th.incoming) "" else "Kamu: ") + th.snippet, style = SaoTypography.itemCaption, color = SaoAppColors.Muted, maxLines = 2)
                                 }
                             }
                         }
@@ -444,10 +450,41 @@ private fun ChatScreen(thread: SmsThread, refresh: Int, onBack: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().imePadding()) {
         SaoAppHeader(thread.name ?: thread.address, Icons.Filled.Forum, onBack = onBack, subtitle = if (thread.name != null) thread.address else null) {
+            var spam by remember { mutableStateOf(false) }
+            LaunchedEffect(thread.address) { spam = withContext(Dispatchers.IO) { SmsSpam.isSpam(ctx, thread.address, thread.snippet) } }
+            SaoRoundButton(Icons.Filled.Report, if (spam) "Bukan spam" else "Tandai spam", tint = if (spam) Color(0xFFFF5252) else SaoAppColors.Muted, active = spam) {
+                SmsSpam.markSpam(ctx, thread.address, !spam)
+                spam = !spam
+                Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr(if (spam) "Ditandai spam" else "Ditandai bukan spam"), Toast.LENGTH_SHORT).show()
+            }
+            SaoRoundButton(Icons.Filled.Block, "Blokir", tint = SaoAppColors.Muted) {
+                if (SmsSpam.block(ctx, thread.address)) {
+                    SmsSpam.markSpam(ctx, thread.address, true)
+                    spam = true
+                    Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Nomor diblokir (daftar blokir HP)"), Toast.LENGTH_SHORT).show()
+                } else {
+                    // Bukan default: buka daftar blokir bawaan sistem
+                    runCatching { ctx.startActivity(ctx.getSystemService(android.telecom.TelecomManager::class.java).createManageBlockedNumbersIntent()) }
+                }
+            }
             SaoRoundButton(Icons.Filled.Call, "Panggil", tint = SaoAppColors.Green) { placeCall(ctx, thread.address) }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(messages, key = { it.id }) { m ->
+            items(messages.size, key = { messages[it].id }) { i ->
+                val m = messages[i]
+                // Pemisah tanggal
+                if (i == 0 || !sameDay(m.date, messages[i - 1].date)) {
+                    Text(
+                        when {
+                            DateUtils.isToday(m.date) -> "Hari ini"
+                            DateUtils.isToday(m.date + DateUtils.DAY_IN_MILLIS) -> "Kemarin"
+                            else -> DateUtils.formatDateTime(ctx, m.date, DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH)
+                        },
+                        style = SaoTypography.itemCaption, color = SaoAppColors.Muted,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (m.incoming) Alignment.CenterStart else Alignment.CenterEnd) {
                     Column(
                         Modifier
@@ -502,4 +539,10 @@ private fun ChatScreen(thread: SmsThread, refresh: Int, onBack: () -> Unit) {
             }
         }
     }
+}
+
+private fun sameDay(a: Long, b: Long): Boolean {
+    val ca = java.util.Calendar.getInstance().apply { timeInMillis = a }
+    val cb = java.util.Calendar.getInstance().apply { timeInMillis = b }
+    return ca.get(java.util.Calendar.YEAR) == cb.get(java.util.Calendar.YEAR) && ca.get(java.util.Calendar.DAY_OF_YEAR) == cb.get(java.util.Calendar.DAY_OF_YEAR)
 }
