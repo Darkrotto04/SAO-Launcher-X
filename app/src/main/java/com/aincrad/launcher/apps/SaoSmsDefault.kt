@@ -182,7 +182,11 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 // Gabungkan SMS panjang (multipart) per pengirim
                 parts.groupBy { it.displayOriginatingAddress ?: it.originatingAddress ?: "" }.forEach { (addr, msgs) ->
                     val body = msgs.joinToString("") { it.displayMessageBody ?: it.messageBody ?: "" }
+                    // Nomor yang diblokir di daftar blokir HP: tidak disimpan & tanpa notifikasi (sama seperti Pesan Xiaomi)
+                    if (SmsSpam.isBlocked(ctx, addr)) return@forEach
                     val uri = SaoSmsDefault.storeIncoming(ctx, addr, body, msgs.first().timestampMillis, sub, msgs.first().serviceCenterAddress)
+                    // Spam tetap disimpan (masuk folder Spam) tapi tanpa notifikasi
+                    if (SmsSpam.isSpam(ctx, addr, body)) return@forEach
                     val thread = SaoSmsDefault.threadOf(ctx, uri)
                     SaoSmsDefault.notifyIncoming(ctx, addr, body, if (thread >= 0) thread else addr.hashCode().toLong() and 0xffffL)
                 }
