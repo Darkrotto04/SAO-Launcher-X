@@ -15,10 +15,10 @@ import kotlin.math.sin
 
 private val MountInk = Color(0xE6261A1E)
 
-/** Pengali ukuran agar skalatis terhadap pemain: griffin 2×, naga 4× dari ukuran lama. */
+/** Pengali ukuran agar skalatis terhadap pemain: griffin 1,5×, naga 2× dari ukuran lama. */
 fun MountKind.sizeMul(): Float = when (this) {
-    MountKind.GRIFFIN -> 2f
-    MountKind.DRAGON -> 4f
+    MountKind.GRIFFIN -> 1.5f
+    MountKind.DRAGON -> 2f
     else -> 1f
 }
 
@@ -36,7 +36,7 @@ fun MountKind.riderHeight(): Float = saddleHeight() * (if (this == MountKind.DRA
 
 /** Titik duduk penunggang di tampilan samping 2D: (maju, tinggi) dalam unit dunia sebelum transformasi kartu. */
 fun MountKind.seat2D(): Pair<Float, Float> = when (this) {
-    MountKind.DRAGON -> 50f * scale() to 102f * scale()
+    MountKind.DRAGON -> 50f * scale() to 88f * scale()
     else -> -4f to saddleHeight()
 }
 
@@ -60,7 +60,9 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
     val hover = if (kind == MountKind.DRAGON || kind == MountKind.GRIFFIN) sin(time * 2.2f) * 3f else 0f
     val bodyBob = kotlin.math.abs(sin(phase)) * 4f * run + hover
     fun px(n: Float) = x + dir * n * k
-    fun py(n: Float) = y - n * k - bodyBob
+    // Naga: badan lebih rendah = kaki pendek & kekar (proporsi referensi)
+    val drop = if (kind == MountKind.DRAGON) 14f else 0f
+    fun py(n: Float) = y - (n - drop) * k - bodyBob
     val stroke = Stroke(width = 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     fun fillOut(p: Path, b: Brush) { drawPath(p, b); drawPath(p, MountInk, style = stroke) }
     fun fillOutC(p: Path, c: Color) { drawPath(p, c); drawPath(p, MountInk, style = stroke) }
@@ -297,8 +299,8 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
                 fillOutC(Path().apply { moveTo(px(-104f), py(62f)); quadraticTo(px(-118f), py(76f), px(-122f), py(58f)); quadraticTo(px(-114f), py(52f), px(-104f), py(62f)); close() }, Color(0xFF5D4037))
             }
             // Kaki jauh
-            if (dragon) beastLeg(28f, 40f, gallop, 40f, near = false, rear = false) else talonLeg(28f, 46f, gallop, near = false)
-            beastLeg(-30f, 42f, -gallop, 44f, near = false, rear = true)
+            if (dragon) beastLeg(28f, 40f, gallop, 28f, near = false, rear = false) else talonLeg(28f, 46f, gallop, near = false)
+            beastLeg(-30f, 42f, -gallop, if (dragon) 30f else 44f, near = false, rear = true)
             val torso = Path().apply { addOval(Rect(minOf(px(-50f), px(48f)), py(76f), maxOf(px(-50f), px(48f)), py(32f))) }
             fillOut(torso, Brush.verticalGradient(listOf(lerp(body, Color.White, 0.2f), body, belly), startY = py(76f), endY = py(32f)))
             if (dragon) {
@@ -364,8 +366,8 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
             fillOutC(saddle, if (dragon) Color(0xFF212121) else Color(0xFF1565C0))
             drawLine(accent, Offset(px(-20f), py(60f)), Offset(px(20f), py(60f)), strokeWidth = 3f * k)
             // Kaki dekat
-            beastLeg(-24f, 40f, gallop, 44f, near = true, rear = true)
-            if (dragon) beastLeg(32f, 38f, -gallop, 40f, near = true, rear = false) else talonLeg(34f, 44f, -gallop, near = true)
+            beastLeg(-24f, 40f, gallop, if (dragon) 30f else 44f, near = true, rear = true)
+            if (dragon) beastLeg(32f, 38f, -gallop, 28f, near = true, rear = false) else talonLeg(34f, 44f, -gallop, near = true)
             wing(0f, far = false)
         }
     }
