@@ -107,7 +107,7 @@ object ItemCatalog {
         ItemDef("phoenix_boots", "Phoenix Boots", EquipSlot.BOOTS, Rarity.LEGENDARY, 20, defense = 10, bonus = mapOf(StatType.AGI to 8), description = "Jejak api yang tak pernah padam.", diamondPrice = 480),
     )
 
-    val all: List<ItemDef> = classic + GearTiers.generate()
+    val all: List<ItemDef> = classic + GearTiers.generate() + UniqueItems.all
 
     private val byId = all.associateBy { it.id }
 

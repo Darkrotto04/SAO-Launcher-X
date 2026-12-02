@@ -792,24 +792,40 @@ class LauncherViewModel(
 
     override fun worldOptimize() = optimizeEquipment()
 
-    /** Keluar kota lewat gerbang: muncul di ujung jalan field yang menuju kota ini. */
-    override fun worldLeaveCity() {
+    /** Area field terakhir (untuk memilih gerbang saat keluar kota). */
+    private var lastField: WorldArea = WorldArea.PLAINS
+
+    /** Keluar kota lewat gerbang: muncul di gerbang area tetangga yang menuju kota ini. */
+    override fun worldLeaveCity() = leaveCity(null)
+
+    /** Keluar kota ke area tetangga; [toward] = tujuan akhir (pilih gerbang yang paling dekat ke sana). */
+    private fun leaveCity(toward: WorldArea?) {
         val w = local.value.world ?: return
         val city = w.city
         val e = fieldEngine()
-        e.homeCity = city
         refreshOpenCities()
-        val p = e.entryFor(city)
-        e.teleport(p.x, p.y)
-        // Lanjutkan navigasi quest di field
+        val goal = toward ?: (w.nav as? QuestNav.Hunt)?.area ?: (w.nav as? QuestNav.Report)?.city?.takeIf { it != city }
+        val neighbors = com.aincrad.launcher.ui.world.field.FieldRegions.cityNeighbors(city)
+        val pick = when {
+            goal != null && neighbors.isNotEmpty() -> neighbors.minBy { n ->
+                if (n == goal) 0 else com.aincrad.launcher.ui.world.field.FieldRegions.route(n, goal).size.let { if (it <= 1) 99 else it }
+            }
+            lastField in neighbors -> lastField
+            else -> neighbors.firstOrNull() ?: WorldArea.PLAINS
+        }
+        e.loadRegion(com.aincrad.launcher.ui.world.field.FieldRegions.of(pick)!!, city)
+        lastField = pick
+        // Lanjutkan navigasi quest di open world (lewat gerbang antar area)
         when (val nav = w.nav) {
-            is QuestNav.Hunt -> nav.area.spawn?.let { (x, y) -> e.navTo(x, y, hunt = true) }
-            // Lapor ke kota lain: lewat kota ini lalu teleport di Aula Utama
-            is QuestNav.Report -> if (nav.city != city) fieldNotice("Lapor ke ${nav.city.label}: pakai Teleport di Aula Utama ${city.label}.")
-            null -> Unit
+            is QuestNav.Hunt -> e.navToArea(nav.area, hunt = true, monsterId = nav.monsterId)
+            is QuestNav.Report -> if (nav.city != city) {
+                e.navToArea(nav.city, hunt = false)
+                fieldNotice("Berjalan ke ${nav.city.label} untuk melapor…")
+            }
+            null -> if (toward != null && toward != pick) e.navToArea(toward, hunt = false)
         }
         val keepReport = w.nav is QuestNav.Report && (w.nav as QuestNav.Report).city != city
-        updateWorld { it.copy(stage = WorldStage.FIELD, banner = null, fieldArea = e.areaNear(), location = e.areaNear(), statusOpen = false, nav = if (keepReport) it.nav else null) }
+        updateWorld { it.copy(stage = WorldStage.FIELD, banner = null, fieldArea = pick, location = pick, statusOpen = false, nav = if (keepReport) it.nav else null) }
     }
 
     private fun questDef(id: String) = com.aincrad.launcher.domain.model.QuestBook.main.firstOrNull { it.id == id }
@@ -822,10 +838,10 @@ class LauncherViewModel(
         val area = com.aincrad.launcher.ui.world.questTargetArea(def)
         when (w.stage) {
             WorldStage.FIELD -> {
-                area.spawn?.let { (x, y) -> fieldEngine().navTo(x, y, hunt = def.type == com.aincrad.launcher.domain.model.QuestType.KILL) }
+                fieldEngine().navToArea(area, hunt = def.type == com.aincrad.launcher.domain.model.QuestType.KILL, monsterId = def.targetId)
                 fieldNotice("Berjalan ke ${area.label}…")
             }
-            WorldStage.CITY -> updateWorld { it.copy(nav = QuestNav.Hunt(area), statusOpen = false) }
+            WorldStage.CITY -> updateWorld { it.copy(nav = QuestNav.Hunt(area, def.targetId), statusOpen = false) }
             else -> worldGo(area)
         }
     }
@@ -838,8 +854,7 @@ class LauncherViewModel(
         val nav = QuestNav.Report(questId, city, def.giver)
         when (w.stage) {
             WorldStage.FIELD -> {
-                val e = fieldEngine()
-                e.exits.firstOrNull { it.area == city }?.let { e.navTo(it.x, it.y, hunt = false) }
+                fieldEngine().navToArea(city, hunt = false)
                 updateWorld { it.copy(nav = nav) }
                 fieldNotice("Kembali ke ${city.label} untuk melapor…")
             }
@@ -959,24 +974,6 @@ class LauncherViewModel(
         }
     }
 
-    override fun worldTravelStep(area: WorldArea) = updateWorld { it.copy(location = area) }
-
-    override fun worldAmbush(area: WorldArea) {
-        viewModelScope.launch {
-            val c = characterRepo.character.first()
-            soundManager.play(SaoSfx.ALERT)
-            updateWorld {
-                it.copy(
-                    stage = WorldStage.BATTLE,
-                    battle = BattleEngine.start(c, Bestiary.randomFor(c.level)),
-                    banner = null,
-                    location = area,
-                    ambush = true,
-                )
-            }
-        }
-    }
-
     override fun worldLinkStart() = updateWorld { it.copy(stage = WorldStage.LINKING) }
 
     /** Animasi Link Start selesai: klaim bonus login harian otomatis. */
@@ -1070,15 +1067,7 @@ class LauncherViewModel(
             BattleResult.FLED -> "Kamu kabur ke kota."
             else -> null
         }
-        val ambush = local.value.world?.ambush == true
-        if (ambush) {
-            val lost = battle?.result == BattleResult.DEFEAT
-            updateWorld {
-                if (lost) it.copy(stage = WorldStage.CITY, battle = null, banner = banner, ambush = false, location = it.city)
-                else it.copy(stage = WorldStage.MAP, battle = null, banner = banner, ambush = false)
-            }
-            banner?.let { fieldNotice(it) }
-        } else if (huntAgain) {
+        if (huntAgain) {
             worldHunt()
         } else {
             updateWorld { it.copy(stage = WorldStage.CITY, battle = null, banner = banner) }
@@ -1088,22 +1077,113 @@ class LauncherViewModel(
 
     // ---------------- World Map, Field, Shop ----------------
 
-    override fun worldOpenMap() = updateWorld { it.copy(stage = WorldStage.MAP, battle = null) }
+    override fun worldOpenMap() = updateWorld {
+        it.copy(stage = WorldStage.MAP, battle = null, statusOpen = false, mapReturn = if (it.stage == WorldStage.MAP) it.mapReturn else it.stage)
+    }
+
+    override fun worldMapBack() = updateWorld {
+        it.copy(stage = if (it.mapReturn == WorldStage.FIELD || it.mapReturn == WorldStage.CITY) it.mapReturn else WorldStage.CITY)
+    }
+
+    // ---------------- Colosseum ----------------
+
+    override fun worldOpenColosseum() = updateWorld { it.copy(stage = WorldStage.COLOSSEUM, statusOpen = false, banner = null) }
+
+    private val npcNames = listOf("Raven", "Selene", "Garrick", "Mira", "Tobias", "Lyra", "Darius", "Elara", "Fenn", "Ishara", "Kael", "Nadia", "Bram", "Sora", "Veyla")
+
+    override fun worldArenaStart(config: com.aincrad.launcher.ui.world.ArenaConfig) {
+        val c = uiState.value.character
+        val e = fieldEngine()
+        val rnd = kotlin.random.Random.Default
+        when (config.mode) {
+            com.aincrad.launcher.ui.world.ArenaMode.BOSS -> {
+                val all = com.aincrad.launcher.ui.world.field.FieldRegions.allBosses()
+                val (reg, b) = all.getOrNull(config.bossIndex) ?: all.random(rnd)
+                val diff = reg.zones.firstOrNull { it.id == b.zoneId }?.difficulty ?: 1f
+                val lv = if (b.rank == 2) reg.maxLv + 4 else reg.levelAt(diff) + 3
+                val def = e.bossDef(b.baseId, b.name, lv, b.rank, b.uniqueDrop)
+                e.startArena(b.name, "BOSS", listOf(com.aincrad.launcher.ui.world.field.ArenaFoe(def, b.rank, if (b.rank == 2) 1.9f else 1.45f)))
+            }
+            com.aincrad.launcher.ui.world.ArenaMode.NPC -> {
+                val n = config.npcCount.coerceIn(1, 3)
+                val tough = if (n == 1) 1f else 0.8f
+                val names = npcNames.shuffled(rnd)
+                val foes = (0 until n).map { i ->
+                    val lv = if (config.npcSameLevel) c.level else (c.level + rnd.nextInt(-3, 6)).coerceAtLeast(1)
+                    val cls = com.aincrad.launcher.domain.model.CharClass.entries.random(rnd)
+                    val look = com.aincrad.launcher.domain.model.AvatarLook(
+                        race = com.aincrad.launcher.domain.model.Race.entries.random(rnd),
+                        charClass = cls,
+                        gender = com.aincrad.launcher.domain.model.Gender.entries.random(rnd),
+                        hairColor = rnd.nextInt(com.aincrad.launcher.domain.model.AvatarPalette.hair.size),
+                        outfitColor = rnd.nextInt(com.aincrad.launcher.domain.model.AvatarPalette.outfit.size),
+                        skinTone = rnd.nextInt(com.aincrad.launcher.domain.model.AvatarPalette.skin.size),
+                        hairStyle = com.aincrad.launcher.domain.model.HairStyle.entries.random(rnd),
+                        eyeColor = rnd.nextInt(com.aincrad.launcher.domain.model.AvatarPalette.eyes.size),
+                        expression = com.aincrad.launcher.domain.model.Expression.ANGRY,
+                    )
+                    val ranged = cls == com.aincrad.launcher.domain.model.CharClass.ARCHER || cls == com.aincrad.launcher.domain.model.CharClass.MAGE
+                    com.aincrad.launcher.ui.world.field.ArenaFoe(e.npcDef("${names[i]} · ${cls.label}", lv, tough), look = look, ranged = ranged)
+                }
+                e.startArena(if (n == 1) foes[0].def.name else "1 vs $n", "NPC", foes)
+            }
+            else -> {
+                showInfo("Mode ${config.mode.label} butuh akun online dan segera hadir.")
+                return
+            }
+        }
+        soundManager.play(SaoSfx.ALERT)
+        updateWorld { it.copy(stage = WorldStage.FIELD, arena = config, statusOpen = false, fieldArea = WorldArea.ARENA) }
+    }
+
+    override fun worldArenaAgain() {
+        val cfg = local.value.world?.arena ?: com.aincrad.launcher.ui.world.ArenaConfig()
+        worldArenaStart(cfg)
+    }
+
+    override fun worldArenaExit() {
+        engine?.leaveArena()
+        updateWorld { it.copy(stage = WorldStage.COLOSSEUM) }
+    }
+
+    /** Bonus juara Colosseum (di luar EXP/Gold tiap lawan yang sudah didapat saat menjatuhkannya). */
+    override fun onArenaEnd(win: Boolean) {
+        val a = engine?.arena ?: return
+        if (!win) {
+            fieldNotice("Kalah di Colosseum. Tidak ada penalti, coba lagi!")
+            return
+        }
+        val c = uiState.value.character
+        val bonusCol = (80L + c.level * 25L) * a.total
+        val bonusExp = (40L + c.level * 12L) * a.total
+        val beltChance = if (a.modeLabel == "BOSS") 0.08f else 0.04f * a.total
+        viewModelScope.launch {
+            soundManager.play(SaoSfx.ALERT)
+            characterRepo.addCol(bonusCol)
+            val exp = characterRepo.addExp(bonusExp)
+            val belt = kotlin.random.Random.nextFloat() < beltChance && characterRepo.grantItem("u_champion_belt")
+            fieldNotice("JUARA! Bonus +$bonusExp EXP, +$bonusCol Gold" + if (belt) "\nDrop unik: Sabuk Juara Colosseum!" else "")
+            fieldLevelUp(exp)
+        }
+    }
 
     /** Teleport antar kota dari kristal di Aula Utama (satu-satunya jalan pindah kota). */
     /** Perbarui gerbang kota yang terbuka di field sesuai kota yang sudah dikunjungi. */
     private fun refreshOpenCities() {
-        val c = uiState.value.character
-        val e = fieldEngine()
-        e.openCities = com.aincrad.launcher.ui.world.CITY_CHAIN.filter { com.aincrad.launcher.ui.world.cityWalkable(c, it) }.toSet()
-        e.lockedReason = { a ->
-            val prev = com.aincrad.launcher.ui.world.cityPrev(a)
-            "Gerbang ${a.label} terkunci · kunjungi ${prev?.label ?: "kota sebelumnya"} dulu"
+        val e = engine ?: return
+        e.gateLock = { a ->
+            val ch = uiState.value.character
+            when {
+                a == WorldArea.FLOOR2 -> if (ch.questIndex >= QuestBook.main.size) "Floor 2 segera hadir di update berikutnya" else "Floor 2 terkunci · kalahkan Kobold Overlord"
+                a.city && !com.aincrad.launcher.ui.world.cityWalkable(ch, a) -> "Gerbang ${a.label} terkunci · kunjungi ${com.aincrad.launcher.ui.world.cityPrev(a)?.label ?: "kota sebelumnya"} dulu"
+                else -> null
+            }
         }
     }
 
     /** Masuk kota: tandai sudah dikunjungi (membuka teleport & kota berikutnya). */
     private fun enterCity(city: WorldArea) {
+        engine?.stopNav()
         val first = !com.aincrad.launcher.ui.world.cityVisited(uiState.value.character, city)
         updateWorld { it.copy(stage = WorldStage.CITY, city = city, location = city, banner = null, statusOpen = false) }
         viewModelScope.launch {
@@ -1135,50 +1215,53 @@ class LauncherViewModel(
 
     override fun worldGo(area: WorldArea) {
         val w = local.value.world
-        // Pindah kota hanya lewat teleport di Aula Utama
-        if (area.city && w != null && area != w.city) {
-            val c = uiState.value.character
+        val c = uiState.value.character
+        val from = if (w?.stage == WorldStage.MAP) w.mapReturn else w?.stage
+        val inField = from == WorldStage.FIELD && engine?.arena == null
+        // Kota: teleport bila sudah ditemukan, jalan kaki bila sudah terbuka
+        if (area.city && w != null && (area != w.city || inField)) {
             when {
-                // Dari gerbang field (jalan kaki) atau kota sudah ditemukan → masuk/teleport
-                w.stage == WorldStage.FIELD && com.aincrad.launcher.ui.world.cityWalkable(c, area) -> enterCity(area)
+                area == w.city && inField -> walkTo(area)
                 com.aincrad.launcher.ui.world.cityVisited(c, area) -> worldTeleport(area)
-                com.aincrad.launcher.ui.world.cityWalkable(c, area) -> {
-                    // Belum ditemukan tapi kota sebelumnya sudah: jalan otomatis ke gerbangnya lewat field
-                    if (w.stage != WorldStage.FIELD) worldLeaveCity()
-                    fieldEngine().exits.firstOrNull { it.area == area }?.let { ex -> fieldEngine().navTo(ex.x + (ex.entryX - ex.x) * 0.15f, ex.y + (ex.entryY - ex.y) * 0.15f, hunt = false) }
-                    updateWorld { it.copy(stage = WorldStage.FIELD) }
-                    fieldNotice("Berjalan ke ${area.label}…")
-                }
+                com.aincrad.launcher.ui.world.cityWalkable(c, area) -> walkTo(area)
                 else -> showInfo("${area.label} masih terkunci. Kota harus dibuka berurutan: Dawnhold → Pelabuhan Marisa → Desa Sylvaria → Benteng Ironcrest. Kunjungi ${com.aincrad.launcher.ui.world.cityPrev(area)?.label} dulu.")
             }
             return
         }
-        // Area field: masuk lewat gerbang kota lalu jalan kaki (tanpa lompat)
-        if (!area.city && area.spawn != null && w != null) {
-            if (w.stage == WorldStage.FIELD) {
-                area.spawn.let { (x, y) -> fieldEngine().navTo(x, y, hunt = false) }
-                updateWorld { it.copy(stage = WorldStage.FIELD) }
-            } else {
-                worldLeaveCity()
-                area.spawn.let { (x, y) -> fieldEngine().navTo(x, y, hunt = false) }
-            }
-            fieldNotice("Berjalan ke ${area.label}…")
+        // Area open world: jalan kaki lewat gerbang (tanpa ambush)
+        if (com.aincrad.launcher.ui.world.field.FieldRegions.isField(area) && w != null) {
+            walkTo(area)
             return
         }
-        if (area != WorldArea.FLOOR2) updateWorld { it.copy(location = area) }
         when {
             area.city -> enterCity(area)
-            area == WorldArea.ARENA -> worldHunt()
+            area == WorldArea.ARENA -> {
+                if (from == WorldStage.CITY || from == WorldStage.COLOSSEUM || from == WorldStage.LOGIN || from == null) worldOpenColosseum()
+                else showInfo("Colosseum ada di gerbang setiap kota. Masuk ke kota terdekat dulu, lalu pilih Colosseum di Penjaga Gerbang.")
+            }
             area == WorldArea.FLOOR2 -> showInfo(
                 if (uiState.value.character.questIndex >= QuestBook.main.size) "Floor 2 segera hadir di update berikutnya."
-                else "Kalahkan Kobold Chieftain di Kobold Lair untuk membuka Floor 2.",
+                else "Kalahkan Kobold Overlord di Labirin Kobold untuk membuka Floor 2.",
             )
-            else -> {
-                val e = fieldEngine()
-                area.spawn?.let { (x, y) -> e.teleport(x, y) }
-                updateWorld { it.copy(stage = WorldStage.FIELD, banner = null, fieldArea = area, statusOpen = false) }
-            }
         }
+    }
+
+    /** Jalan kaki ke area/kota [target] lewat open world: keluar kota dulu bila perlu. */
+    private fun walkTo(target: WorldArea) {
+        val w = local.value.world ?: return
+        val from = if (w.stage == WorldStage.MAP) w.mapReturn else w.stage
+        val e = fieldEngine()
+        if (from == WorldStage.FIELD && e.arena == null) {
+            if (e.region.area == target) {
+                updateWorld { it.copy(stage = WorldStage.FIELD) }
+                return
+            }
+            e.navToArea(target, hunt = false)
+            updateWorld { it.copy(stage = WorldStage.FIELD) }
+        } else {
+            leaveCity(target)
+        }
+        fieldNotice("Berjalan ke ${target.label}…")
     }
 
     override fun worldOpenShop() = updateWorld {
@@ -1245,6 +1328,8 @@ class LauncherViewModel(
         e.hp = e.maxHp
         e.mp = e.maxMp
         engine = e
+        refreshOpenCities()
+        e.loadRegion(com.aincrad.launcher.ui.world.field.FieldRegions.all.first(), WorldArea.TOWN)
     }
 
     override fun shopBuyEquipment(itemId: String, withDiamond: Boolean) {
@@ -1309,11 +1394,23 @@ class LauncherViewModel(
 
     override fun onDeath() = fieldDeath()
 
-    /** Berjalan keluar field lewat jalan ke kota tetangga. */
+    /** Pemain melewati gerbang: masuk kota, atau pindah ke area open world tetangga. */
     override fun onExit(area: WorldArea) {
         soundManager.play(SaoSfx.MENU_OPEN)
-        worldGo(area)
+        val e = fieldEngine()
+        if (area.city) {
+            enterCity(area)
+            return
+        }
+        val r = com.aincrad.launcher.ui.world.field.FieldRegions.of(area) ?: return
+        val prev = e.region.area
+        e.loadRegion(r, prev)
+        lastField = area
+        updateWorld { it.copy(fieldArea = area, location = area) }
+        val c = uiState.value.character
+        if (c.level + 4 < r.minLv) fieldNotice("Hati-hati! ${r.name} disarankan ${r.levels}.")
     }
+
 
     private fun fieldNotice(text: String) = updateWorld { it.copy(notice = text, noticeId = it.noticeId + 1) }
 
@@ -1358,7 +1455,7 @@ class LauncherViewModel(
         viewModelScope.launch { characterRepo.changeBag(itemId, -1) }
     }
 
-    fun fieldDeath() = fieldNotice("HP habis! Kamu akan bangkit di gerbang kota.")
+    fun fieldDeath() = fieldNotice("HP habis! Kamu akan bangkit di gerbang area.")
 
     private fun handleQuest(updates: List<QuestUpdate>) {
         updates.forEach { handleQuest(it) }

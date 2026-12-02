@@ -32,12 +32,21 @@ interface FieldEvents {
     /** @return true bila potion tersedia & terpakai. */
     fun onUsePotion(itemId: String): Boolean
     fun onDeath()
-    /** Pemain melewati jalan keluar field menuju kota. */
+    /** Pemain melewati gerbang menuju kota atau area open world lain. */
     fun onExit(area: com.aincrad.launcher.ui.world.WorldArea) {}
+    /** Pertandingan Colosseum selesai. */
+    fun onArenaEnd(win: Boolean) {}
 }
 
-/** Jalan keluar field: berjalan ke titik ini membawa ke kota tujuan. */
-class FieldExit(val area: com.aincrad.launcher.ui.world.WorldArea, val x: Float, val y: Float, val entryX: Float, val entryY: Float)
+/** Lawan Colosseum: monster/boss, atau NPC petarung (punya [look]). */
+class ArenaFoe(val def: MonsterDef, val rank: Int = 0, val size: Float = 1f, val look: com.aincrad.launcher.domain.model.AvatarLook? = null, val ranged: Boolean = false)
+
+/** Status satu pertandingan Colosseum. result: 0 berjalan, 1 menang, -1 kalah. */
+class ArenaMatch(val title: String, val total: Int, val modeLabel: String) {
+    var countdown = 3.5f
+    var elapsed = 0f
+    var result = 0
+}
 
 enum class DecorType { TREE, PINE, ROCK, BUSH, FLOWER, GRASS }
 
@@ -55,8 +64,39 @@ class GatherNode(val id: Int, val type: NodeType, val x: Float, val y: Float) {
 
 enum class MonsterMode { IDLE, WANDER, CHASE, RETURN, DEAD }
 
-/** rank: 0 biasa, 1 mini boss zona, 2 boss dungeon. sizeMul: skala gambar. */
-class FieldMonster(val id: Int, val def: MonsterDef, val homeX: Float, val homeY: Float, val rank: Int = 0, val sizeMul: Float = 1f) {
+/**
+ * rank: 0 biasa, 1 mini boss, 2 boss utama. sizeMul: skala gambar.
+ * [npc] terisi = petarung manusia (Colosseum), digambar sebagai avatar.
+ */
+class FieldMonster(
+    val id: Int,
+    val def: MonsterDef,
+    val homeX: Float,
+    val homeY: Float,
+    val rank: Int = 0,
+    val sizeMul: Float = 1f,
+    val npc: com.aincrad.launcher.domain.model.AvatarLook? = null,
+    val ranged: Boolean = false,
+) {
+    /** Jarak serang. */
+    val reach: Float = when {
+        npc != null && ranged -> 240f
+        npc != null -> 75f
+        rank == 2 -> 95f
+        def.isBoss -> 85f
+        else -> 55f
+    }
+    /** Ayunan serangan 0..1 (animasi NPC). */
+    var swing = 0f
+    var walkPhase = 0f
+    /** Skill area (telegraf): sisa waktu cast, total, pusat & jari-jari. */
+    var castT = 0f
+    var castTotal = 1f
+    var castX = 0f
+    var castY = 0f
+    var castR = 0f
+    var skillTimer = 5f
+    var enraged = false
     var x = homeX
     var y = homeY
     var hp = def.maxHp
@@ -75,6 +115,7 @@ class FieldMonster(val id: Int, val def: MonsterDef, val homeX: Float, val homeY
     var prevX = homeX
     var prevY = homeY
     val alive get() = mode != MonsterMode.DEAD
+    val special get() = rank > 0 || npc != null
 }
 
 class FloatText(val text: String, var x: Float, var y: Float, val color: Color, val big: Boolean) {
@@ -111,18 +152,36 @@ class TimedBuff(val name: String, val color: Color, val total: Float, val atk: F
  */
 class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
-    /** Dunia 30.000 × 30.000 (100× luas versi awal). Isi dimuat per-chunk di sekitar pemain. */
-    val worldW = 3000f * SCALE
-    val worldH = 3000f * SCALE
-    val spawnX = 1500f * SCALE
-    val spawnY = 2780f * SCALE
+    /** Area open world aktif. Tiap area adalah peta terpisah (lihat [FieldRegions]). */
+    var region: FieldRegion = FieldRegions.all.first()
+        private set
+    /** Naik setiap kali pindah area (layar memakai ini untuk transisi). */
+    var regionSerial = 0
+        private set
+    var worldW = region.w
+        private set
+    var worldH = region.h
+        private set
+    var spawnX = region.hub.x
+        private set
+    var spawnY = region.hub.y
+        private set
 
-    /** Kota asal (gerbang yang boleh dimasuki dari field). Kota lain hanya lewat teleport. */
-    var homeCity: com.aincrad.launcher.ui.world.WorldArea = com.aincrad.launcher.ui.world.WorldArea.TOWN
-    /** Kota yang gerbangnya bisa dimasuki dari field (diisi ViewModel sesuai progres). */
-    var openCities: Set<com.aincrad.launcher.ui.world.WorldArea> = emptySet()
-    /** Pesan bila gerbang kota masih terkunci. */
-    var lockedReason: (com.aincrad.launcher.ui.world.WorldArea) -> String = { "Gerbang ${it.label} terkunci" }
+    /** Alasan gerbang terkunci (null = boleh lewat). Diisi ViewModel sesuai progres kota & lantai. */
+    var gateLock: (com.aincrad.launcher.ui.world.WorldArea) -> String? = { null }
+
+    /** Gerbang area ini (cahaya berputar, label tujuan). */
+    val gates: List<FieldGate> get() = region.gates
+    /** Gerbang yang sedang dimasuki & progres pengisian (0..1). */
+    var gateNear: FieldGate? = null
+        private set
+    var gateCharge = 0f
+        private set
+
+    /** Pertandingan Colosseum aktif (null = open world biasa). */
+    var arena: ArenaMatch? = null
+        private set
+    private val arenaLocked get() = arena?.let { it.countdown > 0f || it.result != 0 } ?: false
 
     var character: CharacterState = CharacterState()
         set(value) {
@@ -184,6 +243,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     /** Jalan otomatis ke titik (bukan teleport). hunt = mulai AUTO berburu saat tiba. */
     fun navTo(x: Float, y: Float, hunt: Boolean) {
+        navArea = null
         navX = x
         navY = y
         navHunt = hunt
@@ -222,14 +282,6 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     private var exitCd = 2f
     private var petCd = 1f
 
-    /** Jalan keluar ke kota-kota tetangga (ujung jalan setapak). */
-    val exits = listOf(
-        FieldExit(com.aincrad.launcher.ui.world.WorldArea.TOWN, 15000f, 29750f, 15000f, 29400f),
-        FieldExit(com.aincrad.launcher.ui.world.WorldArea.PORT, 29750f, 10800f, 29400f, 10900f),
-        FieldExit(com.aincrad.launcher.ui.world.WorldArea.FORTRESS, 250f, 23300f, 600f, 23200f),
-        FieldExit(com.aincrad.launcher.ui.world.WorldArea.SYLVARIA, 19000f, 650f, 18800f, 1000f),
-    )
-
     /** Vektor joystick -1..1 (diisi layar). */
     var joyX = 0f
     var joyY = 0f
@@ -239,39 +291,58 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     val decor = mutableListOf<Decor>()
     val floats = mutableListOf<FloatText>()
     val effects = mutableListOf<Effect>()
-    val paths: List<List<Offset>>
-    val pond = Offset(22500f, 19000f) to Offset(3800f, 2300f)
+    var paths: List<List<Offset>> = emptyList()
+        private set
+    /** Danau/kolam area ini (pusat, jari-jari) atau null. */
+    val pond: Pair<Offset, Offset>? get() = region.pondWorld
 
     private val rnd = Random(seed)
     private var nextId = 0
 
-    init {
-        paths = listOf(
-            listOf(Offset(1500f, 3000f), Offset(1480f, 2500f), Offset(1350f, 2000f), Offset(1450f, 1500f), Offset(1300f, 1000f), Offset(900f, 650f), Offset(560f, 480f)),
-            listOf(Offset(1450f, 1500f), Offset(1900f, 1350f), Offset(2400f, 1200f), Offset(2800f, 1100f), Offset(3000f, 1080f)),
-            listOf(Offset(1350f, 2000f), Offset(800f, 2100f), Offset(300f, 2300f), Offset(0f, 2330f)),
-            listOf(Offset(1300f, 1000f), Offset(1600f, 600f), Offset(1850f, 250f), Offset(1900f, 0f)),
-            // Jalan cabang ke wilayah baru
-            listOf(Offset(1480f, 2500f), Offset(2000f, 2600f), Offset(2550f, 2500f)),
-            listOf(Offset(1350f, 2000f), Offset(900f, 2300f), Offset(470f, 2380f)),
-            listOf(Offset(2400f, 1200f), Offset(2300f, 1500f), Offset(2250f, 1650f)),
-        ).map { p -> p.map { Offset(it.x * SCALE, it.y * SCALE) } }
-    }
+    // ---------------- Generator area ----------------
 
-    // ---------------- Generator dunia ----------------
+    /** Jalan setapak: dari tiap gerbang berkelok ke pusat (alun-alun/landmark) area. */
+    private fun buildPaths(r: FieldRegion): List<List<Offset>> {
+        val hub = r.hub
+        return r.gates.mapIndexed { i, g ->
+            val mx = (g.x + hub.x) / 2f
+            val my = (g.y + hub.y) / 2f
+            val dx = hub.x - g.x
+            val dy = hub.y - g.y
+            val len = hypot(dx, dy).coerceAtLeast(1f)
+            val bend = ((i * 37 + r.area.ordinal * 11) % 9 - 4) * 140f
+            listOf(
+                Offset(g.x + g.nx * 200f, g.y + g.ny * 200f),
+                Offset(g.x - g.nx * 500f, g.y - g.ny * 500f),
+                Offset(mx - dy / len * bend, my + dx / len * bend),
+                hub,
+            )
+        }
+    }
 
     private fun nearPath(x: Float, y: Float, dist: Float): Boolean = paths.any { p ->
         p.zipWithNext().any { (a, b) -> distToSegment(x, y, a, b) < dist }
     }
 
     private fun inPond(x: Float, y: Float, pad: Float = 0f): Boolean {
-        val (c, r) = pond
+        val (c, r) = pond ?: return false
         val dx = (x - c.x) / (r.x + pad)
         val dy = (y - c.y) / (r.y + pad)
         return dx * dx + dy * dy < 1f
     }
 
-    // ---------------- Bioma & chunk (dunia 100× lebih luas) ----------------
+    /** Di dalam lantai arena Colosseum (elips). */
+    private fun inArenaFloor(x: Float, y: Float, pad: Float = 0f): Boolean {
+        val c = FieldRegions.arenaCenter
+        val r = FieldRegions.arenaRadius
+        val dx = (x - c.x) / (r.x - pad)
+        val dy = (y - c.y) / (r.y - pad)
+        return dx * dx + dy * dy < 1f
+    }
+
+    val inDungeon: Boolean get() = region.landmark == Landmark.LABYRINTH && Dungeon.inside(px, py)
+
+    // ---------------- Bioma & chunk ----------------
 
     enum class Biome { MEADOW, FOREST, HIGHLAND, SNOW, SHORE }
 
@@ -292,15 +363,17 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         return a + (b - a) * sy
     }
 
-    /** Bioma di titik dunia (dipakai tanah, dekorasi, monster & minimap agar selalu sama). */
+    /** Bioma di titik area (dipakai tanah, dekorasi, monster & minimap agar selalu sama). */
     fun biomeAt(x: Float, y: Float): Biome {
-        if (inPond(x, y, 600f) && !inPond(x, y, 0f)) return Biome.SHORE
-        if (y < 5200f + vnoise(x, 0f, 4000f, 9) * 1600f) return Biome.SNOW
-        if (hypot(x - 25500f, y - 25000f) < 3200f) return Biome.HIGHLAND
-        if (hypot(x - 13000f, y - 16500f) < 3600f || hypot(x - 12000f, y - 9500f) < 3800f) return Biome.FOREST
-        if (vnoise(x, y, 3800f, 2) > 0.68f) return Biome.HIGHLAND
-        if (vnoise(x, y, 5200f, 1) > 0.57f) return Biome.FOREST
-        return Biome.MEADOW
+        val r = region
+        if (r.landmark == Landmark.ARENA) return Biome.SHORE
+        if (inPond(x, y, 520f) && !inPond(x, y, 0f)) return Biome.SHORE
+        val seed = 3 + r.area.ordinal * 7
+        if (r.landmark == Landmark.LAIR && y < r.h * 0.22f + vnoise(x, 0f, 3000f, seed) * 900f) return Biome.SNOW
+        val sec = r.secondary
+        if (sec != null && vnoise(x, y, 3400f, seed) > 0.86f - r.secondaryAmount) return sec
+        if (r.base != Biome.HIGHLAND && vnoise(x, y, 2600f, seed + 1) > 0.8f) return Biome.HIGHLAND
+        return r.base
     }
 
     private class Chunk(val decor: List<Decor>, val nodes: List<GatherNode>, val monsters: List<FieldMonster>)
@@ -336,13 +409,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         }
     }
 
-    /** Monster lebih kuat makin jauh dari Kota Dawnhold. */
-    private fun scaled(def: MonsterDef, x: Float, y: Float): MonsterDef {
-        val d = (hypot(x - 15000f, y - 29750f) / 30000f).coerceIn(0f, 1.2f)
-        val bonus = (d * 40f).toInt()
-        if (bonus <= 0) return def
+    /** Skala monster ke level tertentu (stat naik per level di atas level dasarnya). */
+    private fun scaledTo(def: MonsterDef, level: Int): MonsterDef {
+        val bonus = level - def.level
+        if (bonus <= 0) return def.copy(level = level.coerceAtLeast(1))
         return def.copy(
-            level = def.level + bonus,
+            level = level,
             maxHp = (def.maxHp * (1f + bonus * 0.2f)).toInt(),
             attack = (def.attack * (1f + bonus * 0.1f)).toInt(),
             defense = (def.defense * (1f + bonus * 0.08f)).toInt(),
@@ -351,45 +423,63 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         )
     }
 
-    /** Sarang tetap (area quest & boss), dalam koordinat dunia. */
-    private val lairs: List<Triple<String, Int, Offset>> = buildList {
-        // Sarang besar di titik area quest (jenis sesuai zonanya)
-        com.aincrad.launcher.ui.world.WorldArea.entries.forEach { a ->
-            val sp = a.spawn ?: return@forEach
-            if (a == com.aincrad.launcher.ui.world.WorldArea.DUNGEON) return@forEach
-            val z = FieldZones.at(sp.first, sp.second)
-            add(Triple(z.monsterId, 6, Offset(sp.first + 700f, sp.second - 500f)))
-        }
-        // Penjaga dungeon
-        Dungeon.guards.forEach { (p, n) -> add(Triple("kobold", n, p)) }
+    private fun subAt(x: Float, y: Float): SubZone = region.zones.minBy { (it.fx * worldW - x).let { d -> d * d } + (it.fy * worldH - y).let { d -> d * d } }
+
+    /** Mini boss (rank 1) & boss utama (rank 2) area ini (posisi tetap, ditandai di minimap). */
+    data class BossSpot(val name: String, val baseId: String, val at: Offset, val rank: Int, val level: Int, val drop: String)
+    var bosses: List<BossSpot> = emptyList()
+        private set
+
+    private fun bossesOf(r: FieldRegion): List<BossSpot> = r.bosses.map { b ->
+        val diff = r.zones.firstOrNull { it.id == b.zoneId }?.difficulty ?: 1f
+        val lv = if (b.rank == 2) r.maxLv + 4 else r.levelAt(diff) + 3
+        BossSpot(b.name, b.baseId, Offset(b.fx * r.w, b.fy * r.h), b.rank, lv, b.uniqueDrop)
     }
 
-    /** Mini boss zona + boss dungeon (posisi tetap, ditandai di minimap). */
-    data class BossSpot(val name: String, val baseId: String, val at: Offset, val rank: Int, val zone: FieldZone)
-    val bosses: List<BossSpot> = FieldZones.all.map { BossSpot(it.miniBossName, it.monsterId, it.bossAt, 1, it) } +
-        BossSpot("Kobold Overlord", "chief", Dungeon.bossAt, 2, FieldZones.all.last())
-
-    private fun bossDef(b: BossSpot): MonsterDef {
-        val base = scaled(Bestiary.floor1.firstOrNull { it.id == b.baseId } ?: Bestiary.floor1.first(), b.at.x, b.at.y)
-        return if (b.rank == 2) base.copy(name = b.name, level = base.level + 5, maxHp = base.maxHp * 4, attack = (base.attack * 1.6f).toInt(), defense = (base.defense * 1.4f).toInt(), exp = base.exp * 6, col = base.col * 6, isBoss = true, dropChance = 1f)
-        else base.copy(name = b.name, level = base.level + 3, maxHp = base.maxHp * 3, attack = (base.attack * 1.4f).toInt(), defense = (base.defense * 1.25f).toInt(), exp = base.exp * 4, col = base.col * 4, isBoss = true,
-            dropItemId = base.dropItemId, dropChance = if (base.dropItemId != null) 0.5f else 0f)
+    /** Statistik boss dari level & rank. Drop unik kadang-kadang (mini 15%, utama 35%). */
+    fun bossDef(baseId: String, name: String, level: Int, rank: Int, drop: String?): MonsterDef {
+        val base = scaledTo(Bestiary.floor1.firstOrNull { it.id == baseId } ?: Bestiary.floor1.first(), level)
+        return if (rank == 2) base.copy(name = name, maxHp = base.maxHp * 7, attack = (base.attack * 1.8f).toInt(), defense = (base.defense * 1.5f).toInt(),
+            exp = base.exp * 15, col = base.col * 15, isBoss = true, dropItemId = drop, dropChance = if (drop != null) 0.35f else 0f)
+        else base.copy(name = name, maxHp = (base.maxHp * 3.2f).toInt(), attack = (base.attack * 1.4f).toInt(), defense = (base.defense * 1.25f).toInt(),
+            exp = base.exp * 5, col = base.col * 5, isBoss = true, dropItemId = drop, dropChance = if (drop != null) 0.15f else 0f)
     }
 
-    /** Zona tempat pemain berada. */
-    val zone: FieldZone get() = FieldZones.at(px, py)
+    /** Petarung NPC (Colosseum) setara level [level]. */
+    fun npcDef(name: String, level: Int, tough: Float = 1f): MonsterDef {
+        val base = scaledTo(Bestiary.floor1.first { it.id == "kobold" }, level)
+        return base.copy(id = "npc", name = name, maxHp = (base.maxHp * 2.2f * tough).toInt(), attack = (base.attack * 1.25f * tough).toInt(),
+            defense = (base.defense * 1.2f).toInt(), exp = base.exp * 3, col = base.col * 3, dropItemId = null, dropChance = 0f)
+    }
 
-    private fun blocked(x: Float, y: Float, pad: Float = 18f) = Dungeon.blocked(x, y, pad)
+    /** Sub-zona tempat pemain berada. */
+    val zone: FieldZone get() = region.zoneAt(px, py)
+
+    private fun blocked(x: Float, y: Float, pad: Float = 18f): Boolean = when (region.landmark) {
+        Landmark.LABYRINTH -> Dungeon.blocked(x, y, pad)
+        Landmark.ARENA -> !inArenaFloor(x, y, pad)
+        else -> false
+    }
+
+    /** Titik landmark (dijaga bebas dekorasi). */
+    private fun nearLandmark(x: Float, y: Float): Boolean {
+        val r = region
+        if (hypot(x - r.hub.x, y - r.hub.y) < 900f) return true
+        if (bosses.any { hypot(x - it.at.x, y - it.at.y) < (if (it.rank == 2) 700f else 260f) }) return true
+        if (r.landmark == Landmark.LABYRINTH && x > Dungeon.bounds.left - 250f && x < Dungeon.bounds.right + 250f && y > Dungeon.bounds.top - 250f && y < Dungeon.bounds.bottom + 250f) return true
+        return false
+    }
 
     private fun generateChunk(cx: Int, cy: Int): Chunk {
-        val r = Random(cx * 73856093 xor cy * 19349663 xor 1406)
+        val reg = region
+        val r = Random(cx * 73856093 xor cy * 19349663 xor (1406 + reg.area.ordinal * 7919))
         val x0 = cx * CHUNK; val y0 = cy * CHUNK
-        val biome = biomeAt(x0 + CHUNK / 2, y0 + CHUNK / 2)
         val dec = ArrayList<Decor>(); val nds = ArrayList<GatherNode>(); val mons = ArrayList<FieldMonster>()
+        if (reg.landmark == Landmark.ARENA) return Chunk(dec, nds, mons)
+        val biome = biomeAt(x0 + CHUNK / 2, y0 + CHUNK / 2)
         fun ok(x: Float, y: Float, pathPad: Float) = x in 40f..(worldW - 40f) && y in 200f..(worldH - 40f) &&
-            !nearPath(x, y, pathPad) && !inPond(x, y, 60f) && hypot(x - spawnX, y - spawnY) > 350f &&
-            exits.none { hypot(it.x - x, it.y - y) < 300f } &&
-            !(x > Dungeon.bounds.left - 250f && x < Dungeon.bounds.right + 250f && y > Dungeon.bounds.top - 250f && y < Dungeon.bounds.bottom + 250f)
+            !nearPath(x, y, pathPad) && !inPond(x, y, 60f) &&
+            gates.none { hypot(it.x - x, it.y - y) < 420f } && !nearLandmark(x, y)
         fun place(type: DecorType, n: Int, pad: Float, size: Float = 0.8f) = repeat(n) {
             val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
             if (ok(x, y, pad)) dec += Decor(type, x, y, size + r.nextFloat() * 0.5f, r.nextInt(4))
@@ -402,56 +492,100 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             Biome.SHORE -> { place(DecorType.BUSH, 6, 60f); place(DecorType.FLOWER, 12, 10f, 0.7f); place(DecorType.GRASS, 20, 10f, 0.7f) }
         }
         // Bahan kumpul
-        repeat(if (biome == Biome.HIGHLAND) 5 else 2) {
+        val oreLand = biome == Biome.HIGHLAND || biome == Biome.SNOW || reg.landmark == Landmark.MINES
+        repeat(if (oreLand) 5 else 2) {
             val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
-            if (ok(x, y, 60f)) nds += GatherNode(nextId++, if (biome == Biome.HIGHLAND || biome == Biome.SNOW) NodeType.ORE else NodeType.HERB, x, y)
+            if (ok(x, y, 60f) && !blocked(x, y, 40f)) nds += GatherNode(nextId++, if (oreLand) NodeType.ORE else NodeType.HERB, x, y)
         }
-        // Monster berkelompok: satu jenis per zona, 1-2 kawanan per chunk
-        val zoneHere = FieldZones.at(x0 + CHUNK / 2, y0 + CHUNK / 2)
-        val baseDef = Bestiary.floor1.firstOrNull { it.id == zoneHere.monsterId } ?: Bestiary.floor1.first()
-        val gateDist = hypot(x0 + CHUNK / 2 - spawnX, y0 + CHUNK / 2 - spawnY)
-        if (gateDist > 900f) repeat(1 + r.nextInt(2)) {
+        // Kawanan monster: jenis & level mengikuti sub-zona terdekat
+        val sub = subAt(x0 + CHUNK / 2, y0 + CHUNK / 2)
+        val baseDef = Bestiary.floor1.firstOrNull { it.id == sub.monsterId } ?: Bestiary.floor1.first()
+        val entryDist = hypot(x0 + CHUNK / 2 - spawnX, y0 + CHUNK / 2 - spawnY)
+        if (entryDist > 900f && reg.landmark != Landmark.LABYRINTH) repeat(1 + r.nextInt(2)) {
             val gx = x0 + 200f + r.nextFloat() * (CHUNK - 400f); val gy = y0 + 200f + r.nextFloat() * (CHUNK - 400f)
-            if (inPond(gx, gy, 200f) || gy < 300f || Dungeon.bounds.inflate(300f).contains(Offset(gx, gy))) return@repeat
+            if (inPond(gx, gy, 200f) || gy < 300f || gates.any { hypot(it.x - gx, it.y - gy) < 700f }) return@repeat
+            val lv = reg.levelAt(subAt(gx, gy).difficulty)
             repeat(3 + r.nextInt(3)) {
                 val x = gx + r.nextFloat() * 360f - 180f; val y = gy + r.nextFloat() * 360f - 180f
-                if (!inPond(x, y, 40f)) mons += FieldMonster(nextId++, scaled(baseDef, x, y), x, y)
+                if (!inPond(x, y, 40f)) mons += FieldMonster(nextId++, scaledTo(baseDef, lv + r.nextInt(3) - 1), x, y)
             }
         }
-        // Sarang tetap yang berada di chunk ini
-        lairs.filter { (_, _, c) -> c.x >= x0 && c.x < x0 + CHUNK && c.y >= y0 && c.y < y0 + CHUNK }.forEach { (id, n, c) ->
+        // Kamp tetap di pusat tiap sub-zona & penjaga dungeon
+        val camps = buildList {
+            reg.zones.forEach { z -> add(Triple(z.monsterId, 6, Offset(z.fx * worldW, z.fy * worldH) to reg.levelAt(z.difficulty))) }
+            if (reg.landmark == Landmark.LABYRINTH) Dungeon.guards.forEach { (p, n) -> add(Triple("kobold", n, p to reg.levelAt(subAt(p.x, p.y).difficulty))) }
+        }
+        camps.filter { (_, _, cl) -> val c = cl.first; c.x >= x0 && c.x < x0 + CHUNK && c.y >= y0 && c.y < y0 + CHUNK }.forEach { (id, n, cl) ->
+            val (c, lv) = cl
             val def = Bestiary.floor1.firstOrNull { it.id == id } ?: return@forEach
             repeat(n) {
-                val sp = if (n == 1) 0f else 260f
-                mons += FieldMonster(nextId++, scaled(def, c.x, c.y), c.x + r.nextFloat() * sp * 2 - sp, c.y + r.nextFloat() * sp * 2 - sp)
+                var x = c.x + r.nextFloat() * 520f - 260f
+                var y = c.y + r.nextFloat() * 520f - 260f
+                if (blocked(x, y, 30f) || inPond(x, y, 40f)) { x = c.x; y = c.y }
+                mons += FieldMonster(nextId++, scaledTo(def, lv + r.nextInt(3) - 1), x, y)
             }
         }
-        // Mini boss & boss dungeon di chunk ini
+        // Mini boss & boss utama di chunk ini
         bosses.filter { b -> b.at.x >= x0 && b.at.x < x0 + CHUNK && b.at.y >= y0 && b.at.y < y0 + CHUNK }.forEach { b ->
-            mons += FieldMonster(nextId++, bossDef(b), b.at.x, b.at.y, rank = b.rank, sizeMul = if (b.rank == 2) 1.8f else 1.45f)
+            mons += FieldMonster(nextId++, bossDef(b.baseId, b.name, b.level, b.rank, b.drop), b.at.x, b.at.y, rank = b.rank, sizeMul = if (b.rank == 2) 1.9f else 1.45f)
         }
         return Chunk(dec, nds, mons)
     }
 
-    /** Peta bioma kecil untuk minimap & peta dunia (dihitung sekali). */
-    val biomeMap: androidx.compose.ui.graphics.ImageBitmap by lazy {
-        val n = 150
-        val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
-        for (j in 0 until n) for (i in 0 until n) {
-            val x = (i + 0.5f) / n * worldW; val y = (j + 0.5f) / n * worldH
-            val c = if (inPond(x, y)) 0xFF2E8BC9.toInt() else when (biomeAt(x, y)) {
-                Biome.MEADOW -> 0xFF7CB342.toInt()
-                Biome.FOREST -> 0xFF2E6B2A.toInt()
-                Biome.HIGHLAND -> 0xFF9E9079.toInt()
-                Biome.SNOW -> 0xFFE8F1F7.toInt()
-                Biome.SHORE -> 0xFFE3D19D.toInt()
+    private val biomeMaps = HashMap<com.aincrad.launcher.ui.world.WorldArea, androidx.compose.ui.graphics.ImageBitmap>()
+
+    /** Peta bioma kecil area aktif untuk minimap & peta (dihitung sekali per area). */
+    val biomeMap: androidx.compose.ui.graphics.ImageBitmap
+        get() = biomeMaps.getOrPut(region.area) {
+            val nw = 160
+            val nh = (160 * worldH / worldW).toInt().coerceAtLeast(1)
+            val bmp = android.graphics.Bitmap.createBitmap(nw, nh, android.graphics.Bitmap.Config.ARGB_8888)
+            for (j in 0 until nh) for (i in 0 until nw) {
+                val x = (i + 0.5f) / nw * worldW; val y = (j + 0.5f) / nh * worldH
+                val c = when {
+                    region.landmark == Landmark.ARENA -> if (inArenaFloor(x, y)) 0xFFE3C48A.toInt() else 0xFF8D7B68.toInt()
+                    inPond(x, y) -> 0xFF2E8BC9.toInt()
+                    region.landmark == Landmark.LABYRINTH && Dungeon.inside(x, y) -> 0xFF4A4552.toInt()
+                    else -> when (biomeAt(x, y)) {
+                        Biome.MEADOW -> 0xFF7CB342.toInt()
+                        Biome.FOREST -> 0xFF2E6B2A.toInt()
+                        Biome.HIGHLAND -> 0xFF9E9079.toInt()
+                        Biome.SNOW -> 0xFFE8F1F7.toInt()
+                        Biome.SHORE -> 0xFFE3D19D.toInt()
+                    }
+                }
+                bmp.setPixel(i, j, c)
             }
-            bmp.setPixel(i, j, c)
+            bmp.asImageBitmap()
         }
-        bmp.asImageBitmap()
+
+    /**
+     * Masuk area [r]. Pemain muncul di gerbang yang menuju [from] (area/kota asal),
+     * atau gerbang pertama bila tidak ada.
+     */
+    fun loadRegion(r: FieldRegion, from: com.aincrad.launcher.ui.world.WorldArea?) {
+        region = r
+        worldW = r.w
+        worldH = r.h
+        chunks.clear(); decor.clear(); nodes.clear(); monsters.clear(); floats.clear(); effects.clear()
+        lastChunkKey = Long.MIN_VALUE
+        paths = buildPaths(r)
+        bosses = bossesOf(r)
+        arena = null
+        gateNear = null
+        gateCharge = 0f
+        val g = from?.let { r.gateTo(it) } ?: r.gates.firstOrNull()
+        val p = if (r.landmark == Landmark.ARENA) Offset(FieldRegions.arenaCenter.x - 1400f, FieldRegions.arenaCenter.y)
+            else g?.let { Offset(it.entryX, it.entryY) } ?: r.hub
+        spawnX = p.x
+        spawnY = p.y
+        dead = false
+        regionSerial++
+        teleport(p.x, p.y)
+        navArea?.let { navToArea(it, navAreaHunt, navMonster) }
     }
 
-    /** Pindah ke titik masuk area (dari World Map). */
+    /** Pindah ke titik dalam area aktif. */
     fun teleport(x: Float, y: Float) {
         px = x.coerceIn(30f, worldW - 30f)
         py = y.coerceIn(60f, worldH - 20f)
@@ -467,15 +601,88 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         updateChunks(force = true)
     }
 
-    /** Titik masuk field saat keluar dari kota [city]. */
-    fun entryFor(city: com.aincrad.launcher.ui.world.WorldArea): Offset =
-        exits.firstOrNull { it.area == city }?.let { Offset(it.entryX, it.entryY) } ?: Offset(spawnX, spawnY)
+    // ---------------- Navigasi lintas area ----------------
 
-    /** Wilayah field terdekat dari posisi pemain (untuk label HUD). */
-    fun areaNear(): com.aincrad.launcher.ui.world.WorldArea =
-        com.aincrad.launcher.ui.world.WorldArea.entries
-            .filter { !it.city && it.spawn != null }
-            .minByOrNull { a -> val s = a.spawn!!; dist(s.first, s.second, px, py) } ?: com.aincrad.launcher.ui.world.WorldArea.PLAINS
+    /** Tujuan akhir navigasi lintas area (null = tidak ada). */
+    var navArea: com.aincrad.launcher.ui.world.WorldArea? = null
+        private set
+    private var navAreaHunt = false
+    private var navMonster: String? = null
+
+    /**
+     * Jalan otomatis ke area/kota [area]: bila di area lain, berjalan ke gerbang berikutnya di rute,
+     * lalu lanjut otomatis setelah pindah area. [monsterId] = sub-zona tujuan berburu.
+     */
+    fun navToArea(area: com.aincrad.launcher.ui.world.WorldArea, hunt: Boolean, monsterId: String? = null) {
+        if (area == region.area) {
+            val p = region.huntSpot(monsterId)
+            navTo(p.x, p.y, hunt)
+            return
+        }
+        val route = FieldRegions.route(region.area, area)
+        val next = route.getOrNull(1)
+        val g = next?.let { region.gateTo(it) }
+        if (g == null) {
+            floats += FloatText("Tidak ada jalan ke ${area.label}", px, py - 120f, Color(0xFFFF8A80), false)
+            return
+        }
+        navTo(g.x - g.nx * 30f, g.y - g.ny * 30f, false)
+        navArea = area
+        navAreaHunt = hunt
+        navMonster = monsterId
+    }
+
+    /** Hentikan semua navigasi otomatis. */
+    fun stopNav() {
+        navArea = null
+        navX = -1f
+    }
+
+    /** Titik penanda tujuan di minimap: lokasi di area ini, atau gerbang ke arah [area]. */
+    fun markerFor(area: com.aincrad.launcher.ui.world.WorldArea, monsterId: String? = null): Offset? {
+        if (area == region.area) return region.huntSpot(monsterId)
+        val next = FieldRegions.route(region.area, area).getOrNull(1) ?: return null
+        return region.gateTo(next)?.let { Offset(it.x, it.y) }
+    }
+
+    /** Titik masuk saat keluar dari kota [city] ke area ini. */
+    fun entryFor(city: com.aincrad.launcher.ui.world.WorldArea): Offset =
+        region.gateTo(city)?.let { Offset(it.entryX, it.entryY) } ?: Offset(spawnX, spawnY)
+
+    /** Area field aktif (label HUD). */
+    fun areaNear(): com.aincrad.launcher.ui.world.WorldArea = region.area
+
+    // ---------------- Colosseum ----------------
+
+    /** Mulai pertandingan Colosseum melawan [foes] (hitung mundur 3 detik). */
+    fun startArena(title: String, modeLabel: String, foes: List<ArenaFoe>) {
+        navArea = null
+        loadRegion(FieldRegions.arena, null)
+        arena = ArenaMatch(title, foes.size, modeLabel)
+        hp = maxHp
+        mp = maxMp
+        dead = false
+        buffs.clear()
+        for (i in skillCd.indices) skillCd[i] = 0f
+        val c = FieldRegions.arenaCenter
+        teleport(c.x - 1400f, c.y)
+        yawTarget = (Math.PI / 2).toFloat()
+        facingLeft = false
+        foes.forEachIndexed { i, f ->
+            val y = c.y + (i - (foes.size - 1) / 2f) * 360f
+            monsters += FieldMonster(nextId++, f.def, c.x + 1300f, y, rank = f.rank, sizeMul = f.size, npc = f.look, ranged = f.ranged).also {
+                it.facingLeft = true
+                it.face = -1f
+                it.skillTimer = 4f + i
+            }
+        }
+    }
+
+    /** Keluar dari pertandingan (menyerah / selesai). */
+    fun leaveArena() {
+        arena = null
+        monsters.clear()
+    }
 
     fun toggleRun() {
         running = !running
@@ -569,7 +776,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     // ---------------- Input ----------------
 
     fun pressAttack() {
-        if (dead) return
+        if (dead || arenaLocked) return
         gathering = null
         val target = acquireTarget(attackRange() + 420f)
         if (target == null) {
@@ -588,7 +795,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     fun pressSkill(skill: FieldSkill) {
-        if (dead) return
+        if (dead || arenaLocked) return
         val i = skill.ordinal
         if (skillCd[i] > 0f) return
         if (!skillUnlocked(skill)) {
@@ -709,6 +916,27 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         attackCd = max(0f, attackCd - dt)
         dashCd = max(0f, dashCd - dt)
         exitCd = max(0f, exitCd - dt)
+        arena?.let { a ->
+            if (a.countdown > 0f) {
+                val before = a.countdown
+                a.countdown -= dt
+                if (kotlin.math.ceil(before) != kotlin.math.ceil(a.countdown) && a.countdown > 0.5f) {
+                    floats += FloatText("${kotlin.math.ceil(a.countdown).toInt()}", px, py - 170f, Color(0xFFFFD54F), true)
+                }
+                if (a.countdown <= 0f) {
+                    floats += FloatText("FIGHT!", px, py - 170f, Color(0xFFFF5252), true)
+                    monsters.forEach { if (it.alive) it.mode = MonsterMode.CHASE }
+                }
+            } else if (a.result == 0) {
+                a.elapsed += dt
+                if (monsters.none { it.alive }) {
+                    a.result = 1
+                    auto = false
+                    floats += FloatText("VICTORY!", px, py - 170f, Color(0xFFFFD54F), true)
+                    events.onArenaEnd(true)
+                }
+            }
+        }
 
         if (dead) {
             respawnTimer -= dt
@@ -743,6 +971,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             gathering = null
             chase = false
             navX = -1f
+            navArea = null
             val speed = playerSpeed() * min(1f, joyLen)
             moveBy(joyX / joyLen * speed * dt, joyY / joyLen * speed * dt)
             moved = true
@@ -764,15 +993,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 }
             }
         }
-        if (exitCd <= 0f) {
-            exits.firstOrNull { dist(it.x, it.y, px, py) < 90f }?.let {
-                exitCd = 3f
-                joyX = 0f
-                joyY = 0f
-                if (it.area == homeCity || it.area in openCities) events.onExit(it.area)
-                else floats += FloatText(lockedReason(it.area), px, py - 130f, Color(0xFFFF8A80), false)
-            }
-        }
+        updateGates(dt)
         walking = moved
         updateChunks()
         if (moved) walkPhase += dt * 9f * (playerSpeed() / 230f).coerceIn(0.8f, 1.6f)
@@ -824,7 +1045,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         if (hp < maxHp * 0.5f && skillCd[FieldSkill.FIRST_AID.ordinal] <= 0f && mp >= FieldSkill.FIRST_AID.mpCost) pressSkill(FieldSkill.FIRST_AID)
 
         val t = target ?: monsters
-            .filter { it.alive && !it.def.isBoss && dist(it.x, it.y, px, py) < 700f }
+            .filter { it.alive && (arena != null || !it.def.isBoss) && dist(it.x, it.y, px, py) < (if (arena != null) 9999f else 700f) }
             .minByOrNull { dist(it.x, it.y, px, py) }
             ?.also { targetId = it.id }
             ?: return false
@@ -845,7 +1066,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     private fun updateMonsters(dt: Float) {
+        val arenaWait = arena?.let { it.countdown > 0f } ?: false
         monsters.forEach { m ->
+            m.swing = max(0f, m.swing - dt * ATTACK_RATE)
             m.hitFlash = max(0f, m.hitFlash - dt * 4f)
             m.attackCd = max(0f, m.attackCd - dt)
             m.animPhase += dt * (if (m.mode == MonsterMode.CHASE) 9f else 4f)
@@ -865,8 +1088,16 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 }
                 return@forEach
             }
+            if (arenaWait) return@forEach
+            if (m.moving > 0.3f) m.walkPhase += dt * 9f
             val dPlayer = dist(m.x, m.y, px, py)
-            val aggroRange = if (m.def.isBoss) 320f else 200f
+            val aggroRange = if (arena != null) 99999f else if (m.def.isBoss) 320f else 200f
+            // Skill area boss / NPC: telegraf lingkaran merah, menghindar dengan DASH
+            if (m.castT > 0f) {
+                m.castT -= dt
+                if (m.castT <= 0f) resolveCast(m)
+                return@forEach
+            }
             when (m.mode) {
                 MonsterMode.IDLE -> {
                     m.timer -= dt
@@ -888,14 +1119,28 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 }
                 MonsterMode.CHASE -> {
                     val leash = dist(m.x, m.y, m.homeX, m.homeY)
-                    if (dead || leash > 650f) {
-                        m.mode = MonsterMode.RETURN
+                    val maxLeash = if (arena != null) 99999f else if (m.rank == 2) 1100f else if (m.rank == 1) 850f else 650f
+                    if (dead || leash > maxLeash) {
+                        if (arena == null) m.mode = MonsterMode.RETURN
                     } else {
-                        val reach = if (m.def.isBoss) 85f else 55f
-                        if (dPlayer > reach) {
-                            stepToward(m, px, py, (if (m.def.isBoss) 95f else 115f) * dt)
+                        if (m.rank == 2 && !m.enraged && m.hp < m.def.maxHp / 2) {
+                            m.enraged = true
+                            floats += FloatText("${m.def.name} MENGAMUK!", m.x, m.y - 220f, Color(0xFFFF1744), true)
+                            effects += Effect(EffectType.RING, m.x, m.y - 30f, Color(0xFFFF1744), 260f, 0.7f)
+                        }
+                        if (m.special) {
+                            m.skillTimer -= dt
+                            if (m.skillTimer <= 0f && dPlayer < 620f) {
+                                startCast(m)
+                                return@forEach
+                            }
+                        }
+                        val spd = (if (m.npc != null) 150f else if (m.def.isBoss) 95f else 115f) * (if (m.enraged) 1.3f else 1f)
+                        if (dPlayer > m.reach) {
+                            stepToward(m, px, py, spd * dt)
                         } else if (m.attackCd <= 0f) {
-                            m.attackCd = if (m.def.isBoss) 1.6f else 1.4f
+                            m.attackCd = (if (m.npc != null) 1.15f else if (m.def.isBoss) 1.6f else 1.4f) * (if (m.enraged) 0.65f else 1f)
+                            m.facingLeft = px < m.x
                             monsterAttack(m)
                         }
                     }
@@ -906,6 +1151,67 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 }
                 MonsterMode.DEAD -> Unit
             }
+        }
+    }
+
+    /** Mulai skill area: lingkaran telegraf di posisi pemain. */
+    private fun startCast(m: FieldMonster) {
+        m.castTotal = when { m.rank == 2 -> if (m.enraged) 1.0f else 1.3f; m.npc != null -> 0.9f; else -> 1.1f }
+        m.castT = m.castTotal
+        m.castR = when { m.rank == 2 -> 280f; m.npc != null -> 160f; else -> 180f }
+        m.castX = px
+        m.castY = py
+        m.skillTimer = (when { m.rank == 2 -> 7f; m.npc != null -> 6.5f; else -> 9f }) * (if (m.enraged) 0.6f else 1f)
+        m.facingLeft = px < m.x
+        m.swing = 1f
+        floats += FloatText("AWAS! " + when { m.rank == 2 -> "Hantaman Bumi"; m.npc != null -> m.npc.charClass.skillName; else -> "Serangan Area" },
+            m.x, m.y - monsterLabelY(m), Color(0xFFFF8A80), false)
+    }
+
+    private fun monsterLabelY(m: FieldMonster) = if (m.npc != null) 190f else 150f * m.sizeMul
+
+    /** Akhir cast: kena bila pemain masih di dalam lingkaran. */
+    private fun resolveCast(m: FieldMonster) {
+        val el = m.npc?.charClass?.element ?: if (m.rank == 2) Element.EARTH else Element.FIRE
+        elementFx(el, m.castX, m.castY - 20f, m.castR, 0f)
+        effects += Effect(EffectType.RING, m.castX, m.castY, Color(0xFFFF5252), m.castR, 0.4f)
+        if (dead) return
+        if (dist(px, py, m.castX, m.castY) < m.castR + 10f) {
+            val mul = when { m.rank == 2 -> 2.4f; m.npc != null -> 2.0f; else -> 1.8f }
+            val dmg = (rollDamage((m.def.attack * mul).roundToInt(), character.defense) * (1f - buffDef)).roundToInt().coerceAtLeast(1)
+            hitPlayer(dmg, m)
+        } else {
+            floats += FloatText("MENGHINDAR!", px, py - 130f, Color(0xFF80DEEA), false)
+        }
+    }
+
+    // ---------------- Gerbang ----------------
+
+    /** Berdiri di lingkaran gerbang ±1 detik untuk pindah (bisa batal dengan menjauh). */
+    private fun updateGates(dt: Float) {
+        if (arena != null) return
+        val g = gates.firstOrNull { dist(it.x, it.y, px, py) < 140f }
+        if (g == null || exitCd > 0f || dead) {
+            gateNear = g
+            gateCharge = max(0f, gateCharge - dt * 3f)
+            return
+        }
+        if (g !== gateNear) gateCharge = 0f
+        gateNear = g
+        val lock = gateLock(g.target)
+        if (lock != null) {
+            if (gateCharge == 0f) floats += FloatText(lock, px, py - 140f, Color(0xFFFF8A80), false)
+            gateCharge = 0.001f
+            return
+        }
+        gateCharge += dt / GATE_TIME
+        if (gateCharge >= 1f) {
+            gateCharge = 0f
+            exitCd = 3f
+            joyX = 0f
+            joyY = 0f
+            effects += Effect(EffectType.HOLY, g.x, g.y - 60f, Color(0xFF80DEEA), 160f, 0.8f)
+            events.onExit(g.target)
         }
     }
 
@@ -934,6 +1240,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     private fun tryAttack(t: FieldMonster) {
+        if (arenaLocked) return
         val d = dist(t.x, t.y, px, py)
         facingLeft = t.x < px
         if (d > attackRange()) {
@@ -1052,8 +1359,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         floats += FloatText(if (crit) "$dmg!" else "$dmg", m.x + rnd.nextFloat() * 20f - 10f, m.y - 70f, if (crit) Color(0xFFFFAB00) else Color.White, crit)
         if (m.hp <= 0) {
             m.mode = MonsterMode.DEAD
-            m.respawn = when (m.rank) { 2 -> 300f; 1 -> 120f; else -> if (m.def.isBoss) 60f else 10f }
-            if (m.rank > 0) floats += FloatText(if (m.rank == 2) "DUNGEON CLEAR!" else "MINI BOSS KALAH!", m.x, m.y - 140f, Color(0xFFFFD54F), true)
+            m.respawn = if (arena != null) 1e9f else when (m.rank) { 2 -> 300f; 1 -> 120f; else -> if (m.def.isBoss) 60f else 10f }
+            m.castT = 0f
+            if (m.rank > 0 && arena == null) floats += FloatText(if (m.rank == 2) "BOSS UTAMA KALAH!" else "MINI BOSS KALAH!", m.x, m.y - 140f, Color(0xFFFFD54F), true)
+            if (m.npc != null) floats += FloatText("${m.def.name} TUMBANG!", m.x, m.y - 160f, Color(0xFFFFD54F), true)
             if (targetId == m.id) targetId = null
             val luck = character.totalOf(StatType.LUK) * 0.005f
             val drop = m.def.dropItemId?.takeIf { rnd.nextFloat() < m.def.dropChance + luck }
@@ -1070,18 +1379,40 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             floats += FloatText("MISS", px, py - 90f, Color(0xFFB0BEC5), false)
             return
         }
+        m.swing = 1f
+        if (m.npc != null) {
+            val ang = atan2(py - m.y, px - m.x)
+            if (m.ranged) effects += Effect(EffectType.DASH, (m.x + px) / 2f, (m.y + py) / 2f - 50f, Color(m.npc.charClass.element.color), 50f, 0.25f, ang)
+            effects += Effect(EffectType.SLASH, px, py - 40f, Color(m.npc.charClass.element.color), 42f, 0.22f, ang)
+        }
         val dmg = (rollDamage(m.def.attack, character.defense) * (1f - buffDef)).roundToInt().coerceAtLeast(1)
+        hitPlayer(dmg, m)
+    }
+
+    private fun hitPlayer(dmg: Int, m: FieldMonster) {
         hp = max(0, hp - dmg)
         hurtAnim = 1f
         combatTimer = 3f
-        floats += FloatText("-$dmg", px, py - 90f, Color(0xFFFF5252), false)
+        floats += FloatText("-$dmg", px, py - 90f, Color(0xFFFF5252), dmg > maxHp / 6)
         gathering = null
         if (targetId == null) targetId = m.id
         if (hp <= 0) {
             dead = true
-            respawnTimer = 4f
             auto = false
-            events.onDeath()
+            navX = -1f
+            navArea = null
+            val a = arena
+            if (a != null) {
+                respawnTimer = 1e9f
+                if (a.result == 0) {
+                    a.result = -1
+                    floats += FloatText("DEFEAT", px, py - 170f, Color(0xFFFF5252), true)
+                    events.onArenaEnd(false)
+                }
+            } else {
+                respawnTimer = 4f
+                events.onDeath()
+            }
         }
     }
 
@@ -1089,6 +1420,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         dead = false
         px = spawnX
         py = spawnY
+        petX = px - 40f
+        petY = py + 10f
+        updateChunks(force = true)
         hp = maxHp
         mp = maxMp
         targetId = null
@@ -1139,8 +1473,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     companion object {
         const val GATHER_TIME = 2.2f
-        /** Faktor skala dunia (10× panjang & lebar = 100× luas). */
-        const val SCALE = 10f
+        /** Lama berdiri di gerbang sebelum pindah area (detik). */
+        const val GATE_TIME = 1.1f
         const val CHUNK = 1500f
         /** Kecepatan animasi serangan (1/detik): 1 ayunan ≈ 0,42 dtk. */
         const val ATTACK_RATE = 2.4f
