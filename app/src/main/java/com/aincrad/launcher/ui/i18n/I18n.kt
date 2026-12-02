@@ -1705,6 +1705,11 @@ object L {
         m["PINGSAN"] = "STUNNED"
         m["Zirah Kegelapan"] = "Armor of Darkness"
         m["Awan racun menyebar"] = "Poison cloud spreads"
+        m["SAO Pesan adalah aplikasi SMS default. SMS & kode OTP masuk langsung ke sini, lengkap dengan tombol SALIN KODE di notifikasi."] = "SAO Messages is the default SMS app. SMS & OTP codes arrive here instantly, with a COPY CODE button in the notification."
+        m["Kode OTP baru muncul di sini setelah ±3 jam (aturan keamanan Android 16). Jadikan SAO Pesan aplikasi SMS default agar OTP langsung muncul."] = "OTP codes only show here after ~3 hours (Android 16 security rule). Make SAO Messages the default SMS app so OTPs appear instantly."
+        m["Kembalikan ke Pesan bawaan ›"] = "Switch back to the built-in Messages ›"
+        m["JADIKAN DEFAULT ›"] = "MAKE DEFAULT ›"
+        m["SMS gagal terkirim."] = "SMS failed to send."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -1973,6 +1978,7 @@ object L {
         m["SUMMON: {0}"] = "SUMMON: {0}"
         m["KOMBO: {0}"] = "COMBO: {0}"
         m["Rank {0}: LV {1}, {2} Gold"] = "Rank {0}: LV {1}, {2} Gold"
+        m["Kode {0} disalin"] = "Code {0} copied"
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {
