@@ -278,6 +278,8 @@ data class CharacterState(
     val mount: String? = null,
     /** Tingkat kelas 1..4 (naik kelas di NPC Guru Kelas). */
     val classRank: Int = 1,
+    /** Cabang job tersimpan (nama [ClassBranch]); kosong = belum memilih. */
+    val classBranchRaw: String = "",
     /** Gulungan skill yang sudah dipelajari (nama [ScrollSkill]). */
     val learnedScrolls: Set<String> = emptySet(),
     /** Skill kedua yang dipasang di tombol SKILL 2. */
@@ -322,7 +324,18 @@ data class CharacterState(
 
     /** Nama kelas sesuai tingkat, mis. Knight → Paladin; Secret Job → Dark Knight (A/B/C). */
     val className: String
-        get() = if (isSecretClass) "Dark Knight (" + hybrid.joinToString("/") { it.label } + ")" else ClassRanks.name(charClass, classRank)
+        get() = if (isSecretClass) "Dark Knight (" + hybrid.joinToString("/") { it.label } + ")" else rankName
+
+    /** Cabang yang dipilih untuk kelas ini (boleh dipilih sebelum rank 2). */
+    val chosenBranch: ClassBranch? get() = ClassBranch.get(classBranchRaw)?.takeIf { it.cls == charClass }
+
+    /** Cabang aktif: hanya berlaku mulai rank 2. Data lama tanpa pilihan = cabang pertama. */
+    val branch: ClassBranch? get() = if (classRank >= 2) chosenBranch ?: ClassBranch.of(charClass).first() else null
+
+    /** Nama rank sesuai cabang, mis. Knight → Paladin / Guardian. */
+    val rankName: String get() = branch?.names?.getOrNull(classRank - 2) ?: ClassRanks.name(charClass, classRank)
+
+    fun hasBranch(b: ClassBranch) = branch == b
 
     val secondSkillDef: ScrollSkill? get() = scrollSlots.firstOrNull()
     /** 3 slot skill gulungan (null = kosong). Disimpan "A,B,C" di [secondSkill]. */
@@ -353,7 +366,8 @@ data class CharacterState(
         get() = buildList {
             add(BuffInfo(race.label, race.passive, 0xFF81C784))
             if (isSecretClass) add(BuffInfo("Dark Knight", "Gabungan ${hybrid.size} kelas, semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%", 0xFFB388FF))
-            add(BuffInfo(ClassRanks.name(charClass, classRank), if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
+            add(BuffInfo(rankName, if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
+            branch?.let { b -> add(BuffInfo("${b.role.label} · ${b.names.first()}", b.passive, b.color)) }
             mountDef?.let { add(BuffInfo(it.name, "Kecepatan +${(it.speedBonus * 100).toInt()}%", 0xFFFFB74D)) }
             petDef?.let { d -> val p = petProgress ?: PetProgress(); add(BuffInfo("Pet: ${Pets.nameOf(d, p)}", "${d.buffStat.name} +${petBuffOf(d, p)} · ATK pet ${petAttackOf(d, p)}", d.quality.color)) }
             if (dailyBonusClaimedToday) add(BuffInfo("Berkah Harian", "Bonus login hari ini sudah diklaim", 0xFFFFF176))
@@ -390,6 +404,7 @@ data class CharacterState(
             var raw = (totalOf(StatType.VIT) + totalOf(StatType.AGI) / 2 + equippedItems.sumOf { it.defense }).toFloat()
             if (race == Race.DWARF) raw *= 1.1f
             if (hasClass(CharClass.KNIGHT)) raw *= 1.15f
+            if (branch == ClassBranch.GUARDIAN) raw *= 1.2f
             raw *= ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f)
             return raw.toInt()
         }

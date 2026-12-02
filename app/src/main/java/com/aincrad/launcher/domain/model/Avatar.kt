@@ -149,9 +149,9 @@ object ClassRanks {
     fun powerMultiplier(rank: Int): Float = 1f + 0.08f * (rank - 1).coerceAtLeast(0)
 
     fun perk(c: CharClass, rank: Int): String = when (rank) {
-        2 -> "Semua atribut +2, ATK/DEF +8%, ${c.skillName} lebih kuat"
-        3 -> "Semua atribut +4, ATK/DEF +16%, aura kelas"
-        4 -> "Semua atribut +6, ATK/DEF +24%, gelar legenda"
+        2 -> "Cabang job & skill cabang terbuka, atribut +2, ATK/DEF +8%, ${c.skillName} +15%"
+        3 -> "Skill cabang menguat (cooldown -25%, efek lebih besar), atribut +4, ATK/DEF +16%"
+        4 -> "${c.skillName} bangkit (1.5x, area lebih luas), atribut +6, ATK/DEF +24%, gelar legenda"
         else -> "Kelas awal"
     }
 }

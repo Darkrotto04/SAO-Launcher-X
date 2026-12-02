@@ -180,6 +180,7 @@ interface WorldActions {
     fun worldArenaExit()
     fun worldOptimize()
     fun worldAdvanceClass()
+    fun worldChooseBranch(branch: String)
     fun worldLeaveCity()
     fun worldQuestGo(questId: String)
     fun worldQuestReport(questId: String)
@@ -296,6 +297,7 @@ fun SaoWorldScreen(
                         onCode = actions::worldSecretCode,
                         onQuizPassed = actions::worldSecretQuizPassed,
                         onAwaken = actions::worldSecretAwaken,
+                        onChooseBranch = actions::worldChooseBranch,
                     ),
                 )
                 WorldStage.FIELD -> SaoFieldScreen(

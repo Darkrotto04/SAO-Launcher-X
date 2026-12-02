@@ -479,7 +479,22 @@ fun SaoFieldScreen(
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                 )
                 SkillButton(engine, FieldSkill.CLASS_SKILL, character.charClass.skillGlyph(), "ULTI", Modifier.align(Alignment.BottomEnd).offset(x = (-92).dp, y = (-4).dp), onPlaySound)
-                SkillButton(engine, FieldSkill.WHIRL, SkillGlyph.SPIN, "PUTAR", Modifier.align(Alignment.BottomEnd).offset(x = (-74).dp, y = (-72).dp), onPlaySound)
+                val br = character.branch
+                SkillButton(
+                    engine, FieldSkill.WHIRL,
+                    when (br?.cls) {
+                        null -> SkillGlyph.SPIN
+                        com.aincrad.launcher.domain.model.CharClass.KNIGHT -> if (br == com.aincrad.launcher.domain.model.ClassBranch.PALADIN) SkillGlyph.HOLY else SkillGlyph.SHIELD
+                        com.aincrad.launcher.domain.model.CharClass.MAGE -> if (br == com.aincrad.launcher.domain.model.ClassBranch.SUMMONER) SkillGlyph.HOLY else SkillGlyph.FIRE
+                        com.aincrad.launcher.domain.model.CharClass.ASSASSIN -> SkillGlyph.DAGGERS
+                        com.aincrad.launcher.domain.model.CharClass.ARCHER -> SkillGlyph.ARROW
+                        com.aincrad.launcher.domain.model.CharClass.CLERIC -> if (br == com.aincrad.launcher.domain.model.ClassBranch.SAINT) SkillGlyph.HEAL else SkillGlyph.HOLY
+                        com.aincrad.launcher.domain.model.CharClass.SWORDSMAN -> SkillGlyph.SWORD
+                    },
+                    br?.skillShort ?: "PUTAR",
+                    Modifier.align(Alignment.BottomEnd).offset(x = (-74).dp, y = (-72).dp), onPlaySound,
+                    ring = br?.let { Color(it.color) } ?: Color(0xFF80DEEA),
+                )
                 SkillButton(engine, FieldSkill.FIRST_AID, SkillGlyph.HEAL, "PULIH", Modifier.align(Alignment.BottomEnd).offset(x = (-8).dp, y = (-94).dp), onPlaySound)
                 // AUTO
                 Text(
@@ -913,11 +928,7 @@ private fun SkillButton(
     val total = engine.cooldownOf(skill).coerceAtLeast(0.1f)
     val fraction = if (cd > 0f) (cd / total).coerceIn(0f, 1f) else 0f
     val locked = !engine.skillUnlocked(skill)
-    val cost = when {
-        skill == FieldSkill.CLASS_SKILL -> engine.character.charClass.skillMpCost
-        skill.scrollSlot >= 0 -> engine.scrollOf(skill)?.mpCost ?: 0
-        else -> skill.mpCost
-    }
+    val cost = engine.costOf(skill)
     val noMp = engine.mp < cost
     // Kilatan saat skill siap lagi
     val flash = remember { androidx.compose.animation.core.Animatable(0f) }

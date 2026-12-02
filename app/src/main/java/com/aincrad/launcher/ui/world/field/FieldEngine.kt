@@ -40,6 +40,31 @@ interface FieldEvents {
     fun onSavePoint(area: com.aincrad.launcher.ui.world.WorldArea) {}
 }
 
+/** Jenis sekutu panggilan (Summoner). */
+enum class AllyKind(val label: String, val color: Color, val speed: Float, val reach: Float, val cd: Float, val taunt: Boolean, val hpMul: Float, val atkMul: Float) {
+    SPIRIT("Roh Api", Color(0xFFFF8A50), 200f, 210f, 1.0f, false, 0.45f, 0.7f),
+    GOLEM("Golem Batu", Color(0xFF9E9E9E), 140f, 85f, 1.5f, true, 1.6f, 0.6f),
+    PHOENIX("Phoenix", Color(0xFFFFB300), 240f, 230f, 1.7f, false, 0.6f, 1.15f),
+}
+
+/** Sekutu di field: summon Summoner (dan nanti anggota party). */
+class Ally(val id: Int, val kind: AllyKind, var x: Float, var y: Float, val maxHp: Int, val atk: Int, val def: Int) {
+    var hp = maxHp
+    var life = 25f
+    var cd = 0.5f
+    var phase = 0f
+    var facingLeft = false
+    var hitFlash = 0f
+    var tauntCd = 0f
+    val alive get() = hp > 0 && life > 0f
+}
+
+/** Aksi tertunda (pukulan beruntun, gelombang hujan panah, tick Sanctuary). */
+private class Scheduled(var t: Float, val run: () -> Unit)
+
+/** Profil serangan biasa per kelas/cabang: jeda, jarak, pengali damage, bonus crit, jarak jauh. */
+data class AttackProfile(val cooldown: Float, val range: Float, val mul: Float, val crit: Float, val ranged: Boolean)
+
 /** Lawan Colosseum: monster/boss, atau NPC petarung (punya [look]). */
 class ArenaFoe(val def: MonsterDef, val rank: Int = 0, val size: Float = 1f, val look: com.aincrad.launcher.domain.model.AvatarLook? = null, val ranged: Boolean = false)
 
@@ -99,6 +124,16 @@ class FieldMonster(
     var castR = 0f
     var skillTimer = 5f
     var enraged = false
+    /** Racun: sisa detik, damage per detik, akumulator tick. */
+    var poisonT = 0f
+    var poisonDps = 0
+    var poisonTick = 0f
+    /** Lambat & pingsan (detik). */
+    var slowT = 0f
+    var stunT = 0f
+    /** Sedang diprovokasi sekutu ini (Golem) selama [tauntT]. */
+    var tauntAllyId: Int? = null
+    var tauntT = 0f
     var x = homeX
     var y = homeY
     var hp = def.maxHp
@@ -574,6 +609,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         worldW = r.w
         worldH = r.h
         chunks.clear(); decor.clear(); nodes.clear(); monsters.clear(); floats.clear(); effects.clear()
+        allies.clear(); scheduled.clear(); sanctuary = null
         lastChunkKey = Long.MIN_VALUE
         paths = buildPaths(r)
         bosses = bossesOf(r)
@@ -749,8 +785,11 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     fun scrollOf(skill: FieldSkill) = if (skill.scrollSlot >= 0) character.scrollSlots[skill.scrollSlot] else null
 
-    fun cooldownOf(skill: FieldSkill): Float =
-        if (skill.scrollSlot >= 0) scrollOf(skill)?.cooldown ?: 5f else skill.cooldown
+    fun cooldownOf(skill: FieldSkill): Float = when {
+        skill.scrollSlot >= 0 -> scrollOf(skill)?.cooldown ?: 5f
+        skill == FieldSkill.WHIRL && branch != null -> branch!!.skillCooldown * (if (character.classRank >= 3) 0.75f else 1f)
+        else -> skill.cooldown
+    }
 
     /** Buff aktif berbatas waktu. */
     val buffs = mutableListOf<TimedBuff>()
@@ -760,7 +799,380 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         floats += FloatText(b.name, px, py - 150f, b.color, false)
     }
     private val buffAtk get() = 1f + buffs.sumOf { it.atk.toDouble() }.toFloat()
-    private val buffDef get() = buffs.sumOf { it.def.toDouble() }.toFloat().coerceAtMost(0.7f)
+    private val buffDef get() = (buffs.sumOf { it.def.toDouble() }.toFloat() +
+        (if (character.hasBranch(ClassBranch.SUMMONER)) allies.count { it.alive } * 0.05f else 0f)).coerceAtMost(0.7f)
+
+    // ---------------- Sekutu, status & cabang job ----------------
+
+    /** Sekutu aktif (summon). */
+    val allies = mutableListOf<Ally>()
+    private val scheduled = mutableListOf<Scheduled>()
+    /** Kebal (Vanish Strike). */
+    var invulnT = 0f
+        private set
+    /** Lingkaran Sanctuary aktif (pusat) & sisa waktu. */
+    var sanctuary: Offset? = null
+        private set
+    var sanctuaryT = 0f
+        private set
+    private var bloodRageT = 0f
+    private var hitCount = 0
+    private var allyRegen = 0f
+
+    private fun later(delay: Float, run: () -> Unit) { scheduled += Scheduled(delay, run) }
+
+    /** Cabang aktif (null sebelum rank 2). */
+    val branch: ClassBranch? get() = character.branch
+
+    /** Profil serangan biasa sesuai kelas & cabang (ritme, jarak, damage berbeda per kelas). */
+    val profile: AttackProfile
+        get() {
+            val b = branch
+            return when (character.charClass) {
+                CharClass.SWORDSMAN -> AttackProfile(if (b == ClassBranch.BLADEMASTER) 0.42f else 0.55f, 78f, 1f, 0f, false)
+                CharClass.KNIGHT -> AttackProfile(0.8f, 82f, 1.25f, 0f, false)
+                CharClass.ASSASSIN -> AttackProfile(0.4f, 72f, 0.8f, if (b == ClassBranch.PHANTOM) 0.2f else 0.1f, false)
+                CharClass.MAGE -> AttackProfile(0.9f, 240f, 1.1f, 0f, true)
+                CharClass.ARCHER -> AttackProfile(0.6f, if (b == ClassBranch.SNIPER) 360f else 280f, 1f, if (b == ClassBranch.SNIPER) 0.1f else 0.05f, true)
+                CharClass.CLERIC -> if (b == ClassBranch.MONK) AttackProfile(0.45f, 78f, 0.85f, 0.03f, false) else AttackProfile(0.7f, 130f, 0.9f, 0f, true)
+            }
+        }
+
+    /** Kekuatan dasar serangan: Mage & Cleric ikut memakai INT. */
+    private fun basePower(): Int = character.attack + when (character.charClass) {
+        CharClass.MAGE -> character.totalOf(StatType.INT) * 2
+        CharClass.CLERIC -> character.totalOf(StatType.INT)
+        else -> 0
+    }
+
+    /** Pengali skill: rank kelas, Archmage +20%. */
+    private fun skillMul(): Float = (1f + 0.15f * (character.classRank - 1)) * (if (character.hasBranch(ClassBranch.ARCHMAGE)) 1.2f else 1f)
+
+    private fun healMul(): Float = when {
+        character.hasBranch(ClassBranch.SAINT) -> 1.3f
+        character.hasBranch(ClassBranch.PALADIN) -> 1.2f
+        else -> 1f
+    }
+
+    /** Pulihkan HP pemain (dengan bonus penyembuh) dan tampilkan angka. */
+    private fun healPlayer(amount: Int, big: Boolean = false) {
+        if (amount <= 0 || dead) return
+        val h = (amount * healMul()).roundToInt()
+        hp = min(maxHp, hp + h)
+        if (big || h >= maxHp / 20) floats += FloatText("+$h", px, py - 120f, Color(0xFF69F0AE), big)
+    }
+
+    private fun healAllies(frac: Float) {
+        allies.filter { it.alive }.forEach { a ->
+            a.hp = min(a.maxHp, a.hp + (a.maxHp * frac * healMul()).roundToInt())
+            effects += Effect(EffectType.HEAL, a.x, a.y - 30f, Color(0xFF69F0AE), 50f, 0.6f)
+        }
+    }
+
+    private fun poison(m: FieldMonster, seconds: Float, dps: Int) {
+        if (!m.alive) return
+        m.poisonT = max(m.poisonT, seconds)
+        m.poisonDps = max(m.poisonDps, dps.coerceAtLeast(1))
+    }
+
+    private fun stun(m: FieldMonster, seconds: Float) {
+        if (!m.alive || m.rank == 2) return
+        m.stunT = max(m.stunT, seconds)
+        m.castT = 0f
+        floats += FloatText("PINGSAN", m.x, m.y - 110f, Color(0xFFFFEB3B), false)
+    }
+
+    /** Panggil sekutu Summoner sesuai rank (2: Roh Api, 3: + Golem, 4: + Phoenix). */
+    private fun summonAllies() {
+        allies.clear()
+        val rank = character.classRank
+        val kinds = buildList { add(AllyKind.SPIRIT); if (rank >= 3) add(AllyKind.GOLEM); if (rank >= 4) add(AllyKind.PHOENIX) }
+        val power = basePower() * (if (rank >= 3) 1.2f else 1f)
+        kinds.forEachIndexed { i, k ->
+            val a = i * 2.1f
+            val ax = px + kotlin.math.cos(a) * 110f
+            val ay = py + kotlin.math.sin(a) * 60f
+            allies += Ally(nextId++, k, ax, ay, (maxHp * k.hpMul).roundToInt().coerceAtLeast(50), (power * k.atkMul).roundToInt().coerceAtLeast(5), (character.defense * 0.8f).roundToInt())
+            effects += Effect(EffectType.HOLY, ax, ay - 40f, k.color, 90f, 0.8f)
+            effects += Effect(EffectType.RING, ax, ay, k.color, 120f, 0.6f)
+        }
+        floats += FloatText("SUMMON: " + kinds.joinToString(" + ") { it.label }, px, py - 160f, Color(0xFFCE93D8), true)
+    }
+
+    private fun updateAllies(dt: Float) {
+        if (allies.isEmpty()) return
+        val it = allies.iterator()
+        var idx = 0
+        while (it.hasNext()) {
+            val a = it.next()
+            a.life -= dt
+            a.cd = max(0f, a.cd - dt)
+            a.hitFlash = max(0f, a.hitFlash - dt * 4f)
+            a.phase += dt * 6f
+            if (!a.alive || dead) {
+                effects += Effect(EffectType.BURST, a.x, a.y - 30f, a.kind.color, 60f, 0.5f)
+                it.remove()
+                continue
+            }
+            // Target: target pemain bila dekat, kalau tidak musuh terdekat pemain
+            val tgt = target?.takeIf { t -> dist(t.x, t.y, a.x, a.y) < 700f }
+                ?: monsters.filter { m -> m.alive && dist(m.x, m.y, px, py) < 520f }.minByOrNull { m -> dist(m.x, m.y, a.x, a.y) }
+            if (tgt == null) {
+                // Mengikuti pemain dalam formasi
+                val ang = idx * 2.1f + time * 0.3f
+                val fx = px + kotlin.math.cos(ang) * 120f
+                val fy = py + kotlin.math.sin(ang) * 60f
+                val d = dist(a.x, a.y, fx, fy)
+                if (d > 20f) { val st = min(d, a.kind.speed * 1.3f * dt); a.x += (fx - a.x) / d * st; a.y += (fy - a.y) / d * st; a.facingLeft = fx < a.x }
+            } else {
+                val d = dist(a.x, a.y, tgt.x, tgt.y)
+                a.facingLeft = tgt.x < a.x
+                if (d > a.kind.reach) {
+                    val st = min(d - a.kind.reach + 5f, a.kind.speed * dt)
+                    a.x += (tgt.x - a.x) / d * st; a.y += (tgt.y - a.y) / d * st
+                } else if (a.cd <= 0f) {
+                    a.cd = a.kind.cd
+                    val ang = atan2(tgt.y - a.y, tgt.x - a.x)
+                    val dmg = (rollDamage(a.atk, tgt.def.defense) / buffAtk).roundToInt().coerceAtLeast(1)
+                    when (a.kind) {
+                        AllyKind.SPIRIT -> {
+                            effects += Effect(EffectType.DASH, (a.x + tgt.x) / 2f, (a.y + tgt.y) / 2f - 40f, a.kind.color, 40f, 0.25f, ang)
+                            effects += Effect(EffectType.FIRE, tgt.x, tgt.y - 30f, a.kind.color, 50f, 0.5f)
+                            damageMonster(tgt, dmg, false, a.kind.color)
+                            poison(tgt, 2f, dmg / 6)
+                        }
+                        AllyKind.GOLEM -> {
+                            effects += Effect(EffectType.EARTH, tgt.x, tgt.y - 20f, a.kind.color, 70f, 0.5f)
+                            damageMonster(tgt, dmg, false, a.kind.color)
+                        }
+                        AllyKind.PHOENIX -> {
+                            effects += Effect(EffectType.FIRE, tgt.x, tgt.y - 30f, a.kind.color, 150f, 0.7f)
+                            monsters.filter { m -> m.alive && dist(m.x, m.y, tgt.x, tgt.y) < 150f }.take(6).forEach { m ->
+                                damageMonster(m, if (m === tgt) dmg else (dmg * 0.6f).roundToInt().coerceAtLeast(1), false, a.kind.color)
+                            }
+                        }
+                    }
+                    if (tgt.mode != MonsterMode.CHASE && tgt.alive) { tgt.mode = MonsterMode.CHASE }
+                }
+            }
+            // Golem men-taunt musuh di sekitarnya (peran tank)
+            if (a.kind.taunt) {
+                a.tauntCd -= dt
+                if (a.tauntCd <= 0f) {
+                    a.tauntCd = 3f
+                    monsters.filter { m -> m.alive && m.rank < 2 && dist(m.x, m.y, a.x, a.y) < 300f }.forEach { m ->
+                        m.tauntAllyId = a.id
+                        m.tauntT = 3.5f
+                        if (m.mode != MonsterMode.CHASE) m.mode = MonsterMode.CHASE
+                    }
+                    effects += Effect(EffectType.RING, a.x, a.y - 10f, Color(0xFF90CAF9), 300f, 0.5f)
+                }
+            }
+            idx++
+        }
+    }
+
+    /** Monster menyerang sekutu (target taunt). */
+    private fun monsterHitAlly(m: FieldMonster, a: Ally) {
+        m.swing = 1f
+        val dmg = rollDamage(m.def.attack, a.def).coerceAtLeast(1)
+        a.hp = max(0, a.hp - dmg)
+        a.hitFlash = 1f
+        floats += FloatText("-$dmg", a.x, a.y - 80f, Color(0xFFFFAB91), false)
+    }
+
+    /** Biaya MP skill (skill cabang memakai MP cabang). */
+    fun costOf(skill: FieldSkill): Int = when {
+        skill == FieldSkill.CLASS_SKILL -> character.charClass.skillMpCost
+        skill == FieldSkill.WHIRL && branch != null -> branch!!.skillMp
+        skill.scrollSlot >= 0 -> scrollOf(skill)?.mpCost ?: 0
+        else -> skill.mpCost
+    }
+
+    /** Skill cabang job (tombol kedua). false = batal (tanpa target). */
+    private fun castBranchSkill(b: ClassBranch): Boolean {
+        val r3 = character.classRank >= 3
+        val power = basePower()
+        val mul = skillMul() * (if (r3) 1.25f else 1f)
+        val col = Color(b.color)
+        fun needTarget(range: Float): FieldMonster? = acquireTarget(range) ?: run {
+            floats += FloatText("Tidak ada target", px, py - 110f, Color.White, false); null
+        }
+        when (b) {
+            ClassBranch.BLADEMASTER -> {
+                val t = needTarget(profile.range + 160f) ?: return false
+                faceToward(t.x, t.y); facingLeft = t.x < px
+                val hits = if (r3) 10 else 8
+                for (i in 0 until hits) later(i * 0.09f) {
+                    if (!t.alive) return@later
+                    val ang = atan2(t.y - py, t.x - px) + (if (i % 2 == 0) 0.6f else -0.6f)
+                    effects += Effect(EffectType.SLASH, t.x, t.y - 30f, col, 55f, 0.2f, ang)
+                    attackAnim = 1f
+                    val c = rnd.nextFloat() < 0.2f
+                    damageMonster(t, (rollDamage(power, t.def.defense) * 0.6f * mul * (if (c) 2f else 1f)).roundToInt().coerceAtLeast(1), c)
+                }
+                addBuff(TimedBuff("Tempest", col, 5f, speed = 0.2f))
+                aggro(t)
+            }
+            ClassBranch.BERSERKER -> {
+                bloodRageT = 8f
+                addBuff(TimedBuff("Blood Rage", col, 8f, atk = if (r3) 0.45f else 0.35f))
+                effects += Effect(EffectType.RING, px, py - 20f, col, 170f, 0.6f)
+                effects += Effect(EffectType.FIRE, px, py - 30f, col, 170f, 0.6f)
+                monsters.filter { it.alive && dist(it.x, it.y, px, py) < 170f }.forEach {
+                    damageMonster(it, (rollDamage(power, it.def.defense) * 1.5f * mul).roundToInt(), false); aggro(it)
+                }
+            }
+            ClassBranch.PALADIN -> {
+                healPlayer((maxHp * (if (r3) 0.35f else 0.25f)).roundToInt(), big = true)
+                healAllies(0.25f)
+                addBuff(TimedBuff("Holy Aegis", col, 6f, def = 0.4f))
+                effects += Effect(EffectType.HOLY, px, py - 50f, col, 140f, 0.9f)
+                effects += Effect(EffectType.HEAL, px, py - 40f, Color(0xFF69F0AE), 100f, 0.9f)
+            }
+            ClassBranch.GUARDIAN -> {
+                val near = monsters.filter { it.alive && dist(it.x, it.y, px, py) < (if (r3) 560f else 450f) }
+                near.forEach { m -> m.tauntAllyId = null; m.tauntT = 0f; m.mode = MonsterMode.CHASE }
+                near.sortedBy { dist(it.x, it.y, px, py) }.take(3).forEach { stun(it, 1f) }
+                addBuff(TimedBuff("Provoke", col, 6f, def = 0.5f))
+                effects += Effect(EffectType.RING, px, py - 10f, col, if (r3) 560f else 450f, 0.7f)
+                effects += Effect(EffectType.EARTH, px, py - 20f, col, 160f, 0.6f)
+                floats += FloatText("TAUNT x${near.size}", px, py - 170f, col, true)
+            }
+            ClassBranch.PHANTOM -> {
+                val t = needTarget(420f) ?: return false
+                val dx = t.x - px; val dy = t.y - py
+                val d = hypot(dx, dy).coerceAtLeast(1f)
+                effects += Effect(EffectType.SHADOW, px, py - 40f, col, 80f, 0.5f)
+                moveTo(t.x + dx / d * 70f, t.y + dy / d * 40f)
+                faceToward(t.x, t.y); facingLeft = t.x < px
+                invulnT = 1.5f
+                effects += Effect(EffectType.SHADOW, t.x, t.y - 40f, col, 100f, 0.6f)
+                effects += Effect(EffectType.SLASH, t.x, t.y - 30f, col, 80f, 0.3f, atan2(-dy, -dx))
+                damageMonster(t, (rollDamage(power, t.def.defense) * 3.2f * mul).roundToInt(), true)
+                aggro(t)
+            }
+            ClassBranch.VENOM -> {
+                val rad = if (r3) 240f else 200f
+                val near = monsters.filter { it.alive && dist(it.x, it.y, px, py) < rad }
+                effects += Effect(EffectType.SHADOW, px, py - 20f, col, rad, 0.9f)
+                effects += Effect(EffectType.RING, px, py - 10f, col, rad, 0.6f)
+                near.forEach { m ->
+                    poison(m, 6f, (rollDamage(power, m.def.defense) * 0.35f * mul).roundToInt())
+                    m.slowT = max(m.slowT, 6f)
+                    aggro(m)
+                }
+                if (near.isEmpty()) floats += FloatText("Awan racun menyebar", px, py - 110f, col, false)
+            }
+            ClassBranch.ARCHMAGE -> {
+                val t = needTarget(420f) ?: return false
+                val cx = t.x; val cy = t.y
+                val rad = if (r3) 270f else 230f
+                effects += Effect(EffectType.RING, cx, cy, Color(0xFFFF5252), rad, 0.6f)
+                later(0.5f) {
+                    effects += Effect(EffectType.FIRE, cx, cy - 40f, col, rad, 0.9f)
+                    effects += Effect(EffectType.BURST, cx, cy - 30f, Color(0xFFFFE082), rad * 0.6f, 0.5f)
+                    monsters.filter { it.alive && dist(it.x, it.y, cx, cy) < rad }.forEach { m ->
+                        val dmg = (rollDamage(power, (m.def.defense * 0.5f).roundToInt()) * 3.5f * mul).roundToInt()
+                        damageMonster(m, dmg, false)
+                        poison(m, 3f, dmg / 10)
+                        aggro(m)
+                    }
+                }
+            }
+            ClassBranch.SUMMONER -> summonAllies()
+            ClassBranch.SNIPER -> {
+                val t = needTarget(profile.range + 200f) ?: return false
+                val ang = atan2(t.y - py, t.x - px)
+                faceToward(t.x, t.y); facingLeft = t.x < px
+                val len = 800f
+                for (k in 1..6) effects += Effect(EffectType.DASH, px + kotlin.math.cos(ang) * len * k / 7f, py - 40f + kotlin.math.sin(ang) * len * k / 7f, col, 60f, 0.35f, ang)
+                monsters.filter { m ->
+                    if (!m.alive) return@filter false
+                    val vx = m.x - px; val vy = m.y - py
+                    val along = vx * kotlin.math.cos(ang) + vy * kotlin.math.sin(ang)
+                    val side = kotlin.math.abs(-vx * kotlin.math.sin(ang) + vy * kotlin.math.cos(ang))
+                    along in 0f..len && side < 60f
+                }.forEach { m ->
+                    effects += Effect(EffectType.SPARK, m.x, m.y - 40f, col, 40f, 0.3f, ang)
+                    damageMonster(m, (rollDamage(power, 0) * 4f * mul).roundToInt(), true)
+                    aggro(m)
+                }
+            }
+            ClassBranch.TEMPEST -> {
+                val t = acquireTarget(profile.range + 160f)
+                val cx = t?.x ?: (px + sin(yaw) * 260f)
+                val cy = t?.y ?: (py + cos(yaw) * 160f)
+                val rad = if (r3) 260f else 220f
+                effects += Effect(EffectType.RING, cx, cy, col, rad, 2.2f)
+                for (w in 0 until 5) later(w * 0.4f) {
+                    for (k in 0 until 8) {
+                        val a = rnd.nextFloat() * 6.283f; val rr = rnd.nextFloat() * rad
+                        effects += Effect(EffectType.DASH, cx + kotlin.math.cos(a) * rr, cy + kotlin.math.sin(a) * rr * 0.5f - 40f, col, 26f, 0.25f, 1.57f)
+                    }
+                    monsters.filter { it.alive && dist(it.x, it.y, cx, cy) < rad }.forEach { m ->
+                        damageMonster(m, (rollDamage(power, m.def.defense) * 0.8f * mul).roundToInt().coerceAtLeast(1), false)
+                        aggro(m)
+                    }
+                }
+            }
+            ClassBranch.SAINT -> {
+                sanctuary = Offset(px, py)
+                sanctuaryT = if (r3) 8f else 6f
+                effects += Effect(EffectType.HOLY, px, py - 40f, col, 230f, 1f)
+            }
+            ClassBranch.MONK -> {
+                val t = needTarget(profile.range + 140f) ?: return false
+                faceToward(t.x, t.y); facingLeft = t.x < px
+                val hits = 6
+                for (i in 0 until hits) later(i * 0.12f) {
+                    if (!t.alive) return@later
+                    attackAnim = 1f
+                    effects += Effect(EffectType.BURST, t.x + rnd.nextFloat() * 30f - 15f, t.y - 40f, col, 36f, 0.25f)
+                    damageMonster(t, (rollDamage(power, t.def.defense) * 0.8f * mul).roundToInt().coerceAtLeast(1), false)
+                    healPlayer((maxHp * 0.01f).roundToInt().coerceAtLeast(1))
+                    if (i == hits - 1) { stun(t, if (r3) 2f else 1.5f); effects += Effect(EffectType.HOLY, t.x, t.y - 40f, col, 90f, 0.6f) }
+                }
+                aggro(t)
+            }
+        }
+        floats += FloatText(b.skillName, px, py - 140f, col, true)
+        return true
+    }
+
+    /** Geser pemain langsung (Vanish Strike), tetap menghormati rintangan. */
+    private fun moveTo(x: Float, y: Float) {
+        val nx = x.coerceIn(30f, worldW - 30f)
+        val ny = y.coerceIn(60f, worldH - 20f)
+        if (!blocked(nx, ny) && !inPond(nx, ny, 20f)) { px = nx; py = ny }
+    }
+
+    /** Status, sekutu, aksi tertunda & pasif cabang (dipanggil tiap frame). */
+    private fun updateClassSystems(dt: Float) {
+        invulnT = max(0f, invulnT - dt)
+        bloodRageT = max(0f, bloodRageT - dt)
+        if (scheduled.isNotEmpty()) {
+            val due = ArrayList<Scheduled>()
+            scheduled.forEach { it.t -= dt; if (it.t <= 0f) due += it }
+            scheduled.removeAll(due)
+            due.forEach { it.run() }
+        }
+        updateAllies(dt)
+        // Sanctuary: pulih 5% HP/dtk untuk pemain & sekutu, musuh di dalam melambat
+        sanctuary?.let { c ->
+            sanctuaryT -= dt
+            allyRegen += dt
+            if (allyRegen >= 1f) {
+                allyRegen = 0f
+                if (dist(px, py, c.x, c.y) < 240f) healPlayer((maxHp * 0.05f).roundToInt().coerceAtLeast(1))
+                allies.filter { dist(it.x, it.y, c.x, c.y) < 240f }.forEach { it.hp = min(it.maxHp, it.hp + (it.maxHp * 0.05f).roundToInt()) }
+                monsters.filter { it.alive && dist(it.x, it.y, c.x, c.y) < 240f }.forEach { it.slowT = max(it.slowT, 1.2f) }
+            }
+            if (sanctuaryT <= 0f) sanctuary = null
+        }
+    }
+
+
     val buffSpeed get() = 1f + buffs.sumOf { it.speed.toDouble() }.toFloat()
 
     private fun elementFx(el: Element, x: Float, y: Float, radius: Float, angle: Float = 0f) {
@@ -779,9 +1191,18 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     private fun castScroll(def: ScrollSkill): Boolean {
         val center: Offset
         val targets: List<FieldMonster>
+        // Dark Knight: Dark Requiem berubah sesuai gabungan kelas (skill kombo)
+        val dk = def == ScrollSkill.BLACK_ROSE && character.isSecretClass
+        val hyb = if (dk) character.hybrid.toSet() else emptySet()
+        val radius = when {
+            !dk -> def.radius
+            CharClass.ARCHER in hyb -> 400f
+            CharClass.MAGE in hyb -> def.radius * 1.5f
+            else -> def.radius
+        }
         if (def.selfCentered) {
             center = Offset(px, py)
-            targets = monsters.filter { it.alive && dist(it.x, it.y, px, py) < def.radius }
+            targets = monsters.filter { it.alive && dist(it.x, it.y, px, py) < radius }
             if (targets.isEmpty() && def != ScrollSkill.BLACK_ROSE) {
                 floats += FloatText("Tidak ada musuh dekat", px, py - 110f, Color.White, false)
                 return false
@@ -797,19 +1218,28 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             targets = if (def.radius > 0f) monsters.filter { it.alive && dist(it.x, it.y, t.x, t.y) < def.radius } else listOf(t)
         }
         floats += FloatText(def.label, px, py - 130f, Color(def.element.color), false)
-        elementFx(def.element, center.x, center.y - 30f, if (def.radius > 0f) def.radius else 80f, atan2(center.y - py, center.x - px))
+        elementFx(def.element, center.x, center.y - 30f, if (radius > 0f) radius else 80f, atan2(center.y - py, center.x - px))
         val power = character.attack + character.totalOf(StatType.INT) * 2
+        val allCrit = dk && CharClass.ASSASSIN in hyb
         targets.forEach { m ->
-            val dmg = (rollDamage(power, m.def.defense) * def.multiplier).roundToInt()
-            damageMonster(m, dmg, false)
+            val dmg = (rollDamage(power, m.def.defense) * def.multiplier * skillMul() * (if (allCrit) 2f else 1f)).roundToInt()
+            damageMonster(m, dmg, allCrit)
+            if (dk && CharClass.MAGE in hyb) poison(m, 3f, dmg / 8)
             if (def.element == Element.ICE) m.attackCd = max(m.attackCd, 2f)
             if (def.element == Element.EARTH) m.attackCd = max(m.attackCd, 1f)
             aggro(m)
         }
-        if (def == ScrollSkill.HOLY_LANCE) {
-            val heal = (maxHp * 0.10f).roundToInt()
-            hp = min(maxHp, hp + heal)
-            floats += FloatText("+$heal", px, py - 110f, Color(0xFF69F0AE), true)
+        if (def == ScrollSkill.HOLY_LANCE) healPlayer((maxHp * 0.10f).roundToInt(), big = true)
+        if (dk) {
+            floats += FloatText("KOMBO: " + character.hybrid.joinToString(" + ") { it.label }, px, py - 170f, Color(0xFFB388FF), true)
+            if (CharClass.SWORDSMAN in hyb) later(0.4f) {
+                effects += Effect(EffectType.SHADOW, px, py - 30f, Color(0xFFB388FF), radius, 0.6f)
+                monsters.filter { it.alive && dist(it.x, it.y, px, py) < radius }.forEach { m ->
+                    damageMonster(m, (rollDamage(power, m.def.defense) * def.multiplier * 0.6f).roundToInt().coerceAtLeast(1), false)
+                }
+            }
+            if (CharClass.KNIGHT in hyb) addBuff(TimedBuff("Zirah Kegelapan", Color(0xFF7E57C2), 6f, def = 0.3f))
+            if (CharClass.CLERIC in hyb) healPlayer((maxHp * 0.2f).roundToInt(), big = true)
         }
         return true
     }
@@ -847,11 +1277,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             floats += FloatText("Slot kosong: atur di menu Skill", px, py - 110f, Color(0xFFFFD54F), false)
             return
         } else null
-        val cost = when {
-            skill == FieldSkill.CLASS_SKILL -> character.charClass.skillMpCost
-            scroll != null -> scroll.mpCost
-            else -> skill.mpCost
-        }
+        val cost = costOf(skill)
         if (mp < cost) {
             floats += FloatText("MP kurang", px, py - 110f, Color(0xFF64B5F6), false)
             return
@@ -875,7 +1301,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                     Element.ICE -> addBuff(TimedBuff("Zirah Es", Color(0xFF81D4FA), 8f, def = 0.15f))
                 }
             }
-            FieldSkill.WHIRL -> {
+            FieldSkill.WHIRL -> if (branch != null) {
+                if (!castBranchSkill(branch!!)) return
+            } else {
                 addBuff(TimedBuff("Amarah", Color(0xFFFFB74D), 6f, atk = 0.15f))
                 effects += Effect(EffectType.RING, px, py - 20f, Color(0xFFFFD54F), 150f, 0.45f)
                 effects += Effect(EffectType.WIND, px, py - 20f, Color(0xFF80CBC4), 150f, 0.5f)
@@ -885,10 +1313,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 }
             }
             FieldSkill.FIRST_AID -> {
-                val heal = (maxHp * 0.25f).roundToInt()
-                hp = min(maxHp, hp + heal)
                 effects += Effect(EffectType.HEAL, px, py - 40f, Color(0xFF69F0AE), 70f, 0.8f)
-                floats += FloatText("+$heal", px, py - 120f, Color(0xFF69F0AE), true)
+                healPlayer((maxHp * 0.25f).roundToInt(), big = true)
+                healAllies(0.15f)
             }
         }
         mp -= cost
@@ -957,6 +1384,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         attackCd = max(0f, attackCd - dt)
         dashCd = max(0f, dashCd - dt)
         exitCd = max(0f, exitCd - dt)
+        updateClassSystems(dt)
         arena?.let { a ->
             if (a.countdown > 0f) {
                 val before = a.countdown
@@ -991,11 +1419,17 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         if (regenTimer > 2f) {
             regenTimer = 0f
             val inCombat = monsters.any { it.mode == MonsterMode.CHASE }
+            val mpMul = if (character.hasBranch(ClassBranch.ARCHMAGE)) 1.5f else 1f
             if (!inCombat) {
                 hp = min(maxHp, hp + max(1, maxHp / 40))
-                mp = min(maxMp, mp + max(1, maxMp / 30))
+                mp = min(maxMp, mp + max(1, (maxMp / 30 * mpMul).roundToInt()))
             } else {
-                mp = min(maxMp, mp + 1)
+                mp = min(maxMp, mp + max(1, (1 * mpMul).roundToInt()))
+            }
+            // Saint: regenerasi 1%/dtk (2 dtk per tick) untuk diri & sekutu
+            if (character.hasBranch(ClassBranch.SAINT) && !dead) {
+                hp = min(maxHp, hp + max(1, maxHp / 50))
+                allies.forEach { it.hp = min(it.maxHp, it.hp + max(1, it.maxHp / 50)) }
             }
         }
 
@@ -1132,6 +1566,23 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             }
             if (arenaWait) return@forEach
             if (m.moving > 0.3f) m.walkPhase += dt * 9f
+            // Status: racun, lambat, pingsan, taunt sekutu
+            if (m.poisonT > 0f) {
+                m.poisonT -= dt
+                m.poisonTick += dt
+                if (m.poisonTick >= 0.5f) {
+                    m.poisonTick = 0f
+                    damageMonster(m, (m.poisonDps / 2 / buffAtk).roundToInt().coerceAtLeast(1), false, Color(0xFF9CCC65))
+                    if (!m.alive) return@forEach
+                }
+                if (m.poisonT <= 0f) m.poisonDps = 0
+            }
+            m.slowT = max(0f, m.slowT - dt)
+            if (m.tauntT > 0f) m.tauntT -= dt else m.tauntAllyId = null
+            if (m.stunT > 0f) {
+                m.stunT -= dt
+                return@forEach
+            }
             val dPlayer = dist(m.x, m.y, px, py)
             val aggroRange = if (arena != null) 99999f else if (m.def.isBoss) 320f else 200f
             // Skill area boss / NPC: telegraf lingkaran merah, menghindar dengan DASH
@@ -1177,7 +1628,19 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                                 return@forEach
                             }
                         }
-                        val spd = (if (m.npc != null) 150f else if (m.def.isBoss) 95f else 115f) * (if (m.enraged) 1.3f else 1f)
+                        val spd = (if (m.npc != null) 150f else if (m.def.isBoss) 95f else 115f) * (if (m.enraged) 1.3f else 1f) * (if (m.slowT > 0f) 0.55f else 1f)
+                        // Diprovokasi Golem: kejar & serang sekutu itu
+                        val ally = m.tauntAllyId?.let { id -> allies.firstOrNull { it.id == id && it.alive } }
+                        if (ally != null) {
+                            val da = dist(m.x, m.y, ally.x, ally.y)
+                            if (da > m.reach) stepToward(m, ally.x, ally.y, spd * dt)
+                            else if (m.attackCd <= 0f) {
+                                m.attackCd = if (m.def.isBoss) 1.6f else 1.4f
+                                m.facingLeft = ally.x < m.x
+                                monsterHitAlly(m, ally)
+                            }
+                            return@forEach
+                        }
                         if (dPlayer > m.reach) {
                             stepToward(m, px, py, spd * dt)
                         } else if (m.attackCd <= 0f) {
@@ -1218,7 +1681,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         elementFx(el, m.castX, m.castY - 20f, m.castR, 0f)
         effects += Effect(EffectType.RING, m.castX, m.castY, Color(0xFFFF5252), m.castR, 0.4f)
         if (dead) return
-        if (dist(px, py, m.castX, m.castY) < m.castR + 10f) {
+        allies.filter { it.alive && dist(it.x, it.y, m.castX, m.castY) < m.castR }.forEach { a -> monsterHitAlly(m, a) }
+        if (invulnT <= 0f && dist(px, py, m.castX, m.castY) < m.castR + 10f) {
             val mul = when { m.rank == 2 -> 2.4f; m.npc != null -> 2.0f; else -> 1.8f }
             val dmg = (rollDamage((m.def.attack * mul).roundToInt(), character.defense) * (1f - buffDef)).roundToInt().coerceAtLeast(1)
             hitPlayer(dmg, m)
@@ -1259,12 +1723,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     // ---------------- Combat ----------------
 
-    fun attackRange(): Float = when (character.charClass) {
-        CharClass.ARCHER -> 280f
-        CharClass.MAGE -> 240f
-        CharClass.CLERIC -> 120f
-        else -> 75f
-    }
+    fun attackRange(): Float = profile.range
 
     val mounted: Boolean get() = character.mountDef != null
 
@@ -1283,34 +1742,60 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     private fun tryAttack(t: FieldMonster) {
         if (arenaLocked) return
+        val prof = profile
         val d = dist(t.x, t.y, px, py)
         facingLeft = t.x < px
-        if (d > attackRange()) {
+        if (d > prof.range) {
             targetId = t.id
             return
         }
         if (attackCd > 0f) return
-        attackCd = 0.65f
+        attackCd = prof.cooldown
         attackAnim = 1f
         combo++
+        hitCount++
         combatTimer = 3f
-        val critChance = 0.05f + character.totalOf(StatType.DEX) * 0.01f + when (character.charClass) {
-            CharClass.ASSASSIN -> 0.10f
-            CharClass.ARCHER -> 0.05f
-            else -> 0f
-        }
+        val b = branch
+        val critChance = 0.05f + character.totalOf(StatType.DEX) * 0.01f + prof.crit
+        val critMul = if (b == ClassBranch.PHANTOM) 2.5f else 2f
         faceToward(t.x, t.y)
+        // Pengali: Berserker makin kuat saat HP rendah, Sniper 1.5x ke musuh HP penuh
+        var mul = prof.mul
+        if (b == ClassBranch.BERSERKER) mul *= 1f + 0.25f * (1f - hp.toFloat() / maxHp.coerceAtLeast(1))
+        if (b == ClassBranch.SNIPER && t.hp >= t.def.maxHp) mul *= 1.5f
+        val power = basePower()
         val crit = rnd.nextFloat() < critChance
-        val dmg = rollDamage(character.attack, t.def.defense) * (if (crit) 2 else 1)
+        val dmg = (rollDamage(power, t.def.defense) * mul * (if (crit) critMul else 1f)).roundToInt().coerceAtLeast(1)
         val angle = atan2(t.y - py, t.x - px)
         val slashCol = Color(character.charClass.element.color)
-        effects += Effect(EffectType.SLASH, t.x, t.y - 30f, Color.White, 46f, 0.22f, angle)
-        effects += Effect(EffectType.SPARK, t.x, t.y - 40f, slashCol, 34f, 0.3f, angle)
+        if (prof.ranged) {
+            // Proyektil: panah / bola sihir / cahaya terbang ke target
+            effects += Effect(EffectType.DASH, (px + t.x) / 2f, (py + t.y) / 2f - 45f, slashCol, dist(px, py, t.x, t.y) / 2.2f, 0.2f, angle)
+            effects += Effect(if (character.charClass == CharClass.MAGE) EffectType.FIRE else EffectType.SPARK, t.x, t.y - 40f, slashCol, 40f, 0.3f, angle)
+        } else {
+            effects += Effect(EffectType.SLASH, t.x, t.y - 30f, Color.White, 46f, 0.22f, angle)
+            effects += Effect(EffectType.SPARK, t.x, t.y - 40f, slashCol, 34f, 0.3f, angle)
+        }
         damageMonster(t, dmg, crit)
+        onPlayerHit(t, dmg)
         aggro(t)
-        // Serangan menyapu: ikut mengenai monster lain di dalam busur depan (jarak dekat) atau tembus (busur/sihir)
-        val ranged = character.charClass == CharClass.ARCHER || character.charClass == CharClass.MAGE
-        val reach = if (ranged) attackRange() else attackRange() + 40f
+        // Blademaster: tiap pukulan ke-4 menebas dua kali
+        if (b == ClassBranch.BLADEMASTER && hitCount % 4 == 0 && t.alive) {
+            later(0.12f) { if (t.alive) { effects += Effect(EffectType.SLASH, t.x, t.y - 30f, slashCol, 60f, 0.22f, angle + 1f); damageMonster(t, dmg, crit) } }
+        }
+        // Tempest: 3 panah ke 3 musuh berbeda
+        if (b == ClassBranch.TEMPEST) {
+            monsters.filter { it !== t && it.alive && dist(it.x, it.y, px, py) < prof.range + 40f }.sortedBy { dist(it.x, it.y, px, py) }.take(2).forEach { m ->
+                val a2 = atan2(m.y - py, m.x - px)
+                effects += Effect(EffectType.DASH, (px + m.x) / 2f, (py + m.y) / 2f - 45f, slashCol, dist(px, py, m.x, m.y) / 2.2f, 0.2f, a2)
+                damageMonster(m, (rollDamage(power, m.def.defense) * 0.8f).roundToInt().coerceAtLeast(1), false)
+                aggro(m)
+            }
+            return
+        }
+        // Serangan menyapu: ikut mengenai monster lain di dalam busur depan (jarak dekat) atau tembus (jarak jauh)
+        val ranged = prof.ranged
+        val reach = if (ranged) prof.range else prof.range + 40f
         val extra = monsters.filter { m ->
             m !== t && m.alive && dist(m.x, m.y, px, py) < reach && run {
                 var da = atan2(m.y - py, m.x - px) - angle
@@ -1324,11 +1809,29 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         }
         extra.forEach { m ->
             val c2 = rnd.nextFloat() < critChance
-            damageMonster(m, ((rollDamage(character.attack, m.def.defense) * (if (c2) 2 else 1)) * 0.65f).roundToInt().coerceAtLeast(1), c2)
+            val d2 = ((rollDamage(power, m.def.defense) * mul * (if (c2) critMul else 1f)) * 0.65f).roundToInt().coerceAtLeast(1)
+            damageMonster(m, d2, c2)
+            if (b == ClassBranch.VENOM) poison(m, 3f, (d2 * 0.15f).roundToInt())
             effects += Effect(EffectType.SPARK, m.x, m.y - 40f, slashCol, 28f, 0.3f, atan2(m.y - py, m.x - px))
             aggro(m)
         }
         if (extra.size >= 2) floats += FloatText("MULTI x${extra.size + 1}", px, py - 150f, Color(0xFFFFD54F), true)
+    }
+
+    /** Efek pasif saat pukulan biasa mengenai: racun, serap HP, heal Paladin/Monk. */
+    private fun onPlayerHit(t: FieldMonster, dmg: Int) {
+        when (branch) {
+            ClassBranch.VENOM -> poison(t, 3f, (dmg * 0.2f).roundToInt())
+            ClassBranch.BERSERKER -> healPlayer((dmg * (if (bloodRageT > 0f) 0.12f else 0.05f)).roundToInt())
+            ClassBranch.MONK -> healPlayer((maxHp * 0.015f).roundToInt().coerceAtLeast(1))
+            ClassBranch.PALADIN -> if (hitCount % 5 == 0) {
+                healPlayer((maxHp * 0.04f).roundToInt(), big = true)
+                effects += Effect(EffectType.HEAL, px, py - 40f, Color(0xFFFFF59D), 60f, 0.5f)
+            }
+            else -> Unit
+        }
+        // Dark Knight: Soul Drain 6%
+        if (character.isSecretClass) healPlayer((dmg * 0.06f).roundToInt())
     }
 
     private fun castClassSkill(t: FieldMonster?) {
@@ -1349,23 +1852,22 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             else -> Unit
         }
         if (cls == CharClass.CLERIC) {
-            val heal = (maxHp * 0.35f).roundToInt()
-            hp = min(maxHp, hp + heal)
             effects += Effect(EffectType.HEAL, px, py - 40f, color, 90f, 0.9f)
             elementFx(Element.HOLY, px, py - 40f, 110f)
-            floats += FloatText("+$heal", px, py - 110f, Color(0xFF69F0AE), true)
+            healPlayer((maxHp * 0.35f * (1f + 0.1f * (character.classRank - 1))).roundToInt(), big = true)
+            healAllies(0.3f)
             t?.let { damageMonster(it, max(1, character.totalOf(StatType.INT) * 2), false); aggro(it) }
             return
         }
         t ?: return
         facingLeft = t.x < px
         faceToward(t.x, t.y)
-        val base = rollDamage(character.attack, t.def.defense)
+        val base = (rollDamage(character.attack, t.def.defense) * skillMul() * (if (character.classRank >= 4) 1.3f else 1f)).roundToInt()
         val dmg = when (cls) {
             CharClass.SWORDSMAN -> (base * 2.4f).roundToInt()
             CharClass.KNIGHT -> (base * 1.8f).roundToInt()
             CharClass.ASSASSIN -> (base * 2.6f).roundToInt()
-            CharClass.MAGE -> max(1, (character.totalOf(StatType.INT) * 4 * (0.9f + rnd.nextFloat() * 0.2f) - t.def.defense * 0.25f).roundToInt())
+            CharClass.MAGE -> max(1, ((character.totalOf(StatType.INT) * 4 * (0.9f + rnd.nextFloat() * 0.2f) - t.def.defense * 0.25f) * skillMul() * (if (character.classRank >= 4) 1.3f else 1f)).roundToInt())
             CharClass.ARCHER -> (rollDamage(character.attack, 0) * 2.2f).roundToInt()
             CharClass.CLERIC -> 0
         }
@@ -1376,7 +1878,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         }
         damageMonster(t, dmg, cls == CharClass.ASSASSIN)
         // Ledakan skill ke monster di sekitar target
-        val splash = when (cls) { CharClass.MAGE -> 150f; CharClass.KNIGHT -> 130f; CharClass.SWORDSMAN -> 120f; CharClass.ARCHER -> 90f; else -> 80f }
+        val splash = when (cls) { CharClass.MAGE -> 150f; CharClass.KNIGHT -> 130f; CharClass.SWORDSMAN -> 120f; CharClass.ARCHER -> 90f; else -> 80f } *
+            (if (character.classRank >= 4) 1.4f else 1f)
         effects += Effect(EffectType.RING, t.x, t.y - 20f, color, splash, 0.45f)
         monsters.filter { it !== t && it.alive && dist(it.x, it.y, t.x, t.y) < splash }.take(6).forEach { m ->
             damageMonster(m, (dmg * 0.6f).roundToInt().coerceAtLeast(1), false)
@@ -1393,12 +1896,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         targetId = m.id
     }
 
-    private fun damageMonster(m: FieldMonster, rawDmg: Int, crit: Boolean) {
+    private fun damageMonster(m: FieldMonster, rawDmg: Int, crit: Boolean, tint: Color? = null) {
         if (!m.alive) return
         val dmg = (rawDmg * buffAtk).roundToInt().coerceAtLeast(1)
         m.hp = max(0, m.hp - dmg)
         m.hitFlash = 1f
-        floats += FloatText(if (crit) "$dmg!" else "$dmg", m.x + rnd.nextFloat() * 20f - 10f, m.y - 70f, if (crit) Color(0xFFFFAB00) else Color.White, crit)
+        floats += FloatText(if (crit) "$dmg!" else "$dmg", m.x + rnd.nextFloat() * 20f - 10f, m.y - 70f, tint ?: if (crit) Color(0xFFFFAB00) else Color.White, crit)
         if (m.hp <= 0) {
             m.mode = MonsterMode.DEAD
             m.respawn = if (arena != null) 1e9f else when (m.rank) { 2 -> 300f; 1 -> 120f; else -> if (m.def.isBoss) 60f else 10f }
@@ -1416,6 +1919,16 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     private fun monsterAttack(m: FieldMonster) {
+        if (invulnT > 0f) {
+            floats += FloatText("MISS", px, py - 90f, Color(0xFFB388FF), false)
+            return
+        }
+        if (character.hasBranch(ClassBranch.GUARDIAN) && rnd.nextFloat() < 0.15f) {
+            m.swing = 1f
+            floats += FloatText("BLOCK", px, py - 90f, Color(0xFF90CAF9), true)
+            effects += Effect(EffectType.RING, px, py - 40f, Color(0xFF90CAF9), 60f, 0.3f)
+            return
+        }
         val dodgeBonus = if (character.race == Race.BEASTKIN) 0.06f else 0f
         if (rnd.nextFloat() < 0.03f + dodgeBonus + character.totalOf(StatType.AGI) * 0.01f) {
             floats += FloatText("MISS", px, py - 90f, Color(0xFFB0BEC5), false)
