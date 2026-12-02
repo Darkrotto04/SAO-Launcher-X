@@ -375,12 +375,12 @@ fun SmsListBody(
     when (view) {
         SmsView.THREADS -> {
             val list = threads.filter { bySim(it) && it.thread !in spamThreads }
-            if (list.isEmpty()) SaoEmpty("Belum ada pesan.")
+            if (list.isEmpty()) Box(Modifier.fillMaxSize()) { SaoEmpty("Belum ada pesan.") }
             else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) { items(list, key = { it.thread }) { threadRow(it) } }
         }
         SmsView.SPAM -> {
             val list = threads.filter { it.thread in spamThreads }
-            if (list.isEmpty()) SaoEmpty("Tidak ada spam.")
+            if (list.isEmpty()) Box(Modifier.fillMaxSize()) { SaoEmpty("Tidak ada spam.") }
             else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                 item {
                     Text(
@@ -392,7 +392,7 @@ fun SmsListBody(
             }
         }
         SmsView.BY_DATE -> {
-            if (recent == null) { SaoEmpty("Memuat…"); return }
+            if (recent == null) { Box(Modifier.fillMaxSize()) { SaoEmpty("Memuat…") }; return }
             val groups = msgs.groupBy { dayKey(it.date) }.toList().sortedByDescending { it.first }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                 groups.forEach { (k, list) ->
@@ -411,7 +411,7 @@ fun SmsListBody(
             }
         }
         SmsView.BY_SENDER -> {
-            if (recent == null) { SaoEmpty("Memuat…"); return }
+            if (recent == null) { Box(Modifier.fillMaxSize()) { SaoEmpty("Memuat…") }; return }
             val groups = msgs.groupBy { it.thread }.toList()
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                 groups.forEach { (t, list) ->

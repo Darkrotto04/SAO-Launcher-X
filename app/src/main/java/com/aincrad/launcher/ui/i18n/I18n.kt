@@ -1998,7 +1998,7 @@ object L {
         m["Kode {0} disalin"] = "Code {0} copied"
         m["Spam {0}"] = "Spam {0}"
         m["SALIN {0}"] = "COPY {0}"
-        m["{0} hasil untuk "{1}""] = "{0} results for "{1}""
+        m["{0} hasil untuk \"{1}\""] = "{0} results for \"{1}\""
         m["{0} pesan · {1} pengirim"] = "{0} messages · {1} senders"
         m["{0} pesan · terakhir {1}"] = "{0} messages · last {1}"
     }
