@@ -16,11 +16,11 @@ Raja Bawah Tanah	King Below
 Turun ke Labirin Kobold dan kalahkan Kobold Overlord. Hanya yang menaklukkan kegelapan layak memikulnya.	Descend into the Kobold Labyrinth and defeat the Kobold Overlord. Only one who conquers the dark may bear it.
 SECRET JOB · DARK KNIGHT	SECRET JOB · DARK KNIGHT
 ⚔ Kegelapan tunduk padamu: {0}.	⚔ The darkness bows to you: {0}.
-"Selesaikan ketiga Special Story-ku ({0}/{1}). Setelah itu, ujian terakhir menunggumu."	"Complete my three Special Stories ({0}/{1}). Then the final trial awaits you."
-"Kau telah menaklukkan kegelapan Floor 1. Siap menghadapi ujian terakhir?"	"You have conquered the darkness of Floor 1. Ready for the final trial?"
+\"Selesaikan ketiga Special Story-ku ({0}/{1}). Setelah itu, ujian terakhir menunggumu.\"	\"Complete my three Special Stories ({0}/{1}). Then the final trial awaits you.\"
+\"Kau telah menaklukkan kegelapan Floor 1. Siap menghadapi ujian terakhir?\"	\"You have conquered the darkness of Floor 1. Ready for the final trial?\"
 TERIMA UJIAN TERAKHIR	ACCEPT THE FINAL TRIAL
-"Ujian Ingatan Aincrad. Jawab semuanya dengan benar ({0}/{1})."	"Trial of Aincrad's Memory. Answer everything correctly ({0}/{1})."
-"Kau lulus. Dark Knight menggabungkan sampai {0} kelas. Pilih hingga {1} kelas tambahan."	"You passed. The Dark Knight combines up to {0} classes. Pick up to {1} extra classes."
+\"Ujian Ingatan Aincrad. Jawab semuanya dengan benar ({0}/{1}).\"	\"Trial of Aincrad's Memory. Answer everything correctly ({0}/{1}).\"
+\"Kau lulus. Dark Knight menggabungkan sampai {0} kelas. Pilih hingga {1} kelas tambahan.\"	\"You passed. The Dark Knight combines up to {0} classes. Pick up to {1} extra classes.\"
 BANGKIT: DARK KNIGHT ({0})	AWAKEN: DARK KNIGHT ({0})
 Apa nama Secret Job yang ditawarkan Ksatria Hitam?	What is the Secret Job offered by the Black Knight?
 Dark Requiem	Dark Requiem
@@ -29,7 +29,7 @@ Aura Dark Knight	Dark Knight Aura
 Dark Knight ({0})	Dark Knight ({0})
 KELAS RAHASIA BANGKIT!\nKamu sekarang {0}.\nSkill rahasia Dark Requiem terpasang di SKILL 2.	SECRET JOB AWAKENED!\nYou are now {0}.\nSecret skill Dark Requiem is set in SKILL 2.
 Gabungan {0} kelas, semua atribut +{1}, ATK/DEF +10%	{0} classes combined, all attributes +{1}, ATK/DEF +10%
-Selesaikan\n"{0}"	Finish\n"{0}"
+Selesaikan\n\"{0}\"	Finish\n\"{0}\"
 {0} · Area: {1} · Pemberi: {2}	{0} · Area: {1} · Giver: {2}
 Titik simpan: {0}	Save point: {0}
 Titik simpan diperbarui: {0}	Save point updated: {0}
