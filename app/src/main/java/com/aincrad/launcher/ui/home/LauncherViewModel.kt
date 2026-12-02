@@ -949,7 +949,7 @@ class LauncherViewModel(
             if (error != null) showInfo(error) else {
                 val c = characterRepo.character.first()
                 soundManager.play(SaoSfx.ALERT)
-                showInfo("KELAS RAHASIA BANGKIT!\nKamu sekarang ${c.className}.\nSkill rahasia Black Rose Requiem terpasang di SKILL 2.")
+                showInfo("KELAS RAHASIA BANGKIT!\nKamu sekarang ${c.className}.\nSkill rahasia Dark Requiem terpasang di SKILL 2.")
             }
         }
     }
@@ -986,8 +986,40 @@ class LauncherViewModel(
                 reward.levelsGained > 0 -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} Gold. LEVEL UP! LV ${reward.newLevel}"
                 else -> "Daily Login Bonus: +${reward.exp} EXP, +${reward.col} Gold."
             }
-            updateWorld { it.copy(stage = if (created) WorldStage.MAP else WorldStage.CREATE, banner = banner) }
+            if (!created) {
+                updateWorld { it.copy(stage = WorldStage.CREATE, banner = banner) }
+                return@launch
+            }
+            // Login kembali: muncul di altar save point terakhir (kota atau area field)
+            val sp = characterRepo.character.first().savePoint
+            val area = WorldArea.entries.firstOrNull { it.name == sp }
+            val region = area?.let { com.aincrad.launcher.ui.world.field.FieldRegions.of(it) }?.takeIf { area != WorldArea.ARENA }
+            when {
+                area != null && area.city -> {
+                    com.aincrad.launcher.ui.world.requestAltarSpawn(area)
+                    enterCity(area)
+                    updateWorld { it.copy(banner = banner) }
+                }
+                area != null && region != null -> {
+                    fieldEngine().loadAtAltar(region)
+                    lastField = area
+                    updateWorld { it.copy(stage = WorldStage.FIELD, banner = null, fieldArea = area, location = area, statusOpen = false) }
+                    fieldNotice(banner + "\nKembali ke save point: ${region.name}")
+                }
+                else -> updateWorld { it.copy(stage = WorldStage.MAP, banner = banner) }
+            }
         }
+    }
+
+    /** Altar save point disentuh (kota atau area field). */
+    override fun worldSavePoint(area: WorldArea) {
+        viewModelScope.launch { characterRepo.setSavePoint(area.name) }
+    }
+
+    override fun onSavePoint(area: WorldArea) {
+        soundManager.play(SaoSfx.ALERT)
+        worldSavePoint(area)
+        fieldNotice("Titik simpan diperbarui: ${com.aincrad.launcher.ui.world.field.FieldRegions.of(area)?.name ?: area.label}")
     }
 
     /** Dari Character Status: buka Character Creation saja. */

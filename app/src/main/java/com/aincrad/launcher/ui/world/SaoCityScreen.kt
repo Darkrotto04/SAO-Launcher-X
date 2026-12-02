@@ -135,7 +135,9 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
     ) + com.aincrad.launcher.domain.model.SideQuests.givers.filter { it.city == city.name }.mapIndexed { i, g ->
         CityNpc(
             NpcRole.SIDE, g.name,
-            AvatarLook(
+            if (g.key == com.aincrad.launcher.domain.model.SideQuests.DARK_KNIGHT) AvatarLook(
+                Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 0, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG,
+            ) else AvatarLook(
                 if (i % 2 == 0) Race.HUMAN else Race.BEASTKIN, if (i % 2 == 0) CharClass.ARCHER else CharClass.SWORDSMAN,
                 if (g.name.length % 2 == 0) Gender.FEMALE else Gender.MALE,
                 hairColor = (g.name.length + i) % 8, outfitColor = (g.name.length * 3) % 8, skinTone = i % 4,
@@ -151,7 +153,7 @@ fun questArea(targetId: String, type: QuestType): WorldArea = when {
     type == QuestType.GATHER && targetId == "ore" -> WorldArea.MINES
     targetId == "wolf" -> WorldArea.WOODS
     targetId == "hornet" -> WorldArea.HIVE
-    targetId == "kobold" -> WorldArea.LAIR
+    targetId == "kobold" -> WorldArea.MINES
     targetId == "treant" -> WorldArea.RUINS
     targetId == "chief" -> WorldArea.DUNGEON
     targetId == "slime" -> WorldArea.LAKE
@@ -507,7 +509,10 @@ internal fun NpcDialog(
         Text(greet, style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
         Spacer(Modifier.height(4.dp))
         when (npc.role) {
-            NpcRole.SIDE -> SideQuestContent(npc.key, character, quests)
+            NpcRole.SIDE -> {
+                SideQuestContent(npc.key, character, quests)
+                if (npc.key == com.aincrad.launcher.domain.model.SideQuests.DARK_KNIGHT) DarkKnightTrial(character, secret)
+            }
             NpcRole.QUEST -> {
                 val q = character.currentQuest
                 val text = when {
@@ -521,7 +526,6 @@ internal fun NpcDialog(
                     if (q != null && !character.questReady) DialogButton("BERANGKAT", colors.accent, Modifier.weight(1f)) { onGoArea(questArea(q.targetId, q.type)) }
                     DialogButton("NANTI", Color.Gray, Modifier.weight(1f), onClose)
                 }
-                SecretElder(character, secret)
             }
             NpcRole.SMITH -> {
                 DialogText("Senjata dan zirah terbaik di ${city.label}! Tier ${city.tiers.first}-${city.tiers.last}, kualitas Common sampai ${if (city.tiers.last >= 5) "God" else if (city.tiers.last >= 4) "Myth" else "Legendary"}.")

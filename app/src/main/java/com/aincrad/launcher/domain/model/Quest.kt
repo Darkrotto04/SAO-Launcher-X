@@ -57,6 +57,13 @@ object BagItems {
     val starter = mapOf(HP_POTION to 10, MP_POTION to 5)
 }
 
+/** Kelompok quest: cerita utama, cerita sampingan, dan cerita spesial (membuka Secret Job). */
+enum class QuestCategory(val label: String, val short: String, val color: Long) {
+    MAIN("Main Story", "UTAMA", 0xFFFFD54F),
+    SIDE("Side Story", "SAMPINGAN", 0xFF4FC3F7),
+    SPECIAL("Special Story", "SPESIAL", 0xFFB388FF),
+}
+
 @Immutable
 data class QuestDef(
     val id: String,
@@ -73,11 +80,15 @@ data class QuestDef(
     /** Kunci NPC pemberi quest ("elder" = Tetua). */
     val giver: String = "elder",
     val minLevel: Int = 1,
+    val category: QuestCategory = QuestCategory.SIDE,
+    /** Quest yang harus selesai dulu (rantai Special Story). */
+    val requires: String? = null,
 )
 
 /** Quest yang sedang berjalan (utama atau sampingan). */
 data class ActiveQuest(val def: QuestDef, val progress: Int, val main: Boolean) {
     val ready: Boolean get() = progress >= def.count
+    val category: QuestCategory get() = if (main) QuestCategory.MAIN else def.category
 }
 
 /** NPC pemberi quest sampingan: kunci, nama, kota (nama enum WorldArea). */
@@ -111,7 +122,12 @@ object SideQuests {
         QuestGiver("weaver", "Penenun Ilya", "SYLVARIA", "Penenun", indoor = true),
         QuestGiver("bard", "Penyair Fen", "SYLVARIA", "Penyair", indoor = true),
         QuestGiver("seer", "Peramal Oona", "SYLVARIA", "Peramal"),
+        // Special Story: membuka Secret Job Dark Knight
+        QuestGiver("darkknight", "Ksatria Hitam Zarek", "PORT", "Special Story"),
     )
+
+    /** Kunci NPC pemberi Special Story (Secret Job). */
+    const val DARK_KNIGHT = "darkknight"
 
     private fun q(id: String, giver: String, title: String, desc: String, type: QuestType, target: String, n: Int, exp: Long, gold: Long, lv: Int = 1, bag: Map<String, Int> = emptyMap()) =
         QuestDef(id, title, desc, type, target, n, exp, gold, rewardBag = bag, giver = giver, minLevel = lv)
@@ -158,6 +174,13 @@ object SideQuests {
         q("s_bard1", "bard", "Lagu Serigala", "Laguku butuh kisah nyata: kalahkan Dire Wolf.", QuestType.KILL, "wolf", 8, 340, 360, lv = 4),
         q("s_bard2", "bard", "Balada Treant", "Kisah Treant Purba! Kalahkan Treant.", QuestType.KILL, "treant", 6, 520, 560, lv = 7),
         q("s_seer1", "seer", "Penglihatan Tawon", "Aku melihat kawanan Hornet dalam mimpiku.", QuestType.KILL, "hornet", 8, 380, 400, lv = 5),
+        // ---------------- Special Story: Jejak Dark Knight (Secret Job) ----------------
+        QuestDef("sp_dk1", "Panggilan Bayangan", "Bayangan memanggilmu. Kalahkan 15 Kobold di Bukit Tembaga untuk membuktikan tekadmu.",
+            QuestType.KILL, "kobold", 15, 1200, 1500, giver = DARK_KNIGHT, minLevel = 15, category = QuestCategory.SPECIAL),
+        QuestDef("sp_dk2", "Taring di Kegelapan", "Serigala Whisper Woods melolong saat bulan hitam. Tumbangkan 12 serigala.",
+            QuestType.KILL, "wolf", 12, 2200, 2500, giver = DARK_KNIGHT, minLevel = 20, category = QuestCategory.SPECIAL, requires = "sp_dk1"),
+        QuestDef("sp_dk3", "Raja Bawah Tanah", "Turun ke Labirin Kobold dan kalahkan Kobold Overlord. Hanya yang menaklukkan kegelapan layak memikulnya.",
+            QuestType.KILL, "chief", 1, 4000, 5000, giver = DARK_KNIGHT, minLevel = 25, category = QuestCategory.SPECIAL, requires = "sp_dk2"),
     )
 
     fun get(id: String): QuestDef? = all.firstOrNull { it.id == id }
@@ -167,7 +190,7 @@ object SideQuests {
 
 /** Rantai quest utama Floor 1. */
 object QuestBook {
-    val main = listOf(
+    val main = listOf<QuestDef>(
         QuestDef("q1", "Langkah Pertama", "Kalahkan Wild Boar di padang selatan.", QuestType.KILL, "boar", 3, 60, 50),
         QuestDef("q2", "Tanaman Obat", "Kumpulkan Herbal yang bercahaya.", QuestType.GATHER, "herb", 3, 50, 30, rewardBag = mapOf(BagItems.HP_POTION to 3)),
         QuestDef("q3", "Tambang Tembaga", "Tambang bijih di bebatuan timur.", QuestType.GATHER, "ore", 3, 60, 80),
@@ -176,7 +199,7 @@ object QuestBook {
         QuestDef("q6", "Sarang Tawon", "Kalahkan Giant Hornet.", QuestType.KILL, "hornet", 4, 200, 150),
         QuestDef("q7", "Pemburu Kobold", "Kalahkan Kobold Scout di utara.", QuestType.KILL, "kobold", 5, 280, 220, rewardItemId = "steel_rapier"),
         QuestDef("q8", "Penguasa Lantai", "Kalahkan Kobold Chieftain di sarang barat laut.", QuestType.KILL, "chief", 1, 700, 600, rewardItemId = "knight_shield"),
-    )
+    ).map { it.copy(category = QuestCategory.MAIN) }
 
     fun get(index: Int): QuestDef? = main.getOrNull(index)
 }

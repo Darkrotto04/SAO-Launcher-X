@@ -173,6 +173,7 @@ interface WorldActions {
     fun worldDeleteSlot(slot: Int)
     fun worldRenameSlot(slot: Int, name: String)
     fun worldMapBack()
+    fun worldSavePoint(area: WorldArea)
     fun worldOpenColosseum()
     fun worldArenaStart(config: ArenaConfig)
     fun worldArenaAgain()
@@ -269,6 +270,7 @@ fun SaoWorldScreen(
                     onClaimQuest = actions::worldClaimQuest,
                     onGoArea = actions::worldGo,
                     onArena = actions::worldOpenColosseum,
+                    onSavePoint = { actions.worldSavePoint(state.city) },
                     onBoss = actions::worldBoss,
                     onOpenMap = actions::worldOpenMap,
                     onOpenStatus = actions::worldOpenStatus,

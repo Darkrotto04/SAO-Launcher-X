@@ -28,6 +28,10 @@ internal fun landmarkProps(engine: FieldEngine, view: androidx.compose.ui.geomet
     engine.gates.forEach { g ->
         if (near(g.x, g.y, 500f)) out += Prop(g.y) { drawGate(engine, g, tm, s) }
     }
+    engine.altar?.let { a -> if (near(a.x, a.y, 600f)) out += Prop(a.y) { drawSaveAltar(a, t, 1f) } }
+    if (r.landmark == Landmark.ARENA) FieldRegions.arenaRocks.forEach { k ->
+        if (near(k.x, k.y, k.r + 200f)) out += Prop(k.y + k.r * FieldRegions.ArenaRock.FLAT * 0.6f) { drawArenaRock(k) }
+    }
     val hub = r.hub
     when (r.landmark) {
         Landmark.VERDANT -> {
@@ -383,5 +387,102 @@ internal fun DrawScope.drawTelegraphs(engine: FieldEngine) {
         drawOval(Color(0x33FF1744), topLeft = Offset(m.castX - rx, m.castY - ry), size = Size(rx * 2f, ry * 2f))
         drawOval(Color(0x66FF1744), topLeft = Offset(m.castX - rx * p, m.castY - ry * p), size = Size(rx * 2f * p, ry * 2f * p))
         drawOval(Color(0xFFFF5252), topLeft = Offset(m.castX - rx, m.castY - ry), size = Size(rx * 2f, ry * 2f), style = Stroke(4f))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Save point & medan arena
+// ---------------------------------------------------------------------------
+
+/**
+ * Altar save point: altar batu kecil bertingkat, kristal biru di atasnya,
+ * dan pilar cahaya yang naik dari bawah altar ke langit. [k] = skala (kota lebih kecil).
+ */
+internal fun DrawScope.drawSaveAltar(p: Offset, t: Float, k: Float) {
+    val pulse = 0.75f + sin(t * 2.2f) * 0.25f
+    // Lingkaran rune di tanah
+    drawOval(Brush.radialGradient(listOf(Color(0x8880DEEA), Color.Transparent), center = p, radius = 200f * k),
+        topLeft = Offset(p.x - 200f * k, p.y - 80f * k), size = Size(400f * k, 160f * k))
+    rotate(t * 30f, pivot = p) {
+        for (i in 0 until 8) {
+            val a = i / 8f * 2f * PI.toFloat()
+            drawCircle(Color(0xCC80DEEA), radius = 4f * k, center = Offset(p.x + cos(a) * 130f * k, p.y + sin(a) * 52f * k))
+        }
+    }
+    // Pilar cahaya dari bawah ke atas
+    val beamW = 70f * k * pulse
+    drawRect(
+        Brush.verticalGradient(listOf(Color.Transparent, Color(0x5580DEEA), Color(0xAAE0F7FA)), startY = p.y - 900f * k, endY = p.y),
+        topLeft = Offset(p.x - beamW / 2f, p.y - 900f * k), size = Size(beamW, 900f * k),
+    )
+    drawRect(
+        Brush.verticalGradient(listOf(Color.Transparent, Color(0xCCFFFFFF)), startY = p.y - 700f * k, endY = p.y),
+        topLeft = Offset(p.x - beamW * 0.18f, p.y - 700f * k), size = Size(beamW * 0.36f, 700f * k),
+    )
+    // Altar bertingkat
+    drawOval(Color(0x44000000), topLeft = Offset(p.x - 90f * k, p.y - 14f * k), size = Size(180f * k, 40f * k))
+    drawRect(Color(0xFF8E8A96), topLeft = Offset(p.x - 80f * k, p.y - 30f * k), size = Size(160f * k, 30f * k))
+    drawRect(Color(0xFFB0ACB8), topLeft = Offset(p.x - 60f * k, p.y - 62f * k), size = Size(120f * k, 32f * k))
+    drawRect(Color(0xFFCFCBD6), topLeft = Offset(p.x - 36f * k, p.y - 110f * k), size = Size(72f * k, 48f * k))
+    drawRect(Color(0x55FFFFFF), topLeft = Offset(p.x - 36f * k, p.y - 110f * k), size = Size(72f * k, 6f * k))
+    // Kristal melayang
+    val bob = sin(t * 2f) * 8f * k
+    val cy = p.y - 170f * k + bob
+    drawPath(Path().apply { moveTo(p.x, cy - 46f * k); lineTo(p.x + 22f * k, cy); lineTo(p.x, cy + 34f * k); lineTo(p.x - 22f * k, cy); close() }, Color(0xFF4DD0E1))
+    drawPath(Path().apply { moveTo(p.x, cy - 46f * k); lineTo(p.x + 22f * k, cy); lineTo(p.x, cy); close() }, Color(0xFFB2EBF2))
+    drawCircle(Brush.radialGradient(listOf(Color(0x99E0F7FA), Color.Transparent), center = Offset(p.x, cy), radius = 70f * k), radius = 70f * k, center = Offset(p.x, cy))
+    // Partikel naik
+    for (i in 0 until 10) {
+        val ph = (t * 0.45f + i / 10f) % 1f
+        drawCircle(Color(0xFFE0F7FA).copy(alpha = 1f - ph), radius = 4f * k, center = Offset(p.x + sin(i * 2.3f + t) * 30f * k, p.y - 20f * k - ph * 700f * k))
+    }
+}
+
+/** Bukit pasir-batu (besar) atau batu (kecil) di lantai arena. */
+private fun DrawScope.drawArenaRock(k: FieldRegions.ArenaRock) {
+    val rx = k.r
+    val ry = k.r * FieldRegions.ArenaRock.FLAT
+    val x = k.x
+    val y = k.y
+    drawOval(Color(0x44000000), topLeft = Offset(x - rx - 10f, y - ry * 0.3f), size = Size(rx * 2f + 20f, ry * 1.3f))
+    if (k.hill) {
+        // Bukit: gundukan bertingkat dengan puncak batu
+        val h = rx * 0.55f
+        drawPath(Path().apply {
+            moveTo(x - rx, y + ry * 0.4f)
+            cubicTo(x - rx * 0.8f, y - h, x + rx * 0.7f, y - h * 1.1f, x + rx, y + ry * 0.4f)
+            close()
+        }, Brush.verticalGradient(listOf(Color(0xFFC9A877), Color(0xFF9A7B52)), startY = y - h, endY = y + ry * 0.4f))
+        drawPath(Path().apply {
+            moveTo(x - rx * 0.55f, y - h * 0.25f)
+            cubicTo(x - rx * 0.4f, y - h * 0.95f, x + rx * 0.35f, y - h, x + rx * 0.5f, y - h * 0.3f)
+            close()
+        }, Color(0xFFB38E5E))
+        listOf(-0.2f to -0.8f, 0.15f to -0.95f, 0.3f to -0.7f).forEachIndexed { i, (fx, fy) ->
+            val bx = x + rx * fx
+            val by = y + h * fy
+            val br = rx * (0.12f + i * 0.02f)
+            drawOval(Color(0xFF8D8478), topLeft = Offset(bx - br, by - br * 0.7f), size = Size(br * 2f, br * 1.4f))
+            drawOval(Color(0x33FFFFFF), topLeft = Offset(bx - br * 0.6f, by - br * 0.6f), size = Size(br, br * 0.5f))
+        }
+        for (i in 0 until 5) {
+            val gx = x - rx * 0.7f + i * rx * 0.35f
+            drawLine(Color(0xFF7C8F4A), Offset(gx, y + ry * 0.2f), Offset(gx + 6f, y + ry * 0.2f - 22f), strokeWidth = 4f)
+        }
+    } else {
+        // Batu: bongkah bersudut dengan sisi terang & gelap
+        val h = rx * 0.9f
+        val path = Path().apply {
+            moveTo(x - rx, y + ry * 0.3f)
+            lineTo(x - rx * 0.8f, y - h * 0.5f)
+            lineTo(x - rx * 0.25f, y - h)
+            lineTo(x + rx * 0.45f, y - h * 0.85f)
+            lineTo(x + rx, y - h * 0.2f)
+            lineTo(x + rx * 0.9f, y + ry * 0.35f)
+            close()
+        }
+        drawPath(path, Brush.linearGradient(listOf(Color(0xFFA7A29A), Color(0xFF6E6A63)), start = Offset(x - rx, y - h), end = Offset(x + rx, y + ry)))
+        drawPath(Path().apply { moveTo(x - rx * 0.8f, y - h * 0.5f); lineTo(x - rx * 0.25f, y - h); lineTo(x + rx * 0.1f, y - h * 0.4f); close() }, Color(0x33FFFFFF))
+        drawLine(Color(0x55000000), Offset(x - rx * 0.1f, y - h * 0.7f), Offset(x + rx * 0.2f, y), strokeWidth = 3f)
     }
 }

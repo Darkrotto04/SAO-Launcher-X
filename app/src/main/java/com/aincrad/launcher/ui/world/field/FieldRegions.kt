@@ -48,6 +48,8 @@ class FieldRegion(
     val mood: String = "",
 ) {
     val hub get() = Offset(w * hubFx, h * hubFy)
+    /** Altar save point area ini (dekat alun-alun/landmark). */
+    val altar get() = Offset((w * hubFx + 450f).coerceAtMost(w - 300f), (h * hubFy + 650f).coerceAtMost(h - 300f))
     val levels get() = "LV $minLv-$maxLv"
     fun levelAt(difficulty: Float) = (minLv + (maxLv - minLv) * difficulty).toInt()
 
@@ -254,6 +256,50 @@ object FieldRegions {
     /** Pusat & jari-jari lantai arena. */
     val arenaCenter = Offset(4500f, 3300f)
     val arenaRadius = Offset(3200f, 1850f)
+
+    /**
+     * Medan arena: bukit/batu besar & batu kecil (padat, jadi tempat berlindung).
+     * Jejak tabrakan elips: lebar r, tinggi r × [ArenaRock.FLAT].
+     */
+    class ArenaRock(val x: Float, val y: Float, val r: Float, val hill: Boolean, val seed: Int) {
+        companion object { const val FLAT = 0.55f }
+    }
+
+    val arenaRocks: List<ArenaRock> by lazy {
+        val c = arenaCenter
+        val rr = arenaRadius
+        val rnd = kotlin.random.Random(2026)
+        val out = ArrayList<ArenaRock>()
+        // Titik muncul pemain & lawan dijaga kosong
+        val keep = listOf(Offset(c.x - 1400f, c.y), Offset(c.x + 1300f, c.y - 360f), Offset(c.x + 1300f, c.y), Offset(c.x + 1300f, c.y + 360f), c)
+        fun tryAdd(r: Float, hill: Boolean) {
+            repeat(40) {
+                val a = rnd.nextFloat() * 6.2832f
+                val d = 0.25f + rnd.nextFloat() * 0.62f
+                val x = c.x + kotlin.math.cos(a) * rr.x * d
+                val y = c.y + kotlin.math.sin(a) * rr.y * d
+                val ex = (x - c.x) / (rr.x - r - 120f)
+                val ey = (y - c.y) / (rr.y - r * ArenaRock.FLAT - 120f)
+                if (ex * ex + ey * ey > 1f) return@repeat
+                if (keep.any { hypot(it.x - x, it.y - y) < r + 420f }) return@repeat
+                if (out.any { hypot(it.x - x, (it.y - y) / ArenaRock.FLAT) < it.r + r + 260f }) return@repeat
+                out += ArenaRock(x, y, r, hill, rnd.nextInt(1000))
+                return
+            }
+        }
+        repeat(4) { tryAdd(300f + rnd.nextFloat() * 120f, hill = true) }
+        repeat(5) { tryAdd(150f + rnd.nextFloat() * 70f, hill = false) }
+        repeat(14) { tryAdd(55f + rnd.nextFloat() * 40f, hill = false) }
+        out
+    }
+
+    /** Altar save point di tiap kota (unit kota, lihat SaoTownScreen). */
+    fun townAltar(city: WorldArea): Offset = when (city) {
+        WorldArea.PORT -> Offset(700f, 1500f)
+        WorldArea.SYLVARIA -> Offset(900f, 1480f)
+        WorldArea.FORTRESS -> Offset(1010f, 1480f)
+        else -> Offset(990f, 1490f)
+    }
 
     fun of(area: WorldArea): FieldRegion? = if (area == WorldArea.ARENA) arena else all.firstOrNull { it.area == area }
     fun isField(area: WorldArea) = all.any { it.area == area }
