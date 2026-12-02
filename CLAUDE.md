@@ -121,7 +121,11 @@ build and release, and the rules the owner has set.
   notifies with a SALIN KODE action (`OtpCopyReceiver`), `HeadlessSmsSendService` (respond via message),
   `MmsWapPushReceiver` (MMS not supported: only a notice), sent SMS are written to the Sent box (`SmsStatusReceiver` marks failures).
 - The banner in SAO Pesan has JADIKAN DEFAULT (RoleManager) / Kembalikan ke Pesan bawaan.
-- Known gaps: MMS download, RCS, Xiaomi spam filter.
+- List UI (`apps/SaoMessagesList.kt`, since v1.0.100): search bar on top (provider LIKE search, highlights), views
+  Percakapan / Per Tanggal / Per Pengirim / Spam; date and sender groups fold, only groups with today's messages start open.
+- Spam (`SmsSpam`): system block list (`BlockedNumberContract`, readable/writable only while default), manual marks in prefs
+  `sao_sms_spam`, keyword+link heuristic; contacts and OTP never spam. Blocked numbers are dropped, spam is stored silently.
+- Known gaps: MMS download; RCS is impossible for third-party apps (no public API).
 
 ## Open ideas (not started)
 
@@ -134,6 +138,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.100 (2026-12-02): SAO Pesan search, folding groups by date/sender, SAO spam filter + block.
 - v1.0.99 (2026-12-02): SAO Pesan can be the default SMS app so OTP codes arrive instantly (notification + copy code).
 - v1.0.98 (2026-12-02): job branches for all 6 classes (incl. Paladin/Guardian, Summoner), branch skills, per-class attack rhythm, summons/taunt/heal roles, Dark Knight combos.
 - v1.0.97 (2026-12-02): save point altars + login at last save point, Colosseum rocks/hills, bigger minimap player marker, quests grouped Main/Side/Special, Secret Job Dark Knight via Special Story.
