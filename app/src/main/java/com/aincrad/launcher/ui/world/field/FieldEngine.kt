@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.Bestiary
 import com.aincrad.launcher.domain.model.CharClass
+import com.aincrad.launcher.domain.model.ClassBranch
 import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.ItemCatalog
 import com.aincrad.launcher.domain.model.SkillUnlock
