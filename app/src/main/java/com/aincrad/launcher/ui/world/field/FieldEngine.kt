@@ -2258,6 +2258,22 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     // ---------------- Util ----------------
 
+    /** Rintangan badan: batang pohon, batu, monster, NPC kemah. Hanya menghalangi bila langkah mendekat (tidak terjebak). */
+    private fun bodyBlocked(ox: Float, oy: Float, nx: Float, ny: Float): Boolean {
+        fun near(cx: Float, cy: Float, r: Float): Boolean {
+            if (kotlin.math.abs(nx - cx) > r + 40f || kotlin.math.abs(ny - cy) > r + 40f) return false
+            val dNew = hypot(nx - cx, (ny - cy) * 1.7f)
+            return dNew < r && dNew < hypot(ox - cx, (oy - cy) * 1.7f)
+        }
+        for (d in decor) {
+            val r = when (d.type) { DecorType.TREE -> 26f * d.size; DecorType.PINE -> 20f * d.size; DecorType.ROCK -> 36f * d.size; else -> 0f }
+            if (r > 0f && near(d.x, d.y, r + 12f)) return true
+        }
+        if (arena == null) for (m in monsters) if (m.alive && near(m.x, m.y, 30f * m.sizeMul + (if (m.def.isBoss) 20f else 0f))) return true
+        if (campNpc != null && near(campPos.x, campPos.y, 34f)) return true
+        return false
+    }
+
     private fun moveBy(dx: Float, dy: Float) {
         var nx = (px + dx).coerceIn(30f, worldW - 30f)
         var ny = (py + dy).coerceIn(60f, worldH - 20f)
@@ -2271,12 +2287,13 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             // Geser sepanjang tepi kolam
             if (!inPond(nx, py, 20f)) ny = py else if (!inPond(px, ny, 20f)) nx = px else return
         }
-        if (blocked(nx, ny)) {
-            // Geser sepanjang dinding dungeon / batu arena
-            if (!blocked(nx, py)) ny = py else if (!blocked(px, ny)) nx = px else {
+        if (blocked(nx, ny) || bodyBlocked(px, py, nx, ny)) {
+            // Geser sepanjang dinding / mengitari pohon, batu & monster
+            fun free(x: Float, y: Float) = !blocked(x, y) && !bodyBlocked(px, py, x, y)
+            if (free(nx, py) && nx != px) ny = py else if (free(px, ny) && ny != py) nx = px else {
                 val len = kotlin.math.hypot(dx, dy)
                 val base = atan2(dy, dx)
-                val ok = floatArrayOf(0.7f, -0.7f, 1.3f, -1.3f).firstOrNull { off -> !blocked(px + kotlin.math.cos(base + off) * len, py + kotlin.math.sin(base + off) * len) } ?: return
+                val ok = floatArrayOf(0.7f, -0.7f, 1.3f, -1.3f, 1.9f, -1.9f).firstOrNull { off -> free(px + kotlin.math.cos(base + off) * len, py + kotlin.math.sin(base + off) * len) } ?: return
                 nx = px + kotlin.math.cos(base + ok) * len
                 ny = py + kotlin.math.sin(base + ok) * len
             }

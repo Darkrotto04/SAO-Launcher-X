@@ -239,7 +239,6 @@ object Mounts {
         MountDef("pony", "Kuda Poni", MountKind.PONY, 1, 1, 0.15f, 800, 0, "Tunggangan pemula yang jinak."),
         MountDef("warhorse", "Kuda Perang", MountKind.HORSE, 2, 5, 0.30f, 15_000, 0, "Kuda berzirah, tangguh di medan perang."),
         MountDef("shadowwolf", "Serigala Bayangan", MountKind.WOLF, 3, 12, 0.45f, 80_000, 0, "Serigala raksasa secepat angin malam."),
-        MountDef("griffin", "Griffin Langit", MountKind.GRIFFIN, 4, 20, 0.60f, 0, 1_200, "Setengah elang, setengah singa."),
         MountDef("unicorn", "Unicorn Cahaya", MountKind.UNICORN, 3, 15, 0.52f, 120_000, 0, "Kuda putih bertanduk emas, cepat di darat."),
         MountDef("pegasus", "Pegasus Awan", MountKind.PEGASUS, 4, 22, 0.65f, 0, 1_800, "Kuda putih bersayap: bisa terbang."),
         MountDef("griffin", "Griffin Langit", MountKind.GRIFFIN, 4, 20, 0.60f, 0, 1_200, "Setengah elang, setengah singa."),
