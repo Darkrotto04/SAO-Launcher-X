@@ -95,7 +95,7 @@ build and release, and the rules the owner has set.
   - Bosses and NPC fighters cast telegraphed area skills (red circle, dodge with DASH); main bosses enrage below 50% HP.
   - Cross-area auto-walk: `navToArea` + `FieldRegions.route` (never through cities). The World Map has no ambush any more.
 - World Map (`SaoWorldMapScreen.kt`): tab Floor 1 (area info, WALK HERE / TELEPORT) and tab Aincrad F1–F7 (F2+ locked), drawn as floating islands (`ISLAND_POS`); F7 = Kahyangan Nirvana.
-- Mount size: `MountKind.sizeMul()` (griffin 1.5×, dragon 1.9×, pegasus 1.2×, wyvern 0.7× and slim with short clawed arms; keep `sizeMulOf` in `SaoAvatar.kt` in sync) in `MountRenderer.kt`; `riderHeight()` / `seat2D()` give the rider seat (dragon: neck).
+- Mount size: `MountKind.sizeMul()` (griffin 1.5×, dragon 1.9×, pegasus 1.2×, wyvern 1.05× and slim with short clawed arms; dragon/wyvern rider sits at the neck base (`neckT` 0.06); keep `sizeMulOf` in `SaoAvatar.kt` in sync) in `MountRenderer.kt`; `riderHeight()` / `seat2D()` give the rider seat (dragon: neck).
 - Colosseum (`SaoColosseumScreen.kt`, stage `COLOSSEUM`): real-time fights in an elliptical arena region (`FieldRegions.arena`, Roman Colosseum size) with the field engine. Modes: Boss (pick/random), NPC (same/random level, 1–3 foes); PvP and Party are placeholders until online play exists.
 - Colosseum terrain: `FieldRegions.arenaRocks` (4 hills, 5 big rocks, 14 small rocks) block movement; monsters steer around obstacles in `stepToward`.
 - Save points (since v1.0.97): an altar in every city (`FieldRegions.townAltar`, drawn by `drawSaveAltar`) and every field area (`FieldRegion.altar`).
@@ -143,6 +143,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.113 (2026-12-04): dragon & wyvern rider sits at the neck base by the shoulders (`neckT` 0.06, `seatW` = W·0.9, `riderHeight` ×1.04, 2D `seat2D` 26/82); wyvern size ×1.5 (`sizeMul` 1.05). Rider body stays at player size.
 - v1.0.112 (2026-12-04): wyvern half size (`sizeMul` 0.7) and slim (thin body, neck and legs) with short clawed front arms that do not touch the ground.
 - v1.0.111 (2026-12-04): `Mounts.all` and the stable list are `distinctBy { it.id }` so a repeated id can never crash the LazyRow again.
 - v1.0.110 (2026-12-04): fix crash when buying Unicorn/Wyvern (duplicate `griffin` MountDef key broke the shop LazyRow; mount ids must stay unique); body collisions: town walker bumps tree trunks/palms/lamps (`TownLayout.smallObstacle` spatial grid), benches/hedges/planters, NPCs and villagers; field player bumps trees, pines, rocks, monsters and the camp NPC (`bodyBlocked`, only when moving closer so it never traps); districts richer (`fillBlock`: terraced houses, signed shophouses with kiosks/carts, office towers with flagpoles, hedge parks with statues, double-row markets with billboards, courtyards with wells), sidewalks + dashed center lines + zebra crossings on district avenues (`avenues`, `crossings`, `miniPlazas`), planters along avenues.
