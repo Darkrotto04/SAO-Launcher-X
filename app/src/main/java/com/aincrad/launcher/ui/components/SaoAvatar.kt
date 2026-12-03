@@ -717,7 +717,7 @@ private fun specOf(kind: com.aincrad.launcher.domain.model.MountKind): MountSpec
     // Unicorn: kuda putih ramping, surai perak, tanduk emas
     com.aincrad.launcher.domain.model.MountKind.UNICORN -> MountSpec(31f, 13.5f, 27f, 11f, Color(0xFFF7F6F3), Color(0xFFFFFFFF), Color(0xFFDCE3EC), Color(0xFFFFC94A), 27f, 17f)
     // Wyvern: ramping, putih tulang, tanpa kaki depan (sayap = kaki depan), leher & ekor panjang
-    com.aincrad.launcher.domain.model.MountKind.WYVERN -> MountSpec(17f, 10.5f, 34f, 9f, Color(0xFFE6E1D6), Color(0xFFC9BEA6), Color(0xFFD6D0C4), Color(0xFF8D8270), 30f, 19f)
+    com.aincrad.launcher.domain.model.MountKind.WYVERN -> MountSpec(15f, 7.5f, 33f, 6.2f, Color(0xFFE6E1D6), Color(0xFFC9BEA6), Color(0xFFD6D0C4), Color(0xFF8D8270), 30f, 19f)
 }
 
 /**
@@ -794,7 +794,7 @@ fun DrawScope.drawMountedAt(
     // Kaki binatang buas digitigrade (singa / naga): paha berotot, lutut ke depan, tumit ke belakang, telapak/cakar
     fun beastLeg(hip: V3, a: Float, lift: Float, scale: Float, front: Boolean) {
         val len = L * scale
-        val thick = if (isDragon) 6.8f else 4.4f
+        val thick = if (isWyvern) 3.4f else if (isDragon) 6.8f else 4.4f
         ell(V3(hip.x, hip.y - len * 0.16f, hip.z), V3(thick * 1.35f, len * 0.32f, thick * (if (front) 1.3f else 1.75f)), sp0.coat, strong = true)
         val swingZ = sin(a) * len * 0.45f
         val knee = V3(hip.x, hip.y - len * 0.42f, hip.z + (if (front) -len * 0.05f else len * 0.16f) + swingZ * 0.5f)
@@ -815,7 +815,15 @@ fun DrawScope.drawMountedAt(
         val hip = V3(sx * W * 0.55f, L + R * 0.5f + bob, sz * BL * 0.62f)
         val lift = max(0f, -cos(phase + off)) * 0.7f * gait
         when {
-            isWyvern && sz > 0 -> Unit // sayap berfungsi sebagai kaki depan
+            isWyvern && sz > 0 -> {
+                // Wyvern: tangan depan pendek bercakar menggantung di dada (tidak menapak)
+                val sh = V3(hip.x * 0.8f, by - R * 0.15f, BL * 0.72f)
+                val el = V3(hip.x * 0.9f, sh.y - 5f + sin(time * 2f + sx) * 0.6f, sh.z + 3.5f)
+                val hand = V3(hip.x * 0.85f, el.y - 3.5f, el.z + 3f)
+                cap(sh, el, 1.9f, 1.5f, sp0.coat)
+                cap(el, hand, 1.5f, 1.2f, lerp(sp0.coat, Color.Black, 0.1f))
+                for (k in -1..1) cone(hand, V3(hand.x + k * 0.9f, hand.y - 1.6f, hand.z + 1.4f), 0.55f, sp0.hoof)
+            }
             fly > 0.05f -> {
                 // Terbang: kaki dilipat & diam (depan ditekuk ke depan-atas, belakang terjulur ke belakang)
                 val upA = if (sz > 0) 1.25f else -0.7f
@@ -1072,6 +1080,6 @@ private fun sizeMulOf(k: com.aincrad.launcher.domain.model.MountKind): Float = w
     com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> 1.5f
     com.aincrad.launcher.domain.model.MountKind.DRAGON -> 1.9f
     com.aincrad.launcher.domain.model.MountKind.PEGASUS -> 1.2f
-    com.aincrad.launcher.domain.model.MountKind.WYVERN -> 1.6f
+    com.aincrad.launcher.domain.model.MountKind.WYVERN -> 0.7f
     else -> 1f
 }
