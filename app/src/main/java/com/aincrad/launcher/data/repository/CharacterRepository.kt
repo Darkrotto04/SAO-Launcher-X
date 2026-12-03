@@ -518,6 +518,7 @@ class CharacterRepository(context: Context) {
                 id in side -> error = "Quest ini sudah berjalan."
                 id in done -> error = "Quest ini sudah selesai."
                 (prefs[KEY_LEVEL] ?: 1) < q.minLevel -> error = "Butuh LV ${q.minLevel}."
+                q.requires != null && q.requires !in done -> error = "Selesaikan quest sebelumnya dulu."
                 side.size + mainActive >= SideQuests.MAX_ACTIVE -> error = "Maksimal ${SideQuests.MAX_ACTIVE} quest berjalan."
                 else -> {
                     side[id] = 0

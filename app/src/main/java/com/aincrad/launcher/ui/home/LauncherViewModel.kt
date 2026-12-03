@@ -233,6 +233,16 @@ class LauncherViewModel(
     private var saoAppsEnabled = true
 
     init {
+        // Quest TEMUI / ANTAR / CARI: maju saat bicara dengan NPC target atau menemukan titik pencarian
+        com.aincrad.launcher.ui.world.QuestHooks.talk = { key ->
+            viewModelScope.launch {
+                handleQuest(characterRepo.reportQuestAction(com.aincrad.launcher.domain.model.QuestType.MEET, key) +
+                    characterRepo.reportQuestAction(com.aincrad.launcher.domain.model.QuestType.DELIVER, key))
+            }
+        }
+        com.aincrad.launcher.ui.world.QuestHooks.find = { spot ->
+            viewModelScope.launch { handleQuest(characterRepo.reportQuestAction(com.aincrad.launcher.domain.model.QuestType.FIND, spot)) }
+        }
         viewModelScope.launch {
             characterRepo.character.collect { c -> engine?.character = c }
         }
@@ -835,6 +845,16 @@ class LauncherViewModel(
     override fun worldQuestGo(questId: String) {
         val w = local.value.world ?: return
         val def = questDef(questId) ?: return
+        // TEMUI / ANTAR: jalan otomatis ke NPC target (bisa di kota lain)
+        com.aincrad.launcher.ui.world.questTargetCity(def)?.let { tc ->
+            val nav = QuestNav.Report(questId, tc, def.targetId)
+            when (w.stage) {
+                WorldStage.FIELD -> { fieldEngine().navToArea(tc, hunt = false); updateWorld { it.copy(nav = nav) }; fieldNotice("Berjalan ke ${tc.label}…") }
+                WorldStage.CITY -> if (w.city == tc) updateWorld { it.copy(nav = nav, statusOpen = false) } else { updateWorld { it.copy(nav = nav) }; worldGo(tc) }
+                else -> { updateWorld { it.copy(nav = nav) }; worldGo(tc) }
+            }
+            return
+        }
         val area = com.aincrad.launcher.ui.world.questTargetArea(def)
         when (w.stage) {
             WorldStage.FIELD -> {

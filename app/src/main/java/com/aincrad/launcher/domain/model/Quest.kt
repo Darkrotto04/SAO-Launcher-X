@@ -2,7 +2,11 @@ package com.aincrad.launcher.domain.model
 
 import androidx.compose.runtime.Immutable
 
-enum class QuestType { KILL, GATHER }
+/**
+ * KILL / GATHER: kalahkan / kumpulkan di field. MEET: temui NPC [QuestDef.targetId].
+ * DELIVER: antar barang/surat ke NPC target. FIND: cari benda di titik pencarian open world.
+ */
+enum class QuestType { KILL, GATHER, MEET, DELIVER, FIND }
 
 enum class GoodKind { POTION, MATERIAL }
 
@@ -124,13 +128,22 @@ object SideQuests {
         QuestGiver("seer", "Peramal Oona", "SYLVARIA", "Peramal"),
         // Special Story: membuka Secret Job Dark Knight
         QuestGiver("darkknight", "Ksatria Hitam Zarek", "PORT", "Special Story"),
+        // Walikota tiap kota (rumah walikota) & papan quest di alun-alun
+        QuestGiver("mayor_town", "Walikota Aldo", "TOWN", "Walikota"),
+        QuestGiver("mayor_port", "Walikota Ilse", "PORT", "Walikota"),
+        QuestGiver("mayor_sylvaria", "Walikota Faelan", "SYLVARIA", "Walikota"),
+        QuestGiver("mayor_fortress", "Walikota Brannoc", "FORTRESS", "Walikota"),
+        QuestGiver("board_town", "Papan Quest", "TOWN", "Papan Quest"),
+        QuestGiver("board_port", "Papan Quest", "PORT", "Papan Quest"),
+        QuestGiver("board_sylvaria", "Papan Quest", "SYLVARIA", "Papan Quest"),
+        QuestGiver("board_fortress", "Papan Quest", "FORTRESS", "Papan Quest"),
     )
 
     /** Kunci NPC pemberi Special Story (Secret Job). */
     const val DARK_KNIGHT = "darkknight"
 
-    private fun q(id: String, giver: String, title: String, desc: String, type: QuestType, target: String, n: Int, exp: Long, gold: Long, lv: Int = 1, bag: Map<String, Int> = emptyMap()) =
-        QuestDef(id, title, desc, type, target, n, exp, gold, rewardBag = bag, giver = giver, minLevel = lv)
+    private fun q(id: String, giver: String, title: String, desc: String, type: QuestType, target: String, n: Int, exp: Long, gold: Long, lv: Int = 1, bag: Map<String, Int> = emptyMap(), req: String? = null) =
+        QuestDef(id, title, desc, type, target, n, exp, gold, rewardBag = bag, giver = giver, minLevel = lv, requires = req)
 
     val all = listOf(
         q("s_farm1", "farmer", "Babi Perusak Ladang", "Babi hutan merusak ladangku. Usir mereka di padang selatan.", QuestType.KILL, "boar", 5, 80, 120),
@@ -174,6 +187,35 @@ object SideQuests {
         q("s_bard1", "bard", "Lagu Serigala", "Laguku butuh kisah nyata: kalahkan Dire Wolf.", QuestType.KILL, "wolf", 8, 340, 360, lv = 4),
         q("s_bard2", "bard", "Balada Treant", "Kisah Treant Purba! Kalahkan Treant.", QuestType.KILL, "treant", 6, 520, 560, lv = 7),
         q("s_seer1", "seer", "Penglihatan Tawon", "Aku melihat kawanan Hornet dalam mimpiku.", QuestType.KILL, "hornet", 8, 380, 400, lv = 5),
+        // ---------------- Walikota: rantai quest antar NPC (temui, antar, lalu bertarung) ----------------
+        q("m_town1", "mayor_town", "Rapat Panen", "Temui Petani Rowan di Dawnhold dan dengarkan keluhannya soal ladang.", QuestType.MEET, "farmer", 1, 120, 150),
+        q("m_town2", "mayor_town", "Lindungi Ladang", "Rowan benar: babi hutan menyerbu. Kalahkan 8 Wild Boar.", QuestType.KILL, "boar", 8, 200, 240, req = "m_town1"),
+        q("m_town3", "mayor_town", "Surat untuk Pemburu", "Antar surat walikota kepada Pemburu Kael agar ia memimpin perburuan.", QuestType.DELIVER, "hunter", 1, 180, 200, lv = 3, req = "m_town2"),
+        q("m_town4", "mayor_town", "Perburuan Besar", "Bersama Kael, usir 8 Dire Wolf dari Whisper Woods.", QuestType.KILL, "wolf", 8, 420, 460, lv = 4, req = "m_town3"),
+        q("m_port1", "mayor_port", "Kabar dari Dermaga", "Temui Nelayan Dido: ada yang aneh di danau.", QuestType.MEET, "fisher", 1, 160, 180),
+        q("m_port2", "mayor_port", "Bekal Kelasi", "Antar perbekalan kepada Kelasi Rina sebelum kapal berlayar.", QuestType.DELIVER, "sailor", 1, 220, 260, req = "m_port1"),
+        q("m_port3", "mayor_port", "Muatan Dicuri", "Rina melapor muatan dicuri Kobold. Kalahkan 10 Kobold Scout.", QuestType.KILL, "kobold", 10, 520, 600, lv = 6, req = "m_port2"),
+        q("m_port4", "mayor_port", "Utusan ke Benteng", "Antar laporan bajak laut kepada Kapten Bram di Benteng Ironcrest.", QuestType.DELIVER, "captain", 1, 600, 700, lv = 7, req = "m_port3"),
+        q("m_sylv1", "mayor_sylvaria", "Suara Hutan", "Temui Penjaga Lisel: pohon-pohon gelisah.", QuestType.MEET, "ranger", 1, 220, 240, lv = 3),
+        q("m_sylv2", "mayor_sylvaria", "Ramuan Penenang", "Antar ramuan dari walikota kepada Peracik Nim.", QuestType.DELIVER, "herbalist", 1, 240, 260, lv = 3, req = "m_sylv1"),
+        q("m_sylv3", "mayor_sylvaria", "Treant Mengamuk", "Tenangkan 6 Little Treant di Reruntuhan.", QuestType.KILL, "treant", 6, 560, 620, lv = 6, req = "m_sylv2"),
+        q("m_sylv4", "mayor_sylvaria", "Ramalan Oona", "Temui Peramal Oona untuk menafsirkan pertanda.", QuestType.MEET, "seer", 1, 400, 420, lv = 6, req = "m_sylv3"),
+        q("m_fort1", "mayor_fortress", "Laporan Tambang", "Temui Penambang Dorn soal terowongan yang runtuh.", QuestType.MEET, "miner", 1, 300, 320, lv = 5),
+        q("m_fort2", "mayor_fortress", "Bijih Darurat", "Kumpulkan 10 bijih untuk menopang terowongan.", QuestType.GATHER, "ore", 10, 520, 560, lv = 5, req = "m_fort1"),
+        q("m_fort3", "mayor_fortress", "Perintah ke Pengintai", "Antar perintah walikota kepada Pengintai Rook.", QuestType.DELIVER, "scout", 1, 420, 460, lv = 7, req = "m_fort2"),
+        q("m_fort4", "mayor_fortress", "Gerbang Labirin", "Tumbangkan Kobold Overlord di Labirin Kobold (kesulitan apa saja).", QuestType.KILL, "chief", 1, 2200, 2600, lv = 12, req = "m_fort3"),
+        // ---------------- Papan quest alun-alun: tugas kurir antar kota & perburuan ----------------
+        q("b_town1", "board_town", "Dicari: Kurir", "Antar paket kepada Nelayan Dido di Pelabuhan Marisa.", QuestType.DELIVER, "fisher", 1, 260, 320),
+        q("b_town2", "board_town", "Hama Slime", "Hadiah untuk 10 Blue Slime yang dibasmi.", QuestType.KILL, "slime", 10, 220, 260),
+        q("b_town3", "board_town", "Herbal Pasar", "Pedagang butuh 8 herbal segar.", QuestType.GATHER, "herb", 8, 200, 240, bag = mapOf(BagItems.HP_POTION to 2)),
+        q("b_port1", "board_port", "Surat ke Hutan", "Antar surat kepada Penjaga Lisel di Desa Sylvaria.", QuestType.DELIVER, "ranger", 1, 320, 380, lv = 3),
+        q("b_port2", "board_port", "Sarang di Tiang", "Hadiah untuk 10 Giant Hornet.", QuestType.KILL, "hornet", 10, 380, 420, lv = 4),
+        q("b_port3", "board_port", "Tembaga Murah", "Kumpulkan 8 bijih untuk galangan.", QuestType.GATHER, "ore", 8, 300, 340, lv = 3),
+        q("b_sylv1", "board_sylvaria", "Pesan untuk Tetua", "Antar pesan para druid kepada Tetua di Dawnhold.", QuestType.DELIVER, "elder", 1, 300, 340, lv = 3),
+        q("b_sylv2", "board_sylvaria", "Serigala Liar", "Hadiah untuk 10 Dire Wolf.", QuestType.KILL, "wolf", 10, 420, 460, lv = 4),
+        q("b_fort1", "board_fortress", "Kiriman Senjata", "Antar pedang pesanan kepada Kadet Rio di Dawnhold.", QuestType.DELIVER, "cadet", 1, 360, 420, lv = 5),
+        q("b_fort2", "board_fortress", "Pasukan Kobold", "Hadiah untuk 14 Kobold Scout.", QuestType.KILL, "kobold", 14, 700, 780, lv = 7),
+        q("b_fort3", "board_fortress", "Batu untuk Tembok", "Kumpulkan 12 bijih untuk tembok benteng.", QuestType.GATHER, "ore", 12, 560, 620, lv = 6),
         // ---------------- Special Story: Jejak Dark Knight (Secret Job) ----------------
         QuestDef("sp_dk1", "Panggilan Bayangan", "Bayangan memanggilmu. Kalahkan 15 Kobold di Bukit Tembaga untuk membuktikan tekadmu.",
             QuestType.KILL, "kobold", 15, 1200, 1500, giver = DARK_KNIGHT, minLevel = 15, category = QuestCategory.SPECIAL),
