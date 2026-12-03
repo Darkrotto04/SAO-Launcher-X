@@ -1780,6 +1780,8 @@ object L {
         m["Kuda putih bersayap: bisa terbang."] = "Winged white horse: can fly."
         m["Wyvern putih ramping: sayap jadi kaki depan, terbang jauh."] = "Slim white wyvern: wings double as front legs, long flights."
         m["Tunggangan tertinggi: naga bersayap."] = "Top mount: a winged dragon."
+        m["Perkecil"] = "Minimize"
+        m["Buka quest"] = "Open quests"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
