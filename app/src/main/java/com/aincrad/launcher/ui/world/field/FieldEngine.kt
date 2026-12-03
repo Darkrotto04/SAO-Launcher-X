@@ -505,6 +505,33 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     private var lastChunkKey = Long.MIN_VALUE
     private fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) or (cy.toLong() and 0xffffffffL)
 
+    // ---------------- Kemah NPC (zona aman) & titik pencarian quest CARI ----------------
+    /** NPC pemberi quest di kemah area ini (null bila tidak ada). */
+    val campNpc: com.aincrad.launcher.domain.model.QuestGiver?
+        get() = com.aincrad.launcher.domain.model.SideQuests.givers.firstOrNull { it.key.startsWith("camp_") && it.city == region.area.name }
+    val campPos: Offset get() = Offset(region.hub.x - 260f, region.hub.y + 140f)
+    /** Radius zona aman di sekitar kemah: monster tidak mengejar ke sini. */
+    val safeRadius: Float get() = if (campNpc != null) 700f else 0f
+    val inSafeZone: Boolean get() = safeRadius > 0f && hypot(px - region.hub.x, py - region.hub.y) < safeRadius
+    val nearCampNpc: Boolean get() = campNpc != null && !dead && hypot(px - campPos.x, py - campPos.y) < 190f
+    private val foundSpots = HashSet<String>()
+
+    /** Titik pencarian aktif di area ini: quest CARI yang sedang berjalan & belum ditemukan. */
+    fun activeFindSpots(): List<Pair<String, Offset>> = character.activeQuests
+        .filter { it.def.type == com.aincrad.launcher.domain.model.QuestType.FIND && !it.ready }
+        .mapNotNull { q -> FieldRegions.findSpots[q.def.targetId]?.takeIf { it.first == region.area }?.let { q.def.targetId to Offset(it.second.x * worldW, it.second.y * worldH) } }
+
+    private fun updateFindSpots() {
+        activeFindSpots().forEach { (id, p) ->
+            if (id !in foundSpots && hypot(px - p.x, py - p.y) < 110f) {
+                foundSpots += id
+                floats += FloatText("Ditemukan!", p.x, p.y - 120f, Color(0xFFFFD54F), true)
+                effects += Effect(EffectType.BURST, p.x, p.y - 30f, Color(0xFFFFD54F), 140f, 0.6f)
+                com.aincrad.launcher.ui.world.QuestHooks.find?.invoke(id)
+            }
+        }
+    }
+
     // ---------------- Dungeon: portal kesulitan ----------------
     var dungeonDiff = DungeonDifficulty.NORMAL
         private set
@@ -747,6 +774,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         worldH = r.h
         if (flying && (r.landmark == Landmark.LABYRINTH || r.landmark == Landmark.ARENA)) { flying = false; flyAlt = 0f }
         dungeonOpen = false
+        foundSpots.clear()
         chunks.clear(); decor.clear(); nodes.clear(); monsters.clear(); floats.clear(); effects.clear()
         allies.clear(); scheduled.clear(); sanctuary = null
         lastChunkKey = Long.MIN_VALUE
@@ -1539,6 +1567,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         spinAnim = max(0f, spinAnim - dt * 3.2f)
         shake = max(0f, shake - dt * 3f)
         updateFlight(dt)
+        updateFindSpots()
         // Keluar dari labirin: pintu menutup lagi (pilih kesulitan ulang saat masuk)
         if (dungeonOpen && region.landmark == Landmark.LABYRINTH && px > Dungeon.bounds.right + 320f) {
             dungeonOpen = false
@@ -1747,7 +1776,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 return@forEach
             }
             val dPlayer = dist(m.x, m.y, px, py)
-            val aggroRange = if (arena != null) 99999f else if (flying) -1f else if (m.def.isBoss) 320f else 200f
+            val aggroRange = if (arena != null) 99999f else if (flying || inSafeZone) -1f else if (m.def.isBoss) 320f else 200f
             // Skill area boss / NPC: telegraf lingkaran merah, menghindar dengan DASH
             if (m.castT > 0f) {
                 m.castT -= dt
@@ -1776,7 +1805,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 MonsterMode.CHASE -> {
                     val leash = dist(m.x, m.y, m.homeX, m.homeY)
                     val maxLeash = if (arena != null) 99999f else if (m.rank == 2) 1100f else if (m.rank == 1) 850f else 650f
-                    if (dead || leash > maxLeash || (flying && arena == null)) {
+                    if (dead || leash > maxLeash || (flying && arena == null) || inSafeZone) {
                         if (arena == null) m.mode = MonsterMode.RETURN
                     } else {
                         if (m.rank == 2 && !m.enraged && m.hp < m.def.maxHp / 2) {

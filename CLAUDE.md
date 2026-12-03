@@ -130,7 +130,7 @@ build and release, and the rules the owner has set.
 
 ## Planned stages (owner request 2026-12-03)
 
-- Stage 4b: open-world safe-zone camp quest NPCs and FIND quests (search spots). Later: Abyss Colosseum for top players.
+- Later: Abyss Colosseum for top players (needs online play).
 
 ## Open ideas (not started)
 
@@ -143,6 +143,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.107 (2026-12-03): open-world camp NPCs (`camp_*` QuestGivers, one per area except Labyrinth) at the area hub with a 700-unit safe zone (no aggro/chase), tent + campfire, BICARA panel in the field (`SideQuestContent`); FIND quests with golden light pillars at `FieldRegions.findSpots`; camp quest chains link to city NPCs (deliver/meet).
 - v1.0.106 (2026-12-03): cities 4× bigger (Ironcrest 6×): `TOWN_W/TOWN_H` are now per-city vars (`citySize`, `cityOffset`; old 2400×1800 core is shifted to the middle, its edge roads/rivers extended, its gates moved to the outer wall); `buildDistricts` adds a south grand plaza (fountain, quest board, benches, statues), Mayor's Hall (Ironcrest: Royal Palace + Mayor's Hall west), Colosseum inside the city (prop `COLOSSEUM` + door gate), street grid with houses/inns/library/chapel, parks, markets, auto bridges, more villagers. New quest types MEET/DELIVER/FIND (`QuestHooks`, talking to an NPC opens `NpcDialog` → MEET/DELIVER progress); mayor quest chains (`m_*`, `requires`) and board courier quests (`b_*`).
 - v1.0.105 (2026-12-03): Kobold Labyrinth is a seeded 10×10 maze (`Dungeon` in `FieldZones.kt`: walls, dead ends, pillars, boss room rows 0-1, entry east row 8) with a bright blue-grey floor and warm sandstone walls, torches, moss, chests, bones, crystals, runes; a rotating difficulty portal at the entrance (`DungeonDifficulty` Easy/Normal/Hard/Extreme, portal colour = difficulty, barrier until chosen, `enterDungeon`, monsters inside rebuilt by `dz()`, boss HP/ATK × `partySize`).
 - v1.0.104 (2026-12-03): 4-step attack combo (`comboStep`/`comboWindow`, `COMBO_MUL`, class finisher with AoE + knockback, spin animation), skill right after combo = CHAIN +30%; stronger elemental effect layers + screen shake; griffin/dragon flight in open world (`toggleFly`, stamina 25/40 s, ×1.6 speed, ignores water/obstacles, no combat, monsters lose track; not in Labyrinth/Colosseum).

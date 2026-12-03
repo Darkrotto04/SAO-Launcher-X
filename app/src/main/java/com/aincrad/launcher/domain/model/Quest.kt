@@ -137,6 +137,14 @@ object SideQuests {
         QuestGiver("board_port", "Papan Quest", "PORT", "Papan Quest"),
         QuestGiver("board_sylvaria", "Papan Quest", "SYLVARIA", "Papan Quest"),
         QuestGiver("board_fortress", "Papan Quest", "FORTRESS", "Papan Quest"),
+        // NPC kemah di open world (zona aman di sekitar pusat area)
+        QuestGiver("camp_plains", "Pengelana Tomas", "PLAINS", "Kemah Pengelana"),
+        QuestGiver("camp_lake", "Pemancing Lio", "LAKE", "Kemah Danau"),
+        QuestGiver("camp_woods", "Pemburu Senja Vera", "WOODS", "Kemah Hutan"),
+        QuestGiver("camp_mines", "Mandor Gareth", "MINES", "Kemah Tambang"),
+        QuestGiver("camp_ruins", "Arkeolog Sefa", "RUINS", "Kemah Arkeolog"),
+        QuestGiver("camp_hive", "Peternak Lebah Bo", "HIVE", "Kemah Peternak"),
+        QuestGiver("camp_lair", "Prajurit Hask", "LAIR", "Pos Prajurit"),
     )
 
     /** Kunci NPC pemberi Special Story (Secret Job). */
@@ -216,6 +224,23 @@ object SideQuests {
         q("b_fort1", "board_fortress", "Kiriman Senjata", "Antar pedang pesanan kepada Kadet Rio di Dawnhold.", QuestType.DELIVER, "cadet", 1, 360, 420, lv = 5),
         q("b_fort2", "board_fortress", "Pasukan Kobold", "Hadiah untuk 14 Kobold Scout.", QuestType.KILL, "kobold", 14, 700, 780, lv = 7),
         q("b_fort3", "board_fortress", "Batu untuk Tembok", "Kumpulkan 12 bijih untuk tembok benteng.", QuestType.GATHER, "ore", 12, 560, 620, lv = 6),
+        // ---------------- NPC kemah open world: cari barang, antar, temui ----------------
+        q("c_pl1", "camp_plains", "Tas yang Hilang", "Tasku jatuh saat dikejar babi hutan. Cari di padang (titik bercahaya).", QuestType.FIND, "find_plains", 1, 140, 160),
+        q("c_pl2", "camp_plains", "Kabar untuk Rowan", "Antar kabar panen dari padang kepada Petani Rowan di Dawnhold.", QuestType.DELIVER, "farmer", 1, 160, 180, req = "c_pl1"),
+        q("c_lk1", "camp_lake", "Cincin di Tepi Danau", "Cincin pernikahanku jatuh di tepi danau. Tolong carikan!", QuestType.FIND, "find_lake", 1, 200, 240, lv = 2),
+        q("c_lk2", "camp_lake", "Danau Bersih", "Kalahkan 8 Blue Slime di sekitar danau.", QuestType.KILL, "slime", 8, 220, 240, lv = 2, req = "c_lk1"),
+        q("c_wd1", "camp_woods", "Totem Pemburu", "Totem kuno pemburu hilang di hutan. Temukan.", QuestType.FIND, "find_woods", 1, 300, 320, lv = 3),
+        q("c_wd2", "camp_woods", "Pesan untuk Lisel", "Temui Penjaga Lisel di Sylvaria: kawanan serigala bergerak.", QuestType.MEET, "ranger", 1, 320, 340, lv = 3, req = "c_wd1"),
+        q("c_mn1", "camp_mines", "Beliung Pusaka", "Beliung pusaka mandor tertinggal di bukit. Cari!", QuestType.FIND, "find_mines", 1, 320, 360, lv = 4),
+        q("c_mn2", "camp_mines", "Bijih untuk Kemah", "Kumpulkan 8 bijih tembaga.", QuestType.GATHER, "ore", 8, 360, 400, lv = 4, req = "c_mn1"),
+        q("c_mn3", "camp_mines", "Laporan ke Dorn", "Antar hasil tambang kepada Penambang Dorn di Ironcrest.", QuestType.DELIVER, "miner", 1, 420, 460, lv = 5, req = "c_mn2"),
+        q("c_ru1", "camp_ruins", "Prasasti Kuno", "Ada prasasti bertuliskan rune di reruntuhan. Temukan.", QuestType.FIND, "find_ruins", 1, 420, 460, lv = 5),
+        q("c_ru2", "camp_ruins", "Tafsir Peramal", "Bawa salinan prasasti kepada Peramal Oona di Sylvaria.", QuestType.DELIVER, "seer", 1, 460, 500, lv = 5, req = "c_ru1"),
+        q("c_ru3", "camp_ruins", "Penjaga Akar", "Treant menghalangi penggalian. Kalahkan 6.", QuestType.KILL, "treant", 6, 600, 660, lv = 6, req = "c_ru2"),
+        q("c_hv1", "camp_hive", "Sarang Mengamuk", "Kurangi 10 Giant Hornet.", QuestType.KILL, "hornet", 10, 420, 440, lv = 4),
+        q("c_hv2", "camp_hive", "Jeli Ratu", "Cari jeli ratu tawon di sarang (titik bercahaya).", QuestType.FIND, "find_hive", 1, 460, 500, lv = 4, req = "c_hv1", bag = mapOf(BagItems.MP_POTION to 3)),
+        q("c_lr1", "camp_lair", "Panji yang Direbut", "Panji pasukan direbut Kobold. Temukan di dataran Lair.", QuestType.FIND, "find_lair", 1, 520, 560, lv = 6),
+        q("c_lr2", "camp_lair", "Kembalikan ke Kapten", "Antar panji kepada Kapten Bram di Ironcrest.", QuestType.DELIVER, "captain", 1, 560, 600, lv = 6, req = "c_lr1"),
         // ---------------- Special Story: Jejak Dark Knight (Secret Job) ----------------
         QuestDef("sp_dk1", "Panggilan Bayangan", "Bayangan memanggilmu. Kalahkan 15 Kobold di Bukit Tembaga untuk membuktikan tekadmu.",
             QuestType.KILL, "kobold", 15, 1200, 1500, giver = DARK_KNIGHT, minLevel = 15, category = QuestCategory.SPECIAL),

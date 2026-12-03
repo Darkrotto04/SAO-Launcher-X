@@ -1758,6 +1758,14 @@ object L {
         m["Walikota"] = "Mayor"
         m["Papan Quest"] = "Quest Board"
         m["Selesaikan quest sebelumnya dulu."] = "Finish the previous quest first."
+        m["Ditemukan!"] = "Found!"
+        m["Kemah Pengelana"] = "Traveler Camp"
+        m["Kemah Danau"] = "Lake Camp"
+        m["Kemah Hutan"] = "Forest Camp"
+        m["Kemah Tambang"] = "Mine Camp"
+        m["Kemah Arkeolog"] = "Dig Camp"
+        m["Kemah Peternak"] = "Beekeeper Camp"
+        m["Pos Prajurit"] = "Soldier Post"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -2035,6 +2043,8 @@ object L {
         m["COMBO x4 · {0}"] = "COMBO x4 · {0}"
         m["Pemain: {0} · stat boss × {1}"] = "Players: {0} · boss stats × {1}"
         m["LABIRIN · {0}"] = "LABYRINTH · {0}"
+        m["BICARA · {0}"] = "TALK · {0}"
+        m["{0} · Zona Aman"] = "{0} · Safe Zone"
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {

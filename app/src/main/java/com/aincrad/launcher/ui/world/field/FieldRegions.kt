@@ -106,7 +106,8 @@ class FieldRegion(
 
     /** Titik berburu untuk monster [monsterId] (pusat sub-zona yang cocok). */
     fun huntSpot(monsterId: String?): Offset =
-        zones.firstOrNull { it.monsterId == monsterId }?.let { Offset(it.fx * w, it.fy * h) }
+        FieldRegions.findSpots[monsterId]?.takeIf { it.first == area }?.let { Offset(it.second.x * w, it.second.y * h) }
+            ?: zones.firstOrNull { it.monsterId == monsterId }?.let { Offset(it.fx * w, it.fy * h) }
             ?: bosses.firstOrNull { it.baseId == monsterId }?.let { Offset(it.fx * w, it.fy * h + 400f) }
             ?: hub
 }
@@ -246,6 +247,17 @@ object FieldRegions {
     )
 
     /** Arena Colosseum: elips seluas arena Colosseum Roma (±83 × 48 m). */
+    /** Titik pencarian quest CARI: id → (area, posisi relatif 0..1). */
+    val findSpots: Map<String, Pair<WorldArea, Offset>> = mapOf(
+        "find_plains" to (WorldArea.PLAINS to Offset(0.28f, 0.32f)),
+        "find_lake" to (WorldArea.LAKE to Offset(0.62f, 0.7f)),
+        "find_woods" to (WorldArea.WOODS to Offset(0.7f, 0.3f)),
+        "find_mines" to (WorldArea.MINES to Offset(0.25f, 0.7f)),
+        "find_ruins" to (WorldArea.RUINS to Offset(0.7f, 0.66f)),
+        "find_hive" to (WorldArea.HIVE to Offset(0.66f, 0.28f)),
+        "find_lair" to (WorldArea.LAIR to Offset(0.3f, 0.3f)),
+    )
+
     val arena = FieldRegion(
         WorldArea.ARENA, "Colosseum", 9000f, 6600f, 1, 99, FieldEngine.Biome.SHORE, null, 0f,
         zones = listOf(SubZone("arena", "Arena Colosseum", 0.5f, 0.5f, "boar", 0f, Color(0xFFFFCC80))),
