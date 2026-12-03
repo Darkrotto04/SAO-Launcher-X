@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import com.aincrad.launcher.ui.i18n.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +44,9 @@ import com.aincrad.launcher.domain.model.QuestType
 import com.aincrad.launcher.domain.model.SideQuests
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.ui.theme.SaoTypography
+
+/** Panel quest diperkecil jadi tombol kecil (berlaku di kota & open world, tetap selama aplikasi berjalan). */
+private var questMinimized by androidx.compose.runtime.mutableStateOf(false)
 
 /** Kait dari UI ke ViewModel: dipanggil saat pemain berbicara dengan NPC (quest TEMUI / ANTAR / CARI). */
 object QuestHooks {
@@ -102,6 +106,25 @@ fun QuestTracker(
     val quests = character.activeQuests.sortedBy { it.category.ordinal }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    if (questMinimized) {
+        // Mode kecil: hanya ikon bendera + jumlah, ketuk untuk membuka lagi (tidak menutupi joystick)
+        val ready = quests.count { it.ready }
+        Row(
+            modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xCC0B1424))
+                .border(1.dp, Amber.copy(alpha = 0.6f), RoundedCornerShape(50))
+                .clickable { questMinimized = false }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Flag, contentDescription = "Buka quest", tint = Amber, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("${quests.size}", style = SaoTypography.chip, color = Color.White)
+            if (ready > 0) Text(" · $ready ✓", style = SaoTypography.chip, color = Done)
+        }
+        return
+    }
     Column(
         modifier
             .width(width)
@@ -119,6 +142,12 @@ fun QuestTracker(
             val ready = quests.count { it.ready }
             if (ready > 0) Text("$ready siap", style = SaoTypography.itemCaption, color = Done)
             Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = if (expanded) "Lipat" else "Buka", tint = Color.White, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            // Perkecil panel jadi ikon
+            Icon(
+                Icons.Filled.Remove, contentDescription = "Perkecil", tint = Color.White,
+                modifier = Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x33FFFFFF)).clickable { questMinimized = true },
+            )
         }
         val shown = if (expanded) quests else quests.take(1)
         if (quests.isEmpty()) {
