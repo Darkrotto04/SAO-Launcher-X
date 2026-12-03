@@ -481,6 +481,89 @@ private class TownLayout(val city: WorldArea) {
         if (props.any { it.kind.solid > 0f && hypot(it.p.x - x, (it.p.y - y) * 1.6f) < it.kind.solid }) return true
         return false
     }
+
+    // ---- Pathfinding A* (jalan otomatis quest/laporan/ketuk tidak nyangkut tembok, lewat pintu & jembatan) ----
+    private val cell = 40f
+    private val gw = (TOWN_W / cell).toInt() + 1
+    private val gh = (TOWN_H / cell).toInt() + 1
+    private val freeGrid: BooleanArray by lazy {
+        BooleanArray(gw * gh) { i ->
+            val cx = (i % gw) * cell + cell / 2f; val cy = (i / gw) * cell + cell / 2f
+            !blocked(cx, cy) && !blocked(cx - 10f, cy) && !blocked(cx + 10f, cy) && !blocked(cx, cy - 8f) && !blocked(cx, cy + 8f)
+        }
+    }
+
+    private fun nearestFree(x: Float, y: Float): Int? {
+        val gx0 = (x / cell).toInt().coerceIn(0, gw - 1); val gy0 = (y / cell).toInt().coerceIn(0, gh - 1)
+        for (r in 0..8) for (dy in -r..r) for (dx in -r..r) {
+            if (kotlin.math.max(kotlin.math.abs(dx), kotlin.math.abs(dy)) != r) continue
+            val gx = gx0 + dx; val gy = gy0 + dy
+            if (gx in 0 until gw && gy in 0 until gh && freeGrid[gy * gw + gx]) return gy * gw + gx
+        }
+        return null
+    }
+
+    /** Rute titik-titik dari [from] ke [to]; kosong bila tidak ketemu (pakai garis lurus). */
+    fun findPath(from: Offset, to: Offset): List<Offset> {
+        val s0 = nearestFree(from.x, from.y) ?: return emptyList()
+        val g0 = nearestFree(to.x, to.y) ?: return emptyList()
+        if (s0 == g0) return listOf(to)
+        val n = gw * gh
+        val gScore = FloatArray(n) { Float.MAX_VALUE }
+        val came = IntArray(n) { -1 }
+        val closed = BooleanArray(n)
+        val open = java.util.PriorityQueue<Pair<Float, Int>>(compareBy { it.first })
+        fun h(i: Int) = hypot(((i % gw) - (g0 % gw)).toFloat(), ((i / gw) - (g0 / gw)).toFloat())
+        gScore[s0] = 0f
+        open.add(h(s0) to s0)
+        var found = false
+        var guard = 0
+        while (open.isNotEmpty() && guard++ < 60000) {
+            val cur = open.poll()!!.second
+            if (cur == g0) { found = true; break }
+            if (closed[cur]) continue
+            closed[cur] = true
+            val cx = cur % gw; val cy = cur / gw
+            for (dy in -1..1) for (dx in -1..1) {
+                if (dx == 0 && dy == 0) continue
+                val nx = cx + dx; val ny = cy + dy
+                if (nx !in 0 until gw || ny !in 0 until gh) continue
+                val ni = ny * gw + nx
+                if (!freeGrid[ni] || closed[ni]) continue
+                // Diagonal tidak boleh memotong sudut tembok
+                if (dx != 0 && dy != 0 && (!freeGrid[cy * gw + nx] || !freeGrid[ny * gw + cx])) continue
+                val ng = gScore[cur] + if (dx != 0 && dy != 0) 1.414f else 1f
+                if (ng < gScore[ni]) { gScore[ni] = ng; came[ni] = cur; open.add((ng + h(ni)) to ni) }
+            }
+        }
+        if (!found) return emptyList()
+        val cells = ArrayList<Int>()
+        var c = g0
+        while (c != -1 && c != s0) { cells.add(c); c = came[c] }
+        cells.reverse()
+        val pts = cells.map { Offset((it % gw) * cell + cell / 2f, (it / gw) * cell + cell / 2f) }.toMutableList()
+        pts.add(to)
+        // Rapikan: lewati titik yang bisa dicapai lurus (garis pandang)
+        val out = ArrayList<Offset>()
+        var anchor = from
+        var i = 0
+        while (i < pts.size) {
+            var j = pts.size - 1
+            while (j > i && !clearLine(anchor, pts[j])) j--
+            out.add(pts[j]); anchor = pts[j]; i = j + 1
+        }
+        return out
+    }
+
+    private fun clearLine(a: Offset, b: Offset): Boolean {
+        val d = hypot(b.x - a.x, b.y - a.y)
+        val steps = (d / 16f).toInt().coerceAtLeast(1)
+        for (k in 1 until steps) {
+            val t = k.toFloat() / steps
+            if (blocked(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false
+        }
+        return true
+    }
 }
 
 private data class TownTheme(val roofs: List<Color>, val wall: Color, val ground: Color, val road: Color, val grass: Color)
@@ -516,6 +599,9 @@ private class TownWalker {
     var joyX = 0f
     var joyY = 0f
     var target: Offset? = null
+    /** Rute A* menuju [target] (dihitung ulang bila target berubah). */
+    var path: ArrayDeque<Offset> = ArrayDeque()
+    var pathFor: Offset? = null
     var pendingNpc: TownNpc? = null
     var homeArmed = true
     /** Altar save point aktif lagi setelah menjauh. */
@@ -643,8 +729,16 @@ fun SaoTownScreen(
                     dx = walker.joyX / joy * min(1f, joy)
                     dy = walker.joyY / joy * min(1f, joy)
                 } else walker.target?.let { t ->
+                    if (walker.pathFor != t) {
+                        walker.pathFor = t
+                        walker.path = ArrayDeque(layout.findPath(Offset(walker.x, walker.y), t))
+                    }
+                    // Titik rute berikutnya (lewati yang sudah dekat)
+                    while (walker.path.size > 1 && hypot(walker.path.first().x - walker.x, walker.path.first().y - walker.y) < 18f) walker.path.removeFirst()
+                    val wp = walker.path.firstOrNull() ?: t
                     val d = hypot(t.x - walker.x, t.y - walker.y)
                     if (d < 12f) {
+                        walker.path.clear()
                         walker.target = null
                         walker.pendingNpc?.let { n ->
                             walker.pendingNpc = null
@@ -660,8 +754,9 @@ fun SaoTownScreen(
                             }
                         }
                     } else {
-                        dx = (t.x - walker.x) / d
-                        dy = (t.y - walker.y) / d
+                        val dw = hypot(wp.x - walker.x, wp.y - walker.y).coerceAtLeast(0.001f)
+                        dx = (wp.x - walker.x) / dw
+                        dy = (wp.y - walker.y) / dw
                     }
                 }
                 // Berjalan ke pintu toko = otomatis masuk
@@ -1508,6 +1603,7 @@ private fun DrawScope.drawTownPlayer(w: TownWalker, character: CharacterState, p
     val pose = AvatarPose(
         walkPhase = w.phase,
         isWalking = w.walking && mount == null,
+        run = if (w.running) 1f else 0f,
         bob = if (w.walking) 0f else sin(w.time * 2.6f) * 1.1f,
         blink = w.time % 3.6f > 3.45f,
         mounted = mount != null,

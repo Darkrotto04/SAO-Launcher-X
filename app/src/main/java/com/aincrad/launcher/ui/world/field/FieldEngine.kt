@@ -477,9 +477,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     /** Statistik boss dari level & rank. Drop unik kadang-kadang (mini 15%, utama 35%). */
     fun bossDef(baseId: String, name: String, level: Int, rank: Int, drop: String?): MonsterDef {
         val base = scaledTo(Bestiary.floor1.firstOrNull { it.id == baseId } ?: Bestiary.floor1.first(), level)
-        return if (rank == 2) base.copy(name = name, maxHp = base.maxHp * 7, attack = (base.attack * 1.8f).toInt(), defense = (base.defense * 1.5f).toInt(),
+        return if (rank == 2) base.copy(name = name, maxHp = base.maxHp * 16, attack = (base.attack * 1.8f).toInt(), defense = (base.defense * 1.5f).toInt(),
             exp = base.exp * 15, col = base.col * 15, isBoss = true, dropItemId = drop, dropChance = if (drop != null) 0.35f else 0f)
-        else base.copy(name = name, maxHp = (base.maxHp * 3.2f).toInt(), attack = (base.attack * 1.4f).toInt(), defense = (base.defense * 1.25f).toInt(),
+        else base.copy(name = name, maxHp = base.maxHp * 6, attack = (base.attack * 1.4f).toInt(), defense = (base.defense * 1.25f).toInt(),
             exp = base.exp * 5, col = base.col * 5, isBoss = true, dropItemId = drop, dropChance = if (drop != null) 0.15f else 0f)
     }
 

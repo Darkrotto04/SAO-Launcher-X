@@ -128,6 +128,12 @@ build and release, and the rules the owner has set.
   `sao_sms_spam`, keyword+link heuristic; contacts and OTP never spam. Blocked numbers are dropped, spam is stored silently.
 - Known gaps: MMS download; RCS is impossible for third-party apps (no public API).
 
+## Planned stages (owner request 2026-12-03)
+
+- Stage 2: attack combo chain + finisher, stronger skill effects, griffin/dragon flight with limits.
+- Stage 3: dungeon entry portal with difficulty Easy/Normal/Hard/Extreme (colour by difficulty), boss stats × party size; brighter high-contrast detailed labyrinth.
+- Stage 4: cities 4× bigger (Ironcrest 6×), plaza, quest board, mayor house with quests, Colosseum inside the city (later Abyss Colosseum for top players), open-world safe-zone quest NPCs, quests with meet/find/deliver chains between NPCs.
+
 ## Open ideas (not started)
 
 - **Online party/team** (owner asked 2026-12-02 and chose town detail first). Plan:
@@ -139,6 +145,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.103 (2026-12-03): HUD: fixed joystick bottom-left in field (like town/house), HP/MP potions next to skills; custom skill icons per skill (`CustomGlyphs.kt`, `ScrollSkill.glyph()`, `ClassBranch.glyph()`); grey icon + rotating sweep + countdown on skills, attack and DASH; faster house walking; 3D forward lean when running (`AvatarPose.run`); fiercer dragon (S-neck, horns, slit eyes, teeth) and rider legs sized to the player; boss HP up (main ×16, mini ×6); town auto-walk uses A* (`TownLayout.findPath`).
 - v1.0.102 (2026-12-03): griffin 1.5×, dragon 2× with short thick legs.
 - v1.0.101 (2026-12-02): griffin (eagle talons + lion paws) and dragon (claws, membrane wings, rider sits on the neck) redrawn with wide wings; Aincrad tab is a parchment floating-island map, F7 = Kahyangan Nirvana; house interiors have an analog joystick besides tap-to-move.
 - v1.0.100 (2026-12-02): SAO Pesan search, folding groups by date/sender, SAO spam filter + block.

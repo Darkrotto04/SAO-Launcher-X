@@ -77,6 +77,8 @@ data class AvatarPose(
     val yaw: Float = Float.NaN,
     /** Kemiringan kamera (radian). */
     val pitch: Float = 0.2f,
+    /** 0..1: berlari (badan condong ke depan, langkah lebih lebar). */
+    val run: Float = 0f,
 )
 
 private fun ease(t: Float): Float {
@@ -206,17 +208,23 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     val oy = h * AVATAR_FOOT
     val walk = if (pose.isWalking) 1f else 0f
     val ph = pose.walkPhase
-    val sw = sin(ph) * walk
+    val runK = pose.run * walk
+    val sw = sin(ph) * walk * (1f + runK * 0.45f)
+    // Condong 3D ke depan (sumbu z = arah hadap) saat jalan / lari, berputar di kaki
+    val leanA = walk * 0.05f + runK * 0.2f
+    val cl = cos(leanA); val sl = sin(leanA)
     val stance = pose.stance * (1f - walk)
     val bob = abs(cos(ph)) * 1.2f * walk + pose.bob * 0.6f - stance * 1.5f
     val female = look.gender == Gender.FEMALE
     val cls = look.charClass
 
-    fun proj(p: V3): Triple<Float, Float, Float> {
-        val vx = p.x * cy + p.z * sy
-        val vz = -p.x * sy + p.z * cy
-        val y2 = p.y * cp - vz * sp
-        val z2 = p.y * sp + vz * cp
+    fun proj(p0: V3): Triple<Float, Float, Float> {
+        val py0 = p0.y * cl - p0.z * sl
+        val pz0 = p0.z * cl + p0.y * sl
+        val vx = p0.x * cy + pz0 * sy
+        val vz = -p0.x * sy + pz0 * cy
+        val y2 = py0 * cp - vz * sp
+        val z2 = py0 * sp + vz * cp
         return Triple(ox + vx * s, oy - y2 * s, z2)
     }
 
@@ -700,7 +708,7 @@ private fun specOf(kind: com.aincrad.launcher.domain.model.MountKind): MountSpec
     // Griffin: badan singa (cokelat keemasan), dada & kepala elang putih, cakar elang kuning
     com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> MountSpec(25f, 13f, 26f, 11f, Color(0xFFB9834A), Color(0xFFE6CFA4), Color(0xFFF7F3EA), Color(0xFF2A2018), 16f, 13f)
     // Naga Aincrad: sisik ungu-nila, perut krem bersisik, tanduk emas, sirip ungu muda
-    com.aincrad.launcher.domain.model.MountKind.DRAGON -> MountSpec(17f, 17f, 30f, 14.5f, Color(0xFF5646A8), Color(0xFFE2C392), Color(0xFFB39DDB), Color(0xFFF3EEF9), 24f, 16f)
+    com.aincrad.launcher.domain.model.MountKind.DRAGON -> MountSpec(18f, 12.5f, 32f, 10.5f, Color(0xFF5646A8), Color(0xFFE2C392), Color(0xFFB39DDB), Color(0xFFF3EEF9), 30f, 15f)
 }
 
 /**
@@ -829,11 +837,18 @@ fun DrawScope.drawMountedAt(
     val neckBase = V3(0f, by + R * 0.55f, BL * 0.62f)
     val headPos = V3(0f, by + R * 0.4f + sp0.neckUp, BL * 0.62f + sp0.neckFwd)
     if (isDragon) {
-        // Leher naga melengkung (2 ruas) dengan pelat perut
-        val mid = V3(0f, (neckBase.y + headPos.y) / 2f + 2f, (neckBase.z + headPos.z) / 2f - 2f)
-        cap(neckBase, mid, R * 0.62f, R * 0.5f, sp0.coat)
-        cap(mid, headPos, R * 0.5f, R * 0.4f, sp0.coat)
-        ell(V3(0f, mid.y - R * 0.3f, mid.z + 2f), V3(R * 0.35f, R * 0.4f, R * 0.3f), sp0.belly)
+        // Leher naga panjang melengkung S (3 ruas) dengan pelat perut krem di depan
+        val m1 = V3(0f, neckBase.y + (headPos.y - neckBase.y) * 0.35f, neckBase.z + (headPos.z - neckBase.z) * 0.45f + 1.5f)
+        val m2 = V3(0f, neckBase.y + (headPos.y - neckBase.y) * 0.7f, neckBase.z + (headPos.z - neckBase.z) * 0.62f - 1f)
+        cap(neckBase, m1, R * 0.62f, R * 0.5f, sp0.coat)
+        cap(m1, m2, R * 0.5f, R * 0.42f, sp0.coat)
+        cap(m2, headPos, R * 0.42f, R * 0.36f, sp0.coat)
+        listOf(neckBase to m1, m1 to m2, m2 to headPos).forEachIndexed { i, (a, b) ->
+            for (k in 0..1) {
+                val t = 0.3f + k * 0.4f
+                ell(V3(0f, a.y + (b.y - a.y) * t - R * (0.38f - i * 0.05f), a.z + (b.z - a.z) * t + R * (0.28f - i * 0.04f)), V3(R * (0.34f - i * 0.04f), R * 0.16f, R * 0.22f), sp0.belly)
+            }
+        }
     } else cap(neckBase, headPos, R * 0.62f, R * 0.42f, if (isGriffin) sp0.mane else sp0.coat)
     val look2 = if (moving) 0f else sin(time * 0.7f) * 1.5f
     when (kind) {
@@ -865,25 +880,35 @@ fun DrawScope.drawMountedAt(
             }
         }
         com.aincrad.launcher.domain.model.MountKind.DRAGON -> {
-            // Kepala naga imut: moncong bulat, mata besar berkilau, tanduk emas melengkung, sirip telinga
-            ell(headPos, V3(6.6f, 6f, 7f), sp0.coat, strong = true)
-            ell(V3(0f, headPos.y - 1.6f, headPos.z + 7f), V3(4.6f, 3.6f, 5.2f), sp0.coat)
-            ell(V3(0f, headPos.y - 3.4f, headPos.z + 7f), V3(3.6f, 1.4f, 4.4f), sp0.belly) // rahang bawah
-            listOf(-1f, 1f).forEach { sx ->
-                val h1 = V3(sx * 3.4f, headPos.y + 4f, headPos.z - 1.5f)
-                val h2 = V3(sx * 4.6f, headPos.y + 9f, headPos.z - 6f)
-                cap(h1, h2, 1.9f, 1.4f, Color(0xFFE0B54A))
-                cone(h2, V3(sx * 4.2f, headPos.y + 10f, headPos.z - 12f), 1.4f, Color(0xFFC99A2E))
-                cone(V3(sx * 5f, headPos.y + 1.5f, headPos.z - 2f), V3(sx * 9f, headPos.y + 3f, headPos.z - 5f), 1.6f, sp0.mane) // sirip telinga
-                ell(V3(sx * 3.5f, headPos.y + 1.4f, headPos.z + 4.2f), V3(1.8f, 2f, 0.8f), Color(0xFFFFF8E1))
-                ell(V3(sx * 3.8f, headPos.y + 1.2f, headPos.z + 4.7f), V3(1.1f, 1.4f, 0.5f), Color(0xFF6A1B9A))
-                ell(V3(sx * 3.6f, headPos.y + 1.9f, headPos.z + 5f), V3(0.35f, 0.35f, 0.2f), Color.White)
-                ell(V3(sx * 1.6f, headPos.y - 0.2f, headPos.z + 11.8f), V3(0.6f, 0.5f, 0.4f), Color(0xFF2A1A4A)) // lubang hidung
+            // Kepala naga garang: tengkorak pipih, moncong panjang, alis tajam menukik, mata kuning celah, gigi, tanduk melengkung ke belakang
+            ell(headPos, V3(5.4f, 4.6f, 6.4f), sp0.coat, strong = true)
+            ell(V3(0f, headPos.y - 0.8f, headPos.z + 7.5f), V3(3.6f, 2.8f, 5.8f), sp0.coat) // moncong
+            ell(V3(0f, headPos.y - 3.2f, headPos.z + 6.5f), V3(3.2f, 1.2f, 5.2f), sp0.belly) // rahang bawah
+            for (k in 0..3) listOf(-1f, 1f).forEach { sx ->
+                cone(V3(sx * 2.4f, headPos.y - 2.2f, headPos.z + 4f + k * 2.4f), V3(sx * 2.5f, headPos.y - 3.6f, headPos.z + 4.4f + k * 2.4f), 0.55f, Color(0xFFFFFDF5)) // gigi
             }
-            // Sirip punggung ungu muda
-            for (i in 0..5) {
-                val z = BL * 0.7f - i * BL * 0.3f
-                cone(V3(0f, by + R * 0.9f, z), V3(0f, by + R * 0.9f + 5.5f - i * 0.4f, z - 2.5f), 2.2f, sp0.mane)
+            listOf(-1f, 1f).forEach { sx ->
+                // Tanduk 2 ruas melengkung ke belakang
+                val h0 = V3(sx * 3f, headPos.y + 3.2f, headPos.z - 2f)
+                val h1 = V3(sx * 4.2f, headPos.y + 6.5f, headPos.z - 7f)
+                cap(h0, h1, 1.8f, 1.3f, Color(0xFFD4B483))
+                cone(h1, V3(sx * 4.6f, headPos.y + 6f, headPos.z - 14f), 1.3f, Color(0xFFB8925A))
+                cone(V3(sx * 4.6f, headPos.y + 0.5f, headPos.z - 2.5f), V3(sx * 8f, headPos.y + 1.5f, headPos.z - 6f), 1.2f, sp0.mane) // sirip pipi
+                // Alis menukik (garang) di atas mata
+                cap(V3(sx * 1.2f, headPos.y + 2.8f, headPos.z + 4.8f), V3(sx * 4.4f, headPos.y + 3.8f, headPos.z + 2f), 1.1f, 0.8f, lerp(sp0.coat, Color.Black, 0.35f))
+                ell(V3(sx * 3.4f, headPos.y + 1.5f, headPos.z + 3.8f), V3(1.3f, 0.8f, 0.6f), Color(0xFFFFC107))
+                ell(V3(sx * 3.55f, headPos.y + 1.5f, headPos.z + 4.2f), V3(0.3f, 0.75f, 0.3f), Color(0xFF1A0A00)) // pupil celah
+                ell(V3(sx * 1.3f, headPos.y + 0.6f, headPos.z + 12.6f), V3(0.6f, 0.45f, 0.4f), Color(0xFF1A1030)) // lubang hidung
+            }
+            // Duri punggung & leher ungu muda
+            for (i in 0..6) {
+                val z = BL * 0.75f - i * BL * 0.28f
+                cone(V3(0f, by + R * 0.9f, z), V3(0f, by + R * 0.9f + 6f - i * 0.5f, z - 3f), 2f, sp0.mane)
+            }
+            for (i in 0..2) {
+                val t = 0.25f + i * 0.28f
+                val p = V3(0f, neckBase.y + (headPos.y - neckBase.y) * t + R * 0.45f, neckBase.z + (headPos.z - neckBase.z) * t - R * 0.3f)
+                cone(p, V3(0f, p.y + 4f, p.z - 3.5f), 1.6f, sp0.mane)
             }
         }
         else -> { // kuda / poni
@@ -980,19 +1005,22 @@ fun DrawScope.drawMountedAt(
     val seatY = if (isDragon) neckBase.y + (headPos.y - neckBase.y) * neckT + R * 0.5f else by + R
     val seatZ = if (isDragon) neckBase.z + (headPos.z - neckBase.z) * neckT else 0f
     val seatW = if (isDragon) R * 0.6f else W
-    ell(V3(0f, seatY - 1f, seatZ), V3(seatW + 1.5f, 2.2f, 11f), lerp(accent, Color.Black, 0.35f)) // selimut
-    ell(V3(0f, seatY + 1f, seatZ - 1f), V3(seatW * 0.75f, 2.4f, 7.5f), Color(0xFF5D3A22), strong = true)
-    ell(V3(0f, seatY + 3f, seatZ + 5f), V3(2.4f, 2.4f, 2f), Color(0xFF4A2C18))
+    val sadK = if (isDragon) 0.6f else 1f
+    ell(V3(0f, seatY - 1f, seatZ), V3(seatW + 1.5f, 2.2f, 11f * sadK), lerp(accent, Color.Black, 0.35f)) // selimut
+    ell(V3(0f, seatY + 1f, seatZ - 1f), V3(seatW * 0.75f, 2.4f, 7.5f * sadK), Color(0xFF5D3A22), strong = true)
+    ell(V3(0f, seatY + 3f, seatZ + 5f * sadK), V3(2.4f * sadK, 2.4f * sadK, 2f * sadK), Color(0xFF4A2C18))
 
     // ---------- Kaki penunggang ----------
     val riding = look != null
+    // Kaki penunggang ikut ukuran pemain (bukan ukuran tunggangan) agar tidak tampak raksasa
+    val legK = 1f / sizeMulOf(kind)
     if (riding) listOf(-1f, 1f).forEach { sx ->
-        val hip = V3(sx * 4.5f, seatY + 5f, seatZ + 1f)
-        val knee = V3(sx * (seatW + 3f), seatY - 2f, seatZ + 5f)
-        val ankle = V3(sx * (seatW + 3.5f), seatY - 13f, seatZ + 2f)
-        cap(hip, knee, 3.8f, 3.4f, Color(0xFF2B2B33))
-        cap(knee, ankle, 3.4f, 3f, Color(0xFF2B2B33))
-        ell(V3(ankle.x, ankle.y - 1f, ankle.z + 2f), V3(3.6f, 3.2f, 5f), Color(0xFF6B4A33))
+        val hip = V3(sx * 4.5f * legK, seatY + 5f * legK, seatZ + 1f * legK)
+        val knee = V3(sx * (seatW + 3f * legK), seatY - 2f * legK, seatZ + 5f * legK)
+        val ankle = V3(sx * (seatW + 3.5f * legK), seatY - 13f * legK, seatZ + 2f * legK)
+        cap(hip, knee, 3.8f * legK, 3.4f * legK, Color(0xFF2B2B33))
+        cap(knee, ankle, 3.4f * legK, 3f * legK, Color(0xFF2B2B33))
+        ell(V3(ankle.x, ankle.y - 1f * legK, ankle.z + 2f * legK), V3(3.6f * legK, 3.2f * legK, 5f * legK), Color(0xFF6B4A33))
     }
 
     // Lapisan: bagian belakang tunggangan → penunggang → bagian depan
@@ -1007,3 +1035,9 @@ fun DrawScope.drawMountedAt(
 }
 
 private fun lerpF(a: Float, b: Float, t: Float) = a + (b - a) * t.coerceIn(0f, 1f)
+
+private fun sizeMulOf(k: com.aincrad.launcher.domain.model.MountKind): Float = when (k) {
+    com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> 1.5f
+    com.aincrad.launcher.domain.model.MountKind.DRAGON -> 2f
+    else -> 1f
+}

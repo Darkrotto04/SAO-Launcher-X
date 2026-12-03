@@ -15,15 +15,48 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import com.aincrad.launcher.domain.model.CharClass
 
 /** Ikon tombol aksi yang umum di game RPG mobile (digambar sendiri, tanpa aset luar). */
-enum class SkillGlyph { CROSSED_SWORDS, SWORD, SHIELD, DAGGERS, FIRE, ARROW, HOLY, SPIN, HEAL }
+enum class SkillGlyph {
+    CROSSED_SWORDS, SWORD, SHIELD, DAGGERS, FIRE, ARROW, HOLY, SPIN, HEAL,
+    // Ikon khusus per nama skill
+    WIND_BLADE, FIREBALL, SNOWFLAKE, STONE_SPIKE, LIGHTNING, HOLY_LANCE, DARK_ROSE,
+    FLURRY, RAGE, AEGIS, TAUNT, VANISH, POISON, METEOR, SUMMON, DEADEYE, ARROW_RAIN, SANCTUARY, PALMS,
+    SHIELD_BASH, HOLY_LIGHT, DASH,
+}
+
+/** Ikon untuk skill gulungan. */
+fun com.aincrad.launcher.domain.model.ScrollSkill.glyph(): SkillGlyph = when (this) {
+    com.aincrad.launcher.domain.model.ScrollSkill.GALE_BLADE -> SkillGlyph.WIND_BLADE
+    com.aincrad.launcher.domain.model.ScrollSkill.FIREBALL -> SkillGlyph.FIREBALL
+    com.aincrad.launcher.domain.model.ScrollSkill.FROST_NOVA -> SkillGlyph.SNOWFLAKE
+    com.aincrad.launcher.domain.model.ScrollSkill.STONE_SPIKE -> SkillGlyph.STONE_SPIKE
+    com.aincrad.launcher.domain.model.ScrollSkill.THUNDER_STRIKE -> SkillGlyph.LIGHTNING
+    com.aincrad.launcher.domain.model.ScrollSkill.HOLY_LANCE -> SkillGlyph.HOLY_LANCE
+    com.aincrad.launcher.domain.model.ScrollSkill.BLACK_ROSE -> SkillGlyph.DARK_ROSE
+}
+
+/** Ikon untuk skill cabang job. */
+fun com.aincrad.launcher.domain.model.ClassBranch.glyph(): SkillGlyph = when (this) {
+    com.aincrad.launcher.domain.model.ClassBranch.BLADEMASTER -> SkillGlyph.FLURRY
+    com.aincrad.launcher.domain.model.ClassBranch.BERSERKER -> SkillGlyph.RAGE
+    com.aincrad.launcher.domain.model.ClassBranch.PALADIN -> SkillGlyph.AEGIS
+    com.aincrad.launcher.domain.model.ClassBranch.GUARDIAN -> SkillGlyph.TAUNT
+    com.aincrad.launcher.domain.model.ClassBranch.PHANTOM -> SkillGlyph.VANISH
+    com.aincrad.launcher.domain.model.ClassBranch.VENOM -> SkillGlyph.POISON
+    com.aincrad.launcher.domain.model.ClassBranch.ARCHMAGE -> SkillGlyph.METEOR
+    com.aincrad.launcher.domain.model.ClassBranch.SUMMONER -> SkillGlyph.SUMMON
+    com.aincrad.launcher.domain.model.ClassBranch.SNIPER -> SkillGlyph.DEADEYE
+    com.aincrad.launcher.domain.model.ClassBranch.TEMPEST -> SkillGlyph.ARROW_RAIN
+    com.aincrad.launcher.domain.model.ClassBranch.SAINT -> SkillGlyph.SANCTUARY
+    com.aincrad.launcher.domain.model.ClassBranch.MONK -> SkillGlyph.PALMS
+}
 
 fun CharClass.skillGlyph(): SkillGlyph = when (this) {
     CharClass.SWORDSMAN -> SkillGlyph.SWORD
-    CharClass.KNIGHT -> SkillGlyph.SHIELD
+    CharClass.KNIGHT -> SkillGlyph.SHIELD_BASH
     CharClass.ASSASSIN -> SkillGlyph.DAGGERS
     CharClass.MAGE -> SkillGlyph.FIRE
     CharClass.ARCHER -> SkillGlyph.ARROW
-    CharClass.CLERIC -> SkillGlyph.HOLY
+    CharClass.CLERIC -> SkillGlyph.HOLY_LIGHT
 }
 
 private val Ink = Color(0xFF1B1F27)
@@ -61,6 +94,7 @@ private fun DrawScope.drawSword(len: Float, angle: Float, bladeW: Float = 0.1f) 
 fun DrawScope.drawGlyph(glyph: SkillGlyph) {
     val s = size.minDimension
     val c = center
+    if (drawCustomGlyph(glyph)) return
     when (glyph) {
         SkillGlyph.CROSSED_SWORDS -> {
             drawSword(0.95f, -40f)
@@ -148,5 +182,6 @@ fun DrawScope.drawGlyph(glyph: SkillGlyph) {
             drawLine(Color.White, Offset(c.x, c.y - s * 0.12f), Offset(c.x, c.y + s * 0.16f), strokeWidth = s * 0.08f, cap = StrokeCap.Round)
             drawLine(Color.White, Offset(c.x - s * 0.14f, c.y + s * 0.02f), Offset(c.x + s * 0.14f, c.y + s * 0.02f), strokeWidth = s * 0.08f, cap = StrokeCap.Round)
         }
+        else -> {}
     }
 }

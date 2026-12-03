@@ -46,7 +46,7 @@ fun MountKind.saddleHeight(): Float = when (this) {
     MountKind.HORSE -> 74f
     MountKind.WOLF -> 62f
     MountKind.GRIFFIN -> 72f
-    MountKind.DRAGON -> 80f
+    MountKind.DRAGON -> 70f
 } * scale()
 
 /**
@@ -341,9 +341,11 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
                 fillOutC(Path().apply { moveTo(px(78f), py(112f)); quadraticTo(px(96f), py(108f), px(104f), py(114f)); quadraticTo(px(92f), py(104f), px(78f), py(106f)); close() }, belly)
                 fillOutC(Path().apply { moveTo(px(66f), py(136f)); quadraticTo(px(56f), py(150f), px(46f), py(152f)); quadraticTo(px(58f), py(140f), px(72f), py(134f)); close() }, Color(0xFFE0B54A))
                 fillOutC(Path().apply { moveTo(px(62f), py(128f)); lineTo(px(44f), py(132f)); lineTo(px(60f), py(122f)); close() }, fin)
-                drawCircle(Color(0xFFFFF8E1), radius = 5.4f * k, center = Offset(px(84f), py(124f)))
-                drawCircle(Color(0xFF6A1B9A), radius = 3.6f * k, center = Offset(px(85.5f), py(123.5f)))
-                drawCircle(Color.White, radius = 1.3f * k, center = Offset(px(86.5f), py(126f)))
+                // Mata garang: kuning, pupil celah, alis menukik + gigi
+                drawOval(Color(0xFFFFC107), topLeft = Offset(minOf(px(80f), px(90f)), py(127f)), size = androidx.compose.ui.geometry.Size(10f * k, 6f * k))
+                drawLine(MountInk, Offset(px(85.5f), py(127.5f)), Offset(px(85.5f), py(121.5f)), strokeWidth = 1.6f * k)
+                drawLine(MountInk, Offset(px(76f), py(132f)), Offset(px(92f), py(126f)), strokeWidth = 3f * k, cap = StrokeCap.Round)
+                for (i in 0..3) drawPath(Path().apply { moveTo(px(84f + i * 5f), py(110f)); lineTo(px(86f + i * 5f), py(105f)); lineTo(px(88f + i * 5f), py(110f)); close() }, Color.White)
                 drawCircle(MountInk, radius = 1.4f * k, center = Offset(px(102f), py(122f)))
                 if (moving) {
                     drawCircle(Brush.radialGradient(listOf(Color(0xCCB388FF), Color.Transparent), center = Offset(px(116f), py(116f)), radius = 16f * k), radius = 16f * k, center = Offset(px(116f), py(116f)))
