@@ -213,7 +213,12 @@ object GearTiers {
     }
 }
 
-enum class MountKind { PONY, HORSE, WOLF, GRIFFIN, DRAGON }
+enum class MountKind {
+    PONY, HORSE, WOLF, GRIFFIN, DRAGON, PEGASUS, UNICORN, WYVERN;
+
+    /** Bisa terbang di open world. */
+    val flies: Boolean get() = this == GRIFFIN || this == DRAGON || this == PEGASUS || this == WYVERN
+}
 
 /** Tunggangan: menambah kecepatan gerak di field. Level tertinggi: Naga. */
 @Immutable
@@ -235,7 +240,11 @@ object Mounts {
         MountDef("warhorse", "Kuda Perang", MountKind.HORSE, 2, 5, 0.30f, 15_000, 0, "Kuda berzirah, tangguh di medan perang."),
         MountDef("shadowwolf", "Serigala Bayangan", MountKind.WOLF, 3, 12, 0.45f, 80_000, 0, "Serigala raksasa secepat angin malam."),
         MountDef("griffin", "Griffin Langit", MountKind.GRIFFIN, 4, 20, 0.60f, 0, 1_200, "Setengah elang, setengah singa."),
-        MountDef("dragon", "Naga Aincrad", MountKind.DRAGON, 5, 30, 0.85f, 0, 5_000, "Tunggangan tertinggi: naga bersayap merah."),
+        MountDef("unicorn", "Unicorn Cahaya", MountKind.UNICORN, 3, 15, 0.52f, 120_000, 0, "Kuda putih bertanduk emas, cepat di darat."),
+        MountDef("pegasus", "Pegasus Awan", MountKind.PEGASUS, 4, 22, 0.65f, 0, 1_800, "Kuda putih bersayap: bisa terbang."),
+        MountDef("griffin", "Griffin Langit", MountKind.GRIFFIN, 4, 20, 0.60f, 0, 1_200, "Setengah elang, setengah singa."),
+        MountDef("wyvern", "Wyvern Salju", MountKind.WYVERN, 5, 28, 0.78f, 0, 3_500, "Wyvern putih ramping: sayap jadi kaki depan, terbang jauh."),
+        MountDef("dragon", "Naga Aincrad", MountKind.DRAGON, 5, 30, 0.85f, 0, 5_000, "Tunggangan tertinggi: naga bersayap."),
     )
     private val byId = all.associateBy { it.id }
     fun get(id: String?): MountDef? = id?.let { byId[it] }

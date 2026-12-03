@@ -1766,6 +1766,20 @@ object L {
         m["Kemah Arkeolog"] = "Dig Camp"
         m["Kemah Peternak"] = "Beekeeper Camp"
         m["Pos Prajurit"] = "Soldier Post"
+        m["Duduk"] = "Sit"
+        m["Bangun"] = "Stand"
+        m["ISTIRAHAT"] = "RESTING"
+        m["Mendarat dulu"] = "Land first"
+        m["Turun dari tunggangan dulu"] = "Dismount first"
+        m["Peta Kota"] = "Town Map"
+        m["Butuh tunggangan bersayap (griffin, pegasus, wyvern, naga)"] = "Needs a winged mount (griffin, pegasus, wyvern, dragon)"
+        m["Unicorn Cahaya"] = "Light Unicorn"
+        m["Pegasus Awan"] = "Cloud Pegasus"
+        m["Wyvern Salju"] = "Snow Wyvern"
+        m["Kuda putih bertanduk emas, cepat di darat."] = "White horse with a golden horn, fast on land."
+        m["Kuda putih bersayap: bisa terbang."] = "Winged white horse: can fly."
+        m["Wyvern putih ramping: sayap jadi kaki depan, terbang jauh."] = "Slim white wyvern: wings double as front legs, long flights."
+        m["Tunggangan tertinggi: naga bersayap."] = "Top mount: a winged dragon."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

@@ -40,6 +40,10 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Backpack
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
@@ -865,6 +869,8 @@ fun SaoTownScreen(
     pets: PetActions = PetActions(),
     onTeleport: (WorldArea) -> Unit = {},
     onSavePoint: () -> Unit = {},
+    onOpenPage: (Int) -> Unit = {},
+    onToggleMount: () -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
@@ -1213,17 +1219,30 @@ fun SaoTownScreen(
                 )
             }
 
-            // Kanan atas: tombol
-            Row(
+            // Kanan atas: menu sama seperti open world (Status, Tas, Skill, Pet, Mount, Map) + kamera & tunggangan
+            Column(
                 Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .padding(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Pill(Icons.Filled.MonetizationOn, Color(0xFFFFD54F), formatAmount(character.col))
                 Pill(Icons.Filled.Diamond, Color(0xFF80DEEA), formatAmount(character.diamond))
+                TownMenuButton(Icons.Filled.Person, "Status") { onPlaySound(SaoSfx.CLICK); onOpenStatus() }
+                TownMenuButton(Icons.Filled.Backpack, "Tas") { onPlaySound(SaoSfx.CLICK); onOpenPage(1) }
+                TownMenuButton(Icons.Filled.AutoAwesome, "Skill") { onPlaySound(SaoSfx.CLICK); onOpenPage(4) }
+                TownMenuButton(Icons.Filled.Pets, "Pet") { onPlaySound(SaoSfx.CLICK); onOpenPage(2) }
+                TownMenuButton(Icons.Filled.Speed, "Mount") { onPlaySound(SaoSfx.CLICK); onOpenPage(3) }
+                TownMenuButton(Icons.Filled.Public, "Map") { onPlaySound(SaoSfx.CLICK); onOpenMap() }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (character.ownedMounts.isNotEmpty()) TownMenuButton(Icons.Filled.Pets, if (character.mount != null) "Turun" else "Naik") { onPlaySound(SaoSfx.CLICK); onToggleMount() }
+                TownMenuButton(Icons.Filled.Map, "Peta Kota") { onPlaySound(SaoSfx.CLICK); fullMap = true }
+                TownMenuButton(Icons.Filled.ZoomOut, "Jauh") { camera.zoom = FieldCamera.zoomOut(camera.zoom) }
+                TownMenuButton(Icons.Filled.ZoomIn, "Dekat") { camera.zoom = FieldCamera.zoomIn(camera.zoom) }
                 Text(
                     if (runTick >= 0 && walker.running) "LARI ✓" else "LARI",
                     style = SaoTypography.chip,
@@ -1235,11 +1254,7 @@ fun SaoTownScreen(
                         .clickable { onPlaySound(SaoSfx.CLICK); walker.running = !walker.running; runTick++ }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
-                TopIcon(Icons.Filled.ZoomOut) { camera.zoom = (camera.zoom - 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM) }
-                TopIcon(Icons.Filled.ZoomIn) { camera.zoom = (camera.zoom + 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM) }
-                TopIcon(Icons.Filled.Map) { onPlaySound(SaoSfx.CLICK); fullMap = true }
-                TopIcon(Icons.Filled.Person) { onPlaySound(SaoSfx.CLICK); onOpenStatus() }
-                TopIcon(Icons.Filled.Public) { onPlaySound(SaoSfx.CLICK); onOpenMap() }
+            }
             }
 
             // Tombol bicara bila dekat NPC
@@ -2684,5 +2699,22 @@ private fun DrawScope.drawFireflies(left: Float, top: Float, w: Float, h: Float,
         val b = (sin(time * 3f + i * 2.1f) + 1f) / 2f
         drawCircle(Color(0xFFDFFF8F).copy(alpha = 0.15f + b * 0.3f), radius = 12f, center = p)
         drawCircle(Color(0xFFF4FF81).copy(alpha = 0.4f + b * 0.6f), radius = 3.5f, center = p)
+    }
+}
+
+
+/** Tombol menu kecil (ikon + label), sama gaya dengan open world. */
+@Composable
+private fun TownMenuButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xB3000000))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text(label, style = SaoTypography.itemCaption, color = Color.White)
     }
 }

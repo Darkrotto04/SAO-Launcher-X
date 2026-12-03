@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Weekend
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.Person
@@ -164,6 +165,7 @@ fun SaoFieldScreen(
                     // Cubit dua jari untuk zoom kamera
                     detectTransformGestures { _, _, zoom, _ ->
                         camera.zoom = (camera.zoom * zoom).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM)
+                        engine.chunkRadius = if (camera.zoom < 0.55f) 4 else 2
                     }
                 },
         ) {
@@ -373,11 +375,22 @@ fun SaoFieldScreen(
                     }
                     SmallButton(Icons.Filled.ZoomOut, "Jauh") {
                         onPlaySound(SaoSfx.CLICK)
-                        camera.zoom = (camera.zoom - 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM)
+                        camera.zoom = FieldCamera.zoomOut(camera.zoom); engine.chunkRadius = if (camera.zoom < 0.55f) 4 else 2
                     }
                     SmallButton(Icons.Filled.ZoomIn, "Dekat") {
                         onPlaySound(SaoSfx.CLICK)
-                        camera.zoom = (camera.zoom + 0.2f).coerceIn(FieldCamera.MIN_ZOOM, FieldCamera.MAX_ZOOM)
+                        camera.zoom = FieldCamera.zoomIn(camera.zoom); engine.chunkRadius = if (camera.zoom < 0.55f) 4 else 2
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                // Potion HP/MP mendatar + DUDUK (istirahat)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PotionSlot(Color(0xFFE91E63), engine.character.bag[BagItems.HP_POTION] ?: 0) { engine.usePotion(BagItems.HP_POTION) }
+                    PotionSlot(Color(0xFF2196F3), engine.character.bag[BagItems.MP_POTION] ?: 0) { engine.usePotion(BagItems.MP_POTION) }
+                    val sit = engine.sitting
+                    SmallButton(Icons.Filled.Weekend, if (sit) "Bangun" else "Duduk") {
+                        onPlaySound(SaoSfx.CLICK)
+                        engine.toggleSit()
                     }
                 }
             }
@@ -462,30 +475,26 @@ fun SaoFieldScreen(
                 NoticeBanner(notice, noticeId, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 70.dp))
             }
 
-            // Potion di dekat tombol skill (kiri bawah khusus joystick)
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 290.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                PotionSlot(Color(0xFFE91E63), engine.character.bag[BagItems.HP_POTION] ?: 0) { engine.usePotion(BagItems.HP_POTION) }
-                PotionSlot(Color(0xFF2196F3), engine.character.bag[BagItems.MP_POTION] ?: 0) { engine.usePotion(BagItems.MP_POTION) }
-            }
-
-            // Kanan bawah: serang, skill, auto, gather
+            // Kanan bawah: SERANG di sudut, skill tersusun melingkar seperti sarang lebah (cincin dalam & luar berselang)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(end = 14.dp, bottom = 14.dp)
-                    .size(260.dp),
+                    .padding(end = 12.dp, bottom = 12.dp)
+                    .size(250.dp),
             ) {
+                val mainR = 43.dp
+                /** Offset tombol berukuran [sz] di sudut [deg] (180 = kiri, 270 = atas) dengan jarak [r] dari pusat SERANG. */
+                fun polar(r: Float, deg: Float, sz: Float): Modifier {
+                    val a = Math.toRadians(deg.toDouble())
+                    val x = -mainR.value + r * kotlin.math.cos(a).toFloat() + sz / 2f
+                    val y = -mainR.value + r * kotlin.math.sin(a).toFloat() + sz / 2f
+                    return Modifier.align(Alignment.BottomEnd).offset(x = x.dp, y = y.dp)
+                }
                 ActionButton(
                     glyph = SkillGlyph.CROSSED_SWORDS,
                     label = "SERANG",
-                    size = 82.dp,
+                    size = 86.dp,
                     tint = colors.accent,
                     modifier = Modifier.align(Alignment.BottomEnd),
                     repeatMs = 180L,
@@ -496,7 +505,7 @@ fun SaoFieldScreen(
                     while (true) { androidx.compose.runtime.withFrameNanos { }; value = if (engine.comboWindow > 0f) engine.comboStep else -1 }
                 }
                 if (comboUi >= 0) Row(
-                    Modifier.align(Alignment.BottomEnd).offset(x = (-14).dp, y = (-88).dp),
+                    Modifier.align(Alignment.BottomEnd).offset(x = (-16).dp, y = (-92).dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -505,12 +514,24 @@ fun SaoFieldScreen(
                             .background(if (i <= comboUi) (if (i == 3) Color(0xFFFF7043) else Color(0xFFFFD54F)) else Color(0x66FFFFFF)),
                     )
                 }
-                // 3 slot skill gulungan (atur di menu Skill)
-                listOf(FieldSkill.SCROLL_1 to Pair((-160).dp, (-40).dp), FieldSkill.SCROLL_2 to Pair((-146).dp, (-110).dp), FieldSkill.SCROLL_3 to Pair((-226).dp, (-12).dp)).forEach { (fs, off) ->
+                // Cincin dalam (r 104): ULTI · cabang · PULIH
+                val ringIn = 92f; val ringOut = 158f; val btn = 58f
+                SkillButton(engine, FieldSkill.CLASS_SKILL, character.charClass.skillGlyph(), "ULTI", polar(ringIn, 180f, btn), onPlaySound)
+                val br = character.branch
+                SkillButton(
+                    engine, FieldSkill.WHIRL,
+                    br?.glyph() ?: SkillGlyph.SPIN,
+                    br?.skillShort ?: "PUTAR",
+                    polar(ringIn, 225f, btn), onPlaySound,
+                    ring = br?.let { Color(it.color) } ?: Color(0xFF80DEEA),
+                )
+                SkillButton(engine, FieldSkill.FIRST_AID, SkillGlyph.HEAL, "PULIH", polar(ringIn, 270f, btn), onPlaySound)
+                // Cincin luar (r 180), mengisi celah antar tombol dalam: gulungan 1-3 + DASH
+                listOf(FieldSkill.SCROLL_1 to 202.5f, FieldSkill.SCROLL_2 to 247.5f, FieldSkill.SCROLL_3 to 180f).forEach { (fs, deg) ->
                     val sk = engine.scrollOf(fs)
                     if (sk == null) {
                         Box(
-                            Modifier.align(Alignment.BottomEnd).offset(x = off.first, y = off.second).size(46.dp).clip(CircleShape)
+                            polar(ringOut, deg, 50f).size(50.dp).clip(CircleShape)
                                 .background(Color(0x66000000)).border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                                 .pressAction { onPlaySound(SaoSfx.CLICK); onOpenPage(4) },
                             contentAlignment = Alignment.Center,
@@ -519,16 +540,13 @@ fun SaoFieldScreen(
                         engine, fs,
                         sk.glyph(),
                         sk.label.substringBefore(' ').uppercase(),
-                        Modifier.align(Alignment.BottomEnd).offset(x = off.first, y = off.second), onPlaySound,
+                        polar(ringOut, deg, btn), onPlaySound,
                         ring = Color(sk.element.color),
                     )
                 }
-                // DASH
                 Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-8).dp, y = (-160).dp)
-                        .size(52.dp)
+                    polar(ringOut, 270f, 54f)
+                        .size(54.dp)
                         .clip(CircleShape)
                         .background(Brush.radialGradient(listOf(Color(0xE62B3A4A), Color(0xE60E141B))))
                         .border(2.dp, if (engine.dashCd > 0f) Color.Gray else Color(0xFFFFD54F), CircleShape)
@@ -542,15 +560,18 @@ fun SaoFieldScreen(
                         CooldownNumber(dcd, 14.sp)
                     } else Text("DASH", style = SaoTypography.chip.copy(fontSize = 8.sp), color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
                 }
-                // TERBANG (griffin / naga) + stamina terbang
+            }
+            // Kolom pil di kiri cluster: TERBANG · LARI · AUTO (rapi bertumpuk)
+            Column(
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 270.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.End,
+            ) {
                 if (engine.canFly) {
                     val fly by androidx.compose.runtime.produceState(Triple(false, 0f, 1f), engine) {
                         while (true) { androidx.compose.runtime.withFrameNanos { }; value = Triple(engine.flying, engine.flyStamina.coerceAtLeast(0f), engine.flyMax) }
                     }
-                    Column(
-                        Modifier.align(Alignment.TopEnd).offset(x = (-168).dp, y = (-10).dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             if (fly.first) "MENDARAT" else "TERBANG",
                             style = SaoTypography.chip,
@@ -567,40 +588,24 @@ fun SaoFieldScreen(
                         }
                     }
                 }
-                // LARI (toggle)
                 Text(
                     if (engine.running) "LARI ✓" else "LARI",
                     style = SaoTypography.chip,
                     color = if (engine.running) Color.Black else Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = (-86).dp, y = (-6).dp)
                         .clip(RoundedCornerShape(50))
                         .background(if (engine.running) Color(0xFF80DEEA) else Panel)
                         .border(1.dp, Color(0xFF80DEEA), RoundedCornerShape(50))
                         .pressAction { onPlaySound(SaoSfx.CLICK); engine.toggleRun() }
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                 )
-                SkillButton(engine, FieldSkill.CLASS_SKILL, character.charClass.skillGlyph(), "ULTI", Modifier.align(Alignment.BottomEnd).offset(x = (-92).dp, y = (-4).dp), onPlaySound)
-                val br = character.branch
-                SkillButton(
-                    engine, FieldSkill.WHIRL,
-                    br?.glyph() ?: SkillGlyph.SPIN,
-                    br?.skillShort ?: "PUTAR",
-                    Modifier.align(Alignment.BottomEnd).offset(x = (-74).dp, y = (-72).dp), onPlaySound,
-                    ring = br?.let { Color(it.color) } ?: Color(0xFF80DEEA),
-                )
-                SkillButton(engine, FieldSkill.FIRST_AID, SkillGlyph.HEAL, "PULIH", Modifier.align(Alignment.BottomEnd).offset(x = (-8).dp, y = (-94).dp), onPlaySound)
-                // AUTO
                 Text(
                     "AUTO",
                     style = SaoTypography.chip,
                     color = if (engine.auto) Color.Black else Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(y = (-6).dp)
                         .clip(RoundedCornerShape(50))
                         .background(if (engine.auto) Color(0xFFFFD54F) else Panel)
                         .border(1.dp, Color(0xFFFFD54F), RoundedCornerShape(50))

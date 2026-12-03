@@ -38,14 +38,19 @@ const val PLAYER_HEIGHT = 135f
  * Kamera field: skala dasar (density) × zoom pemain, mengikuti pemain dengan halus.
  */
 class FieldCamera(var scale: Float = 1f, var cx: Float = Float.NaN, var cy: Float = Float.NaN) {
-    /** Zoom pilihan pemain (0.6 = jauh, 1.6 = dekat). */
+    /** Zoom pilihan pemain (0.3 = jauh, 2.8 = dekat). */
     var zoom: Float = 1f
+    /** Zoom-out otomatis saat terbang (1 = normal). */
+    var flyK: Float = 1f
     internal var lastTime = -1f
-    val effectiveScale: Float get() = scale * zoom
+    val effectiveScale: Float get() = scale * zoom * flyK
 
     companion object {
-        const val MIN_ZOOM = 0.6f
-        const val MAX_ZOOM = 1.7f
+        const val MIN_ZOOM = 0.3f
+        const val MAX_ZOOM = 2.8f
+        /** Langkah tombol zoom (perkalian agar terasa merata dari jauh sampai dekat). */
+        fun zoomOut(z: Float) = (z / 1.25f).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        fun zoomIn(z: Float) = (z * 1.25f).coerceIn(MIN_ZOOM, MAX_ZOOM)
     }
 }
 
@@ -101,13 +106,16 @@ fun DrawScope.renderField(
     playerName: String,
     textMeasurer: TextMeasurer,
 ) {
-    val s = camera.effectiveScale
     // Kamera mengikuti pemain dengan sedikit jeda (lebih halus, terasa sinematik)
     val dt = if (camera.lastTime < 0f) 1f else (engine.time - camera.lastTime).coerceIn(0f, 0.1f)
     camera.lastTime = engine.time
+    // Terbang: kamera otomatis menjauh agar tunggangan, penunggang & bayangan di tanah terlihat semua
+    val wantFly = 1f - 0.4f * engine.flyAlt
+    camera.flyK += (wantFly - camera.flyK) * kotlin.math.min(1f, dt * 4f)
+    val s = camera.effectiveScale
     val lookAhead = engine.facing * 40f * (if (engine.walking) 1f else 0f)
     val tx = engine.px + lookAhead
-    val ty = engine.py - 40f
+    val ty = engine.py - 40f - engine.flyAlt * (FLY_HEIGHT * 0.5f + 80f)
     if (camera.cx.isNaN() || kotlin.math.abs(tx - camera.cx) > 900f || kotlin.math.abs(ty - camera.cy) > 900f) {
         camera.cx = tx
         camera.cy = ty
@@ -225,7 +233,18 @@ fun DrawScope.renderField(
                     )
                     if (mount == null) {
                         drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(engine.px - 28f, engine.py - 8f), size = Size(56f, 16f))
-                        drawAvatarAt(look, accent, Offset(engine.px, engine.py), PLAYER_HEIGHT, pose, engine.facing)
+                        if (engine.sitting) {
+                            // Duduk bersila di tanah: pose duduk, badan diturunkan, napas pelan + aura pemulihan
+                            val breathe = sin(engine.time * 1.8f) * 1.2f
+                            drawOval(Color(0x3369F0AE), topLeft = Offset(engine.px - 60f, engine.py - 18f), size = Size(120f, 36f))
+                            drawAvatarAt(look, accent, Offset(engine.px, engine.py + PLAYER_HEIGHT * 0.22f), PLAYER_HEIGHT,
+                                pose.copy(mounted = true, isWalking = false, swing = 0f, stance = 0f, bob = breathe, yaw = 0.35f), 1f)
+                            for (i in 0 until 3) {
+                                val k = (engine.time * 0.6f + i / 3f) % 1f
+                                drawCircle((if (i % 2 == 0) Color(0xFF69F0AE) else Color(0xFF64B5F6)).copy(alpha = 1f - k), radius = 4f,
+                                    center = Offset(engine.px + (i - 1) * 22f, engine.py - 20f - k * 90f))
+                            }
+                        } else drawAvatarAt(look, accent, Offset(engine.px, engine.py), PLAYER_HEIGHT, pose, engine.facing)
                     } else {
                         val saddle = engine.py - mount.kind.riderHeight()
                         val bounce = if (engine.walking) kotlin.math.abs(sin(engine.walkPhase)) * 4f else 0f
@@ -240,7 +259,7 @@ fun DrawScope.renderField(
                                     Offset(engine.px - sin(engine.yaw) * (110f + off * 140f) - 40f + i * 40f, engine.py - alt * 0.6f + cos(engine.yaw) * (110f + off * 140f)), strokeWidth = 4f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                             }
                         }
-                        drawMountedAt(mount.kind, look, accent, Offset(engine.px, engine.py - alt), mount.kind.saddleHeight(), PLAYER_HEIGHT, engine.yaw, engine.walkPhase, engine.walking || engine.flying, engine.time, pose)
+                        drawMountedAt(mount.kind, look, accent, Offset(engine.px, engine.py - alt), mount.kind.saddleHeight(), PLAYER_HEIGHT, engine.yaw, engine.walkPhase, engine.walking, engine.time, pose, flying = engine.flyAlt)
                     }
                 }
                 PetItem -> if (engine.character.petDef != null) drawPet(engine.petX, engine.petY, engine.time, engine.character.petDef!!, engine.character.petProgress?.stage ?: 1)
@@ -1095,7 +1114,7 @@ internal fun DrawScope.drawPet(x: Float, y: Float, time: Float, def: com.aincrad
 // ---------------------------------------------------------------------------
 
 /** Ketinggian terbang (unit dunia) saat flyAlt = 1. */
-const val FLY_HEIGHT = 220f
+const val FLY_HEIGHT = 120f
 
 internal fun DrawScope.drawEffects(engine: FieldEngine) {
     engine.effects.forEach { e ->

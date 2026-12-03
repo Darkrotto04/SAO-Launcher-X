@@ -264,6 +264,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     /** Stamina terbang maksimal (detik): griffin 25, naga 40; tunggangan lain tidak bisa terbang. */
     val flyMax: Float get() = when (character.mountDef?.kind) {
         com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> 25f
+        com.aincrad.launcher.domain.model.MountKind.PEGASUS -> 30f
+        com.aincrad.launcher.domain.model.MountKind.WYVERN -> 45f
         com.aincrad.launcher.domain.model.MountKind.DRAGON -> 40f
         else -> 0f
     }
@@ -278,7 +280,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     fun toggleFly() {
         if (flying) { land(); return }
-        if (!canFly) { floats += FloatText("Butuh griffin atau naga", px, py - 120f, Color(0xFFFFD54F), false); return }
+        if (!canFly) { floats += FloatText("Butuh tunggangan bersayap (griffin, pegasus, wyvern, naga)", px, py - 120f, Color(0xFFFFD54F), false); return }
         flyBlockReason()?.let { floats += FloatText(it, px, py - 120f, Color(0xFFFF8A80), false); return }
         if (flyStamina < 0f) flyStamina = flyMax
         if (flyStamina < 3f) { floats += FloatText("Stamina terbang belum pulih", px, py - 120f, Color(0xFFFF8A80), false); return }
@@ -505,6 +507,22 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     private var lastChunkKey = Long.MIN_VALUE
     private fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) or (cy.toLong() and 0xffffffffL)
 
+    // ---------------- Duduk istirahat ----------------
+    /** Duduk: HP & MP pulih cepat; berdiri = pulih pelan. Batal saat bergerak, menyerang, atau terkena serangan. */
+    var sitting = false
+        private set
+    fun toggleSit() {
+        if (sitting) { sitting = false; return }
+        when {
+            dead -> return
+            flying -> { floats += FloatText("Mendarat dulu", px, py - 120f, Color(0xFFFFD54F), false); return }
+            mounted -> { floats += FloatText("Turun dari tunggangan dulu", px, py - 120f, Color(0xFFFFD54F), false); return }
+        }
+        sitting = true
+        stopNav(); targetId = null; chase = false; gathering = null
+        floats += FloatText("ISTIRAHAT", px, py - 130f, Color(0xFF69F0AE), false)
+    }
+
     // ---------------- Kemah NPC (zona aman) & titik pencarian quest CARI ----------------
     /** NPC pemberi quest di kemah area ini (null bila tidak ada). */
     val campNpc: com.aincrad.launcher.domain.model.QuestGiver?
@@ -583,13 +601,18 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     /** Muat chunk di sekitar pemain, lepas yang jauh. Murah: hanya bekerja saat pindah chunk. */
+    /** Radius chunk yang dimuat (lebih besar saat kamera zoom jauh). */
+    var chunkRadius = 2
+        set(v) { if (field != v) { field = v; lastChunkKey = Long.MIN_VALUE } }
+
     private fun updateChunks(force: Boolean = false) {
         val cx = (px / CHUNK).toInt()
         val cy = (py / CHUNK).toInt()
         val k = key(cx, cy)
         if (!force && k == lastChunkKey) return
         lastChunkKey = k
-        for (dx in -2..2) for (dy in -2..2) {
+        val rr = chunkRadius
+        for (dx in -rr..rr) for (dy in -rr..rr) {
             val x = cx + dx; val y = cy + dy
             if (x < 0 || y < 0 || x * CHUNK >= worldW || y * CHUNK >= worldH) continue
             val kk = key(x, y)
@@ -599,7 +622,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 decor += c.decor; nodes += c.nodes; monsters += c.monsters
             }
         }
-        val far = chunks.keys.filter { kk -> val x = (kk shr 32).toInt(); val y = kk.toInt(); kotlin.math.abs(x - cx) > 3 || kotlin.math.abs(y - cy) > 3 }
+        val far = chunks.keys.filter { kk -> val x = (kk shr 32).toInt(); val y = kk.toInt(); kotlin.math.abs(x - cx) > rr + 1 || kotlin.math.abs(y - cy) > rr + 1 }
         far.forEach { kk ->
             val c = chunks.remove(kk) ?: return@forEach
             decor.removeAll(c.decor.toSet())
@@ -1415,6 +1438,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     fun pressAttack() {
         if (dead || arenaLocked) return
+        sitting = false
         if (flying) { floats += FloatText("Mendarat dulu untuk bertarung", px, py - 120f, Color(0xFFFFD54F), false); return }
         gathering = null
         val target = acquireTarget(attackRange() + 420f)
@@ -1435,6 +1459,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     fun pressSkill(skill: FieldSkill) {
         if (dead || arenaLocked) return
+        sitting = false
         if (flying && skill != FieldSkill.FIRST_AID) { floats += FloatText("Mendarat dulu untuk bertarung", px, py - 120f, Color(0xFFFFD54F), false); return }
         val i = skill.ordinal
         if (skillCd[i] > 0f) return
@@ -1612,9 +1637,18 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             regenTimer = 0f
             val inCombat = monsters.any { it.mode == MonsterMode.CHASE }
             val mpMul = if (character.hasBranch(ClassBranch.ARCHMAGE)) 1.5f else 1f
-            if (!inCombat) {
-                hp = min(maxHp, hp + max(1, maxHp / 40))
-                mp = min(maxMp, mp + max(1, (maxMp / 30 * mpMul).roundToInt()))
+            if (sitting) {
+                // Duduk: pulih 8% HP & MP tiap 2 detik
+                val dh = max(1, (maxHp * 0.08f).roundToInt()); val dm = max(1, (maxMp * 0.08f * mpMul).roundToInt())
+                if (hp < maxHp) floats += FloatText("+$dh", px - 20f, py - 110f, Color(0xFF69F0AE), false)
+                if (mp < maxMp) floats += FloatText("+$dm", px + 24f, py - 100f, Color(0xFF64B5F6), false)
+                hp = min(maxHp, hp + dh)
+                mp = min(maxMp, mp + dm)
+                effects += Effect(EffectType.HEAL, px, py - 30f, Color(0xFF69F0AE), 60f, 0.8f)
+            } else if (!inCombat) {
+                // Berdiri: pulih pelan
+                hp = min(maxHp, hp + max(1, maxHp / 90))
+                mp = min(maxMp, mp + max(1, (maxMp / 70 * mpMul).roundToInt()))
             } else {
                 mp = min(maxMp, mp + max(1, (1 * mpMul).roundToInt()))
             }
@@ -1625,8 +1659,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             }
         }
 
-        // Gerak manual
+        // Gerak manual (membatalkan duduk)
         val joyLen = hypot(joyX, joyY)
+        if (sitting && (joyLen > 0.15f || dashTime > 0f || hurtAnim > 0.9f || mounted)) sitting = false
         var moved = false
         if (dashTime > 0f) {
             dashTime -= dt
