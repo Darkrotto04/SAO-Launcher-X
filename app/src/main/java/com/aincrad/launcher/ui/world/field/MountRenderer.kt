@@ -20,7 +20,7 @@ fun MountKind.sizeMul(): Float = when (this) {
     MountKind.GRIFFIN -> 1.5f
     MountKind.DRAGON -> 1.9f
     MountKind.PEGASUS -> 1.2f
-    MountKind.WYVERN -> 1.6f
+    MountKind.WYVERN -> 0.7f
     else -> 1f
 }
 
