@@ -469,6 +469,11 @@ internal fun NpcDialog(
     onTeleport: (WorldArea) -> Unit = {},
 ) {
     val colors = SaoTheme.colors
+    // Berbicara dengan NPC memajukan quest TEMUI / ANTAR yang menargetkan NPC ini
+    androidx.compose.runtime.LaunchedEffect(npc.key, npc.role) {
+        val key = if (npc.role == NpcRole.QUEST) "elder" else npc.key
+        if (key.isNotEmpty()) QuestHooks.talk?.invoke(key)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()

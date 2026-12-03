@@ -1747,6 +1747,17 @@ object L {
         m["HP ×1.8, serangan ×1.35, hadiah ×1.8"] = "HP ×1.8, attack ×1.35, rewards ×1.8"
         m["HP ×3.5, serangan ×1.9, hadiah ×3.2"] = "HP ×3.5, attack ×1.9, rewards ×3.2"
         m["Portal labirin tertutup"] = "Labyrinth portal closed"
+        m["★ BALAI WALIKOTA"] = "★ MAYOR'S HALL"
+        m["♛ ISTANA KERAJAAN"] = "♛ ROYAL PALACE"
+        m["Balai Walikota"] = "Mayor's Hall"
+        m["Istana Ironcrest"] = "Ironcrest Palace"
+        m["Penginapan"] = "Inn"
+        m["Perpustakaan"] = "Library"
+        m["Bengkel"] = "Workshop"
+        m["Kapel"] = "Chapel"
+        m["Walikota"] = "Mayor"
+        m["Papan Quest"] = "Quest Board"
+        m["Selesaikan quest sebelumnya dulu."] = "Finish the previous quest first."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

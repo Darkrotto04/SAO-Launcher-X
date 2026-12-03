@@ -44,6 +44,20 @@ import com.aincrad.launcher.domain.model.SideQuests
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.ui.theme.SaoTypography
 
+/** Kait dari UI ke ViewModel: dipanggil saat pemain berbicara dengan NPC (quest TEMUI / ANTAR / CARI). */
+object QuestHooks {
+    @Volatile var talk: ((String) -> Unit)? = null
+    @Volatile var find: ((String) -> Unit)? = null
+}
+
+/** Kota tempat NPC target quest TEMUI/ANTAR berada ("elder" = Dawnhold). */
+fun questTargetCity(def: QuestDef): WorldArea? {
+    if (def.type != QuestType.MEET && def.type != QuestType.DELIVER) return null
+    if (def.targetId == "elder") return WorldArea.TOWN
+    val name = SideQuests.giver(def.targetId)?.city ?: return null
+    return WorldArea.entries.firstOrNull { it.name == name }
+}
+
 /** Navigasi otomatis untuk quest: jalan ke area target, atau jalan ke NPC untuk melapor. */
 sealed interface QuestNav {
     data class Hunt(val area: WorldArea, val monsterId: String? = null) : QuestNav
