@@ -147,7 +147,7 @@ fun InteriorScene(
                 val jl = hypot(joy[0], joy[1])
                 if (jl > 0.15f && !isPaused) {
                     target = null; pending = null
-                    val sp = 300f * dt * jl.coerceAtMost(1f)
+                    val sp = 480f * dt * jl.coerceAtMost(1f)
                     val dx = joy[0] / jl; val dy = joy[1] / jl
                     val nx = px + dx * sp; val ny = py + dy * sp
                     when {
@@ -172,7 +172,7 @@ fun InteriorScene(
                             else { bubble = r to r.lines.getOrElse(lineIdx % r.lines.size.coerceAtLeast(1)) { "…" }; bubbleT = 3.5f; lineIdx++ }
                         }
                     } else {
-                        val sp = 300f * dt
+                        val sp = 480f * dt
                         val dx = (t.x - px) / d; val dy = (t.y - py) / d
                         val nx = px + dx * min(sp, d); val ny = py + dy * min(sp, d)
                         when {
@@ -190,7 +190,7 @@ fun InteriorScene(
                     }
                 }
                 walking = moving
-                if (moving) phase += dt * 9f
+                if (moving) phase += dt * 12f
                 // Pintu keluar
                 if (py < RH - 140f) exitArmed = true
                 if (exitArmed && py > RH - 60f && abs(px - RW / 2f) < 90f) { exitArmed = false; exit() }

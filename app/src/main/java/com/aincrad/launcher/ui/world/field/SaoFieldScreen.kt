@@ -144,10 +144,10 @@ fun SaoFieldScreen(
         }
     }
 
-    // Joystick
-    var joyCenter by remember { mutableStateOf<Offset?>(null) }
+    // Joystick tetap di kiri bawah (seragam dengan kota & rumah); sentuh di mana saja di sisi kiri untuk menggerakkan
+    var joyActive by remember { mutableStateOf(false) }
     var joyKnob by remember { mutableStateOf(Offset.Zero) }
-    val joyRadius = with(density) { 56.dp.toPx() }
+    val joyRadius = with(density) { 62.dp.toPx() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Skala: pemain (120 unit) ≈ 78dp tinggi di layar
@@ -174,8 +174,8 @@ fun SaoFieldScreen(
                 .width(maxWidth * 0.55f)
                 .pointerInput(Unit) {
                     detectDragGestures(
-                        onDragStart = { p ->
-                            joyCenter = p
+                        onDragStart = { _ ->
+                            joyActive = true
                             joyKnob = Offset.Zero
                         },
                         onDrag = { change, drag ->
@@ -188,24 +188,25 @@ fun SaoFieldScreen(
                             engine.joyY = k.y / joyRadius
                         },
                         onDragEnd = {
-                            joyCenter = null
+                            joyActive = false
+                            joyKnob = Offset.Zero
                             engine.joyX = 0f
                             engine.joyY = 0f
                         },
                         onDragCancel = {
-                            joyCenter = null
+                            joyActive = false
+                            joyKnob = Offset.Zero
                             engine.joyX = 0f
                             engine.joyY = 0f
                         },
                     )
                 },
         ) {
-            joyCenter?.let { c ->
-                Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(Color.White.copy(alpha = 0.12f), radius = joyRadius, center = c)
-                    drawCircle(Color.White.copy(alpha = 0.5f), radius = joyRadius, center = c, style = Stroke(width = 3f))
-                    drawCircle(Color.White.copy(alpha = 0.7f), radius = joyRadius * 0.42f, center = c + joyKnob)
-                }
+            Canvas(Modifier.fillMaxSize()) {
+                val c = Offset(with(density) { 24.dp.toPx() } + joyRadius, size.height - with(density) { 30.dp.toPx() } - joyRadius)
+                drawCircle(Color.Black.copy(alpha = 0.22f), radius = joyRadius, center = c)
+                drawCircle(Color.White.copy(alpha = if (joyActive) 0.7f else 0.4f), radius = joyRadius, center = c, style = Stroke(width = 3f))
+                drawCircle(Color.White.copy(alpha = if (joyActive) 0.8f else 0.5f), radius = joyRadius * 0.42f, center = c + joyKnob)
             }
         }
 
@@ -394,13 +395,13 @@ fun SaoFieldScreen(
                 NoticeBanner(notice, noticeId, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 70.dp))
             }
 
-            // Kiri bawah: potion
-            Row(
+            // Potion di dekat tombol skill (kiri bawah khusus joystick)
+            Column(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
+                    .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(end = 290.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 PotionSlot(Color(0xFFE91E63), engine.character.bag[BagItems.HP_POTION] ?: 0) { engine.usePotion(BagItems.HP_POTION) }
                 PotionSlot(Color(0xFF2196F3), engine.character.bag[BagItems.MP_POTION] ?: 0) { engine.usePotion(BagItems.MP_POTION) }
@@ -421,6 +422,7 @@ fun SaoFieldScreen(
                     tint = colors.accent,
                     modifier = Modifier.align(Alignment.BottomEnd),
                     repeatMs = 180L,
+                    cooldown = { engine.attackCd to engine.profile.cooldown },
                 ) { engine.pressAttack() }
                 // 3 slot skill gulungan (atur di menu Skill)
                 listOf(FieldSkill.SCROLL_1 to Pair((-160).dp, (-40).dp), FieldSkill.SCROLL_2 to Pair((-146).dp, (-110).dp), FieldSkill.SCROLL_3 to Pair((-226).dp, (-12).dp)).forEach { (fs, off) ->
@@ -434,14 +436,7 @@ fun SaoFieldScreen(
                         ) { Text("+", style = SaoTypography.itemTitle, color = Color.White.copy(alpha = 0.7f)) }
                     } else SkillButton(
                         engine, fs,
-                        when (sk.element) {
-                            Element.FIRE -> SkillGlyph.FIRE
-                            Element.WIND -> SkillGlyph.SPIN
-                            Element.EARTH -> SkillGlyph.SHIELD
-                            Element.LIGHTNING -> SkillGlyph.ARROW
-                            Element.SHADOW -> SkillGlyph.DAGGERS
-                            else -> SkillGlyph.HOLY
-                        },
+                        sk.glyph(),
                         sk.label.substringBefore(' ').uppercase(),
                         Modifier.align(Alignment.BottomEnd).offset(x = off.first, y = off.second), onPlaySound,
                         ring = Color(sk.element.color),
@@ -460,8 +455,11 @@ fun SaoFieldScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     val dcd by androidx.compose.runtime.produceState(0f, engine) { while (true) { androidx.compose.runtime.withFrameNanos { }; value = engine.dashCd } }
-                    if (dcd > 0f) Text("%.1f".format(dcd), style = SaoTypography.chip.copy(fontSize = 13.sp), color = Color.White)
-                    else Text("DASH", style = SaoTypography.chip.copy(fontSize = 10.sp), color = Color.White)
+                    GreyGlyph(SkillGlyph.DASH, dcd > 0f, Modifier.size(28.dp).offset(y = (-4).dp))
+                    if (dcd > 0f) {
+                        CooldownSweep((dcd / 1.1f).coerceIn(0f, 1f), Color(0xFFFFD54F))
+                        CooldownNumber(dcd, 14.sp)
+                    } else Text("DASH", style = SaoTypography.chip.copy(fontSize = 8.sp), color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
                 }
                 // LARI (toggle)
                 Text(
@@ -482,15 +480,7 @@ fun SaoFieldScreen(
                 val br = character.branch
                 SkillButton(
                     engine, FieldSkill.WHIRL,
-                    when (br?.cls) {
-                        null -> SkillGlyph.SPIN
-                        com.aincrad.launcher.domain.model.CharClass.KNIGHT -> if (br == com.aincrad.launcher.domain.model.ClassBranch.PALADIN) SkillGlyph.HOLY else SkillGlyph.SHIELD
-                        com.aincrad.launcher.domain.model.CharClass.MAGE -> if (br == com.aincrad.launcher.domain.model.ClassBranch.SUMMONER) SkillGlyph.HOLY else SkillGlyph.FIRE
-                        com.aincrad.launcher.domain.model.CharClass.ASSASSIN -> SkillGlyph.DAGGERS
-                        com.aincrad.launcher.domain.model.CharClass.ARCHER -> SkillGlyph.ARROW
-                        com.aincrad.launcher.domain.model.CharClass.CLERIC -> if (br == com.aincrad.launcher.domain.model.ClassBranch.SAINT) SkillGlyph.HEAL else SkillGlyph.HOLY
-                        com.aincrad.launcher.domain.model.CharClass.SWORDSMAN -> SkillGlyph.SWORD
-                    },
+                    br?.glyph() ?: SkillGlyph.SPIN,
                     br?.skillShort ?: "PUTAR",
                     Modifier.align(Alignment.BottomEnd).offset(x = (-74).dp, y = (-72).dp), onPlaySound,
                     ring = br?.let { Color(it.color) } ?: Color(0xFF80DEEA),
@@ -891,7 +881,11 @@ private fun PotionSlot(color: Color, count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ActionButton(glyph: SkillGlyph, label: String, size: Dp, tint: Color, modifier: Modifier, repeatMs: Long = 0L, onClick: () -> Unit) {
+private fun ActionButton(glyph: SkillGlyph, label: String, size: Dp, tint: Color, modifier: Modifier, repeatMs: Long = 0L, cooldown: (() -> Pair<Float, Float>)? = null, onClick: () -> Unit) {
+    val cdPair by androidx.compose.runtime.produceState(0f to 1f, cooldown) {
+        if (cooldown != null) while (true) { androidx.compose.runtime.withFrameNanos { }; value = cooldown() }
+    }
+    val cdFrac = if (cdPair.first > 0f) (cdPair.first / cdPair.second.coerceAtLeast(0.05f)).coerceIn(0f, 1f) else 0f
     Box(
         modifier = modifier
             .size(size)
@@ -901,7 +895,11 @@ private fun ActionButton(glyph: SkillGlyph, label: String, size: Dp, tint: Color
             .pressAction(repeatMs, onClick),
         contentAlignment = Alignment.Center,
     ) {
-        SkillGlyphIcon(glyph, Modifier.size(size * 0.56f).offset(y = (-6).dp))
+        GreyGlyph(glyph, cdFrac > 0f, Modifier.size(size * 0.56f).offset(y = (-6).dp))
+        if (cdFrac > 0f) {
+            CooldownSweep(cdFrac, tint)
+            if (cdPair.first >= 0.3f) CooldownNumber(cdPair.first, 18.sp)
+        }
         Text(
             label,
             style = SaoTypography.chip.copy(fontSize = 10.sp),
@@ -950,9 +948,7 @@ private fun SkillButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.graphicsLayer { alpha = if (fraction > 0f || locked) 0.35f else 1f }) {
-            SkillGlyphIcon(glyph, Modifier.size(30.dp).offset(y = (-4).dp))
-        }
+        GreyGlyph(glyph, fraction > 0f || locked, Modifier.size(32.dp).offset(y = (-4).dp))
         if (fraction <= 0f && !locked) Text(
             label,
             style = SaoTypography.chip.copy(fontSize = 8.sp),
@@ -964,17 +960,8 @@ private fun SkillButton(
                 Text("LV ${skill.unlock.level}", style = SaoTypography.chip, color = Color(0xFFFFD54F))
             }
         } else if (fraction > 0f) {
-            Canvas(Modifier.fillMaxSize()) {
-                // Sapuan gelap searah jarum jam + cincin progres (seperti Mobile Legends)
-                drawArc(Color(0xA6000000), -90f + 360f * (1f - fraction), 360f * fraction, useCenter = true)
-                drawArc(ring, -90f, 360f * (1f - fraction), useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(3.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            }
-            Text(
-                if (cd < 10f) "%.1f".format(cd) else "${cd.roundToInt()}",
-                style = SaoTypography.itemTitle.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(1f, 1f), 4f)),
-                color = Color.White,
-            )
+            CooldownSweep(fraction, ring)
+            CooldownNumber(cd, 20.sp)
         } else if (noMp) {
             Box(Modifier.fillMaxSize().background(Color(0x663949AB)), contentAlignment = Alignment.BottomCenter) {
                 Text("MP", style = SaoTypography.chip.copy(fontSize = 9.sp), color = Color(0xFF90CAF9), modifier = Modifier.padding(bottom = 4.dp))
@@ -1037,4 +1024,41 @@ private fun RegionTransition(engine: FieldEngine) {
             Text(r.levels + " · " + r.mood, style = SaoTypography.itemCaption.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(1f, 1f), 4f)), color = Color(0xFFFFE082), textAlign = TextAlign.Center)
         }
     }
+}
+
+
+/** Ikon skill; abu-abu (tanpa warna) saat cooldown / terkunci. */
+@Composable
+internal fun GreyGlyph(glyph: SkillGlyph, grey: Boolean, modifier: Modifier) {
+    Canvas(
+        modifier
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = if (grey) 0.75f else 1f },
+    ) {
+        drawGlyph(glyph)
+        if (grey) drawRect(Color.Gray, blendMode = androidx.compose.ui.graphics.BlendMode.Saturation)
+    }
+}
+
+/** Sapuan cooldown berputar searah jarum jam: area gelap menyusut + jarum terang di tepinya. */
+@Composable
+internal fun CooldownSweep(fraction: Float, ring: Color) {
+    Canvas(Modifier.fillMaxSize()) {
+        val start = -90f + 360f * (1f - fraction)
+        drawArc(Color(0x99000000), start, 360f * fraction, useCenter = true)
+        drawArc(ring, -90f, 360f * (1f - fraction), useCenter = false, style = Stroke(3.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        val a = Math.toRadians(start.toDouble())
+        val r = size.minDimension / 2f
+        drawLine(Color.White.copy(alpha = 0.85f), center, Offset(center.x + kotlin.math.cos(a).toFloat() * r, center.y + kotlin.math.sin(a).toFloat() * r), strokeWidth = 2.dp.toPx())
+    }
+}
+
+/** Angka hitung mundur cooldown. */
+@Composable
+internal fun CooldownNumber(cd: Float, size: androidx.compose.ui.unit.TextUnit) {
+    Text(
+        if (cd < 10f) "%.1f".format(cd) else "${cd.roundToInt()}",
+        style = SaoTypography.itemTitle.copy(fontSize = size, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(1f, 1f), 4f)),
+        color = Color.White,
+    )
 }
