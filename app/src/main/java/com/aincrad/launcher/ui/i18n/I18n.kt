@@ -1730,6 +1730,15 @@ object L {
         m["Kahyangan Nirvana"] = "Nirvana Sky Haven"
         m["Pulau melayang di atas awan: kuil emas, taman surga dan Gerbang Nirvana. Lantai terakhir Aincrad."] = "A floating island above the clouds: a golden temple, heavenly gardens and the Nirvana Gate. The final floor of Aincrad."
         m["Joystick atau ketuk lantai untuk berjalan · ketuk penghuni untuk bicara · jalan ke pintu bawah untuk keluar"] = "Use the joystick or tap the floor to walk · tap a resident to talk · walk to the bottom door to leave"
+        m["Butuh griffin atau naga"] = "Needs a griffin or dragon"
+        m["Tidak bisa terbang di Colosseum"] = "Cannot fly in the Colosseum"
+        m["Langit-langit labirin terlalu rendah"] = "The labyrinth ceiling is too low"
+        m["Stamina terbang belum pulih"] = "Flight stamina not recovered yet"
+        m["TERBANG!"] = "FLY!"
+        m["MENDARAT"] = "LAND"
+        m["TERBANG"] = "FLY"
+        m["Stamina terbang habis"] = "Out of flight stamina"
+        m["Mendarat dulu untuk bertarung"] = "Land first to fight"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -2004,6 +2013,7 @@ object L {
         m["{0} hasil untuk \"{1}\""] = "{0} results for \"{1}\""
         m["{0} pesan · {1} pengirim"] = "{0} messages · {1} senders"
         m["{0} pesan · terakhir {1}"] = "{0} messages · last {1}"
+        m["COMBO x4 · {0}"] = "COMBO x4 · {0}"
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {

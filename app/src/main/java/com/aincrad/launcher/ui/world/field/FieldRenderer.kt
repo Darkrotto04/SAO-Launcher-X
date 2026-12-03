@@ -112,6 +112,11 @@ fun DrawScope.renderField(
         camera.cx += (tx - camera.cx) * k
         camera.cy += (ty - camera.cy) * k
     }
+    // Guncangan layar saat skill besar / finisher
+    if (engine.shake > 0f) {
+        camera.cx += (kotlin.math.sin(engine.time * 90f) * 9f) * engine.shake
+        camera.cy += (kotlin.math.cos(engine.time * 77f) * 7f) * engine.shake
+    }
     val halfW = size.width / s / 2f
     val halfH = size.height / s / 2f
     val left = camera.cx - halfW
@@ -172,11 +177,11 @@ fun DrawScope.renderField(
                         bob = if (engine.walking) 0f else sin(engine.time * 2.6f) * 1.1f,
                         blink = (engine.time % 3.6f) > 3.45f,
                         swing = if (engine.attackAnim > 0f) 1f - engine.attackAnim else 0f,
-                        combo = engine.combo,
+                        combo = engine.comboStep,
                         stance = engine.stance,
                         mounted = mount != null,
                         hurt = engine.hurtAnim,
-                        yaw = engine.yaw,
+                        yaw = engine.yaw + (if (engine.spinAnim > 0f) (1f - engine.spinAnim) * 6.283f else 0f),
                         pitch = 0.35f,
                     )
                     if (mount == null) {
@@ -185,7 +190,18 @@ fun DrawScope.renderField(
                     } else {
                         val saddle = engine.py - mount.kind.riderHeight()
                         val bounce = if (engine.walking) kotlin.math.abs(sin(engine.walkPhase)) * 4f else 0f
-                        drawMountedAt(mount.kind, look, accent, Offset(engine.px, engine.py), mount.kind.saddleHeight(), PLAYER_HEIGHT, engine.yaw, engine.walkPhase, engine.walking, engine.time, pose)
+                        val alt = engine.flyAlt * FLY_HEIGHT
+                        if (alt > 1f) {
+                            // Bayangan di tanah mengecil saat terbang tinggi + jejak angin
+                            val k = 1f - engine.flyAlt * 0.45f
+                            drawOval(Color.Black.copy(alpha = 0.28f * k), topLeft = Offset(engine.px - 70f * k, engine.py - 14f * k), size = Size(140f * k, 28f * k))
+                            if (engine.walking) for (i in 0 until 3) {
+                                val off = ((engine.time * 3f + i / 3f) % 1f)
+                                drawLine(Color.White.copy(alpha = 0.5f * (1f - off)), Offset(engine.px - sin(engine.yaw) * (60f + off * 120f) - 40f + i * 40f, engine.py - alt * 0.6f + cos(engine.yaw) * (60f + off * 120f)),
+                                    Offset(engine.px - sin(engine.yaw) * (110f + off * 140f) - 40f + i * 40f, engine.py - alt * 0.6f + cos(engine.yaw) * (110f + off * 140f)), strokeWidth = 4f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            }
+                        }
+                        drawMountedAt(mount.kind, look, accent, Offset(engine.px, engine.py - alt), mount.kind.saddleHeight(), PLAYER_HEIGHT, engine.yaw, engine.walkPhase, engine.walking || engine.flying, engine.time, pose)
                     }
                 }
                 PetItem -> if (engine.character.petDef != null) drawPet(engine.petX, engine.petY, engine.time, engine.character.petDef!!, engine.character.petProgress?.stage ?: 1)
@@ -209,7 +225,7 @@ fun DrawScope.renderField(
                 label(textMeasurer, n.type.label, n.x, n.y - 64f, Color(0xFFFFF59D), s)
             }
         }
-        val nameY = engine.py - PLAYER_HEIGHT - 20f - (engine.character.mountDef?.kind?.riderHeight()?.minus(20f) ?: 0f)
+        val nameY = engine.py - PLAYER_HEIGHT - 20f - (engine.character.mountDef?.kind?.riderHeight()?.minus(20f) ?: 0f) - engine.flyAlt * FLY_HEIGHT
         if (!engine.dead) label(textMeasurer, playerName, engine.px, nameY, Color.White, s)
         engine.character.petDef?.let { pd ->
             val pp = engine.character.petProgress ?: com.aincrad.launcher.domain.model.PetProgress()
@@ -938,10 +954,35 @@ internal fun DrawScope.drawPet(x: Float, y: Float, time: Float, def: com.aincrad
 // Efek
 // ---------------------------------------------------------------------------
 
+/** Ketinggian terbang (unit dunia) saat flyAlt = 1. */
+const val FLY_HEIGHT = 220f
+
 internal fun DrawScope.drawEffects(engine: FieldEngine) {
     engine.effects.forEach { e ->
         val p = (e.t / e.duration).coerceIn(0f, 1f)
         val a = 1f - p
+        // Lapisan tambahan agar skill elemen lebih terlihat: kilat cahaya awal + bekas di tanah + serpihan
+        val elemCol = when (e.type) {
+            EffectType.FIRE -> Color(0xFFFF7043); EffectType.ICE -> Color(0xFF81D4FA); EffectType.EARTH -> Color(0xFFA1887F)
+            EffectType.LIGHTNING -> Color(0xFFFFEB3B); EffectType.HOLY -> Color(0xFFFFF59D); EffectType.SHADOW -> Color(0xFFB388FF)
+            EffectType.WIND -> Color(0xFF80CBC4); else -> null
+        }
+        if (elemCol != null) {
+            val flash = (1f - p / 0.3f).coerceIn(0f, 1f)
+            if (flash > 0f) {
+                val fr = e.radius * (1.1f + (1f - flash) * 0.5f)
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = flash * 0.7f), elemCol.copy(alpha = flash * 0.45f), Color.Transparent), center = Offset(e.x, e.y), radius = fr), radius = fr, center = Offset(e.x, e.y))
+            }
+            val gr = e.radius * (0.6f + p * 0.6f)
+            drawOval(elemCol.copy(alpha = a * 0.28f), topLeft = Offset(e.x - gr, e.y + 20f - gr * 0.3f), size = Size(gr * 2f, gr * 0.6f))
+            drawOval(elemCol.copy(alpha = a * 0.8f), topLeft = Offset(e.x - gr, e.y + 20f - gr * 0.3f), size = Size(gr * 2f, gr * 0.6f), style = Stroke(width = 5f * a + 1f))
+            for (i in 0 until 14) {
+                val ang = i * 0.449f + e.x * 0.01f
+                val dd = e.radius * (0.2f + p * 1.1f) * (0.6f + (i % 3) * 0.2f)
+                drawCircle(if (i % 2 == 0) Color.White.copy(alpha = a) else elemCol.copy(alpha = a), radius = (6f - (i % 3) * 1.5f) * a + 1f,
+                    center = Offset(e.x + cos(ang) * dd, e.y + sin(ang) * dd * 0.5f - p * 40f * ((i % 4) / 3f)))
+            }
+        }
         when (e.type) {
             EffectType.CLEAVE -> {
                 // Sapuan lebar di depan pemain: 3 lapis busur bercahaya

@@ -300,12 +300,15 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     // ---------- Lengan & senjata ----------
     val (wind, strike, recover) = swingPhases(pose.swing)
     val attacking = pose.swing > 0f
-    val odd = pose.combo % 2 == 1
+    // 4 gerakan kombo: 0 tebas turun, 1 tebas naik, 2 hantam dari atas kepala, 3 tebasan putar (finisher)
+    val move = ((pose.combo % 4) + 4) % 4
     var angL = mix(-sw * 0.7f + 0.25f, 0.9f, stance)
     var angR = mix(sw * 0.7f, 0.45f, stance)
     if (attacking) {
-        val up = if (odd) 0.2f else 3.6f
-        val down = if (odd) 2.6f else 1.1f
+        val up = when (move) { 0 -> 3.6f; 1 -> 0.2f; 2 -> 4.3f; else -> 1.7f }
+        val down = when (move) { 0 -> 1.1f; 1 -> 2.6f; 2 -> 0.35f; else -> 1.55f }
+        if (move == 2) angR = mix(angR, 3.4f, wind * (1f - recover)) // dua tangan terangkat
+        if (move == 3) angR = mix(angR, -0.6f, wind * (1f - recover)) // tangan kiri terbuka untuk keseimbangan
         val a1 = mix(angL, up, wind)
         val a2 = mix(a1, down, strike)
         angL = mix(a2, angL, recover)

@@ -424,6 +424,20 @@ fun SaoFieldScreen(
                     repeatMs = 180L,
                     cooldown = { engine.attackCd to engine.profile.cooldown },
                 ) { engine.pressAttack() }
+                // Indikator kombo 4 langkah di atas tombol SERANG
+                val comboUi by androidx.compose.runtime.produceState(-1, engine) {
+                    while (true) { androidx.compose.runtime.withFrameNanos { }; value = if (engine.comboWindow > 0f) engine.comboStep else -1 }
+                }
+                if (comboUi >= 0) Row(
+                    Modifier.align(Alignment.BottomEnd).offset(x = (-14).dp, y = (-88).dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for (i in 0..3) Box(
+                        Modifier.size(if (i == 3) 12.dp else 9.dp).clip(CircleShape)
+                            .background(if (i <= comboUi) (if (i == 3) Color(0xFFFF7043) else Color(0xFFFFD54F)) else Color(0x66FFFFFF)),
+                    )
+                }
                 // 3 slot skill gulungan (atur di menu Skill)
                 listOf(FieldSkill.SCROLL_1 to Pair((-160).dp, (-40).dp), FieldSkill.SCROLL_2 to Pair((-146).dp, (-110).dp), FieldSkill.SCROLL_3 to Pair((-226).dp, (-12).dp)).forEach { (fs, off) ->
                     val sk = engine.scrollOf(fs)
@@ -460,6 +474,31 @@ fun SaoFieldScreen(
                         CooldownSweep((dcd / 1.1f).coerceIn(0f, 1f), Color(0xFFFFD54F))
                         CooldownNumber(dcd, 14.sp)
                     } else Text("DASH", style = SaoTypography.chip.copy(fontSize = 8.sp), color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
+                }
+                // TERBANG (griffin / naga) + stamina terbang
+                if (engine.canFly) {
+                    val fly by androidx.compose.runtime.produceState(Triple(false, 0f, 1f), engine) {
+                        while (true) { androidx.compose.runtime.withFrameNanos { }; value = Triple(engine.flying, engine.flyStamina.coerceAtLeast(0f), engine.flyMax) }
+                    }
+                    Column(
+                        Modifier.align(Alignment.TopEnd).offset(x = (-168).dp, y = (-10).dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            if (fly.first) "MENDARAT" else "TERBANG",
+                            style = SaoTypography.chip,
+                            color = if (fly.first) Color.Black else Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (fly.first) Color(0xFFB388FF) else Panel)
+                                .border(1.dp, Color(0xFFB388FF), RoundedCornerShape(50))
+                                .pressAction { onPlaySound(SaoSfx.CLICK); engine.toggleFly() }
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                        Box(Modifier.padding(top = 3.dp).width(74.dp).height(5.dp).clip(RoundedCornerShape(50)).background(Color(0x88000000))) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth((fly.second / fly.third.coerceAtLeast(1f)).coerceIn(0f, 1f)).background(if (fly.second < 6f) Color(0xFFFF8A80) else Color(0xFFB388FF)))
+                        }
+                    }
                 }
                 // LARI (toggle)
                 Text(
