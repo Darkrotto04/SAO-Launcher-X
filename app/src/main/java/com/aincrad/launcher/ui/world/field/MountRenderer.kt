@@ -36,11 +36,11 @@ fun MountKind.scale(): Float = when (this) {
 } * sizeMul()
 
 /** Tinggi duduk penunggang (naga: di pangkal leher, lebih tinggi dari punggung). */
-fun MountKind.riderHeight(): Float = saddleHeight() * (if (this == MountKind.DRAGON || this == MountKind.WYVERN) 1.12f else 1f)
+fun MountKind.riderHeight(): Float = saddleHeight() * (if (this == MountKind.DRAGON || this == MountKind.WYVERN) 1.04f else 1f)
 
 /** Titik duduk penunggang di tampilan samping 2D: (maju, tinggi) dalam unit dunia sebelum transformasi kartu. */
 fun MountKind.seat2D(): Pair<Float, Float> = when (this) {
-    MountKind.DRAGON, MountKind.WYVERN -> 50f * scale() to 88f * scale()
+    MountKind.DRAGON, MountKind.WYVERN -> 26f * scale() to 82f * scale()
     else -> -4f to saddleHeight()
 }
 

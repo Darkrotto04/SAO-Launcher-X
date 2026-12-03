@@ -1041,10 +1041,11 @@ fun DrawScope.drawMountedAt(
     }
 
     // ---------- Pelana & pijakan (naga: di pangkal leher) ----------
-    val neckT = 0.38f
+    // Naga & wyvern: duduk di pangkal leher (pertemuan leher & bahu), bukan dekat kepala
+    val neckT = 0.06f
     val seatY = if (isDragon) neckBase.y + (headPos.y - neckBase.y) * neckT + R * 0.5f else by + R
     val seatZ = if (isDragon) neckBase.z + (headPos.z - neckBase.z) * neckT else 0f
-    val seatW = if (isDragon) R * 0.6f else W
+    val seatW = if (isDragon) W * 0.9f else W
     val sadK = if (isDragon) 0.6f else 1f
     ell(V3(0f, seatY - 1f, seatZ), V3(seatW + 1.5f, 2.2f, 11f * sadK), lerp(accent, Color.Black, 0.35f)) // selimut
     ell(V3(0f, seatY + 1f, seatZ - 1f), V3(seatW * 0.75f, 2.4f, 7.5f * sadK), Color(0xFF5D3A22), strong = true)
