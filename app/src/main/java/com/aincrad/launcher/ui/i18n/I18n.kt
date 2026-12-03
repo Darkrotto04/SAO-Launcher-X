@@ -1739,6 +1739,14 @@ object L {
         m["TERBANG"] = "FLY"
         m["Stamina terbang habis"] = "Out of flight stamina"
         m["Mendarat dulu untuk bertarung"] = "Land first to fight"
+        m["PORTAL LABIRIN KOBOLD"] = "KOBOLD LABYRINTH PORTAL"
+        m["Pilih tingkat kesulitan"] = "Choose a difficulty"
+        m["Party online menyusul: nanti stat boss dikali jumlah anggota yang masuk."] = "Online party coming later: boss stats will be multiplied by the number of members who enter."
+        m["Monster lebih lemah, hadiah ×0.7"] = "Weaker monsters, rewards ×0.7"
+        m["Standar"] = "Standard"
+        m["HP ×1.8, serangan ×1.35, hadiah ×1.8"] = "HP ×1.8, attack ×1.35, rewards ×1.8"
+        m["HP ×3.5, serangan ×1.9, hadiah ×3.2"] = "HP ×3.5, attack ×1.9, rewards ×3.2"
+        m["Portal labirin tertutup"] = "Labyrinth portal closed"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -2014,6 +2022,8 @@ object L {
         m["{0} pesan · {1} pengirim"] = "{0} messages · {1} senders"
         m["{0} pesan · terakhir {1}"] = "{0} messages · last {1}"
         m["COMBO x4 · {0}"] = "COMBO x4 · {0}"
+        m["Pemain: {0} · stat boss × {1}"] = "Players: {0} · boss stats × {1}"
+        m["LABIRIN · {0}"] = "LABYRINTH · {0}"
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {

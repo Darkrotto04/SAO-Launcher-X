@@ -505,6 +505,56 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     private var lastChunkKey = Long.MIN_VALUE
     private fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) or (cy.toLong() and 0xffffffffL)
 
+    // ---------------- Dungeon: portal kesulitan ----------------
+    var dungeonDiff = DungeonDifficulty.NORMAL
+        private set
+    /** Pintu labirin terbuka (kesulitan sudah dipilih untuk kunjungan ini). */
+    var dungeonOpen = false
+        private set
+    /** Jumlah pemain yang ikut masuk (party online menyusul; sekarang solo = 1). Stat boss × jumlah ini. */
+    var partySize = 1
+    val nearDungeonPortal: Boolean
+        get() = region.landmark == Landmark.LABYRINTH && !dungeonOpen && !dead && hypot(px - Dungeon.portal.x, py - Dungeon.portal.y) < 230f
+
+    /** Pilih kesulitan di portal: monster labirin dibuat ulang lalu pemain diteleport ke dalam. */
+    fun enterDungeon(d: DungeonDifficulty) {
+        dungeonDiff = d
+        dungeonOpen = true
+        reloadDungeonChunks()
+        effects += Effect(EffectType.RING, px, py - 20f, d.color, 220f, 0.6f)
+        px = Dungeon.entrance.x - 420f
+        py = Dungeon.entrance.y
+        effects += Effect(EffectType.BURST, px, py - 40f, d.color, 200f, 0.7f)
+        floats += FloatText("LABIRIN · ${d.label.uppercase()}", px, py - 160f, d.color, true)
+        shake = 0.6f
+    }
+
+    private fun reloadDungeonChunks() {
+        val db = Dungeon.bounds
+        chunks.keys.filter { kk ->
+            val x = (kk shr 32).toInt(); val y = kk.toInt()
+            x * CHUNK < db.right && (x + 1) * CHUNK > db.left && y * CHUNK < db.bottom && (y + 1) * CHUNK > db.top
+        }.forEach { kk ->
+            val c = chunks.remove(kk) ?: return@forEach
+            decor.removeAll(c.decor.toSet()); nodes.removeAll(c.nodes.toSet()); monsters.removeAll(c.monsters.toSet())
+        }
+        targetId = null
+        updateChunks(force = true)
+    }
+
+    /** Skala monster di dalam labirin sesuai kesulitan; boss juga × jumlah pemain. */
+    private fun dz(def: MonsterDef, x: Float, y: Float, boss: Boolean): MonsterDef {
+        if (region.landmark != Landmark.LABYRINTH || !Dungeon.inside(x, y)) return def
+        val d = dungeonDiff
+        val n = if (boss) partySize.coerceAtLeast(1) else 1
+        return def.copy(
+            maxHp = (def.maxHp * d.hp * n).toInt().coerceAtLeast(1),
+            attack = (def.attack * d.atk * n).toInt().coerceAtLeast(1),
+            exp = (def.exp * d.reward).toLong().coerceAtLeast(1L),
+            col = (def.col * d.reward).toLong().coerceAtLeast(1L),
+        )
+    }
+
     /** Muat chunk di sekitar pemain, lepas yang jauh. Murah: hanya bekerja saat pindah chunk. */
     private fun updateChunks(force: Boolean = false) {
         val cx = (px / CHUNK).toInt()
@@ -580,7 +630,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     val zone: FieldZone get() = region.zoneAt(px, py)
 
     private fun blocked(x: Float, y: Float, pad: Float = 18f): Boolean = when (region.landmark) {
-        Landmark.LABYRINTH -> Dungeon.blocked(x, y, pad)
+        Landmark.LABYRINTH -> Dungeon.blocked(x, y, pad) || (!dungeonOpen && x > Dungeon.barrier.left - pad && x < Dungeon.barrier.right + pad && y > Dungeon.barrier.top - pad && y < Dungeon.barrier.bottom + pad)
         Landmark.ARENA -> !inArenaFloor(x, y, pad) || FieldRegions.arenaRocks.any { r ->
             val dx = (x - r.x) / (r.r + pad)
             val dy = (y - r.y) / (r.r * FieldRegions.ArenaRock.FLAT + pad)
@@ -650,12 +700,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 var x = c.x + r.nextFloat() * 520f - 260f
                 var y = c.y + r.nextFloat() * 520f - 260f
                 if (blocked(x, y, 30f) || inPond(x, y, 40f)) { x = c.x; y = c.y }
-                mons += FieldMonster(nextId++, scaledTo(def, lv + r.nextInt(3) - 1), x, y)
+                mons += FieldMonster(nextId++, dz(scaledTo(def, lv + r.nextInt(3) - 1), x, y, false), x, y)
             }
         }
         // Mini boss & boss utama di chunk ini
         bosses.filter { b -> b.at.x >= x0 && b.at.x < x0 + CHUNK && b.at.y >= y0 && b.at.y < y0 + CHUNK }.forEach { b ->
-            mons += FieldMonster(nextId++, bossDef(b.baseId, b.name, b.level, b.rank, b.drop), b.at.x, b.at.y, rank = b.rank, sizeMul = if (b.rank == 2) 1.9f else 1.45f)
+            mons += FieldMonster(nextId++, dz(bossDef(b.baseId, b.name, b.level, b.rank, b.drop), b.at.x, b.at.y, true), b.at.x, b.at.y, rank = b.rank, sizeMul = if (b.rank == 2) 1.9f else 1.45f)
         }
         return Chunk(dec, nds, mons)
     }
@@ -673,7 +723,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 val c = when {
                     region.landmark == Landmark.ARENA -> if (inArenaFloor(x, y)) 0xFFE3C48A.toInt() else 0xFF8D7B68.toInt()
                     inPond(x, y) -> 0xFF2E8BC9.toInt()
-                    region.landmark == Landmark.LABYRINTH && Dungeon.inside(x, y) -> 0xFF4A4552.toInt()
+                    region.landmark == Landmark.LABYRINTH && Dungeon.inside(x, y) -> if (Dungeon.blocked(x, y, 0f)) 0xFFC9A66B.toInt() else 0xFFB7CFD6.toInt()
                     else -> when (biomeAt(x, y)) {
                         Biome.MEADOW -> 0xFF7CB342.toInt()
                         Biome.FOREST -> 0xFF2E6B2A.toInt()
@@ -696,6 +746,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         worldW = r.w
         worldH = r.h
         if (flying && (r.landmark == Landmark.LABYRINTH || r.landmark == Landmark.ARENA)) { flying = false; flyAlt = 0f }
+        dungeonOpen = false
         chunks.clear(); decor.clear(); nodes.clear(); monsters.clear(); floats.clear(); effects.clear()
         allies.clear(); scheduled.clear(); sanctuary = null
         lastChunkKey = Long.MIN_VALUE
@@ -1488,6 +1539,11 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         spinAnim = max(0f, spinAnim - dt * 3.2f)
         shake = max(0f, shake - dt * 3f)
         updateFlight(dt)
+        // Keluar dari labirin: pintu menutup lagi (pilih kesulitan ulang saat masuk)
+        if (dungeonOpen && region.landmark == Landmark.LABYRINTH && px > Dungeon.bounds.right + 320f) {
+            dungeonOpen = false
+            floats += FloatText("Portal labirin tertutup", px, py - 130f, Color(0xFFFFD54F), false)
+        }
         chainTimer = max(0f, chainTimer - dt)
         dashCd = max(0f, dashCd - dt)
         exitCd = max(0f, exitCd - dt)

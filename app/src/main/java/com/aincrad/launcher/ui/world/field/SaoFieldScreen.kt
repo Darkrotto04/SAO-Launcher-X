@@ -390,6 +390,37 @@ fun SaoFieldScreen(
                 ZoneBanner(zoneNow, zoneBannerId, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 18.dp))
             }
 
+            // Portal labirin: pilih tingkat kesulitan
+            if (engine.nearDungeonPortal) {
+                Column(
+                    Modifier.align(Alignment.Center).width(320.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xE60B1220))
+                        .border(1.dp, Color(0xFFFFD54F), RoundedCornerShape(12.dp)).padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("PORTAL LABIRIN KOBOLD", style = SaoTypography.chip, color = Color(0xFFFFD54F))
+                    Text("Pilih tingkat kesulitan", style = SaoTypography.itemCaption, color = Color.White)
+                    Text("Pemain: ${engine.partySize} · stat boss × ${engine.partySize}", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f))
+                    Spacer(Modifier.height(8.dp))
+                    DungeonDifficulty.entries.forEach { d ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(8.dp))
+                                .background(d.color.copy(alpha = 0.22f)).border(1.5.dp, d.color, RoundedCornerShape(8.dp))
+                                .clickable { onPlaySound(SaoSfx.MENU_OPEN); engine.enterDungeon(d) }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(14.dp).clip(CircleShape).background(d.color))
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(d.label.uppercase(), style = SaoTypography.chip, color = Color.White)
+                                Text(d.note, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.75f))
+                            }
+                        }
+                    }
+                    Text("Party online menyusul: nanti stat boss dikali jumlah anggota yang masuk.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center)
+                }
+            }
+
             // Notifikasi (quest selesai, drop, level up)
             if (notice != null) {
                 NoticeBanner(notice, noticeId, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 70.dp))

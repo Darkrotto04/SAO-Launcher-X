@@ -34,3 +34,13 @@ Stamina terbang habis	Out of flight stamina
 Mendarat dulu untuk bertarung	Land first to fight
 CHAIN +30%	CHAIN +30%
 COMBO x4 · {0}	COMBO x4 · {0}
+PORTAL LABIRIN KOBOLD	KOBOLD LABYRINTH PORTAL
+Pilih tingkat kesulitan	Choose a difficulty
+Pemain: {0} · stat boss × {1}	Players: {0} · boss stats × {1}
+Party online menyusul: nanti stat boss dikali jumlah anggota yang masuk.	Online party coming later: boss stats will be multiplied by the number of members who enter.
+Monster lebih lemah, hadiah ×0.7	Weaker monsters, rewards ×0.7
+Standar	Standard
+HP ×1.8, serangan ×1.35, hadiah ×1.8	HP ×1.8, attack ×1.35, rewards ×1.8
+HP ×3.5, serangan ×1.9, hadiah ×3.2	HP ×3.5, attack ×1.9, rewards ×3.2
+LABIRIN · {0}	LABYRINTH · {0}
+Portal labirin tertutup	Labyrinth portal closed
