@@ -168,6 +168,7 @@ fun DrawScope.renderField(
                     val pose = AvatarPose(
                         walkPhase = engine.walkPhase,
                         isWalking = engine.walking && mount == null,
+                        run = if (engine.running) 1f else 0f,
                         bob = if (engine.walking) 0f else sin(engine.time * 2.6f) * 1.1f,
                         blink = (engine.time % 3.6f) > 3.45f,
                         swing = if (engine.attackAnim > 0f) 1f - engine.attackAnim else 0f,

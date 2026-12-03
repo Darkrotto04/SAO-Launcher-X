@@ -77,6 +77,8 @@ data class AvatarPose(
     val yaw: Float = Float.NaN,
     /** Kemiringan kamera (radian). */
     val pitch: Float = 0.2f,
+    /** 0..1: berlari (badan condong ke depan, langkah lebih lebar). */
+    val run: Float = 0f,
 )
 
 private fun ease(t: Float): Float {
@@ -206,17 +208,23 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     val oy = h * AVATAR_FOOT
     val walk = if (pose.isWalking) 1f else 0f
     val ph = pose.walkPhase
-    val sw = sin(ph) * walk
+    val runK = pose.run * walk
+    val sw = sin(ph) * walk * (1f + runK * 0.45f)
+    // Condong 3D ke depan (sumbu z = arah hadap) saat jalan / lari, berputar di kaki
+    val leanA = walk * 0.05f + runK * 0.2f
+    val cl = cos(leanA); val sl = sin(leanA)
     val stance = pose.stance * (1f - walk)
     val bob = abs(cos(ph)) * 1.2f * walk + pose.bob * 0.6f - stance * 1.5f
     val female = look.gender == Gender.FEMALE
     val cls = look.charClass
 
-    fun proj(p: V3): Triple<Float, Float, Float> {
-        val vx = p.x * cy + p.z * sy
-        val vz = -p.x * sy + p.z * cy
-        val y2 = p.y * cp - vz * sp
-        val z2 = p.y * sp + vz * cp
+    fun proj(p0: V3): Triple<Float, Float, Float> {
+        val py0 = p0.y * cl - p0.z * sl
+        val pz0 = p0.z * cl + p0.y * sl
+        val vx = p0.x * cy + pz0 * sy
+        val vz = -p0.x * sy + pz0 * cy
+        val y2 = py0 * cp - vz * sp
+        val z2 = py0 * sp + vz * cp
         return Triple(ox + vx * s, oy - y2 * s, z2)
     }
 
