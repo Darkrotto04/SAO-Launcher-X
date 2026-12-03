@@ -869,6 +869,7 @@ fun SaoTownScreen(
     val colors = SaoTheme.colors
     val density = LocalDensity.current
     val layout = remember(city) { TownLayout(city) }
+    citySize(city).let { TOWN_W = it.first; TOWN_H = it.second }
     /** Titik di depan pintu toko (di luar dinding, bisa dilalui). */
     fun shopDoor(role: NpcRole): Offset? = layout.buildings.firstOrNull { b -> b.sign != null && SHOP_SIGNS[b.sign] == role }
         ?.let { Offset(it.base.center.x, it.base.bottom + 26f) }
