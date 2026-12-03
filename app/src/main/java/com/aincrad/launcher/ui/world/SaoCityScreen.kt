@@ -581,7 +581,7 @@ internal fun NpcDialog(
 
 @Composable
 private fun StableList(city: WorldArea, character: CharacterState, onBuyMount: (String) -> Unit, onSetMount: (String?) -> Unit) {
-    val list = Mounts.all.filter { it.grade in city.mountGrades }
+    val list = Mounts.all.filter { it.grade in city.mountGrades }.distinctBy { it.id }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(list, key = { it.id }) { m -> MountCard(m, character, onBuyMount, onSetMount) }
     }

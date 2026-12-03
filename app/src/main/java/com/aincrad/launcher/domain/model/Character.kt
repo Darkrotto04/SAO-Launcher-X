@@ -244,7 +244,7 @@ object Mounts {
         MountDef("griffin", "Griffin Langit", MountKind.GRIFFIN, 4, 20, 0.60f, 0, 1_200, "Setengah elang, setengah singa."),
         MountDef("wyvern", "Wyvern Salju", MountKind.WYVERN, 5, 28, 0.78f, 0, 3_500, "Wyvern putih ramping: sayap jadi kaki depan, terbang jauh."),
         MountDef("dragon", "Naga Aincrad", MountKind.DRAGON, 5, 30, 0.85f, 0, 5_000, "Tunggangan tertinggi: naga bersayap."),
-    )
+    ).distinctBy { it.id } // id wajib unik (dipakai sebagai key daftar)
     private val byId = all.associateBy { it.id }
     fun get(id: String?): MountDef? = id?.let { byId[it] }
 }
