@@ -236,7 +236,7 @@ object FieldRegions {
             bosses = listOf(
                 BossSpec("Penjaga Labirin", "kobold", 0.30f, 0.75f, 1, "u_maze_key", "d_outer"),
                 BossSpec("Sentinel Kobold", "kobold", 0.65f, 0.55f, 1, "u_sentinel_plate", "d_mid"),
-                BossSpec("Penyihir Kobold", "kobold", 0.32f, 0.375f, 1, "u_hex_rod", "d_guard"),
+                BossSpec("Penyihir Kobold", "kobold", 0.29f, 0.375f, 1, "u_hex_rod", "d_guard"),
                 BossSpec("Kobold Overlord", "chief", 0.50f, 0.23125f, 2, "u_overlord_cleaver"),
             ),
             landmark = Landmark.LABYRINTH, hubFx = 0.9f, hubFy = 0.74375f,

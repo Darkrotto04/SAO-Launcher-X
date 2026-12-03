@@ -370,64 +370,164 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
 
     drawLake(engine)
     if (engine.region.landmark == Landmark.RUINS) withTransform({ scale(2.4f, 2.4f, pivot = engine.region.hub) }) { drawRuins(engine, engine.region.hub) }
-    if (engine.region.landmark == Landmark.LABYRINTH) drawDungeonFloor(left, top, right, bottom, engine.time)
+    if (engine.region.landmark == Landmark.LABYRINTH) drawDungeonFloor(left, top, right, bottom, engine.time, engine)
     drawBossAltars(engine, left, top, right, bottom)
 }
 
-/** Lantai batu dungeon + gerbang masuk. */
-private fun DrawScope.drawDungeonFloor(left: Float, top: Float, right: Float, bottom: Float, time: Float) {
+/** Lantai labirin terang (ubin batu biru-abu) kontras dengan dinding batu pasir hangat, plus detail. */
+private fun DrawScope.drawDungeonFloor(left: Float, top: Float, right: Float, bottom: Float, time: Float, engine: FieldEngine) {
     val b = Dungeon.bounds
     if (b.right < left || b.left > right || b.bottom < top || b.top > bottom) return
     drawRect(Color(0x33000000), topLeft = Offset(b.left - 60f, b.top - 40f), size = Size(b.width + 120f, b.height + 120f))
-    drawRect(Color(0xFF4A4552), topLeft = Offset(b.left, b.top), size = Size(b.width, b.height))
-    // Ubin
-    val tile = 200f
+    drawRect(Color(0xFFA9C3CC), topLeft = Offset(b.left, b.top), size = Size(b.width, b.height))
+    // Ubin 100: pola papan catur halus + nat
+    val tile = 100f
     var x = kotlin.math.max(b.left, (left / tile).toInt() * tile)
     while (x < kotlin.math.min(b.right, right + tile)) {
         var y = kotlin.math.max(b.top, (top / tile).toInt() * tile)
         while (y < kotlin.math.min(b.bottom, bottom + tile)) {
-            val h = hash((x / tile).toInt(), (y / tile).toInt())
-            drawRect(if (h % 3 == 0) Color(0xFF524C5C) else Color(0xFF46414E), topLeft = Offset(x + 3f, y + 3f), size = Size(tile - 6f, tile - 6f))
-            if (h % 7 == 0) drawLine(Color(0x55201C26), Offset(x + 30f, y + 40f), Offset(x + 120f, y + 90f), strokeWidth = 3f)
+            val ix = (x / tile).toInt(); val iy = (y / tile).toInt()
+            val h = hash(ix, iy)
+            val base = if ((ix + iy) % 2 == 0) Color(0xFFB7CFD6) else Color(0xFFA3BEC8)
+            drawRect(if (h % 11 == 0) Color(0xFF94B1BC) else base, topLeft = Offset(x + 2f, y + 2f), size = Size(tile - 4f, tile - 4f))
+            if (h % 13 == 0) drawLine(Color(0x66566E78), Offset(x + 18f, y + 24f), Offset(x + 70f, y + 64f), strokeWidth = 2.5f) // retak
+            if (h % 29 == 0) drawCircle(Color(0x5581D4FA), radius = 22f, center = Offset(x + 50f, y + 50f)) // genangan
             y += tile
         }
         x += tile
     }
+    // Karpet merah di lorong ruang boss + lantai ruang boss berpola
+    val br = Dungeon.bossRoom
+    drawRect(Color(0xFFD9C9A8), topLeft = br.topLeft, size = br.size)
+    var bx = br.left
+    while (bx < br.right) { drawLine(Color(0x33A08050), Offset(bx, br.top), Offset(bx, br.bottom), strokeWidth = 3f); bx += 140f }
+    drawRect(Brush.verticalGradient(listOf(Color(0xFFC62828), Color(0xFF8E1B1B))), topLeft = Offset(Dungeon.bossAt.x - 130f, Dungeon.bossAt.y), size = Size(260f, br.bottom - Dungeon.bossAt.y + 560f))
+    drawRect(Color(0xFFFFC94A), topLeft = Offset(Dungeon.bossAt.x - 130f, Dungeon.bossAt.y), size = Size(260f, br.bottom - Dungeon.bossAt.y + 560f), style = Stroke(6f))
     // Lingkaran sihir di ruang boss
     val c = Dungeon.bossAt
     val glow = 0.6f + sin(time * 1.5f) * 0.2f
-    drawCircle(Color(0xFFB71C1C).copy(alpha = 0.35f * glow), radius = 380f, center = c, style = Stroke(10f))
-    drawCircle(Color(0xFFFF5252).copy(alpha = 0.25f * glow), radius = 300f, center = c, style = Stroke(4f))
-    drawCircle(Brush.radialGradient(listOf(Color(0x55FF1744), Color.Transparent), center = c, radius = 420f), radius = 420f, center = c)
+    drawCircle(Color(0xFFB71C1C).copy(alpha = 0.45f * glow), radius = 380f, center = c, style = Stroke(10f))
+    drawCircle(Color(0xFFFF5252).copy(alpha = 0.35f * glow), radius = 300f, center = c, style = Stroke(4f))
+    for (i in 0 until 6) {
+        val a = time * 0.3f + i * 1.047f
+        drawCircle(Color(0xFFFF8A80).copy(alpha = 0.6f * glow), radius = 18f, center = Offset(c.x + cos(a) * 340f, c.y + sin(a) * 340f * 0.6f))
+    }
+    // Rune biru di lantai persimpangan
+    Dungeon.pillars.forEachIndexed { i, p ->
+        if (i % 3 != 0 || p.x < left - 200f || p.x > right + 200f || p.y < top - 200f || p.y > bottom + 200f) return@forEachIndexed
+        val q = Offset(p.x + 300f * (if (i % 2 == 0) 1f else -1f) * 0.5f, p.y + 280f)
+        if (Dungeon.blocked(q.x, q.y, 40f)) return@forEachIndexed
+        val g = 0.5f + sin(time * 2f + i) * 0.3f
+        drawCircle(Color(0xFF4FC3F7).copy(alpha = 0.35f * g), radius = 46f, center = q, style = Stroke(3f))
+        drawPath(Path().apply { moveTo(q.x, q.y - 30f); lineTo(q.x + 26f, q.y + 16f); lineTo(q.x - 26f, q.y + 16f); close() }, Color(0xFF4FC3F7).copy(alpha = 0.3f * g), style = Stroke(3f))
+    }
+    // Dekorasi sel buntu: tulang, peti, tong, jamur kristal
+    Dungeon.deadEnds.forEachIndexed { i, p ->
+        if (p.x < left - 300f || p.x > right + 300f || p.y < top - 300f || p.y > bottom + 300f) return@forEachIndexed
+        when (i % 4) {
+            0 -> { // peti harta
+                drawRect(Color(0xFF8D5A2B), topLeft = Offset(p.x - 40f, p.y - 30f), size = Size(80f, 50f))
+                drawRect(Color(0xFFFFC94A), topLeft = Offset(p.x - 40f, p.y - 30f), size = Size(80f, 50f), style = Stroke(4f))
+                drawRect(Color(0xFFFFC94A), topLeft = Offset(p.x - 6f, p.y - 14f), size = Size(12f, 14f))
+            }
+            1 -> { // tumpukan tulang
+                listOf(-20f to 0f, 14f to 8f, 0f to -12f).forEach { (dx, dy) ->
+                    drawLine(Color(0xFFF5F0E1), Offset(p.x + dx - 22f, p.y + dy), Offset(p.x + dx + 22f, p.y + dy + 6f), strokeWidth = 7f, cap = StrokeCap.Round)
+                }
+                drawCircle(Color(0xFFF5F0E1), radius = 14f, center = Offset(p.x - 30f, p.y - 20f))
+                drawCircle(Color(0xFF3E2723), radius = 3.5f, center = Offset(p.x - 34f, p.y - 22f)); drawCircle(Color(0xFF3E2723), radius = 3.5f, center = Offset(p.x - 26f, p.y - 22f))
+            }
+            2 -> { // tong & peti kayu
+                drawOval(Color(0xFF7B4F2C), topLeft = Offset(p.x - 30f, p.y - 50f), size = Size(60f, 70f))
+                drawLine(Color(0xFF3E2723), Offset(p.x - 30f, p.y - 30f), Offset(p.x + 30f, p.y - 30f), strokeWidth = 4f)
+                drawLine(Color(0xFF3E2723), Offset(p.x - 30f, p.y), Offset(p.x + 30f, p.y), strokeWidth = 4f)
+                drawRect(Color(0xFFA1887F), topLeft = Offset(p.x + 34f, p.y - 30f), size = Size(50f, 46f))
+                drawRect(Color(0xFF5D4037), topLeft = Offset(p.x + 34f, p.y - 30f), size = Size(50f, 46f), style = Stroke(3f))
+            }
+            else -> { // kristal bercahaya
+                val g = 0.7f + sin(time * 2.5f + i) * 0.3f
+                drawCircle(Brush.radialGradient(listOf(Color(0x8880DEEA), Color.Transparent), center = p, radius = 90f), radius = 90f, center = p)
+                listOf(-18f to 50f, 0f to 70f, 20f to 44f).forEach { (dx, h) ->
+                    drawPath(Path().apply { moveTo(p.x + dx - 10f, p.y); lineTo(p.x + dx, p.y - h * g); lineTo(p.x + dx + 10f, p.y); close() }, Color(0xFF80DEEA))
+                }
+            }
+        }
+    }
     // Gerbang timur: pilar + obor
     val e = Dungeon.entrance
-    listOf(-560f, 560f).forEach { dy ->
+    listOf(-330f, 330f).forEach { dy ->
         val px = e.x - 60f; val py = e.y + dy
-        drawRect(Brush.horizontalGradient(listOf(Color(0xFF8D8A96), Color(0xFF4A4552)), startX = px, endX = px + 120f), topLeft = Offset(px, py - 300f), size = Size(120f, 300f))
+        drawRect(Brush.horizontalGradient(listOf(Color(0xFFF0E2C2), Color(0xFFB79A6A)), startX = px, endX = px + 120f), topLeft = Offset(px, py - 300f), size = Size(120f, 300f))
+        drawRect(Color(0xFF6D5434), topLeft = Offset(px, py - 300f), size = Size(120f, 300f), style = Stroke(4f))
         val f = 0.8f + sin(time * 9f + dy) * 0.2f
         drawCircle(Brush.radialGradient(listOf(Color(0xCCFFB74D), Color.Transparent), center = Offset(px + 60f, py - 330f), radius = 90f * f), radius = 90f * f, center = Offset(px + 60f, py - 330f))
         drawCircle(Color(0xFFFFE082), radius = 14f * f, center = Offset(px + 60f, py - 330f))
     }
+    drawDungeonPortal(engine, time)
 }
 
-/** Dinding batu dungeon setinggi 220 (tampak depan + atas). */
+/** Portal berputar di depan pintu labirin. Tertutup = berganti warna 4 kesulitan; terbuka = warna kesulitan terpilih. */
+private fun DrawScope.drawDungeonPortal(engine: FieldEngine, time: Float) {
+    val p = Dungeon.portal
+    val diffs = DungeonDifficulty.entries
+    val col = if (engine.dungeonOpen) engine.dungeonDiff.color else {
+        val f = (time * 0.6f) % diffs.size
+        val i = f.toInt()
+        androidx.compose.ui.graphics.lerp(diffs[i].color, diffs[(i + 1) % diffs.size].color, f - i)
+    }
+    drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f), Color.Transparent), center = p, radius = 260f), radius = 260f, center = p)
+    drawOval(col.copy(alpha = 0.35f), topLeft = Offset(p.x - 170f, p.y - 60f), size = Size(340f, 120f))
+    for (k in 0 until 3) {
+        val r = 150f - k * 34f
+        rotate((time * (60f + k * 40f) * (if (k % 2 == 0) 1f else -1f)) % 360f, pivot = Offset(p.x, p.y - 150f)) {
+            drawArc(col.copy(alpha = 0.9f - k * 0.2f), 0f, 250f, false, topLeft = Offset(p.x - r * 0.75f, p.y - 150f - r), size = Size(r * 1.5f, r * 2f), style = Stroke(10f - k * 2f, cap = StrokeCap.Round))
+        }
+    }
+    drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), col.copy(alpha = 0.6f), Color.Transparent), center = Offset(p.x, p.y - 150f), radius = 110f), topLeft = Offset(p.x - 80f, p.y - 260f), size = Size(160f, 220f))
+    // Penghalang pintu bila belum memilih kesulitan
+    if (!engine.dungeonOpen) {
+        val br = Dungeon.barrier
+        drawRect(Brush.horizontalGradient(listOf(col.copy(alpha = 0.15f), col.copy(alpha = 0.55f), col.copy(alpha = 0.15f)), startX = br.left, endX = br.right), topLeft = Offset(br.left, br.top - 220f), size = Size(br.width, br.height + 220f))
+    }
+}
+
+/** Dinding batu pasir hangat setinggi 220 (tampak depan + atas), dengan obor & lumut. */
 private fun DrawScope.drawDungeonWall(r: androidx.compose.ui.geometry.Rect) {
     val hgt = 220f
     drawRect(Color(0x55000000), topLeft = Offset(r.left, r.bottom - 10f), size = Size(r.width, 40f))
     // Sisi depan
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF6E6878), Color(0xFF3B3644)), startY = r.bottom - hgt, endY = r.bottom), topLeft = Offset(r.left, r.bottom - hgt), size = Size(r.width, hgt))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFFD9C08E), Color(0xFF9C7B4C)), startY = r.bottom - hgt, endY = r.bottom), topLeft = Offset(r.left, r.bottom - hgt), size = Size(r.width, hgt))
     // Garis bata
     var yy = r.bottom - hgt + 44f
     var row = 0
     while (yy < r.bottom) {
-        drawLine(Color(0x55201C26), Offset(r.left, yy), Offset(r.right, yy), strokeWidth = 3f)
+        drawLine(Color(0x665C4326), Offset(r.left, yy), Offset(r.right, yy), strokeWidth = 3f)
         var xx = r.left + (if (row % 2 == 0) 0f else 60f)
-        while (xx < r.right) { drawLine(Color(0x44201C26), Offset(xx, yy - 44f), Offset(xx, yy), strokeWidth = 2f); xx += 120f }
+        while (xx < r.right) { drawLine(Color(0x555C4326), Offset(xx, yy - 44f), Offset(xx, yy), strokeWidth = 2f); xx += 120f }
         yy += 44f; row++
     }
-    // Sisi atas
-    drawRect(Color(0xFF9A94A6), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, r.height))
-    drawRect(Color(0x33FFFFFF), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, 6f))
+    // Lumut di kaki dinding
+    var mx = r.left + 30f
+    while (mx < r.right - 30f) {
+        val h = hash(mx.toInt(), r.bottom.toInt())
+        if (h % 3 == 0) drawOval(Color(0xAA6E9B47), topLeft = Offset(mx - 30f, r.bottom - 26f), size = Size(60f + h % 30, 26f))
+        mx += 90f
+    }
+    // Obor di dinding horizontal panjang
+    if (r.width > 400f) {
+        var tx = r.left + 300f
+        while (tx < r.right - 150f) {
+            val ty = r.bottom - hgt + 70f
+            drawRect(Color(0xFF4E342E), topLeft = Offset(tx - 6f, ty), size = Size(12f, 40f))
+            drawCircle(Brush.radialGradient(listOf(Color(0xCCFFB74D), Color.Transparent), center = Offset(tx, ty - 6f), radius = 70f), radius = 70f, center = Offset(tx, ty - 6f))
+            drawCircle(Color(0xFFFFE082), radius = 10f, center = Offset(tx, ty - 4f))
+            tx += 600f
+        }
+    }
+    // Sisi atas (lebih terang) + bibir
+    drawRect(Color(0xFFF2E3C0), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, r.height))
+    drawRect(Color(0xFF8A6A3E), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, r.height), style = Stroke(3f))
+    drawRect(Color(0x55FFFFFF), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, 6f))
 }
 
 /** Pegunungan di utara + hutan lebat/tebing di batas lain. */
