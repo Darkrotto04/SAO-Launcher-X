@@ -66,6 +66,8 @@ sealed interface QuestNav {
 
 /** Area field tempat target quest. */
 fun questTargetArea(def: QuestDef): WorldArea = when {
+    def.type == QuestType.FIND -> com.aincrad.launcher.ui.world.field.FieldRegions.findSpots[def.targetId]?.first ?: WorldArea.PLAINS
+    def.type == QuestType.MEET || def.type == QuestType.DELIVER -> questTargetCity(def) ?: WorldArea.TOWN
     def.giver == "fisher" && def.targetId == "slime" -> WorldArea.LAKE
     def.type == QuestType.GATHER && def.targetId == "ore" -> WorldArea.MINES
     def.targetId == "treant" && def.giver in setOf("miner", "ranger") -> WorldArea.RUINS

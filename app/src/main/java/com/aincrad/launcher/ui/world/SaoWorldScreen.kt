@@ -318,6 +318,13 @@ fun SaoWorldScreen(
                     areaLabel = state.fieldArea.label.uppercase() + " · F1",
                     onArenaAgain = actions::worldArenaAgain,
                     onArenaExit = actions::worldArenaExit,
+                    quests = QuestActions(
+                        onGo = { actions.worldQuestGo(it.id) },
+                        onReport = { actions.worldQuestReport(it.id) },
+                        onAbandon = { actions.worldQuestAbandon(it.id) },
+                        onAccept = actions::worldQuestAccept,
+                        onClaimSide = actions::worldQuestClaimSide,
+                    ),
                 )
                 WorldStage.COLOSSEUM -> SaoColosseumScreen(
                     character = character,

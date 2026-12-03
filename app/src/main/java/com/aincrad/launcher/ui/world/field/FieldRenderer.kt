@@ -77,6 +77,10 @@ private class PropItem(val p: Prop) : Drawable {
     override val sortY get() = p.y
 }
 
+private class CampNpcItem(val p: Offset) : Drawable {
+    override val sortY get() = p.y
+}
+
 private object PlayerItem : Drawable {
     override var sortY = 0f
 }
@@ -144,11 +148,34 @@ fun DrawScope.renderField(
         val view = androidx.compose.ui.geometry.Rect(left - margin, top - margin, right + margin, bottom + margin * 3)
         if (engine.region.landmark == Landmark.LABYRINTH) Dungeon.walls.forEach { if (it.overlaps(view)) items += WallItem(it) }
         landmarkProps(engine, view, textMeasurer, s).forEach { items += PropItem(it) }
+        if (engine.campNpc != null && visible(engine.campPos.x, engine.campPos.y)) items += CampNpcItem(engine.campPos)
         PlayerItem.sortY = engine.py
         PetItem.sortY = engine.petY
         if (!engine.dead) items += PlayerItem
         items += PetItem
         items.sortBy { it.sortY }
+
+        // Zona aman kemah + tenda & api unggun
+        if (engine.campNpc != null) {
+            val h = engine.region.hub
+            drawOval(Color(0x2266BB6A), topLeft = Offset(h.x - engine.safeRadius, h.y - engine.safeRadius * 0.55f), size = Size(engine.safeRadius * 2f, engine.safeRadius * 1.1f))
+            drawOval(Color(0x9966BB6A), topLeft = Offset(h.x - engine.safeRadius, h.y - engine.safeRadius * 0.55f), size = Size(engine.safeRadius * 2f, engine.safeRadius * 1.1f),
+                style = Stroke(5f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(30f, 20f), engine.time * 30f)))
+            val c = engine.campPos
+            drawPath(Path().apply { moveTo(c.x - 230f, c.y - 20f); lineTo(c.x - 150f, c.y - 150f); lineTo(c.x - 70f, c.y - 20f); close() }, Color(0xFFB5895A))
+            drawPath(Path().apply { moveTo(c.x - 150f, c.y - 150f); lineTo(c.x - 170f, c.y - 20f); lineTo(c.x - 130f, c.y - 20f); close() }, Color(0xFF5D4037))
+            val f = 0.8f + sin(engine.time * 9f) * 0.2f
+            drawCircle(Brush.radialGradient(listOf(Color(0xAAFFB74D), Color.Transparent), center = Offset(c.x + 120f, c.y - 10f), radius = 90f * f), radius = 90f * f, center = Offset(c.x + 120f, c.y - 10f))
+            drawPath(Path().apply { moveTo(c.x + 100f, c.y); quadraticTo(c.x + 120f, c.y - 60f * f, c.x + 140f, c.y); close() }, Color(0xFFFF7043))
+        }
+        // Titik pencarian quest CARI: pilar cahaya emas berdenyut
+        engine.activeFindSpots().forEach { (_, p) ->
+            if (!visible(p.x, p.y)) return@forEach
+            val g = 0.6f + sin(engine.time * 3f) * 0.3f
+            drawRect(Brush.verticalGradient(listOf(Color(0x00FFD54F), Color(0xAAFFD54F)), startY = p.y - 500f, endY = p.y), topLeft = Offset(p.x - 26f * g, p.y - 500f), size = Size(52f * g, 500f))
+            drawOval(Color(0xFFFFD54F).copy(alpha = 0.5f * g), topLeft = Offset(p.x - 60f, p.y - 20f), size = Size(120f, 40f), style = Stroke(4f))
+            for (i in 0 until 6) { val a = engine.time * 2f + i * 1.047f; drawCircle(Color.White.copy(alpha = g), radius = 4f, center = Offset(p.x + cos(a) * 50f, p.y - 30f + sin(a) * 16f)) }
+        }
 
         // Lingkaran target di tanah
         engine.target?.let { t ->
@@ -165,6 +192,18 @@ fun DrawScope.renderField(
                     else -> withTransform({ scale(item.m.sizeMul, item.m.sizeMul, pivot = Offset(item.m.x, item.m.y)) }) { drawMonster(item.m) }
                 }
                 is WallItem -> drawDungeonWall(item.r)
+                is CampNpcItem -> {
+                    val p = item.p
+                    drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(p.x - 26f, p.y - 7f), size = Size(52f, 14f))
+                    drawAvatarAt(campLook(engine.campNpc?.key ?: ""), accent, p, PLAYER_HEIGHT,
+                        AvatarPose(bob = sin(engine.time * 2.4f) * 1.1f, blink = engine.time % 4f > 3.85f, yaw = kotlin.math.atan2(engine.px - p.x, 160f), pitch = 0.35f), if (engine.px < p.x) -1f else 1f)
+                    val b = sin(engine.time * 4f) * 5f
+                    val my = p.y - PLAYER_HEIGHT - 30f + b
+                    drawCircle(Color(0xFF4FC3F7), radius = 18f, center = Offset(p.x, my))
+                    drawCircle(Color(0xFF3E2723), radius = 18f, center = Offset(p.x, my), style = Stroke(2.5f))
+                    drawLine(Color(0xFF3E2723), Offset(p.x, my - 9f), Offset(p.x, my + 3f), strokeWidth = 4f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawCircle(Color(0xFF3E2723), radius = 2.5f, center = Offset(p.x, my + 9f))
+                }
                 is PropItem -> item.p.draw(this)
                 is AllyItem -> drawAlly(item.a, engine.time)
                 PlayerItem -> {
@@ -227,6 +266,7 @@ fun DrawScope.renderField(
         }
         val nameY = engine.py - PLAYER_HEIGHT - 20f - (engine.character.mountDef?.kind?.riderHeight()?.minus(20f) ?: 0f) - engine.flyAlt * FLY_HEIGHT
         if (!engine.dead) label(textMeasurer, playerName, engine.px, nameY, Color.White, s)
+        engine.campNpc?.let { g -> if (visible(engine.campPos.x, engine.campPos.y)) label(textMeasurer, "${g.name} · ${g.title}", engine.campPos.x, engine.campPos.y + 30f, Color(0xFF81D4FA), s) }
         engine.character.petDef?.let { pd ->
             val pp = engine.character.petProgress ?: com.aincrad.launcher.domain.model.PetProgress()
             label(textMeasurer, "${com.aincrad.launcher.domain.model.Pets.nameOf(pd, pp)} Lv${pp.level}", engine.petX, engine.petY - 60f, Color(pd.quality.color), s, small = true)
@@ -1344,4 +1384,17 @@ private fun DrawScope.drawAlly(a: Ally, t: Float) {
     drawRect(Color(0xAA000000), topLeft = Offset(x - w / 2f, by), size = Size(w, 7f))
     drawRect(Color(0xFF66BB6A), topLeft = Offset(x - w / 2f, by), size = Size(w * a.hp / a.maxHp.coerceAtLeast(1), 7f))
     drawRect(a.kind.color, topLeft = Offset(x - w / 2f, by + 8f), size = Size(w * (a.life / 25f).coerceIn(0f, 1f), 3f))
+}
+
+
+/** Penampilan NPC kemah (berbeda per kemah). */
+private fun campLook(key: String): com.aincrad.launcher.domain.model.AvatarLook {
+    val h = key.hashCode().let { if (it < 0) -it else it }
+    return com.aincrad.launcher.domain.model.AvatarLook(
+        com.aincrad.launcher.domain.model.Race.entries[h % com.aincrad.launcher.domain.model.Race.entries.size],
+        com.aincrad.launcher.domain.model.CharClass.entries[(h / 7) % com.aincrad.launcher.domain.model.CharClass.entries.size],
+        if (h % 2 == 0) com.aincrad.launcher.domain.model.Gender.MALE else com.aincrad.launcher.domain.model.Gender.FEMALE,
+        hairColor = h % 8, outfitColor = (h / 3) % 8, skinTone = (h / 5) % 4,
+        hairStyle = com.aincrad.launcher.domain.model.HairStyle.entries[(h / 11) % com.aincrad.launcher.domain.model.HairStyle.entries.size],
+    )
 }

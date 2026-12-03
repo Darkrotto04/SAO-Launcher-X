@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -117,7 +119,9 @@ fun SaoFieldScreen(
     areaLabel: String = "VERDANT PLAINS · F1",
     onArenaAgain: () -> Unit = {},
     onArenaExit: () -> Unit = {},
+    quests: com.aincrad.launcher.ui.world.QuestActions = com.aincrad.launcher.ui.world.QuestActions(),
 ) {
+    var campOpen by remember { mutableStateOf(false) }
     val colors = SaoTheme.colors
     val density = LocalDensity.current
 
@@ -388,6 +392,38 @@ fun SaoFieldScreen(
             }
             if (zoneBannerId > 0) {
                 ZoneBanner(zoneNow, zoneBannerId, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 18.dp))
+            }
+
+            // NPC kemah (zona aman): tombol BICARA lalu panel quest
+            val camp = engine.campNpc
+            if (camp != null && engine.nearCampNpc && !campOpen) {
+                Text(
+                    "BICARA · ${camp.name}",
+                    style = SaoTypography.chip,
+                    color = Color.Black,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 110.dp)
+                        .clip(RoundedCornerShape(50)).background(Color(0xFFFFD54F))
+                        .clickable { onPlaySound(SaoSfx.MENU_OPEN); campOpen = true; com.aincrad.launcher.ui.world.QuestHooks.talk?.invoke(camp.key) }
+                        .padding(horizontal = 18.dp, vertical = 9.dp),
+                )
+            }
+            if (camp != null && campOpen) {
+                if (!engine.nearCampNpc) campOpen = false
+                Column(
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(10.dp).width(420.dp).heightIn(max = 300.dp)
+                        .clip(RoundedCornerShape(10.dp)).background(Color(0xF20B1424)).border(1.dp, Color(0xFF81D4FA), RoundedCornerShape(10.dp))
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(camp.name.uppercase(), style = SaoTypography.chip, color = Color.White)
+                            Text("${camp.title} · Zona Aman", style = SaoTypography.itemCaption, color = Color(0xFF69F0AE))
+                        }
+                        Text("TUTUP", style = SaoTypography.chip, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x55FFFFFF)).clickable { onPlaySound(SaoSfx.CLICK); campOpen = false }.padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    com.aincrad.launcher.ui.world.SideQuestContent(camp.key, character, quests)
+                }
             }
 
             // Portal labirin: pilih tingkat kesulitan
