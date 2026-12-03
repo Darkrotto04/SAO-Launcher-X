@@ -252,6 +252,79 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     var spinAnim = 0f
     /** Guncangan layar 1..0. */
     var shake = 0f
+
+    // ---------------- Terbang (griffin & naga) ----------------
+    var flying = false
+        private set
+    /** 0 = di tanah, 1 = ketinggian penuh (animasi naik/turun). */
+    var flyAlt = 0f
+        private set
+    var flyStamina = -1f
+        private set
+    /** Stamina terbang maksimal (detik): griffin 25, naga 40; tunggangan lain tidak bisa terbang. */
+    val flyMax: Float get() = when (character.mountDef?.kind) {
+        com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> 25f
+        com.aincrad.launcher.domain.model.MountKind.DRAGON -> 40f
+        else -> 0f
+    }
+    val canFly: Boolean get() = flyMax > 0f
+    /** Alasan tidak boleh terbang di sini (null = boleh). */
+    private fun flyBlockReason(): String? = when {
+        arena != null || region.landmark == Landmark.ARENA -> "Tidak bisa terbang di Colosseum"
+        region.landmark == Landmark.LABYRINTH -> "Langit-langit labirin terlalu rendah"
+        dead -> "…"
+        else -> null
+    }
+
+    fun toggleFly() {
+        if (flying) { land(); return }
+        if (!canFly) { floats += FloatText("Butuh griffin atau naga", px, py - 120f, Color(0xFFFFD54F), false); return }
+        flyBlockReason()?.let { floats += FloatText(it, px, py - 120f, Color(0xFFFF8A80), false); return }
+        if (flyStamina < 0f) flyStamina = flyMax
+        if (flyStamina < 3f) { floats += FloatText("Stamina terbang belum pulih", px, py - 120f, Color(0xFFFF8A80), false); return }
+        flying = true
+        gathering = null
+        targetId = null
+        chase = false
+        floats += FloatText("TERBANG!", px, py - 140f, Color(0xFF80DEEA), true)
+        effects += Effect(EffectType.WIND, px, py - 10f, Color(0xFF80DEEA), 180f, 0.6f)
+        effects += Effect(EffectType.RING, px, py, Color.White, 160f, 0.5f)
+        // Monster yang mengejar kehilangan jejak
+        monsters.forEach { if (it.mode == MonsterMode.CHASE && arena == null) it.mode = MonsterMode.RETURN }
+    }
+
+    private fun land(msg: String? = null) {
+        if (!flying) return
+        flying = false
+        // Mendarat di titik bebas terdekat (bukan di air / dinding)
+        if (blocked(px, py) || inPond(px, py, 20f)) {
+            var found = false
+            for (r in 1..40) {
+                for (k in 0 until 16) {
+                    val a = k * 0.3927f
+                    val x = (px + kotlin.math.cos(a) * r * 40f).coerceIn(30f, worldW - 30f)
+                    val y = (py + kotlin.math.sin(a) * r * 40f).coerceIn(60f, worldH - 20f)
+                    if (!blocked(x, y) && !inPond(x, y, 24f)) { px = x; py = y; found = true; break }
+                }
+                if (found) break
+            }
+        }
+        floats += FloatText(msg ?: "MENDARAT", px, py - 120f, Color(0xFFFFD54F), false)
+        effects += Effect(EffectType.EARTH, px, py, Color(0xFFA1887F), 120f, 0.45f)
+        shake = 0.5f
+    }
+
+    private fun updateFlight(dt: Float) {
+        if (flying && (!canFly || flyBlockReason() != null)) land()
+        if (flying) {
+            flyAlt = min(1f, flyAlt + dt * 1.6f)
+            flyStamina -= dt
+            if (flyStamina <= 0f) { flyStamina = 0f; land("Stamina terbang habis") }
+        } else {
+            flyAlt = max(0f, flyAlt - dt * 2.2f)
+            if (canFly) flyStamina = min(flyMax, (if (flyStamina < 0f) flyMax else flyStamina) + dt * 0.6f)
+        }
+    }
     /** Bonus damage skill yang disambung dari kombo (CHAIN). */
     private var chainTimer = 0f
     /** Arah hadap halus (-1 kiri .. 1 kanan) untuk animasi berbalik. */
@@ -622,6 +695,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         region = r
         worldW = r.w
         worldH = r.h
+        if (flying && (r.landmark == Landmark.LABYRINTH || r.landmark == Landmark.ARENA)) { flying = false; flyAlt = 0f }
         chunks.clear(); decor.clear(); nodes.clear(); monsters.clear(); floats.clear(); effects.clear()
         allies.clear(); scheduled.clear(); sanctuary = null
         lastChunkKey = Long.MIN_VALUE
@@ -1262,6 +1336,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     fun pressAttack() {
         if (dead || arenaLocked) return
+        if (flying) { floats += FloatText("Mendarat dulu untuk bertarung", px, py - 120f, Color(0xFFFFD54F), false); return }
         gathering = null
         val target = acquireTarget(attackRange() + 420f)
         if (target == null) {
@@ -1281,6 +1356,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     fun pressSkill(skill: FieldSkill) {
         if (dead || arenaLocked) return
+        if (flying && skill != FieldSkill.FIRST_AID) { floats += FloatText("Mendarat dulu untuk bertarung", px, py - 120f, Color(0xFFFFD54F), false); return }
         val i = skill.ordinal
         if (skillCd[i] > 0f) return
         if (!skillUnlocked(skill)) {
@@ -1411,6 +1487,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         comboWindow = max(0f, comboWindow - dt)
         spinAnim = max(0f, spinAnim - dt * 3.2f)
         shake = max(0f, shake - dt * 3f)
+        updateFlight(dt)
         chainTimer = max(0f, chainTimer - dt)
         dashCd = max(0f, dashCd - dt)
         exitCd = max(0f, exitCd - dt)
@@ -1614,7 +1691,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 return@forEach
             }
             val dPlayer = dist(m.x, m.y, px, py)
-            val aggroRange = if (arena != null) 99999f else if (m.def.isBoss) 320f else 200f
+            val aggroRange = if (arena != null) 99999f else if (flying) -1f else if (m.def.isBoss) 320f else 200f
             // Skill area boss / NPC: telegraf lingkaran merah, menghindar dengan DASH
             if (m.castT > 0f) {
                 m.castT -= dt
@@ -1643,7 +1720,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 MonsterMode.CHASE -> {
                     val leash = dist(m.x, m.y, m.homeX, m.homeY)
                     val maxLeash = if (arena != null) 99999f else if (m.rank == 2) 1100f else if (m.rank == 1) 850f else 650f
-                    if (dead || leash > maxLeash) {
+                    if (dead || leash > maxLeash || (flying && arena == null)) {
                         if (arena == null) m.mode = MonsterMode.RETURN
                     } else {
                         if (m.rank == 2 && !m.enraged && m.hp < m.def.maxHp / 2) {
@@ -1763,7 +1840,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     fun skillUnlocked(skill: FieldSkill): Boolean = character.skillUnlocked(skill.unlock)
 
-    private fun playerSpeed(): Float = (210f + character.totalOf(StatType.AGI) * 2f) * (1f + (character.mountDef?.speedBonus ?: 0f)) * (if (running) 1.5f else 1f) * buffSpeed
+    private fun playerSpeed(): Float = (210f + character.totalOf(StatType.AGI) * 2f) * (1f + (character.mountDef?.speedBonus ?: 0f)) * (if (running) 1.5f else 1f) * buffSpeed * (if (flying) 1.6f else 1f)
 
     private fun acquireTarget(range: Float): FieldMonster? {
         target?.let { if (dist(it.x, it.y, px, py) <= range) return it }
@@ -2064,6 +2141,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     private fun moveBy(dx: Float, dy: Float) {
         var nx = (px + dx).coerceIn(30f, worldW - 30f)
         var ny = (py + dy).coerceIn(60f, worldH - 20f)
+        if (flying) {
+            if (dx != 0f) facingLeft = dx < 0f
+            if (dx != 0f || dy != 0f) yawTarget = atan2(dx, dy)
+            px = nx; py = ny
+            return
+        }
         if (inPond(nx, ny, 20f)) {
             // Geser sepanjang tepi kolam
             if (!inPond(nx, py, 20f)) ny = py else if (!inPond(px, ny, 20f)) nx = px else return

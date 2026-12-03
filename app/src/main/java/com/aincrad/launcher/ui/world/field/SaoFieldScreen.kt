@@ -475,6 +475,31 @@ fun SaoFieldScreen(
                         CooldownNumber(dcd, 14.sp)
                     } else Text("DASH", style = SaoTypography.chip.copy(fontSize = 8.sp), color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
                 }
+                // TERBANG (griffin / naga) + stamina terbang
+                if (engine.canFly) {
+                    val fly by androidx.compose.runtime.produceState(Triple(false, 0f, 1f), engine) {
+                        while (true) { androidx.compose.runtime.withFrameNanos { }; value = Triple(engine.flying, engine.flyStamina.coerceAtLeast(0f), engine.flyMax) }
+                    }
+                    Column(
+                        Modifier.align(Alignment.TopEnd).offset(x = (-168).dp, y = (-10).dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            if (fly.first) "MENDARAT" else "TERBANG",
+                            style = SaoTypography.chip,
+                            color = if (fly.first) Color.Black else Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (fly.first) Color(0xFFB388FF) else Panel)
+                                .border(1.dp, Color(0xFFB388FF), RoundedCornerShape(50))
+                                .pressAction { onPlaySound(SaoSfx.CLICK); engine.toggleFly() }
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                        Box(Modifier.padding(top = 3.dp).width(74.dp).height(5.dp).clip(RoundedCornerShape(50)).background(Color(0x88000000))) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth((fly.second / fly.third.coerceAtLeast(1f)).coerceIn(0f, 1f)).background(if (fly.second < 6f) Color(0xFFFF8A80) else Color(0xFFB388FF)))
+                        }
+                    }
+                }
                 // LARI (toggle)
                 Text(
                     if (engine.running) "LARI ✓" else "LARI",

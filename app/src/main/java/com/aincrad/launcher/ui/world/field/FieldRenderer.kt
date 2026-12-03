@@ -190,7 +190,18 @@ fun DrawScope.renderField(
                     } else {
                         val saddle = engine.py - mount.kind.riderHeight()
                         val bounce = if (engine.walking) kotlin.math.abs(sin(engine.walkPhase)) * 4f else 0f
-                        drawMountedAt(mount.kind, look, accent, Offset(engine.px, engine.py), mount.kind.saddleHeight(), PLAYER_HEIGHT, engine.yaw, engine.walkPhase, engine.walking, engine.time, pose)
+                        val alt = engine.flyAlt * FLY_HEIGHT
+                        if (alt > 1f) {
+                            // Bayangan di tanah mengecil saat terbang tinggi + jejak angin
+                            val k = 1f - engine.flyAlt * 0.45f
+                            drawOval(Color.Black.copy(alpha = 0.28f * k), topLeft = Offset(engine.px - 70f * k, engine.py - 14f * k), size = Size(140f * k, 28f * k))
+                            if (engine.walking) for (i in 0 until 3) {
+                                val off = ((engine.time * 3f + i / 3f) % 1f)
+                                drawLine(Color.White.copy(alpha = 0.5f * (1f - off)), Offset(engine.px - sin(engine.yaw) * (60f + off * 120f) - 40f + i * 40f, engine.py - alt * 0.6f + cos(engine.yaw) * (60f + off * 120f)),
+                                    Offset(engine.px - sin(engine.yaw) * (110f + off * 140f) - 40f + i * 40f, engine.py - alt * 0.6f + cos(engine.yaw) * (110f + off * 140f)), strokeWidth = 4f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            }
+                        }
+                        drawMountedAt(mount.kind, look, accent, Offset(engine.px, engine.py - alt), mount.kind.saddleHeight(), PLAYER_HEIGHT, engine.yaw, engine.walkPhase, engine.walking || engine.flying, engine.time, pose)
                     }
                 }
                 PetItem -> if (engine.character.petDef != null) drawPet(engine.petX, engine.petY, engine.time, engine.character.petDef!!, engine.character.petProgress?.stage ?: 1)
@@ -214,7 +225,7 @@ fun DrawScope.renderField(
                 label(textMeasurer, n.type.label, n.x, n.y - 64f, Color(0xFFFFF59D), s)
             }
         }
-        val nameY = engine.py - PLAYER_HEIGHT - 20f - (engine.character.mountDef?.kind?.riderHeight()?.minus(20f) ?: 0f)
+        val nameY = engine.py - PLAYER_HEIGHT - 20f - (engine.character.mountDef?.kind?.riderHeight()?.minus(20f) ?: 0f) - engine.flyAlt * FLY_HEIGHT
         if (!engine.dead) label(textMeasurer, playerName, engine.px, nameY, Color.White, s)
         engine.character.petDef?.let { pd ->
             val pp = engine.character.petProgress ?: com.aincrad.launcher.domain.model.PetProgress()
@@ -942,6 +953,9 @@ internal fun DrawScope.drawPet(x: Float, y: Float, time: Float, def: com.aincrad
 // ---------------------------------------------------------------------------
 // Efek
 // ---------------------------------------------------------------------------
+
+/** Ketinggian terbang (unit dunia) saat flyAlt = 1. */
+const val FLY_HEIGHT = 220f
 
 internal fun DrawScope.drawEffects(engine: FieldEngine) {
     engine.effects.forEach { e ->
