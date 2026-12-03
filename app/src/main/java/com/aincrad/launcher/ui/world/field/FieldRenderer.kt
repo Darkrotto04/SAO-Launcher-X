@@ -112,6 +112,11 @@ fun DrawScope.renderField(
         camera.cx += (tx - camera.cx) * k
         camera.cy += (ty - camera.cy) * k
     }
+    // Guncangan layar saat skill besar / finisher
+    if (engine.shake > 0f) {
+        camera.cx += (kotlin.math.sin(engine.time * 90f) * 9f) * engine.shake
+        camera.cy += (kotlin.math.cos(engine.time * 77f) * 7f) * engine.shake
+    }
     val halfW = size.width / s / 2f
     val halfH = size.height / s / 2f
     val left = camera.cx - halfW
@@ -172,11 +177,11 @@ fun DrawScope.renderField(
                         bob = if (engine.walking) 0f else sin(engine.time * 2.6f) * 1.1f,
                         blink = (engine.time % 3.6f) > 3.45f,
                         swing = if (engine.attackAnim > 0f) 1f - engine.attackAnim else 0f,
-                        combo = engine.combo,
+                        combo = engine.comboStep,
                         stance = engine.stance,
                         mounted = mount != null,
                         hurt = engine.hurtAnim,
-                        yaw = engine.yaw,
+                        yaw = engine.yaw + (if (engine.spinAnim > 0f) (1f - engine.spinAnim) * 6.283f else 0f),
                         pitch = 0.35f,
                     )
                     if (mount == null) {
@@ -942,6 +947,28 @@ internal fun DrawScope.drawEffects(engine: FieldEngine) {
     engine.effects.forEach { e ->
         val p = (e.t / e.duration).coerceIn(0f, 1f)
         val a = 1f - p
+        // Lapisan tambahan agar skill elemen lebih terlihat: kilat cahaya awal + bekas di tanah + serpihan
+        val elemCol = when (e.type) {
+            EffectType.FIRE -> Color(0xFFFF7043); EffectType.ICE -> Color(0xFF81D4FA); EffectType.EARTH -> Color(0xFFA1887F)
+            EffectType.LIGHTNING -> Color(0xFFFFEB3B); EffectType.HOLY -> Color(0xFFFFF59D); EffectType.SHADOW -> Color(0xFFB388FF)
+            EffectType.WIND -> Color(0xFF80CBC4); else -> null
+        }
+        if (elemCol != null) {
+            val flash = (1f - p / 0.3f).coerceIn(0f, 1f)
+            if (flash > 0f) {
+                val fr = e.radius * (1.1f + (1f - flash) * 0.5f)
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = flash * 0.7f), elemCol.copy(alpha = flash * 0.45f), Color.Transparent), center = Offset(e.x, e.y), radius = fr), radius = fr, center = Offset(e.x, e.y))
+            }
+            val gr = e.radius * (0.6f + p * 0.6f)
+            drawOval(elemCol.copy(alpha = a * 0.28f), topLeft = Offset(e.x - gr, e.y + 20f - gr * 0.3f), size = Size(gr * 2f, gr * 0.6f))
+            drawOval(elemCol.copy(alpha = a * 0.8f), topLeft = Offset(e.x - gr, e.y + 20f - gr * 0.3f), size = Size(gr * 2f, gr * 0.6f), style = Stroke(width = 5f * a + 1f))
+            for (i in 0 until 14) {
+                val ang = i * 0.449f + e.x * 0.01f
+                val dd = e.radius * (0.2f + p * 1.1f) * (0.6f + (i % 3) * 0.2f)
+                drawCircle(if (i % 2 == 0) Color.White.copy(alpha = a) else elemCol.copy(alpha = a), radius = (6f - (i % 3) * 1.5f) * a + 1f,
+                    center = Offset(e.x + cos(ang) * dd, e.y + sin(ang) * dd * 0.5f - p * 40f * ((i % 4) / 3f)))
+            }
+        }
         when (e.type) {
             EffectType.CLEAVE -> {
                 // Sapuan lebar di depan pemain: 3 lapis busur bercahaya

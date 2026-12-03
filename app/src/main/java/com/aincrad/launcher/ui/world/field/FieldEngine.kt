@@ -160,6 +160,9 @@ class FloatText(val text: String, var x: Float, var y: Float, val color: Color, 
     var life = 1f
 }
 
+/** Pengali damage tiap langkah kombo (1-2-3-FINISHER). */
+private val COMBO_MUL = floatArrayOf(1f, 1.1f, 1.3f, 1.9f)
+
 enum class EffectType { CLEAVE, SPARK, SLASH, RING, HEAL, BURST, LEVEL, WIND, FIRE, ICE, EARTH, LIGHTNING, HOLY, SHADOW, DASH }
 
 class Effect(val type: EffectType, val x: Float, val y: Float, val color: Color, val radius: Float, val duration: Float, val angle: Float = 0f) {
@@ -241,6 +244,16 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     var hp = 150
     var mp = 60
     var attackAnim = 0f
+    /** Rantai kombo serangan biasa: 0 tebas, 1 tebas naik, 2 hantam atas, 3 FINISHER (putar). */
+    var comboStep = 0
+    /** Sisa waktu untuk menyambung kombo; lewat = kembali ke tebasan pertama. */
+    var comboWindow = 0f
+    /** 1..0: animasi putar finisher. */
+    var spinAnim = 0f
+    /** Guncangan layar 1..0. */
+    var shake = 0f
+    /** Bonus damage skill yang disambung dari kombo (CHAIN). */
+    private var chainTimer = 0f
     /** Arah hadap halus (-1 kiri .. 1 kanan) untuk animasi berbalik. */
     var facing = 1f
     /** Arah hadap 3D (radian): 0 = ke bawah layar/menghadap kamera, π/2 = kanan, π = ke atas. */
@@ -1283,6 +1296,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             floats += FloatText("MP kurang", px, py - 110f, Color(0xFF64B5F6), false)
             return
         }
+        if (skill != FieldSkill.FIRST_AID) startChainIfCombo()
         when (skill) {
             FieldSkill.CLASS_SKILL -> {
                 val target = acquireTarget(attackRange() + 120f)
@@ -1324,6 +1338,17 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         attackAnim = 1f
         combo++
         combatTimer = 3f
+        comboWindow = 0f
+        if (skill != FieldSkill.FIRST_AID) shake = max(shake, if (skill == FieldSkill.CLASS_SKILL || skill == FieldSkill.WHIRL) 0.7f else 0.5f)
+    }
+
+    /** Dipanggil sebelum skill: bila kombo sedang jalan (≥2 pukulan), skill jadi CHAIN +30%. */
+    private fun startChainIfCombo() {
+        if (comboWindow > 0f && comboStep >= 1) {
+            chainTimer = 0.9f
+            floats += FloatText("CHAIN +30%", px, py - 150f, Color(0xFF80DEEA), true)
+            effects += Effect(EffectType.RING, px, py - 20f, Color(0xFF80DEEA), 90f, 0.3f)
+        }
     }
 
     fun usePotion(itemId: String) {
@@ -1383,6 +1408,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         buffs.forEach { it.left -= dt }
         buffs.removeAll { it.left <= 0f }
         attackCd = max(0f, attackCd - dt)
+        comboWindow = max(0f, comboWindow - dt)
+        spinAnim = max(0f, spinAnim - dt * 3.2f)
+        shake = max(0f, shake - dt * 3f)
+        chainTimer = max(0f, chainTimer - dt)
         dashCd = max(0f, dashCd - dt)
         exitCd = max(0f, exitCd - dt)
         updateClassSystems(dt)
@@ -1751,8 +1780,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             return
         }
         if (attackCd > 0f) return
-        attackCd = prof.cooldown
+        comboStep = if (comboWindow > 0f) (comboStep + 1) % 4 else 0
+        comboWindow = prof.cooldown + 0.75f
+        val finisher = comboStep == 3
+        attackCd = prof.cooldown * (if (finisher) 1.35f else 1f)
         attackAnim = 1f
+        if (finisher && !prof.ranged) spinAnim = 1f
         combo++
         hitCount++
         combatTimer = 3f
@@ -1761,7 +1794,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         val critMul = if (b == ClassBranch.PHANTOM) 2.5f else 2f
         faceToward(t.x, t.y)
         // Pengali: Berserker makin kuat saat HP rendah, Sniper 1.5x ke musuh HP penuh
-        var mul = prof.mul
+        var mul = prof.mul * COMBO_MUL[comboStep]
         if (b == ClassBranch.BERSERKER) mul *= 1f + 0.25f * (1f - hp.toFloat() / maxHp.coerceAtLeast(1))
         if (b == ClassBranch.SNIPER && t.hp >= t.def.maxHp) mul *= 1.5f
         val power = basePower()
@@ -1780,6 +1813,11 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         damageMonster(t, dmg, crit)
         onPlayerHit(t, dmg)
         aggro(t)
+        if (comboStep == 2) {
+            // Hantaman atas: guncangan kecil di bawah target
+            effects += Effect(EffectType.EARTH, t.x, t.y - 10f, slashCol, 70f, 0.35f)
+        }
+        if (finisher) comboFinisher(t, power, angle, slashCol, prof.ranged)
         // Blademaster: tiap pukulan ke-4 menebas dua kali
         if (b == ClassBranch.BLADEMASTER && hitCount % 4 == 0 && t.alive) {
             later(0.12f) { if (t.alive) { effects += Effect(EffectType.SLASH, t.x, t.y - 30f, slashCol, 60f, 0.22f, angle + 1f); damageMonster(t, dmg, crit) } }
@@ -1817,6 +1855,37 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             aggro(m)
         }
         if (extra.size >= 2) floats += FloatText("MULTI x${extra.size + 1}", px, py - 150f, Color(0xFFFFD54F), true)
+    }
+
+    /** Pukulan ke-4 kombo: tebasan putar / tembakan tiga arah, kena semua musuh sekitar + dorong mundur. */
+    private fun comboFinisher(t: FieldMonster, power: Int, angle: Float, col: Color, ranged: Boolean) {
+        val name = when (character.charClass) {
+            CharClass.SWORDSMAN -> "CYCLONE SLASH"
+            CharClass.KNIGHT -> "SHIELD CRUSH"
+            CharClass.ASSASSIN -> "SHADOW DANCE"
+            CharClass.MAGE -> "ARCANE BURST"
+            CharClass.ARCHER -> "TRIPLE SHOT"
+            CharClass.CLERIC -> "HOLY SMITE"
+        }
+        floats += FloatText("COMBO x4 · $name", px, py - 165f, Color(0xFFFFD54F), true)
+        shake = 0.8f
+        val radius = if (ranged) 160f else 170f
+        val cx = if (ranged) t.x else px
+        val cy = if (ranged) t.y else py
+        effects += Effect(EffectType.RING, cx, cy - 20f, col, radius, 0.45f)
+        effects += Effect(EffectType.CLEAVE, cx, cy - 40f, Color.White, radius, 0.35f, angle)
+        effects += Effect(if (character.charClass == CharClass.MAGE) EffectType.FIRE else if (character.charClass == CharClass.CLERIC) EffectType.HOLY else EffectType.WIND, cx, cy - 30f, col, radius * 0.8f, 0.5f)
+        monsters.filter { it !== t && it.alive && dist(it.x, it.y, cx, cy) < radius }.forEach { m ->
+            damageMonster(m, (rollDamage(power, m.def.defense) * 1.2f).roundToInt().coerceAtLeast(1), false)
+            aggro(m)
+        }
+        // Dorong mundur
+        monsters.filter { it.alive && !it.def.isBoss && dist(it.x, it.y, cx, cy) < radius + 30f }.forEach { m ->
+            val d = dist(m.x, m.y, cx, cy).coerceAtLeast(1f)
+            val nx = m.x + (m.x - cx) / d * 55f
+            val ny = m.y + (m.y - cy) / d * 55f
+            if (!blocked(nx, ny)) { m.x = nx; m.y = ny }
+        }
     }
 
     /** Efek pasif saat pukulan biasa mengenai: racun, serap HP, heal Paladin/Monk. */
@@ -1899,7 +1968,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     private fun damageMonster(m: FieldMonster, rawDmg: Int, crit: Boolean, tint: Color? = null) {
         if (!m.alive) return
-        val dmg = (rawDmg * buffAtk).roundToInt().coerceAtLeast(1)
+        val dmg = (rawDmg * buffAtk * (if (chainTimer > 0f) 1.3f else 1f)).roundToInt().coerceAtLeast(1)
         m.hp = max(0, m.hp - dmg)
         m.hitFlash = 1f
         floats += FloatText(if (crit) "$dmg!" else "$dmg", m.x + rnd.nextFloat() * 20f - 10f, m.y - 70f, tint ?: if (crit) Color(0xFFFFAB00) else Color.White, crit)

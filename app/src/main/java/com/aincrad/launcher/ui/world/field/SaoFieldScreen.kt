@@ -424,6 +424,20 @@ fun SaoFieldScreen(
                     repeatMs = 180L,
                     cooldown = { engine.attackCd to engine.profile.cooldown },
                 ) { engine.pressAttack() }
+                // Indikator kombo 4 langkah di atas tombol SERANG
+                val comboUi by androidx.compose.runtime.produceState(-1, engine) {
+                    while (true) { androidx.compose.runtime.withFrameNanos { }; value = if (engine.comboWindow > 0f) engine.comboStep else -1 }
+                }
+                if (comboUi >= 0) Row(
+                    Modifier.align(Alignment.BottomEnd).offset(x = (-14).dp, y = (-88).dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for (i in 0..3) Box(
+                        Modifier.size(if (i == 3) 12.dp else 9.dp).clip(CircleShape)
+                            .background(if (i <= comboUi) (if (i == 3) Color(0xFFFF7043) else Color(0xFFFFD54F)) else Color(0x66FFFFFF)),
+                    )
+                }
                 // 3 slot skill gulungan (atur di menu Skill)
                 listOf(FieldSkill.SCROLL_1 to Pair((-160).dp, (-40).dp), FieldSkill.SCROLL_2 to Pair((-146).dp, (-110).dp), FieldSkill.SCROLL_3 to Pair((-226).dp, (-12).dp)).forEach { (fs, off) ->
                     val sk = engine.scrollOf(fs)
