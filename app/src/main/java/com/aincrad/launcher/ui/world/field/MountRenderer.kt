@@ -18,7 +18,9 @@ private val MountInk = Color(0xE6261A1E)
 /** Pengali ukuran agar skalatis terhadap pemain: griffin 1,5×, naga 2× dari ukuran lama. */
 fun MountKind.sizeMul(): Float = when (this) {
     MountKind.GRIFFIN -> 1.5f
-    MountKind.DRAGON -> 2f
+    MountKind.DRAGON -> 1.9f
+    MountKind.PEGASUS -> 1.2f
+    MountKind.WYVERN -> 1.6f
     else -> 1f
 }
 
@@ -29,14 +31,16 @@ fun MountKind.scale(): Float = when (this) {
     MountKind.WOLF -> 1.0f
     MountKind.GRIFFIN -> 1.1f
     MountKind.DRAGON -> 1.35f
+    MountKind.PEGASUS, MountKind.UNICORN -> 1.0f
+    MountKind.WYVERN -> 1.25f
 } * sizeMul()
 
 /** Tinggi duduk penunggang (naga: di pangkal leher, lebih tinggi dari punggung). */
-fun MountKind.riderHeight(): Float = saddleHeight() * (if (this == MountKind.DRAGON) 1.12f else 1f)
+fun MountKind.riderHeight(): Float = saddleHeight() * (if (this == MountKind.DRAGON || this == MountKind.WYVERN) 1.12f else 1f)
 
 /** Titik duduk penunggang di tampilan samping 2D: (maju, tinggi) dalam unit dunia sebelum transformasi kartu. */
 fun MountKind.seat2D(): Pair<Float, Float> = when (this) {
-    MountKind.DRAGON -> 50f * scale() to 88f * scale()
+    MountKind.DRAGON, MountKind.WYVERN -> 50f * scale() to 88f * scale()
     else -> -4f to saddleHeight()
 }
 
@@ -47,6 +51,8 @@ fun MountKind.saddleHeight(): Float = when (this) {
     MountKind.WOLF -> 62f
     MountKind.GRIFFIN -> 72f
     MountKind.DRAGON -> 70f
+    MountKind.PEGASUS, MountKind.UNICORN -> 74f
+    MountKind.WYVERN -> 66f
 } * scale()
 
 /**
@@ -80,10 +86,25 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
     drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(x - 62f * k, y - 10f * k), size = androidx.compose.ui.geometry.Size(124f * k, 22f * k))
 
     when (kind) {
-        MountKind.PONY, MountKind.HORSE -> {
-            val body = if (kind == MountKind.PONY) Color(0xFFC8A27A) else Color(0xFF5D4037)
-            val dark = lerp(body, Color.Black, 0.3f)
-            val mane = if (kind == MountKind.PONY) Color(0xFFF5E6C8) else Color(0xFF1B1210)
+        MountKind.PONY, MountKind.HORSE, MountKind.PEGASUS, MountKind.UNICORN -> {
+            val white = kind == MountKind.PEGASUS || kind == MountKind.UNICORN
+            val body = when (kind) { MountKind.PONY -> Color(0xFFC8A27A); MountKind.HORSE -> Color(0xFF5D4037); else -> Color(0xFFF4F2EE) }
+            val dark = lerp(body, Color.Black, if (white) 0.18f else 0.3f)
+            val mane = when (kind) { MountKind.PONY -> Color(0xFFF5E6C8); MountKind.HORSE -> Color(0xFF1B1210); MountKind.PEGASUS -> Color(0xFFF48FB1); else -> Color(0xFFE3EAF2) }
+            // Sayap pegasus (bulu putih berlapis)
+            fun pegWing(far: Boolean) {
+                val fl = sin(time * (if (moving) 8f else 3f)) * 14f
+                for (i in 0 until 6) {
+                    val t = i / 5f
+                    val bx = 10f - t * 34f
+                    val tipX = bx - 34f - t * 20f
+                    val tipY = 150f + fl - t * 30f
+                    val p = Path().apply { moveTo(px(bx + 8f), py(80f)); quadraticTo(px(bx - 4f), py(tipY - 10f), px(tipX), py(tipY)); quadraticTo(px(bx - 14f), py(110f), px(bx - 6f), py(80f)); close() }
+                    drawPath(p, if (far) Color(0xFFD7DEE6) else Color.White)
+                    drawPath(p, MountInk, style = Stroke(1.6f))
+                }
+            }
+            if (kind == MountKind.PEGASUS) pegWing(true)
             // Ekor
             val tail = Path().apply {
                 moveTo(px(-44f), py(60f))
@@ -115,9 +136,18 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
             }
             fillOutC(head, body)
             drawPath(Path().apply { moveTo(px(54f), py(118f)); lineTo(px(58f), py(132f)); lineTo(px(62f), py(118f)); close() }, dark)
-            drawCircle(MountInk, radius = 2.6f * k, center = Offset(px(66f), py(110f)))
+            drawCircle(if (white) Color(0xFF1E88E5) else MountInk, radius = 2.6f * k, center = Offset(px(66f), py(110f)))
             // Surai
-            drawLine(mane, Offset(px(50f), py(118f)), Offset(px(26f), py(72f)), strokeWidth = 8f * k, cap = StrokeCap.Round)
+            drawLine(mane, Offset(px(50f), py(118f)), Offset(px(26f), py(72f)), strokeWidth = (if (white) 12f else 8f) * k, cap = StrokeCap.Round)
+            if (kind == MountKind.UNICORN) {
+                // Tanduk emas spiral + kilau
+                val horn = Path().apply { moveTo(px(60f), py(118f)); lineTo(px(78f), py(150f)); lineTo(px(66f), py(116f)); close() }
+                drawPath(horn, Brush.linearGradient(listOf(Color(0xFFFFF59D), Color(0xFFFFB300)), start = Offset(px(60f), py(118f)), end = Offset(px(78f), py(150f))))
+                drawPath(horn, MountInk, style = Stroke(1.6f))
+                for (i in 1..3) drawLine(Color(0xFFB8860B), Offset(px(60f + i * 4f), py(118f + i * 7f)), Offset(px(64f + i * 4f), py(117f + i * 7f)), strokeWidth = 1.5f)
+                val g = (sin(time * 4f) + 1f) / 2f
+                drawCircle(Color(0xFFFFF8E1).copy(alpha = 0.4f + g * 0.5f), radius = 4f * k, center = Offset(px(78f), py(150f)))
+            }
             // Pelana / kain zirah
             val saddle = Path().apply {
                 moveTo(px(-20f), py(78f)); lineTo(px(20f), py(78f)); lineTo(px(24f), py(56f)); lineTo(px(-24f), py(56f)); close()
@@ -129,8 +159,10 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
                 drawLine(Color(0xFFB0BEC5), Offset(px(60f), py(114f)), Offset(px(80f), py(98f)), strokeWidth = 6f * k, cap = StrokeCap.Round)
             }
             // Kaki dekat
-            leg(-26f, 44f, gallop, 46f, 11f, body, Color(0xFF3E2723))
-            leg(34f, 44f, -gallop, 46f, 11f, body, Color(0xFF3E2723))
+            val hoof = if (white) Color(0xFFFFC94A) else Color(0xFF3E2723)
+            leg(-26f, 44f, gallop, 46f, 11f, body, hoof)
+            leg(34f, 44f, -gallop, 46f, 11f, body, hoof)
+            if (kind == MountKind.PEGASUS) pegWing(false)
         }
         MountKind.WOLF -> {
             val fur = Color(0xFF546E7A)
@@ -162,16 +194,17 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
             leg(-24f, 38f, gallop, 40f, 12f, fur, dark)
             leg(32f, 38f, -gallop, 40f, 12f, fur, dark)
         }
-        MountKind.GRIFFIN, MountKind.DRAGON -> {
-            val dragon = kind == MountKind.DRAGON
+        MountKind.GRIFFIN, MountKind.DRAGON, MountKind.WYVERN -> {
+            val wyvern = kind == MountKind.WYVERN
+            val dragon = kind == MountKind.DRAGON || wyvern
             // Griffin: badan singa cokelat keemasan + depan elang putih. Naga: sisik ungu-nila, perut krem, tanduk emas.
-            val body = if (dragon) Color(0xFF5646A8) else Color(0xFFB9834A)
-            val belly = if (dragon) Color(0xFFE2C392) else Color(0xFFE6CFA4)
+            val body = if (wyvern) Color(0xFFE6E1D6) else if (dragon) Color(0xFF5646A8) else Color(0xFFB9834A)
+            val belly = if (wyvern) Color(0xFFC9BEA6) else if (dragon) Color(0xFFE2C392) else Color(0xFFE6CFA4)
             val dark = lerp(body, Color.Black, 0.35f)
             val feather = Color(0xFFF7F3EA)
             val talon = Color(0xFFE8B83A)
             val claw = if (dragon) Color(0xFFF3EEF9) else Color(0xFF2A2018)
-            val fin = Color(0xFFB39DDB)
+            val fin = if (wyvern) Color(0xFFD6D0C4) else Color(0xFFB39DDB)
             val flap = sin(time * (if (moving) 9f else 4f))
 
             // Kaki elang (depan griffin): paha berbulu, tarsus kuning bersisik, 3 jari depan + 1 belakang bercakar
@@ -251,7 +284,7 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
                         quadraticTo(wx(-48f), py(92f), wx(-26f), py(80f))
                         close()
                     }
-                    drawPath(membrane, Brush.verticalGradient(listOf(if (far) lerp(fin, Color.Black, 0.35f) else fin, if (far) Color(0xFF3B2A78) else Color(0xFF7E57C2)), startY = wrist.y, endY = py(80f)))
+                    drawPath(membrane, Brush.verticalGradient(listOf(if (far) lerp(fin, Color.Black, 0.35f) else fin, if (wyvern) Color(0xFFA89F8E) else if (far) Color(0xFF3B2A78) else Color(0xFF7E57C2)), startY = wrist.y, endY = py(80f)))
                     drawPath(membrane, MountInk, style = stroke)
                     val bone = if (far) dark else body
                     drawLine(MountInk, Offset(wx(-6f), py(72f)), wrist, strokeWidth = 6f * k + 3f, cap = StrokeCap.Round)
@@ -299,7 +332,7 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
                 fillOutC(Path().apply { moveTo(px(-104f), py(62f)); quadraticTo(px(-118f), py(76f), px(-122f), py(58f)); quadraticTo(px(-114f), py(52f), px(-104f), py(62f)); close() }, Color(0xFF5D4037))
             }
             // Kaki jauh
-            if (dragon) beastLeg(28f, 40f, gallop, 28f, near = false, rear = false) else talonLeg(28f, 46f, gallop, near = false)
+            if (wyvern) Unit else if (dragon) beastLeg(28f, 40f, gallop, 28f, near = false, rear = false) else talonLeg(28f, 46f, gallop, near = false)
             beastLeg(-30f, 42f, -gallop, if (dragon) 30f else 44f, near = false, rear = true)
             val torso = Path().apply { addOval(Rect(minOf(px(-50f), px(48f)), py(76f), maxOf(px(-50f), px(48f)), py(32f))) }
             fillOut(torso, Brush.verticalGradient(listOf(lerp(body, Color.White, 0.2f), body, belly), startY = py(76f), endY = py(32f)))
@@ -369,7 +402,7 @@ fun DrawScope.drawMount(kind: MountKind, x: Float, y: Float, dir: Float, phase: 
             drawLine(accent, Offset(px(-20f), py(60f)), Offset(px(20f), py(60f)), strokeWidth = 3f * k)
             // Kaki dekat
             beastLeg(-24f, 40f, gallop, if (dragon) 30f else 44f, near = true, rear = true)
-            if (dragon) beastLeg(32f, 38f, -gallop, 28f, near = true, rear = false) else talonLeg(34f, 44f, -gallop, near = true)
+            if (wyvern) Unit else if (dragon) beastLeg(32f, 38f, -gallop, 28f, near = true, rear = false) else talonLeg(34f, 44f, -gallop, near = true)
             wing(0f, far = false)
         }
     }

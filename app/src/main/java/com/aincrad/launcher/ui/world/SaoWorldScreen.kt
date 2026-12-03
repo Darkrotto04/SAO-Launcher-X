@@ -264,6 +264,8 @@ fun SaoWorldScreen(
                     onPlaySound = sound,
                 )
                 WorldStage.CITY -> SaoTownScreen(
+                    onOpenPage = actions::worldOpenStatusPage,
+                    onToggleMount = actions::worldToggleMount,
                     city = state.city,
                     character = character,
                     playerName = playerName,
