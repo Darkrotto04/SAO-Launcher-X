@@ -1081,6 +1081,6 @@ private fun sizeMulOf(k: com.aincrad.launcher.domain.model.MountKind): Float = w
     com.aincrad.launcher.domain.model.MountKind.GRIFFIN -> 1.5f
     com.aincrad.launcher.domain.model.MountKind.DRAGON -> 1.9f
     com.aincrad.launcher.domain.model.MountKind.PEGASUS -> 1.2f
-    com.aincrad.launcher.domain.model.MountKind.WYVERN -> 0.7f
+    com.aincrad.launcher.domain.model.MountKind.WYVERN -> 1.05f
     else -> 1f
 }

@@ -95,7 +95,7 @@ build and release, and the rules the owner has set.
   - Bosses and NPC fighters cast telegraphed area skills (red circle, dodge with DASH); main bosses enrage below 50% HP.
   - Cross-area auto-walk: `navToArea` + `FieldRegions.route` (never through cities). The World Map has no ambush any more.
 - World Map (`SaoWorldMapScreen.kt`): tab Floor 1 (area info, WALK HERE / TELEPORT) and tab Aincrad F1–F7 (F2+ locked), drawn as floating islands (`ISLAND_POS`); F7 = Kahyangan Nirvana.
-- Mount size: `MountKind.sizeMul()` (griffin 1.5×, dragon 1.9×, pegasus 1.2×, wyvern 0.7× and slim with short clawed arms; keep `sizeMulOf` in `SaoAvatar.kt` in sync) in `MountRenderer.kt`; `riderHeight()` / `seat2D()` give the rider seat (dragon: neck).
+- Mount size: `MountKind.sizeMul()` (griffin 1.5×, dragon 1.9×, pegasus 1.2×, wyvern 1.05× and slim with short clawed arms; dragon/wyvern rider sits at the neck base (`neckT` 0.06); keep `sizeMulOf` in `SaoAvatar.kt` in sync) in `MountRenderer.kt`; `riderHeight()` / `seat2D()` give the rider seat (dragon: neck).
 - Colosseum (`SaoColosseumScreen.kt`, stage `COLOSSEUM`): real-time fights in an elliptical arena region (`FieldRegions.arena`, Roman Colosseum size) with the field engine. Modes: Boss (pick/random), NPC (same/random level, 1–3 foes); PvP and Party are placeholders until online play exists.
 - Colosseum terrain: `FieldRegions.arenaRocks` (4 hills, 5 big rocks, 14 small rocks) block movement; monsters steer around obstacles in `stepToward`.
 - Save points (since v1.0.97): an altar in every city (`FieldRegions.townAltar`, drawn by `drawSaveAltar`) and every field area (`FieldRegion.altar`).
