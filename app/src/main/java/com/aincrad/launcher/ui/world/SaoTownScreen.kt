@@ -173,7 +173,9 @@ private enum class PropKind(val solid: Float) {
     MUSHROOM(0f), FLOWERS(0f), ROCK(26f), LOG(30f), MOONSTONE(18f), WELL(40f),
     /** Altar save point (cahaya naik). */
     SAVE_ALTAR(40f),
-    FOUNTAIN(95f), QUEST_BOARD(34f), BENCH(0f), STATUE(40f), COLOSSEUM(430f), HEDGE(0f),
+    FOUNTAIN(95f), QUEST_BOARD(34f), BENCH(38f), STATUE(40f), COLOSSEUM(430f), HEDGE(48f),
+    /** Distrik modern: pot tanaman, halte, kios kecil, tiang bendera, papan iklan. */
+    PLANTER(30f), KIOSK(46f), FLAGPOLE(14f), BILLBOARD(40f), CART(40f),
 }
 
 private data class Prop(val kind: PropKind, val p: Offset, val flip: Boolean = false)
@@ -219,6 +221,11 @@ private class TownLayout(val city: WorldArea) {
     val buildings: List<Building>
     val gates: List<Gate>
     val npcs: List<TownNpc>
+
+    /** Jalan distrik (bertrotoar), titik penyeberangan, plaza kecil. */
+    val avenues = ArrayList<Rect>()
+    val crossings = ArrayList<Rect>()
+    val miniPlazas = ArrayList<Offset>()
 
     /** Rumah walikota & papan quest & Colosseum dalam kota. */
     var mayorDoor = Offset.Zero; private set
@@ -535,6 +542,7 @@ private class TownLayout(val city: WorldArea) {
      * balai walikota, Colosseum dalam kota, istana (Ironcrest), blok perumahan, taman & pasar.
      */
     private fun buildDistricts(bl: ArrayList<Building>, gl: ArrayList<Gate>, nw: Float, nh: Float, off: Offset) {
+        pendingBuildings = bl
         val r = theme.roofs
         val style = when { fortress -> BStyle.STONE; sylvan -> BStyle.TREEHOUSE; else -> BStyle.TIMBER }
         val core = Rect(off.x - 60f, off.y + 230f, off.x + CORE_W + 60f, off.y + CORE_H + 20f)
@@ -638,38 +646,18 @@ private class TownLayout(val city: WorldArea) {
                 val ok = reserved.none { it.overlaps(cell) } && blockers.none { it.inflate(60f).overlaps(cell) } &&
                     roads.none { it.overlaps(cell.inflate(-10f)) } && gl.none { it.rect.inflate(140f).overlaps(cell) } &&
                     bl.none { it.base.inflate(60f).overlaps(cell) }
-                if (ok) {
-                    val roll = rnd.nextInt(100)
-                    when {
-                        roll < 58 -> {
-                            val w = 230f + rnd.nextInt(80); val h = 150f + rnd.nextInt(40)
-                            val b = Rect(cell.center.x - w / 2f, cell.top + 40f, cell.center.x + w / 2f, cell.top + 40f + h)
-                            val nm = names[rnd.nextInt(names.size)]
-                            bl += Building(nm, b, 110f + rnd.nextInt(40), if (nm == "Gudang") Color(0xFF6D4C41) else r[rnd.nextInt(r.size)], theme.wall, style = style)
-                            if (rnd.nextBoolean()) props += Prop(PropKind.FLOWERS, Offset(b.left - 30f, b.bottom + 20f))
-                            if (rnd.nextInt(3) == 0) props += Prop(if (fortress) PropKind.BARRELS else PropKind.CRATES, Offset(b.right + 40f, b.bottom - 10f))
-                            trees += Offset(cell.left + 10f, cell.bottom - 10f)
-                        }
-                        roll < 74 -> { // taman
-                            parks += Rect(cell.left, cell.top + 20f, cell.right, cell.bottom)
-                            repeat(4) { trees += Offset(cell.left + 40f + rnd.nextFloat() * (cell.width - 80f), cell.top + 60f + rnd.nextFloat() * (cell.height - 100f)) }
-                            props += Prop(PropKind.BENCH, Offset(cell.center.x, cell.bottom - 30f))
-                            props += Prop(PropKind.FLOWERS, Offset(cell.center.x + 60f, cell.top + 80f))
-                        }
-                        roll < 88 -> { // pasar kecil
-                            for (k in 0 until 3) props += Prop(PropKind.STALL, Offset(cell.left + 70f + k * 130f, cell.center.y), flip = k % 2 == 1)
-                            props += Prop(PropKind.CRATES, Offset(cell.right - 30f, cell.bottom - 30f))
-                            walkSpots += cell.center
-                        }
-                        else -> { // sumur / patung kecil + pohon
-                            props += Prop(if (rnd.nextBoolean()) PropKind.WELL else PropKind.STATUE, cell.center)
-                            trees += Offset(cell.left + 40f, cell.top + 60f); trees += Offset(cell.right - 40f, cell.top + 60f)
-                        }
-                    }
-                }
+                if (ok) fillBlock(cell, rnd, style, r)
                 gx += cellW
             }
             gy += cellH
+        }
+        // Trotoar & zebra cross pada jalan distrik
+        avenues += roads.filter { !it.overlaps(core) && kotlin.math.min(it.width, it.height) >= 70f }
+        val hs = avenues.filter { it.width > it.height }; val vs = avenues.filter { it.height >= it.width }
+        hs.forEach { h -> vs.forEach { v -> if (h.overlaps(v)) crossings += h.intersect(v) } }
+        // Pot tanaman & tiang bendera sepanjang trotoar
+        avenues.forEach { rd ->
+            if (rd.width > rd.height) { var x = rd.left + 120f; while (x < rd.right - 80f) { val pt = Offset(x, rd.bottom + 40f); if (bl.none { it.base.inflate(40f).contains(pt) } && (water + sea + lava).none { it.inflate(30f).contains(pt) } && gl.none { it.rect.inflate(60f).contains(pt) } && crossings.none { it.inflate(80f).contains(pt) }) props += Prop(PropKind.PLANTER, pt); x += 380f } }
         }
         // Lampu jalan di sepanjang jalan besar distrik
         roads.filter { !it.overlaps(core) }.forEach { rd ->
@@ -688,6 +676,68 @@ private class TownLayout(val city: WorldArea) {
         roads.forEach { rd -> if (!rd.overlaps(core)) repeat(2) { walkSpots += Offset(rd.left + rnd.nextFloat() * rd.width, rd.top + rnd.nextFloat() * rd.height) } }
     }
 
+    /** Isi satu blok distrik: deret rumah, ruko bertanda, menara kantor, taman, pasar, atau pekarangan. */
+    private fun fillBlock(cell: Rect, rnd: kotlin.random.Random, style: BStyle, r: List<Color>) {
+        val bl = pendingBuildings
+        val shopNames = listOf("KAFE", "TOKO ROTI", "BANK", "APOTEK", "BUTIK", "KEDAI TEH", "RESTORAN", "TOKO BUKU", "PENJAHIT", "TOKO MAINAN")
+        val roll = rnd.nextInt(100)
+        fun house(x0: Float, w: Float, h: Float, wallH: Float, name: String = "Rumah", sign: String? = null, big: Boolean = false, roof: Color = r[rnd.nextInt(r.size)]) {
+            val b = Rect(x0, cell.top + 50f, x0 + w, cell.top + 50f + h)
+            bl += Building(name, b, wallH, roof, theme.wall, sign, big = big, style = style)
+        }
+        when {
+            roll < 34 -> { // deret 2 rumah + pekarangan
+                val w = (cell.width - 50f) / 2f
+                house(cell.left + 10f, w, 150f + rnd.nextInt(30), 115f + rnd.nextInt(35))
+                house(cell.left + 30f + w, w, 150f + rnd.nextInt(30), 115f + rnd.nextInt(35))
+                props += Prop(PropKind.FLOWERS, Offset(cell.left + 40f, cell.bottom - 20f))
+                props += Prop(PropKind.PLANTER, Offset(cell.right - 40f, cell.bottom - 20f))
+                trees += Offset(cell.center.x, cell.bottom - 10f)
+            }
+            roll < 54 -> { // ruko bertingkat dengan papan nama + kios & gerobak di depannya
+                val w = cell.width - 40f
+                val nm = shopNames[rnd.nextInt(shopNames.size)]
+                house(cell.left + 20f, w * 0.62f, 170f, 190f + rnd.nextInt(40), "Ruko", nm, big = true)
+                house(cell.left + 40f + w * 0.62f, w * 0.38f - 20f, 150f, 130f)
+                props += Prop(PropKind.KIOSK, Offset(cell.left + 90f, cell.bottom - 40f))
+                props += Prop(PropKind.BENCH, Offset(cell.left + 230f, cell.bottom - 30f))
+                props += Prop(if (rnd.nextBoolean()) PropKind.CART else PropKind.CRATES, Offset(cell.right - 60f, cell.bottom - 30f), flip = rnd.nextBoolean())
+                walkSpots += Offset(cell.center.x, cell.bottom - 20f)
+            }
+            roll < 64 -> { // menara kantor / balai serikat
+                house(cell.center.x - 140f, 280f, 200f, 300f + rnd.nextInt(60), "Menara", if (rnd.nextBoolean()) "SERIKAT DAGANG" else "BALAI KOTA", big = true)
+                props += Prop(PropKind.FLAGPOLE, Offset(cell.center.x - 190f, cell.bottom - 30f))
+                props += Prop(PropKind.FLAGPOLE, Offset(cell.center.x + 190f, cell.bottom - 30f))
+                props += Prop(PropKind.PLANTER, Offset(cell.center.x, cell.bottom - 20f))
+            }
+            roll < 78 -> { // taman berpagar semak + patung + bangku
+                parks += Rect(cell.left, cell.top + 20f, cell.right, cell.bottom)
+                props += Prop(PropKind.HEDGE, Offset(cell.left + 70f, cell.top + 60f)); props += Prop(PropKind.HEDGE, Offset(cell.right - 70f, cell.top + 60f))
+                props += Prop(PropKind.STATUE, Offset(cell.center.x, cell.center.y))
+                miniPlazas += cell.center
+                props += Prop(PropKind.BENCH, Offset(cell.left + 90f, cell.bottom - 40f)); props += Prop(PropKind.BENCH, Offset(cell.right - 90f, cell.bottom - 40f), flip = true)
+                repeat(3) { trees += Offset(cell.left + 50f + rnd.nextFloat() * (cell.width - 100f), cell.top + 70f + rnd.nextFloat() * 60f) }
+                props += Prop(PropKind.FLOWERS, Offset(cell.center.x - 90f, cell.center.y + 70f)); props += Prop(PropKind.FLOWERS, Offset(cell.center.x + 90f, cell.center.y + 70f))
+                walkSpots += cell.center + Offset(0f, 80f)
+            }
+            roll < 90 -> { // pasar: 2 baris lapak + gerobak + papan iklan
+                for (row in 0..1) for (k in 0 until 3) props += Prop(PropKind.STALL, Offset(cell.left + 80f + k * 140f, cell.top + 120f + row * 150f), flip = (k + row) % 2 == 1)
+                props += Prop(PropKind.CART, Offset(cell.right - 50f, cell.bottom - 30f))
+                props += Prop(PropKind.BILLBOARD, Offset(cell.left + 40f, cell.top + 40f))
+                walkSpots += cell.center; walkSpots += cell.center + Offset(-120f, 40f)
+            }
+            else -> { // pekarangan: 3 rumah kecil mengelilingi sumur
+                val w = (cell.width - 60f) / 3f
+                for (k in 0 until 3) house(cell.left + 15f + k * (w + 15f), w, 130f, 100f + rnd.nextInt(30))
+                props += Prop(PropKind.WELL, Offset(cell.center.x, cell.bottom - 40f))
+                props += Prop(PropKind.BARRELS, Offset(cell.right - 40f, cell.bottom - 20f))
+            }
+        }
+    }
+
+    /** Daftar bangunan yang sedang dibangun (diisi selama init). */
+    private var pendingBuildings = ArrayList<Building>()
+
     fun blocked(x: Float, y: Float): Boolean {
         if (x < WALL || y < 300f || x > TOWN_W - WALL || y > TOWN_H - WALL) {
             return gates.none { it.rect.contains(Offset(x, y)) }
@@ -704,6 +754,30 @@ private class TownLayout(val city: WorldArea) {
         return false
     }
 
+    // ---- Rintangan kecil statis (batang pohon, palem, lampu) dalam grid spasial agar cepat ----
+    private val obsCell = 240f
+    private val obsGrid: HashMap<Long, MutableList<FloatArray>> by lazy {
+        val g = HashMap<Long, MutableList<FloatArray>>()
+        fun add(x: Float, y: Float, r: Float) {
+            val k = ((x / obsCell).toInt().toLong() shl 32) or ((y / obsCell).toInt().toLong() and 0xffffffffL)
+            g.getOrPut(k) { ArrayList() }.add(floatArrayOf(x, y, r))
+        }
+        trees.forEach { add(it.x, it.y, 26f) }
+        palms.forEach { add(it.x, it.y, 20f) }
+        lamps.forEach { add(it.x, it.y, 12f) }
+        g
+    }
+
+    /** Batang pohon / palem / tiang lampu menghalangi di titik ini. */
+    fun smallObstacle(x: Float, y: Float): Boolean {
+        val cx = (x / obsCell).toInt(); val cy = (y / obsCell).toInt()
+        for (dx in -1..1) for (dy in -1..1) {
+            val k = ((cx + dx).toLong() shl 32) or ((cy + dy).toLong() and 0xffffffffL)
+            obsGrid[k]?.forEach { o -> if (hypot(x - o[0], (y - o[1]) * 1.6f) < o[2]) return true }
+        }
+        return false
+    }
+
     // ---- Pathfinding A* (jalan otomatis quest/laporan/ketuk tidak nyangkut tembok, lewat pintu & jembatan) ----
     private val cell = 56f
     private val gw = (TOWN_W / cell).toInt() + 1
@@ -711,7 +785,7 @@ private class TownLayout(val city: WorldArea) {
     private val freeGrid: BooleanArray by lazy {
         BooleanArray(gw * gh) { i ->
             val cx = (i % gw) * cell + cell / 2f; val cy = (i / gw) * cell + cell / 2f
-            !blocked(cx, cy) && !blocked(cx - 14f, cy) && !blocked(cx + 14f, cy)
+            !blocked(cx, cy) && !blocked(cx - 14f, cy) && !blocked(cx + 14f, cy) && !smallObstacle(cx, cy)
         }
     }
 
@@ -1048,10 +1122,22 @@ fun SaoTownScreen(
                     }
                 }
                 val moving = (dx != 0f || dy != 0f) && insideNow == null
+                // Tabrakan: bangunan/air + batang pohon/lampu + NPC diam + warga berjalan (hanya bila mendekat, agar tidak terjebak)
+                fun bumps(nx: Float, ny: Float): Boolean {
+                    if (layout.blocked(nx, ny)) return true
+                    if (layout.smallObstacle(nx, ny) && !layout.smallObstacle(walker.x, walker.y)) return true
+                    fun near(ox: Float, oy: Float, r: Float): Boolean {
+                        val dNew = hypot(nx - ox, (ny - oy) * 1.5f); val dOld = hypot(walker.x - ox, (walker.y - oy) * 1.5f)
+                        return dNew < r && dNew < dOld
+                    }
+                    if (layout.npcs.any { near(it.x, it.y, 34f) }) return true
+                    if (villagers.any { near(it.x, it.y, 30f) }) return true
+                    return false
+                }
                 if (moving) {
                     val nx = walker.x + dx * speed * dt
                     val ny = walker.y + dy * speed * dt
-                    if (!layout.blocked(nx, ny)) {
+                    if (!bumps(nx, ny)) {
                         walker.x = nx
                         walker.y = ny
                     } else {
@@ -1061,7 +1147,7 @@ fun SaoTownScreen(
                         val ok = floatArrayOf(0.7f, -0.7f, 1.3f, -1.3f, 1.9f, -1.9f).firstOrNull { off ->
                             val tx = walker.x + kotlin.math.cos(base + off) * step
                             val ty = walker.y + kotlin.math.sin(base + off) * step
-                            !layout.blocked(tx, ty)
+                            !bumps(tx, ty)
                         }
                         if (ok != null) {
                             walker.x += kotlin.math.cos(base + ok) * step
@@ -1601,6 +1687,17 @@ private fun DrawScope.renderTown(
         }
         // Jalan
         val road = if (layout.sylvan) Color(0xFFB59A72) else t.road
+        // Trotoar batu terang di kedua sisi jalan distrik + plaza kecil berpaving
+        layout.avenues.forEach { rd ->
+            val sw = rd.inflate(28f)
+            drawRect(Color(0xFFD9D2C3), topLeft = sw.topLeft, size = sw.size)
+            drawRect(Color(0x33000000), topLeft = sw.topLeft, size = sw.size, style = Stroke(3f))
+        }
+        layout.miniPlazas.forEach { c ->
+            drawCircle(Color(0xFFDCD3C0), radius = 150f, center = c)
+            drawCircle(Color(0xFFB9AE98), radius = 150f, center = c, style = Stroke(6f))
+            drawCircle(Color(0xFFC7BCA6), radius = 95f, center = c, style = Stroke(4f))
+        }
         layout.roads.forEach { rd ->
             if (layout.sylvan) {
                 drawRoundRect(road, topLeft = rd.topLeft, size = rd.size, cornerRadius = CornerRadius(40f))
@@ -1720,6 +1817,18 @@ private fun DrawScope.renderTown(
             drawOval(Color.White.copy(alpha = 0.3f + sin(w.time * 2f) * 0.1f), topLeft = il.topLeft - Offset(16f, -10f), size = Size(il.width + 32f, il.height + 6f), style = Stroke(4f))
         }
         // Jembatan / dermaga kayu
+        // Marka tengah putus-putus & zebra cross di persimpangan jalan distrik
+        layout.avenues.forEach { rd ->
+            if (rd.width > rd.height) { var x = rd.left + 20f; while (x < rd.right) { if (layout.crossings.none { it.contains(Offset(x, rd.center.y)) }) drawRect(Color(0x99FFFFFF), topLeft = Offset(x, rd.center.y - 3f), size = Size(50f, 6f)); x += 110f } }
+            else { var y = rd.top + 20f; while (y < rd.bottom) { if (layout.crossings.none { it.contains(Offset(rd.center.x, y)) }) drawRect(Color(0x99FFFFFF), topLeft = Offset(rd.center.x - 3f, y), size = Size(6f, 50f)); y += 110f } }
+        }
+        layout.crossings.forEach { c ->
+            for (i in 0 until 6) {
+                drawRect(Color(0xDDFFFFFF), topLeft = Offset(c.left + 6f + i * (c.width - 12f) / 6f, c.top - 34f), size = Size((c.width - 12f) / 12f, 26f))
+                drawRect(Color(0xDDFFFFFF), topLeft = Offset(c.left + 6f + i * (c.width - 12f) / 6f, c.bottom + 8f), size = Size((c.width - 12f) / 12f, 26f))
+            }
+        }
+
         layout.bridges.forEach { b ->
             drawRect(Color(0xFF8D6E63), topLeft = b.topLeft, size = b.size)
             if (b.width > b.height * 1.5f) {
@@ -2641,7 +2750,45 @@ private fun DrawScope.drawProp(pr: Prop, time: Float) {
             drawRect(Color(0xFFCFC8BA), topLeft = Offset(p.x - 20f, p.y - 134f), size = Size(40f, 64f))
             drawLine(Color(0xFFB8B0A2), Offset(p.x + 20f, p.y - 120f), Offset(p.x + 44f, p.y - 190f), strokeWidth = 7f, cap = StrokeCap.Round) // pedang terangkat
         }
-        PropKind.HEDGE -> drawRect(Color(0xFF4E8B3A), topLeft = Offset(p.x - 60f, p.y - 30f), size = Size(120f, 30f))
+        PropKind.HEDGE -> {
+            drawRoundRect(Color(0xFF3E7A2E), topLeft = Offset(p.x - 64f, p.y - 46f), size = Size(128f, 46f), cornerRadius = CornerRadius(18f))
+            for (i in 0 until 5) drawCircle(Color(0xFF5A9A41), radius = 16f, center = Offset(p.x - 48f + i * 24f, p.y - 40f))
+        }
+        PropKind.PLANTER -> {
+            drawRect(Color(0xFF9E9588), topLeft = Offset(p.x - 28f, p.y - 30f), size = Size(56f, 30f))
+            drawRect(Color(0xFF6D665C), topLeft = Offset(p.x - 28f, p.y - 30f), size = Size(56f, 30f), style = Stroke(3f))
+            drawCircle(Color(0xFF4E8B3A), radius = 24f, center = Offset(p.x, p.y - 46f))
+            drawCircle(Color(0xFF6FAF4E), radius = 14f, center = Offset(p.x - 8f, p.y - 54f))
+            drawCircle(Color(0xFFE57373), radius = 5f, center = Offset(p.x + 10f, p.y - 50f)); drawCircle(Color(0xFFFFF176), radius = 5f, center = Offset(p.x - 12f, p.y - 40f))
+        }
+        PropKind.KIOSK -> {
+            drawRect(Color(0xFFEFE6D2), topLeft = Offset(p.x - 44f, p.y - 70f), size = Size(88f, 70f))
+            drawRect(Color(0xFF5D4037), topLeft = Offset(p.x - 44f, p.y - 70f), size = Size(88f, 70f), style = Stroke(3f))
+            for (i in 0 until 6) drawRect(if (i % 2 == 0) Color(0xFFD32F2F) else Color.White, topLeft = Offset(p.x - 54f + i * 18f, p.y - 96f), size = Size(18f, 26f))
+            drawRect(Color(0xFF4FC3F7), topLeft = Offset(p.x - 30f, p.y - 56f), size = Size(60f, 26f))
+        }
+        PropKind.FLAGPOLE -> {
+            drawLine(Color(0xFF9E9E9E), Offset(p.x, p.y), Offset(p.x, p.y - 220f), strokeWidth = 6f)
+            drawCircle(Color(0xFFFFC94A), radius = 7f, center = Offset(p.x, p.y - 222f))
+            val w = sin(time * 3f + p.x) * 8f
+            drawPath(Path().apply { moveTo(p.x, p.y - 214f); lineTo(p.x + 80f, p.y - 200f + w); lineTo(p.x, p.y - 160f); close() }, Color(0xFFC62828))
+        }
+        PropKind.BILLBOARD -> {
+            drawRect(Color(0xFF5D4037), topLeft = Offset(p.x - 40f, p.y - 120f), size = Size(8f, 120f)); drawRect(Color(0xFF5D4037), topLeft = Offset(p.x + 32f, p.y - 120f), size = Size(8f, 120f))
+            drawRect(Brush.linearGradient(listOf(Color(0xFF26C6DA), Color(0xFF7E57C2)), start = Offset(p.x - 70f, p.y - 200f), end = Offset(p.x + 70f, p.y - 110f)), topLeft = Offset(p.x - 70f, p.y - 200f), size = Size(140f, 90f))
+            drawRect(Color(0xFF263238), topLeft = Offset(p.x - 70f, p.y - 200f), size = Size(140f, 90f), style = Stroke(4f))
+            drawCircle(Color(0xFFFFF59D), radius = 16f, center = Offset(p.x - 38f, p.y - 156f))
+            drawRect(Color.White, topLeft = Offset(p.x - 14f, p.y - 172f), size = Size(70f, 10f)); drawRect(Color(0xCCFFFFFF), topLeft = Offset(p.x - 14f, p.y - 152f), size = Size(50f, 8f))
+        }
+        PropKind.CART -> {
+            val dir = if (pr.flip) -1f else 1f
+            drawRect(Color(0xFF8D5A2B), topLeft = Offset(p.x - 50f, p.y - 54f), size = Size(100f, 34f))
+            drawRect(Color(0xFF5D4037), topLeft = Offset(p.x - 50f, p.y - 54f), size = Size(100f, 34f), style = Stroke(3f))
+            listOf(Color(0xFFE53935), Color(0xFFFFB300), Color(0xFF7CB342), Color(0xFFFF7043)).forEachIndexed { i, c -> drawCircle(c, radius = 11f, center = Offset(p.x - 32f + i * 21f, p.y - 60f)) }
+            drawCircle(Color(0xFF4E342E), radius = 16f, center = Offset(p.x - 30f, p.y - 14f), style = Stroke(5f))
+            drawCircle(Color(0xFF4E342E), radius = 16f, center = Offset(p.x + 30f, p.y - 14f), style = Stroke(5f))
+            drawLine(Color(0xFF5D4037), Offset(p.x + 50f * dir, p.y - 40f), Offset(p.x + 90f * dir, p.y - 20f), strokeWidth = 5f)
+        }
         PropKind.COLOSSEUM -> {
             // Colosseum dalam kota: dinding elips berlengkung bertingkat, bendera, gerbang di selatan
             val rx = 440f; val ry = 270f; val hgt = 240f

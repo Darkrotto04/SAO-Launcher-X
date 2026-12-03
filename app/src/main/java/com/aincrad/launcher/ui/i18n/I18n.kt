@@ -1782,6 +1782,19 @@ object L {
         m["Tunggangan tertinggi: naga bersayap."] = "Top mount: a winged dragon."
         m["Perkecil"] = "Minimize"
         m["Buka quest"] = "Open quests"
+        m["KAFE"] = "CAFE"
+        m["TOKO ROTI"] = "BAKERY"
+        m["APOTEK"] = "PHARMACY"
+        m["BUTIK"] = "BOUTIQUE"
+        m["KEDAI TEH"] = "TEA HOUSE"
+        m["RESTORAN"] = "RESTAURANT"
+        m["TOKO BUKU"] = "BOOKSHOP"
+        m["PENJAHIT"] = "TAILOR"
+        m["TOKO MAINAN"] = "TOY SHOP"
+        m["SERIKAT DAGANG"] = "TRADE GUILD"
+        m["BALAI KOTA"] = "CITY HALL"
+        m["Ruko"] = "Shophouse"
+        m["Menara"] = "Tower"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
