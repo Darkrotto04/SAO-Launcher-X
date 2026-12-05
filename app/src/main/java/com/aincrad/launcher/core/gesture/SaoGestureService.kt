@@ -300,7 +300,7 @@ class SaoGestureService : AccessibilityService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun openMenu() {
         val others = buildList {
-            add(MenuItem("◌", "Sembunyikan bola") { hideBall() })
+            add(MenuItem("▤", "Multitasking") { openRecents() })
             add(MenuItem("🔔", "Notifikasi") { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) })
             add(MenuItem("⚙", "Setelan cepat") { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) })
             if (Build.VERSION.SDK_INT >= 28) {
@@ -308,7 +308,8 @@ class SaoGestureService : AccessibilityService() {
                 add(MenuItem("🔒", "Kunci layar") { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) })
             }
             add(MenuItem("POWER", "Menu daya") { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) })
-            add(MenuItem("◫", "Layar terpisah") { performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) })
+            // Layar terpisah tidak berfungsi di HyperOS untuk launcher pihak ketiga: diganti sembunyikan bola
+            add(MenuItem("◌", "Sembunyikan bola") { hideBall() })
             add(MenuItem("◉", "SAO Kamera") { openApp("SaoCameraActivity") })
             add(MenuItem("🌐", "SAO Browser") { openApp("SaoBrowserActivity") })
             add(MenuItem("♪", "SAO Musik") { openApp("SaoMusicActivity") })
