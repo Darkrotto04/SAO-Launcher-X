@@ -139,6 +139,10 @@ data class AvatarLook(
     val helmTier: Int = 0,
     /** -1 = sepatu dasar; 0..5 = tingkat kelangkaan sepatu yang dipakai. */
     val bootsTier: Int = -1,
+    /** Swordsman cabang Blademaster: dua pedang (diturunkan dari cabang, tidak disimpan). */
+    val dualWield: Boolean = false,
+    /** Knight: perisai terlihat (diturunkan dari slot tangan kedua; pratinjau Change Look = true). */
+    val shieldOn: Boolean = true,
 )
 
 /** Model zirah badan yang menutupi baju dasar. */

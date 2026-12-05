@@ -480,12 +480,24 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     }
     var swordTip: V3? = null
     var swordHand: V3? = null
+    var swordU: V3? = null
+    // Swordsman memegang pedang besar dengan dua tangan (kecuali cabang dua pedang)
+    val twoHanded = cls == CharClass.SWORDSMAN && !look.dualWield
     listOf(-1f to angL, 1f to angR).forEach { (sd, aa) ->
         val ak = if (female) 0.85f else 1f
         val sh = V3(sd * (if (female) 9f else 10f), 47f + bob, 0f)
-        val el = swingTo(sh, 8f, aa, sd * 1.8f)
-        val ha = if (sd < 0) aa - 0.35f else aa + 0.35f
-        val hd = swingTo(el, 7.5f, ha, sd * 0.6f)
+        val grip = if (twoHanded && sd > 0f) swordHand?.let { h -> swordU?.let { u -> V3(h.x - u.x * 3.4f, h.y - u.y * 3.4f, h.z - u.z * 3.4f) } } else null
+        val el: V3
+        val hd: V3
+        if (grip != null) {
+            // Tangan kedua menggenggam gagang di bawah tangan utama: siku di antara bahu & gagang, sedikit menekuk ke luar
+            hd = grip
+            el = V3((sh.x + grip.x) / 2f + sd * 3f, (sh.y + grip.y) / 2f - 2.5f, (sh.z + grip.z) / 2f + 1.5f)
+        } else {
+            el = swingTo(sh, 8f, aa, sd * 1.8f)
+            val ha = if (sd < 0) aa - 0.35f else aa + 0.35f
+            hd = swingTo(el, 7.5f, ha, sd * 0.6f)
+        }
         ell(V3(sh.x, sh.y + 0.5f, sh.z), V3(4f * ak, 3.8f * ak, 4f * ak), if (cls == CharClass.KNIGHT) steel else cloth)
         // Lengan atas mengecil ke siku, sendi siku bulat, lengan bawah menggembung lalu mengecil ke pergelangan
         cap(sh, el, 3.4f * ak, 2.5f * ak, cloth)
@@ -504,12 +516,20 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
             val uy = dy / len
             val uz = dz / len
             swordHand = hd
+            swordU = V3(ux, uy, uz)
             when (cls) {
                 CharClass.SWORDSMAN, CharClass.KNIGHT -> {
-                    val tip = V3(hd.x + ux * 30f, hd.y + uy * 30f, hd.z + uz * 30f)
+                    // Swordsman dua tangan: pedang besar lebih panjang & lebar dengan gagang panjang
+                    val big = twoHanded
+                    val len = if (big) 36f else 30f
+                    val tip = V3(hd.x + ux * len, hd.y + uy * len, hd.z + uz * len)
                     swordTip = tip
-                    cap(hd, tip, 1.1f, 0.5f, Color(0xFFE6ECF2), metal = true)
-                    cap(V3(hd.x - 3f, hd.y, hd.z), V3(hd.x + 3f, hd.y, hd.z), 0.9f, 0.9f, gold)
+                    cap(hd, tip, if (big) 1.6f else 1.1f, 0.5f, Color(0xFFE6ECF2), metal = true)
+                    cap(V3(hd.x - 3.5f, hd.y, hd.z), V3(hd.x + 3.5f, hd.y, hd.z), 0.9f, 0.9f, gold)
+                    if (big) {
+                        cap(hd, V3(hd.x - ux * 7f, hd.y - uy * 7f, hd.z - uz * 7f), 0.8f, 0.8f, Color(0xFF4E342E))
+                        ell(V3(hd.x - ux * 7.6f, hd.y - uy * 7.6f, hd.z - uz * 7.6f), V3(1.2f, 1.2f, 1.2f), gold)
+                    }
                 }
                 CharClass.MAGE, CharClass.CLERIC -> {
                     val top = V3(hd.x - ux * 22f, hd.y - uy * 22f + 4f, hd.z - uz * 22f)
@@ -527,7 +547,15 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
                 CharClass.ASSASSIN -> cap(hd, V3(hd.x + ux * 9f, hd.y + uy * 9f, hd.z + uz * 9f), 0.9f, 0.4f, Color(0xFFCFD8DC), metal = true)
             }
         } else {
-            if (cls == CharClass.KNIGHT) ell(V3(hd.x + 1.5f, hd.y + 2f, hd.z + 3f), V3(6f, 7f, 1.3f), cloth, strong = true)
+            if (cls == CharClass.KNIGHT && look.shieldOn) ell(V3(hd.x + 1.5f, hd.y + 2f, hd.z + 3f), V3(6f, 7f, 1.3f), cloth, strong = true)
+            if (cls == CharClass.SWORDSMAN && look.dualWield) {
+                // Pedang kedua di tangan kanan (cabang dua pedang)
+                val dx = hd.x - el.x; val dy = hd.y - el.y; val dz = hd.z - el.z
+                val l2 = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.01f)
+                val tip2 = V3(hd.x + dx / l2 * 26f, hd.y + dy / l2 * 26f, hd.z + dz / l2 * 26f)
+                cap(hd, tip2, 1f, 0.45f, Color(0xFFE6ECF2), metal = true)
+                cap(V3(hd.x - 2.8f, hd.y, hd.z), V3(hd.x + 2.8f, hd.y, hd.z), 0.8f, 0.8f, gold)
+            }
             if (cls == CharClass.ASSASSIN) cap(hd, V3(hd.x, hd.y - 8f, hd.z + 3f), 0.9f, 0.4f, Color(0xFFCFD8DC), metal = true)
         }
     }

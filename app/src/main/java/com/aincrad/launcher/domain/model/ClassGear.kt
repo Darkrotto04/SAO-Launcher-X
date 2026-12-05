@@ -56,7 +56,8 @@ fun ItemDef.allowedClasses(): Set<CharClass> = when (slot) {
         WeaponKind.BOW -> setOf(CharClass.ARCHER)
     }
     EquipSlot.SHIELD -> when (offhandKind()) {
-        OffhandKind.SHIELD -> setOf(CharClass.KNIGHT, CharClass.SWORDSMAN, CharClass.CLERIC)
+        // Perisai hanya untuk Knight (cabang Guardian, atau sebelum memilih cabang)
+        OffhandKind.SHIELD -> setOf(CharClass.KNIGHT)
         OffhandKind.ORB -> setOf(CharClass.MAGE, CharClass.CLERIC)
         OffhandKind.QUIVER -> setOf(CharClass.ARCHER)
     }
@@ -69,15 +70,26 @@ fun ItemDef.allowedClasses(): Set<CharClass> = when (slot) {
     else -> emptySet()
 }
 
-fun ItemDef.usableBy(classes: Collection<CharClass>): Boolean = allowedClasses().let { a -> a.isEmpty() || classes.any { it in a } }
+/** [branch] = cabang job dasar (null = belum memilih). Perisai: Knight cabang Guardian / tanpa cabang saja. */
+fun ItemDef.usableBy(classes: Collection<CharClass>, branch: ClassBranch? = null): Boolean {
+    val a = allowedClasses()
+    if (a.isEmpty()) return true
+    if (classes.none { it in a }) return false
+    if (slot == EquipSlot.SHIELD && offhandKind() == OffhandKind.SHIELD && branch != null && branch.cls == CharClass.KNIGHT)
+        return branch == ClassBranch.GUARDIAN
+    return true
+}
 
 /** Teks job pemakai, mis. "Mage, Cleric" atau "Semua job". */
-fun ItemDef.jobLabel(): String = allowedClasses().let { a -> if (a.isEmpty()) "Semua job" else CharClass.entries.filter { it in a }.joinToString(", ") { it.label } }
+fun ItemDef.jobLabel(): String {
+    if (slot == EquipSlot.SHIELD && offhandKind() == OffhandKind.SHIELD) return "Knight (Guardian)"
+    return allowedClasses().let { a -> if (a.isEmpty()) "Semua job" else CharClass.entries.filter { it in a }.joinToString(", ") { it.label } }
+}
 
 /** Job yang dihitung untuk equipment: job dasar + job gabungan Dark Knight. */
 fun CharacterState.gearClasses(): Set<CharClass> = setOf(charClass) + (if (isSecretClass) hybrid else emptyList())
 
-fun CharacterState.canUse(item: ItemDef): Boolean = item.usableBy(gearClasses())
+fun CharacterState.canUse(item: ItemDef): Boolean = item.usableBy(gearClasses(), branch)
 
 /** Perlengkapan awal per job. */
 object ClassStarter {
@@ -94,10 +106,10 @@ object ClassStarter {
         "cloth_hood",
         if (c == CharClass.MAGE || c == CharClass.CLERIC) "novice_robe" else "leather_coat",
         when (c) {
-            CharClass.SWORDSMAN, CharClass.KNIGHT, CharClass.CLERIC -> "bronze_buckler"
-            CharClass.MAGE -> "apprentice_orb"
+            CharClass.KNIGHT -> "bronze_buckler"
+            CharClass.MAGE, CharClass.CLERIC -> "apprentice_orb"
             CharClass.ARCHER -> "novice_quiver"
-            CharClass.ASSASSIN -> null
+            CharClass.SWORDSMAN, CharClass.ASSASSIN -> null
         },
         "silver_ring",
         "travel_boots",

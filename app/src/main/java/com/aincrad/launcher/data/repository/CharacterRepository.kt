@@ -179,7 +179,7 @@ class CharacterRepository(context: Context) {
             when {
                 itemId !in decodeOwned(prefs) -> error = "Item ini belum dimiliki."
                 level < item.requiredLevel -> error = "Butuh LV ${item.requiredLevel} untuk memakai ${item.name}."
-                !item.usableBy(gearClassesOf(prefs)) -> error = "${item.name} tidak bisa dipakai job ini. Khusus: ${item.jobLabel()}."
+                !item.usableBy(gearClassesOf(prefs), branchOf(prefs)) -> error = "${item.name} tidak bisa dipakai job ini. Khusus: ${item.jobLabel()}."
                 else -> {
                     val equipped = decodeEquipped(prefs).toMutableMap()
                     equipped[item.slot] = itemId
@@ -903,6 +903,14 @@ class CharacterRepository(context: Context) {
     private fun classOf(prefs: Preferences): CharClass =
         CharClass.entries.firstOrNull { it.name == prefs[KEY_CLASS] } ?: CharClass.SWORDSMAN
 
+    /** Cabang job (sama dengan CharacterState.branch): mulai rank 2, default cabang pertama. */
+    private fun branchOf(prefs: Preferences): com.aincrad.launcher.domain.model.ClassBranch? {
+        val cls = classOf(prefs)
+        if ((prefs[KEY_CLASS_RANK] ?: 1) < 2) return null
+        return com.aincrad.launcher.domain.model.ClassBranch.get(prefs[KEY_CLASS_BRANCH])?.takeIf { it.cls == cls }
+            ?: com.aincrad.launcher.domain.model.ClassBranch.of(cls).first()
+    }
+
     /** Job untuk aturan equipment: job dasar + job gabungan (Dark Knight). */
     private fun gearClassesOf(prefs: Preferences): Set<CharClass> =
         setOf(classOf(prefs)) + (prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList())
@@ -919,7 +927,7 @@ class CharacterRepository(context: Context) {
         // Senjata, tangan kedua & zirah awal job ditambahkan bila belum ada satu pun yang cocok di slot itu
         val missing = ClassStarter.items(cls).mapNotNull { ItemCatalog.get(it) }
             .filter { s -> s.slot in setOf(EquipSlot.WEAPON, EquipSlot.SHIELD, EquipSlot.ARMOR) && s.id !in owned }
-            .filter { s -> owns.none { it.slot == s.slot && it.usableBy(classes) } }
+            .filter { s -> owns.none { it.slot == s.slot && it.usableBy(classes, branchOf(prefs)) } }
         return if (missing.isEmpty()) owned else owned + missing.map { it.id }
     }
 
@@ -933,7 +941,7 @@ class CharacterRepository(context: Context) {
                 val (slotName, id) = part.split("=").takeIf { it.size == 2 } ?: return@mapNotNull null
                 val slot = EquipSlot.entries.firstOrNull { it.name == slotName } ?: return@mapNotNull null
                 val item = ItemCatalog.get(id)
-                if (item == null || !item.usableBy(classes)) null else slot to id
+                if (item == null || !item.usableBy(classes, branchOf(prefs))) null else slot to id
             }
             .toMap()
     }
