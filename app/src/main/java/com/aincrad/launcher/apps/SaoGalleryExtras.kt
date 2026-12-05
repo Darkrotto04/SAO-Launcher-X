@@ -251,6 +251,7 @@ fun HiddenScreen(loader: ImageLoader, onClose: () -> Unit, onChanged: () -> Unit
     var picker by remember { mutableStateOf<Boolean?>(null) } // true = pindah, false = salin
     var newFolder by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<File?>(null) }
+    var changePin by remember { mutableStateOf(false) }
     // Cek ulang izin setiap kembali dari Setelan
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(life) {
@@ -289,6 +290,10 @@ fun HiddenScreen(loader: ImageLoader, onClose: () -> Unit, onChanged: () -> Unit
                 SaoRoundButton(Icons.Filled.DriveFileMove, "Pindah") { picker = true }
                 SaoRoundButton(Icons.Filled.Delete, "Hapus") { val l = sel.toList(); act { GalleryVault.deleteForever(l) } }
             } else if (open == null && access) {
+                Text(
+                    "PIN", style = SaoTypography.chip, color = Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, SaoTheme.colors.accent, RoundedCornerShape(50)).clickable { changePin = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
                 Text(
                     "+ FOLDER", style = SaoTypography.chip, color = Color(0xFF0B1424),
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(SaoTheme.colors.accent).clickable { newFolder = true }.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -365,6 +370,7 @@ fun HiddenScreen(loader: ImageLoader, onClose: () -> Unit, onChanged: () -> Unit
             }
         }
     }
+    if (changePin) VaultPinGate(change = true, onCancel = { changePin = false }) { changePin = false }
     viewing?.let { f ->
         Box(Modifier.fillMaxSize().background(Color.Black).clickable { viewing = null }) {
             if (GalleryVault.isVideo(f)) AndroidView(
@@ -379,3 +385,112 @@ fun HiddenScreen(loader: ImageLoader, onClose: () -> Unit, onChanged: () -> Unit
 /** Tombol ikon kecil dengan label untuk bilah aksi. */
 @Composable
 fun GalleryAction(icon: ImageVector, label: String, onClick: () -> Unit) = SaoRoundButton(icon, label, onClick = onClick)
+
+// ---------------------------------------------------------------------------
+// PIN folder tersembunyi
+// ---------------------------------------------------------------------------
+
+/** PIN disimpan sebagai hash SHA-256 bergaram di SharedPreferences "sao_vault" (tidak pernah teks asli). */
+object VaultPin {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("sao_vault", Context.MODE_PRIVATE)
+    private fun hash(pin: String, salt: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest((salt + ":" + pin).toByteArray()).joinToString("") { "%02x".format(it) }
+
+    fun isSet(ctx: Context) = prefs(ctx).contains("pin_hash")
+
+    fun set(ctx: Context, pin: String) {
+        val salt = java.util.UUID.randomUUID().toString()
+        prefs(ctx).edit().putString("pin_salt", salt).putString("pin_hash", hash(pin, salt)).putInt("fails", 0).apply()
+    }
+
+    fun check(ctx: Context, pin: String): Boolean {
+        val p = prefs(ctx)
+        val ok = hash(pin, p.getString("pin_salt", "").orEmpty()) == p.getString("pin_hash", null)
+        if (ok) p.edit().putInt("fails", 0).putLong("lock_until", 0L).apply()
+        else {
+            val f = p.getInt("fails", 0) + 1
+            // 5x salah: kunci 30 detik (bertambah tiap 5 kali berikutnya)
+            p.edit().putInt("fails", f).apply { if (f % 5 == 0) putLong("lock_until", System.currentTimeMillis() + 30_000L * (f / 5)) }.apply()
+        }
+        return ok
+    }
+
+    fun lockedSeconds(ctx: Context): Int = ((prefs(ctx).getLong("lock_until", 0L) - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
+}
+
+/**
+ * Layar PIN sebelum masuk folder tersembunyi. Belum ada PIN = buat PIN baru (4–8 angka, diketik 2x).
+ * [change] = ganti PIN (minta PIN lama dulu).
+ */
+@Composable
+fun VaultPinGate(change: Boolean = false, onCancel: () -> Unit, onUnlocked: () -> Unit) {
+    val ctx = LocalContext.current
+    // Tahap: 0 = masukkan PIN, 1 = PIN baru, 2 = ulangi PIN baru
+    var stage by remember { mutableIntStateOf(if (VaultPin.isSet(ctx)) 0 else 1) }
+    var pin by remember { mutableStateOf("") }
+    var first by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+    var lock by remember { mutableIntStateOf(VaultPin.lockedSeconds(ctx)) }
+    LaunchedEffect(lock) { if (lock > 0) { kotlinx.coroutines.delay(1000); lock = VaultPin.lockedSeconds(ctx) } }
+    BackHandler(onBack = onCancel)
+    fun submit() {
+        when (stage) {
+            0 -> if (VaultPin.check(ctx, pin)) {
+                if (change) { stage = 1; msg = "" } else onUnlocked()
+            } else { msg = tr("PIN salah"); lock = VaultPin.lockedSeconds(ctx) }
+            1 -> if (pin.length < 4) msg = tr("PIN minimal 4 angka") else { first = pin; stage = 2; msg = "" }
+            2 -> if (pin == first) { VaultPin.set(ctx, pin); toast(ctx, "PIN tersimpan"); onUnlocked() } else { msg = tr("PIN tidak sama, ulangi"); stage = 1 }
+        }
+        pin = ""
+    }
+    Column(
+        Modifier.fillMaxSize().background(Color(0xF2070B12)).statusBarsPadding().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Filled.Lock, contentDescription = null, tint = SaoTheme.colors.accent, modifier = Modifier.size(40.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(
+            when (stage) { 0 -> if (change) "PIN LAMA" else "MASUKKAN PIN"; 1 -> "BUAT PIN BARU"; else -> "ULANGI PIN BARU" },
+            style = SaoTypography.dialogTitle, color = Color.White,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (lock > 0) tr("Terlalu banyak salah. Coba lagi") + " ${lock}s" else msg.ifEmpty { tr("4–8 angka") },
+            style = SaoTypography.itemCaption, color = if (lock > 0 || msg.isNotEmpty()) Color(0xFFE57373) else SaoAppColors.Muted,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (i in 0 until maxOf(4, pin.length)) Box(
+                Modifier.size(14.dp).clip(CircleShape)
+                    .background(if (i < pin.length) SaoTheme.colors.accent else Color.Transparent)
+                    .border(2.dp, SaoTheme.colors.accent, CircleShape),
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "✕", "0", "OK")
+        keys.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                row.forEach { k ->
+                    Box(
+                        Modifier.size(68.dp).clip(CircleShape)
+                            .background(if (k == "OK") SaoTheme.colors.accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, SaoTheme.colors.accent.copy(alpha = 0.5f), CircleShape)
+                            .clickable(enabled = lock == 0) {
+                                when (k) {
+                                    "✕" -> if (pin.isEmpty()) onCancel() else pin = pin.dropLast(1)
+                                    "OK" -> submit()
+                                    else -> if (pin.length < 8) pin += k
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(k, style = SaoTypography.panelTitle, color = if (k == "OK") Color(0xFF0B1424) else Color.White) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        if (stage == 0 && !change) Text(
+            "PIN tidak bisa dipulihkan. Simpan baik-baik.", style = SaoTypography.itemCaption, color = SaoAppColors.Muted,
+        )
+    }
+}

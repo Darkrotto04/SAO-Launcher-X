@@ -322,7 +322,11 @@ class SaoGalleryActivity : SaoAppActivity() {
             }
         }
         if (showTrash) TrashScreen(loader, onClose = { showTrash = false }) { reload++ }
-        if (showHidden) HiddenScreen(loader, onClose = { showHidden = false }) { reload++ }
+        // Masuk folder tersembunyi selalu lewat PIN (dibuat saat pertama kali)
+        var vaultOpen by remember { mutableStateOf(false) }
+        if (!showHidden) vaultOpen = false
+        if (showHidden && !vaultOpen) VaultPinGate(onCancel = { showHidden = false }) { vaultOpen = true }
+        if (showHidden && vaultOpen) HiddenScreen(loader, onClose = { showHidden = false }) { reload++ }
         viewing?.let { idx ->
             if (shown.isEmpty()) viewing = null
             else androidx.compose.runtime.key(reload) {
@@ -460,7 +464,8 @@ private fun AlbumGrid(list: List<MediaEntry>, loader: ImageLoader, onTrash: () -
     // Rahasia: di paling atas daftar album, tarik (geser) ke bawah sejauh ~120 dp → folder tersembunyi.
     // Gerakan dibaca langsung dari jari (pass Initial) tanpa mengganggu scroll daftar.
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val need = with(density) { 120.dp.toPx() }
+    // Tarikan panjang (± sepertiga layar) agar tidak terbuka tak sengaja
+    val need = with(density) { 260.dp.toPx() }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val open by androidx.compose.runtime.rememberUpdatedState(onPullDown)
     var pull by remember { mutableFloatStateOf(0f) }
@@ -483,7 +488,7 @@ private fun AlbumGrid(list: List<MediaEntry>, loader: ImageLoader, onTrash: () -
             }
         },
     ) {
-    if (pull > 12f) Icon(
+    if (pull > need * 0.55f) Icon(
         Icons.Filled.Lock, contentDescription = null,
         tint = SaoTheme.colors.accent.copy(alpha = (pull / need).coerceIn(0f, 1f)),
         modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp).size((14f + 14f * (pull / need).coerceIn(0f, 1f)).dp),
