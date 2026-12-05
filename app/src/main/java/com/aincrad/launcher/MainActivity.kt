@@ -36,6 +36,14 @@ class MainActivity : ComponentActivity() {
             val life by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
             val visible = life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
             val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            // Pengaturan Grafik & Performa: kualitas render + batas refresh rate layar
+            val gq = state.organizer.gfxQuality
+            val fps = state.organizer.fpsCap
+            androidx.compose.runtime.SideEffect { com.aincrad.launcher.ui.components.Gfx.quality = gq }
+            androidx.compose.runtime.LaunchedEffect(fps) {
+                com.aincrad.launcher.ui.components.Gfx.fps = fps
+                window.attributes = window.attributes.also { it.preferredRefreshRate = fps.toFloat() }
+            }
             SaoTheme(themeId = state.themeId, panelAlpha = state.organizer.menuOpacity) {
                 if (visible) holder.SaveableStateProvider("home") {
                     SaoHomeScreen(state = state, viewModel = viewModel)

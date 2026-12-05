@@ -1053,10 +1053,12 @@ private fun SkillButton(
             .clip(CircleShape)
             .background(Brush.radialGradient(listOf(Color(0xE62B3A4A), Color(0xE60E141B))))
             .border(2.dp, if (fraction > 0f || locked) Color(0xFF546E7A) else ring, CircleShape)
-            .pressAction {
-                if (engine.skillCd[skill.ordinal] <= 0f) onPlaySound(SaoSfx.CLICK)
-                engine.pressSkill(skill)
-            },
+            .then(
+                if (skill == FieldSkill.FIRST_AID) Modifier.pressAction {
+                    if (engine.skillCd[skill.ordinal] <= 0f) onPlaySound(SaoSfx.CLICK)
+                    engine.pressSkill(skill)
+                } else Modifier.aimDrag(engine, skill, onPlaySound),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         GreyGlyph(glyph, fraction > 0f || locked, Modifier.size(32.dp).offset(y = (-4).dp))
@@ -1082,6 +1084,47 @@ private fun SkillButton(
     }
 }
 
+
+/**
+ * Tombol skill gaya MOBA: ketuk = cast ke target otomatis; tahan & geser = bidik arah/titik
+ * (indikator tampil di dunia), lepas = cast ke titik bidik.
+ */
+@Composable
+private fun Modifier.aimDrag(engine: FieldEngine, skill: FieldSkill, onPlaySound: (SaoSfx) -> Unit): Modifier {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val maxPx = with(density) { 90.dp.toPx() }
+    val dead = with(density) { 14.dp.toPx() }
+    val sound by rememberUpdatedState(onPlaySound)
+    return this.pointerInput(skill, engine) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
+            var aiming = false
+            var nx = 0f
+            var ny = 0f
+            try {
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!ch.pressed) { ch.consume(); break }
+                    val d = ch.position - down.position
+                    val len = d.getDistance()
+                    if (len > dead) aiming = true
+                    if (aiming) {
+                        val k = (len / maxPx).coerceAtMost(1f) / len.coerceAtLeast(0.001f)
+                        nx = d.x * k; ny = d.y * k
+                        engine.aimAt(skill, nx, ny)
+                    }
+                    ch.consume()
+                }
+            } finally {
+                engine.cancelAim()
+            }
+            if (engine.skillCd[skill.ordinal] <= 0f) sound(SaoSfx.CLICK)
+            if (aiming) engine.castAimed(skill, nx, ny) else engine.pressSkill(skill)
+        }
+    }
+}
 
 /**
  * Tombol responsif: aksi langsung saat jari menyentuh (bukan saat dilepas), tetap jalan walau joystick

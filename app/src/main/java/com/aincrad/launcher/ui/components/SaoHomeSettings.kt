@@ -313,6 +313,19 @@ private fun OrganizerSections(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit) 
     val o = d.organizer
     fun up(f: (com.aincrad.launcher.data.settings.Organizer) -> com.aincrad.launcher.data.settings.Organizer) { onPlaySound(SaoSfx.CLICK); d.onOrganizer(f) }
 
+    FoldSection("Grafik & Performa") {
+        ChipRow("Kualitas grafik", listOf("Hemat", "Seimbang", "Tinggi"), o.gfxQuality) { i -> up { it.copy(gfxQuality = i) } }
+        Text(
+            when (o.gfxQuality) {
+                0 -> "Hemat: warna rata tanpa bayangan, rambut sederhana, warga kota lebih sedikit. Paling ringan & dingin."
+                1 -> "Seimbang: karakter kamu detail penuh, NPC & monster disederhanakan."
+                else -> "Tinggi: semua karakter detail penuh. Paling berat."
+            },
+            style = SaoTypography.itemCaption, color = colors.textSecondary,
+        )
+        ChipRow("Batas FPS", listOf("30 FPS", "60 FPS"), if (o.fpsCap <= 30) 0 else 1) { i -> up { it.copy(fpsCap = if (i == 0) 30 else 60) } }
+        Text("30 FPS lebih hemat baterai & tidak panas; 60 FPS lebih halus.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+    }
     FoldSection("Aplikasi: Filter & Urutan") {
         ChipRow("Urutkan aplikasi", listOf("A–Z", "Z–A", "Kategori", "Terakhir dibuka"), o.appSort) { i -> up { it.copy(appSort = i) } }
         Text("SEMBUNYIKAN APLIKASI (${o.hiddenApps.size}) · tetap bisa dicari", style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.padding(top = 6.dp))

@@ -64,6 +64,19 @@ class Ally(val id: Int, val kind: AllyKind, var x: Float, var y: Float, val maxH
 private class Scheduled(var t: Float, val run: () -> Unit)
 
 /** Profil serangan biasa per kelas/cabang: jeda, jarak, pengali damage, bonus crit, jarak jauh. */
+/** Jarak bidik maksimum skill (unit dunia). */
+const val AIM_RANGE = 420f
+
+enum class ShotKind { ARROW, ORB, HOLY, DAGGER }
+
+/** Proyektil terbang dari (x0, y0) ke [target] (mengikuti posisinya) selama [dur] detik. */
+class Shot(val x0: Float, val y0: Float, val target: FieldMonster, val kind: ShotKind, val col: Color, val dur: Float, val big: Boolean = false) {
+    var t = 0f
+    /** Titik akhir terakhir yang diketahui (target bisa mati di tengah jalan). */
+    var ex = target.x
+    var ey = target.y - 40f
+}
+
 data class AttackProfile(val cooldown: Float, val range: Float, val mul: Float, val crit: Float, val ranged: Boolean)
 
 /** Lawan Colosseum: monster/boss, atau NPC petarung (punya [look]). */
@@ -417,6 +430,38 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     val decor = mutableListOf<Decor>()
     val floats = mutableListOf<FloatText>()
     val effects = mutableListOf<Effect>()
+    /** Proyektil serangan jarak jauh yang terbang ke target (panah, bola sihir, cahaya suci). */
+    val shots = mutableListOf<Shot>()
+
+    // ---------------- Bidikan skill (geser tombol skill, gaya MOBA) ----------------
+    /** Titik bidik yang sedang ditampilkan (dunia) saat tombol skill digeser; null = tidak membidik. */
+    var aimPreview: Offset? = null
+        private set
+    var aimSkill: FieldSkill? = null
+        private set
+    /** Titik bidik untuk satu kali cast (dipakai acquireTarget & skill area). */
+    private var aimPoint: Offset? = null
+
+    /** Arahkan bidikan: (nx, ny) = arah & jarak ternormalisasi (panjang 0..1) dari pemain. */
+    fun aimAt(skill: FieldSkill, nx: Float, ny: Float) {
+        aimSkill = skill
+        aimPreview = Offset(px + nx * AIM_RANGE, py + ny * AIM_RANGE)
+    }
+
+    fun cancelAim() { aimPreview = null; aimSkill = null }
+
+    /** Lepas tombol setelah membidik: cast skill ke titik bidik. */
+    fun castAimed(skill: FieldSkill, nx: Float, ny: Float) {
+        cancelAim()
+        aimPoint = Offset(px + nx * AIM_RANGE, py + ny * AIM_RANGE)
+        try { pressSkill(skill) } finally { aimPoint = null }
+    }
+
+    /** Jari-jari lingkaran bidik untuk skill (area gulungan, atau lingkaran target). */
+    fun aimRadius(skill: FieldSkill): Float {
+        val sc = if (skill.scrollSlot >= 0) scrollOf(skill) else null
+        return sc?.radius?.takeIf { it > 0f } ?: 110f
+    }
     var paths: List<List<Offset>> = emptyList()
         private set
     /** Danau/kolam area ini (pusat, jari-jari) atau null. */
@@ -1397,6 +1442,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 floats += FloatText("Tidak ada musuh dekat", px, py - 110f, Color.White, false)
                 return false
             }
+        } else if (aimPoint != null && def.radius > 0f) {
+            // Skill area dibidik: meledak di titik bidik walau belum ada musuh di sana
+            val a = aimPoint!!
+            faceToward(a.x, a.y); facingLeft = a.x < px
+            center = a
+            targets = monsters.filter { it.alive && dist(it.x, it.y, a.x, a.y) < def.radius }
         } else {
             val t = acquireTarget(360f) ?: run {
                 floats += FloatText("Tidak ada target", px, py - 110f, Color.White, false)
@@ -1573,6 +1624,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         floats.removeAll { it.life <= 0f }
         effects.forEach { it.t += dt }
         effects.removeAll { it.t >= it.duration }
+        shots.forEach { it.t += dt }
+        shots.removeAll { it.t >= it.dur }
         attackAnim = max(0f, attackAnim - dt * ATTACK_RATE)
         hurtAnim = max(0f, hurtAnim - dt * 3f)
         combatTimer = max(0f, combatTimer - dt)
@@ -1963,6 +2016,11 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     private fun playerSpeed(): Float = (210f + character.totalOf(StatType.AGI) * 2f) * (1f + (character.mountDef?.speedBonus ?: 0f)) * (if (running) 1.5f else 1f) * buffSpeed * (if (flying) 1.6f else 1f)
 
     private fun acquireTarget(range: Float): FieldMonster? {
+        // Skill dibidik: pilih musuh terdekat dari titik bidik
+        aimPoint?.let { a ->
+            faceToward(a.x, a.y); facingLeft = a.x < px
+            monsters.filter { it.alive && dist(it.x, it.y, a.x, a.y) < 240f }.minByOrNull { dist(it.x, it.y, a.x, a.y) }?.let { return it }
+        }
         target?.let { if (dist(it.x, it.y, px, py) <= range) return it }
         return monsters.filter { it.alive && dist(it.x, it.y, px, py) <= range }.minByOrNull { dist(it.x, it.y, px, py) }
     }
@@ -2000,15 +2058,19 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         val angle = atan2(t.y - py, t.x - px)
         val slashCol = Color(character.charClass.element.color)
         if (prof.ranged) {
-            // Proyektil: panah / bola sihir / cahaya terbang ke target
-            effects += Effect(EffectType.DASH, (px + t.x) / 2f, (py + t.y) / 2f - 45f, slashCol, dist(px, py, t.x, t.y) / 2.2f, 0.2f, angle)
-            effects += Effect(if (character.charClass == CharClass.MAGE) EffectType.FIRE else EffectType.SPARK, t.x, t.y - 40f, slashCol, 40f, 0.3f, angle)
+            // Proyektil sungguhan: panah / bola sihir / cahaya suci terbang ke target, kena saat sampai
+            val travel = fire(t, slashCol, big = finisher)
+            val impact = if (character.charClass == CharClass.MAGE) EffectType.FIRE else if (character.charClass == CharClass.CLERIC) EffectType.HOLY else EffectType.SPARK
+            later(travel) {
+                effects += Effect(impact, t.x, t.y - 40f, slashCol, if (finisher) 60f else 40f, 0.3f, angle)
+                if (t.alive) { damageMonster(t, dmg, crit); onPlayerHit(t, dmg) }
+            }
         } else {
             effects += Effect(EffectType.SLASH, t.x, t.y - 30f, Color.White, 46f, 0.22f, angle)
             effects += Effect(EffectType.SPARK, t.x, t.y - 40f, slashCol, 34f, 0.3f, angle)
+            damageMonster(t, dmg, crit)
+            onPlayerHit(t, dmg)
         }
-        damageMonster(t, dmg, crit)
-        onPlayerHit(t, dmg)
         aggro(t)
         if (comboStep == 2) {
             // Hantaman atas: guncangan kecil di bawah target
@@ -2022,9 +2084,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         // Tempest: 3 panah ke 3 musuh berbeda
         if (b == ClassBranch.TEMPEST) {
             monsters.filter { it !== t && it.alive && dist(it.x, it.y, px, py) < prof.range + 40f }.sortedBy { dist(it.x, it.y, px, py) }.take(2).forEach { m ->
-                val a2 = atan2(m.y - py, m.x - px)
-                effects += Effect(EffectType.DASH, (px + m.x) / 2f, (py + m.y) / 2f - 45f, slashCol, dist(px, py, m.x, m.y) / 2.2f, 0.2f, a2)
-                damageMonster(m, (rollDamage(power, m.def.defense) * 0.8f).roundToInt().coerceAtLeast(1), false)
+                val tt = fire(m, slashCol)
+                val d3 = (rollDamage(power, m.def.defense) * 0.8f).roundToInt().coerceAtLeast(1)
+                later(tt) { if (m.alive) damageMonster(m, d3, false) }
                 aggro(m)
             }
             return
@@ -2052,6 +2114,20 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             aggro(m)
         }
         if (extra.size >= 2) floats += FloatText("MULTI x${extra.size + 1}", px, py - 150f, Color(0xFFFFD54F), true)
+    }
+
+    /** Lepaskan proyektil sesuai class ke [m]; mengembalikan lama terbangnya (detik). */
+    private fun fire(m: FieldMonster, col: Color, big: Boolean = false): Float {
+        val kind = when (character.charClass) {
+            CharClass.ARCHER -> ShotKind.ARROW
+            CharClass.MAGE -> ShotKind.ORB
+            CharClass.CLERIC -> ShotKind.HOLY
+            else -> ShotKind.DAGGER
+        }
+        val d = dist(px, py, m.x, m.y)
+        val dur = (d / (if (kind == ShotKind.ARROW) 1400f else 900f)).coerceIn(0.08f, 0.4f)
+        shots += Shot(px + (if (facingLeft) -18f else 18f), py - 62f, m, kind, col, dur, big)
+        return dur
     }
 
     /** Pukulan ke-4 kombo: tebasan putar / tembakan tiga arah, kena semua musuh sekitar + dorong mundur. */

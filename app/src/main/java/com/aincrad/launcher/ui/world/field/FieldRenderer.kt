@@ -214,7 +214,7 @@ fun DrawScope.renderField(
                 }
                 is PropItem -> item.p.draw(this)
                 is AllyItem -> drawAlly(item.a, engine.time)
-                PlayerItem -> {
+                PlayerItem -> com.aincrad.launcher.ui.components.asHero {
                     val mount = engine.character.mountDef
                     val dir = if (engine.facing < 0f) -1f else 1f
                     val pose = AvatarPose(
@@ -1113,10 +1113,92 @@ internal fun DrawScope.drawPet(x: Float, y: Float, time: Float, def: com.aincrad
 // Efek
 // ---------------------------------------------------------------------------
 
+/** Proyektil serangan jarak jauh: panah (lintasan melengkung), bola sihir berekor, cahaya suci, pisau lempar. */
+private fun DrawScope.drawShots(engine: FieldEngine) {
+    engine.shots.forEach { s ->
+        if (s.target.alive) { s.ex = s.target.x; s.ey = s.target.y - 40f }
+        val k = (s.t / s.dur).coerceIn(0f, 1f)
+        val arc = if (s.kind == ShotKind.ARROW) sin(k * Math.PI.toFloat()) * 38f else sin(k * Math.PI.toFloat()) * 10f
+        val x = s.x0 + (s.ex - s.x0) * k
+        val y = s.y0 + (s.ey - s.y0) * k - arc
+        // arah gerak (turunan lintasan) untuk memutar panah
+        val k2 = (k + 0.04f).coerceAtMost(1f)
+        val x2 = s.x0 + (s.ex - s.x0) * k2
+        val y2 = s.y0 + (s.ey - s.y0) * k2 - (if (s.kind == ShotKind.ARROW) sin(k2 * Math.PI.toFloat()) * 38f else sin(k2 * Math.PI.toFloat()) * 10f)
+        val ang = kotlin.math.atan2(y2 - y, x2 - x)
+        val cs = kotlin.math.cos(ang); val sn = kotlin.math.sin(ang)
+        val sc = if (s.big) 1.4f else 1f
+        fun pt(u: Float, v: Float) = Offset(x + cs * u * sc - sn * v * sc, y + sn * u * sc + cs * v * sc)
+        when (s.kind) {
+            ShotKind.ARROW -> {
+                // jejak angin tipis
+                drawLine(s.col.copy(alpha = 0.35f), pt(-60f, 0f), pt(-22f, 0f), strokeWidth = 3f * sc, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(Color(0xFF6D4C41), pt(-26f, 0f), pt(16f, 0f), strokeWidth = 3.2f * sc, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawPath(androidx.compose.ui.graphics.Path().apply {
+                    val a = pt(26f, 0f); val b = pt(14f, -5f); val c = pt(14f, 5f)
+                    moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); close()
+                }, Color(0xFFCFD8DC))
+                listOf(-1f, 1f).forEach { sd ->
+                    drawPath(androidx.compose.ui.graphics.Path().apply {
+                        val a = pt(-26f, 0f); val b = pt(-32f, 6f * sd); val c = pt(-20f, 5f * sd); val d = pt(-16f, 0f)
+                        moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
+                    }, s.col)
+                }
+            }
+            ShotKind.ORB -> {
+                for (i in 1..5) {
+                    val kk = (k - i * 0.05f).coerceAtLeast(0f)
+                    val tx = s.x0 + (s.ex - s.x0) * kk
+                    val ty = s.y0 + (s.ey - s.y0) * kk - sin(kk * Math.PI.toFloat()) * 10f
+                    drawCircle(s.col.copy(alpha = 0.35f - i * 0.06f), radius = (14f - i * 1.8f) * sc, center = Offset(tx, ty))
+                }
+                drawCircle(s.col.copy(alpha = 0.35f), radius = 22f * sc, center = Offset(x, y))
+                drawCircle(s.col, radius = 12f * sc, center = Offset(x, y))
+                drawCircle(Color.White.copy(alpha = 0.9f), radius = 5f * sc, center = Offset(x - 3f, y - 3f))
+                val spin = engine.time * 9f
+                for (i in 0 until 3) {
+                    val aa = spin + i * 2.094f
+                    drawCircle(Color.White.copy(alpha = 0.8f), radius = 2.4f, center = Offset(x + kotlin.math.cos(aa) * 17f * sc, y + kotlin.math.sin(aa) * 17f * sc))
+                }
+            }
+            ShotKind.HOLY -> {
+                drawLine(Color(0x66FFF59D), pt(-50f, 0f), pt(0f, 0f), strokeWidth = 10f * sc, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(Color(0x55FFF59D), radius = 20f * sc, center = Offset(x, y))
+                drawCircle(Color(0xFFFFFDE7), radius = 9f * sc, center = Offset(x, y))
+                drawLine(Color.White, Offset(x - 14f * sc, y), Offset(x + 14f * sc, y), strokeWidth = 2.5f)
+                drawLine(Color.White, Offset(x, y - 14f * sc), Offset(x, y + 14f * sc), strokeWidth = 2.5f)
+            }
+            ShotKind.DAGGER -> {
+                val spin = engine.time * 20f
+                val c2 = kotlin.math.cos(spin); val s2 = kotlin.math.sin(spin)
+                drawLine(Color(0xFFCFD8DC), Offset(x - c2 * 14f, y - s2 * 14f), Offset(x + c2 * 14f, y + s2 * 14f), strokeWidth = 4f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(s.col.copy(alpha = 0.4f), radius = 16f, center = Offset(x, y))
+            }
+        }
+    }
+}
+
+/** Indikator bidik skill (gaya MOBA): lingkar jangkauan di kaki pemain, garis arah, dan lingkar area di titik bidik. */
+private fun DrawScope.drawAim(engine: FieldEngine) {
+    val a = engine.aimPreview ?: return
+    val skill = engine.aimSkill ?: return
+    val c = Color(0xFF4FC3F7)
+    drawCircle(c.copy(alpha = 0.10f), radius = AIM_RANGE, center = Offset(engine.px, engine.py))
+    drawCircle(c.copy(alpha = 0.45f), radius = AIM_RANGE, center = Offset(engine.px, engine.py), style = Stroke(width = 3f))
+    drawLine(c.copy(alpha = 0.7f), Offset(engine.px, engine.py - 20f), a, strokeWidth = 6f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    val r = engine.aimRadius(skill)
+    val pulse = (sin(engine.time * 6f) + 1f) / 2f
+    drawCircle(Color(0xFFFF7043).copy(alpha = 0.18f + pulse * 0.08f), radius = r, center = a)
+    drawCircle(Color(0xFFFFAB91), radius = r, center = a, style = Stroke(width = 4f))
+    drawCircle(Color.White, radius = 8f, center = a)
+}
+
 /** Ketinggian terbang (unit dunia) saat flyAlt = 1. */
 const val FLY_HEIGHT = 120f
 
 internal fun DrawScope.drawEffects(engine: FieldEngine) {
+    drawShots(engine)
+    drawAim(engine)
     engine.effects.forEach { e ->
         val p = (e.t / e.duration).coerceIn(0f, 1f)
         val a = 1f - p

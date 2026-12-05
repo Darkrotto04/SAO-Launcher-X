@@ -26,6 +26,10 @@ data class Organizer(
     val fahrenheit: Boolean = false,
     /** Kepekatan latar menu/panel (0.3 = sangat transparan, 1 = sesuai tema). Juga dipakai menu SAO melayang. */
     val menuOpacity: Float = 0.62f,
+    /** Kualitas grafik: 0 Hemat, 1 Seimbang, 2 Tinggi. */
+    val gfxQuality: Int = 1,
+    /** Batas FPS layar launcher/game: 30 atau 60. */
+    val fpsCap: Int = 60,
 ) {
     fun encode(): String = JSONObject().apply {
         put("ha", JSONArray(hiddenApps.toList()))
@@ -39,6 +43,8 @@ data class Organizer(
         put("mh", JSONArray(menuHidden.toList()))
         put("f", fahrenheit)
         put("mop", menuOpacity.toDouble())
+        put("gq", gfxQuality)
+        put("fps", fpsCap)
     }.toString()
 
     companion object {
@@ -59,6 +65,8 @@ data class Organizer(
                     menuHidden = strs("mh").toSet(),
                     fahrenheit = j.optBoolean("f"),
                     menuOpacity = j.optDouble("mop", 0.62).toFloat().coerceIn(0.3f, 1f),
+                    gfxQuality = j.optInt("gq", 1).coerceIn(0, 2),
+                    fpsCap = if (j.optInt("fps", 60) <= 30) 30 else 60,
                 )
             }.getOrDefault(Organizer())
         }

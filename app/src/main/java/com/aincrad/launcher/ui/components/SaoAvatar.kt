@@ -227,6 +227,8 @@ fun SaoAvatarStage(look: AvatarLook, modifier: Modifier, accent: Color, yaw: Flo
 }
 
 private fun DrawScope.drawZoomed(look: AvatarLook, accent: Color, pose: AvatarPose, zoom: Float) {
+    Gfx.ui = true
+    try {
     if (zoom <= 1.01f) {
         drawAvatar(look, accent, size.width, size.height, pose)
         return
@@ -235,6 +237,7 @@ private fun DrawScope.drawZoomed(look: AvatarLook, accent: Color, pose: AvatarPo
     withTransform({ scale(zoom, zoom, pivot = Offset(size.width / 2f, size.height * 0.3f)) }) {
         drawAvatar(look, accent, size.width, size.height, pose)
     }
+    } finally { Gfx.ui = false }
 }
 
 /** Potret kepala bulat untuk HUD. */
@@ -319,6 +322,8 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     val bob = abs(cos(ph)) * 1.2f * walk + pose.bob * 0.6f - stance * 1.5f
     val female = look.gender == Gender.FEMALE
     val cls = look.charClass
+    // Tingkat detail (pengaturan Grafik & Performa)
+    val lod = Gfx.avatarLod()
 
     fun proj(p0: V3): Triple<Float, Float, Float> {
         val py0 = p0.y * cl - p0.z * sl
@@ -573,6 +578,7 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     // Lapisan bawah: 12 helai melingkar dari ubun-ubun; lapisan atas: 8 helai lebih pendek di sela-selanya.
     val crownN = 12
     for (i in 0 until crownN) {
+        if (lod < 2 && i % 2 == 1) continue
         val a = (2 * PI * (i + 0.5) / crownN).toFloat()
         val ca = cos(a)
         val front = ca > 0.55f
@@ -599,7 +605,7 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         }
     }
     val hatTop = cls == CharClass.MAGE && look.helm == HelmKind.NONE
-    if (!hatTop) for (i in 0 until 8) {
+    if (!hatTop && lod >= 2) for (i in 0 until 8) {
         val a = (2 * PI * i / 8.0).toFloat() + 0.2f
         val r = lockR * (0.6f + vr(i, 9) * 0.35f)
         val top = onShell(a, 1.42f, 1.0f)
@@ -804,6 +810,7 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     // Semua bagian rambut memakai garis tepi warna rambut yang digelapkan (bukan hitam)
     val hairLine = lerp(hair, Color.Black, 0.42f).copy(alpha = 0.9f)
     parts.forEach { if (it.col == hair) it.line = hairLine }
+    Gfx.flat = lod == 0
     renderParts(parts, s, cy, sy, cp, sp, ::proj, preSort = {
         if (cy >= 0f) shell.depth = -999f
         hood?.let { it.depth = if (cy >= 0f) -998f else it.depth + 20f }
@@ -897,6 +904,13 @@ private fun DrawScope.renderParts(
         val outline = p.line ?: if (p.strong) Outline else OutlineSoft
         when (p) {
             is Ell -> {
+                if (Gfx.flat) {
+                    val tl0 = Offset(p.q.x - p.rx, p.q.y - p.ry)
+                    val sz0 = Size(p.rx * 2f, p.ry * 2f)
+                    drawOval(p.col, topLeft = tl0, size = sz0)
+                    drawOval(outline, topLeft = tl0, size = sz0, style = stroke)
+                    return@forEach
+                }
                 // Toon / cel shading: 3 pita warna tegas (terang · dasar · bayangan hangat) dari cahaya kiri-atas
                 val rr = max(p.rx, p.ry) * 1.15f
                 val lit = lerp(p.col, Color(0xFFFFF4E0), if (p.shell) 0.07f else 0.3f)
@@ -956,11 +970,18 @@ private fun DrawScope.renderParts(
                 val c3 = lerp(p.col, Color(0xFF2A1020), if (p.metal) 0.5f else 0.3f)
                 val start = Offset(ax + nx * ra, ay + ny * ra)
                 val end = Offset(ax - nx * ra, ay - ny * ra)
+                if (Gfx.flat) {
+                    drawPath(path, p.col)
+                    if (p.cone) drawPath(Path().apply {
+                        moveTo(ax + nx * ra, ay + ny * ra); lineTo(bx, by); lineTo(ax - nx * ra, ay - ny * ra)
+                    }, outline, style = stroke)
+                    return@forEach
+                }
                 val stops = if (lit) arrayOf(0f to c1, 0.3f to c1, 0.32f to p.col, 0.7f to p.col, 0.72f to c3, 1f to c3)
                 else arrayOf(0f to c3, 0.28f to c3, 0.3f to p.col, 0.68f to p.col, 0.7f to c1, 1f to c1)
                 val brush = if (start == end) Brush.linearGradient(listOf(p.col, p.col)) else Brush.linearGradient(*stops, start = start, end = end)
                 drawPath(path, brush)
-                if (p.strand) {
+                if (p.strand && Gfx.avatarLod() >= 2) {
                     val sl = p.line?.copy(alpha = 0.55f) ?: OutlineSoft
                     drawLine(sl, Offset(ax + nx * ra, ay + ny * ra), Offset(bx + nx * rb, by + ny * rb), strokeWidth = line * 0.7f, cap = StrokeCap.Round)
                     drawLine(sl, Offset(ax - nx * ra, ay - ny * ra), Offset(bx - nx * rb, by - ny * rb), strokeWidth = line * 0.7f, cap = StrokeCap.Round)
@@ -1509,6 +1530,7 @@ fun DrawScope.drawMountedAt(
     }
 
     // Lapisan: bagian belakang tunggangan → penunggang → bagian depan
+    Gfx.flat = Gfx.quality == 0 && !Gfx.ui
     renderParts(parts, s, cy, sy, cp, sp, ::proj, projectOnly = true)
     val (sx0, sy0, sz0) = proj(V3(0f, seatY + 2f, seatZ))
     val cut = sz0
@@ -1516,6 +1538,7 @@ fun DrawScope.drawMountedAt(
     if (look != null) {
         drawAvatarAt(look, accent, Offset(sx0, sy0 + playerHeight * 0.30f), playerHeight, pose.copy(yaw = yaw, mounted = true, isWalking = false), if (sy < 0f) -1f else 1f)
     }
+    Gfx.flat = Gfx.quality == 0 && !Gfx.ui
     renderParts(parts, s, cy, sy, cp, sp, ::proj, filter = { it.depth > cut })
 }
 
