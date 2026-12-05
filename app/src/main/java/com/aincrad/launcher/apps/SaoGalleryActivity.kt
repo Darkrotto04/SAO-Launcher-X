@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Delete
@@ -458,25 +457,41 @@ private fun MediaCell(m: MediaEntry, loader: ImageLoader, selected: MediaSelecti
 @Composable
 private fun AlbumGrid(list: List<MediaEntry>, loader: ImageLoader, onTrash: () -> Unit, onPullDown: () -> Unit, onOpen: (String) -> Unit) {
     val albums = remember(list) { list.groupBy { it.bucket }.entries.sortedByDescending { it.value.size } }
-    // Rahasia: tarik terus ke bawah saat daftar album sudah di paling atas → folder tersembunyi
+    // Rahasia: di paling atas daftar album, tarik (geser) ke bawah sejauh ~120 dp → folder tersembunyi.
+    // Gerakan dibaca langsung dari jari (pass Initial) tanpa mengganggu scroll daftar.
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val need = with(density) { 140.dp.toPx() }
-    val pullConn = remember(onPullDown) {
-        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-            var pulled = 0f
-            override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
-                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 0f) {
-                    pulled += available.y
-                    if (pulled > need) { pulled = 0f; onPullDown() }
-                } else if (available.y < 0f || consumed.y != 0f) pulled = 0f
-                return Offset.Zero
+    val need = with(density) { 120.dp.toPx() }
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val open by androidx.compose.runtime.rememberUpdatedState(onPullDown)
+    var pull by remember { mutableFloatStateOf(0f) }
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val atTop = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
+                var fired = false
+                while (true) {
+                    val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!ch.pressed) break
+                    val dy = ch.position.y - down.position.y
+                    val dx = kotlin.math.abs(ch.position.x - down.position.x)
+                    pull = if (atTop && dy > 0f && dy > dx) dy else 0f
+                    if (!fired && pull > need) { fired = true; open() }
+                }
+                pull = 0f
             }
-            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity { pulled = 0f; return androidx.compose.ui.unit.Velocity.Zero }
-        }
-    }
+        },
+    ) {
+    if (pull > 12f) Icon(
+        Icons.Filled.Lock, contentDescription = null,
+        tint = SaoTheme.colors.accent.copy(alpha = (pull / need).coerceIn(0f, 1f)),
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp).size((14f + 14f * (pull / need).coerceIn(0f, 1f)).dp),
+    )
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(150.dp),
-        modifier = Modifier.fillMaxSize().nestedScroll(pullConn).padding(8.dp),
+        modifier = Modifier.fillMaxSize().padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -517,6 +532,7 @@ private fun AlbumGrid(list: List<MediaEntry>, loader: ImageLoader, onTrash: () -
                 }
             }
         }
+    }
     }
 }
 
