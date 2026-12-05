@@ -262,6 +262,8 @@ private sealed class Part(val col: Color) {
     var depth = 0f
     var zBias = 0f
     var strong = false
+    /** Helai rambut: tepi digaris tipis supaya tiap helai terlihat terpisah. */
+    var strand = false
 }
 
 private class Ell(val c: V3, val r: V3, col: Color, val face: Boolean = false, val shell: Boolean = false, val shine: Boolean = false) : Part(col) {
@@ -360,15 +362,22 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
 
     // ---------- Kaki ----------
     val hipY = 30f + bob * 0.3f - stance * 1.5f
+    val lk = if (female) 0.88f else 1f
     if (!pose.mounted) listOf(-1f to sw, 1f to -sw).forEach { (sd, a) ->
-        val hip = V3(sd * (4.5f + stance * 1.5f), hipY, 0f)
+        val hip = V3(sd * ((if (female) 4.2f else 4.5f) + stance * 1.5f), hipY, 0f)
         val lead = if (sd < 0) stance * 0.5f else -stance * 0.3f
-        val knee = swingTo(hip, 9f, a * 0.6f + lead, sd * (0.2f + stance * 1.2f))
-        val an = swingTo(knee, 9f, a * 0.6f - max(0f, a) * 0.5f + lead * 0.5f, 0f)
+        // Lutut sedikit ditekuk walau diam, jadi paha & betis tidak lurus satu batang
+        val knee = swingTo(hip, 9f, a * 0.6f + lead + 0.1f, sd * (0.2f + stance * 1.2f))
+        val an = swingTo(knee, 9f, a * 0.6f - max(0f, a) * 0.5f + lead * 0.5f - 0.12f, 0f)
         val ankle = V3(an.x, max(5f, an.y), an.z)
         val greave = cls == CharClass.KNIGHT || cls == CharClass.SWORDSMAN
-        cap(hip, knee, 4.6f, 4f, dark, zb = -9f)
-        cap(knee, ankle, 4f, 3.6f, if (greave) steel else dark, metal = greave, zb = -9f)
+        val shin = if (greave) steel else dark
+        // Paha mengecil ke lutut, sendi lutut bulat, betis menggembung lalu mengecil ke pergelangan
+        cap(hip, knee, 4.6f * lk, 3.3f * lk, dark, zb = -9f)
+        ell(V3(knee.x, knee.y, knee.z + 0.6f), V3(3.9f * lk, 3.7f * lk, 3.9f * lk), if (greave) lerp(steel, gold, 0.25f) else lerp(dark, Color.White, 0.08f)).zBias = -8.5f
+        val calf = V3(knee.x + (ankle.x - knee.x) * 0.38f, knee.y + (ankle.y - knee.y) * 0.38f, knee.z + (ankle.z - knee.z) * 0.38f - 0.4f)
+        cap(knee, calf, 3.3f * lk, 3.9f * lk, shin, metal = greave, zb = -9f)
+        cap(calf, ankle, 3.9f * lk, 2.9f * lk, shin, metal = greave, zb = -9f)
         ell(V3(ankle.x, ankle.y - 1f, ankle.z + 2f), V3(5f, 4.6f, 7.5f), boot)
         ell(V3(ankle.x, ankle.y + 2.5f, ankle.z + 0.5f), V3(5.2f, 3f, 5.2f), lerp(boot, Color.Black, 0.2f))
     }
@@ -381,7 +390,8 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         female -> tube(22f + bob, 37f + bob, 12.5f, 8.4f, skirtCol)
         else -> tube(26f + bob, 37f + bob, 11.5f, 8.4f, skirtCol)
     }
-    tube(36f + bob, 50f + bob, 8.2f, if (female) 8.8f else 9.6f, cloth)
+    tube(36f + bob, 50f + bob, if (female) 7.2f else 8.2f, if (female) 8.6f else 9.6f, cloth)
+    if (female) ell(V3(0f, 45.5f + bob, 4.4f), V3(6.6f, 3.4f, 3.2f), lerp(cloth, Color.White, 0.04f))
     tube(49.5f + bob, 52f + bob, if (female) 8.8f else 9.6f, 5f, cloth)
     when (cls) {
         CharClass.KNIGHT -> ell(V3(0f, 44f + bob, 4.5f), V3(7.5f, 7f, 4f), steel)
@@ -390,7 +400,7 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         CharClass.ASSASSIN -> ell(V3(0f, 51f + bob, 1f), V3(7.5f, 2.6f, 7f), Color(0xFF30343C))
         else -> ell(V3(0f, 46f + bob, 5.5f), V3(3f, 5f, 2f), Color(0xFFE8C66A))
     }
-    ell(V3(0f, 36f + bob, 0.2f), V3(10.2f, 1.8f, 7.4f), Color(0xFF5A3B28))
+    ell(V3(0f, 36f + bob, 0.2f), V3(if (female) 9.2f else 10.2f, 1.8f, 7.4f), Color(0xFF5A3B28))
     ell(V3(0f, 36f + bob, 7.3f), V3(1.8f, 1.6f, 0.8f), Color(0xFFE0B84A))
 
     // ---------- Lengan & senjata ----------
@@ -413,13 +423,19 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     var swordTip: V3? = null
     var swordHand: V3? = null
     listOf(-1f to angL, 1f to angR).forEach { (sd, aa) ->
-        val sh = V3(sd * 10f, 47f + bob, 0f)
+        val ak = if (female) 0.85f else 1f
+        val sh = V3(sd * (if (female) 9f else 10f), 47f + bob, 0f)
         val el = swingTo(sh, 8f, aa, sd * 1.8f)
-        val ha = if (sd < 0) aa - 0.35f else aa + 0.1f
+        val ha = if (sd < 0) aa - 0.35f else aa + 0.35f
         val hd = swingTo(el, 7.5f, ha, sd * 0.6f)
-        ell(V3(sh.x, sh.y + 0.5f, sh.z), V3(4f, 3.8f, 4f), if (cls == CharClass.KNIGHT) steel else cloth)
-        cap(sh, el, 3.4f, 3f, cloth)
-        cap(el, hd, 3f, 2.8f, if (robe) cloth else skin)
+        ell(V3(sh.x, sh.y + 0.5f, sh.z), V3(4f * ak, 3.8f * ak, 4f * ak), if (cls == CharClass.KNIGHT) steel else cloth)
+        // Lengan atas mengecil ke siku, sendi siku bulat, lengan bawah menggembung lalu mengecil ke pergelangan
+        cap(sh, el, 3.4f * ak, 2.5f * ak, cloth)
+        ell(el, V3(2.85f * ak, 2.85f * ak, 2.85f * ak), if (cls == CharClass.KNIGHT) lerp(steel, gold, 0.25f) else lerp(cloth, Color.Black, 0.12f))
+        val fore = if (robe) cloth else skin
+        val fm = V3(el.x + (hd.x - el.x) * 0.35f, el.y + (hd.y - el.y) * 0.35f, el.z + (hd.z - el.z) * 0.35f)
+        cap(el, fm, 2.5f * ak, 2.9f * ak, fore)
+        cap(fm, hd, 2.9f * ak, 2.2f * ak, fore)
         ell(hd, V3(2.6f, 2.8f, 2.6f), Color(0xFF3A2C24))
         if (sd < 0) {
             val dx = hd.x - el.x
@@ -467,7 +483,9 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     }
     cap(V3(0f, 50f + bob, 0f), V3(0f, 55f + bob, 0f), 3.2f, 3.2f, lerp(skin, Color(0xFFA0522D), 0.2f))
     val head = ell(V3(0f, hy, 0f), hr, skin, face = true, strong = true)
-    val chin = if (look.faceShape == FaceShape.SLIM) V3(8.5f, 9f, 9f) else V3(11f, 9f, 10f)
+    val chin0 = if (look.faceShape == FaceShape.SLIM) V3(8.5f, 9f, 9f) else V3(11f, 9f, 10f)
+    // Wanita: dagu lebih kecil & runcing; pria: rahang lebih lebar
+    val chin = if (female) V3(chin0.x * 0.86f, chin0.y * 0.92f, chin0.z * 0.95f) else V3(chin0.x * 1.05f, chin0.y, chin0.z)
     ell(V3(0f, hy - 6f, 3.5f), chin, skin).zBias = 0.01f
     listOf(-1f, 1f).forEach { sd ->
         if (look.race == Race.ELF || look.race == Race.DEMON) cone(V3(sd * 13.5f, hy - 1f, 0f), V3(sd * 24f, hy + 6f, -2f), 3f, skin)
@@ -489,6 +507,42 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     val hx = if (procedural) sin(ph * 0.5f) * 0.9f * walk + pose.bob * 0.15f else pose.hairX
     val hz = if (procedural) walk * (2.2f + runK * 3.8f) + abs(sin(ph)) * 0.8f * walk else pose.hairZ
     Ell(V3(0f, hy + 9f, 1.5f), V3(hr.x + 1.1f, 9.5f, hr.z + 1.1f), hair, shine = true).also { it.strong = true; parts += it }
+    // Helai di permukaan kepala: dari ubun-ubun ke dahi, samping, dan belakang turun ke tengkuk.
+    // Siluet jadi bergelombang (tidak bulat polos) dari sudut mana pun saat diputar.
+    val shC = V3(0f, hy + 3f, -2f)
+    val shR = V3(hr.x + 1.7f, 16.5f, hr.z + 1.5f)
+    fun onShell(a: Float, e: Float, out: Float) =
+        V3(sin(a) * cos(e) * shR.x * out, shC.y + sin(e) * shR.y * out, shC.z + cos(a) * cos(e) * shR.z * out)
+    fun strand(a: V3, b: V3, ra: Float, rb: Float, zb: Float = 0f) =
+        cap(a, b, ra, rb, hair, zb = zb).also { it.strand = true }
+    fun strandTip(a: V3, b: V3, rad: Float, zb: Float = 0f) = cone(a, b, rad, hair, zb).also { it.strand = true }
+    val spiky = style == HairStyle.SPIKY
+    val lockR = when (style) { HairStyle.SHORT -> 2.7f; HairStyle.SPIKY -> 3.4f; else -> 3.1f } * (if (female) 0.92f else 1f)
+    val crownN = 12
+    for (i in 0 until crownN) {
+        val a = (2 * PI * (i + 0.5) / crownN).toFloat()
+        val ca = cos(a)
+        val front = ca > 0.55f
+        val back = ca < 0.2f
+        val top = onShell(a, 1.3f, 0.98f)
+        val mid = onShell(a, if (front) 0.95f else 0.62f, 1.05f)
+        strand(top, mid, lockR, lockR * 0.95f, zb = 2.5f)
+        if (front) {
+            // ke arah poni (pangkal poni di dahi)
+            strandTip(mid, V3(mid.x * 1.1f, hy + 10f, 12.6f), lockR * 0.95f, zb = 2.5f)
+        } else {
+            val tipOut = when (style) { HairStyle.SPIKY -> 1.3f; HairStyle.SHORT -> 1.06f; else -> 1.09f }
+            val tp = onShell(a, if (back) -0.15f else 0.2f, tipOut)
+            strandTip(mid, V3(tp.x + hx * 0.3f, tp.y - (if (spiky) 0f else 1f), tp.z - hz * 0.2f), lockR * (if (spiky) 1.15f else 0.95f))
+        }
+    }
+    // Jabrik: deretan duri juga di belakang kepala (mencuat ke belakang-bawah)
+    if (spiky) for (i in 0 until 5) {
+        val a = (PI * (0.72 + 0.56 * i / 4.0)).toFloat()
+        val base = onShell(a, 0.25f, 0.95f)
+        val tp = onShell(a, -0.08f, 1.5f)
+        strandTip(base, V3(tp.x + hx * 0.4f, tp.y, tp.z - hz * 0.3f), 4.6f)
+    }
     val bangN = 7
     for (i in 0 until bangN) {
         val f = i / (bangN - 1f)
@@ -497,7 +551,8 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val lean = (if (style == HairStyle.SHORT) -2.2f else 0f) + (f - 0.5f) * 2.5f
         cone(V3(x, hy + 9f, 11.5f), V3(x * 1.08f + lean + hx * 0.15f, hy + 8f - len, 15.4f + hz * 0.08f), 3.1f - kotlin.math.abs(f - 0.5f) * 0.8f, hair)
     }
-    val sideLen = when (style) { HairStyle.LONG -> 22f; HairStyle.TWIN_TAILS, HairStyle.PONYTAIL -> 12f; else -> 9f }
+    val sideLen = when (style) { HairStyle.LONG -> 22f; HairStyle.TWIN_TAILS, HairStyle.PONYTAIL -> 12f; else -> 9f } +
+        (if (female) 5f else -1.5f)
     listOf(-1f, 1f).forEach { sd ->
         val root = V3(sd * 13f, hy + 6f, 4f)
         val mid = V3(sd * 15.2f + hx * 0.35f, hy + 6f - sideLen * 0.5f, 5f + hz * 0.25f)
@@ -681,6 +736,10 @@ private fun DrawScope.renderParts(
                 else arrayOf(0f to c3, 0.28f to c3, 0.3f to p.col, 0.68f to p.col, 0.7f to c1, 1f to c1)
                 val brush = if (start == end) Brush.linearGradient(listOf(p.col, p.col)) else Brush.linearGradient(*stops, start = start, end = end)
                 drawPath(path, brush)
+                if (p.strand) {
+                    drawLine(OutlineSoft, Offset(ax + nx * ra, ay + ny * ra), Offset(bx + nx * rb, by + ny * rb), strokeWidth = line * 0.7f, cap = StrokeCap.Round)
+                    drawLine(OutlineSoft, Offset(ax - nx * ra, ay - ny * ra), Offset(bx - nx * rb, by - ny * rb), strokeWidth = line * 0.7f, cap = StrokeCap.Round)
+                }
                 // Rim light di sisi gelap
                 if (!p.cone && ra > 1.2f * s) {
                     val sgn = if (lit) -1f else 1f
@@ -757,8 +816,10 @@ private fun DrawScope.drawFace(look: AvatarLook, head: Ell, yaw: Float, s: Float
         val k = max(0.2f, nz)
         val ex = fx(lx)
         val ey = cyy + ry * 0.2f
-        val ew = ry * 0.23f * k
-        val eh = ry * when (es) {
+        val fem = look.gender == Gender.FEMALE
+        // Wanita: mata lebih besar & bulat; pria: lebih sipit & tegas
+        val ew = ry * 0.23f * k * (if (fem) 1.06f else 0.96f)
+        val eh = ry * (if (fem) 1.14f else 0.86f) * when (es) {
             EyeStyle.SHARP -> 0.22f
             EyeStyle.SLEEPY -> 0.17f
             EyeStyle.CAT -> 0.26f
@@ -776,6 +837,8 @@ private fun DrawScope.drawFace(look: AvatarLook, head: Ell, yaw: Float, s: Float
             val pw = if (es == EyeStyle.CAT) ew * 0.18f else ew * 0.4f
             drawOval(Color(0xFF121218), topLeft = Offset(ex - pw, ey + eh * 0.15f - eh * 0.45f), size = Size(pw * 2, eh * 0.9f))
             drawOval(Color.White, topLeft = Offset(ex - ew * 0.6f, ey - eh * 0.57f), size = Size(ew * 0.6f, eh * 0.44f))
+            // Kilau kedua (spekular kecil) di bawah
+            drawCircle(Color.White.copy(alpha = 0.85f), radius = ew * (if (fem) 0.16f else 0.11f), center = Offset(ex + ew * 0.35f, ey + eh * 0.45f))
             val tilt = when (es) {
                 EyeStyle.SHARP, EyeStyle.CAT -> 0.35f
                 EyeStyle.SLEEPY -> -0.15f
@@ -785,8 +848,13 @@ private fun DrawScope.drawFace(look: AvatarLook, head: Ell, yaw: Float, s: Float
                 moveTo(ex - ew * 1.1f, ey - eh * 0.45f + tilt * eh * side)
                 quadraticTo(ex, ey - eh * 1.25f, ex + ew * 1.1f, ey - eh * 0.45f - tilt * eh * side)
             }
-            drawPath(lid, lineCol, style = Stroke(width = 1.1f * s, cap = StrokeCap.Round))
-            if (look.gender == Gender.FEMALE) drawLine(lineCol, Offset(ex + side * ew * 1.05f, ey - eh * 0.5f), Offset(ex + side * ew * 1.5f, ey - eh * 0.85f), strokeWidth = 0.5f * s, cap = StrokeCap.Round)
+            drawPath(lid, lineCol, style = Stroke(width = (if (fem) 1.45f else 1f) * s, cap = StrokeCap.Round))
+            if (fem) {
+                // Bulu mata lentik di sudut luar + garis bawah tipis
+                drawLine(lineCol, Offset(ex + side * ew * 1.05f, ey - eh * 0.5f), Offset(ex + side * ew * 1.55f, ey - eh * 0.9f), strokeWidth = 0.55f * s, cap = StrokeCap.Round)
+                drawLine(lineCol, Offset(ex + side * ew * 0.75f, ey - eh * 0.85f), Offset(ex + side * ew * 1.15f, ey - eh * 1.25f), strokeWidth = 0.45f * s, cap = StrokeCap.Round)
+                drawLine(lineCol.copy(alpha = 0.45f), Offset(ex - ew * 0.6f, ey + eh * 0.92f), Offset(ex + side * ew * 0.9f, ey + eh * 0.8f), strokeWidth = 0.35f * s, cap = StrokeCap.Round)
+            }
             if (es == EyeStyle.SLEEPY) drawLine(lineCol.copy(alpha = 0.5f), Offset(ex - ew, ey - eh * 0.2f), Offset(ex + ew, ey - eh * 0.2f), strokeWidth = 0.4f * s)
         }
         val bt = when (expr) {
@@ -794,13 +862,16 @@ private fun DrawScope.drawFace(look: AvatarLook, head: Ell, yaw: Float, s: Float
             Expression.SAD -> -0.45f
             else -> 0f
         }
-        val browY = ey - eh * 1.65f
-        drawLine(
-            hairD,
-            Offset(ex - ew, browY + (if (lx < 0f) -bt else bt) * eh),
-            Offset(ex + ew, browY + (if (lx < 0f) bt else -bt) * eh),
-            strokeWidth = 0.7f * s, cap = StrokeCap.Round,
-        )
+        val browY = ey - eh * (if (fem) 1.55f else 1.75f)
+        val b0 = Offset(ex - ew, browY + (if (lx < 0f) -bt else bt) * eh)
+        val b1 = Offset(ex + ew, browY + (if (lx < 0f) bt else -bt) * eh)
+        if (fem) {
+            // Alis tipis melengkung
+            drawPath(Path().apply { moveTo(b0.x, b0.y); quadraticTo((b0.x + b1.x) / 2f, (b0.y + b1.y) / 2f - eh * 0.35f, b1.x, b1.y) }, hairD, style = Stroke(width = 0.5f * s, cap = StrokeCap.Round))
+        } else {
+            // Alis tebal & lurus
+            drawLine(hairD, b0, b1, strokeWidth = 1.15f * s, cap = StrokeCap.Round)
+        }
     }
     listOf(-0.55f, 0.55f).forEach { lx ->
         val nz = sqrt(1f - lx * lx) * fz - lx * sx
@@ -809,7 +880,10 @@ private fun DrawScope.drawFace(look: AvatarLook, head: Ell, yaw: Float, s: Float
     val mx = fx(0f)
     val my = cyy + ry * 0.55f
     val mw = ry * 0.09f * fz
-    val mouth = Color(0xFF8A3A3A)
+    val femFace = look.gender == Gender.FEMALE
+    val mouth = if (femFace) Color(0xFFC8466A) else Color(0xFF8A3A3A)
+    // Bibir wanita: bibir bawah tipis berwarna lembut
+    if (femFace && expr != Expression.GRIN) drawOval(Color(0x66E57A93), topLeft = Offset(mx - mw * 0.75f, my + ry * 0.012f), size = Size(mw * 1.5f, ry * 0.055f))
     when (expr) {
         Expression.GRIN -> drawPath(Path().apply { moveTo(mx - mw * 1.4f, my); quadraticTo(mx, my + ry * 0.14f, mx + mw * 1.4f, my); close() }, mouth)
         Expression.SAD -> drawPath(Path().apply { moveTo(mx - mw, my + ry * 0.03f); quadraticTo(mx, my - ry * 0.04f, mx + mw, my + ry * 0.03f) }, mouth, style = Stroke(width = 0.6f * s, cap = StrokeCap.Round))
