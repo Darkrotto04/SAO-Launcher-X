@@ -168,7 +168,7 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
 }
 
 @Composable
-private fun ChipRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun ChipRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val colors = SaoTheme.colors
     Column(Modifier.padding(vertical = 4.dp)) {
         Text(label, style = SaoTypography.chip, color = colors.textPrimary)
@@ -202,7 +202,7 @@ private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRan
 }
 
 @Composable
-private fun ActionChip(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun ActionChip(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = SaoTheme.colors
     Text(
         text,

@@ -170,6 +170,23 @@
             android:label="@string/sao_keyboard_label"
             android:taskAffinity="com.aincrad.saolauncherx.keyboard" />
 
+        <!-- ================= Screen saver ================= -->
+        <service
+            android:name=".core.screensaver.SaoDreamService"
+            android:exported="true"
+            android:label="SAO Screen Saver"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <activity
+            android:name=".core.screensaver.SaoScreenSaverActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <!-- ================= Aplikasi SAO ================= -->
         <activity
             android:name=".apps.SaoBrowserActivity"

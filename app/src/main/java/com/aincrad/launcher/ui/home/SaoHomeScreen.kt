@@ -167,6 +167,11 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
     BackHandler(enabled = true) { viewModel.onBack() }
 
     var hiveOpen by remember { mutableStateOf(false) }
+    var wallpaperOpen by remember { mutableStateOf(false) }
+    if (wallpaperOpen) com.aincrad.launcher.ui.components.SaoWallpaperDialog(
+        style = state.homeStyle, onStyle = viewModel::setHomeStyle,
+        onOpenSystemPicker = viewModel::openWallpaperPicker,
+    ) { wallpaperOpen = false }
     var hiveEditing by remember { mutableStateOf(false) }
     val worldOpen = state.world != null
     ImmersiveBars(hideNavBar = state.hideNavBar || worldOpen, hideStatusBar = state.hideStatusBar || worldOpen)
@@ -531,7 +536,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         sfxMuted = state.sfxMuted,
                         onVolumeChange = viewModel::setSfxVolume,
                         onMutedChange = viewModel::setSfxMuted,
-                        onChangeWallpaper = viewModel::openWallpaperPicker,
+                        onChangeWallpaper = { wallpaperOpen = true },
                         onOpenNotifications = viewModel::openNotifications,
                         onOpenAndroidSettings = viewModel::openAndroidSettings,
                         onExitLauncher = viewModel::requestExitLauncher,
