@@ -92,6 +92,11 @@ object ItemCatalog {
         ItemDef("chain_mail", "Chain Mail", EquipSlot.ARMOR, Rarity.RARE, 6, defense = 11, bonus = mapOf(StatType.VIT to 2), description = "Zirah rantai baja.", price = 2_000),
         ItemDef("midnight_coat", "Midnight Coat", EquipSlot.ARMOR, Rarity.EPIC, 12, defense = 16, bonus = mapOf(StatType.AGI to 3, StatType.VIT to 3), description = "Mantel panjang hitam, tahan tebasan.", price = 10_000),
         ItemDef("seraph_armor", "Seraph Armor", EquipSlot.ARMOR, Rarity.LEGENDARY, 25, defense = 30, bonus = mapOf(StatType.VIT to 8), description = "Zirah bersayap emas.", diamondPrice = 880),
+        // ---------------- Perlengkapan awal khusus job ----------------
+        ItemDef("wooden_mace", "Wooden Mace", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 7, bonus = mapOf(StatType.VIT to 1), description = "Gada kayu sederhana untuk Cleric.", price = 150),
+        ItemDef("novice_robe", "Novice Robe", EquipSlot.ARMOR, Rarity.COMMON, 1, defense = 3, bonus = mapOf(StatType.INT to 2), description = "Jubah kain penyihir pemula.", price = 140),
+        ItemDef("apprentice_orb", "Apprentice Orb", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.INT to 2), description = "Orb kristal penguat mantra.", price = 150),
+        ItemDef("novice_quiver", "Novice Quiver", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.DEX to 2), description = "Tabung panah kulit.", price = 150),
         // ---------------- Shield ----------------
         ItemDef("bronze_buckler", "Bronze Buckler", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 4, description = "Perisai kecil perunggu.", price = 150),
         ItemDef("knight_shield", "Knight Shield", EquipSlot.SHIELD, Rarity.RARE, 10, defense = 11, bonus = mapOf(StatType.VIT to 3), description = "Perisai ksatria berlambang salib.", price = 2_500),
@@ -171,6 +176,12 @@ object GearTiers {
         GearBase("dagger", "Dagger", EquipSlot.WEAPON, 8, 0, mapOf(StatType.AGI to 1, StatType.DEX to 1), "Belati cepat untuk assassin."),
         GearBase("staff", "Staff", EquipSlot.WEAPON, 6, 0, mapOf(StatType.INT to 2), "Tongkat penyalur sihir."),
         GearBase("bow", "Bow", EquipSlot.WEAPON, 8, 0, mapOf(StatType.DEX to 2), "Busur jarak jauh."),
+        GearBase("axe", "Axe", EquipSlot.WEAPON, 10, 0, mapOf(StatType.STR to 2), "Kapak berat untuk Swordsman & Knight."),
+        GearBase("mace", "Mace", EquipSlot.WEAPON, 8, 1, mapOf(StatType.VIT to 1, StatType.INT to 1), "Gada untuk Knight & Cleric."),
+        GearBase("orb", "Orb", EquipSlot.SHIELD, 0, 2, mapOf(StatType.INT to 2), "Orb penguat sihir (Mage & Cleric)."),
+        GearBase("quiver", "Quiver", EquipSlot.SHIELD, 0, 1, mapOf(StatType.DEX to 2), "Tabung panah (Archer)."),
+        GearBase("robe", "Robe", EquipSlot.ARMOR, 0, 4, mapOf(StatType.INT to 2), "Jubah penyihir (Mage & Cleric)."),
+        GearBase("vest", "Vest", EquipSlot.ARMOR, 0, 5, mapOf(StatType.AGI to 1, StatType.DEX to 1), "Zirah ringan (Assassin & Archer)."),
         GearBase("helm", "Helm", EquipSlot.HEAD, 0, 3, mapOf(StatType.VIT to 1), "Pelindung kepala."),
         GearBase("armor", "Armor", EquipSlot.ARMOR, 0, 6, mapOf(StatType.VIT to 1), "Zirah badan."),
         GearBase("shield", "Shield", EquipSlot.SHIELD, 0, 5, mapOf(StatType.VIT to 1), "Perisai penahan serangan."),
@@ -265,7 +276,7 @@ fun ItemDef.armorKind(): ArmorKind {
     val k = (id + " " + name).lowercase()
     return when {
         listOf("coat", "cloak", "jubah", "mantel", "robe").any { it in k } -> ArmorKind.COAT
-        listOf("leather", "kulit", "pelt").any { it in k } -> ArmorKind.LEATHER
+        listOf("leather", "kulit", "pelt", "vest").any { it in k } -> ArmorKind.LEATHER
         listOf("chain", "rantai").any { it in k } -> ArmorKind.CHAIN
         id.startsWith("g") && id.contains("_armor_") -> when (tier) { 1 -> ArmorKind.LEATHER; 2 -> ArmorKind.CHAIN; else -> ArmorKind.PLATE }
         else -> ArmorKind.PLATE
@@ -479,5 +490,5 @@ val ItemDef.gearScore: Int get() = attack * 2 + defense * 2 + bonus.values.sum()
 
 /** Item terbaik per slot yang sudah dimiliki dan levelnya cukup. */
 fun CharacterState.bestLoadout(): Map<EquipSlot, ItemDef> = EquipSlot.entries.mapNotNull { slot ->
-    ownedFor(slot).filter { it.requiredLevel <= level }.maxByOrNull { it.gearScore }?.let { slot to it }
+    ownedFor(slot).filter { it.requiredLevel <= level && canUse(it) }.maxByOrNull { it.gearScore }?.let { slot to it }
 }.toMap()

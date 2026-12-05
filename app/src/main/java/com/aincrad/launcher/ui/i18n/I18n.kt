@@ -1837,6 +1837,8 @@ object L {
         m["Tinggi: semua karakter detail penuh. Paling berat."] = "High: every character in full detail. Heaviest."
         m["Batas FPS"] = "FPS limit"
         m["30 FPS lebih hemat baterai & tidak panas; 60 FPS lebih halus."] = "30 FPS saves battery and stays cool; 60 FPS is smoother."
+        m["TIDAK UNTUK JOB INI"] = "NOT FOR THIS JOB"
+        m["Semua job"] = "All jobs"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
