@@ -96,3 +96,20 @@ SERIKAT DAGANG	TRADE GUILD
 BALAI KOTA	CITY HALL
 Ruko	Shophouse
 Menara	Tower
+Santai	Idle
+Jalan	Walk
+Lari	Run
+Siaga	Guard
+Serang	Attack
+Tubuh	Body
+Warna {0}	Color {0}
+Pedang Panjang	Longsword
+Pedang & Perisai	Sword & Shield
+Belati Kembar	Twin Daggers
+Tongkat Sihir	Magic Staff
+Busur Panjang	Longbow
+Gada Suci	Holy Mace
+Senjata class	Class weapon
+Pose pratinjau	Preview pose
+Bentuk senjata mengikuti class. Senjata hasil drop/beli dipasang dari Status → Equipment.	Weapon shape follows the class. Dropped or bought weapons are equipped from Status → Equipment.
+{0} · {1} · {2}	{0} · {1} · {2}

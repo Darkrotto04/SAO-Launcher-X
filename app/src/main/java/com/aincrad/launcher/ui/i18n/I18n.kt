@@ -1795,6 +1795,21 @@ object L {
         m["BALAI KOTA"] = "CITY HALL"
         m["Ruko"] = "Shophouse"
         m["Menara"] = "Tower"
+        m["Santai"] = "Idle"
+        m["Jalan"] = "Walk"
+        m["Lari"] = "Run"
+        m["Siaga"] = "Guard"
+        m["Serang"] = "Attack"
+        m["Tubuh"] = "Body"
+        m["Pedang Panjang"] = "Longsword"
+        m["Pedang & Perisai"] = "Sword & Shield"
+        m["Belati Kembar"] = "Twin Daggers"
+        m["Tongkat Sihir"] = "Magic Staff"
+        m["Busur Panjang"] = "Longbow"
+        m["Gada Suci"] = "Holy Mace"
+        m["Senjata class"] = "Class weapon"
+        m["Pose pratinjau"] = "Preview pose"
+        m["Bentuk senjata mengikuti class. Senjata hasil drop/beli dipasang dari Status → Equipment."] = "Weapon shape follows the class. Dropped or bought weapons are equipped from Status → Equipment."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -2074,6 +2089,8 @@ object L {
         m["LABIRIN · {0}"] = "LABYRINTH · {0}"
         m["BICARA · {0}"] = "TALK · {0}"
         m["{0} · Zona Aman"] = "{0} · Safe Zone"
+        m["Warna {0}"] = "Color {0}"
+        m["{0} · {1} · {2}"] = "{0} · {1} · {2}"
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {

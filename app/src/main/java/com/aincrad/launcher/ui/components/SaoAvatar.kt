@@ -15,6 +15,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -125,6 +131,48 @@ fun SaoAvatar(
     val blinkClock by t.animateFloat(0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart), label = "blink")
     Canvas(modifier) {
         drawZoomed(look, accent, AvatarPose(bob = breath * 0.8f, blink = blinkClock > 0.95f, yaw = yaw, pitch = 0.12f), zoom)
+    }
+}
+
+/** Pose pratinjau di layar Change Look. */
+enum class StagePose(val label: String) { IDLE("Santai"), WALK("Jalan"), RUN("Lari"), GUARD("Siaga"), ATTACK("Serang") }
+
+/**
+ * Avatar panggung Change Look: animasi idle bernapas + kedip otomatis, dan transisi halus
+ * (cross-fade bobot) antar pose Santai → Jalan → Lari → Siaga → Serang. [zoom] 1 = seluruh tubuh, ~2.6 = wajah.
+ */
+@Composable
+fun SaoAvatarStage(look: AvatarLook, modifier: Modifier, accent: Color, yaw: Float, zoom: Float, pose: StagePose) {
+    var time by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) {
+            withFrameNanos { n -> if (last != 0L) time += ((n - last) / 1e9f).coerceAtMost(0.1f); last = n }
+        }
+    }
+    val walkW by animateFloatAsState(if (pose == StagePose.WALK || pose == StagePose.RUN) 1f else 0f, tween(350), label = "walkW")
+    val runW by animateFloatAsState(if (pose == StagePose.RUN) 1f else 0f, tween(350), label = "runW")
+    val guardW by animateFloatAsState(if (pose == StagePose.GUARD || pose == StagePose.ATTACK) 1f else 0f, tween(350), label = "guardW")
+    Canvas(modifier) {
+        val t = time
+        val atk = pose == StagePose.ATTACK
+        val cycle = t * 1.25f
+        drawZoomed(
+            look, accent,
+            AvatarPose(
+                walkPhase = t * (7.5f + runW * 5f),
+                isWalking = walkW > 0.4f,
+                bob = sin(t * 3.2f) * 0.9f * (1f - walkW),
+                blink = (t % 3.7f) > 3.55f,
+                swing = if (atk) cycle % 1f else 0f,
+                combo = if (atk) cycle.toInt() % 4 else 0,
+                stance = guardW,
+                yaw = yaw,
+                pitch = 0.12f,
+                run = runW,
+            ),
+            zoom,
+        )
     }
 }
 
