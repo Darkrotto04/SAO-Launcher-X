@@ -6,6 +6,12 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Close
@@ -85,7 +91,13 @@ import com.aincrad.launcher.ui.theme.SaoTypography
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-data class MediaEntry(val uri: Uri, val name: String, val bucket: String, val date: Long, val video: Boolean, val duration: Long)
+data class MediaEntry(
+    val uri: Uri, val name: String, val bucket: String, val date: Long, val video: Boolean, val duration: Long,
+    /** Folder relatif (mis. "DCIM/Camera/"), kosong di Android < 10. */
+    val relPath: String = "",
+    /** Path berkas (kolom DATA, untuk hapus langsung saat punya akses semua file). */
+    val path: String = "",
+)
 
 /** Ambil foto & video terbaru dari MediaStore. */
 fun loadMedia(ctx: Context, limit: Int = 3000): List<MediaEntry> {
@@ -96,7 +108,9 @@ fun loadMedia(ctx: Context, limit: Int = 3000): List<MediaEntry> {
             add(MediaStore.MediaColumns.DISPLAY_NAME)
             add(MediaStore.MediaColumns.DATE_ADDED)
             add(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
-            if (video) add(MediaStore.Video.VideoColumns.DURATION)
+            add(if (video) MediaStore.Video.VideoColumns.DURATION else MediaStore.MediaColumns._ID)
+            add(if (Build.VERSION.SDK_INT >= 29) MediaStore.MediaColumns.RELATIVE_PATH else MediaStore.MediaColumns._ID)
+            @Suppress("DEPRECATION") add(MediaStore.MediaColumns.DATA)
         }.toTypedArray()
         runCatching {
             ctx.contentResolver.query(base, proj, null, null, "${MediaStore.MediaColumns.DATE_ADDED} DESC")?.use { c ->
@@ -110,6 +124,8 @@ fun loadMedia(ctx: Context, limit: Int = 3000): List<MediaEntry> {
                         c.getLong(2),
                         video,
                         if (video) c.getLong(4) else 0L,
+                        if (Build.VERSION.SDK_INT >= 29) c.getString(5).orEmpty() else "",
+                        c.getString(6).orEmpty(),
                     )
                     n++
                 }
@@ -182,12 +198,28 @@ class SaoGalleryActivity : SaoAppActivity() {
         var tab by remember { mutableIntStateOf(0) }
         var album by remember { mutableStateOf<String?>(null) }
         var viewing by remember { mutableStateOf<Int?>(null) }
+        var showTrash by remember { mutableStateOf(false) }
+        var showHidden by remember { mutableStateOf(false) }
+        /** Dialog tujuan: "copy" / "move" ke album, "hide" ke folder tersembunyi. */
+        var picker by remember { mutableStateOf<String?>(null) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val purgeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { reload++ }
+        /** Hapus permanen sisa media asli yang tidak bisa dihapus langsung (konfirmasi sistem). */
+        fun purgeLeftovers(uris: List<Uri>) {
+            if (uris.isEmpty() || Build.VERSION.SDK_INT < 30) return
+            runCatching { purgeLauncher.launch(IntentSenderRequest.Builder(MediaStore.createDeleteRequest(ctx.contentResolver, uris).intentSender).build()) }
+        }
         LaunchedEffect(granted, reload) { if (granted) items = withContext(Dispatchers.IO) { loadMedia(ctx) } }
         val partial = granted && Build.VERSION.SDK_INT >= 34 &&
             androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_IMAGES) != android.content.pm.PackageManager.PERMISSION_GRANTED
 
         val shown = items.orEmpty().filter {
-            (album == null || it.bucket == album) && when (tab) { 1 -> !it.video; 2 -> it.video; else -> true }
+            // Tab Foto/Video (di luar album) khusus hasil kamera (SAO Camera / Kamera Xiaomi); Semua = semua media
+            (album == null || it.bucket == album) && when (tab) {
+                1 -> !it.video && (album != null || it.fromCamera)
+                2 -> it.video && (album != null || it.fromCamera)
+                else -> true
+            }
         }
         BackHandler {
             when {
@@ -214,6 +246,9 @@ class SaoGalleryActivity : SaoAppActivity() {
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     ctx.startActivity(Intent.createChooser(send, "Bagikan ${selected.size} item"))
                 }
+                SaoRoundButton(Icons.Filled.ContentCopy, "Salin ke album") { picker = "copy" }
+                SaoRoundButton(Icons.Filled.DriveFileMove, "Pindah ke album") { picker = "move" }
+                SaoRoundButton(Icons.Filled.Lock, "Sembunyikan") { picker = "hide" }
                 SaoRoundButton(Icons.Filled.Delete, "Hapus") { requestDelete(selected.toList()) }
             } else SaoAppHeader(
                 title = album ?: "Galeri",
@@ -238,7 +273,7 @@ class SaoGalleryActivity : SaoAppActivity() {
                     when {
                         list == null -> SaoEmpty("Memuat…")
                         list.isEmpty() -> SaoEmpty("Belum ada foto atau video.")
-                        tab == 3 && album == null -> AlbumGrid(list, loader) { album = it; tab = 0 }
+                        tab == 3 && album == null -> AlbumGrid(list, loader, onTrash = { showTrash = true }, onPullDown = { showHidden = true }) { album = it; tab = 0 }
                         shown.isEmpty() -> SaoEmpty("Tidak ada item di filter ini.")
                         else -> MediaGrid(
                             shown, loader, selected,
@@ -248,6 +283,47 @@ class SaoGalleryActivity : SaoAppActivity() {
                 }
             } }
         }
+        picker?.let { mode ->
+            val entries = items.orEmpty().filter { it.uri in selected }
+            val albums = items.orEmpty().filter { it.relPath.isNotBlank() }.groupBy { it.relPath }.keys.sortedBy { it.lowercase() }
+            if (mode == "hide" && !GalleryVault.hasAccess()) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { picker = null },
+                    title = { Text("Akses semua file") },
+                    text = { Text("Folder tersembunyi butuh izin \"Akses semua file\" (setelan biasa Xiaomi, tanpa root, aman untuk aplikasi bank).") },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = { picker = null; GalleryVault.requestAccess(ctx) }) { Text("BUKA SETELAN") } },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { picker = null }) { Text("BATAL") } },
+                )
+            } else TargetPicker(
+                title = when (mode) { "copy" -> "Salin ke album"; "move" -> "Pindah ke album"; else -> "Sembunyikan ke folder" },
+                options = if (mode == "hide") GalleryVault.folders().map { it.name } else albums,
+                allowNew = true,
+                onDismiss = { picker = null },
+            ) { target ->
+                picker = null
+                scope.launch {
+                    val leftovers = withContext(Dispatchers.IO) {
+                        when (mode) {
+                            "hide" -> GalleryVault.createFolder(target)?.let { GalleryVault.hide(ctx, entries, it) }.orEmpty()
+                            else -> {
+                                // Nama baru = folder baru di Pictures/
+                                val rel = if (target in albums) target else "Pictures/" + target.trim('/')
+                                val failed = ArrayList<Uri>()
+                                entries.forEach { m ->
+                                    if (copyMediaTo(ctx, m, rel) && mode == "move" && !GalleryVault.deleteOriginal(ctx, m)) failed += m.uri
+                                }
+                                failed
+                            }
+                        }
+                    }
+                    android.widget.Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr(when (mode) { "copy" -> "Disalin"; "move" -> "Dipindahkan"; else -> "Disembunyikan" }) + " · ${entries.size}", android.widget.Toast.LENGTH_SHORT).show()
+                    selected.clear(); reload++
+                    purgeLeftovers(leftovers)
+                }
+            }
+        }
+        if (showTrash) TrashScreen(loader, onClose = { showTrash = false }) { reload++ }
+        if (showHidden) HiddenScreen(loader, onClose = { showHidden = false }) { reload++ }
         viewing?.let { idx ->
             if (shown.isEmpty()) viewing = null
             else androidx.compose.runtime.key(reload) {
@@ -380,11 +456,27 @@ private fun MediaCell(m: MediaEntry, loader: ImageLoader, selected: MediaSelecti
 }
 
 @Composable
-private fun AlbumGrid(list: List<MediaEntry>, loader: ImageLoader, onOpen: (String) -> Unit) {
+private fun AlbumGrid(list: List<MediaEntry>, loader: ImageLoader, onTrash: () -> Unit, onPullDown: () -> Unit, onOpen: (String) -> Unit) {
     val albums = remember(list) { list.groupBy { it.bucket }.entries.sortedByDescending { it.value.size } }
+    // Rahasia: tarik terus ke bawah saat daftar album sudah di paling atas → folder tersembunyi
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val need = with(density) { 140.dp.toPx() }
+    val pullConn = remember(onPullDown) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            var pulled = 0f
+            override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 0f) {
+                    pulled += available.y
+                    if (pulled > need) { pulled = 0f; onPullDown() }
+                } else if (available.y < 0f || consumed.y != 0f) pulled = 0f
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity { pulled = 0f; return androidx.compose.ui.unit.Velocity.Zero }
+        }
+    }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
-        modifier = Modifier.fillMaxSize().padding(8.dp),
+        modifier = Modifier.fillMaxSize().nestedScroll(pullConn).padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -407,6 +499,21 @@ private fun AlbumGrid(list: List<MediaEntry>, loader: ImageLoader, onOpen: (Stri
                     Spacer(Modifier.width(4.dp))
                     Text(name, style = SaoTypography.chip, color = SaoAppColors.Text, maxLines = 1, modifier = Modifier.weight(1f))
                     Text("${media.size}", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                }
+            }
+        }
+        // Paling bawah: Baru dihapus (Sampah 30 hari)
+        if (Build.VERSION.SDK_INT >= 30) item(key = "__trash", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp).clip(SaoCard).background(SaoAppColors.Panel)
+                    .border(1.dp, Color(0xFFE57373).copy(alpha = 0.6f), SaoCard).clickable { onTrash() }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.DeleteSweep, contentDescription = null, tint = Color(0xFFE57373), modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Baru dihapus", style = SaoTypography.chip, color = SaoAppColors.Text)
+                    Text("Disimpan 30 hari sebelum terhapus permanen", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
                 }
             }
         }
