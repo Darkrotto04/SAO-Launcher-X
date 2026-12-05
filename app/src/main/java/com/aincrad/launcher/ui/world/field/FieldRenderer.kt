@@ -214,7 +214,7 @@ fun DrawScope.renderField(
                 }
                 is PropItem -> item.p.draw(this)
                 is AllyItem -> drawAlly(item.a, engine.time)
-                PlayerItem -> {
+                PlayerItem -> com.aincrad.launcher.ui.components.asHero {
                     val mount = engine.character.mountDef
                     val dir = if (engine.facing < 0f) -1f else 1f
                     val pose = AvatarPose(

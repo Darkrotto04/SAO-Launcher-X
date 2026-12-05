@@ -1827,6 +1827,16 @@ object L {
         m["Penutup kepala Mage"] = "Mage headwear"
         m["Jubah bertudung"] = "Hooded robe"
         m["Topi penyihir"] = "Wizard hat"
+        m["Grafik & Performa"] = "Graphics & Performance"
+        m["Kualitas grafik"] = "Graphics quality"
+        m["Hemat"] = "Saver"
+        m["Seimbang"] = "Balanced"
+        m["Tinggi"] = "High"
+        m["Hemat: warna rata tanpa bayangan, rambut sederhana, warga kota lebih sedikit. Paling ringan & dingin."] = "Saver: flat colours without shading, simple hair, fewer townsfolk. Lightest and coolest."
+        m["Seimbang: karakter kamu detail penuh, NPC & monster disederhanakan."] = "Balanced: your character in full detail, NPCs and monsters simplified."
+        m["Tinggi: semua karakter detail penuh. Paling berat."] = "High: every character in full detail. Heaviest."
+        m["Batas FPS"] = "FPS limit"
+        m["30 FPS lebih hemat baterai & tidak panas; 60 FPS lebih halus."] = "30 FPS saves battery and stays cool; 60 FPS is smoother."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

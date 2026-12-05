@@ -971,7 +971,7 @@ fun SaoTownScreen(
         onOpenShop(tab)
     }
     var runTick by remember { mutableIntStateOf(0) }
-    val villagers = remember(city) { makeVillagers(city, layout) }
+    val villagers = remember(city, com.aincrad.launcher.ui.components.Gfx.quality) { makeVillagers(city, layout) }
     /** Rumah yang bisa dimasuki (bukan toko). */
     val homes = remember(city) { layout.buildings.withIndex().filter { (_, b) -> b.sign == null }.map { it.index } }
     fun homeDoor(i: Int): Offset = layout.buildings[i].let { Offset(it.base.center.x, it.base.bottom + 26f) }
@@ -1588,7 +1588,8 @@ private fun makeVillagers(city: WorldArea, layout: TownLayout): List<Villager> {
     val rnd = kotlin.random.Random(city.ordinal * 31 + 5)
     val out = ArrayList<Villager>()
     var tries = 0
-    while (out.size < 24 && tries < 400) {
+    val maxV = if (com.aincrad.launcher.ui.components.Gfx.quality == 0) 10 else 24
+    while (out.size < maxV && tries < 400) {
         tries++
         val p = villagerSpot(rnd, layout)
         if (layout.blocked(p.x, p.y)) continue
@@ -1850,19 +1851,26 @@ private fun DrawScope.renderTown(
         layout.gates.forEach { g -> drawRect(road, topLeft = g.rect.topLeft, size = g.rect.size) }
 
         // Objek urut kedalaman
-        val items = ArrayList<TownDrawable>(64)
-        layout.buildings.forEach { items += BItem(it) }
-        layout.trees.forEach { items += TreeItem(it) }
-        layout.lamps.forEach { items += LampItem(it) }
-        layout.npcs.forEach { items += NpcItem(it) }
+        // Hanya objek di sekitar layar yang diurutkan & digambar (kota besar: ribuan objek)
+        val right = left + halfW * 2f
+        val bottom = top + halfH * 2f
+        fun inView(x: Float, y: Float, mx: Float = 260f, up: Float = 700f) =
+            x > left - mx && x < right + mx && y > top - 160f && y < bottom + up
+        val items = ArrayList<TownDrawable>(128)
+        layout.buildings.forEach { b ->
+            if (b.base.right > left - 320f && b.base.left < right + 320f && b.base.bottom > top - 160f && b.base.top < bottom + 950f) items += BItem(b)
+        }
+        layout.trees.forEach { if (inView(it.x, it.y)) items += TreeItem(it) }
+        layout.lamps.forEach { if (inView(it.x, it.y)) items += LampItem(it) }
+        layout.npcs.forEach { if (inView(it.x, it.y)) items += NpcItem(it) }
         items += PlayerItem(w.y)
-        villagers.forEach { items += VillagerItem(it) }
+        villagers.forEach { if (inView(it.x, it.y)) items += VillagerItem(it) }
         if (layout.starter) items += CrystalItem(layout.plaza)
         if (layout.fortress) items += FlameItem(layout.plaza)
         if (layout.sylvan) items += WorldTreeItem(layout.plaza)
         if (layout.port) items += LighthouseItem(layout.lighthouse)
         layout.monument?.let { items += MonumentItem(it) }
-        layout.props.forEach { items += PropItem(it) }
+        layout.props.forEach { if (inView(it.p.x, it.p.y, 1000f, 1300f)) items += PropItem(it) }
         items.sortBy { it.sortY }
         w.target?.let { tg ->
             val pulse = (w.time * 2f) % 1f
@@ -1909,7 +1917,7 @@ private fun DrawScope.renderTown(
                     drawText(l, topLeft = Offset(n.x - l.size.width / 2f, markY - l.size.height / 2f))
                     tag(tm, n.npc.name, n.npc.role.title, n.x, n.y + 6f, s)
                 }
-                is PlayerItem -> drawTownPlayer(w, character, playerName, accent, tm, s)
+                is PlayerItem -> com.aincrad.launcher.ui.components.asHero { drawTownPlayer(w, character, playerName, accent, tm, s) }
                 is VillagerItem -> {
                     val v = d.v
                     drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(v.x - 24f, v.y - 7f), size = Size(48f, 14f))
