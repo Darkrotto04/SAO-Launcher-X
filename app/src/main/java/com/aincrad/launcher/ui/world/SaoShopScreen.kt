@@ -144,7 +144,7 @@ fun SaoShopScreen(
             kind = room,
             title = "${kind.title} · ${city.label}",
             residents = residents,
-            look = character.look,
+            look = character.displayLook,
             accent = com.aincrad.launcher.ui.theme.SaoTheme.colors.accent,
             playerName = playerName,
             seed = city.ordinal * 10 + kind.ordinal,

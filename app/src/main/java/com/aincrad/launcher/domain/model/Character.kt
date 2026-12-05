@@ -260,6 +260,28 @@ enum class SkillUnlock(val label: String, val level: Int, val description: Strin
     WHIRL("Putar", 4, "Tebasan berputar mengenai musuh di sekitar."),
 }
 
+/** Model zirah dari id/nama item (item klasik, unik, dan gear bertingkat `g<tier>_armor_*`). */
+fun ItemDef.armorKind(): ArmorKind {
+    val k = (id + " " + name).lowercase()
+    return when {
+        listOf("coat", "cloak", "jubah", "mantel", "robe").any { it in k } -> ArmorKind.COAT
+        listOf("leather", "kulit", "pelt").any { it in k } -> ArmorKind.LEATHER
+        listOf("chain", "rantai").any { it in k } -> ArmorKind.CHAIN
+        id.startsWith("g") && id.contains("_armor_") -> when (tier) { 1 -> ArmorKind.LEATHER; 2 -> ArmorKind.CHAIN; else -> ArmorKind.PLATE }
+        else -> ArmorKind.PLATE
+    }
+}
+
+fun ItemDef.helmKind(): HelmKind {
+    val k = (id + " " + name).lowercase()
+    return when {
+        listOf("crown", "mahkota").any { it in k } -> HelmKind.CROWN
+        listOf("circlet", "veil", "kerudung", "mask", "topeng", "tiara").any { it in k } -> HelmKind.CIRCLET
+        listOf("hood", "tudung").any { it in k } -> HelmKind.HOOD
+        else -> HelmKind.HELM
+    }
+}
+
 @Immutable
 data class CharacterState(
     val name: String = "Player",
@@ -391,6 +413,20 @@ data class CharacterState(
     val expFraction: Float get() = (exp.toFloat() / expToNext.toFloat()).coerceIn(0f, 1f)
 
     val equippedItems: List<ItemDef> get() = equipped.values.mapNotNull { ItemCatalog.get(it) }
+
+    /** Tampilan avatar untuk digambar: baju dasar + zirah/helm/sepatu yang sedang dipakai. */
+    val displayLook: AvatarLook get() {
+        val armor = ItemCatalog.get(equipped[EquipSlot.ARMOR] ?: "")
+        val helm = ItemCatalog.get(equipped[EquipSlot.HEAD] ?: "")
+        val boots = ItemCatalog.get(equipped[EquipSlot.BOOTS] ?: "")
+        return look.copy(
+            armor = armor?.armorKind() ?: ArmorKind.NONE,
+            armorTier = armor?.rarity?.ordinal ?: 0,
+            helm = helm?.helmKind() ?: HelmKind.NONE,
+            helmTier = helm?.rarity?.ordinal ?: 0,
+            bootsTier = boots?.rarity?.ordinal ?: -1,
+        )
+    }
 
     /** Bonus dari equipment + ras + class (bisa negatif). */
     fun bonusOf(stat: StatType): Int =

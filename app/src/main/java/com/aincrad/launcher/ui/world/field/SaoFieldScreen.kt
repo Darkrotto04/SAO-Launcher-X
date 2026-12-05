@@ -170,7 +170,7 @@ fun SaoFieldScreen(
                 },
         ) {
             frame // baca agar redraw tiap frame
-            renderField(engine, camera, character.look, colors.accent, playerName, textMeasurer)
+            renderField(engine, camera, character.displayLook, colors.accent, playerName, textMeasurer)
         }
 
         // Area joystick (setengah kiri layar)
@@ -234,7 +234,7 @@ fun SaoFieldScreen(
                         .padding(horizontal = 8.dp, vertical = 5.dp),
                 ) {
                     Box(contentAlignment = Alignment.BottomCenter) {
-                        SaoAvatarPortrait(character.look, 38.dp, accent = colors.accent)
+                        SaoAvatarPortrait(character.displayLook, 38.dp, accent = colors.accent)
                         Text(
                             "${character.level}",
                             style = SaoTypography.chip,

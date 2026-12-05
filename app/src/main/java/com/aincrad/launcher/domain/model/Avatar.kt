@@ -127,7 +127,23 @@ data class AvatarLook(
     val eyeStyle: EyeStyle = EyeStyle.ROUND,
     val expression: Expression = Expression.SMILE,
     val faceShape: FaceShape = FaceShape.ROUND,
+    /**
+     * Tampilan perlengkapan yang dipakai (tidak disimpan; diturunkan dari slot equip lewat
+     * `CharacterState.displayLook`). NONE = baju dasar dari Change Look terlihat.
+     */
+    val armor: ArmorKind = ArmorKind.NONE,
+    val armorTier: Int = 0,
+    val helm: HelmKind = HelmKind.NONE,
+    val helmTier: Int = 0,
+    /** -1 = sepatu dasar; 0..5 = tingkat kelangkaan sepatu yang dipakai. */
+    val bootsTier: Int = -1,
 )
+
+/** Model zirah badan yang menutupi baju dasar. */
+enum class ArmorKind { NONE, LEATHER, CHAIN, COAT, PLATE }
+
+/** Model pelindung kepala. */
+enum class HelmKind { NONE, HOOD, HELM, CIRCLET, CROWN }
 
 /** Syarat & nama tiap tingkat kelas (naik kelas lewat NPC Guru Kelas). */
 object ClassRanks {

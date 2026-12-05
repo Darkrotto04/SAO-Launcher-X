@@ -293,7 +293,7 @@ fun CharacterContent(
                         .clickable(onClick = onEditAvatar),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    SaoAvatar(character.look, Modifier.size(width = 72.dp, height = 144.dp), accent = colors.accent)
+                    SaoAvatar(character.displayLook, Modifier.size(width = 72.dp, height = 144.dp), accent = colors.accent)
                     Icon(Icons.Filled.Edit, contentDescription = "Ubah avatar", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp))
                 }
                 Spacer(Modifier.width(14.dp))
