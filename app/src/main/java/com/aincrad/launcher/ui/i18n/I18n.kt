@@ -1872,6 +1872,17 @@ object L {
         m["Buka Setelan"] = "Open Settings"
         m["Salin"] = "Copy"
         m["Pindah"] = "Move"
+        m["PIN salah"] = "Wrong PIN"
+        m["PIN minimal 4 angka"] = "PIN needs at least 4 digits"
+        m["PIN tersimpan"] = "PIN saved"
+        m["PIN tidak sama, ulangi"] = "PINs do not match, try again"
+        m["PIN LAMA"] = "OLD PIN"
+        m["MASUKKAN PIN"] = "ENTER PIN"
+        m["BUAT PIN BARU"] = "CREATE NEW PIN"
+        m["ULANGI PIN BARU"] = "REPEAT NEW PIN"
+        m["Terlalu banyak salah. Coba lagi"] = "Too many wrong tries. Try again in"
+        m["4–8 angka"] = "4–8 digits"
+        m["PIN tidak bisa dipulihkan. Simpan baik-baik."] = "The PIN cannot be recovered. Keep it safe."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
