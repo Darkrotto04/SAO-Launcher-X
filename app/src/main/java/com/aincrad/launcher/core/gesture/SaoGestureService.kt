@@ -210,15 +210,16 @@ class SaoGestureService : AccessibilityService() {
     private fun addBall() {
         val size = dp(cfg.ballSize.coerceIn(36, 80))
         val v = BallView(this).apply { alpha = cfg.ballAlpha.coerceIn(0.15f, 1f) }
-        val sw = resources.displayMetrics.widthPixels
+        val (sw0, sh0) = screenSize()
         val p = overlayParams(size, size, Gravity.TOP or Gravity.START).apply {
-            x = if (cfg.ballX < 0) sw - size - dp(4) else cfg.ballX.coerceIn(0, sw - size)
-            y = cfg.ballY.coerceIn(0, resources.displayMetrics.heightPixels - size)
+            x = if (cfg.ballX < 0) sw0 - size - dp(4) else cfg.ballX
+            y = cfg.ballY
         }
+        snapTarget(p.x, p.y, size).let { (tx, ty) -> p.x = tx; p.y = ty }
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var moved = false
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = p.x; startY = p.y; moved = false; v.alpha = 1f }
+                MotionEvent.ACTION_DOWN -> { ballAnim?.cancel(); downX = e.rawX; downY = e.rawY; startX = p.x; startY = p.y; moved = false; v.alpha = 1f }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     if (abs(dx) > dp(6) || abs(dy) > dp(6)) moved = true
@@ -227,14 +228,8 @@ class SaoGestureService : AccessibilityService() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.alpha = cfg.ballAlpha.coerceIn(0.15f, 1f)
                     if (moved) {
-                        // Menempel ke tepi terdekat
-                        p.x = if (p.x + size / 2 < sw / 2) dp(4) else sw - size - dp(4)
-                        runCatching { wm.updateViewLayout(v, p) }
-                        val nx = p.x; val ny = p.y
-                        scope.launch {
-                            val s = (application as SaoLauncherApp).container.settings
-                            s.setGestureCfg(cfg.copy(ballX = nx, ballY = ny).also { cfg = it })
-                        }
+                        // Tidak boleh diam di tengah: meluncur ke tepi terdekat (kiri/kanan/atas/bawah)
+                        snapBall(animate = true)
                     } else {
                         // Ketuk 2x = langsung ke Home; ketuk 1x = buka/tutup menu
                         val p0 = pendingTap
@@ -254,6 +249,68 @@ class SaoGestureService : AccessibilityService() {
             true
         }
         runCatching { wm.addView(v, p) }.onSuccess { ball = v; ballParams = p }
+    }
+
+    private var ballAnim: android.animation.ValueAnimator? = null
+
+    /** Ukuran layar saat ini (ikut rotasi). */
+    private fun screenSize(): Pair<Int, Int> =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            val b = wm.currentWindowMetrics.bounds
+            b.width() to b.height()
+        } else {
+            val m = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(m)
+            m.widthPixels to m.heightPixels
+        }
+
+    /** Titik tepi terdekat untuk bola di (x, y). */
+    private fun snapTarget(x: Int, y: Int, size: Int): Pair<Int, Int> {
+        val (sw, sh) = screenSize()
+        val m = dp(4)
+        val cx = x.coerceIn(m, sw - size - m)
+        val cy = y.coerceIn(m, sh - size - m)
+        val dl = cx; val dr = sw - size - cx; val dt = cy; val db = sh - size - cy
+        return when (minOf(minOf(dl, dr), minOf(dt, db))) {
+            dl -> m to cy
+            dr -> (sw - size - m) to cy
+            dt -> cx to m
+            else -> cx to (sh - size - m)
+        }
+    }
+
+    /** Tempelkan bola ke tepi terdekat dan simpan posisinya. */
+    private fun snapBall(animate: Boolean) {
+        val v = ball ?: return
+        val p = ballParams ?: return
+        val (tx, ty) = snapTarget(p.x, p.y, p.width)
+        ballAnim?.cancel()
+        if (animate && (tx != p.x || ty != p.y)) {
+            val sx = p.x; val sy = p.y
+            ballAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 220
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    p.x = (sx + (tx - sx) * f).toInt(); p.y = (sy + (ty - sy) * f).toInt()
+                    runCatching { wm.updateViewLayout(v, p) }
+                }
+                start()
+            }
+        } else {
+            p.x = tx; p.y = ty
+            runCatching { wm.updateViewLayout(v, p) }
+        }
+        scope.launch {
+            val s = (application as SaoLauncherApp).container.settings
+            s.setGestureCfg(cfg.copy(ballX = tx, ballY = ty).also { cfg = it })
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Setelah layar diputar, bola kembali menempel ke tepi.
+        handler.postDelayed({ snapBall(animate = false) }, 300)
     }
 
     private fun goHome() {
