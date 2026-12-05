@@ -763,7 +763,12 @@ class CharacterRepository(context: Context) {
             prefs[KEY_HAIR] = look.hairColor
             prefs[KEY_OUTFIT] = look.outfitColor
             prefs[KEY_SKIN] = look.skinTone
-            prefs[KEY_HAIRSTYLE] = look.hairStyle.name
+            // "LONG" lama (sampai v1.0.119) = panjang sedang sekarang; rambut panjang sepinggang disimpan "LONG_WAIST"
+            prefs[KEY_HAIRSTYLE] = when (look.hairStyle) {
+                HairStyle.MEDIUM -> "LONG"
+                HairStyle.LONG -> "LONG_WAIST"
+                else -> look.hairStyle.name
+            }
             prefs[KEY_EYE_COLOR] = look.eyeColor
             prefs[KEY_EYE_STYLE] = look.eyeStyle.name
             prefs[KEY_EXPR] = look.expression.name
@@ -844,7 +849,11 @@ class CharacterRepository(context: Context) {
                 hairColor = (prefs[KEY_HAIR] ?: 0).coerceIn(0, AvatarPalette.hair.lastIndex),
                 outfitColor = (prefs[KEY_OUTFIT] ?: 0).coerceIn(0, AvatarPalette.outfit.lastIndex),
                 skinTone = (prefs[KEY_SKIN] ?: 0).coerceIn(0, AvatarPalette.skin.lastIndex),
-                hairStyle = HairStyle.entries.firstOrNull { it.name == prefs[KEY_HAIRSTYLE] } ?: HairStyle.SPIKY,
+                hairStyle = when (val hs = prefs[KEY_HAIRSTYLE]) {
+                    "LONG" -> HairStyle.MEDIUM
+                    "LONG_WAIST" -> HairStyle.LONG
+                    else -> HairStyle.entries.firstOrNull { it.name == hs } ?: HairStyle.SPIKY
+                },
                 eyeColor = (prefs[KEY_EYE_COLOR] ?: 0).coerceIn(0, AvatarPalette.eyes.lastIndex),
                 eyeStyle = EyeStyle.entries.firstOrNull { it.name == prefs[KEY_EYE_STYLE] } ?: EyeStyle.ROUND,
                 expression = Expression.entries.firstOrNull { it.name == prefs[KEY_EXPR] } ?: Expression.SMILE,

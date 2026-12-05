@@ -309,3 +309,18 @@ val SwordIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
         addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M3.6,19.2 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z").toNodes(), fill = ink)
     }.build()
 }
+
+/** Ikon pakaian: atasan berlengan pendek yang melebar jadi gaun/tunik, dengan sabuk (celah) di pinggang. */
+val OutfitIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("Outfit", 24.dp, 24.dp, 24f, 24f).apply {
+        val ink = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black)
+        addPath(
+            androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M8.4,2.8 L10.1,2.8 Q12,5.2 13.9,2.8 L15.6,2.8 L20.6,6.4 L18.6,10 L16.4,8.7 L16.4,12 L19.6,21.2 L4.4,21.2 L7.6,12 L7.6,8.7 L5.4,10 L3.4,6.4 Z " +
+                    "M7.5,12.4 L16.5,12.4 L16.8,13.6 L7.2,13.6 Z",
+            ).toNodes(),
+            fill = ink,
+            pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
+        )
+    }.build()
+}

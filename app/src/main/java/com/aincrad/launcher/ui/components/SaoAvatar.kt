@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
+import com.aincrad.launcher.domain.model.ArmorKind
 import com.aincrad.launcher.domain.model.AvatarLook
+import com.aincrad.launcher.domain.model.HelmKind
 import com.aincrad.launcher.domain.model.AvatarPalette
 import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.Expression
@@ -327,11 +329,23 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     }
 
     val hair = Color(AvatarPalette.hair[look.hairColor])
-    val cloth = Color(AvatarPalette.outfit[look.outfitColor])
+    val baseCloth = Color(AvatarPalette.outfit[look.outfitColor])
+    // Zirah yang dipakai menutupi baju dasar: warna badan & lengan ikut bahan zirah, logam ikut kelangkaan
+    val armorKind = look.armor
+    val aMetal = rarityMetal(look.armorTier)
+    val aTrim = rarityTrim(look.armorTier)
+    val cloth = when (armorKind) {
+        ArmorKind.NONE -> baseCloth
+        ArmorKind.LEATHER -> lerp(Color(0xFF7A4E2D), aMetal, 0.15f)
+        ArmorKind.CHAIN -> lerp(Color(0xFF8E979F), aMetal, 0.25f)
+        ArmorKind.COAT -> lerp(Color(0xFF23252E), aMetal, 0.3f)
+        ArmorKind.PLATE -> lerp(Color(0xFF2E3138), aMetal, 0.2f)
+    }
     val baseSkin = Color(AvatarPalette.skin[look.skinTone])
     val skin = if (look.race == Race.DEMON) lerp(baseSkin, Color(0xFFB39DDB), 0.25f) else baseSkin
     val dark = Color(0xFF2B2B33)
-    val boot = Color(0xFF6B4A33)
+    val boot = if (look.bootsTier < 0) Color(0xFF6B4A33) else lerp(Color(0xFF4A3426), rarityMetal(look.bootsTier), 0.45f)
+    val bootCuff = if (look.bootsTier < 0) lerp(boot, Color.Black, 0.2f) else rarityTrim(look.bootsTier)
     val steel = Color(0xFFD5DCE4)
     val gold = Color(0xFFD4A73C)
     val parts = ArrayList<Part>(64)
@@ -379,7 +393,7 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         cap(knee, calf, 3.3f * lk, 3.9f * lk, shin, metal = greave, zb = -9f)
         cap(calf, ankle, 3.9f * lk, 2.9f * lk, shin, metal = greave, zb = -9f)
         ell(V3(ankle.x, ankle.y - 1f, ankle.z + 2f), V3(5f, 4.6f, 7.5f), boot)
-        ell(V3(ankle.x, ankle.y + 2.5f, ankle.z + 0.5f), V3(5.2f, 3f, 5.2f), lerp(boot, Color.Black, 0.2f))
+        ell(V3(ankle.x, ankle.y + 2.5f, ankle.z + 0.5f), V3(5.2f, 3f, 5.2f), bootCuff)
     }
 
     // ---------- Badan & pakaian ----------
@@ -393,7 +407,44 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     tube(36f + bob, 50f + bob, if (female) 7.2f else 8.2f, if (female) 8.6f else 9.6f, cloth)
     if (female) ell(V3(0f, 45.5f + bob, 4.4f), V3(6.6f, 3.4f, 3.2f), lerp(cloth, Color.White, 0.04f))
     tube(49.5f + bob, 52f + bob, if (female) 8.8f else 9.6f, 5f, cloth)
-    when (cls) {
+    if (armorKind != ArmorKind.NONE) {
+        val dk = lerp(cloth, Color.Black, 0.25f)
+        when (armorKind) {
+            ArmorKind.PLATE -> {
+                // Pelat dada + punggung tengah, kerah leher, bahu (pauldron), rok pelat
+                ell(V3(0f, 44f + bob, 4.6f), V3(if (female) 8f else 9f, 7.6f, 4.8f), aMetal, strong = true)
+                cap(V3(0f, 50f + bob, 8.7f), V3(0f, 38.6f + bob, 8.5f), 0.7f, 0.7f, aTrim, metal = true)
+                ell(V3(0f, 51.5f + bob, 0.5f), V3(6.5f, 2.2f, 6f), aMetal)
+                listOf(-1f, 1f).forEach { sd ->
+                    ell(V3(sd * (if (female) 9.6f else 10.8f), 49f + bob, 0f), V3(5.4f, 3.4f, 5.2f), aMetal, strong = true)
+                    ell(V3(sd * (if (female) 10.2f else 11.4f), 47f + bob, 0f), V3(5f, 1.2f, 4.8f), aTrim)
+                    ell(V3(sd * 4.6f, 32.5f + bob, 4.4f), V3(4.6f, 4.2f, 2.4f), aMetal)
+                }
+                if (look.armorTier >= 3) ell(V3(0f, 45f + bob, 9.2f), V3(1.5f, 1.5f, 0.8f), aTrim, strong = true)
+            }
+            ArmorKind.CHAIN -> {
+                // Zirah rantai + tabard berwarna kelangkaan + bahu kecil
+                ell(V3(0f, 42f + bob, 6f), V3(5.6f, 8.4f, 2.2f), lerp(aMetal, Color.Black, 0.35f))
+                ell(V3(0f, 49.5f + bob, 6.8f), V3(4.6f, 1.2f, 1f), aTrim)
+                listOf(-1f, 1f).forEach { sd -> ell(V3(sd * 10.4f, 48.6f + bob, 0f), V3(4.6f, 2.8f, 4.6f), lerp(cloth, Color.White, 0.15f)) }
+            }
+            ArmorKind.LEATHER -> {
+                // Tali silang dengan gesper, bantalan bahu kulit, kerah
+                cap(V3(-7f, 50f + bob, 6f), V3(7f, 37.5f + bob, 7f), 1.1f, 1.1f, dk)
+                ell(V3(0f, 43.8f + bob, 8.6f), V3(1.5f, 1.5f, 0.8f), aTrim)
+                ell(V3(0f, 51f + bob, 0.5f), V3(6.8f, 2f, 6.4f), dk)
+                listOf(-1f, 1f).forEach { sd -> ell(V3(sd * 10.2f, 48.6f + bob, 0f), V3(4.4f, 2.6f, 4.4f), dk) }
+            }
+            ArmorKind.COAT -> {
+                // Mantel panjang sampai lutut, kerah tinggi, garis depan & kancing
+                tube(14f + bob, 37f + bob, if (female) 12.8f else 12.4f, 8.6f, cloth)
+                ell(V3(0f, 51f + bob, -0.5f), V3(8f, 3.4f, 7.2f), dk, strong = true)
+                cap(V3(0f, 49.5f + bob, 9.4f), V3(0f, 37f + bob, 8.6f), 0.5f, 0.5f, aTrim)
+                listOf(46f, 42f).forEach { y -> ell(V3(1.6f, y + bob, 9.3f), V3(0.9f, 0.9f, 0.5f), aTrim) }
+            }
+            ArmorKind.NONE -> Unit
+        }
+    } else when (cls) {
         CharClass.KNIGHT -> ell(V3(0f, 44f + bob, 4.5f), V3(7.5f, 7f, 4f), steel)
         CharClass.SWORDSMAN -> ell(V3(0f, 45f + bob, 5f), V3(6f, 5.5f, 3f), lerp(steel, cloth, 0.2f))
         CharClass.ARCHER -> ell(V3(0f, 44f + bob, 4.5f), V3(7f, 6.5f, 3.6f), Color(0xFF8B5A3C))
@@ -575,7 +626,10 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val rad = (3.1f - kotlin.math.abs(f - 0.5f) * 0.8f) * (0.8f + vr(i, 18) * 0.4f)
         strandTip(V3(x, hy + 9f + vr(i, 19), 11.5f), V3(x * 1.08f + lean + hx * 0.15f, hy + 8f - len, 15.4f + hz * 0.08f), rad)
     }
-    val sideLen = when (style) { HairStyle.LONG -> 22f; HairStyle.TWIN_TAILS, HairStyle.PONYTAIL -> 12f; else -> 9f } +
+    val sideLen = when (style) {
+        HairStyle.LONG -> 30f; HairStyle.MEDIUM -> 22f; HairStyle.SHOULDER -> 16f
+        HairStyle.TWIN_TAILS, HairStyle.PONYTAIL -> 12f; else -> 9f
+    } +
         (if (female) 5f else -1.5f)
     listOf(-1f, 1f).forEach { sd ->
         val root = V3(sd * 13f, hy + 6f, 4f)
@@ -587,18 +641,71 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val sbLen = if (female) 6f else 9f
         strandTip(V3(sd * 13.4f, hy + 4f, 6.8f), V3(sd * 12.8f + hx * 0.2f, hy - sbLen, 4.6f), if (female) 1.7f else 2.2f, zb = 1f)
     }
-    // Helai belakang (semua gaya kecuali jabrik): lapisan yang menjuntai di tengkuk
-    if (style != HairStyle.SPIKY) {
-        val backLen = if (style == HairStyle.LONG) 30f else 9f
-        for (i in -2..2) {
-            val x = i * 4.6f
-            val root = V3(x, hy + 4f, -12f)
-            val tipB = V3(x * 1.1f + hx * (0.6f + kotlin.math.abs(i) * 0.1f), hy + 4f - backLen - (if (i % 2 == 0) 2f else 0f), -13.5f - hz * (if (style == HairStyle.LONG) 1f else 0.4f))
-            if (style == HairStyle.LONG) {
-                val mid = V3((root.x + tipB.x) / 2f, (root.y + tipB.y) / 2f, -15f - hz * 0.4f)
-                strand(root, mid, 4.6f, 4f, zb = -3f)
-                strandTip(mid, tipB, 4f, zb = -3f)
-            } else strandTip(root, tipB, 4.2f, zb = -3f)
+    /** Helai menjuntai bersegmen: titik-titik [pts], jari-jari mengecil dari [r0] ke ujung lancip. */
+    fun lock(pts: List<V3>, r0: Float, zb: Float = 0f) {
+        for (k in 0 until pts.size - 1) {
+            val ra = r0 * (1f - 0.18f * k)
+            if (k == pts.size - 2) strandTip(pts[k], pts[k + 1], ra, zb) else strand(pts[k], pts[k + 1], ra, ra * 0.85f, zb)
+        }
+    }
+    val flowing = style == HairStyle.SHOULDER || style == HairStyle.MEDIUM || style == HairStyle.LONG
+    // Panjang helai belakang: sebahu ≈ bahu, sedang ≈ punggung atas, panjang ≈ pinggang bawah
+    val backLen = when (style) {
+        HairStyle.SHOULDER -> 22f; HairStyle.MEDIUM -> 30f; HairStyle.LONG -> 46f
+        HairStyle.SPIKY -> 0f; else -> 9f
+    }
+    // Helai belakang: lapisan yang menjuntai dari tengkuk, panjang tiap helai beda
+    if (backLen > 0f) {
+        val span = if (flowing) 3 else 2
+        for (i in -span..span) {
+            val x = i * (if (flowing) 4.2f else 4.6f)
+            val len = backLen * (0.86f + vr(i + 40, 20) * 0.22f)
+            val segs = if (len < 12f) 1 else if (len < 34f) 2 else 3
+            val pts = ArrayList<V3>(segs + 1)
+            for (k in 0..segs) {
+                val t = k / segs.toFloat()
+                // Menempel ke punggung (z mundur) dan sedikit mekar ke samping di ujung
+                pts += V3(
+                    x * (1f + t * 0.25f) + hx * t * (0.6f + kotlin.math.abs(i) * 0.1f),
+                    hy + 4f - len * t,
+                    -12f - t * (if (flowing) 2.5f else 1.5f) - hz * t * (len / 30f),
+                )
+            }
+            if (segs == 1) strandTip(pts[0], pts[1], 4.2f, zb = -3f) else lock(pts, 4.6f, zb = -3f)
+        }
+    }
+    // Helai di belakang telinga (menutup celah): ke arah belakang bahu, dan untuk rambut terurai juga ke depan bahu
+    listOf(-1f, 1f).forEach { sd ->
+        if (!flowing) {
+            val l = if (spiky) 8f else 7f
+            strandTip(V3(sd * 13.6f, hy + 3f, -5.5f), V3(sd * (14.2f + (if (spiky) 2f else 0f)) + hx * 0.3f, hy - l, -9f - hz * 0.2f), 2.8f)
+            return@forEach
+        }
+        val drop = backLen * 0.85f
+        // ke belakang bahu
+        lock(listOf(
+            V3(sd * 13.6f, hy + 2f, -6f),
+            V3(sd * 14.8f + hx * 0.3f, hy - drop * 0.45f, -9f - hz * 0.3f),
+            V3(sd * 13.8f + hx * 0.7f, hy - drop, -11f - hz * 0.6f),
+        ), 3.4f)
+        // ke depan bahu (sebahu: berhenti di atas bahu; sedang: ke depan bahu; panjang: sampai dada)
+        val frontEnd = when (style) {
+            HairStyle.SHOULDER -> V3(sd * 13.6f + hx * 0.4f, 47f + bob, 4.5f)
+            HairStyle.MEDIUM -> V3(sd * 12.4f + hx * 0.5f, 41f + bob, 7.2f)
+            else -> V3(sd * 9.8f + hx * 0.5f, 31f + bob, 9.6f)
+        }
+        lock(listOf(
+            V3(sd * 14.2f, hy, -1.5f),
+            V3(sd * 14.8f + hx * 0.3f, 55f + bob, 2.2f),
+            frontEnd,
+        ), 3.2f)
+        if (style == HairStyle.LONG) {
+            // helai kedua di depan dada, sedikit lebih pendek & ke dalam
+            lock(listOf(
+                V3(sd * 13.4f, hy + 1f, 1.5f),
+                V3(sd * 13.6f + hx * 0.3f, 54f + bob, 4.6f),
+                V3(sd * 8.2f + hx * 0.5f, 37f + bob, 9.4f),
+            ), 2.8f)
         }
     }
     when (style) {
@@ -625,14 +732,48 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         Race.ANGEL -> parts += Ring(V3(0f, hy + 22f, 0f), 9f, Color(0xFFFFD54F))
         else -> Unit
     }
-    if (cls == CharClass.MAGE) {
+    // ---------- Pelindung kepala (menutupi rambut atas) ----------
+    val hMetal = rarityMetal(look.helmTier)
+    val hTrim = rarityTrim(look.helmTier)
+    var hood: Ell? = null
+    when (look.helm) {
+        HelmKind.HELM -> {
+            ell(V3(0f, hy + 9.5f, -0.5f), V3(hr.x + 2.4f, 10.5f, hr.z + 2.4f), hMetal, strong = true).zBias = 6f
+            ell(V3(0f, hy + 2.5f, -0.5f), V3(hr.x + 2.8f, 1.6f, hr.z + 2.8f), hTrim).zBias = 6.5f
+            cap(V3(0f, hy + 4f, hr.z + 2.2f), V3(0f, hy - 2f, hr.z + 2.6f), 1f, 0.8f, hMetal, metal = true, zb = 7f)
+            if (look.helmTier >= 2) cone(V3(0f, hy + 19f, -1f), V3(0f, hy + 25f, -11f), 2.6f, hTrim, zb = 6.5f)
+        }
+        HelmKind.HOOD -> {
+            val hc = lerp(Color(0xFF5D4632), hMetal, 0.25f)
+            // Tudung: lapisan di belakang kepala (wajah tetap terlihat) + bagian atas menutup rambut + kain di tengkuk
+            hood = ell(V3(0f, hy + 5f, -2f), V3(hr.x + 3.4f, 16f, hr.z + 3f), hc, strong = true)
+            ell(V3(0f, hy + 11.5f, 2f), V3(hr.x + 2.6f, 8f, hr.z + 2.6f), hc).zBias = 6f
+            cap(V3(0f, hy - 4f, -8f), V3(0f, 48f + bob, -9f), 9f, 7f, hc)
+            ell(V3(0f, hy + 4.2f, hr.z + 1.8f), V3(hr.x * 0.7f, 1f, 1.2f), hTrim).zBias = 6.5f
+        }
+        HelmKind.CIRCLET, HelmKind.CROWN -> {
+            for (i in 0 until 16) {
+                val a = (2 * PI * i / 16).toFloat()
+                val p = V3(sin(a) * (hr.x + 1f), hy + 7f, cos(a) * (hr.z + 1f) - 0.5f)
+                ell(p, V3(1.3f, 0.9f, 1.3f), hTrim).zBias = 4f
+                if (look.helm == HelmKind.CROWN && cos(a) > -0.3f && i % 2 == 0)
+                    cone(p, V3(p.x * 1.05f, p.y + 5.5f + (if (i == 0) 2f else 0f), p.z * 1.05f), 1.6f, hTrim, zb = 4f)
+            }
+            ell(V3(0f, hy + 7f, hr.z + 1.4f), V3(1.7f, 1.7f, 0.9f), hMetal, strong = true).zBias = 4.5f
+        }
+        HelmKind.NONE -> Unit
+    }
+    if (cls == CharClass.MAGE && look.helm == HelmKind.NONE) {
         ell(V3(0f, hy + 12f, 0f), V3(22f, 2.5f, 21f), lerp(cloth, Color.Black, 0.2f), strong = true)
         cone(V3(0f, hy + 13f, 0f), V3(4f, hy + 34f, -6f), 10f, cloth)
     }
 
     // ---------- Proyeksi & urutan kedalaman ----------
     // Cangkang rambut = lapisan dasar: paling belakang saat menghadap kamera; saat membelakangi memakai kedalaman aslinya, jadi helai rambut tetap di atasnya
-    renderParts(parts, s, cy, sy, cp, sp, ::proj, preSort = { if (cy >= 0f) shell.depth = -999f })
+    renderParts(parts, s, cy, sy, cp, sp, ::proj, preSort = {
+        if (cy >= 0f) shell.depth = -999f
+        hood?.let { it.depth = if (cy >= 0f) -998f else it.depth + 20f }
+    })
 
     // Jejak tebasan pedang
     val tip = swordTip
@@ -651,6 +792,18 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     }
 
     if (cy > 0.05f) drawFace(look, head, yaw, s, pose, hr.x)
+}
+
+/** Warna logam utama zirah per kelangkaan (0 Common … 5 God). */
+private fun rarityMetal(t: Int): Color = when (t) {
+    0 -> Color(0xFFB4BCC5); 1 -> Color(0xFF6F9BE0); 2 -> Color(0xFF9B6FE0)
+    3 -> Color(0xFFE3B341); 4 -> Color(0xFFD84A55); else -> Color(0xFFF6F1DD)
+}
+
+/** Warna hiasan/list zirah per kelangkaan. */
+private fun rarityTrim(t: Int): Color = when (t) {
+    0 -> Color(0xFF7A828C); 1 -> Color(0xFFD9E4F5); 2 -> Color(0xFFE6C24A)
+    3 -> Color(0xFFFFF0B0); 4 -> Color(0xFFFFC14A); else -> Color(0xFFFFD54F)
 }
 
 /** Proyeksi + urutan kedalaman + gambar semua bagian 3D. [filter] untuk menggambar sebagian (lapisan). */

@@ -1478,7 +1478,7 @@ fun SaoTownScreen(
                 kind = room,
                 title = "${if (room == RoomKind.HOUSE) residents.firstOrNull()?.let { "Rumah " + it.name.substringAfterLast(' ') } ?: b.name else b.name} · ${city.label}",
                 residents = residents,
-                look = character.look,
+                look = character.displayLook,
                 accent = colors.accent,
                 playerName = playerName,
                 seed = city.ordinal * 100 + hi,
@@ -1958,11 +1958,11 @@ private fun DrawScope.drawTownPlayer(w: TownWalker, character: CharacterState, p
     var headY = w.y - PLAYER_HEIGHT
     if (mount == null) {
         drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(w.x - 26f, w.y - 7f), size = Size(52f, 14f))
-        drawAvatarAt(character.look, accent, Offset(w.x, w.y), PLAYER_HEIGHT, pose, w.facing)
+        drawAvatarAt(character.displayLook, accent, Offset(w.x, w.y), PLAYER_HEIGHT, pose, w.facing)
     } else {
         val saddle = w.y - mount.kind.riderHeight()
         val bounce = if (w.walking) abs(sin(w.phase)) * 4f else 0f
-        drawMountedAt(mount.kind, character.look, accent, Offset(w.x, w.y), mount.kind.saddleHeight(), PLAYER_HEIGHT, w.yaw, w.phase, w.walking, w.time, pose)
+        drawMountedAt(mount.kind, character.displayLook, accent, Offset(w.x, w.y), mount.kind.saddleHeight(), PLAYER_HEIGHT, w.yaw, w.phase, w.walking, w.time, pose)
         headY = saddle - PLAYER_HEIGHT * 0.47f
     }
     val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(playerName), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (12f / s).sp, color = Color.White))

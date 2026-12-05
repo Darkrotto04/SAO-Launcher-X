@@ -192,7 +192,7 @@ fun SaoArenaScreen(
                 )
             } else {
                 withTransform({ rotate(-80f, Offset(playerX, floorY)) }) {
-                    drawAvatarAt(character.look, colors.accent, Offset(playerX, floorY), avatarH, AvatarPose(blink = true, turn = 0.6f), facing = 1f)
+                    drawAvatarAt(character.displayLook, colors.accent, Offset(playerX, floorY), avatarH, AvatarPose(blink = true, turn = 0.6f), facing = 1f)
                 }
             }
 

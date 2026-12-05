@@ -286,11 +286,11 @@ fun SaoCityScreen(
                         }
                         val (seatFwd, seatH) = mount.kind.seat2D()
                         val saddle = foot.y - seatH * mk
-                        drawAvatarAt(character.look, colors.accent, Offset(foot.x + dir * seatFwd * mk, saddle + nh * 0.53f), nh,
+                        drawAvatarAt(character.displayLook, colors.accent, Offset(foot.x + dir * seatFwd * mk, saddle + nh * 0.53f), nh,
                             AvatarPose(walkPhase = ph, mounted = true, turn = 0.5f, bob = sin(time * 2.6f) * 1.1f), facing = dir)
                     } else {
                         drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(foot.x - nh * 0.22f, foot.y - nh * 0.06f), size = Size(nh * 0.44f, nh * 0.12f))
-                        drawAvatarAt(character.look, colors.accent, foot, nh,
+                        drawAvatarAt(character.displayLook, colors.accent, foot, nh,
                             AvatarPose(walkPhase = ph, isWalking = walking, turn = 0.55f, bob = if (walking) 0f else sin(time * 2.6f) * 1.1f, blink = time % 3.6f > 3.45f), facing = dir)
                     }
                     val pn = textMeasurer.measure(com.aincrad.launcher.ui.i18n.tr(playerName), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White))

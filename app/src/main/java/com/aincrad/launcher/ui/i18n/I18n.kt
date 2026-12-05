@@ -1810,6 +1810,8 @@ object L {
         m["Senjata class"] = "Class weapon"
         m["Pose pratinjau"] = "Preview pose"
         m["Bentuk senjata mengikuti class. Senjata hasil drop/beli dipasang dari Status → Equipment."] = "Weapon shape follows the class. Dropped or bought weapons are equipped from Status → Equipment."
+        m["Sebahu"] = "Shoulder"
+        m["Sedang"] = "Medium"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

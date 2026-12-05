@@ -91,7 +91,7 @@ private val CardShape = RoundedCornerShape(14.dp)
 
 private enum class CreatorTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     IDENTITY("Identitas", Icons.Filled.Badge), FACE("Wajah", Icons.Filled.Face), HAIR("Rambut", Icons.Filled.ContentCut),
-    OUTFIT("Pakaian", Icons.Filled.Checkroom), WEAPON("Senjata", Icons.Filled.Gavel),
+    OUTFIT("Pakaian", com.aincrad.launcher.ui.components.OutfitIcon), WEAPON("Senjata", Icons.Filled.Gavel),
 }
 
 /** Nama senjata bawaan class (bentuk senjata mengikuti class). */
