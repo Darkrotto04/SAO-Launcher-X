@@ -1915,6 +1915,19 @@ object L {
         m["Wallpaper dipasang"] = "Wallpaper set"
         m["Gagal memasang wallpaper"] = "Could not set the wallpaper"
         m["Di Setelan pilih «SAO Screen Saver». Android menyalakan screen saver saat HP diisi daya / di dock. «Coba sekarang» bisa dipakai kapan saja (ketuk layar untuk keluar)."] = "In Settings pick «SAO Screen Saver». Android starts the screen saver while charging / docked. «Try now» works any time (tap the screen to exit)."
+        m["PILIH GAME · maks 15 game"] = "CHOOSE GAME · up to 15 games"
+        m["Memuat game…"] = "Loading games…"
+        m["MULAI ›"] = "START ›"
+        m["Aplikasi"] = "App"
+        m["Pengaturan game"] = "Game settings"
+        m["Geser ke kiri"] = "Move left"
+        m["Geser ke kanan"] = "Move right"
+        m["Hapus dari daftar"] = "Remove from list"
+        m["TAMBAH GAME"] = "ADD GAME"
+        m["Ketuk untuk memilih game"] = "Tap to choose a game"
+        m["Pilih game (maks 15)"] = "Choose games (up to 15)"
+        m["Maksimal 15 game"] = "Up to 15 games"
+        m["Game tidak bisa dibuka"] = "The game could not be opened"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

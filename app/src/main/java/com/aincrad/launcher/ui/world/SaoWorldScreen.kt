@@ -231,7 +231,9 @@ fun SaoWorldScreen(
             label = "worldStage",
         ) { stage ->
             when (stage) {
-                WorldStage.LOGIN -> LoginStage(state, actions::worldSelectSlot, actions::worldDeleteSlot, actions::worldRenameSlot, actions::closeWorld, sound)
+                WorldStage.LOGIN -> LoginPager(sound, actions::closeWorld) {
+                    LoginStage(state, actions::worldSelectSlot, actions::worldDeleteSlot, actions::worldRenameSlot, actions::closeWorld, sound)
+                }
                 WorldStage.LINKING -> LinkStartStage(actions::worldLinked, sound)
                 WorldStage.CREATE -> SaoCharacterCreator(
                     initial = character.look,
