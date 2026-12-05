@@ -114,6 +114,8 @@ build and release, and the rules the owner has set.
   rank 4 = class skill ×1.3 and wider. Statuses on monsters: poison, slow, stun, taunt by ally. Allies (`Ally`, `AllyKind`):
   Summoner spirits/golem (taunts)/phoenix; Paladin/Saint/Cleric heals also heal allies. Dark Knight: Soul Drain 6% + Dark Requiem combo by hybrid classes.
 - Floor Boss in town still uses the old turn-based `SaoArenaScreen`.
+- Do not push to `main` while a `build-apk` run is still going: two overlapping runs can publish out of order and
+  `releases/latest` (what the in-app updater reads) then points at the older one (happened with v1.0.127/128; fixed by v1.0.129).
 - `.github/workflows/check.yml`: compile-only check for `dev/**` branches (no release). Use a dev branch to test risky changes before merging to main.
 
 ## SAO Messages as default SMS app (since v1.0.99)
