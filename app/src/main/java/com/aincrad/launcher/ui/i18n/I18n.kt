@@ -1839,6 +1839,9 @@ object L {
         m["30 FPS lebih hemat baterai & tidak panas; 60 FPS lebih halus."] = "30 FPS saves battery and stays cool; 60 FPS is smoother."
         m["TIDAK UNTUK JOB INI"] = "NOT FOR THIS JOB"
         m["Semua job"] = "All jobs"
+        m["SLOT SKILL (maks 4)"] = "SKILL SLOTS (max 4)"
+        m["Sembunyikan bola"] = "Hide ball"
+        m["Bola melayang disembunyikan. Muncul lagi saat membuka SAO Launcher."] = "Floating ball hidden. It comes back when you open SAO Launcher."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

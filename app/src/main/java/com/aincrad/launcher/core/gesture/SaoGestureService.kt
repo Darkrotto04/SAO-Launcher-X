@@ -72,14 +72,29 @@ class SaoGestureService : AccessibilityService() {
         getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
     }.getOrDefault(false)
 
+    /** Bola disembunyikan dari menu SAO; muncul lagi saat SAO Launcher dibuka atau layar dibuka kunci. */
+    private var ballHidden = false
+
+    private fun hideBall() {
+        ballHidden = true
+        ball?.visibility = View.GONE
+        android.widget.Toast.makeText(this, com.aincrad.launcher.ui.i18n.tr("Bola melayang disembunyikan. Muncul lagi saat membuka SAO Launcher."), android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    private fun unhideBall() {
+        if (!ballHidden) return
+        ballHidden = false
+        if (!locked) ball?.visibility = View.VISIBLE
+    }
+
     private fun setLocked(l: Boolean) {
         if (locked == l) return
         locked = l
-        if (l) closeMenu()
+        if (l) closeMenu() else ballHidden = false
         val vis = if (l) View.GONE else View.VISIBLE
         edges.forEach { it.visibility = vis }
         bottom?.visibility = vis
-        ball?.visibility = vis
+        ball?.visibility = if (ballHidden) View.GONE else vis
         if (l || !islandWanted) island?.detach() else island?.attach()
     }
 
@@ -109,6 +124,7 @@ class SaoGestureService : AccessibilityService() {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             setLocked(isKeyguard())
             val pkg = event.packageName?.toString().orEmpty()
+            if (pkg == packageName) unhideBall()
             if (recentsAt > 0 && System.currentTimeMillis() - recentsAt < 1500 && pkg in RECENTS_PACKAGES) recentsAt = 0
         }
     }
@@ -284,7 +300,7 @@ class SaoGestureService : AccessibilityService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun openMenu() {
         val others = buildList {
-            add(MenuItem("▤", "Multitasking") { openRecents() })
+            add(MenuItem("◌", "Sembunyikan bola") { hideBall() })
             add(MenuItem("🔔", "Notifikasi") { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) })
             add(MenuItem("⚙", "Setelan cepat") { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) })
             if (Build.VERSION.SDK_INT >= 28) {

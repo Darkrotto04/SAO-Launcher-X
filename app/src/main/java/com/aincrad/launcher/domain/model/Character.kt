@@ -379,10 +379,10 @@ data class CharacterState(
     fun hasBranch(b: ClassBranch) = branch == b
 
     val secondSkillDef: ScrollSkill? get() = scrollSlots.firstOrNull()
-    /** 3 slot skill gulungan (null = kosong). Disimpan "A,B,C" di [secondSkill]. */
+    /** 4 slot skill gulungan (null = kosong). Disimpan "A,B,C,D" di [secondSkill]. */
     val scrollSlots: List<ScrollSkill?> get() {
         val ids = secondSkill.orEmpty().split(",")
-        return List(3) { i -> ScrollSkill.get(ids.getOrNull(i))?.takeIf { it.name in learnedScrolls } }
+        return List(4) { i -> ScrollSkill.get(ids.getOrNull(i))?.takeIf { it.name in learnedScrolls } }
     }
 
     private fun hasClass(c: CharClass) = charClass == c || (isSecretClass && c in hybrid)

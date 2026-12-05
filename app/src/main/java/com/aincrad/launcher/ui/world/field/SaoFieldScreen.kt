@@ -527,7 +527,7 @@ fun SaoFieldScreen(
                 )
                 SkillButton(engine, FieldSkill.FIRST_AID, SkillGlyph.HEAL, "PULIH", polar(ringIn, 270f, btn), onPlaySound)
                 // Cincin luar (r 180), mengisi celah antar tombol dalam: gulungan 1-3 + DASH
-                listOf(FieldSkill.SCROLL_1 to 202.5f, FieldSkill.SCROLL_2 to 247.5f, FieldSkill.SCROLL_3 to 180f).forEach { (fs, deg) ->
+                listOf(FieldSkill.SCROLL_1 to 202.5f, FieldSkill.SCROLL_2 to 247.5f, FieldSkill.SCROLL_3 to 180f, FieldSkill.SCROLL_4 to 225f).forEach { (fs, deg) ->
                     val sk = engine.scrollOf(fs)
                     if (sk == null) {
                         Box(
