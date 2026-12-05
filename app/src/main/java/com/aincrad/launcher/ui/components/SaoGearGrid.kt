@@ -41,6 +41,8 @@ import com.aincrad.launcher.domain.model.ItemCatalog
 import com.aincrad.launcher.domain.model.ItemDef
 import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.domain.model.bestLoadout
+import com.aincrad.launcher.domain.model.canUse
+import com.aincrad.launcher.domain.model.jobLabel
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.domain.model.gearScore
 import com.aincrad.launcher.ui.theme.SaoTheme
@@ -214,7 +216,7 @@ fun GearInventoryGrid(
                         selected = item != null && item.id == selectedId,
                         label = null,
                         modifier = Modifier.weight(1f),
-                        upgrade = item != null && item.requiredLevel <= character.level && (cur == null || item.gearScore > cur.gearScore),
+                        upgrade = item != null && item.requiredLevel <= character.level && character.canUse(item) && (cur == null || item.gearScore > cur.gearScore),
                     ) {
                         if (item != null) {
                             selectedId = item.id
@@ -229,7 +231,8 @@ fun GearInventoryGrid(
     val shown: ItemDef? = selectedId?.let { ItemCatalog.get(it) } ?: selectedSlot?.let { equippedItems[it] }
     if (shown != null) {
         val isEquipped = character.equipped[shown.slot] == shown.id
-        val locked = character.level < shown.requiredLevel
+        val wrongJob = !character.canUse(shown)
+        val locked = character.level < shown.requiredLevel || wrongJob
         Spacer(Modifier.height(8.dp))
         Column(
             Modifier
@@ -256,6 +259,7 @@ fun GearInventoryGrid(
             }
             Spacer(Modifier.height(6.dp))
             GearCompare(shown, equippedItems[shown.slot], colors.textPrimary, colors.textSecondary)
+            Text("Job: ${shown.jobLabel()}", style = SaoTypography.itemCaption, color = if (wrongJob) GearDown else colors.textSecondary)
             Text("Harga jual: ${formatAmount(shown.sellPrice)} Gold", style = SaoTypography.itemCaption, color = colors.textSecondary)
             Spacer(Modifier.height(8.dp))
             Box(
@@ -279,6 +283,7 @@ fun GearInventoryGrid(
                 Text(
                     when {
                         isEquipped -> "LEPAS"
+                        wrongJob -> "TIDAK UNTUK JOB INI"
                         locked -> "BUTUH LV ${shown.requiredLevel}"
                         else -> "PAKAI"
                     },

@@ -12,6 +12,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aincrad.launcher.domain.model.AvatarLook
+import com.aincrad.launcher.domain.model.ClassStarter
+import com.aincrad.launcher.domain.model.jobLabel
+import com.aincrad.launcher.domain.model.usableBy
 import com.aincrad.launcher.domain.model.ClassRanks
 import com.aincrad.launcher.domain.model.ScrollSkill
 import com.aincrad.launcher.domain.model.SecretClass
@@ -176,6 +179,7 @@ class CharacterRepository(context: Context) {
             when {
                 itemId !in decodeOwned(prefs) -> error = "Item ini belum dimiliki."
                 level < item.requiredLevel -> error = "Butuh LV ${item.requiredLevel} untuk memakai ${item.name}."
+                !item.usableBy(gearClassesOf(prefs)) -> error = "${item.name} tidak bisa dipakai job ini. Khusus: ${item.jobLabel()}."
                 else -> {
                     val equipped = decodeEquipped(prefs).toMutableMap()
                     equipped[item.slot] = itemId
@@ -896,18 +900,40 @@ class CharacterRepository(context: Context) {
     private fun encodeBag(bag: Map<String, Int>): String =
         bag.entries.joinToString("|") { "${it.key}=${it.value}" }
 
-    private fun decodeOwned(prefs: Preferences): List<String> =
-        prefs[KEY_OWNED]?.split(",")?.filter { it.isNotBlank() } ?: ItemCatalog.starterItems
+    private fun classOf(prefs: Preferences): CharClass =
+        CharClass.entries.firstOrNull { it.name == prefs[KEY_CLASS] } ?: CharClass.SWORDSMAN
 
-    /** Belum pernah disimpan = pakai set awal. */
+    /** Job untuk aturan equipment: job dasar + job gabungan (Dark Knight). */
+    private fun gearClassesOf(prefs: Preferences): Set<CharClass> =
+        setOf(classOf(prefs)) + (prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList())
+
+    /**
+     * Item dimiliki. Belum pernah disimpan = set awal sesuai job. Bila belum punya satu pun senjata yang
+     * cocok untuk job-nya (save lama: mage dengan pedang), perlengkapan awal job ditambahkan.
+     */
+    private fun decodeOwned(prefs: Preferences): List<String> {
+        val cls = classOf(prefs)
+        val owned = prefs[KEY_OWNED]?.split(",")?.filter { it.isNotBlank() } ?: return ClassStarter.items(cls)
+        val classes = gearClassesOf(prefs)
+        val owns = owned.mapNotNull { ItemCatalog.get(it) }
+        // Senjata, tangan kedua & zirah awal job ditambahkan bila belum ada satu pun yang cocok di slot itu
+        val missing = ClassStarter.items(cls).mapNotNull { ItemCatalog.get(it) }
+            .filter { s -> s.slot in setOf(EquipSlot.WEAPON, EquipSlot.SHIELD, EquipSlot.ARMOR) && s.id !in owned }
+            .filter { s -> owns.none { it.slot == s.slot && it.usableBy(classes) } }
+        return if (missing.isEmpty()) owned else owned + missing.map { it.id }
+    }
+
+    /** Belum pernah disimpan = pakai set awal. Item yang tidak cocok untuk job tidak dihitung terpasang. */
     private fun decodeEquipped(prefs: Preferences): Map<EquipSlot, String> {
+        val classes = gearClassesOf(prefs)
         val raw = prefs[KEY_EQUIPPED]
-            ?: return ItemCatalog.starterItems.mapNotNull { id -> ItemCatalog.get(id)?.let { it.slot to id } }.toMap()
+            ?: return ClassStarter.items(classOf(prefs)).mapNotNull { id -> ItemCatalog.get(id)?.let { it.slot to id } }.toMap()
         return raw.split("|")
             .mapNotNull { part ->
                 val (slotName, id) = part.split("=").takeIf { it.size == 2 } ?: return@mapNotNull null
                 val slot = EquipSlot.entries.firstOrNull { it.name == slotName } ?: return@mapNotNull null
-                if (ItemCatalog.get(id) == null) null else slot to id
+                val item = ItemCatalog.get(id)
+                if (item == null || !item.usableBy(classes)) null else slot to id
             }
             .toMap()
     }
