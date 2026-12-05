@@ -85,7 +85,40 @@ data class AvatarPose(
     val pitch: Float = 0.2f,
     /** 0..1: berlari (badan condong ke depan, langkah lebih lebar). */
     val run: Float = 0f,
+    /** Simpangan ujung rambut dari fisika pegas ([HairSpring]): x = ke samping, z = ke belakang (+). */
+    val hairX: Float = 0f,
+    val hairZ: Float = 0f,
 )
+
+/**
+ * Fisika rambut sederhana (pegas teredam, integrasi semi-implisit): ujung rambut tertinggal saat
+ * kepala berputar, terayun ke belakang saat berjalan/berlari, dan bergoyang pelan saat bernapas.
+ */
+class HairSpring {
+    var x = 0f; private set
+    var z = 0f; private set
+    private var vx = 0f
+    private var vz = 0f
+    private var lastYaw = Float.NaN
+    private var t = 0f
+
+    fun step(dt0: Float, yaw: Float, moving: Boolean, run: Float) {
+        val dt = dt0.coerceIn(0.001f, 0.05f)
+        t += dt
+        var dYaw = if (lastYaw.isNaN()) 0f else yaw - lastYaw
+        while (dYaw > PI) dYaw -= (2 * PI).toFloat()
+        while (dYaw < -PI) dYaw += (2 * PI).toFloat()
+        lastYaw = yaw
+        val turnRate = dYaw / dt
+        val targetX = (-turnRate * 1.6f).coerceIn(-7f, 7f) + sin(t * 1.7f) * 0.35f
+        val targetZ = (if (moving) 2.2f + run * 3.8f else 0f) + sin(t * 1.3f) * 0.25f
+        val k = 70f; val c = 9f
+        vx += (k * (targetX - x) - c * vx) * dt
+        vz += (k * (targetZ - z) - c * vz) * dt
+        x += vx * dt
+        z += vz * dt
+    }
+}
 
 private fun ease(t: Float): Float {
     val c = t.coerceIn(0f, 1f)
@@ -104,6 +137,8 @@ private fun swingPhases(p: Float): Triple<Float, Float, Float> = when {
 
 private val Outline = Color(0xD9281C1E)
 private val OutlineSoft = Color(0x47281C1E)
+/** Cahaya tepi hangat (rim light) untuk toon shading. */
+private val RimLight = Color(0x8CFFD29A)
 
 // ---------------------------------------------------------------------------
 // Komposabel
@@ -144,10 +179,21 @@ enum class StagePose(val label: String) { IDLE("Santai"), WALK("Jalan"), RUN("La
 @Composable
 fun SaoAvatarStage(look: AvatarLook, modifier: Modifier, accent: Color, yaw: Float, zoom: Float, pose: StagePose) {
     var time by remember { mutableFloatStateOf(0f) }
+    val spring = remember { HairSpring() }
+    val curYaw by androidx.compose.runtime.rememberUpdatedState(yaw)
+    val curPose by androidx.compose.runtime.rememberUpdatedState(pose)
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
-            withFrameNanos { n -> if (last != 0L) time += ((n - last) / 1e9f).coerceAtMost(0.1f); last = n }
+            withFrameNanos { n ->
+                if (last != 0L) {
+                    val dt = ((n - last) / 1e9f).coerceAtMost(0.1f)
+                    time += dt
+                    val p = curPose
+                    spring.step(dt, curYaw, p == StagePose.WALK || p == StagePose.RUN, if (p == StagePose.RUN) 1f else 0f)
+                }
+                last = n
+            }
         }
     }
     val walkW by animateFloatAsState(if (pose == StagePose.WALK || pose == StagePose.RUN) 1f else 0f, tween(350), label = "walkW")
@@ -170,6 +216,8 @@ fun SaoAvatarStage(look: AvatarLook, modifier: Modifier, accent: Color, yaw: Flo
                 yaw = yaw,
                 pitch = 0.12f,
                 run = runW,
+                hairX = spring.x,
+                hairZ = spring.z,
             ),
             zoom,
         )
@@ -216,7 +264,7 @@ private sealed class Part(val col: Color) {
     var strong = false
 }
 
-private class Ell(val c: V3, val r: V3, col: Color, val face: Boolean = false, val shell: Boolean = false) : Part(col) {
+private class Ell(val c: V3, val r: V3, col: Color, val face: Boolean = false, val shell: Boolean = false, val shine: Boolean = false) : Part(col) {
     var q = Offset.Zero
     var rx = 0f
     var ry = 0f
@@ -434,21 +482,58 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val bz = -sin(a) * 6f - 2f
         cone(V3(bx, hy + 12f, bz), V3(bx * 1.5f, hy + 22f, bz * 1.6f - 4f), 5f, hair)
     }
-    ell(V3(0f, hy + 9f, 1.5f), V3(hr.x + 1.1f, 9.5f, hr.z + 1.1f), hair, strong = true)
-    for (i in 0 until 5) {
-        val x = -9f + i * 4.5f
-        cone(V3(x, hy + 8f, 12f), V3(x * 1.1f + (if (style == HairStyle.SHORT) -2.5f else 0f), hy + 2.5f - (i % 2) * 2f, 15.2f), 3.6f, hair)
+    // Rambut berlapis: tudung (base cap) berkilau + poni + helai samping 2 ruas + helai belakang.
+    // Ujung tiap helai digeser oleh fisika pegas (pose.hairX / hairZ), pangkal tetap menempel di kepala.
+    // Tanpa simulasi pegas (avatar di kota/lapangan): ayunan prosedural dari langkah & napas
+    val procedural = pose.hairX == 0f && pose.hairZ == 0f
+    val hx = if (procedural) sin(ph * 0.5f) * 0.9f * walk + pose.bob * 0.15f else pose.hairX
+    val hz = if (procedural) walk * (2.2f + runK * 3.8f) + abs(sin(ph)) * 0.8f * walk else pose.hairZ
+    Ell(V3(0f, hy + 9f, 1.5f), V3(hr.x + 1.1f, 9.5f, hr.z + 1.1f), hair, shine = true).also { it.strong = true; parts += it }
+    val bangN = 7
+    for (i in 0 until bangN) {
+        val f = i / (bangN - 1f)
+        val x = -10.5f + f * 21f
+        val len = 6f + (if (i % 2 == 0) 2.2f else 0f) + (if (style == HairStyle.SHORT) -1.5f else 0f)
+        val lean = (if (style == HairStyle.SHORT) -2.2f else 0f) + (f - 0.5f) * 2.5f
+        cone(V3(x, hy + 9f, 11.5f), V3(x * 1.08f + lean + hx * 0.15f, hy + 8f - len, 15.4f + hz * 0.08f), 3.1f - kotlin.math.abs(f - 0.5f) * 0.8f, hair)
     }
-    listOf(-1f, 1f).forEach { sd -> cone(V3(sd * 13f, hy + 6f, 4f), V3(sd * 15.5f, hy - (if (style == HairStyle.LONG) 16f else 8f), 6f), 4f, hair) }
+    val sideLen = when (style) { HairStyle.LONG -> 22f; HairStyle.TWIN_TAILS, HairStyle.PONYTAIL -> 12f; else -> 9f }
+    listOf(-1f, 1f).forEach { sd ->
+        val root = V3(sd * 13f, hy + 6f, 4f)
+        val mid = V3(sd * 15.2f + hx * 0.35f, hy + 6f - sideLen * 0.5f, 5f + hz * 0.25f)
+        val tipS = V3(sd * 14.6f + hx * 0.9f, hy + 6f - sideLen, 5.8f - hz * 0.4f)
+        cap(root, mid, 3.8f, 3.2f, hair)
+        cone(mid, tipS, 3.2f, hair)
+    }
+    // Helai belakang (semua gaya kecuali jabrik): lapisan yang menjuntai di tengkuk
+    if (style != HairStyle.SPIKY) {
+        val backLen = if (style == HairStyle.LONG) 30f else 9f
+        for (i in -2..2) {
+            val x = i * 4.6f
+            val root = V3(x, hy + 4f, -12f)
+            val tipB = V3(x * 1.1f + hx * (0.6f + kotlin.math.abs(i) * 0.1f), hy + 4f - backLen - (if (i % 2 == 0) 2f else 0f), -13.5f - hz * (if (style == HairStyle.LONG) 1f else 0.4f))
+            if (style == HairStyle.LONG) {
+                val mid = V3((root.x + tipB.x) / 2f, (root.y + tipB.y) / 2f, -15f - hz * 0.4f)
+                cap(root, mid, 4.6f, 4f, hair, zb = -3f)
+                cone(mid, tipB, 4f, hair, zb = -3f)
+            } else cone(root, tipB, 4.2f, hair, zb = -3f)
+        }
+    }
     when (style) {
-        HairStyle.LONG -> cap(V3(0f, hy + 2f, -10f), V3(0f, hy - 26f, -9f), 13f, 10f, hair)
         HairStyle.PONYTAIL -> {
-            cap(V3(0f, hy + 10f, -13f), V3(sw * 2f, hy - 6f, -22f), 4.5f, 3f, hair)
-            cap(V3(sw * 2f, hy - 6f, -22f), V3(sw * 3f, hy - 20f, -19f), 3f, 1.5f, hair)
+            val a = V3(0f, hy + 10f, -13f)
+            val b = V3(sw * 2f + hx * 0.5f, hy - 5f, -22f - hz * 0.8f)
+            val c = V3(sw * 3f + hx, hy - 20f, -20f - hz * 1.4f)
+            ell(a, V3(3.4f, 3.4f, 3.4f), lerp(hair, Color.Black, 0.25f))
+            cap(a, b, 4.5f, 3.4f, hair)
+            cap(b, c, 3.4f, 1.6f, hair)
         }
         HairStyle.TWIN_TAILS -> listOf(-1f, 1f).forEach { sd ->
-            cap(V3(sd * 14f, hy + 6f, -4f), V3(sd * 20f, hy - 10f, -6f), 4.5f, 3.5f, hair)
-            cap(V3(sd * 20f, hy - 10f, -6f), V3(sd * 18f, hy - 24f, -4f), 3.5f, 1.6f, hair)
+            val a = V3(sd * 14f, hy + 6f, -4f)
+            val b = V3(sd * 20f + hx * 0.5f, hy - 10f, -6f - hz * 0.6f)
+            val c = V3(sd * 18f + hx, hy - 24f, -4f - hz * 1.2f)
+            cap(a, b, 4.5f, 3.6f, hair)
+            cap(b, c, 3.6f, 1.6f, hair)
         }
         else -> Unit
     }
@@ -543,18 +628,26 @@ private fun DrawScope.renderParts(
         val outline = if (p.strong) Outline else OutlineSoft
         when (p) {
             is Ell -> {
+                // Toon / cel shading: 3 pita warna tegas (terang · dasar · bayangan hangat) dari cahaya kiri-atas
                 val rr = max(p.rx, p.ry) * 1.15f
+                val lit = lerp(p.col, Color(0xFFFFF4E0), 0.3f)
+                val shade = lerp(p.col, Color(0xFF5A2E3A), 0.32f)
                 val brush = Brush.radialGradient(
-                    0f to lerp(p.col, Color.White, 0.28f),
-                    0.42f to p.col,
-                    0.78f to lerp(p.col, Color(0xFF3A2030), 0.25f),
-                    1f to lerp(p.col, Color(0xFF200A18), 0.45f),
-                    center = Offset(p.q.x - p.rx * 0.35f, p.q.y - p.ry * 0.45f),
+                    0f to lit, 0.34f to lit, 0.36f to p.col, 0.74f to p.col, 0.77f to shade, 1f to shade,
+                    center = Offset(p.q.x - p.rx * 0.38f, p.q.y - p.ry * 0.48f),
                     radius = rr.coerceAtLeast(0.01f),
                 )
                 val tl = Offset(p.q.x - p.rx, p.q.y - p.ry)
                 val sz = Size(p.rx * 2f, p.ry * 2f)
                 drawOval(brush, topLeft = tl, size = sz)
+                // Rim light hangat di tepi kanan-bawah (siluet menyatu dengan cahaya lingkungan)
+                if (p.rx > 2.5f * s) drawArc(RimLight, -40f, 110f, false, topLeft = Offset(tl.x + line * 0.6f, tl.y + line * 0.6f), size = Size(sz.width - line * 1.2f, sz.height - line * 1.2f), style = Stroke(width = line * 1.3f, cap = StrokeCap.Round))
+                // Kilau rambut melingkar khas anime (anisotropic "angel ring")
+                if (p.shine) {
+                    val sh = Size(p.rx * 1.5f, p.ry * 1.05f)
+                    drawArc(Color.White.copy(alpha = 0.38f), 200f, 125f, false, topLeft = Offset(p.q.x - sh.width / 2f, p.q.y - sh.height / 2f - p.ry * 0.12f), size = sh, style = Stroke(width = p.ry * 0.16f, cap = StrokeCap.Round))
+                    drawArc(Color.White.copy(alpha = 0.55f), 225f, 45f, false, topLeft = Offset(p.q.x - sh.width / 2f, p.q.y - sh.height / 2f - p.ry * 0.12f), size = sh, style = Stroke(width = p.ry * 0.08f, cap = StrokeCap.Round))
+                }
                 drawOval(outline, topLeft = tl, size = sz, style = stroke)
             }
             is Cap -> {
@@ -584,12 +677,15 @@ private fun DrawScope.renderParts(
                 val c3 = lerp(p.col, Color(0xFF2A1020), if (p.metal) 0.5f else 0.3f)
                 val start = Offset(ax + nx * ra, ay + ny * ra)
                 val end = Offset(ax - nx * ra, ay - ny * ra)
-                val brush = if (start == end) Brush.linearGradient(listOf(p.col, p.col)) else Brush.linearGradient(
-                    colors = if (lit) listOf(c1, p.col, c3) else listOf(c3, p.col, c1),
-                    start = start,
-                    end = end,
-                )
+                val stops = if (lit) arrayOf(0f to c1, 0.3f to c1, 0.32f to p.col, 0.7f to p.col, 0.72f to c3, 1f to c3)
+                else arrayOf(0f to c3, 0.28f to c3, 0.3f to p.col, 0.68f to p.col, 0.7f to c1, 1f to c1)
+                val brush = if (start == end) Brush.linearGradient(listOf(p.col, p.col)) else Brush.linearGradient(*stops, start = start, end = end)
                 drawPath(path, brush)
+                // Rim light di sisi gelap
+                if (!p.cone && ra > 1.2f * s) {
+                    val sgn = if (lit) -1f else 1f
+                    drawLine(RimLight, Offset(ax + sgn * nx * ra * 0.82f, ay + sgn * ny * ra * 0.82f), Offset(bx + sgn * nx * rb * 0.82f, by + sgn * ny * rb * 0.82f), strokeWidth = line * 1.1f, cap = StrokeCap.Round)
+                }
                 if (p.cone) drawPath(Path().apply {
                     moveTo(ax + nx * ra, ay + ny * ra); lineTo(bx, by); lineTo(ax - nx * ra, ay - ny * ra)
                 }, outline, style = stroke)
@@ -607,8 +703,9 @@ private fun DrawScope.renderParts(
                     arcTo(Rect(b.x - r1, b.y - r1 * k, b.x + r1, b.y + r1 * k), 0f, -180f, false)
                     close()
                 }
+                val tl0 = lerp(p.col, Color(0xFFFFF4E0), 0.26f); val td0 = lerp(p.col, Color(0xFF5A2E3A), 0.35f)
                 val brush = Brush.horizontalGradient(
-                    listOf(lerp(p.col, Color.White, 0.22f), p.col, lerp(p.col, Color(0xFF2A1020), 0.35f)),
+                    0f to tl0, 0.3f to tl0, 0.32f to p.col, 0.72f to p.col, 0.74f to td0, 0.92f to td0, 1f to lerp(td0, Color(0xFFFFC98A), 0.5f),
                     startX = minOf(a.x - r0, b.x - r1), endX = maxOf(a.x + r0, b.x + r1),
                 )
                 drawPath(path, brush)
