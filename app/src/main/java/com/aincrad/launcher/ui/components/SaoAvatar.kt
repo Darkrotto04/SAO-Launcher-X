@@ -553,6 +553,8 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val tp = onShell(a, 1.42f - ln, 1.06f + vr(i, 11) * (if (spiky) 0.35f else 0.06f))
         strandTip(top, tp, r, zb = 3f)
     }
+    // Jabrik: satu duri besar di ubun-ubun mencuat ke atas, serong ke samping
+    if (spiky) strandTip(onShell(-0.75f, 1.12f, 0.97f), V3(-17.5f + hx * 0.3f, hy + 28f, -1.5f - hz * 0.2f), 4.8f, zb = 2.5f)
     // Jabrik: duri di belakang mencuat ke belakang, besar-kecil & panjang-pendek berbeda
     if (spiky) for (i in 0 until 7) {
         val a = (PI * (0.62 + 0.76 * i / 6.0)).toFloat()
@@ -579,8 +581,11 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val root = V3(sd * 13f, hy + 6f, 4f)
         val mid = V3(sd * 15.2f + hx * 0.35f, hy + 6f - sideLen * 0.5f, 5f + hz * 0.25f)
         val tipS = V3(sd * 14.6f + hx * 0.9f, hy + 6f - sideLen, 5.8f - hz * 0.4f)
-        cap(root, mid, 3.8f, 3.2f, hair)
-        cone(mid, tipS, 3.2f, hair)
+        strand(root, mid, 3.4f, 3f)
+        strandTip(mid, tipS, 3f)
+        // Jambang: helai lancip turun di depan telinga
+        val sbLen = if (female) 6f else 9f
+        strandTip(V3(sd * 13.4f, hy + 4f, 6.8f), V3(sd * 12.8f + hx * 0.2f, hy - sbLen, 4.6f), if (female) 1.7f else 2.2f, zb = 1f)
     }
     // Helai belakang (semua gaya kecuali jabrik): lapisan yang menjuntai di tengkuk
     if (style != HairStyle.SPIKY) {
@@ -591,9 +596,9 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
             val tipB = V3(x * 1.1f + hx * (0.6f + kotlin.math.abs(i) * 0.1f), hy + 4f - backLen - (if (i % 2 == 0) 2f else 0f), -13.5f - hz * (if (style == HairStyle.LONG) 1f else 0.4f))
             if (style == HairStyle.LONG) {
                 val mid = V3((root.x + tipB.x) / 2f, (root.y + tipB.y) / 2f, -15f - hz * 0.4f)
-                cap(root, mid, 4.6f, 4f, hair, zb = -3f)
-                cone(mid, tipB, 4f, hair, zb = -3f)
-            } else cone(root, tipB, 4.2f, hair, zb = -3f)
+                strand(root, mid, 4.6f, 4f, zb = -3f)
+                strandTip(mid, tipB, 4f, zb = -3f)
+            } else strandTip(root, tipB, 4.2f, zb = -3f)
         }
     }
     when (style) {
@@ -739,7 +744,17 @@ private fun DrawScope.renderParts(
                 val ny = dx / len
                 val ra = p.ra * s
                 val rb = p.rb * s
-                val path = Path().apply {
+                val ux = dx / len
+                val uy = dy / len
+                val path = if (p.strand) Path().apply {
+                    // Helai rambut: bentuk daun meruncing, ujung membulat kecil (tanpa bulatan penuh di pangkal)
+                    moveTo(ax + nx * ra, ay + ny * ra)
+                    lineTo(bx + nx * rb, by + ny * rb)
+                    if (p.cone) lineTo(bx, by) else quadraticTo(bx + ux * rb, by + uy * rb, bx - nx * rb, by - ny * rb)
+                    lineTo(ax - nx * ra, ay - ny * ra)
+                    quadraticTo(ax - ux * ra * 0.7f, ay - uy * ra * 0.7f, ax + nx * ra, ay + ny * ra)
+                    close()
+                } else Path().apply {
                     fillType = PathFillType.NonZero
                     moveTo(ax + nx * ra, ay + ny * ra)
                     lineTo(bx + nx * rb, by + ny * rb)
