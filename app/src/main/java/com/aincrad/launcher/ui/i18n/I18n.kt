@@ -1912,9 +1912,9 @@ object L {
         m["Ganti tiap"] = "Change every"
         m["COBA SEKARANG"] = "TRY NOW"
         m["AKTIFKAN DI SETELAN"] = "TURN ON IN SETTINGS"
-        m["Di Setelan pilih "SAO Screen Saver". Android menyalakan screen saver saat HP diisi daya / di dock. "Coba sekarang" bisa dipakai kapan saja (ketuk layar untuk keluar)."] = "In Settings pick "SAO Screen Saver". Android starts the screen saver while charging / docked. "Try now" works any time (tap the screen to exit)."
         m["Wallpaper dipasang"] = "Wallpaper set"
         m["Gagal memasang wallpaper"] = "Could not set the wallpaper"
+        m["Di Setelan pilih «SAO Screen Saver». Android menyalakan screen saver saat HP diisi daya / di dock. «Coba sekarang» bisa dipakai kapan saja (ketuk layar untuk keluar)."] = "In Settings pick «SAO Screen Saver». Android starts the screen saver while charging / docked. «Try now» works any time (tap the screen to exit)."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

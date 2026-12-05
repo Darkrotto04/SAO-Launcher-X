@@ -161,7 +161,7 @@ fun SaoWallpaperDialog(style: HomeStyle, onStyle: (HomeStyle) -> Unit, onOpenSys
                 }
             }
             Text(
-                "Di Setelan pilih \"SAO Screen Saver\". Android menyalakan screen saver saat HP diisi daya / di dock. \"Coba sekarang\" bisa dipakai kapan saja (ketuk layar untuk keluar).",
+                "Di Setelan pilih «SAO Screen Saver». Android menyalakan screen saver saat HP diisi daya / di dock. «Coba sekarang» bisa dipakai kapan saja (ketuk layar untuk keluar).",
                 style = SaoTypography.itemCaption, color = colors.textSecondary,
             )
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
