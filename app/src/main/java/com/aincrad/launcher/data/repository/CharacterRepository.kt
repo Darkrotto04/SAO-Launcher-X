@@ -762,6 +762,7 @@ class CharacterRepository(context: Context) {
             prefs[KEY_GENDER] = look.gender.name
             prefs[KEY_HAIR] = look.hairColor
             prefs[KEY_OUTFIT] = look.outfitColor
+            prefs[KEY_MAGE_HOOD] = look.mageHood
             prefs[KEY_SKIN] = look.skinTone
             // "LONG" lama (sampai v1.0.119) = panjang sedang sekarang; rambut panjang sepinggang disimpan "LONG_WAIST"
             prefs[KEY_HAIRSTYLE] = when (look.hairStyle) {
@@ -848,6 +849,7 @@ class CharacterRepository(context: Context) {
                 gender = Gender.entries.firstOrNull { it.name == prefs[KEY_GENDER] } ?: Gender.MALE,
                 hairColor = (prefs[KEY_HAIR] ?: 0).coerceIn(0, AvatarPalette.hair.lastIndex),
                 outfitColor = (prefs[KEY_OUTFIT] ?: 0).coerceIn(0, AvatarPalette.outfit.lastIndex),
+                mageHood = prefs[KEY_MAGE_HOOD] ?: false,
                 skinTone = (prefs[KEY_SKIN] ?: 0).coerceIn(0, AvatarPalette.skin.lastIndex),
                 hairStyle = when (val hs = prefs[KEY_HAIRSTYLE]) {
                     "LONG" -> HairStyle.MEDIUM
@@ -936,6 +938,7 @@ class CharacterRepository(context: Context) {
         val KEY_GENDER = stringPreferencesKey("gender")
         val KEY_HAIR = intPreferencesKey("hair_color")
         val KEY_OUTFIT = intPreferencesKey("outfit_color")
+        val KEY_MAGE_HOOD = androidx.datastore.preferences.core.booleanPreferencesKey("mage_hood")
         val KEY_SKIN = intPreferencesKey("skin_tone")
         val KEY_HAIRSTYLE = stringPreferencesKey("hair_style")
         val KEY_BAG = stringPreferencesKey("bag")

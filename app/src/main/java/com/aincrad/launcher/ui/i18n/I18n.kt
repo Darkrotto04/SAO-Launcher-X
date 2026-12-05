@@ -107,6 +107,7 @@ object L {
             en8(this)
             en9(this)
             en10(this)
+            en11(this)
         }
     }
 
@@ -1820,6 +1821,12 @@ object L {
         m["Nama pemain"] = "Player name"
         m["Nama karakter di akun ini"] = "Character name in this account"
         m["Ganti nama pemain"] = "Rename player"
+    }
+
+    private fun en11(m: HashMap<String, String>) {
+        m["Penutup kepala Mage"] = "Mage headwear"
+        m["Jubah bertudung"] = "Hooded robe"
+        m["Topi penyihir"] = "Wizard hat"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

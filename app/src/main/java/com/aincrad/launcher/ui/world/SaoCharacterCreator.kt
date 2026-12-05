@@ -291,6 +291,10 @@ fun SaoCharacterCreator(
                     CreatorTab.OUTFIT -> {
                         Section("Warna pakaian")
                         PreviewGrid(AvatarPalette.outfit.indices.toList(), look.outfitColor, { "Warna ${it + 1}" }, { look.copy(outfitColor = it) }, colors.accent, face = false) { i -> focusBody(); update { it.copy(outfitColor = i) } }
+                        if (look.charClass == CharClass.MAGE) {
+                            Section("Penutup kepala Mage")
+                            PreviewGrid(listOf(false, true), look.mageHood, { if (it) "Jubah bertudung" else "Topi penyihir" }, { look.copy(mageHood = it) }, colors.accent, face = true) { v -> focusFace(); update { it.copy(mageHood = v) } }
+                        }
                         Text("Bentuk pakaian mengikuti class. Equipment baru bisa dipasang dari Status.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 8.dp))
                     }
                     CreatorTab.WEAPON -> {

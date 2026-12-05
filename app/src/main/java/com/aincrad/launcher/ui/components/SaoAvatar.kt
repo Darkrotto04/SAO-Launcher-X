@@ -598,7 +598,8 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
             strandTip(mid, V3(tp.x + hx * 0.3f, tp.y - (if (spiky) 0f else 1f), tp.z - hz * 0.2f), r * (if (spiky) 1.15f else 0.95f))
         }
     }
-    for (i in 0 until 8) {
+    val hatTop = cls == CharClass.MAGE && look.helm == HelmKind.NONE
+    if (!hatTop) for (i in 0 until 8) {
         val a = (2 * PI * i / 8.0).toFloat() + 0.2f
         val r = lockR * (0.6f + vr(i, 9) * 0.35f)
         val top = onShell(a, 1.42f, 1.0f)
@@ -606,13 +607,15 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val tp = onShell(a, 1.42f - ln, 1.06f + vr(i, 11) * (if (spiky) 0.35f else 0.06f))
         strandTip(top, tp, r, zb = 3f)
     }
+    // Mage bertopi: helai pendek di puncak & duri besar disembunyikan (tertutup topi)
+    val hatted = cls == CharClass.MAGE && look.helm == HelmKind.NONE && !look.mageHood
     // Rambut pelipis & belakang telinga: menutup celah kulit antara helai ubun-ubun dan telinga (dilihat dari samping)
     listOf(-1f, 1f).forEach { sd ->
         ell(V3(sd * (hr.x - 0.8f), hy + 7f, -1.5f), V3(3.3f, 7.5f, 8.5f), hair).zBias = 3f
         ell(V3(sd * (hr.x - 1.6f), hy + 3f, -7.5f), V3(3.6f, 8f, 6.5f), hair).zBias = 3f
     }
     // Jabrik: satu duri besar di ubun-ubun mencuat ke atas, serong ke samping
-    if (spiky) strandTip(onShell(-0.75f, 1.12f, 0.97f), V3(-17.5f + hx * 0.3f, hy + 28f, -1.5f - hz * 0.2f), 4.8f, zb = 2.5f)
+    if (spiky && !hatted) strandTip(onShell(-0.75f, 1.12f, 0.97f), V3(-17.5f + hx * 0.3f, hy + 28f, -1.5f - hz * 0.2f), 4.8f, zb = 2.5f)
     // Jabrik: duri di belakang mencuat ke belakang, besar-kecil & panjang-pendek berbeda
     if (spiky) for (i in 0 until 7) {
         val a = (PI * (0.62 + 0.76 * i / 6.0)).toFloat()
@@ -775,9 +778,25 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         }
         HelmKind.NONE -> Unit
     }
-    if (cls == CharClass.MAGE && look.helm == HelmKind.NONE) {
-        ell(V3(0f, hy + 12f, 0f), V3(22f, 2.5f, 21f), lerp(cloth, Color.Black, 0.2f), strong = true)
-        cone(V3(0f, hy + 13f, 0f), V3(4f, hy + 34f, -6f), 10f, cloth)
+    if (hatted) {
+        // Topi penyihir duduk DI ATAS rambut: pinggiran di atas dahi, digambar setelah helai rambut
+        ell(V3(0f, hy + 14.5f, -0.5f), V3(21f, 2.2f, 20f), lerp(cloth, Color.Black, 0.2f), strong = true).zBias = 9f
+        ell(V3(0f, hy + 15.6f, -0.5f), V3(12.4f, 1.6f, 12f), lerp(cloth, gold, 0.35f)).zBias = 9.3f
+        cone(V3(0f, hy + 15.5f, -0.5f), V3(4f + hx * 0.3f, hy + 36f, -7f - hz * 0.3f), 12f, cloth, zb = 9.5f)
+    } else if (cls == CharClass.MAGE && look.helm == HelmKind.NONE) {
+        // Jubah bertudung: tudung kain menutup belakang & atas kepala, wajah tetap terlihat
+        val hc = lerp(cloth, Color.Black, 0.12f)
+        hood = ell(V3(0f, hy + 5f, -2.5f), V3(hr.x + 3.6f, 17f, hr.z + 3.2f), hc, strong = true)
+        ell(V3(0f, hy + 9.5f, -3.5f), V3(hr.x + 3.2f, 11.5f, hr.z + 1.8f), hc).zBias = 7f
+        // tepi tudung di sekeliling wajah
+        for (i in 0..12) {
+            val a = (PI * (-0.55 + 1.1 * i / 12.0)).toFloat()
+            val p = V3(sin(a) * (hr.x + 2.4f), hy + 3f + cos(a) * 10.5f, 8.2f + cos(a) * 1.2f)
+            ell(p, V3(2f, 2f, 2f), lerp(cloth, gold, 0.3f)).zBias = 7.5f
+        }
+        // kain tudung jatuh ke bahu & punggung
+        cap(V3(0f, hy - 4f, -9f), V3(0f, 46f + bob, -10f), 11f, 9f, hc)
+        listOf(-1f, 1f).forEach { sd -> cap(V3(sd * 13f, hy - 2f, -2f), V3(sd * 12f, 49f + bob, -1f), 4f, 6f, hc, zb = 2f) }
     }
 
     // ---------- Proyeksi & urutan kedalaman ----------

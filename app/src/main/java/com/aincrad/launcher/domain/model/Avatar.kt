@@ -127,6 +127,8 @@ data class AvatarLook(
     val eyeStyle: EyeStyle = EyeStyle.ROUND,
     val expression: Expression = Expression.SMILE,
     val faceShape: FaceShape = FaceShape.ROUND,
+    /** Khusus Mage: false = topi penyihir, true = jubah bertudung. */
+    val mageHood: Boolean = false,
     /**
      * Tampilan perlengkapan yang dipakai (tidak disimpan; diturunkan dari slot equip lewat
      * `CharacterState.displayLook`). NONE = baju dasar dari Change Look terlihat.
