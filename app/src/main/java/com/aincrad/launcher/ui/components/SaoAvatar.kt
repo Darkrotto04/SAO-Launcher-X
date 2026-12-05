@@ -266,6 +266,8 @@ private sealed class Part(val col: Color) {
     var strong = false
     /** Helai rambut: tepi digaris tipis supaya tiap helai terlihat terpisah. */
     var strand = false
+    /** Warna garis tepi khusus (rambut: warna rambut yang lebih gelap, bukan hitam). */
+    var line: Color? = null
 }
 
 private class Ell(val c: V3, val r: V3, col: Color, val face: Boolean = false, val shell: Boolean = false, val shine: Boolean = false) : Part(col) {
@@ -604,6 +606,11 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val tp = onShell(a, 1.42f - ln, 1.06f + vr(i, 11) * (if (spiky) 0.35f else 0.06f))
         strandTip(top, tp, r, zb = 3f)
     }
+    // Rambut pelipis & belakang telinga: menutup celah kulit antara helai ubun-ubun dan telinga (dilihat dari samping)
+    listOf(-1f, 1f).forEach { sd ->
+        ell(V3(sd * (hr.x - 0.8f), hy + 7f, -1.5f), V3(3.3f, 7.5f, 8.5f), hair).zBias = 3f
+        ell(V3(sd * (hr.x - 1.6f), hy + 3f, -7.5f), V3(3.6f, 8f, 6.5f), hair).zBias = 3f
+    }
     // Jabrik: satu duri besar di ubun-ubun mencuat ke atas, serong ke samping
     if (spiky) strandTip(onShell(-0.75f, 1.12f, 0.97f), V3(-17.5f + hx * 0.3f, hy + 28f, -1.5f - hz * 0.2f), 4.8f, zb = 2.5f)
     // Jabrik: duri di belakang mencuat ke belakang, besar-kecil & panjang-pendek berbeda
@@ -744,12 +751,17 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
             if (look.helmTier >= 2) cone(V3(0f, hy + 19f, -1f), V3(0f, hy + 25f, -11f), 2.6f, hTrim, zb = 6.5f)
         }
         HelmKind.HOOD -> {
+            // Ikat kepala kain (bandana): rambut tetap terlihat dengan warnanya sendiri, simpul & ekor kain di belakang
             val hc = lerp(Color(0xFF5D4632), hMetal, 0.25f)
-            // Tudung: lapisan di belakang kepala (wajah tetap terlihat) + bagian atas menutup rambut + kain di tengkuk
-            hood = ell(V3(0f, hy + 5f, -2f), V3(hr.x + 3.4f, 16f, hr.z + 3f), hc, strong = true)
-            ell(V3(0f, hy + 11.5f, 2f), V3(hr.x + 2.6f, 8f, hr.z + 2.6f), hc).zBias = 6f
-            cap(V3(0f, hy - 4f, -8f), V3(0f, 48f + bob, -9f), 9f, 7f, hc)
-            ell(V3(0f, hy + 4.2f, hr.z + 1.8f), V3(hr.x * 0.7f, 1f, 1.2f), hTrim).zBias = 6.5f
+            for (i in 0 until 18) {
+                val a = (2 * PI * i / 18).toFloat()
+                val p = V3(sin(a) * (hr.x + 1.4f), hy + 8f + cos(a) * 0.8f, cos(a) * (hr.z + 1.4f) - 0.8f)
+                ell(p, V3(2.1f, 1.5f, 2.1f), hc).zBias = 4f
+            }
+            ell(V3(0f, hy + 8f, -hr.z - 2.6f), V3(2.4f, 2.2f, 2f), lerp(hc, Color.Black, 0.15f)).zBias = 4f
+            cap(V3(0f, hy + 7f, -hr.z - 3f), V3(2.5f + hx * 0.4f, hy - 4f, -hr.z - 5f - hz * 0.5f), 1.4f, 1f, hc)
+            cap(V3(0f, hy + 7f, -hr.z - 3f), V3(-2f + hx * 0.4f, hy - 2f, -hr.z - 5.5f - hz * 0.5f), 1.4f, 1f, hc)
+            ell(V3(0f, hy + 8.2f, hr.z + 2.2f), V3(1.6f, 1.3f, 0.6f), hTrim).zBias = 5f
         }
         HelmKind.CIRCLET, HelmKind.CROWN -> {
             for (i in 0 until 16) {
@@ -770,6 +782,9 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
 
     // ---------- Proyeksi & urutan kedalaman ----------
     // Cangkang rambut = lapisan dasar: paling belakang saat menghadap kamera; saat membelakangi memakai kedalaman aslinya, jadi helai rambut tetap di atasnya
+    // Semua bagian rambut memakai garis tepi warna rambut yang digelapkan (bukan hitam)
+    val hairLine = lerp(hair, Color.Black, 0.42f).copy(alpha = 0.9f)
+    parts.forEach { if (it.col == hair) it.line = hairLine }
     renderParts(parts, s, cy, sy, cp, sp, ::proj, preSort = {
         if (cy >= 0f) shell.depth = -999f
         hood?.let { it.depth = if (cy >= 0f) -998f else it.depth + 20f }
@@ -860,7 +875,7 @@ private fun DrawScope.renderParts(
     parts.forEach { p ->
         if (filter != null && !filter(p)) return@forEach
         val stroke = if (p.strong || p is Tube) strongStroke else softStroke
-        val outline = if (p.strong) Outline else OutlineSoft
+        val outline = p.line ?: if (p.strong) Outline else OutlineSoft
         when (p) {
             is Ell -> {
                 // Toon / cel shading: 3 pita warna tegas (terang · dasar · bayangan hangat) dari cahaya kiri-atas
@@ -927,8 +942,9 @@ private fun DrawScope.renderParts(
                 val brush = if (start == end) Brush.linearGradient(listOf(p.col, p.col)) else Brush.linearGradient(*stops, start = start, end = end)
                 drawPath(path, brush)
                 if (p.strand) {
-                    drawLine(OutlineSoft, Offset(ax + nx * ra, ay + ny * ra), Offset(bx + nx * rb, by + ny * rb), strokeWidth = line * 0.7f, cap = StrokeCap.Round)
-                    drawLine(OutlineSoft, Offset(ax - nx * ra, ay - ny * ra), Offset(bx - nx * rb, by - ny * rb), strokeWidth = line * 0.7f, cap = StrokeCap.Round)
+                    val sl = p.line?.copy(alpha = 0.55f) ?: OutlineSoft
+                    drawLine(sl, Offset(ax + nx * ra, ay + ny * ra), Offset(bx + nx * rb, by + ny * rb), strokeWidth = line * 0.7f, cap = StrokeCap.Round)
+                    drawLine(sl, Offset(ax - nx * ra, ay - ny * ra), Offset(bx - nx * rb, by - ny * rb), strokeWidth = line * 0.7f, cap = StrokeCap.Round)
                 }
                 // Rim light di sisi gelap
                 if (!p.cone && ra > 1.2f * s) {
