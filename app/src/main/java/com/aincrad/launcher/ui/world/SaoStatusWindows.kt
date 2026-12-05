@@ -789,7 +789,7 @@ private fun SkillSlotsPanel(character: CharacterState, onSet: (Int, String?) -> 
     var sel by remember { mutableIntStateOf(0) }
     val slots = character.scrollSlots
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("SLOT SKILL (maks 3)", style = SaoTypography.chip, color = Color(0xFF80DEEA))
+        Text("SLOT SKILL (maks 4)", style = SaoTypography.chip, color = Color(0xFF80DEEA))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             slots.forEachIndexed { i, sk ->
                 val on = sel == i

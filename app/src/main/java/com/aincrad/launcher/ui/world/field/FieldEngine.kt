@@ -191,8 +191,9 @@ enum class FieldSkill(val label: String, val cooldown: Float, val mpCost: Int, v
     SCROLL_1("Skill 1", 5f, 0, SkillUnlock.CLASS),
     SCROLL_2("Skill 2", 5f, 0, SkillUnlock.CLASS),
     SCROLL_3("Skill 3", 5f, 0, SkillUnlock.CLASS),
+    SCROLL_4("Skill 4", 5f, 0, SkillUnlock.CLASS),
     ;
-    val scrollSlot: Int get() = when (this) { SCROLL_1 -> 0; SCROLL_2 -> 1; SCROLL_3 -> 2; else -> -1 }
+    val scrollSlot: Int get() = when (this) { SCROLL_1 -> 0; SCROLL_2 -> 1; SCROLL_3 -> 2; SCROLL_4 -> 3; else -> -1 }
 }
 
 /** Buff berbatas waktu (ditampilkan dengan sisa detik). */
@@ -1534,7 +1535,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 if (target == null && character.charClass != CharClass.CLERIC) return
                 castClassSkill(target)
             }
-            FieldSkill.SCROLL_1, FieldSkill.SCROLL_2, FieldSkill.SCROLL_3 -> {
+            FieldSkill.SCROLL_1, FieldSkill.SCROLL_2, FieldSkill.SCROLL_3, FieldSkill.SCROLL_4 -> {
                 if (scroll == null || !castScroll(scroll)) return
                 // Buff elemen dari gulungan
                 when (scroll.element) {
