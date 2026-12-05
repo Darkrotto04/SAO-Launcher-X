@@ -1021,4 +1021,7 @@ data class DisplayActions(
     val allContacts: List<PartyMember> = emptyList(),
     val playerName: String = "",
     val onPlayerName: (String) -> Unit = {},
+    /** Nama pemain tiap akun (null = akun kosong). */
+    val slotNames: List<String?> = emptyList(),
+    val onSlotName: (Int, String) -> Unit = { _, _ -> },
 )

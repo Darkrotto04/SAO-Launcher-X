@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
             val life by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
             val visible = life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
             val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-            SaoTheme(themeId = state.themeId) {
+            SaoTheme(themeId = state.themeId, panelAlpha = state.organizer.menuOpacity) {
                 if (visible) holder.SaveableStateProvider("home") {
                     SaoHomeScreen(state = state, viewModel = viewModel)
                 }

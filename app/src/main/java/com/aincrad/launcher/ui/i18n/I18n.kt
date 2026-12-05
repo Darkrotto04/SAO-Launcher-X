@@ -1812,6 +1812,13 @@ object L {
         m["Bentuk senjata mengikuti class. Senjata hasil drop/beli dipasang dari Status → Equipment."] = "Weapon shape follows the class. Dropped or bought weapons are equipped from Status → Equipment."
         m["Sebahu"] = "Shoulder"
         m["Sedang"] = "Medium"
+        m["Makin kecil makin transparan. Berlaku untuk menu utama dan menu SAO melayang."] = "Lower = more transparent. Applies to the main menu and the floating SAO menu."
+        m["ID PEMAIN"] = "PLAYER ID"
+        m["ID utama untuk semua akun. Tiap akun karakter punya nama pemain sendiri."] = "Main ID for all accounts. Each character account has its own player name."
+        m["Akun kosong"] = "Empty account"
+        m["Nama pemain"] = "Player name"
+        m["Nama karakter di akun ini"] = "Character name in this account"
+        m["Ganti nama pemain"] = "Rename player"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -2093,6 +2100,8 @@ object L {
         m["{0} · Zona Aman"] = "{0} · Safe Zone"
         m["Warna {0}"] = "Color {0}"
         m["{0} · {1} · {2}"] = "{0} · {1} · {2}"
+        m["Kepekatan menu {0}%"] = "Menu opacity {0}%"
+        m["NAMA PEMAIN {0}"] = "PLAYER NAME {0}"
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {

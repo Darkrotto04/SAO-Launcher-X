@@ -14,9 +14,15 @@ val LocalSaoColors = staticCompositionLocalOf { AincradClassicColors }
 @Composable
 fun SaoTheme(
     themeId: SaoThemeId = SaoThemeId.AINCRAD_CLASSIC,
+    /** Pengali transparansi latar panel/menu (pengaturan "Transparansi menu"). */
+    panelAlpha: Float = 1f,
     content: @Composable () -> Unit,
 ) {
-    val sao = saoColorSchemeOf(themeId)
+    val base = saoColorSchemeOf(themeId)
+    val sao = if (panelAlpha >= 0.999f) base else base.copy(
+        panelBackground = base.panelBackground.copy(alpha = base.panelBackground.alpha * panelAlpha),
+        panelBackgroundAlt = base.panelBackgroundAlt.copy(alpha = base.panelBackgroundAlt.alpha * panelAlpha),
+    )
     val material = if (sao.isDark) {
         darkColorScheme(
             primary = sao.accent,

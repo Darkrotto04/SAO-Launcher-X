@@ -24,6 +24,8 @@ data class Organizer(
     val menuOrder: List<String> = emptyList(),
     val menuHidden: Set<String> = emptySet(),
     val fahrenheit: Boolean = false,
+    /** Kepekatan latar menu/panel (0.3 = sangat transparan, 1 = sesuai tema). Juga dipakai menu SAO melayang. */
+    val menuOpacity: Float = 0.62f,
 ) {
     fun encode(): String = JSONObject().apply {
         put("ha", JSONArray(hiddenApps.toList()))
@@ -36,6 +38,7 @@ data class Organizer(
         put("mo", JSONArray(menuOrder))
         put("mh", JSONArray(menuHidden.toList()))
         put("f", fahrenheit)
+        put("mop", menuOpacity.toDouble())
     }.toString()
 
     companion object {
@@ -55,6 +58,7 @@ data class Organizer(
                     menuOrder = strs("mo"),
                     menuHidden = strs("mh").toSet(),
                     fahrenheit = j.optBoolean("f"),
+                    menuOpacity = j.optDouble("mop", 0.62).toFloat().coerceIn(0.3f, 1f),
                 )
             }.getOrDefault(Organizer())
         }

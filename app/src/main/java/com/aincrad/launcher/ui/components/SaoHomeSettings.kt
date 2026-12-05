@@ -80,6 +80,11 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
             Spacer(Modifier.height(6.dp))
         }
         Text("Tema berlaku untuk launcher, menu, dialog & aplikasi SAO.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+        var op by remember(d.organizer.menuOpacity) { mutableStateOf(d.organizer.menuOpacity) }
+        SliderRow(com.aincrad.launcher.ui.i18n.tr("Kepekatan menu {0}%", (op * 100).toInt().toString()), op, 0.3f..1f, { op = it }) {
+            d.onOrganizer { it.copy(menuOpacity = op) }
+        }
+        Text("Makin kecil makin transparan. Berlaku untuk menu utama dan menu SAO melayang.", style = SaoTypography.itemCaption, color = colors.textSecondary)
     }
     FoldSection("Layar Utama (Home Screen)") {
         Spacer(Modifier.height(6.dp))
@@ -367,10 +372,24 @@ private fun OrganizerSections(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit) 
 
     FoldSection("Lain-lain") {
         var nm by remember(d.playerName) { mutableStateOf(d.playerName) }
-        Text("NAMA PEMAIN", style = SaoTypography.chip, color = colors.textSecondary)
+        Text("ID PEMAIN", style = SaoTypography.chip, color = colors.textSecondary)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.weight(1f)) { SettingsSearch(nm, "Nama…") { nm = it.take(20) } }
+            Box(Modifier.weight(1f)) { SettingsSearch(nm, "ID…") { nm = it.take(20) } }
             ActionChip("SIMPAN", Modifier) { if (nm.isNotBlank()) { onPlaySound(SaoSfx.CLICK); d.onPlayerName(nm.trim()) } }
+        }
+        Text("ID utama untuk semua akun. Tiap akun karakter punya nama pemain sendiri.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+        for (i in 0 until 3) {
+            val cur = d.slotNames.getOrNull(i)
+            Text(com.aincrad.launcher.ui.i18n.tr("NAMA PEMAIN {0}", (i + 1).toString()), style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.padding(top = 6.dp))
+            if (i >= d.slotNames.size || (cur == null)) {
+                Text("Akun kosong", style = SaoTypography.itemCaption, color = colors.textSecondary)
+            } else {
+                var sn by remember(cur) { mutableStateOf(cur) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.weight(1f)) { SettingsSearch(sn, "Nama…") { sn = it.take(16) } }
+                    ActionChip("SIMPAN", Modifier) { if (sn.isNotBlank()) { onPlaySound(SaoSfx.CLICK); d.onSlotName(i, sn.trim()) } }
+                }
+            }
         }
         ChipRow("Satuan suhu cuaca", listOf("Celsius °C", "Fahrenheit °F"), if (o.fahrenheit) 1 else 0) { i -> up { it.copy(fahrenheit = i == 1) } }
     }
