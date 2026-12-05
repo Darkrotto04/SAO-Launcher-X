@@ -81,7 +81,7 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
         }
         Text("Tema berlaku untuk launcher, menu, dialog & aplikasi SAO.", style = SaoTypography.itemCaption, color = colors.textSecondary)
         var op by remember(d.organizer.menuOpacity) { mutableStateOf(d.organizer.menuOpacity) }
-        SliderRow(com.aincrad.launcher.ui.i18n.tr("Kepekatan menu {0}%", (op * 100).toInt().toString()), op, 0.3f..1f, { op = it }) {
+        SliderRow(com.aincrad.launcher.ui.i18n.tr("Kepekatan menu") + " ${(op * 100).toInt()}%", op, 0.3f..1f, { op = it }) {
             d.onOrganizer { it.copy(menuOpacity = op) }
         }
         Text("Makin kecil makin transparan. Berlaku untuk menu utama dan menu SAO melayang.", style = SaoTypography.itemCaption, color = colors.textSecondary)
@@ -380,7 +380,7 @@ private fun OrganizerSections(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit) 
         Text("ID utama untuk semua akun. Tiap akun karakter punya nama pemain sendiri.", style = SaoTypography.itemCaption, color = colors.textSecondary)
         for (i in 0 until 3) {
             val cur = d.slotNames.getOrNull(i)
-            Text(com.aincrad.launcher.ui.i18n.tr("NAMA PEMAIN {0}", (i + 1).toString()), style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.padding(top = 6.dp))
+            Text(com.aincrad.launcher.ui.i18n.tr("NAMA PEMAIN") + " ${i + 1}", style = SaoTypography.chip, color = colors.textSecondary, modifier = Modifier.padding(top = 6.dp))
             if (i >= d.slotNames.size || (cur == null)) {
                 Text("Akun kosong", style = SaoTypography.itemCaption, color = colors.textSecondary)
             } else {
