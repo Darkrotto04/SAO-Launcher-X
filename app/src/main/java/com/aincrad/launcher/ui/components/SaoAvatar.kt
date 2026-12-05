@@ -494,12 +494,6 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     if (look.race == Race.DWARF && !female) ell(V3(0f, hy - 10f, 7f), V3(9f, 7f, 5f), hair)
     val style = look.hairStyle
     val shell = ell(V3(0f, hy + 3f, -2f), V3(hr.x + 1.7f, 16.5f, hr.z + 1.5f), hair, shell = true, strong = true)
-    if (style == HairStyle.SPIKY) for (i in 0 until 7) {
-        val a = (PI * (0.15 + 0.7 * i / 6.0)).toFloat()
-        val bx = -cos(a) * 11f
-        val bz = -sin(a) * 6f - 2f
-        cone(V3(bx, hy + 12f, bz), V3(bx * 1.5f, hy + 22f, bz * 1.6f - 4f), 5f, hair)
-    }
     // Rambut berlapis: tudung (base cap) berkilau + poni + helai samping 2 ruas + helai belakang.
     // Ujung tiap helai digeser oleh fisika pegas (pose.hairX / hairZ), pangkal tetap menempel di kepala.
     // Tanpa simulasi pegas (avatar di kota/lapangan): ayunan prosedural dari langkah & napas
@@ -518,38 +512,66 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     fun strandTip(a: V3, b: V3, rad: Float, zb: Float = 0f) = cone(a, b, rad, hair, zb).also { it.strand = true }
     val spiky = style == HairStyle.SPIKY
     val lockR = when (style) { HairStyle.SHORT -> 2.7f; HairStyle.SPIKY -> 3.4f; else -> 3.1f } * (if (female) 0.92f else 1f)
+    /** Variasi tetap per helai (0..1), supaya ukuran tiap helai beda tapi tidak berkedip antar frame. */
+    fun vr(i: Int, salt: Int = 0): Float {
+        val v = sin((i * 12.9898f + salt * 78.233f)) * 43758.547f
+        return v - kotlin.math.floor(v)
+    }
+    // Lapisan bawah: 12 helai melingkar dari ubun-ubun; lapisan atas: 8 helai lebih pendek di sela-selanya.
     val crownN = 12
     for (i in 0 until crownN) {
         val a = (2 * PI * (i + 0.5) / crownN).toFloat()
         val ca = cos(a)
         val front = ca > 0.55f
         val back = ca < 0.2f
-        val top = onShell(a, 1.3f, 0.98f)
-        val mid = onShell(a, if (front) 0.95f else 0.62f, 1.05f)
-        strand(top, mid, lockR, lockR * 0.95f, zb = 2.5f)
+        val r = lockR * (0.8f + vr(i) * 0.45f)
+        val top = onShell(a, 1.3f + (vr(i, 1) - 0.5f) * 0.12f, 0.98f)
+        val mid = onShell(a, (if (front) 0.95f else 0.62f) + (vr(i, 2) - 0.5f) * 0.2f, 1.04f + vr(i, 3) * 0.04f)
+        strand(top, mid, r, r * 0.95f, zb = 2.5f)
         if (front) {
-            // ke arah poni (pangkal poni di dahi)
-            strandTip(mid, V3(mid.x * 1.1f, hy + 10f, 12.6f), lockR * 0.95f, zb = 2.5f)
+            if (spiky) {
+                // Ubun-ubun jabrik ke depan, tinggi-rendah berbeda
+                val up = 3f + vr(i, 4) * 6f
+                strandTip(mid, V3(mid.x * 1.15f, mid.y + up * 0.4f, mid.z + 7f + vr(i, 5) * 6f), r * 1.15f, zb = 2.5f)
+            } else strandTip(mid, V3(mid.x * 1.1f, hy + 9f + vr(i, 4) * 3f, 12.6f), r * 0.95f, zb = 2.5f)
         } else {
-            val tipOut = when (style) { HairStyle.SPIKY -> 1.3f; HairStyle.SHORT -> 1.06f; else -> 1.09f }
-            val tp = onShell(a, if (back) -0.15f else 0.2f, tipOut)
-            strandTip(mid, V3(tp.x + hx * 0.3f, tp.y - (if (spiky) 0f else 1f), tp.z - hz * 0.2f), lockR * (if (spiky) 1.15f else 0.95f))
+            val tipOut = when (style) {
+                HairStyle.SPIKY -> 1.2f + vr(i, 6) * 0.45f
+                HairStyle.SHORT -> 1.03f + vr(i, 6) * 0.1f
+                else -> 1.05f + vr(i, 6) * 0.1f
+            }
+            val endE = (if (back) -0.15f else 0.2f) + (vr(i, 7) - 0.5f) * (if (spiky) 0.35f else 0.25f)
+            val tp = onShell(a, endE, tipOut)
+            strandTip(mid, V3(tp.x + hx * 0.3f, tp.y - (if (spiky) 0f else 1f), tp.z - hz * 0.2f), r * (if (spiky) 1.15f else 0.95f))
         }
     }
-    // Jabrik: deretan duri juga di belakang kepala (mencuat ke belakang-bawah)
-    if (spiky) for (i in 0 until 5) {
-        val a = (PI * (0.72 + 0.56 * i / 4.0)).toFloat()
-        val base = onShell(a, 0.25f, 0.95f)
-        val tp = onShell(a, -0.08f, 1.5f)
-        strandTip(base, V3(tp.x + hx * 0.4f, tp.y, tp.z - hz * 0.3f), 4.6f)
+    for (i in 0 until 8) {
+        val a = (2 * PI * i / 8.0).toFloat() + 0.2f
+        val r = lockR * (0.6f + vr(i, 9) * 0.35f)
+        val top = onShell(a, 1.42f, 1.0f)
+        val ln = 0.35f + vr(i, 10) * 0.45f
+        val tp = onShell(a, 1.42f - ln, 1.06f + vr(i, 11) * (if (spiky) 0.35f else 0.06f))
+        strandTip(top, tp, r, zb = 3f)
     }
+    // Jabrik: duri di belakang mencuat ke belakang, besar-kecil & panjang-pendek berbeda
+    if (spiky) for (i in 0 until 7) {
+        val a = (PI * (0.62 + 0.76 * i / 6.0)).toFloat()
+        val e0 = 0.15f + vr(i, 12) * 0.45f
+        val base = onShell(a, e0, 0.95f)
+        val tp = onShell(a, e0 - 0.25f - vr(i, 13) * 0.2f, 1.3f + vr(i, 14) * 0.5f)
+        strandTip(base, V3(tp.x + hx * 0.4f, tp.y, tp.z - hz * 0.3f), 3.2f + vr(i, 15) * 2.4f)
+    }
+    // Poni: panjang beragam (tengah & sisi lebih panjang), kadang menyamping
     val bangN = 7
+    val bangShape = floatArrayOf(2.5f, 0f, 1.5f, 3.5f, 0.5f, 0f, 2.8f)
     for (i in 0 until bangN) {
         val f = i / (bangN - 1f)
         val x = -10.5f + f * 21f
-        val len = 6f + (if (i % 2 == 0) 2.2f else 0f) + (if (style == HairStyle.SHORT) -1.5f else 0f)
-        val lean = (if (style == HairStyle.SHORT) -2.2f else 0f) + (f - 0.5f) * 2.5f
-        cone(V3(x, hy + 9f, 11.5f), V3(x * 1.08f + lean + hx * 0.15f, hy + 8f - len, 15.4f + hz * 0.08f), 3.1f - kotlin.math.abs(f - 0.5f) * 0.8f, hair)
+        val len = (5f + bangShape[i] + vr(i, 16) * 2.5f) * (if (style == HairStyle.SHORT) 0.8f else 1f) +
+            (if (spiky) 1f else 0f)
+        val lean = (if (style == HairStyle.SHORT) -2.2f else 0f) + (f - 0.5f) * 2.5f + (vr(i, 17) - 0.5f) * 2f
+        val rad = (3.1f - kotlin.math.abs(f - 0.5f) * 0.8f) * (0.8f + vr(i, 18) * 0.4f)
+        strandTip(V3(x, hy + 9f + vr(i, 19), 11.5f), V3(x * 1.08f + lean + hx * 0.15f, hy + 8f - len, 15.4f + hz * 0.08f), rad)
     }
     val sideLen = when (style) { HairStyle.LONG -> 22f; HairStyle.TWIN_TAILS, HairStyle.PONYTAIL -> 12f; else -> 9f } +
         (if (female) 5f else -1.5f)
@@ -604,8 +626,8 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
     }
 
     // ---------- Proyeksi & urutan kedalaman ----------
-    // Cangkang rambut: di belakang saat wajah menghadap kamera, di depan saat membelakangi
-    renderParts(parts, s, cy, sy, cp, sp, ::proj, preSort = { shell.depth = if (cy >= 0f) -999f else 999f })
+    // Cangkang rambut = lapisan dasar: paling belakang saat menghadap kamera; saat membelakangi memakai kedalaman aslinya, jadi helai rambut tetap di atasnya
+    renderParts(parts, s, cy, sy, cp, sp, ::proj, preSort = { if (cy >= 0f) shell.depth = -999f })
 
     // Jejak tebasan pedang
     val tip = swordTip
@@ -685,7 +707,7 @@ private fun DrawScope.renderParts(
             is Ell -> {
                 // Toon / cel shading: 3 pita warna tegas (terang · dasar · bayangan hangat) dari cahaya kiri-atas
                 val rr = max(p.rx, p.ry) * 1.15f
-                val lit = lerp(p.col, Color(0xFFFFF4E0), 0.3f)
+                val lit = lerp(p.col, Color(0xFFFFF4E0), if (p.shell) 0.07f else 0.3f)
                 val shade = lerp(p.col, Color(0xFF5A2E3A), 0.32f)
                 val brush = Brush.radialGradient(
                     0f to lit, 0.34f to lit, 0.36f to p.col, 0.74f to p.col, 0.77f to shade, 1f to shade,
