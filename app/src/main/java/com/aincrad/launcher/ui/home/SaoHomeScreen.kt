@@ -561,6 +561,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                             organizer = state.organizer, onOrganizer = viewModel::updateOrganizer,
                             allApps = state.allApps, allContacts = state.allContacts,
                             playerName = state.playerName, onPlayerName = viewModel::setPlayerName,
+                            slotNames = state.slotNames, onSlotName = viewModel::renameSlotName,
                         ),
                         modifier = panelModifier,
                     )
@@ -636,6 +637,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             onEditAvatar = viewModel::editAvatar,
             onPlaySound = viewModel::playSound,
             onOptimize = viewModel::optimizeEquipment,
+            playerId = state.playerName,
+            onRename = viewModel::renameCurrentCharacter,
         )
 
         SaoCategoryManagerDialog(

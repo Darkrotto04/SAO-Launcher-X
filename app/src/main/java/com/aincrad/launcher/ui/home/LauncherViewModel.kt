@@ -116,6 +116,8 @@ data class LauncherUiState(
     val favorites: List<AppInfo?> = emptyList(),
     val pendingSlot: Int? = null,
     val party: List<PartyMember> = emptyList(),
+    /** Nama pemain per akun karakter (null = akun kosong). */
+    val slotNames: List<String?> = emptyList(),
     val hasContactsPermission: Boolean = false,
     val themeId: SaoThemeId = SaoThemeId.AINCRAD_CLASSIC,
     val playerName: String = "Player",
@@ -174,6 +176,7 @@ private data class LocalState(
     val wifiEnabled: Boolean = false,
     val bluetoothEnabled: Boolean = false,
     val party: List<PartyMember> = emptyList(),
+    val slotNames: List<String?> = emptyList(),
     val hasContactsPermission: Boolean = false,
     val deviceInfo: DeviceInfo? = null,
     val screenTimeTodayMillis: Long? = null,
@@ -233,6 +236,7 @@ class LauncherViewModel(
     private var saoAppsEnabled = true
 
     init {
+        loadSlotNames()
         // Quest TEMUI / ANTAR / CARI: maju saat bicara dengan NPC target atau menemukan titik pencarian
         com.aincrad.launcher.ui.world.QuestHooks.talk = { key ->
             viewModelScope.launch {
@@ -1004,6 +1008,33 @@ class LauncherViewModel(
         viewModelScope.launch {
             characterRepo.renameSlot(slot, name)
             refreshSlots()
+            loadSlotNames()
+        }
+    }
+
+    private fun loadSlotNames() {
+        viewModelScope.launch {
+            val names = characterRepo.slotSummaries().map { it?.name }
+            local.update { it.copy(slotNames = names) }
+        }
+    }
+
+    /** Ganti nama pemain satu akun (dari Pengaturan sistem). */
+    fun renameSlotName(slot: Int, name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            characterRepo.renameSlot(slot, name)
+            loadSlotNames()
+            if (local.value.world != null) refreshSlots()
+        }
+    }
+
+    /** Ganti nama pemain karakter yang sedang aktif (dari jendela karakter). */
+    fun renameCurrentCharacter(name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            characterRepo.setName(name)
+            loadSlotNames()
         }
     }
 
@@ -1759,7 +1790,8 @@ class LauncherViewModel(
 
         return LauncherUiState(
             hud = PlayerHudState(
-                playerName = s.playerName,
+                // Status halaman utama: nama karakter (akun) yang sedang dipilih; ID pemain hanya cadangan
+                playerName = c.name.ifBlank { s.playerName },
                 level = c.level,
                 batteryPercent = d.battery.percent,
                 isCharging = d.battery.isCharging,
@@ -1792,6 +1824,7 @@ class LauncherViewModel(
             favorites = favorites,
             pendingSlot = l.pendingSlot,
             party = l.party,
+            slotNames = l.slotNames,
             hasContactsPermission = l.hasContactsPermission,
             themeId = s.themeId,
             playerName = s.playerName,

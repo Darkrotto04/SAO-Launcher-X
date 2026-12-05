@@ -302,6 +302,9 @@ class SaoGestureService : AccessibilityService() {
         val items = others.toMutableList().apply { add(minOf(4, size), MenuItem("HOME", "Home") { goHome() }) }
 
         val accent = Color.parseColor("#4FC3F7")
+        // Transparansi sama dengan menu utama (disimpan oleh launcher di SharedPreferences "sao_ui")
+        val op = getSharedPreferences("sao_ui", MODE_PRIVATE).getFloat("menu_opacity", 0.62f).coerceIn(0.3f, 1f)
+        fun a(base: Int) = (base * op).toInt().coerceIn(0, 255)
         val cols = 3
         val w = dp(300)
         val gap = dp(8)
@@ -313,7 +316,7 @@ class SaoGestureService : AccessibilityService() {
             setPadding(pad, dp(10), pad, pad)
             background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(Color.parseColor("#F00B1424"))
+                setColor(Color.argb(a(0xF0), 0x0B, 0x14, 0x24))
                 setStroke(dp(2), accent)
             }
         }
@@ -339,7 +342,7 @@ class SaoGestureService : AccessibilityService() {
                     setPadding(dp(4), dp(4), dp(4), dp(4))
                     background = GradientDrawable().apply {
                         cornerRadius = dp(4).toFloat()
-                        setColor(if (home) accent else Color.parseColor("#E6141C2A"))
+                        setColor(if (home) accent else Color.argb(a(0xE6), 0x14, 0x1C, 0x2A))
                         setStroke(dp(1), if (home) accent else Color.argb(150, 79, 195, 247))
                     }
                     layoutParams = LinearLayout.LayoutParams(tile, tile).apply { if (i > 0) leftMargin = gap }

@@ -129,6 +129,8 @@ fun SaoCharacterDialog(
     onEditAvatar: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
     onOptimize: () -> Unit = {},
+    playerId: String = "",
+    onRename: ((String) -> Unit)? = null,
 ) {
     if (!visible) return
     Dialog(
@@ -138,6 +140,8 @@ fun SaoCharacterDialog(
         CharacterContent(
             character = character,
             playerName = playerName,
+            playerId = playerId,
+            onRename = onRename,
             onClose = {
                 onPlaySound(SaoSfx.CLICK)
                 onDismiss()
@@ -245,9 +249,24 @@ fun CharacterContent(
     onEditAvatar: () -> Unit = {},
     onShown: () -> Unit = {},
     onOptimize: () -> Unit = {},
+    playerId: String = "",
+    onRename: ((String) -> Unit)? = null,
 ) {
     val colors = SaoTheme.colors
     val config = LocalConfiguration.current
+    var renaming by remember { mutableStateOf(false) }
+    if (renaming && onRename != null) {
+        var nm by remember { mutableStateOf(playerName) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { renaming = false },
+            title = { Text("Nama pemain") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(nm, { nm = it.take(16) }, singleLine = true, label = { Text("Nama karakter di akun ini") })
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { if (nm.isNotBlank()) onRename(nm.trim()); renaming = false }) { Text("SIMPAN") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { renaming = false }) { Text("BATAL") } },
+        )
+    }
     val inPreview = LocalInspectionMode.current
     val appear = remember { Animatable(if (inPreview) 1f else 0f) }
     var openSlot by remember { mutableStateOf<EquipSlot?>(null) }
@@ -299,7 +318,12 @@ fun CharacterContent(
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(playerName, style = SaoTypography.panelTitle.copy(letterSpacing = 1.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(playerName, style = SaoTypography.panelTitle.copy(letterSpacing = 1.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (onRename != null) Icon(
+                            Icons.Filled.Edit, contentDescription = "Ganti nama pemain", tint = colors.accent,
+                            modifier = Modifier.padding(start = 4.dp).size(28.dp).clip(CircleShape).clickable { renaming = true }.padding(5.dp),
+                        )
+                        Spacer(Modifier.weight(1f))
                         Icon(
                             Icons.Filled.Close, contentDescription = "Tutup", tint = Color.White,
                             modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClose).padding(6.dp),

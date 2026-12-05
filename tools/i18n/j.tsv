@@ -115,3 +115,12 @@ Bentuk senjata mengikuti class. Senjata hasil drop/beli dipasang dari Status →
 {0} · {1} · {2}	{0} · {1} · {2}
 Sebahu	Shoulder
 Sedang	Medium
+Kepekatan menu	Menu opacity
+Makin kecil makin transparan. Berlaku untuk menu utama dan menu SAO melayang.	Lower = more transparent. Applies to the main menu and the floating SAO menu.
+ID PEMAIN	PLAYER ID
+ID…	ID…
+ID utama untuk semua akun. Tiap akun karakter punya nama pemain sendiri.	Main ID for all accounts. Each character account has its own player name.
+Akun kosong	Empty account
+Nama pemain	Player name
+Nama karakter di akun ini	Character name in this account
+Ganti nama pemain	Rename player

@@ -66,6 +66,8 @@ const val MAX_HOME_SHORTCUTS = 200
 class LauncherSettings(context: Context) {
 
     private val store = context.applicationContext.saoDataStore
+    /** Salinan transparansi menu untuk menu SAO melayang (service aksesibilitas, proses sama tapi tanpa DataStore). */
+    private val uiPrefs = context.applicationContext.getSharedPreferences("sao_ui", Context.MODE_PRIVATE)
 
     val settings: Flow<SettingsSnapshot> = store.data
         .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
@@ -200,7 +202,13 @@ class LauncherSettings(context: Context) {
     suspend fun setShowHint(on: Boolean) { store.edit { it[KEY_SHOW_HINT] = on } }
     suspend fun setHomeStyle(s: HomeStyle) { store.edit { it[KEY_HOME_STYLE] = s.encode() } }
     suspend fun setGestureCfg(g: GestureCfg) { store.edit { it[KEY_GESTURE_CFG] = g.encode() } }
-    suspend fun updateOrganizer(f: (Organizer) -> Organizer) { store.edit { it[KEY_ORGANIZER] = f(Organizer.decode(it[KEY_ORGANIZER])).encode() } }
+    suspend fun updateOrganizer(f: (Organizer) -> Organizer) {
+        store.edit {
+            val o = f(Organizer.decode(it[KEY_ORGANIZER]))
+            it[KEY_ORGANIZER] = o.encode()
+            uiPrefs.edit().putFloat("menu_opacity", o.menuOpacity).apply()
+        }
+    }
 
     // ---------------- Shortcut layar utama ----------------
 
