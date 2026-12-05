@@ -436,6 +436,8 @@ data class CharacterState(
             helm = helm?.helmKind() ?: HelmKind.NONE,
             helmTier = helm?.rarity?.ordinal ?: 0,
             bootsTier = boots?.rarity?.ordinal ?: -1,
+            dualWield = charClass == CharClass.SWORDSMAN && branch == ClassBranch.BLADEMASTER,
+            shieldOn = ItemCatalog.get(equipped[EquipSlot.SHIELD] ?: "")?.let { it.offhandKind() == OffhandKind.SHIELD } == true,
         )
     }
 
