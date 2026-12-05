@@ -189,6 +189,13 @@ class BrowserTab(val id: Long, val incognito: Boolean) {
     var canForward by mutableStateOf(false)
     var home by mutableStateOf(true)
     var desktop by mutableStateOf(false)
+    /** Nama grup tab (null = tidak di grup) dan warnanya. */
+    var group by mutableStateOf<String?>(null)
+    var groupColor by mutableStateOf(TAB_GROUP_COLORS[0])
+    /** Terakhir dibuka (untuk menyembunyikan tab yang jarang dipakai). */
+    var lastUsed by mutableStateOf(System.currentTimeMillis())
+    /** Riwayat maju/mundur tersimpan dari sesi sebelumnya (dipakai sekali saat WebView dibuat). */
+    var restore: android.os.Bundle? = null
 }
 
 /** Browser bergaya SAO: multi-tab, penyamaran, bookmark, riwayat, cari di halaman, situs desktop, setelan ala Chrome. */
@@ -274,16 +281,34 @@ class SaoBrowserActivity : SaoAppActivity() {
         }
 
     private var pickFiles: (() -> Unit)? = null
+    private var tabsRef: List<BrowserTab> = emptyList()
+    private var currentRef: BrowserTab? = null
+    private val tabStore by lazy { BrowserTabStore(this) }
+
+    /** Aplikasi ditutup / ke latar: simpan tab + riwayat tiap tab. */
+    override fun onStop() {
+        runCatching { tabStore.saveMeta(tabsRef, currentRef); tabStore.saveStates(tabsRef) }
+        super.onStop()
+    }
 
     @Composable
     override fun AppContent() {
         val accent = SaoTheme.colors.accent
         val ctx = this
         val store = remember { BrowserStore(ctx).also { BrowserProxy.apply(ctx) } }
+        // Tab dari sesi sebelumnya tetap terbuka (kecuali penyamaran); tautan dari luar dibuka di tab baru
+        val restored = remember { tabStore.load() }
         val tabs = remember {
-            mutableStateListOf(BrowserTab(System.nanoTime(), false).apply { intent?.dataString?.takeIf { it.isNotBlank() }?.let { home = false; url = it } })
+            mutableStateListOf<BrowserTab>().apply {
+                addAll(restored.first)
+                val link = intent?.dataString?.takeIf { it.isNotBlank() }
+                if (isEmpty() || link != null) add(BrowserTab(System.nanoTime(), false).apply { link?.let { home = false; url = it } })
+            }
         }
-        var current by remember { mutableIntStateOf(0) }
+        var current by remember {
+            val link = intent?.dataString?.takeIf { it.isNotBlank() }
+            mutableIntStateOf(if (link != null) tabs.lastIndex else tabs.indexOfFirst { it.id == restored.second }.coerceAtLeast(0))
+        }
         var address by remember { mutableStateOf("") }
         var editing by remember { mutableStateOf(false) }
         var panel by remember { mutableStateOf<String?>(null) } // tabs, bookmarks, history, settings
@@ -299,14 +324,26 @@ class SaoBrowserActivity : SaoAppActivity() {
         }
         pickFiles = { picker.launch("*/*") }
 
-        fun newTab(incognito: Boolean, url: String? = null) {
+        fun newTab(incognito: Boolean, url: String? = null, group: String? = null, groupColor: Long = TAB_GROUP_COLORS[0]) {
             val t = BrowserTab(System.nanoTime(), incognito)
-            tabs += t
-            current = tabs.lastIndex
+            if (group != null && !incognito) { t.group = group; t.groupColor = groupColor }
+            // Tab grup diletakkan setelah anggota grup terakhir
+            val at = if (group != null) (tabs.indexOfLast { it.group == group } + 1).takeIf { it > 0 } ?: tabs.size else tabs.size
+            tabs.add(at, t)
+            current = at
             if (!url.isNullOrBlank()) { t.home = false; t.url = url }
             panel = null
         }
         val tab = tabs[current.coerceIn(0, tabs.lastIndex)]
+        tabsRef = tabs
+        currentRef = tab
+        LaunchedEffect(tab) { tab.lastUsed = System.currentTimeMillis() }
+        // Simpan daftar tab setiap kali berubah (jumlah, alamat, grup, tab aktif)
+        LaunchedEffect(Unit) {
+            androidx.compose.runtime.snapshotFlow { tabs.map { Triple(it.url, it.group, it.home) } to current }
+                .collect { tabStore.saveMeta(tabs, tabs.getOrNull(current)) }
+        }
+        var linkMenu by remember { mutableStateOf<String?>(null) }
 
         fun open(target: String) {
             val u = store.toUrl(target)
@@ -403,6 +440,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         MenuItem("Tab baru", { menu = false }) { newTab(false) }
                         MenuItem("Tab penyamaran baru", { menu = false }) { newTab(true) }
+                        if (tab.group != null) MenuItem("Tab baru di grup ini", { menu = false }) { newTab(false, group = tab.group, groupColor = tab.groupColor) }
                         MenuItem("Bookmark", { menu = false }) { panel = "bookmarks" }
                         MenuItem("Riwayat", { menu = false }) { panel = "history" }
                         MenuItem("Download", { menu = false }) { runCatching { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } }
@@ -451,7 +489,19 @@ class SaoBrowserActivity : SaoAppActivity() {
                         factory = { c ->
                             val w = tab.webView ?: createWebView(c, tab, store) { v -> fullscreen = v }.also { nw ->
                                 tab.webView = nw
-                                if (tab.url.isNotBlank()) nw.loadUrl(tab.url)
+                                // Pulihkan riwayat maju/mundur dari sesi sebelumnya, atau muat alamat terakhir
+                                val st = tab.restore
+                                tab.restore = null
+                                if (st == null || runCatching { nw.restoreState(st) }.getOrNull() == null) {
+                                    if (tab.url.isNotBlank()) nw.loadUrl(tab.url)
+                                }
+                                // Tahan tautan: buka di tab baru / di grup
+                                nw.setOnLongClickListener { v ->
+                                    val r = (v as WebView).hitTestResult
+                                    if (r.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || r.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                                        r.extra?.let { linkMenu = it }; r.extra != null
+                                    } else false
+                                }
                             }
                             w.setFindListener { active, count, _ -> findInfo = if (count == 0) "0/0" else "${active + 1}/$count" }
                             (w.parent as? ViewGroup)?.removeView(w)
@@ -462,7 +512,14 @@ class SaoBrowserActivity : SaoAppActivity() {
                 }
                 if (tab.home) SpeedDialHome(accent, tab.incognito, store.bookmarks.take(8)) { open(it) }
                 when (panel) {
-                    "tabs" -> TabsPanel(tabs, current, { current = it; panel = null }, { closeTab(it) }, { newTab(it) })
+                    "tabs" -> TabsOverview(
+                        tabs, tab,
+                        onSelect = { t -> current = tabs.indexOf(t).coerceAtLeast(0); panel = null },
+                        onClose = { closeTab(it) },
+                        onNew = { newTab(it) },
+                        onNewInGroup = { g, c -> newTab(false, group = g, groupColor = c) },
+                        onGroupChanged = { tabStore.saveMeta(tabs, tab) },
+                    )
                     "bookmarks" -> EntryPanel("BOOKMARK", store.bookmarks, "Belum ada bookmark. Ketuk ☆ di bilah alamat.", { open(it.url) }, { store.removeBookmark(it) }, null)
                     "history" -> EntryPanel("RIWAYAT", store.history, "Riwayat kosong.", { open(it.url) }, null) { store.clearHistory() }
                     "vpn" -> BrowserVpnPanel()
@@ -472,6 +529,10 @@ class SaoBrowserActivity : SaoAppActivity() {
                 }
             }
 
+            // Grup tab: pindah cepat antar tab dalam grup yang sama
+            if (tab.group != null && panel == null) GroupStrip(tabs, tab, { t -> current = tabs.indexOf(t).coerceAtLeast(0) }) {
+                newTab(false, group = tab.group, groupColor = tab.groupColor)
+            }
             // Bilah bawah
             Row(
                 Modifier
@@ -494,6 +555,33 @@ class SaoBrowserActivity : SaoAppActivity() {
             }
         }
 
+        linkMenu?.let { link ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { linkMenu = null },
+                title = { Text(link, maxLines = 2) },
+                text = {
+                    Column {
+                        Text("Buka di tab baru", modifier = Modifier.fillMaxWidth().clickable { linkMenu = null; newTab(tab.incognito, link) }.padding(10.dp))
+                        Text(
+                            if (tab.group != null) "Buka di tab baru dalam grup \"${tab.group}\"" else "Buka di grup baru bersama tab ini",
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                linkMenu = null
+                                if (tab.group == null && !tab.incognito) {
+                                    tab.group = (Uri.parse(tab.url).host ?: "Grup").removePrefix("www.")
+                                    tab.groupColor = TAB_GROUP_COLORS[tabs.mapNotNull { it.group }.distinct().size % TAB_GROUP_COLORS.size]
+                                }
+                                newTab(tab.incognito, link, group = tab.group, groupColor = tab.groupColor)
+                            }.padding(10.dp),
+                        )
+                        Text("Salin tautan", modifier = Modifier.fillMaxWidth().clickable {
+                            linkMenu = null
+                            getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("url", link))
+                        }.padding(10.dp))
+                    }
+                },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { linkMenu = null }) { Text("BATAL") } },
+            )
+        }
         // Video layar penuh
         fullscreen?.let { v ->
             AndroidView(
@@ -547,44 +635,6 @@ private fun SpeedDialHome(accent: Color, incognito: Boolean, bookmarks: List<Web
                     ) { Text(d.label.take(1).uppercase(), style = SaoTypography.panelTitle, color = Color.White) }
                     Spacer(Modifier.height(6.dp))
                     Text(d.label, style = SaoTypography.itemCaption, color = SaoAppColors.Text, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TabsPanel(tabs: List<BrowserTab>, current: Int, onSelect: (Int) -> Unit, onClose: (BrowserTab) -> Unit, onNew: (Boolean) -> Unit) {
-    val accent = SaoTheme.colors.accent
-    Column(Modifier.fillMaxSize().background(SaoAppColors.Bg2).padding(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${tabs.size} TAB", style = SaoTypography.panelTitle, color = accent, modifier = Modifier.weight(1f))
-            SaoButton("+ TAB") { onNew(false) }
-            Spacer(Modifier.width(6.dp))
-            SaoButton("+ PENYAMARAN", color = Color(0xFF7E57C2)) { onNew(true) }
-        }
-        Spacer(Modifier.height(10.dp))
-        LazyVerticalGrid(columns = GridCells.Fixed(2), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(tabs.size) { i ->
-                val t = tabs[i]
-                Column(
-                    Modifier
-                        .aspectRatio(0.8f)
-                        .clip(SaoCard)
-                        .background(if (t.incognito) Color(0xFF2A2140) else SaoAppColors.Panel)
-                        .border(if (i == current) 2.dp else 1.dp, if (i == current) accent else SaoAppColors.Line, SaoCard)
-                        .clickable { onSelect(i) }
-                        .padding(8.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (t.incognito) Icon(Icons.Filled.VisibilityOff, contentDescription = null, tint = Color(0xFFB39DDB), modifier = Modifier.size(14.dp))
-                        Text(if (t.home) "Tab baru" else t.title.ifBlank { t.url }, style = SaoTypography.chip, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
-                        Icon(Icons.Filled.Close, contentDescription = "Tutup tab", tint = Color.White, modifier = Modifier.size(20.dp).clickable { onClose(t) })
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Box(Modifier.fillMaxWidth().fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.05f)), contentAlignment = Alignment.Center) {
-                        Text(if (t.home) "BERANDA" else Uri.parse(t.url).host.orEmpty(), style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
-                    }
                 }
             }
         }
