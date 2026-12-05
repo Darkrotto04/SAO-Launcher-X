@@ -55,6 +55,7 @@ build and release, and the rules the owner has set.
   - `data/`: repositories and DataStore settings (`HomeStyle`, `Organizer`); `CharacterRepository` has 3 character slots.
   - `domain/model`: game data (Character, Quest, Pets, Skills, Items).
 - Compose pitfalls hit before:
+  - per-frame loops run even in the background unless the UI is gated by lifecycle (see v1.0.114); keep new loops inside the gated tree;
   - no nested `verticalScroll`;
   - declare local functions before use;
   - no `@Composable` calls inside `remember(...)` keys;
@@ -143,6 +144,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.114 (2026-12-05): battery/heat fix. Compose frame loops and infinite transitions kept ticking at display rate while the launcher was in the background (Choreographer keeps firing), so `MainActivity` now drops the whole UI below STARTED (`currentStateAsState` + `rememberSaveableStateHolder`; VM state survives, plain `remember` state resets) and asks for 60 Hz (`preferredRefreshRate`). Dynamic Island compact wave redraws at ~8 fps instead of 25 fps over other apps, and its BitmapShader is cached.
 - v1.0.113 (2026-12-04): dragon & wyvern rider sits at the neck base by the shoulders (`neckT` 0.06, `seatW` = W·0.9, `riderHeight` ×1.04, 2D `seat2D` 26/82); wyvern size ×1.5 (`sizeMul` 1.05). Rider body stays at player size.
 - v1.0.112 (2026-12-04): wyvern half size (`sizeMul` 0.7) and slim (thin body, neck and legs) with short clawed front arms that do not touch the ground.
 - v1.0.111 (2026-12-04): `Mounts.all` and the stable list are `distinctBy { it.id }` so a repeated id can never crash the LazyRow again.

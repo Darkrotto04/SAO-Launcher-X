@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.aincrad.launcher.ui.home.LauncherViewModel
 import com.aincrad.launcher.ui.home.SaoHomeScreen
 import com.aincrad.launcher.ui.theme.SaoTheme
@@ -25,10 +26,20 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         handleExtras(intent)
+        // Hemat baterai: batasi layar launcher ke 60 Hz (cukup halus, jauh lebih dingin dari 120 Hz)
+        window.attributes = window.attributes.also { it.preferredRefreshRate = 60f }
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            // Hemat baterai: saat launcher tidak terlihat (app lain di depan), lepas seluruh UI agar
+            // semua animasi tak berujung & loop per-frame (game, HUD, avatar) berhenti total.
+            // State yang disimpan dengan rememberSaveable dipulihkan saat kembali.
+            val life by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+            val visible = life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
             SaoTheme(themeId = state.themeId) {
-                SaoHomeScreen(state = state, viewModel = viewModel)
+                if (visible) holder.SaveableStateProvider("home") {
+                    SaoHomeScreen(state = state, viewModel = viewModel)
+                }
             }
         }
     }

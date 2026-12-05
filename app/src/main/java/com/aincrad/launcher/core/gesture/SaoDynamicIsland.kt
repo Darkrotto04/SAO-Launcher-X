@@ -231,9 +231,11 @@ class SaoDynamicIsland(
             drawSkip(c, btnNext.centerX(), cy, dp(11f), forward = true)
         }
 
-        if (t != target || (music.playing && (compactA > 0f || bigA > 0f)) || target > 0f) {
-            postInvalidateDelayed(if (t != target) 0 else 40)
-        }
+        // Hemat baterai: animasi morph tetap mulus, tapi gelombang di mode kecil cukup ~8 fps
+        // (dulu 25 fps terus-menerus di atas aplikasi lain, misalnya saat menonton video).
+        if (t != target) postInvalidateOnAnimation()
+        else if (target > 0f) postInvalidateDelayed(60)
+        else if (music.playing && compactA > 0f) postInvalidateDelayed(125)
     }
 
     private fun fmt(ms: Long): String {
@@ -242,6 +244,8 @@ class SaoDynamicIsland(
     }
 
     private val artMatrix = Matrix()
+    private var cachedShader: BitmapShader? = null
+    private var cachedShaderFor: android.graphics.Bitmap? = null
 
     private fun drawArt(c: Canvas, x: Float, y: Float, size: Float, radius: Float, alpha: Float) {
         rf.set(x, y, x + size, y + size)
@@ -253,7 +257,8 @@ class SaoDynamicIsland(
             c.drawCircle(rf.centerX(), rf.centerY(), size * 0.16f, bar)
             return
         }
-        val shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        // Shader di-cache per bitmap (dulu dibuat ulang setiap frame → sampah memori & GC)
+        val shader = if (cachedShaderFor === b && cachedShader != null) cachedShader!! else BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { cachedShader = it; cachedShaderFor = b }
         val scale = size / min(b.width, b.height)
         artMatrix.reset()
         artMatrix.setScale(scale, scale)
