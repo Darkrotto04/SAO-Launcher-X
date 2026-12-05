@@ -575,7 +575,10 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val rad = (3.1f - kotlin.math.abs(f - 0.5f) * 0.8f) * (0.8f + vr(i, 18) * 0.4f)
         strandTip(V3(x, hy + 9f + vr(i, 19), 11.5f), V3(x * 1.08f + lean + hx * 0.15f, hy + 8f - len, 15.4f + hz * 0.08f), rad)
     }
-    val sideLen = when (style) { HairStyle.LONG -> 22f; HairStyle.TWIN_TAILS, HairStyle.PONYTAIL -> 12f; else -> 9f } +
+    val sideLen = when (style) {
+        HairStyle.LONG -> 30f; HairStyle.MEDIUM -> 22f; HairStyle.SHOULDER -> 16f
+        HairStyle.TWIN_TAILS, HairStyle.PONYTAIL -> 12f; else -> 9f
+    } +
         (if (female) 5f else -1.5f)
     listOf(-1f, 1f).forEach { sd ->
         val root = V3(sd * 13f, hy + 6f, 4f)
@@ -587,18 +590,71 @@ fun DrawScope.drawAvatar(look: AvatarLook, accent: Color, w: Float, h: Float, po
         val sbLen = if (female) 6f else 9f
         strandTip(V3(sd * 13.4f, hy + 4f, 6.8f), V3(sd * 12.8f + hx * 0.2f, hy - sbLen, 4.6f), if (female) 1.7f else 2.2f, zb = 1f)
     }
-    // Helai belakang (semua gaya kecuali jabrik): lapisan yang menjuntai di tengkuk
-    if (style != HairStyle.SPIKY) {
-        val backLen = if (style == HairStyle.LONG) 30f else 9f
-        for (i in -2..2) {
-            val x = i * 4.6f
-            val root = V3(x, hy + 4f, -12f)
-            val tipB = V3(x * 1.1f + hx * (0.6f + kotlin.math.abs(i) * 0.1f), hy + 4f - backLen - (if (i % 2 == 0) 2f else 0f), -13.5f - hz * (if (style == HairStyle.LONG) 1f else 0.4f))
-            if (style == HairStyle.LONG) {
-                val mid = V3((root.x + tipB.x) / 2f, (root.y + tipB.y) / 2f, -15f - hz * 0.4f)
-                strand(root, mid, 4.6f, 4f, zb = -3f)
-                strandTip(mid, tipB, 4f, zb = -3f)
-            } else strandTip(root, tipB, 4.2f, zb = -3f)
+    /** Helai menjuntai bersegmen: titik-titik [pts], jari-jari mengecil dari [r0] ke ujung lancip. */
+    fun lock(pts: List<V3>, r0: Float, zb: Float = 0f) {
+        for (k in 0 until pts.size - 1) {
+            val ra = r0 * (1f - 0.18f * k)
+            if (k == pts.size - 2) strandTip(pts[k], pts[k + 1], ra, zb) else strand(pts[k], pts[k + 1], ra, ra * 0.85f, zb)
+        }
+    }
+    val flowing = style == HairStyle.SHOULDER || style == HairStyle.MEDIUM || style == HairStyle.LONG
+    // Panjang helai belakang: sebahu ≈ bahu, sedang ≈ punggung atas, panjang ≈ pinggang bawah
+    val backLen = when (style) {
+        HairStyle.SHOULDER -> 22f; HairStyle.MEDIUM -> 30f; HairStyle.LONG -> 46f
+        HairStyle.SPIKY -> 0f; else -> 9f
+    }
+    // Helai belakang: lapisan yang menjuntai dari tengkuk, panjang tiap helai beda
+    if (backLen > 0f) {
+        val span = if (flowing) 3 else 2
+        for (i in -span..span) {
+            val x = i * (if (flowing) 4.2f else 4.6f)
+            val len = backLen * (0.86f + vr(i + 40, 20) * 0.22f)
+            val segs = if (len < 12f) 1 else if (len < 34f) 2 else 3
+            val pts = ArrayList<V3>(segs + 1)
+            for (k in 0..segs) {
+                val t = k / segs.toFloat()
+                // Menempel ke punggung (z mundur) dan sedikit mekar ke samping di ujung
+                pts += V3(
+                    x * (1f + t * 0.25f) + hx * t * (0.6f + kotlin.math.abs(i) * 0.1f),
+                    hy + 4f - len * t,
+                    -12f - t * (if (flowing) 2.5f else 1.5f) - hz * t * (len / 30f),
+                )
+            }
+            if (segs == 1) strandTip(pts[0], pts[1], 4.2f, zb = -3f) else lock(pts, 4.6f, zb = -3f)
+        }
+    }
+    // Helai di belakang telinga (menutup celah): ke arah belakang bahu, dan untuk rambut terurai juga ke depan bahu
+    listOf(-1f, 1f).forEach { sd ->
+        if (!flowing) {
+            val l = if (spiky) 8f else 7f
+            strandTip(V3(sd * 13.6f, hy + 3f, -5.5f), V3(sd * (14.2f + (if (spiky) 2f else 0f)) + hx * 0.3f, hy - l, -9f - hz * 0.2f), 2.8f)
+            return@forEach
+        }
+        val drop = backLen * 0.85f
+        // ke belakang bahu
+        lock(listOf(
+            V3(sd * 13.6f, hy + 2f, -6f),
+            V3(sd * 14.8f + hx * 0.3f, hy - drop * 0.45f, -9f - hz * 0.3f),
+            V3(sd * 13.8f + hx * 0.7f, hy - drop, -11f - hz * 0.6f),
+        ), 3.4f)
+        // ke depan bahu (sebahu: berhenti di atas bahu; sedang: ke depan bahu; panjang: sampai dada)
+        val frontEnd = when (style) {
+            HairStyle.SHOULDER -> V3(sd * 13.6f + hx * 0.4f, 47f + bob, 4.5f)
+            HairStyle.MEDIUM -> V3(sd * 12.4f + hx * 0.5f, 41f + bob, 7.2f)
+            else -> V3(sd * 9.8f + hx * 0.5f, 31f + bob, 9.6f)
+        }
+        lock(listOf(
+            V3(sd * 14.2f, hy, -1.5f),
+            V3(sd * 14.8f + hx * 0.3f, 55f + bob, 2.2f),
+            frontEnd,
+        ), 3.2f)
+        if (style == HairStyle.LONG) {
+            // helai kedua di depan dada, sedikit lebih pendek & ke dalam
+            lock(listOf(
+                V3(sd * 13.4f, hy + 1f, 1.5f),
+                V3(sd * 13.6f + hx * 0.3f, 54f + bob, 4.6f),
+                V3(sd * 8.2f + hx * 0.5f, 37f + bob, 9.4f),
+            ), 2.8f)
         }
     }
     when (style) {

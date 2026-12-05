@@ -87,6 +87,8 @@ enum class Gender(val label: String) { MALE("Pria"), FEMALE("Wanita") }
 enum class HairStyle(val label: String) {
     SHORT("Pendek"),
     SPIKY("Jabrik"),
+    SHOULDER("Sebahu"),
+    MEDIUM("Sedang"),
     LONG("Panjang"),
     TWIN_TAILS("Twin-tail"),
     PONYTAIL("Kuncir"),

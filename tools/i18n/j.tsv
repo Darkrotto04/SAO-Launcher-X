@@ -113,3 +113,5 @@ Senjata class	Class weapon
 Pose pratinjau	Preview pose
 Bentuk senjata mengikuti class. Senjata hasil drop/beli dipasang dari Status → Equipment.	Weapon shape follows the class. Dropped or bought weapons are equipped from Status → Equipment.
 {0} · {1} · {2}	{0} · {1} · {2}
+Sebahu	Shoulder
+Sedang	Medium
