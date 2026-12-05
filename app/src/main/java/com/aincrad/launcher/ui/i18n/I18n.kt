@@ -1883,6 +1883,16 @@ object L {
         m["Terlalu banyak salah. Coba lagi"] = "Too many wrong tries. Try again in"
         m["4–8 angka"] = "4–8 digits"
         m["PIN tidak bisa dipulihkan. Simpan baik-baik."] = "The PIN cannot be recovered. Keep it safe."
+        m["Tab baru di grup ini"] = "New tab in this group"
+        m["Buka di tab baru"] = "Open in new tab"
+        m["Buka di grup baru bersama tab ini"] = "Open in a new group with this tab"
+        m["+ TAB DI GRUP"] = "+ TAB IN GROUP"
+        m["BUBARKAN"] = "UNGROUP"
+        m["Tambah ke grup…"] = "Add to group…"
+        m["Keluarkan dari grup"] = "Remove from group"
+        m["Tambah ke grup"] = "Add to group"
+        m["Grup baru"] = "New group"
+        m["BUAT GRUP"] = "CREATE GROUP"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
