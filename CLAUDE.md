@@ -129,6 +129,12 @@ build and release, and the rules the owner has set.
   `sao_sms_spam`, keyword+link heuristic; contacts and OTP never spam. Blocked numbers are dropped, spam is stored silently.
 - Known gaps: MMS download; RCS is impossible for third-party apps (no public API).
 
+## Planned stages (owner request 2026-12-05, Luna Online look)
+
+- Stage B: toon/cel shading + warm rim light in the Part renderer, layered hair with Verlet spring physics, smoother animation blending.
+- Stage C: Luna Online style HUD (round portrait with arc HP/MP/EXP + buffs, framed minimap top-right with collapsible menu drawer, glossy quick slots).
+- VRM/GLB models would need a real 3D engine (Filament + gltfio) and model files from the owner: not started.
+
 ## Planned stages (owner request 2026-12-03)
 
 - Later: Abyss Colosseum for top players (needs online play).
@@ -144,6 +150,7 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.115 (2026-12-05): Change Look is portrait (`SaoHomeScreen` forces portrait for `WorldStage.CREATE`): top 55% forest stage (`ForestStage`: sky, clouds, god rays, castle, lake, canopy, tree-stump platform, light particles) with `SaoAvatarStage` (pose presets Santai/Jalan/Lari/Siaga/Serang blended via animated weights, auto-blink, breathing), drag = rotate, pinch = zoom body↔face, expression chips; bottom 45% glass panel with icon tabs Identitas/Wajah/Rambut/Pakaian/Senjata and `PreviewGrid` cards rendering mini avatars.
 - v1.0.114 (2026-12-05): battery/heat fix. Compose frame loops and infinite transitions kept ticking at display rate while the launcher was in the background (Choreographer keeps firing), so `MainActivity` now drops the whole UI below STARTED (`currentStateAsState` + `rememberSaveableStateHolder`; VM state survives, plain `remember` state resets) and asks for 60 Hz (`preferredRefreshRate`). Dynamic Island compact wave redraws at ~8 fps instead of 25 fps over other apps, and its BitmapShader is cached.
 - v1.0.113 (2026-12-04): dragon & wyvern rider sits at the neck base by the shoulders (`neckT` 0.06, `seatW` = W·0.9, `riderHeight` ×1.04, 2D `seat2D` 26/82); wyvern size ×1.5 (`sizeMul` 1.05). Rider body stays at player size.
 - v1.0.112 (2026-12-04): wyvern half size (`sizeMul` 0.7) and slim (thin body, neck and legs) with short clawed front arms that do not touch the ground.
