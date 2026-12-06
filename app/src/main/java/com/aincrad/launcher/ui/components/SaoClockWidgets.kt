@@ -272,3 +272,20 @@ private fun DrawScope.analogClassic(now: LocalDateTime, sec: Boolean, accent: Co
     drawCircle(Color(0xFFE53935), 3.5.dp.toPx())
     drawCircle(accent.copy(alpha = 0f), 1f)
 }
+
+/**
+ * Buka aplikasi Jam/Alarm bawaan HP. Aplikasi pihak ketiga yang ikut mendaftar untuk
+ * "tampilkan alarm" (mis. launcher tiruan iOS) dilewati karena bisa crash.
+ */
+fun openSystemClock(ctx: android.content.Context) {
+    val pm = ctx.packageManager
+    val base = android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+    @Suppress("DEPRECATION")
+    val list = runCatching { pm.queryIntentActivities(base, 0) }.getOrDefault(emptyList())
+    val known = listOf("com.android.deskclock", "com.google.android.deskclock", "com.miui.clock", "com.sec.android.app.clockpackage")
+    val pick = list.firstOrNull { it.activityInfo.packageName in known }
+        ?: list.firstOrNull { (it.activityInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 }
+    val intent = if (pick != null) android.content.Intent(base).setClassName(pick.activityInfo.packageName, pick.activityInfo.name)
+    else known.firstNotNullOfOrNull { pm.getLaunchIntentForPackage(it) } ?: base
+    runCatching { ctx.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}

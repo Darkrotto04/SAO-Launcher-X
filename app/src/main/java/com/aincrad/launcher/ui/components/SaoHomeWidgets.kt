@@ -168,7 +168,7 @@ private fun runControl(ctx: Context, id: String, torch: Boolean, setTorch: (Bool
         "nfc" -> if (q) open(ctx, Intent(Settings.Panel.ACTION_NFC), Intent(Settings.ACTION_NFC_SETTINGS)) else open(ctx, Intent(Settings.ACTION_NFC_SETTINGS))
         "dnd" -> open(ctx, Intent("android.settings.ZEN_MODE_SETTINGS"), Intent(Settings.ACTION_SOUND_SETTINGS))
         "bright" -> open(ctx, Intent(Settings.ACTION_DISPLAY_SETTINGS))
-        "alarm" -> open(ctx, Intent(AlarmClock.ACTION_SHOW_ALARMS))
+        "alarm" -> openSystemClock(ctx)
         "camera" -> open(ctx, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
         "settings" -> open(ctx, Intent(Settings.ACTION_SETTINGS))
     }

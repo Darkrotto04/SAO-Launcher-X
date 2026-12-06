@@ -90,7 +90,7 @@ fun WidgetSettingsDialog(
                     else -> CalendarWidget(colors, st.calendarMonday, st.calendarFrame, 0.8f, widgetTint(st.calendarColor, colors.accent))
                 }
             }
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 when (kind) {
                     "clock" -> {
                         ChipRow("Gaya jam", ClockStyleNames, st.clockStyle) { i -> up { it.copy(clockStyle = i) } }

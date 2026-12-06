@@ -311,7 +311,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 onTap = when (st.clockTap) {
                     0 -> ({
                         viewModel.playSound(SaoSfx.CLICK)
-                        runCatching { ctx.startActivity(android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        com.aincrad.launcher.ui.components.openSystemClock(ctx)
                         Unit
                     })
                     1 -> ({ viewModel.playSound(SaoSfx.CLICK); widgetSettings = "clock" })
