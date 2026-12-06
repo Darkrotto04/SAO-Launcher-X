@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.animation.core.RepeatMode
@@ -168,6 +169,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
 
     var hiveOpen by remember { mutableStateOf(false) }
     var wallpaperOpen by remember { mutableStateOf(false) }
+    var widgetSettings by remember { mutableStateOf<String?>(null) }
+    var weatherOpen by remember { mutableStateOf(false) }
     if (wallpaperOpen) com.aincrad.launcher.ui.components.SaoWallpaperDialog(
         style = state.homeStyle, onStyle = viewModel::setHomeStyle,
         onOpenSystemPicker = viewModel::openWallpaperPicker,
@@ -297,26 +300,76 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { maxHeight.toPx() }
             val edgePx = with(density) { EdgePadding.toPx() }
-            fun tintOf(i: Int): Color? = when (i) { 1 -> Color.White; 2 -> Color(0xFF1B1B1F); 3 -> colors.accent; 4 -> Color(0xFFFFD54F); else -> null }
-            fun fontOf(i: Int) = com.aincrad.launcher.ui.components.HomeFonts.getOrNull(i)?.second
+            fun tintOf(i: Int): Color? = com.aincrad.launcher.ui.components.widgetTint(i, colors.accent)
+            fun fontOf(i: Int) = com.aincrad.launcher.ui.components.widgetFont(i)
+            val ctx = androidx.compose.ui.platform.LocalContext.current
             if (st.clockOn) EditableWidget(
                 fx = st.clockX, fy = st.clockY, defX = edgePx, defY = with(density) { 150.dp.toPx() }, scale0 = st.clockScale,
                 wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
                 onSound = { viewModel.playSound(SaoSfx.CLICK) },
                 onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(clockX = x, clockY = y, clockScale = sc)) },
-            ) { sc -> com.aincrad.launcher.ui.components.HudClock(colors, st.clockStyle, sc, st.clockSec, st.clockDate, font = fontOf(st.clockFont), tint = tintOf(st.clockColor)) }
+                onTap = when (st.clockTap) {
+                    0 -> ({
+                        viewModel.playSound(SaoSfx.CLICK)
+                        runCatching { ctx.startActivity(android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        Unit
+                    })
+                    1 -> ({ viewModel.playSound(SaoSfx.CLICK); widgetSettings = "clock" })
+                    else -> null
+                },
+                onSettings = { widgetSettings = "clock" },
+            ) { sc ->
+                com.aincrad.launcher.ui.components.HudClock(
+                    colors, st.clockStyle, sc, st.clockSec, st.clockDate, font = fontOf(st.clockFont), tint = tintOf(st.clockColor),
+                    h12 = st.clock12h, ampm = st.clockAmPm, minTint = tintOf(st.clockMinColor), dateTint = tintOf(st.clockDateColor),
+                )
+            }
             if (st.weatherOn) EditableWidget(
                 fx = st.weatherX, fy = st.weatherY, defX = wPx * 0.55f, defY = with(density) { 150.dp.toPx() }, scale0 = st.weatherScale,
                 wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
                 onSound = { viewModel.playSound(SaoSfx.CLICK) },
                 onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(weatherX = x, weatherY = y, weatherScale = sc)) },
+                onTap = { viewModel.playSound(SaoSfx.MENU_OPEN); weatherOpen = true },
+                onSettings = { widgetSettings = "weather" },
             ) { sc ->
                 com.aincrad.launcher.ui.components.WeatherCard(
                     colors, st.weatherPlace, sc, framed = st.weatherFrame, fahrenheit = state.organizer.fahrenheit,
                     font = fontOf(st.weatherFont), tint = tintOf(st.weatherColor), iconStyle = st.weatherIcon,
+                    style = st.weatherStyle, hiLo = st.weatherHiLo, humid = st.weatherHumid, wind = st.weatherWind, h12 = st.clock12h,
                 )
             }
+            if (st.controlOn) EditableWidget(
+                fx = st.controlX, fy = st.controlY, defX = edgePx, defY = hPx * 0.42f, scale0 = st.controlScale,
+                wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
+                onSound = { viewModel.playSound(SaoSfx.CLICK) },
+                onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(controlX = x, controlY = y, controlScale = sc)) },
+                onSettings = { widgetSettings = "control" },
+            ) { sc ->
+                com.aincrad.launcher.ui.components.ControlWidget(colors, st.controlItems, st.controlShape, st.controlCols, st.controlLabels, st.controlFrame, sc)
+            }
+            if (st.calendarOn) EditableWidget(
+                fx = st.calendarX, fy = st.calendarY, defX = wPx * 0.5f, defY = hPx * 0.42f, scale0 = st.calendarScale,
+                wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
+                onSound = { viewModel.playSound(SaoSfx.CLICK) },
+                onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(calendarX = x, calendarY = y, calendarScale = sc)) },
+                onSettings = { widgetSettings = "calendar" },
+            ) { sc ->
+                com.aincrad.launcher.ui.components.CalendarWidget(colors, st.calendarMonday, st.calendarFrame, sc, tintOf(st.calendarColor))
+            }
         }
+        widgetSettings?.let { kind ->
+            com.aincrad.launcher.ui.components.WidgetSettingsDialog(
+                kind = kind, st = state.homeStyle, fahrenheit = state.organizer.fahrenheit,
+                onStyle = viewModel::setHomeStyle,
+                onFahrenheit = { f -> viewModel.updateOrganizer { it.copy(fahrenheit = f) } },
+                onClick = { viewModel.playSound(SaoSfx.CLICK) },
+            ) { widgetSettings = null }
+        }
+        if (weatherOpen) com.aincrad.launcher.ui.components.WeatherDetailDialog(
+            place = state.homeStyle.weatherPlace, fahrenheit = state.organizer.fahrenheit, iconStyle = state.homeStyle.weatherIcon,
+            onPlace = { p -> viewModel.setHomeStyle(state.homeStyle.copy(weatherPlace = p)) },
+            onFahrenheit = { f -> viewModel.updateOrganizer { it.copy(fahrenheit = f) } },
+        ) { weatherOpen = false }
 
         // Menu Home (sarang lebah) terbuka: ketuk di luar kartu = tutup
         if (state.honeycomb && (hiveOpen || hiveEditing) && !state.isMenuOpen) {
@@ -387,14 +440,6 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         viewModel.startAddHomeShortcut()
                     },
                 )
-                if (state.showHint) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = hintText(state.gestures),
-                    style = SaoTypography.hudLabel,
-                    color = colors.hudText.copy(alpha = 0.65f),
-                )
-                }
             }
         }
 
@@ -1101,6 +1146,8 @@ private fun EditableWidget(
     guard: WidgetGuard, accent: Color,
     onSound: () -> Unit,
     onSave: (Float, Float, Float) -> Unit,
+    onTap: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
     content: @Composable (Float) -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
@@ -1129,6 +1176,9 @@ private fun EditableWidget(
                         guard.up()
                     }
                 }
+                .pointerInput(editing, onTap != null) {
+                    if (!editing && onTap != null) detectTapGestures { onTap() }
+                }
                 .pointerInput(editing) {
                     if (editing) detectDragGestures { ch, d -> ch.consume(); pos += d }
                     else detectDragGesturesAfterLongPress(
@@ -1151,12 +1201,17 @@ private fun EditableWidget(
                         .clickable { onSound(); save() },
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Filled.Check, contentDescription = "Selesai", tint = Color.White, modifier = Modifier.size(18.dp)) }
+                if (onSettings != null) Box(
+                    Modifier.align(Alignment.TopStart).offset((-12).dp, (-12).dp).size(30.dp).clip(CircleShape).background(accent)
+                        .clickable { onSound(); save(); onSettings() },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Settings, contentDescription = "Pengaturan widget", tint = Color.White, modifier = Modifier.size(18.dp)) }
             }
         }
         if (editing) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    "Geser widget · ⤡ ukuran · ketuk ✓ atau area kosong untuk simpan",
+                    "Geser widget · ⤡ ukuran · ⚙ pengaturan · ketuk ✓ atau area kosong untuk simpan",
                     style = SaoTypography.itemCaption, color = Color.White,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
                 )

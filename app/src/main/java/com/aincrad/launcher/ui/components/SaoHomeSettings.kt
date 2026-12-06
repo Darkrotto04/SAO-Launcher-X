@@ -105,10 +105,14 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
         var ls by remember(st.labelSize) { mutableFloatStateOf(st.labelSize) }
         SliderRow("Ukuran font ${ls.toInt()}", ls, 8f..16f, { ls = it }) { d.onStyle(st.copy(labelSize = ls)) }
     }
-    FoldSection("Widget Jam & Cuaca") {
+    FoldSection("Widget") {
+        Text("Tahan widget di layar utama → geser, ⤡ ukuran, ⚙ pengaturan lengkap tiap widget.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+        SaoSwitchRow("Widget kontrol cepat", "Senter, Wi-Fi, data, Bluetooth, dering, volume, baterai, dll.", st.controlOn) { on -> style { it.copy(controlOn = on) } }
+        SaoSwitchRow("Widget kalender", "Kalender bulan ini.", st.calendarOn) { on -> style { it.copy(calendarOn = on) } }
         Spacer(Modifier.height(4.dp))
         SaoSwitchRow("Tampilkan jam", "Tahan jam di layar utama lalu geser ke posisi mana pun.", st.clockOn) { on -> style { it.copy(clockOn = on) } }
-        ChipRow("Gaya jam", listOf("Digital SAO", "Analog", "Minimal", "Kartu"), st.clockStyle) { i -> style { it.copy(clockStyle = i) } }
+        ChipRow("Gaya jam", ClockStyleNames, st.clockStyle) { i -> style { it.copy(clockStyle = i) } }
+        SaoSwitchRow("Format 12 jam", null, st.clock12h) { on -> style { it.copy(clock12h = on) } }
         var cz by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
         SliderRow("Ukuran jam ${(cz * 100).toInt()}%", cz, 0.6f..2f, { cz = it }) { d.onStyle(st.copy(clockScale = cz)) }
         ChipRow("Font jam", listOf("Bawaan") + HomeFonts.map { it.first }, st.clockFont + 1) { i -> style { it.copy(clockFont = i - 1) } }
@@ -120,6 +124,7 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
         SaoSwitchRow("Kartu cuaca online", "Di sebelah kanan jam. Data Open-Meteo, diperbarui tiap 30 menit.", st.weatherOn) { on -> style { it.copy(weatherOn = on) } }
         if (st.weatherOn) {
             WeatherPlacePicker(st.weatherPlace) { p -> onPlaySound(SaoSfx.CLICK); d.onStyle(st.copy(weatherPlace = p)) }
+            ChipRow("Gaya cuaca", WeatherStyleNames, st.weatherStyle) { i -> style { it.copy(weatherStyle = i) } }
             ChipRow("Ikon cuaca", listOf("SAO", "Berwarna", "Garis", "Emoji"), st.weatherIcon) { i -> style { it.copy(weatherIcon = i) } }
             ChipRow("Font cuaca", listOf("Bawaan") + HomeFonts.map { it.first }, st.weatherFont + 1) { i -> style { it.copy(weatherFont = i - 1) } }
             ChipRow("Warna cuaca", WidgetColors, st.weatherColor) { i -> style { it.copy(weatherColor = i) } }
@@ -192,7 +197,7 @@ internal fun ChipRow(label: String, options: List<String>, selected: Int, onSele
 }
 
 @Composable
-private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onDone: () -> Unit) {
+internal fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onDone: () -> Unit) {
     val colors = SaoTheme.colors
     Text(label, style = SaoTypography.chip, color = colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
     Slider(
@@ -246,7 +251,7 @@ internal fun FoldSection(title: String, content: @Composable () -> Unit) {
 
 /** Pilih lokasi cuaca: otomatis (IP) atau cari kota. */
 @Composable
-private fun WeatherPlacePicker(place: String, onPick: (String) -> Unit) {
+internal fun WeatherPlacePicker(place: String, onPick: (String) -> Unit) {
     val colors = SaoTheme.colors
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var q by remember { mutableStateOf("") }
@@ -433,4 +438,4 @@ private fun CheckRow(title: String, subtitle: String?, checked: Boolean, onToggl
 }
 
 
-private val WidgetColors = listOf("Tema", "Putih", "Gelap", "Aksen", "Emas")
+internal val WidgetColors = listOf("Tema", "Putih", "Gelap", "Aksen", "Emas")

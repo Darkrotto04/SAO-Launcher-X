@@ -44,10 +44,44 @@ data class HomeStyle(
     val weatherColor: Int = 0,
     val weatherIcon: Int = 1,
     val weatherFrame: Boolean = false,
+    /** Jam: format 12 jam, tampilkan AM/PM, warna menit & tanggal (-1 = sama dengan jam; lainnya indeks warna widget). */
+    val clock12h: Boolean = false,
+    val clockAmPm: Boolean = true,
+    val clockMinColor: Int = -1,
+    val clockDateColor: Int = -1,
+    /** Ketuk jam: 0 buka alarm/jam, 1 pengaturan widget, 2 tidak ada. */
+    val clockTap: Int = 0,
+    /** Gaya cuaca: 0 SAO, 1 ringkas, 2 detail + per jam, 3 lebar (jam + cuaca). Isi: suhu tertinggi/terendah, kelembapan, angin. */
+    val weatherStyle: Int = 0,
+    val weatherHiLo: Boolean = true,
+    val weatherHumid: Boolean = true,
+    val weatherWind: Boolean = false,
+    /** Widget kontrol cepat. */
+    val controlOn: Boolean = false,
+    val controlX: Float = -1f,
+    val controlY: Float = -1f,
+    val controlScale: Float = 1f,
+    val controlItems: String = "torch,wifi,data,bt,ring,volume,location,battery",
+    /** 0 bulat, 1 heksagon, 2 kotak. */
+    val controlShape: Int = 0,
+    val controlCols: Int = 4,
+    val controlLabels: Boolean = true,
+    val controlFrame: Boolean = true,
+    /** Widget kalender bulan. */
+    val calendarOn: Boolean = false,
+    val calendarX: Float = -1f,
+    val calendarY: Float = -1f,
+    val calendarScale: Float = 1f,
+    val calendarMonday: Boolean = true,
+    val calendarFrame: Boolean = true,
+    val calendarColor: Int = 0,
 ) {
     fun encode(): String = listOf(
         "s=$iconShape", "r=$iconRing", "l=$showLabels", "f=$labelFont", "z=$labelSize",
-        "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "k=$clockOn", "kst=$clockStyle", "kz=$clockScale", "kc=$clockSec", "kd=$clockDate", "kx=$clockX", "ky=$clockY", "kw=$clockW", "w=$weatherOn", "wp=${weatherPlace.replace(";", "%3B")}", "kf=$clockFont", "kcol=$clockColor", "wx=$weatherX", "wy=$weatherY", "wz=$weatherScale", "wf=$weatherFont", "wcol=$weatherColor", "wi=$weatherIcon", "wfr=$weatherFrame", "b=${customBg.replace(";", "%3B")}",
+        "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "k=$clockOn", "kst=$clockStyle", "kz=$clockScale", "kc=$clockSec", "kd=$clockDate", "kx=$clockX", "ky=$clockY", "kw=$clockW", "w=$weatherOn", "wp=${weatherPlace.replace(";", "%3B")}", "kf=$clockFont", "kcol=$clockColor", "wx=$weatherX", "wy=$weatherY", "wz=$weatherScale", "wf=$weatherFont", "wcol=$weatherColor", "wi=$weatherIcon", "wfr=$weatherFrame", "k12=$clock12h", "kap=$clockAmPm", "kmc=$clockMinColor", "kdc=$clockDateColor", "ktp=$clockTap",
+        "wst=$weatherStyle", "whl=$weatherHiLo", "whu=$weatherHumid", "wwi=$weatherWind",
+        "co=$controlOn", "cx=$controlX", "cy=$controlY", "cz=$controlScale", "ci=$controlItems", "csh=$controlShape", "ccl=$controlCols", "clb=$controlLabels", "cfr=$controlFrame",
+        "ca=$calendarOn", "cax=$calendarX", "cay=$calendarY", "caz=$calendarScale", "cam=$calendarMonday", "caf=$calendarFrame", "cac=$calendarColor", "b=${customBg.replace(";", "%3B")}",
     ).joinToString(";")
 
     companion object {
@@ -84,6 +118,31 @@ data class HomeStyle(
                 weatherColor = m["wcol"]?.toIntOrNull() ?: d.weatherColor,
                 weatherIcon = m["wi"]?.toIntOrNull() ?: d.weatherIcon,
                 weatherFrame = m["wfr"]?.toBooleanStrictOrNull() ?: d.weatherFrame,
+                clock12h = m["k12"]?.toBooleanStrictOrNull() ?: d.clock12h,
+                clockAmPm = m["kap"]?.toBooleanStrictOrNull() ?: d.clockAmPm,
+                clockMinColor = m["kmc"]?.toIntOrNull() ?: d.clockMinColor,
+                clockDateColor = m["kdc"]?.toIntOrNull() ?: d.clockDateColor,
+                clockTap = m["ktp"]?.toIntOrNull() ?: d.clockTap,
+                weatherStyle = m["wst"]?.toIntOrNull() ?: d.weatherStyle,
+                weatherHiLo = m["whl"]?.toBooleanStrictOrNull() ?: d.weatherHiLo,
+                weatherHumid = m["whu"]?.toBooleanStrictOrNull() ?: d.weatherHumid,
+                weatherWind = m["wwi"]?.toBooleanStrictOrNull() ?: d.weatherWind,
+                controlOn = m["co"]?.toBooleanStrictOrNull() ?: d.controlOn,
+                controlX = m["cx"]?.toFloatOrNull() ?: d.controlX,
+                controlY = m["cy"]?.toFloatOrNull() ?: d.controlY,
+                controlScale = m["cz"]?.toFloatOrNull() ?: d.controlScale,
+                controlItems = m["ci"] ?: d.controlItems,
+                controlShape = m["csh"]?.toIntOrNull() ?: d.controlShape,
+                controlCols = (m["ccl"]?.toIntOrNull() ?: d.controlCols).coerceIn(3, 6),
+                controlLabels = m["clb"]?.toBooleanStrictOrNull() ?: d.controlLabels,
+                controlFrame = m["cfr"]?.toBooleanStrictOrNull() ?: d.controlFrame,
+                calendarOn = m["ca"]?.toBooleanStrictOrNull() ?: d.calendarOn,
+                calendarX = m["cax"]?.toFloatOrNull() ?: d.calendarX,
+                calendarY = m["cay"]?.toFloatOrNull() ?: d.calendarY,
+                calendarScale = m["caz"]?.toFloatOrNull() ?: d.calendarScale,
+                calendarMonday = m["cam"]?.toBooleanStrictOrNull() ?: d.calendarMonday,
+                calendarFrame = m["caf"]?.toBooleanStrictOrNull() ?: d.calendarFrame,
+                calendarColor = m["cac"]?.toIntOrNull() ?: d.calendarColor,
                 customBg = m["b"]?.replace("%3B", ";").orEmpty(),
             )
         }
