@@ -226,7 +226,7 @@ object SaoWeatherApi {
 }
 
 /** Nama gaya widget cuaca (indeks = HomeStyle.weatherStyle). */
-val WeatherStyleNames = listOf("SAO", "Ringkas", "Detail + per jam", "Lebar (jam + cuaca)")
+val WeatherStyleNames = listOf("SAO", "Ringkas", "Detail + per jam", "Lebar (jam + cuaca)", "Kartu")
 
 /** Widget cuaca online (diperbarui tiap 30 menit). */
 @Composable
@@ -246,6 +246,7 @@ fun WeatherCard(
         }
     }
     val shape = RoundedCornerShape(18.dp)
+    val framed = framed || style == 4
     val main = tint ?: if (framed) colors.textPrimary else colors.hudText
     val sub = tint?.copy(alpha = 0.8f) ?: if (framed) colors.textSecondary else colors.hudText.copy(alpha = 0.85f)
     fun androidx.compose.ui.text.TextStyle.f() = if (font != null) copy(fontFamily = font) else this
@@ -256,6 +257,7 @@ fun WeatherCard(
             .border(1.dp, Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.15f), colors.accent)), shape)
             .padding(horizontal = 14.dp * scale, vertical = 10.dp * scale)
         else modifier.padding(horizontal = 4.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
         val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = if (framed) 0f else 0.45f), Offset(1.5f, 1.5f), 4f)
         val cap = SaoTypography.hudDate.copy(fontSize = SaoTypography.hudDate.fontSize * scale, shadow = shadow).f()
@@ -286,6 +288,29 @@ fun WeatherCard(
         }
 
         when (style) {
+            // Kartu: seperti kartu jam (titik aksen + judul, ikon besar, suhu, kondisi, 3 jam ke depan)
+            4 -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(colors.accent))
+                    Spacer(Modifier.width(6.dp))
+                    Text(cur.city.uppercase(), style = cap.copy(fontSize = cap.fontSize * 0.9f), color = colors.accent, maxLines = 1)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WeatherIcon(cur.code, cur.isDay, if (iconStyle == 0) 1 else iconStyle, main, Modifier.size(56.dp * scale))
+                    Spacer(Modifier.width(10.dp * scale))
+                    tempBlock()
+                }
+                Text(condLine, style = cap, color = sub, maxLines = 1)
+                if (full.hourly.size > 3) Row(Modifier.padding(top = 4.dp * scale)) {
+                    full.hourly.drop(1).filterIndexed { i, _ -> i % 3 == 0 }.take(3).forEach { hw ->
+                        Row(Modifier.padding(end = 12.dp * scale), verticalAlignment = Alignment.CenterVertically) {
+                            Text("%02d ".format(hw.time.hour), style = cap, color = sub)
+                            WeatherIcon(hw.code, hw.day, 1, main, Modifier.size(16.dp * scale))
+                            Text(" ${t(hw.temp)}°", style = cap, color = main)
+                        }
+                    }
+                }
+            }
             1 -> Row(verticalAlignment = Alignment.CenterVertically) {
                 WeatherIcon(cur.code, cur.isDay, iconStyle, main, Modifier.size(46.dp * scale))
                 Spacer(Modifier.width(8.dp * scale))

@@ -75,13 +75,23 @@ data class HomeStyle(
     val calendarMonday: Boolean = true,
     val calendarFrame: Boolean = true,
     val calendarColor: Int = 0,
+    /** Ukuran kotak widget (dp, 0 = otomatis) — ditarik dari tengah sisi kanan / bawah. */
+    val clockBoxW: Float = 0f,
+    val clockBoxH: Float = 0f,
+    val weatherBoxW: Float = 0f,
+    val weatherBoxH: Float = 0f,
+    val controlBoxW: Float = 0f,
+    val controlBoxH: Float = 0f,
+    val calendarBoxW: Float = 0f,
+    val calendarBoxH: Float = 0f,
 ) {
     fun encode(): String = listOf(
         "s=$iconShape", "r=$iconRing", "l=$showLabels", "f=$labelFont", "z=$labelSize",
         "c=$columns", "d=$bgDim", "p=$panelAlpha", "o=$rotation", "k=$clockOn", "kst=$clockStyle", "kz=$clockScale", "kc=$clockSec", "kd=$clockDate", "kx=$clockX", "ky=$clockY", "kw=$clockW", "w=$weatherOn", "wp=${weatherPlace.replace(";", "%3B")}", "kf=$clockFont", "kcol=$clockColor", "wx=$weatherX", "wy=$weatherY", "wz=$weatherScale", "wf=$weatherFont", "wcol=$weatherColor", "wi=$weatherIcon", "wfr=$weatherFrame", "k12=$clock12h", "kap=$clockAmPm", "kmc=$clockMinColor", "kdc=$clockDateColor", "ktp=$clockTap",
         "wst=$weatherStyle", "whl=$weatherHiLo", "whu=$weatherHumid", "wwi=$weatherWind",
         "co=$controlOn", "cx=$controlX", "cy=$controlY", "cz=$controlScale", "ci=$controlItems", "csh=$controlShape", "ccl=$controlCols", "clb=$controlLabels", "cfr=$controlFrame",
-        "ca=$calendarOn", "cax=$calendarX", "cay=$calendarY", "caz=$calendarScale", "cam=$calendarMonday", "caf=$calendarFrame", "cac=$calendarColor", "b=${customBg.replace(";", "%3B")}",
+        "ca=$calendarOn", "cax=$calendarX", "cay=$calendarY", "caz=$calendarScale", "cam=$calendarMonday", "caf=$calendarFrame", "cac=$calendarColor", "kbw=$clockBoxW", "kbh=$clockBoxH", "wbw=$weatherBoxW", "wbh=$weatherBoxH",
+        "cbw=$controlBoxW", "cbh=$controlBoxH", "abw=$calendarBoxW", "abh=$calendarBoxH", "b=${customBg.replace(";", "%3B")}",
     ).joinToString(";")
 
     companion object {
@@ -143,6 +153,14 @@ data class HomeStyle(
                 calendarMonday = m["cam"]?.toBooleanStrictOrNull() ?: d.calendarMonday,
                 calendarFrame = m["caf"]?.toBooleanStrictOrNull() ?: d.calendarFrame,
                 calendarColor = m["cac"]?.toIntOrNull() ?: d.calendarColor,
+                clockBoxW = m["kbw"]?.toFloatOrNull() ?: d.clockBoxW,
+                clockBoxH = m["kbh"]?.toFloatOrNull() ?: d.clockBoxH,
+                weatherBoxW = m["wbw"]?.toFloatOrNull() ?: d.weatherBoxW,
+                weatherBoxH = m["wbh"]?.toFloatOrNull() ?: d.weatherBoxH,
+                controlBoxW = m["cbw"]?.toFloatOrNull() ?: d.controlBoxW,
+                controlBoxH = m["cbh"]?.toFloatOrNull() ?: d.controlBoxH,
+                calendarBoxW = m["abw"]?.toFloatOrNull() ?: d.calendarBoxW,
+                calendarBoxH = m["abh"]?.toFloatOrNull() ?: d.calendarBoxH,
                 customBg = m["b"]?.replace("%3B", ";").orEmpty(),
             )
         }

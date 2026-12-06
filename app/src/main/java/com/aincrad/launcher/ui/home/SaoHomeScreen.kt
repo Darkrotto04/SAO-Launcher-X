@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Add
@@ -307,14 +308,15 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 fx = st.clockX, fy = st.clockY, defX = edgePx, defY = with(density) { 150.dp.toPx() }, scale0 = st.clockScale,
                 wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
                 onSound = { viewModel.playSound(SaoSfx.CLICK) },
-                onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(clockX = x, clockY = y, clockScale = sc)) },
+                boxW0 = st.clockBoxW, boxH0 = st.clockBoxH,
+                onSave = { x, y, sc, bw, bh -> viewModel.setHomeStyle(state.homeStyle.copy(clockX = x, clockY = y, clockScale = sc, clockBoxW = bw, clockBoxH = bh)) },
                 onTap = when (st.clockTap) {
-                    0 -> ({
+                    0 -> ({ viewModel.playSound(SaoSfx.CLICK); widgetSettings = "clock" })
+                    1 -> ({
                         viewModel.playSound(SaoSfx.CLICK)
                         com.aincrad.launcher.ui.components.openSystemClock(ctx)
                         Unit
                     })
-                    1 -> ({ viewModel.playSound(SaoSfx.CLICK); widgetSettings = "clock" })
                     else -> null
                 },
                 onSettings = { widgetSettings = "clock" },
@@ -328,7 +330,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 fx = st.weatherX, fy = st.weatherY, defX = wPx * 0.55f, defY = with(density) { 150.dp.toPx() }, scale0 = st.weatherScale,
                 wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
                 onSound = { viewModel.playSound(SaoSfx.CLICK) },
-                onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(weatherX = x, weatherY = y, weatherScale = sc)) },
+                boxW0 = st.weatherBoxW, boxH0 = st.weatherBoxH,
+                onSave = { x, y, sc, bw, bh -> viewModel.setHomeStyle(state.homeStyle.copy(weatherX = x, weatherY = y, weatherScale = sc, weatherBoxW = bw, weatherBoxH = bh)) },
                 onTap = { viewModel.playSound(SaoSfx.MENU_OPEN); weatherOpen = true },
                 onSettings = { widgetSettings = "weather" },
             ) { sc ->
@@ -342,7 +345,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 fx = st.controlX, fy = st.controlY, defX = edgePx, defY = hPx * 0.42f, scale0 = st.controlScale,
                 wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
                 onSound = { viewModel.playSound(SaoSfx.CLICK) },
-                onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(controlX = x, controlY = y, controlScale = sc)) },
+                boxW0 = st.controlBoxW, boxH0 = st.controlBoxH,
+                onSave = { x, y, sc, bw, bh -> viewModel.setHomeStyle(state.homeStyle.copy(controlX = x, controlY = y, controlScale = sc, controlBoxW = bw, controlBoxH = bh)) },
                 onSettings = { widgetSettings = "control" },
             ) { sc ->
                 com.aincrad.launcher.ui.components.ControlWidget(colors, st.controlItems, st.controlShape, st.controlCols, st.controlLabels, st.controlFrame, sc)
@@ -351,7 +355,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 fx = st.calendarX, fy = st.calendarY, defX = wPx * 0.5f, defY = hPx * 0.42f, scale0 = st.calendarScale,
                 wPx = wPx, hPx = hPx, edgePx = edgePx, alpha = hudAlpha, guard = widgetGuard, accent = colors.accent,
                 onSound = { viewModel.playSound(SaoSfx.CLICK) },
-                onSave = { x, y, sc -> viewModel.setHomeStyle(state.homeStyle.copy(calendarX = x, calendarY = y, calendarScale = sc)) },
+                boxW0 = st.calendarBoxW, boxH0 = st.calendarBoxH,
+                onSave = { x, y, sc, bw, bh -> viewModel.setHomeStyle(state.homeStyle.copy(calendarX = x, calendarY = y, calendarScale = sc, calendarBoxW = bw, calendarBoxH = bh)) },
                 onSettings = { widgetSettings = "calendar" },
             ) { sc ->
                 com.aincrad.launcher.ui.components.CalendarWidget(colors, st.calendarMonday, st.calendarFrame, sc, tintOf(st.calendarColor))
@@ -1145,19 +1150,26 @@ private fun EditableWidget(
     wPx: Float, hPx: Float, edgePx: Float, alpha: Float,
     guard: WidgetGuard, accent: Color,
     onSound: () -> Unit,
-    onSave: (Float, Float, Float) -> Unit,
+    boxW0: Float = 0f,
+    boxH0: Float = 0f,
+    onSave: (Float, Float, Float, Float, Float) -> Unit,
     onTap: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
     content: @Composable (Float) -> Unit,
 ) {
+    val dens = LocalDensity.current
     var editing by remember { mutableStateOf(false) }
     var pos by remember(fx, fy, wPx, hPx) { mutableStateOf(Offset(if (fx < 0f) defX else fx * wPx, if (fy < 0f) defY else fy * hPx)) }
     var scale by remember(scale0) { mutableFloatStateOf(scale0) }
+    var boxW by remember(boxW0) { mutableFloatStateOf(boxW0) }
+    var boxH by remember(boxH0) { mutableFloatStateOf(boxH0) }
     var w by remember { mutableFloatStateOf(0f) }
+    var cw by remember { mutableFloatStateOf(0f) }
+    var ch by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(editing) { guard.editing = editing }
     fun save() {
         editing = false
-        onSave((pos.x / wPx).coerceIn(0f, 0.95f), (pos.y / hPx).coerceIn(0f, 0.92f), scale)
+        onSave((pos.x / wPx).coerceIn(0f, 0.95f), (pos.y / hPx).coerceIn(0f, 0.92f), scale, boxW, boxH)
     }
     Box(Modifier.fillMaxSize()) {
         if (editing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { save() } }.background(Color.Black.copy(alpha = 0.25f)))
@@ -1189,8 +1201,24 @@ private fun EditableWidget(
                 }
                 .then(if (editing) Modifier.border(2.dp, accent, RoundedCornerShape(12.dp)).padding(6.dp) else Modifier),
         ) {
-            content(scale)
+            Box(
+                Modifier
+                    .sizeIn(minWidth = boxW.dp, minHeight = boxH.dp)
+                    .onSizeChanged { with(dens) { cw = it.width.toDp().value; ch = it.height.toDp().value } },
+                propagateMinConstraints = true,
+            ) { content(scale) }
             if (editing) {
+                // Tarik tengah sisi kanan = lebar, tengah sisi bawah = tinggi.
+                Box(
+                    Modifier.align(Alignment.CenterEnd).offset(14.dp, 0.dp).size(width = 16.dp, height = 40.dp).clip(RoundedCornerShape(8.dp)).background(accent)
+                        .pointerInput(Unit) { detectDragGestures { c, d -> c.consume(); boxW = ((if (boxW > 0f) boxW else cw) + d.x / density).coerceIn(40f, wPx / density) } },
+                    contentAlignment = Alignment.Center,
+                ) { Text("↔", color = Color.White, style = SaoTypography.itemCaption) }
+                Box(
+                    Modifier.align(Alignment.BottomCenter).offset(0.dp, 14.dp).size(width = 40.dp, height = 16.dp).clip(RoundedCornerShape(8.dp)).background(accent)
+                        .pointerInput(Unit) { detectDragGestures { c, d -> c.consume(); boxH = ((if (boxH > 0f) boxH else ch) + d.y / density).coerceIn(30f, hPx / density) } },
+                    contentAlignment = Alignment.Center,
+                ) { Text("↕", color = Color.White, style = SaoTypography.itemCaption) }
                 Box(
                     Modifier.align(Alignment.BottomEnd).offset(12.dp, 12.dp).size(30.dp).clip(CircleShape).background(accent)
                         .pointerInput(Unit) { detectDragGestures { ch, d -> ch.consume(); scale = (scale + (d.x + d.y) / 600f).coerceIn(0.5f, 2.4f) } },
@@ -1211,7 +1239,7 @@ private fun EditableWidget(
         if (editing) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    "Geser widget · ⤡ ukuran · ⚙ pengaturan · ketuk ✓ atau area kosong untuk simpan",
+                    "Geser widget · ⤡ ukuran · ↔ ↕ tarik lebar/tinggi · ⚙ pengaturan · ketuk ✓ atau area kosong untuk simpan",
                     style = SaoTypography.itemCaption, color = Color.White,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
                 )
@@ -1221,6 +1249,7 @@ private fun EditableWidget(
                         "RATA KIRI" to { pos = Offset(edgePx, pos.y) },
                         "TENGAH" to { pos = Offset((wPx - w) / 2f, pos.y) },
                         "RATA KANAN" to { pos = Offset(wPx - w - edgePx, pos.y) },
+                        "UKURAN ASLI" to { boxW = 0f; boxH = 0f; scale = 1f },
                     ).forEach { (t, f) ->
                         Text(t, style = SaoTypography.chip, color = Color.White,
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.85f)).clickable { onSound(); f() }.padding(horizontal = 14.dp, vertical = 8.dp))

@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,9 +97,12 @@ fun WidgetSettingsDialog(
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 when (kind) {
                     "clock" -> {
-                        ChipRow("Gaya jam", ClockStyleNames, st.clockStyle) { i -> up { it.copy(clockStyle = i) } }
+                        StylePicker("Gaya jam", ClockStyleNames, st.clockStyle, { i -> up { it.copy(clockStyle = i) } }) { i ->
+                            HudClock(colors, i, 0.42f, false, true, widgetFont(st.clockFont), widgetTint(st.clockColor, colors.accent), st.clock12h, st.clockAmPm,
+                                widgetTint(st.clockMinColor, colors.accent), widgetTint(st.clockDateColor, colors.accent))
+                        }
                         var z by remember(st.clockScale) { mutableFloatStateOf(st.clockScale) }
-                        SliderRow("Ukuran ${(z * 100).toInt()}%", z, 0.5f..2.4f, { z = it }) { onStyle(st.copy(clockScale = z)) }
+                        SliderRow(com.aincrad.launcher.ui.i18n.ln("Ukuran ", "Size ") + "${(z * 100).toInt()}%", z, 0.5f..2.4f, { z = it }) { onStyle(st.copy(clockScale = z)) }
                         SaoSwitchRow("Format 12 jam", "Mati = 24 jam", st.clock12h) { on -> up { it.copy(clock12h = on) } }
                         if (st.clock12h) SaoSwitchRow("Tampilkan AM/PM", null, st.clockAmPm) { on -> up { it.copy(clockAmPm = on) } }
                         SaoSwitchRow("Detik", null, st.clockSec) { on -> up { it.copy(clockSec = on) } }
@@ -104,12 +111,16 @@ fun WidgetSettingsDialog(
                         ChipRow("Warna jam", WidgetColors, st.clockColor) { i -> up { it.copy(clockColor = i) } }
                         ChipRow("Warna menit", listOf("Sama") + WidgetColors.drop(1), (st.clockMinColor).coerceAtLeast(0)) { i -> up { it.copy(clockMinColor = if (i == 0) -1 else i) } }
                         ChipRow("Warna tanggal", listOf("Sama") + WidgetColors.drop(1), (st.clockDateColor).coerceAtLeast(0)) { i -> up { it.copy(clockDateColor = if (i == 0) -1 else i) } }
-                        ChipRow("Ketuk jam", listOf("Buka alarm", "Pengaturan widget", "Tidak ada"), st.clockTap) { i -> up { it.copy(clockTap = i) } }
-                        ActionChip("KEMBALIKAN POSISI", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(clockX = -1f, clockY = -1f, clockScale = 1f) } }
+                        ChipRow("Ketuk jam", listOf("Pengaturan widget", "Buka alarm", "Tidak ada"), st.clockTap) { i -> up { it.copy(clockTap = i) } }
+                        ActionChip("KEMBALIKAN POSISI & UKURAN", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(clockX = -1f, clockY = -1f, clockScale = 1f, clockBoxW = 0f, clockBoxH = 0f) } }
                         ActionChip("SEMBUNYIKAN WIDGET JAM", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(clockOn = false) }; onDismiss() }
                     }
                     "weather" -> {
-                        ChipRow("Gaya cuaca", WeatherStyleNames, st.weatherStyle) { i -> up { it.copy(weatherStyle = i) } }
+                        StylePicker("Gaya cuaca", WeatherStyleNames, st.weatherStyle, { i -> up { it.copy(weatherStyle = i) } }) { i ->
+                            WeatherCard(colors, st.weatherPlace, 0.42f, framed = st.weatherFrame, fahrenheit = fahrenheit, font = widgetFont(st.weatherFont),
+                                tint = widgetTint(st.weatherColor, colors.accent), iconStyle = st.weatherIcon, style = i,
+                                hiLo = st.weatherHiLo, humid = st.weatherHumid, wind = st.weatherWind, h12 = st.clock12h)
+                        }
                         WeatherPlacePicker(st.weatherPlace) { p -> onClick(); onStyle(st.copy(weatherPlace = p)) }
                         ChipRow("Satuan suhu", listOf("°C Celsius", "°F Fahrenheit"), if (fahrenheit) 1 else 0) { i -> onClick(); onFahrenheit(i == 1) }
                         ChipRow("Ikon", listOf("SAO", "Berwarna", "Garis", "Emoji"), st.weatherIcon) { i -> up { it.copy(weatherIcon = i) } }
@@ -118,12 +129,12 @@ fun WidgetSettingsDialog(
                         SaoSwitchRow("Kecepatan angin", null, st.weatherWind) { on -> up { it.copy(weatherWind = on) } }
                         SaoSwitchRow("Berbingkai", "Latar panel + garis tepi", st.weatherFrame) { on -> up { it.copy(weatherFrame = on) } }
                         var z by remember(st.weatherScale) { mutableFloatStateOf(st.weatherScale) }
-                        SliderRow("Ukuran ${(z * 100).toInt()}%", z, 0.5f..2.4f, { z = it }) { onStyle(st.copy(weatherScale = z)) }
+                        SliderRow(com.aincrad.launcher.ui.i18n.ln("Ukuran ", "Size ") + "${(z * 100).toInt()}%", z, 0.5f..2.4f, { z = it }) { onStyle(st.copy(weatherScale = z)) }
                         ChipRow("Font", listOf("Bawaan") + HomeFonts.map { it.first }, st.weatherFont + 1) { i -> up { it.copy(weatherFont = i - 1) } }
                         ChipRow("Warna", WidgetColors, st.weatherColor) { i -> up { it.copy(weatherColor = i) } }
                         Text("Ketuk widget cuaca di layar utama untuk membuka detail: per jam, 7 hari, UV, angin, kualitas udara dan ringkasan.",
                             style = SaoTypography.itemCaption, color = colors.textSecondary, modifier = Modifier.padding(vertical = 4.dp))
-                        ActionChip("KEMBALIKAN POSISI", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(weatherX = -1f, weatherY = -1f, weatherScale = 1f) } }
+                        ActionChip("KEMBALIKAN POSISI & UKURAN", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(weatherX = -1f, weatherY = -1f, weatherScale = 1f, weatherBoxW = 0f, weatherBoxH = 0f) } }
                         ActionChip("SEMBUNYIKAN WIDGET CUACA", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(weatherOn = false) }; onDismiss() }
                     }
                     "control" -> {
@@ -151,10 +162,10 @@ fun WidgetSettingsDialog(
                         SaoSwitchRow("Label", null, st.controlLabels) { on -> up { it.copy(controlLabels = on) } }
                         SaoSwitchRow("Berbingkai", null, st.controlFrame) { on -> up { it.copy(controlFrame = on) } }
                         var z by remember(st.controlScale) { mutableFloatStateOf(st.controlScale) }
-                        SliderRow("Ukuran ${(z * 100).toInt()}%", z, 0.6f..1.8f, { z = it }) { onStyle(st.copy(controlScale = z)) }
+                        SliderRow(com.aincrad.launcher.ui.i18n.ln("Ukuran ", "Size ") + "${(z * 100).toInt()}%", z, 0.6f..1.8f, { z = it }) { onStyle(st.copy(controlScale = z)) }
                         Text("Wi-Fi, data, Bluetooth, NFC: Android hanya mengizinkan aplikasi membuka panelnya, tidak menyalakan langsung. Senter dan Dering/Getar langsung berubah.",
                             style = SaoTypography.itemCaption, color = colors.textSecondary, modifier = Modifier.padding(vertical = 4.dp))
-                        ActionChip("KEMBALIKAN POSISI", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(controlX = -1f, controlY = -1f, controlScale = 1f) } }
+                        ActionChip("KEMBALIKAN POSISI & UKURAN", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(controlX = -1f, controlY = -1f, controlScale = 1f, controlBoxW = 0f, controlBoxH = 0f) } }
                         ActionChip("SEMBUNYIKAN WIDGET KONTROL", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(controlOn = false) }; onDismiss() }
                     }
                     else -> {
@@ -162,12 +173,38 @@ fun WidgetSettingsDialog(
                         SaoSwitchRow("Berbingkai", null, st.calendarFrame) { on -> up { it.copy(calendarFrame = on) } }
                         ChipRow("Warna", WidgetColors, st.calendarColor) { i -> up { it.copy(calendarColor = i) } }
                         var z by remember(st.calendarScale) { mutableFloatStateOf(st.calendarScale) }
-                        SliderRow("Ukuran ${(z * 100).toInt()}%", z, 0.6f..1.8f, { z = it }) { onStyle(st.copy(calendarScale = z)) }
+                        SliderRow(com.aincrad.launcher.ui.i18n.ln("Ukuran ", "Size ") + "${(z * 100).toInt()}%", z, 0.6f..1.8f, { z = it }) { onStyle(st.copy(calendarScale = z)) }
                         Text("Ketuk nama bulan untuk membuka aplikasi kalender. ‹ › untuk ganti bulan.", style = SaoTypography.itemCaption, color = colors.textSecondary, modifier = Modifier.padding(vertical = 4.dp))
-                        ActionChip("KEMBALIKAN POSISI", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(calendarX = -1f, calendarY = -1f, calendarScale = 1f) } }
+                        ActionChip("KEMBALIKAN POSISI & UKURAN", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(calendarX = -1f, calendarY = -1f, calendarScale = 1f, calendarBoxW = 0f, calendarBoxH = 0f) } }
                         ActionChip("SEMBUNYIKAN WIDGET KALENDER", Modifier.fillMaxWidth().padding(vertical = 4.dp)) { up { it.copy(calendarOn = false) }; onDismiss() }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Pilihan gaya dengan pratinjau kecil tiap gaya (geser ke samping). */
+@Composable
+private fun StylePicker(label: String, names: List<String>, selected: Int, onSelect: (Int) -> Unit, preview: @Composable (Int) -> Unit) {
+    val colors = SaoTheme.colors
+    Text(label, style = SaoTypography.chip, color = colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        names.forEachIndexed { i, n ->
+            val sel = i == selected
+            Column(
+                Modifier.width(150.dp).clip(RoundedCornerShape(12.dp))
+                    .border(if (sel) 2.dp else 1.dp, if (sel) colors.accent else colors.separator, RoundedCornerShape(12.dp))
+                    .clickable { onSelect(i) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.width(150.dp).height(96.dp).background(Brush.linearGradient(listOf(Color(0xFF1B2B44), Color(0xFF3A4E6E)))).clipToBounds(),
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.wrapContentSize(unbounded = true)) { preview(i) } }
+                Text(n, style = SaoTypography.itemCaption, maxLines = 1,
+                    color = if (sel) colors.textOnAccent else colors.textPrimary,
+                    modifier = Modifier.fillMaxWidth().background(if (sel) colors.accent else Color.Transparent).padding(vertical = 5.dp, horizontal = 6.dp))
             }
         }
     }

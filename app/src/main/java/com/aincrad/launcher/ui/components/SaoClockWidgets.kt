@@ -133,6 +133,7 @@ fun HudClock(
                 .background(Brush.linearGradient(listOf(colors.panelBackground.copy(alpha = 0.78f), colors.panelBackgroundAlt.copy(alpha = 0.6f))))
                 .border(1.dp, Brush.linearGradient(listOf(colors.accent, colors.accent.copy(alpha = 0.15f))), RoundedCornerShape(18.dp))
                 .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(colors.accent))

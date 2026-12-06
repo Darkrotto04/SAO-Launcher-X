@@ -2032,6 +2032,9 @@ object L {
         m["Geser widget · ⤡ ukuran · ⚙ pengaturan · ketuk ✓ atau area kosong untuk simpan"] = "Drag widget · ⤡ size · ⚙ settings · tap ✓ or empty space to save"
         m["Ukuran"] = "Size"
         m["Gaya"] = "Style"
+        m["KEMBALIKAN POSISI & UKURAN"] = "RESET POSITION & SIZE"
+        m["UKURAN ASLI"] = "ORIGINAL SIZE"
+        m["Geser widget · ⤡ ukuran · ↔ ↕ tarik lebar/tinggi · ⚙ pengaturan · ketuk ✓ atau area kosong untuk simpan"] = "Drag widget · ⤡ size · ↔ ↕ pull width/height · ⚙ settings · tap ✓ or empty space to save"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
