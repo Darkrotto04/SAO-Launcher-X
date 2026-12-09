@@ -70,6 +70,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -549,7 +552,18 @@ private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onDe
     val pager = rememberPagerState(initialPage = start) { list.size }
     var chrome by remember { mutableStateOf(true) }
     var editUri by remember { mutableStateOf<Uri?>(null) }
-    BackHandler(onBack = onClose)
+    // Deteksi QR/barcode otomatis pada foto yang sedang dilihat
+    val scans = remember { mutableStateMapOf<Uri, ScanResult?>() }
+    var scanShown by remember { mutableStateOf<ScanResult?>(null) }
+    val curEntry = list.getOrNull(pager.currentPage)
+    LaunchedEffect(curEntry?.uri) {
+        val e = curEntry ?: return@LaunchedEffect
+        if (e.video || scans.containsKey(e.uri)) return@LaunchedEffect
+        kotlinx.coroutines.delay(350)
+        scanImageUri(ctx, e.uri) { found -> scans[e.uri] = found.firstOrNull()?.let { describeBarcode(it) } }
+    }
+    BackHandler(enabled = scanShown != null) { scanShown = null }
+    BackHandler(enabled = scanShown == null, onBack = onClose)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { list[it].uri.toString() }) { page ->
             val m = list[page]
@@ -617,6 +631,17 @@ private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onDe
                     Text("${pager.currentPage + 1} / ${list.size}", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
                 }
                 if (cur != null && !cur.video) {
+                    SaoRoundButton(Icons.Filled.QrCode2, "Pindai QR") {
+                        val r = scans[cur.uri]
+                        if (r != null) { scanShown = r; ScanHistory.add(ctx, r.raw) }
+                        else scanImageUri(ctx, cur.uri) { found ->
+                            val res = found.firstOrNull()?.let { describeBarcode(it) }
+                            scans[cur.uri] = res
+                            if (res != null) { scanShown = res; ScanHistory.add(ctx, res.raw) }
+                            else android.widget.Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Tidak ada barcode/QR di gambar ini"), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         "✎ EDIT", style = SaoTypography.chip, color = Color(0xFF0B1424),
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(SaoTheme.colors.accent).clickable { editUri = cur.uri }.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -638,6 +663,22 @@ private fun Viewer(list: List<MediaEntry>, start: Int, loader: ImageLoader, onDe
                 }
             }
         }
+        // Chip hasil deteksi: tampil walau menu disembunyikan
+        val found = curEntry?.let { scans[it.uri] }
+        if (found != null && scanShown == null && editUri == null) Row(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp).clip(RoundedCornerShape(50))
+                .background(Color(0xE6101A2A)).border(1.5.dp, SaoTheme.colors.accent, RoundedCornerShape(50))
+                .clickable { scanShown = found; ScanHistory.add(ctx, found.raw) }.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.QrCode2, null, tint = SaoTheme.colors.accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(com.aincrad.launcher.ui.i18n.tr(found.title).uppercase() + " · " + found.format, style = SaoTypography.chip, color = SaoTheme.colors.accent)
+                Text(found.lines.firstOrNull()?.second?.take(40) ?: found.raw.take(40), style = SaoTypography.itemCaption, color = Color.White, maxLines = 1)
+            }
+        }
+        scanShown?.let { BarcodeResultSheet(it) { scanShown = null } }
         editUri?.let { u -> SaoPhotoEditor(u) { editUri = null } }
     }
 }

@@ -112,6 +112,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -143,7 +145,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Mode kamera. */
-enum class CamMode(val label: String) { NIGHT("MALAM"), PORTRAIT("POTRET"), MACRO("MAKRO"), PHOTO("FOTO"), VIDEO("VIDEO"), PRO("PRO"), DOCUMENT("DOKUMEN") }
+enum class CamMode(val label: String) { NIGHT("MALAM"), PORTRAIT("POTRET"), MACRO("MAKRO"), PHOTO("FOTO"), VIDEO("VIDEO"), PRO("PRO"), DOCUMENT("DOKUMEN"), SCAN("PINDAI") }
 
 /** Profil warna/kualitas setara merek kamera papan atas. */
 val CamProfiles = listOf("Natural (iPhone)", "Vivid (Samsung)", "Leica Authentic", "Leica Vibrant", "Pro Datar")
@@ -367,6 +369,34 @@ class SaoCameraActivity : SaoAppActivity() {
         var countdown by remember { mutableIntStateOf(0) }
         var showSettings by remember { mutableStateOf(false) }
         var bokehOk by remember { mutableStateOf<Boolean?>(null) }
+        // Pemindai barcode/QR (ML Kit): mode PINDAI + deteksi otomatis di mode foto
+        var qrAuto by remember { mutableStateOf(camPrefs.getBoolean("qr_auto", true)) }
+        var detected by remember { mutableStateOf<ScanResult?>(null) }
+        var detectedAt by remember { mutableLongStateOf(0L) }
+        var scanShown by remember { mutableStateOf<ScanResult?>(null) }
+        var showHistory by remember { mutableStateOf(false) }
+        val analysisExec = remember { java.util.concurrent.Executors.newSingleThreadExecutor() }
+        DisposableEffect(Unit) { onDispose { analysisExec.shutdown() } }
+        val analyzer = remember {
+            BarcodeAnalyzer { list ->
+                val r = describeBarcode(list.first())
+                detected = r; detectedAt = System.currentTimeMillis()
+            }
+        }
+        LaunchedEffect(scanShown) { analyzer.paused = scanShown != null }
+        fun openResult(r: ScanResult) {
+            scanShown = r
+            ScanHistory.add(ctx, r.raw)
+            runCatching {
+                val vib = ctx.getSystemService(android.os.Vibrator::class.java)
+                vib?.vibrate(android.os.VibrationEffect.createOneShot(40, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+            }
+        }
+        val pickScan = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) scanImageUri(ctx, uri) { list ->
+                if (list.isEmpty()) toast("Tidak ada barcode/QR di gambar ini") else openResult(describeBarcode(list.first()))
+            }
+        }
         var recording by remember { mutableStateOf<Recording?>(null) }
         var fallbackVideo by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
         var recStart by remember { mutableLongStateOf(0L) }
@@ -440,7 +470,7 @@ class SaoCameraActivity : SaoAppActivity() {
                 .build()
         }
 
-        LaunchedEffect(back, mode, imageCapture, videoCapture, useWide) {
+        LaunchedEffect(back, mode, imageCapture, videoCapture, useWide, qrAuto) {
             val future = ProcessCameraProvider.getInstance(ctx)
             future.addListener({
                 runCatching {
@@ -500,7 +530,24 @@ class SaoCameraActivity : SaoAppActivity() {
                             fallbackVideo = basic
                             provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, basic)
                         }
-                    } else provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, imageCapture)
+                    } else {
+                        val wantScan = mode == CamMode.SCAN || (qrAuto && mode in listOf(CamMode.PHOTO, CamMode.MACRO, CamMode.DOCUMENT) && !captureIntent)
+                        val analysis = if (wantScan) androidx.camera.core.ImageAnalysis.Builder()
+                            .setBackpressureStrategy(androidx.camera.core.ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .setResolutionSelector(
+                                ResolutionSelector.Builder().setResolutionStrategy(
+                                    androidx.camera.core.resolutionselector.ResolutionStrategy(android.util.Size(1280, 720), androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                                ).build(),
+                            )
+                            .build().also { it.setAnalyzer(analysisExec, analyzer) } else null
+                        if (mode == CamMode.SCAN) provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, analysis!!)
+                        else if (analysis != null) runCatching { provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, imageCapture, analysis) }.getOrElse {
+                            // HP tidak mendukung 3 use case sekaligus (mis. dengan HDR): foto tanpa deteksi
+                            provider.unbindAll()
+                            provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, imageCapture)
+                        }
+                        else provider.bindToLifecycle(this@SaoCameraActivity, selector, preview, imageCapture)
+                    }
                     zoomRatio = 1f
                     ev = 0
                 }.onFailure { Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("Kamera tidak bisa dibuka: ${it.message}"), Toast.LENGTH_LONG).show() }
@@ -715,6 +762,7 @@ class SaoCameraActivity : SaoAppActivity() {
 
         fun shoot() {
             if (busy || countdown > 0) return
+            if (mode == CamMode.SCAN) { pickScan.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)); return }
             if (mode == CamMode.VIDEO) { toggleRecord(); return }
             if (cfg.timer > 0) {
                 scope.launch {
@@ -781,6 +829,9 @@ class SaoCameraActivity : SaoAppActivity() {
                     },
             )
             // HUD SAO
+            val scanK = if (mode == CamMode.SCAN) androidx.compose.animation.core.rememberInfiniteTransition(label = "scan").animateFloat(
+                0.05f, 0.95f, androidx.compose.animation.core.infiniteRepeatable(tween(1600), androidx.compose.animation.core.RepeatMode.Reverse), label = "k",
+            ).value else 0f
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
@@ -799,7 +850,18 @@ class SaoCameraActivity : SaoAppActivity() {
                     drawLine(c, p, Offset(p.x + l * d.x, p.y), sw)
                     drawLine(c, p, Offset(p.x, p.y + l * d.y), sw)
                 }
-                if (mode == CamMode.DOCUMENT) {
+                if (mode == CamMode.SCAN) {
+                    // Bingkai pindai persegi + garis pindai bergerak
+                    val s = minOf(w, h) * 0.68f
+                    val tl = Offset((w - s) / 2f, (h - s) / 2f - 60.dp.toPx())
+                    drawRect(Color.Black.copy(alpha = 0.35f), size = androidx.compose.ui.geometry.Size(w, tl.y))
+                    drawRect(Color.Black.copy(alpha = 0.35f), topLeft = Offset(0f, tl.y + s), size = androidx.compose.ui.geometry.Size(w, h - tl.y - s))
+                    drawRect(Color.Black.copy(alpha = 0.35f), topLeft = Offset(0f, tl.y), size = androidx.compose.ui.geometry.Size(tl.x, s))
+                    drawRect(Color.Black.copy(alpha = 0.35f), topLeft = Offset(tl.x + s, tl.y), size = androidx.compose.ui.geometry.Size(w - tl.x - s, s))
+                    drawRoundRect(c, tl, androidx.compose.ui.geometry.Size(s, s), androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()), style = Stroke(3.dp.toPx()))
+                    val ly = tl.y + s * scanK
+                    drawLine(c.copy(alpha = 0.8f), Offset(tl.x + 12.dp.toPx(), ly), Offset(tl.x + s - 12.dp.toPx(), ly), 2.dp.toPx())
+                } else if (mode == CamMode.DOCUMENT) {
                     // Bingkai dokumen A4
                     val dw = w * 0.78f
                     val dh = minOf(dw * 1.414f, h * 0.6f)
@@ -847,6 +909,7 @@ class SaoCameraActivity : SaoAppActivity() {
                         CamMode.DOCUMENT -> "Dokumen → ${cfg.docFormat.label}" + if (docPages.isNotEmpty()) " · ${docPages.size} halaman" else ""
                         CamMode.PORTRAIT -> if (bokehOk == false) "Bokeh tidak didukung HP ini · foto biasa" else "Bokeh"
                         CamMode.NIGHT -> if (bokehOk == false) "Mode malam tidak tersedia · foto biasa" else "Mode malam · tahan HP diam"
+                        CamMode.SCAN -> "Arahkan ke QR / barcode · tombol putih = pindai dari galeri"
                         CamMode.MACRO -> "Makro · dekatkan 3–10 cm · ${CamProfiles[cfg.profile]}"
                         else -> "${if (cfg.ratio169) "16:9" else "4:3"} · ${cfg.photoFormat.label} ${cfg.jpegQuality}% · ${CamProfiles[cfg.profile].substringBefore(' ')}"
                     }
@@ -894,6 +957,15 @@ class SaoCameraActivity : SaoAppActivity() {
                         ProSlider("S ${shutterNames[shutterIdx]}", shutterIdx.toFloat(), 0f..(shutterSteps.size - 1).toFloat()) { shutterIdx = it.toInt() }
                     }
                     if (!mfAuto) ProSlider(if (maxFocus > 0f) "Fokus ${(mf * 100).toInt()}%" else "MF tidak didukung", mf, 0f..1f) { mf = it }
+                }
+                if (mode == CamMode.SCAN) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CamChip("DARI GALERI", false) { pickScan.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                        CamChip("RIWAYAT", false) { showHistory = true }
+                        CamChip(if (qrAuto) "DETEKSI DI FOTO: ON" else "DETEKSI DI FOTO: OFF", qrAuto) {
+                            qrAuto = !qrAuto; camPrefs.edit().putBoolean("qr_auto", qrAuto).apply()
+                        }
+                    }
                 }
                 if (mode == CamMode.DOCUMENT) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -982,6 +1054,28 @@ class SaoCameraActivity : SaoAppActivity() {
                     else SaoRoundButton(Icons.Filled.Cameraswitch, "Ganti kamera", size = 54.dp) { back = !back }
                 }
             }
+            // Hasil pindai: mode PINDAI langsung terbuka; mode lain tampil sebagai chip yang bisa diketuk
+            val det = detected
+            if (det != null && scanShown == null) {
+                if (mode == CamMode.SCAN) LaunchedEffect(det) { openResult(det); detected = null }
+                else {
+                    val fresh by produceState(true, detectedAt) { kotlinx.coroutines.delay(2500); value = false }
+                    if (fresh) Row(
+                        Modifier.align(Alignment.Center).padding(bottom = 260.dp).clip(RoundedCornerShape(50)).background(Color(0xE6101A2A))
+                            .border(1.5.dp, accent, RoundedCornerShape(50)).clickable { openResult(det); detected = null }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.QrCode2, null, tint = accent, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(det.title.uppercase() + " · " + det.format, style = SaoTypography.chip, color = accent)
+                            Text(det.lines.firstOrNull()?.second?.take(40) ?: det.raw.take(40), style = SaoTypography.itemCaption, color = Color.White, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            scanShown?.let { BarcodeResultSheet(it) { scanShown = null; detected = null } }
+            if (showHistory) ScanHistorySheet(onPick = { v -> showHistory = false; scanShown = resultFromText(v) }) { showHistory = false }
             if (showSettings) SettingsSheet(cfg, mode) { cfg = it }
         }
     }
