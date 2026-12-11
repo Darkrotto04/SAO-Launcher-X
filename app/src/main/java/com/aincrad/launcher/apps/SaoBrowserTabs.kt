@@ -214,18 +214,30 @@ fun TabsOverview(
     }
 
     Column(Modifier.fillMaxSize().background(if (privateMode) Color(0xFF1B1530) else SaoAppColors.Bg2).padding(12.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.06f))) {
+        // Ikon pindah jenis tab seperti Chrome: kotak angka = tab biasa, kacamata = penyamaran
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             val nNormal = allTabs.count { !it.incognito }
             val nPrivate = allTabs.size - nNormal
-            listOf(false to "TAB BIASA ($nNormal)", true to "PENYAMARAN ($nPrivate)").forEach { (p, label) ->
-                val on = privateMode == p
-                Text(
-                    label, style = SaoTypography.chip, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    color = if (on) Color.White else SaoAppColors.Muted,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(50))
-                        .background(if (on) (if (p) Color(0xFF7E57C2) else accent.copy(alpha = 0.55f)) else Color.Transparent)
-                        .clickable { privateMode = p; openGroup = null }.padding(vertical = 10.dp),
-                )
+            Box(
+                Modifier.size(width = 64.dp, height = 40.dp).clip(RoundedCornerShape(50))
+                    .background(if (!privateMode) accent.copy(alpha = 0.35f) else Color.Transparent)
+                    .clickable { privateMode = false; openGroup = null },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(24.dp).border(2.dp, Color.White, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                    Text("$nNormal", style = SaoTypography.itemCaption, color = Color.White)
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Box(
+                Modifier.size(width = 64.dp, height = 40.dp).clip(RoundedCornerShape(50))
+                    .background(if (privateMode) Color(0xFF7E57C2) else Color.Transparent)
+                    .clickable { privateMode = true; openGroup = null },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.VisibilityOff, contentDescription = "Penyamaran", tint = Color.White, modifier = Modifier.size(24.dp))
+                if (nPrivate > 0) Text("$nPrivate", style = SaoTypography.itemCaption, color = Color.White,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 10.dp))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,8 +248,13 @@ fun TabsOverview(
                 Spacer(Modifier.width(6.dp))
                 SaoButton("BUBARKAN", color = Color(0xFF546E7A)) { groups[g]?.forEach { it.group = null }; openGroup = null; onGroupChanged() }
             } else {
-                if (privateMode) SaoButton("+ TAB PENYAMARAN", color = Color(0xFF7E57C2)) { onNew(true) }
-                else SaoButton("+ TAB") { onNew(false) }
+                if (privateMode) {
+                    if (tabs.isNotEmpty()) {
+                        SaoButton("TUTUP SEMUA", color = Color(0xFFE53935)) { tabs.toList().forEach { onClose(it) } }
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    SaoButton("+ TAB", color = Color(0xFF7E57C2)) { onNew(true) }
+                } else SaoButton("+ TAB") { onNew(false) }
             }
         }
         Spacer(Modifier.height(10.dp))

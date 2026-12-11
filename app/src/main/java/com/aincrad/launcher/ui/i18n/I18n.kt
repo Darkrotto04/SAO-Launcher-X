@@ -2134,6 +2134,7 @@ object L {
     private fun en13(m: HashMap<String, String>) {
         m["LIHAT"] = "VIEW"
         m["TUTUP TAB"] = "CLOSE TAB"
+        m["TUTUP SEMUA"] = "CLOSE ALL"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
