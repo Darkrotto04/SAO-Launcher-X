@@ -204,6 +204,46 @@ class SaoBrowserActivity : SaoAppActivity() {
 
     private var pendingUrl by mutableStateOf<String?>(null)
 
+    // ---------------- Penyamaran: profil WebView terpisah (cookie, login, cache, storage) yang dibuang tiap sesi
+    private val multiProfile by lazy { runCatching { androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.MULTI_PROFILE) }.getOrDefault(false) }
+    private var incogProfile: String? = null
+    private var warnedNoProfile = false
+
+    /** Profil sesi penyamaran saat ini (dibuat baru bila belum ada). */
+    private fun incogProfileName(): String? {
+        if (!multiProfile) return null
+        incogProfile?.let { return it }
+        val n = "incog_" + System.currentTimeMillis()
+        runCatching { androidx.webkit.ProfileStore.getInstance().getOrCreateProfile(n) }
+        incogProfile = n
+        return n
+    }
+
+    /** Hapus profil penyamaran setelah semua tab penyamaran ditutup (sesi berikutnya mulai bersih). */
+    private fun endIncognitoSession() {
+        val n = incogProfile ?: return
+        incogProfile = null
+        android.os.Handler(mainLooper).postDelayed({
+            runCatching { androidx.webkit.ProfileStore.getInstance().deleteProfile(n) }
+        }, 600)
+    }
+
+    /** Profil penyamaran sisa sesi lama (aplikasi ditutup paksa) dibuang saat start. */
+    private fun purgeOldIncognito() {
+        if (!multiProfile) return
+        runCatching {
+            val ps = androidx.webkit.ProfileStore.getInstance()
+            ps.allProfileNames.filter { it.startsWith("incog_") }.forEach { runCatching { ps.deleteProfile(it) } }
+        }
+    }
+
+    private fun cookieManagerFor(tab: BrowserTab): CookieManager {
+        if (tab.incognito && multiProfile) incogProfile?.let { n ->
+            runCatching { androidx.webkit.ProfileStore.getInstance().getProfile(n)?.cookieManager }.getOrNull()?.let { return it }
+        }
+        return CookieManager.getInstance()
+    }
+
     // ---------------- Pengelola sandi (seperti Chrome: tawarkan simpan saat login, isi saat ada formulir login)
     private class PwOffer(val host: String, val user: String, val pass: String, val isNew: Boolean)
     private val vault by lazy { PasswordVault(this) }
@@ -257,11 +297,21 @@ class SaoBrowserActivity : SaoAppActivity() {
             userAgentString = if (tab.desktop) DESKTOP_UA else null
             if (Build.VERSION.SDK_INT >= 33) isAlgorithmicDarkeningAllowed = store.darkPages
         }
-        CookieManager.getInstance().setAcceptThirdPartyCookies(w, store.thirdPartyCookies && !tab.incognito)
+        cookieManagerFor(tab).setAcceptThirdPartyCookies(w, store.thirdPartyCookies && !tab.incognito)
     }
 
     private fun createWebView(ctx: Context, tab: BrowserTab, store: BrowserStore, onFullscreen: (View?) -> Unit): WebView =
         WebView(ctx).apply {
+            // Tab penyamaran memakai profil sendiri: tidak berbagi cookie/akun/cache dengan tab biasa
+            if (tab.incognito) {
+                val prof = incogProfileName()
+                if (prof != null) runCatching { androidx.webkit.WebViewCompat.setProfile(this, prof) }
+                else if (!warnedNoProfile) {
+                    warnedNoProfile = true
+                    Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("WebView HP ini belum mendukung profil terpisah. Perbarui \"Android System WebView\" di Play Store agar penyamaran benar-benar terpisah."), Toast.LENGTH_LONG).show()
+                }
+                settings.saveFormData = false
+            }
             applySettings(this, store, tab)
             addJavascriptInterface(PwBridge(tab), "SaoPw")
             webViewClient = object : WebViewClient() {
@@ -307,7 +357,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                     val req = DownloadManager.Request(Uri.parse(dUrl))
                         .setMimeType(mime)
                         .addRequestHeader("User-Agent", ua)
-                        .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(dUrl) ?: "")
+                        .addRequestHeader("Cookie", cookieManagerFor(tab).getCookie(dUrl) ?: "")
                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
                     getSystemService(DownloadManager::class.java).enqueue(req)
@@ -331,7 +381,7 @@ class SaoBrowserActivity : SaoAppActivity() {
     override fun AppContent() {
         val accent = SaoTheme.colors.accent
         val ctx = this
-        val store = remember { BrowserStore(ctx).also { BrowserProxy.apply(ctx) } }
+        val store = remember { BrowserStore(ctx).also { BrowserProxy.apply(ctx); purgeOldIncognito() } }
         // Tab dari sesi sebelumnya tetap terbuka (kecuali penyamaran); tautan dari luar dibuka di tab baru
         val restored = remember { tabStore.load() }
         val tabs = remember {
@@ -392,8 +442,10 @@ class SaoBrowserActivity : SaoAppActivity() {
         }
         fun closeTab(t: BrowserTab) {
             t.webView?.let { w -> (w.parent as? ViewGroup)?.removeView(w); w.destroy() }
+            t.webView = null
             val i = tabs.indexOf(t)
             tabs.remove(t)
+            if (t.incognito && tabs.none { it.incognito }) endIncognitoSession()
             if (tabs.isEmpty()) newTab(false) else current = (if (i <= current) current - 1 else current).coerceIn(0, tabs.lastIndex)
         }
         LaunchedEffect(pendingUrl) { pendingUrl?.let { p -> pendingUrl = null; newTab(false, p) } }
@@ -596,7 +648,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                 }
                 // Isi sandi tersimpan untuk formulir login di halaman ini
                 val loginHost = pwLoginHost
-                val matches = if (panel == null && vault.autoFill && loginHost != null && Uri.parse(tab.url).host == loginHost) vault.forSite(loginHost) else emptyList()
+                val matches = if (panel == null && !tab.incognito && vault.autoFill && loginHost != null && Uri.parse(tab.url).host == loginHost) vault.forSite(loginHost) else emptyList()
                 if (matches.isNotEmpty() && !navOpen) Box {
                     var pick by remember { mutableStateOf(false) }
                     Text(
