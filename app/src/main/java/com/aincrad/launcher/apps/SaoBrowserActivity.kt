@@ -291,7 +291,8 @@ class SaoBrowserActivity : SaoAppActivity() {
             displayZoomControls = false
             mediaPlaybackRequiresUserGesture = false
             javaScriptCanOpenWindowsAutomatically = !store.blockPopups
-            setSupportMultipleWindows(false)
+            // Pop-up / target=_blank ditangani onCreateWindow → dibuka di tab baru di belakang, halaman asli tetap jalan
+            setSupportMultipleWindows(true)
             textZoom = store.textZoom
             cacheMode = if (tab.incognito) android.webkit.WebSettings.LOAD_NO_CACHE else android.webkit.WebSettings.LOAD_DEFAULT
             userAgentString = if (tab.desktop) DESKTOP_UA else null
@@ -340,6 +341,10 @@ class SaoBrowserActivity : SaoAppActivity() {
                 }
             }
             webChromeClient = object : WebChromeClient() {
+                override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
+                    if (!isUserGesture && store.blockPopups) return false
+                    return popupHandler?.invoke(tab, resultMsg) ?: false
+                }
                 override fun onProgressChanged(view: WebView, newProgress: Int) { tab.progress = newProgress }
                 override fun onReceivedTitle(view: WebView, t: String?) { tab.title = t.orEmpty() }
                 override fun onShowCustomView(view: View?, callback: CustomViewCallback?) { onFullscreen(view) }
@@ -367,6 +372,8 @@ class SaoBrowserActivity : SaoAppActivity() {
         }
 
     private var pickFiles: (() -> Unit)? = null
+    /** Membuat tab latar untuk jendela pop-up; diisi di AppContent. */
+    private var popupHandler: ((BrowserTab, android.os.Message) -> Boolean)? = null
     private var tabsRef: List<BrowserTab> = emptyList()
     private var currentRef: BrowserTab? = null
     private val tabStore by lazy { BrowserTabStore(this) }
@@ -423,6 +430,22 @@ class SaoBrowserActivity : SaoAppActivity() {
         val tab = tabs[current.coerceIn(0, tabs.lastIndex)]
         tabsRef = tabs
         currentRef = tab
+        var popupTab by remember { mutableStateOf<BrowserTab?>(null) }
+        popupHandler = { opener, msg ->
+            val t = BrowserTab(System.nanoTime(), opener.incognito)
+            if (!opener.incognito && opener.group != null) { t.group = opener.group; t.groupColor = opener.groupColor }
+            t.home = false
+            val w = createWebView(ctx, t, store) { v -> fullscreen = v }
+            t.webView = w
+            val at = (tabs.indexOf(opener) + 1).coerceIn(0, tabs.size)
+            tabs.add(at, t)
+            if (at <= current) current++
+            (msg.obj as WebView.WebViewTransport).webView = w
+            msg.sendToTarget()
+            popupTab = t
+            true
+        }
+        LaunchedEffect(popupTab) { if (popupTab != null) { kotlinx.coroutines.delay(4000); popupTab = null } }
         LaunchedEffect(tab) { tab.lastUsed = System.currentTimeMillis() }
         // Simpan daftar tab setiap kali berubah (jumlah, alamat, grup, tab aktif)
         LaunchedEffect(Unit) {
@@ -524,7 +547,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                 Box(
                     Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).border(2.dp, Color.White, RoundedCornerShape(8.dp)).clickable { panel = if (panel == "tabs") null else "tabs" },
                     contentAlignment = Alignment.Center,
-                ) { Text("${tabs.size}", style = SaoTypography.chip, color = Color.White) }
+                ) { Text("${tabs.count { it.incognito == tab.incognito }}", style = SaoTypography.chip, color = Color.White) }
                 Box {
                     SaoRoundButton(Icons.Filled.MoreVert, "Menu", size = 38.dp) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -664,6 +687,22 @@ class SaoBrowserActivity : SaoAppActivity() {
                     }
                 }
                 SaoRoundButton(if (navOpen) Icons.Filled.Close else Icons.Filled.MoreHoriz, if (navOpen) "Lipat navigasi" else "Navigasi", active = navOpen, size = 46.dp) { navOpen = !navOpen }
+            }
+        }
+
+        popupTab?.let { pt ->
+            Box(Modifier.fillMaxSize().padding(bottom = 90.dp), contentAlignment = Alignment.BottomCenter) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color(0xE6101A2A)).border(1.dp, SaoTheme.colors.accent, RoundedCornerShape(50)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Pop-up dibuka di tab baru", style = SaoTypography.itemCaption, color = Color.White)
+                    Spacer(Modifier.width(10.dp))
+                    Text("LIHAT", style = SaoTypography.chip, color = SaoTheme.colors.accent,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { current = tabs.indexOf(pt).coerceAtLeast(0); popupTab = null; panel = null }.padding(horizontal = 10.dp, vertical = 6.dp))
+                    Text("TUTUP TAB", style = SaoTypography.chip, color = Color(0xFFEF9A9A),
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { popupTab = null; if (pt in tabs) closeTab(pt) }.padding(horizontal = 10.dp, vertical = 6.dp))
+                }
             }
         }
 

@@ -109,6 +109,7 @@ object L {
             en10(this)
             en11(this)
             en12(this)
+            en13(this)
         }
     }
 
@@ -2127,6 +2128,12 @@ object L {
         m["Diekspor. Simpan file ini baik-baik, isinya tidak terenkripsi."] = "Exported. Keep this file safe, it is not encrypted."
         m["TAB BIASA"] = "NORMAL TABS"
         m["WebView HP ini belum mendukung profil terpisah. Perbarui «Android System WebView» di Play Store agar penyamaran benar-benar terpisah."] = "This phone's WebView does not support separate profiles yet. Update «Android System WebView» in the Play Store so incognito is fully separate."
+        m["Pop-up dibuka di tab baru"] = "Pop-up opened in a new tab"
+    }
+
+    private fun en13(m: HashMap<String, String>) {
+        m["LIHAT"] = "VIEW"
+        m["TUTUP TAB"] = "CLOSE TAB"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
