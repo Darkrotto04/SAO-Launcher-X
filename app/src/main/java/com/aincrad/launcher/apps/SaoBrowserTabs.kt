@@ -177,6 +177,10 @@ fun TabsOverview(
     onGroupChanged: () -> Unit,
 ) {
     val accent = SaoTheme.colors.accent
+    // Tab biasa dan penyamaran dipisah: hanya satu jenis yang tampil, pindah lewat tombol di atas
+    var privateMode by remember { mutableStateOf(current.incognito) }
+    val allTabs = tabs
+    @Suppress("NAME_SHADOWING") val tabs = allTabs.filter { it.incognito == privateMode }
     var showOld by remember { mutableStateOf(false) }
     var openGroup by remember { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<BrowserTab?>(null) }
@@ -209,7 +213,21 @@ fun TabsOverview(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(SaoAppColors.Bg2).padding(12.dp)) {
+    Column(Modifier.fillMaxSize().background(if (privateMode) Color(0xFF1B1530) else SaoAppColors.Bg2).padding(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.06f))) {
+            val nNormal = allTabs.count { !it.incognito }
+            val nPrivate = allTabs.size - nNormal
+            listOf(false to "TAB BIASA ($nNormal)", true to "PENYAMARAN ($nPrivate)").forEach { (p, label) ->
+                val on = privateMode == p
+                Text(
+                    label, style = SaoTypography.chip, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    color = if (on) Color.White else SaoAppColors.Muted,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(50))
+                        .background(if (on) (if (p) Color(0xFF7E57C2) else accent.copy(alpha = 0.55f)) else Color.Transparent)
+                        .clickable { privateMode = p; openGroup = null }.padding(vertical = 10.dp),
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(openGroup ?: "${tabs.size} TAB", style = SaoTypography.panelTitle, color = accent, modifier = Modifier.weight(1f).let { m -> if (openGroup != null) m.clickable { openGroup = null } else m })
             if (openGroup != null) {
@@ -218,9 +236,8 @@ fun TabsOverview(
                 Spacer(Modifier.width(6.dp))
                 SaoButton("BUBARKAN", color = Color(0xFF546E7A)) { groups[g]?.forEach { it.group = null }; openGroup = null; onGroupChanged() }
             } else {
-                SaoButton("+ TAB") { onNew(false) }
-                Spacer(Modifier.width(6.dp))
-                SaoButton("+ PENYAMARAN", color = Color(0xFF7E57C2)) { onNew(true) }
+                if (privateMode) SaoButton("+ TAB PENYAMARAN", color = Color(0xFF7E57C2)) { onNew(true) }
+                else SaoButton("+ TAB") { onNew(false) }
             }
         }
         Spacer(Modifier.height(10.dp))

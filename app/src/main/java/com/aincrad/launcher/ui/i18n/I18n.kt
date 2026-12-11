@@ -2081,6 +2081,9 @@ object L {
         m["DETEKSI DI FOTO: OFF"] = "DETECT IN PHOTO: OFF"
         m["Pindai QR"] = "Scan QR"
         m["Mulai "] = "Start "
+        m["+ TAB PENYAMARAN"] = "+ INCOGNITO TAB"
+        m["Lipat navigasi"] = "Fold navigation"
+        m["Navigasi"] = "Navigation"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

@@ -56,6 +56,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
@@ -377,7 +378,9 @@ class SaoBrowserActivity : SaoAppActivity() {
         }
 
         val bar = if (tab.incognito) Color(0xFF2A2140) else Color.Transparent
-        Column(Modifier.fillMaxSize().imePadding()) {
+        var navOpen by remember { mutableStateOf(false) }
+        Box(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.fillMaxSize()) {
             // Bilah atas
             Row(
                 Modifier.fillMaxWidth().background(bar).statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -533,16 +536,17 @@ class SaoBrowserActivity : SaoAppActivity() {
             if (tab.group != null && panel == null) GroupStrip(tabs, tab, { t -> current = tabs.indexOf(t).coerceAtLeast(0) }) {
                 newTab(false, group = tab.group, groupColor = tab.groupColor)
             }
-            // Bilah bawah
+        }
+            // Navigasi bawah terlipat jadi satu tombol bulat di kanan bawah (layar jelajah tidak terpotong)
             Row(
                 Modifier
-                    .fillMaxWidth()
-                    .background(if (tab.incognito) Color(0xFF2A2140) else SaoAppColors.Bg1.copy(alpha = 0.95f))
+                    .align(Alignment.BottomEnd)
                     .saoBottom()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(end = 12.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (navOpen) {
                 SaoRoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Mundur", tint = if (tab.canBack) Color.White else SaoAppColors.Muted) {
                     tab.webView?.let { if (it.canGoBack()) { tab.home = false; it.goBack() } }
                 }
@@ -552,6 +556,8 @@ class SaoBrowserActivity : SaoAppActivity() {
                 SaoRoundButton(Icons.Filled.Home, "Beranda", active = tab.home) { tab.home = true; panel = null; editing = false }
                 SaoRoundButton(Icons.Filled.Refresh, "Muat ulang") { if (!tab.home) tab.webView?.reload() }
                 SaoRoundButton(if (store.bookmarks.any { it.url == tab.url }) Icons.Filled.Star else Icons.Filled.StarBorder, "Bookmark") { panel = "bookmarks" }
+                }
+                SaoRoundButton(if (navOpen) Icons.Filled.Close else Icons.Filled.MoreHoriz, if (navOpen) "Lipat navigasi" else "Navigasi", active = navOpen, size = 46.dp) { navOpen = !navOpen }
             }
         }
 

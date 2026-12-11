@@ -87,15 +87,39 @@ class SaoGestureService : AccessibilityService() {
         if (!locked) ball?.visibility = View.VISIBLE
     }
 
+    /** Aplikasi bank/e-wallet sedang di depan: semua overlay SAO disembunyikan (banyak aplikasi bank menolak jendela melayang). */
+    private var bankFront = false
+
+    private fun isBankApp(pkg: String): Boolean {
+        if (pkg in BANK_PACKAGES) return true
+        val p = pkg.lowercase()
+        if (BANK_HINTS.any { p.contains(it) }) return true
+        return runCatching {
+            val label = packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString().lowercase()
+            BANK_HINTS.any { label.contains(it) }
+        }.getOrDefault(false)
+    }
+
+    private fun setBankFront(b: Boolean) {
+        if (bankFront == b) return
+        bankFront = b
+        if (b) closeMenu()
+        val vis = if (b || locked) View.GONE else View.VISIBLE
+        edges.forEach { it.visibility = vis }
+        bottom?.visibility = vis
+        ball?.visibility = if (ballHidden || b || locked) View.GONE else View.VISIBLE
+        if (b || locked || !islandWanted) island?.detach() else island?.attach()
+    }
+
     private fun setLocked(l: Boolean) {
         if (locked == l) return
         locked = l
         if (l) closeMenu() else ballHidden = false
-        val vis = if (l) View.GONE else View.VISIBLE
+        val vis = if (l || bankFront) View.GONE else View.VISIBLE
         edges.forEach { it.visibility = vis }
         bottom?.visibility = vis
         ball?.visibility = if (ballHidden) View.GONE else vis
-        if (l || !islandWanted) island?.detach() else island?.attach()
+        if (l || bankFront || !islandWanted) island?.detach() else island?.attach()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -125,6 +149,8 @@ class SaoGestureService : AccessibilityService() {
             setLocked(isKeyguard())
             val pkg = event.packageName?.toString().orEmpty()
             if (pkg == packageName) unhideBall()
+            // Keyboard / system UI tidak mengubah status; aplikasi lain menentukan mode bank
+            if (pkg.isNotEmpty() && pkg != "com.android.systemui" && !pkg.contains("inputmethod") && !pkg.contains("keyboard")) setBankFront(pkg != packageName && isBankApp(pkg))
             if (recentsAt > 0 && System.currentTimeMillis() - recentsAt < 1500 && pkg in RECENTS_PACKAGES) recentsAt = 0
         }
     }
@@ -595,6 +621,16 @@ private class HomeIconView(ctx: Context) : View(ctx) {
 }
 
 /** Paket yang menampilkan layar Recent Apps di berbagai HP. */
+/** Aplikasi bank / e-wallet Indonesia: overlay SAO disembunyikan saat aplikasi ini di depan. */
+private val BANK_PACKAGES = setOf(
+    "id.co.bankbkemobile.digitalbank", // SeaBank
+    "src.com.bni", "id.bni.wondr", "com.bca", "com.bca.mybca.omni", "com.bcadigital.blu", "id.bmri.livin", "id.co.bri.brimo",
+    "com.jago.digitalBanking", "com.btpn.dc", "id.co.cimbniaga.mobile.android", "com.ocbcnisp.onemobileapp", "com.bsm.activity2",
+    "net.myinfosys.PermataMobileX", "id.dana", "ovo.id", "com.gojek.gopay", "com.alloapp.yump", "com.bnc.finance",
+    "id.co.btn.mobilebanking.android", "com.danamon.dbank", "com.maybank2u.life",
+)
+private val BANK_HINTS = listOf("bank", "brimo", "livin", "wondr", "jenius", "m-banking", "mbanking")
+
 private val RECENTS_PACKAGES = setOf(
     "com.miui.home", "com.mi.android.globallauncher", "com.android.systemui",
     "com.android.launcher3", "com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher",
