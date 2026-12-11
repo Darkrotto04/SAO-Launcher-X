@@ -390,3 +390,45 @@ Mulai 	Start
 + TAB PENYAMARAN	+ INCOGNITO TAB
 Lipat navigasi	Fold navigation
 Navigasi	Navigation
+Pengelola sandi	Password manager
+Buka pengelola sandi	Open password manager
+PENGELOLA SANDI	PASSWORD MANAGER
++ TAMBAH	+ ADD
+IMPOR CHROME	IMPORT CHROME
+EKSPOR	EXPORT
+PERIKSA	CHECK
+Tawarkan simpan	Offer to save
+Isi otomatis	Auto-fill
+Cari situs atau nama pengguna	Search site or username
+PEMERIKSAAN SANDI	PASSWORD CHECKUP
+Dipakai ulang: 	Reused: 
+Lemah: 	Weak: 
+Ganti sandi yang dipakai di banyak situs atau yang pendek/sederhana.	Change passwords used on many sites or that are short/simple.
+Belum ada sandi. Login di situs mana pun, SAO Browser akan menawarkan untuk menyimpan. Atau impor dari Chrome.	No passwords yet. Sign in on any site and SAO Browser offers to save it. Or import from Chrome.
+(tanpa nama pengguna)	(no username)
+Tampilkan sandi	Show password
+Salin sandi	Copy password
+Impor dari Chrome	Import from Chrome
+PILIH FILE	PICK FILE
+Ekspor sandi?	Export passwords?
+Ekspor sandi	Export passwords
+File CSV berisi semua sandi tanpa enkripsi. Siapa pun yang memegang file itu bisa membacanya.	The CSV file holds every password unencrypted. Anyone who has the file can read them.
+Tambah sandi	Add password
+Ubah sandi	Edit password
+Situs (mis. accounts.google.com)	Site (e.g. accounts.google.com)
+Nama pengguna	Username
+Catatan	Note
+SALIN NAMA	COPY USERNAME
+Simpan sandi?	Save password?
+Perbarui sandi?	Update password?
+JANGAN UNTUK SITUS INI	NEVER FOR THIS SITE
+Isi sandi	Fill password
+Disimpan terenkripsi di HP ini. Dibuka dengan kunci layar.	Stored encrypted on this phone. Opened with your screen lock.
+Pasang kunci layar (PIN, pola atau sidik jari) dulu untuk melindungi sandi.	Set a screen lock (PIN, pattern or fingerprint) first to protect passwords.
+Konfirmasi bahwa ini kamu	Confirm it's you
+Verifikasi tidak tersedia	Verification not available
+File bukan ekspor sandi Chrome (butuh kolom url & password).	Not a Chrome password export (needs url & password columns).
+Sandi diimpor: 	Passwords imported: 
+. Hapus file CSV-nya sekarang, isinya tidak terenkripsi.	. Delete the CSV file now, it is not encrypted.
+Diekspor. Simpan file ini baik-baik, isinya tidak terenkripsi.	Exported. Keep this file safe, it is not encrypted.
+TAB BIASA	NORMAL TABS

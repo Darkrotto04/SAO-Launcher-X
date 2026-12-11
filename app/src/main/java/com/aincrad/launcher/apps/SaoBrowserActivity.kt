@@ -203,6 +203,36 @@ class BrowserTab(val id: Long, val incognito: Boolean) {
 class SaoBrowserActivity : SaoAppActivity() {
 
     private var pendingUrl by mutableStateOf<String?>(null)
+
+    // ---------------- Pengelola sandi (seperti Chrome: tawarkan simpan saat login, isi saat ada formulir login)
+    private class PwOffer(val host: String, val user: String, val pass: String, val isNew: Boolean)
+    private val vault by lazy { PasswordVault(this) }
+    private var pwOffer by mutableStateOf<PwOffer?>(null)
+    private var pwLoginHost by mutableStateOf<String?>(null)
+
+    inner class PwBridge(private val tab: BrowserTab) {
+        @android.webkit.JavascriptInterface
+        fun onSubmit(u: String?, p: String?) {
+            val pass = p ?: return
+            if (pass.isEmpty() || pass.length > 200) return
+            runOnUiThread {
+                val host = Uri.parse(tab.webView?.url ?: tab.url).host ?: return@runOnUiThread
+                if (!vault.offerSave || tab.incognito || host in vault.never) return@runOnUiThread
+                val isNew = vault.kindOf(host, u.orEmpty(), pass) ?: return@runOnUiThread
+                val cur = pwOffer
+                if (cur != null && cur.host == host && cur.pass == pass) return@runOnUiThread
+                pwOffer = PwOffer(host, u.orEmpty().take(200), pass, isNew)
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun hasLogin(b: Boolean) {
+            runOnUiThread {
+                val host = Uri.parse(tab.webView?.url ?: tab.url).host
+                if (b && host != null && tab === currentRef) pwLoginHost = host
+            }
+        }
+    }
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
     override fun onNewIntent(intent: Intent) {
@@ -233,6 +263,7 @@ class SaoBrowserActivity : SaoAppActivity() {
     private fun createWebView(ctx: Context, tab: BrowserTab, store: BrowserStore, onFullscreen: (View?) -> Unit): WebView =
         WebView(ctx).apply {
             applySettings(this, store, tab)
+            addJavascriptInterface(PwBridge(tab), "SaoPw")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val u = request.url
@@ -245,13 +276,17 @@ class SaoBrowserActivity : SaoAppActivity() {
                     return true
                 }
 
-                override fun onPageStarted(view: WebView, u: String, favicon: Bitmap?) { tab.url = u }
+                override fun onPageStarted(view: WebView, u: String, favicon: Bitmap?) {
+                    tab.url = u
+                    if (tab === currentRef) pwLoginHost = null
+                }
 
                 override fun onPageFinished(view: WebView, u: String) {
                     tab.url = u
                     tab.canBack = view.canGoBack()
                     tab.canForward = view.canGoForward()
                     if (!tab.incognito) store.addHistory(view.title.orEmpty(), u)
+                    if (store.javascript) view.evaluateJavascript(PW_CAPTURE_JS, null)
                 }
             }
             webChromeClient = object : WebChromeClient() {
@@ -446,6 +481,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                         if (tab.group != null) MenuItem("Tab baru di grup ini", { menu = false }) { newTab(false, group = tab.group, groupColor = tab.groupColor) }
                         MenuItem("Bookmark", { menu = false }) { panel = "bookmarks" }
                         MenuItem("Riwayat", { menu = false }) { panel = "history" }
+                        MenuItem("Pengelola sandi", { menu = false }) { pwAuthenticate(this@SaoBrowserActivity, "Buka pengelola sandi") { panel = "passwords" } }
                         MenuItem("Download", { menu = false }) { runCatching { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } }
                         MenuItem("Cari di halaman", { menu = false }) { finding = true; findQuery = "" }
                         MenuItem(if (tab.desktop) "✓ Situs desktop" else "Situs desktop", { menu = false }) {
@@ -526,6 +562,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                     "bookmarks" -> EntryPanel("BOOKMARK", store.bookmarks, "Belum ada bookmark. Ketuk ☆ di bilah alamat.", { open(it.url) }, { store.removeBookmark(it) }, null)
                     "history" -> EntryPanel("RIWAYAT", store.history, "Riwayat kosong.", { open(it.url) }, null) { store.clearHistory() }
                     "vpn" -> BrowserVpnPanel()
+                    "passwords" -> PasswordPanel(vault, this@SaoBrowserActivity)
                     "settings" -> SettingsPanel(store) {
                         tabs.forEach { t -> t.webView?.let { applySettings(it, store, t) } }
                     }
@@ -557,8 +594,47 @@ class SaoBrowserActivity : SaoAppActivity() {
                 SaoRoundButton(Icons.Filled.Refresh, "Muat ulang") { if (!tab.home) tab.webView?.reload() }
                 SaoRoundButton(if (store.bookmarks.any { it.url == tab.url }) Icons.Filled.Star else Icons.Filled.StarBorder, "Bookmark") { panel = "bookmarks" }
                 }
+                // Isi sandi tersimpan untuk formulir login di halaman ini
+                val loginHost = pwLoginHost
+                val matches = if (panel == null && vault.autoFill && loginHost != null && Uri.parse(tab.url).host == loginHost) vault.forSite(loginHost) else emptyList()
+                if (matches.isNotEmpty() && !navOpen) Box {
+                    var pick by remember { mutableStateOf(false) }
+                    Text(
+                        "🔑 " + com.aincrad.launcher.ui.i18n.tr("Isi sandi"), style = SaoTypography.chip, color = Color(0xFF0B1424),
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(accent).clickable {
+                            if (matches.size == 1) tab.webView?.evaluateJavascript(pwFillJs(matches[0].user, matches[0].pass), null) else pick = true
+                        }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                    DropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+                        matches.forEach { m ->
+                            DropdownMenuItem(text = { Text(m.user.ifBlank { m.host }) }, onClick = { pick = false; tab.webView?.evaluateJavascript(pwFillJs(m.user, m.pass), null) })
+                        }
+                    }
+                }
                 SaoRoundButton(if (navOpen) Icons.Filled.Close else Icons.Filled.MoreHoriz, if (navOpen) "Lipat navigasi" else "Navigasi", active = navOpen, size = 46.dp) { navOpen = !navOpen }
             }
+        }
+
+        pwOffer?.let { o ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { pwOffer = null },
+                title = { Text(if (o.isNew) "Simpan sandi?" else "Perbarui sandi?") },
+                text = {
+                    Column {
+                        Text(o.host, style = SaoTypography.chip)
+                        Text(o.user.ifBlank { "(tanpa nama pengguna)" }, style = SaoTypography.itemCaption)
+                        Text("•".repeat(o.pass.length.coerceAtMost(12)), style = SaoTypography.itemCaption)
+                        Text("Disimpan terenkripsi di HP ini. Dibuka dengan kunci layar.", style = SaoTypography.itemCaption, color = SaoAppColors.Muted)
+                    }
+                },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { vault.put(PwEntry(o.host, o.user, o.pass)); pwOffer = null }) { Text(if (o.isNew) "SIMPAN" else "PERBARUI") } },
+                dismissButton = {
+                    Row {
+                        androidx.compose.material3.TextButton(onClick = { vault.never.add(o.host); vault.saveSettings(); pwOffer = null }) { Text("JANGAN UNTUK SITUS INI") }
+                        androidx.compose.material3.TextButton(onClick = { pwOffer = null }) { Text("NANTI") }
+                    }
+                },
+            )
         }
 
         linkMenu?.let { link ->
