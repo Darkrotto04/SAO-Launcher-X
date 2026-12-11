@@ -308,7 +308,7 @@ class SaoBrowserActivity : SaoAppActivity() {
                 if (prof != null) runCatching { androidx.webkit.WebViewCompat.setProfile(this, prof) }
                 else if (!warnedNoProfile) {
                     warnedNoProfile = true
-                    Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("WebView HP ini belum mendukung profil terpisah. Perbarui \"Android System WebView\" di Play Store agar penyamaran benar-benar terpisah."), Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, com.aincrad.launcher.ui.i18n.tr("WebView HP ini belum mendukung profil terpisah. Perbarui «Android System WebView» di Play Store agar penyamaran benar-benar terpisah."), Toast.LENGTH_LONG).show()
                 }
                 settings.saveFormData = false
             }

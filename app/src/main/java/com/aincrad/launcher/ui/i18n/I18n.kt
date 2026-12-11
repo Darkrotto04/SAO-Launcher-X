@@ -2126,7 +2126,7 @@ object L {
         m[". Hapus file CSV-nya sekarang, isinya tidak terenkripsi."] = ". Delete the CSV file now, it is not encrypted."
         m["Diekspor. Simpan file ini baik-baik, isinya tidak terenkripsi."] = "Exported. Keep this file safe, it is not encrypted."
         m["TAB BIASA"] = "NORMAL TABS"
-        m["WebView HP ini belum mendukung profil terpisah. Perbarui "Android System WebView" di Play Store agar penyamaran benar-benar terpisah."] = "This phone's WebView does not support separate profiles yet. Update "Android System WebView" in the Play Store so incognito is fully separate."
+        m["WebView HP ini belum mendukung profil terpisah. Perbarui «Android System WebView» di Play Store agar penyamaran benar-benar terpisah."] = "This phone's WebView does not support separate profiles yet. Update «Android System WebView» in the Play Store so incognito is fully separate."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
