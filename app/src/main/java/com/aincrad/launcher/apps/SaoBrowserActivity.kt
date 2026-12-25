@@ -536,6 +536,14 @@ class SaoBrowserActivity : SaoAppActivity() {
                         Icon(Icons.Filled.Close, contentDescription = "Hapus", tint = SaoAppColors.Muted, modifier = Modifier.size(18.dp).clickable { address = "" })
                     } else if (!tab.home) {
                         val marked = store.bookmarks.any { it.url == tab.url }
+                        // Muat ulang / hentikan (seperti Chrome)
+                        val loading = tab.progress in 0..99
+                        Icon(
+                            if (loading) Icons.Filled.Close else Icons.Filled.Refresh, contentDescription = if (loading) "Hentikan" else "Muat ulang",
+                            tint = SaoAppColors.Muted,
+                            modifier = Modifier.size(20.dp).clickable { tab.webView?.let { if (loading) it.stopLoading() else it.reload() } },
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Icon(
                             if (marked) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = "Bookmark",
                             tint = if (marked) Color(0xFFFFD54F) else SaoAppColors.Muted,
@@ -620,8 +628,16 @@ class SaoBrowserActivity : SaoAppActivity() {
                             }
                             w.setFindListener { active, count, _ -> findInfo = if (count == 0) "0/0" else "${active + 1}/$count" }
                             (w.parent as? ViewGroup)?.removeView(w)
-                            FrameLayout(c).apply { addView(w, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
+                            // Tarik ke bawah di atas halaman = muat ulang
+                            androidx.swiperefreshlayout.widget.SwipeRefreshLayout(c).apply {
+                                addView(w, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                                setColorSchemeColors(android.graphics.Color.rgb(100, 200, 255))
+                                setProgressBackgroundColorSchemeColor(android.graphics.Color.rgb(16, 26, 42))
+                                setOnChildScrollUpCallback { _, _ -> w.scrollY > 0 }
+                                setOnRefreshListener { w.reload() }
+                            }
                         },
+                        update = { srl -> if (tab.progress >= 100) srl.isRefreshing = false },
                         onRelease = { fl -> fl.removeAllViews() },
                     )
                 }

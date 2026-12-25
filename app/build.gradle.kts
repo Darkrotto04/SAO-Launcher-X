@@ -112,6 +112,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     // Proxy khusus browser (ProxyController)
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.media:media:1.7.0")
 
     // Penyimpanan pengaturan launcher (nama player, tema, volume SFX, favorit)
