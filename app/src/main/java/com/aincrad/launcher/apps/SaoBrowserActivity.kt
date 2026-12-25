@@ -126,7 +126,8 @@ data class WebEntry(val title: String, val url: String, val time: Long = System.
 /** Setelan & data browser (SharedPreferences). */
 class BrowserStore(ctx: Context) {
     private val p = ctx.getSharedPreferences("sao_browser", Context.MODE_PRIVATE)
-    var engine by mutableIntStateOf(p.getInt("engine", 0))
+    // Default Google; pilihan lama (mis. Ecosia) direset sekali ke Google lewat kunci baru "engine_v2"
+    var engine by mutableIntStateOf(p.getInt("engine_v2", 0))
     var javascript by mutableStateOf(p.getBoolean("js", true))
     var blockPopups by mutableStateOf(p.getBoolean("popups", true))
     var textZoom by mutableIntStateOf(p.getInt("zoom", 100))
@@ -137,7 +138,7 @@ class BrowserStore(ctx: Context) {
     val history = mutableStateListOf<WebEntry>().apply { addAll(load("history")) }
 
     fun saveSettings() {
-        p.edit().putInt("engine", engine).putBoolean("js", javascript).putBoolean("popups", blockPopups)
+        p.edit().putInt("engine_v2", engine).putBoolean("js", javascript).putBoolean("popups", blockPopups)
             .putInt("zoom", textZoom).putBoolean("dark", darkPages).putBoolean("history_on", saveHistory)
             .putBoolean("3pc", thirdPartyCookies).apply()
     }
