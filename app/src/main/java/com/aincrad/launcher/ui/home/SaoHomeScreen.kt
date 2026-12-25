@@ -171,6 +171,19 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
     var hiveOpen by remember { mutableStateOf(false) }
     var wallpaperOpen by remember { mutableStateOf(false) }
     var widgetSettings by remember { mutableStateOf<String?>(null) }
+    viewModel.browserChoice?.let { app ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = viewModel::dismissBrowserChoice,
+            title = { Text(com.aincrad.launcher.ui.i18n.tr("Buka dengan")) },
+            text = { Text(com.aincrad.launcher.ui.i18n.tr("Pilih browser untuk membuka") + " " + app.label + ".") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { viewModel.chooseBrowser(false) }) { Text(app.label.uppercase()) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { viewModel.chooseBrowser(true) }) { Text("SAO BROWSER") }
+            },
+        )
+    }
     var weatherOpen by remember { mutableStateOf(false) }
     if (wallpaperOpen) com.aincrad.launcher.ui.components.SaoWallpaperDialog(
         style = state.homeStyle, onStyle = viewModel::setHomeStyle,

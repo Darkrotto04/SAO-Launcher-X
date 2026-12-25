@@ -2136,6 +2136,7 @@ object L {
         m["TUTUP TAB"] = "CLOSE TAB"
         m["TUTUP SEMUA"] = "CLOSE ALL"
         m["Hentikan"] = "Stop"
+        m["Pilih browser untuk membuka"] = "Choose a browser to open"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

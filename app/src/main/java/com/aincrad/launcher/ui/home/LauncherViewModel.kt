@@ -1657,7 +1657,27 @@ class LauncherViewModel(
 
     // ------------------------------------------------------------------ helper
 
+    /** Aplikasi browser yang menunggu pilihan: buka aslinya (mis. Chrome) atau SAO Browser. */
+    var browserChoice by androidx.compose.runtime.mutableStateOf<AppInfo?>(null)
+        private set
+
+    fun chooseBrowser(useSao: Boolean) {
+        val app = browserChoice ?: return
+        browserChoice = null
+        if (appRepository.launchApp(app, sao = useSao)) {
+            closeMenu()
+            viewModelScope.launch { announceLevelUp(characterRepo.onAppLaunched()) }
+        } else showInfo("Gagal membuka ${app.label}.")
+    }
+
+    fun dismissBrowserChoice() { browserChoice = null }
+
     private fun launchApp(app: AppInfo) {
+        // Browser (Chrome dll.): tanyakan dulu, buka aslinya atau SAO Browser
+        if (saoAppsEnabled && appRepository.saoActivityFor(app.packageName)?.endsWith("SaoBrowserActivity") == true) {
+            browserChoice = app
+            return
+        }
         // Contacts Xiaomi (com.android.contacts) berisi Telepon & Kontak: hanya ikon Telepon yang dialihkan.
         val redirect = saoAppsEnabled && !(app.packageName == "com.android.contacts" && !app.activityName.contains("Dial", ignoreCase = true) && !app.label.contains("Telepon") && !app.label.contains("Phone"))
         if (appRepository.launchApp(app, sao = redirect)) {

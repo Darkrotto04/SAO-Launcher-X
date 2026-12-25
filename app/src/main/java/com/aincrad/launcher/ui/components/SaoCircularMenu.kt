@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 enum class SaoMenuCategory(val label: String, val icon: ImageVector) {
     PROFILE("Player", Icons.Filled.Person),
     INVENTORY("Items", Icons.Filled.Backpack),
-    SKILLS("Skills", SwordIcon),
+    SKILLS("Skills", CrossedSwordsIcon),
     PARTY("Party", Icons.Filled.Groups),
     CONTACTS("Contacts", Icons.Filled.Contacts),
     SYSTEM("System", Icons.Filled.Settings),
@@ -307,6 +307,25 @@ val SwordIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
         addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M7.2,15.4 L8.6,16.8 L5.2,20.2 L3.8,18.8 Z").toNodes(), fill = ink)
         // Pommel
         addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M3.6,19.2 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z").toNodes(), fill = ink)
+    }.build()
+}
+
+/** Dua pedang bersilang (seperti logo SAO Launcher X). */
+val CrossedSwordsIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("CrossedSwords", 24.dp, 24.dp, 24f, 24f).apply {
+        val ink = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black)
+        val parts = listOf(
+            "M21.6,2.4 L21.2,5.6 L10.9,15.9 L8.1,13.1 L18.4,2.8 Z",
+            "M5.2,12.6 L6.6,11.2 L12.8,17.4 L11.4,18.8 Z",
+            "M7.2,15.4 L8.6,16.8 L5.2,20.2 L3.8,18.8 Z",
+            "M3.6,19.2 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z",
+        )
+        // Pedang 1: bilah ke kanan atas
+        parts.forEach { addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toNodes(), fill = ink) }
+        // Pedang 2: dicerminkan horizontal (bilah ke kiri atas)
+        addGroup(name = "mirror", pivotX = 12f, pivotY = 12f, scaleX = -1f)
+        parts.forEach { addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toNodes(), fill = ink) }
+        clearGroup()
     }.build()
 }
 
