@@ -226,6 +226,8 @@ func _raw_height(x: float, z: float, biome: String, amp: float) -> float:
 	return h
 
 func height_at(x: float, z: float) -> float:
+	if heights.size() < nx * nz or nx < 2:
+		return 0.0
 	var fx: float = clamp((x + W * 0.5) / RES, 0.0, nx - 1.001)
 	var fz: float = clamp((z + H * 0.5) / RES, 0.0, nz - 1.001)
 	var ix := int(fx)

@@ -437,7 +437,7 @@ func city_walls(c: Color, roof: Color, h := 9.0, torch := false) -> void:
 				gaps.append(float(g[1]))
 		gaps.sort()
 		var cur := a
-		var horizontal := side == "n" or side == "s"
+		var horizontal: bool = side == "n" or side == "s"
 		for gc in gaps:
 			var gp := Vector2(gc, a.y) if horizontal else Vector2(a.x, gc)
 			var off := Vector2(7.0, 0) if horizontal else Vector2(0, 7.0)
@@ -1020,7 +1020,7 @@ void fragment() {
 func houses(points: Array, tint := Color(1, 1, 1), s := KS) -> void:
 	for p in points:
 		var q: Vector3 = p   # x, z, rot
-		var path := B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
+		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
 		model(path, q.x, q.y, s * rng.randf_range(0.95, 1.15), q.z, 4.5, tint)
 
 # ===========================================================================
