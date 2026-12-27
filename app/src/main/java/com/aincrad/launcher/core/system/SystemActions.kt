@@ -309,4 +309,12 @@ class SystemActions(context: Context) {
             "com.apple.android.music",
         )
     }
+
+    /** Buka dunia 3D (Godot) dengan sesi karakter. */
+    fun launch3D(session: org.json.JSONObject) = runCatching {
+        com.aincrad.launcher.world3d.World3dLink.launch(appContext, session)
+    }.isSuccess
+
+    /** Hasil dunia 3D (kill & tujuan keluar) yang belum diproses. */
+    fun consume3D() = com.aincrad.launcher.world3d.World3dLink.consume(appContext)
 }

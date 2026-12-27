@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# CI: ambil aset 3D + Godot 4.5.1, impor proyek, uji jalan (--smoke), lalu stage ke app/godot-assets.
+# SAO_SHOTS=<dir> + xvfb: ikut ambil tangkapan layar tiap area (renderer OpenGL).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+bash tools/fetch_3d_assets.sh
+GD="${RUNNER_TEMP:-/tmp}/godot"
+if [ ! -x "$GD/godot" ]; then
+  mkdir -p "$GD"
+  curl -sSL -o "$GD/g.zip" https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip
+  unzip -q -o "$GD/g.zip" -d "$GD"
+  mv "$GD"/Godot_v4.5.1-stable_linux.x86_64 "$GD/godot"
+  chmod +x "$GD/godot"
+fi
+G="$GD/godot"
+echo "::group::Godot import"
+"$G" --headless --path godot --import 2>&1 | tail -40 || true
+echo "::endgroup::"
+echo "::group::Smoke test"
+set +e
+"$G" --headless --path godot --quit-after 6000 -- --smoke > smoke.log 2>&1
+set -e
+cat smoke.log | grep -v "^$" | tail -80
+echo "::endgroup::"
+if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script|Invalid call|Invalid access|Invalid get index|Invalid set index" smoke.log; then
+  echo "::error::GDScript error di smoke test"; grep -nE -A3 "SCRIPT ERROR|Parse Error|Failed to load" smoke.log | head -60; exit 1
+fi
+grep -q "SMOKE OK" smoke.log || { echo "::error::smoke test tidak selesai"; exit 1; }
+if [ -n "${SAO_SHOTS:-}" ]; then
+  mkdir -p "$SAO_SHOTS"
+  set +e
+  xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
+    --resolution 1280x720 --quit-after 9000 -- --smoke > shots.log 2>&1
+  set -e
+  grep -E "SMOKE|SHADER ERROR|SCRIPT ERROR|ERROR" shots.log | head -60 || true
+  ls -la "$SAO_SHOTS" || true
+fi
+python3 tools/stage_godot.py

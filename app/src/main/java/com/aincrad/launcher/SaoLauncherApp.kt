@@ -26,7 +26,18 @@ class SaoLauncherApp : Application() {
             previous?.uncaughtException(thread, error)
         }
         com.aincrad.launcher.ui.i18n.L.init(this)
+        // Proses dunia 3D (Godot) tidak butuh repositori launcher: jangan buka DataStore dua kali.
+        if (isWorld3dProcess()) return
         container = AppContainer(this)
+    }
+
+    private fun isWorld3dProcess(): Boolean {
+        val name = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            getProcessName()
+        } else {
+            runCatching { java.io.File("/proc/self/cmdline").readText().trim('\u0000', ' ') }.getOrDefault("")
+        }
+        return name.endsWith(":world3d")
     }
 }
 

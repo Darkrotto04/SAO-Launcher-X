@@ -1,0 +1,452 @@
+extends Node3D
+## Karakter pemain: model KayKit per job, gerak dari joystick relatif kamera, kombo 3 langkah,
+## skill job, dodge dengan i-frame, proyektil untuk job jarak jauh, regen di luar pertempuran.
+
+const Chars = preload("res://scripts/chars.gd")
+
+## model, sembunyikan, jarak, jeda serangan, kombo animasi, skill, warna, proyektil, kritikal
+const CLASSES := {
+	"KNIGHT": {
+		"model": "Knight", "hide": ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Spike_Shield", "2H_Sword"],
+		"range": 2.7, "period": 0.55, "combo": ["1H_Melee_Attack_Chop", "1H_Melee_Attack_Slice_Diagonal", "1H_Melee_Attack_Slice_Horizontal"],
+		"skill": "2H_Melee_Attack_Spin", "skill_kind": "spin", "col": Color(0.55, 0.8, 1.0), "shot": "", "crit": 0.10,
+	},
+	"SWORDSMAN": {
+		"model": "Knight", "hide": ["1H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "Knight_Helmet"],
+		"range": 3.1, "period": 0.68, "combo": ["2H_Melee_Attack_Chop", "2H_Melee_Attack_Slice", "2H_Melee_Attack_Stab"],
+		"skill": "2H_Melee_Attack_Spinning", "skill_kind": "spin", "col": Color(1.0, 0.75, 0.3), "shot": "", "crit": 0.12,
+	},
+	"ASSASSIN": {
+		"model": "Rogue_Hooded", "hide": ["1H_Crossbow", "2H_Crossbow", "Throwable"],
+		"range": 2.3, "period": 0.36, "combo": ["Dualwield_Melee_Attack_Chop", "Dualwield_Melee_Attack_Slice", "Dualwield_Melee_Attack_Stab"],
+		"skill": "Dualwield_Melee_Attack_Stab", "skill_kind": "shadow", "col": Color(0.75, 0.4, 1.0), "shot": "", "crit": 0.25,
+	},
+	"ARCHER": {
+		"model": "Rogue", "hide": ["Knife", "Knife_Offhand", "1H_Crossbow", "Throwable"],
+		"range": 22.0, "period": 0.72, "combo": ["2H_Ranged_Shoot", "2H_Ranged_Shoot", "2H_Ranged_Shoot"],
+		"skill": "2H_Ranged_Shoot", "skill_kind": "volley", "col": Color(0.6, 1.0, 0.5), "shot": "arrow", "crit": 0.15,
+	},
+	"MAGE": {
+		"model": "Mage", "hide": ["Spellbook", "Spellbook_open", "1H_Wand"],
+		"range": 20.0, "period": 0.82, "combo": ["Spellcast_Shoot", "Spellcast_Shoot", "Spellcast_Long"],
+		"skill": "Spellcast_Long", "skill_kind": "meteor", "col": Color(0.45, 0.65, 1.0), "shot": "orb", "crit": 0.10,
+	},
+	"CLERIC": {
+		"model": "Mage", "hide": ["2H_Staff", "Spellbook"],
+		"range": 18.0, "period": 0.78, "combo": ["Spellcast_Shoot", "Spellcast_Shoot", "Spellcast_Shoot"],
+		"skill": "Spellcast_Raise", "skill_kind": "heal", "col": Color(1.0, 0.92, 0.5), "shot": "holy", "crit": 0.08,
+	},
+}
+
+const SKILL_CD := 7.0
+const SKILL_MP := 18
+const DODGE_CD := 1.0
+const RUN := 7.2
+const WALK := 3.0
+
+var cls := "KNIGHT"
+var cdata: Dictionary
+var display := "Player"
+var level := 1
+var hp := 100
+var max_hp := 100
+var mp := 50
+var max_mp := 50
+var atk := 20
+var defense := 5
+var alive := true
+var yaw := 0.0
+var attack_cd := 0.0
+var skill_cd := 0.0
+var dodge_cd := 0.0
+var iframe := 0.0
+var dodge_t := 0.0
+var dodge_dir := Vector3.ZERO
+var combo := 0
+var combo_window := 0.0
+var busy := 0.0         # animasi serangan menahan gerak
+var since_hurt := 99.0
+var chase: Node3D = null
+var moving := false
+var radius := 0.45
+
+var world: Node3D
+var fx: Node3D
+var main: Node
+var anim: AnimationPlayer
+var model: Node3D
+var _pending: Array = []   # [waktu, Callable]
+var _hp_acc := 0.0
+var _mp_acc := 0.0
+
+func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
+	world = w
+	fx = f
+	main = m
+	cls = str(s.get("cls", "KNIGHT")).to_upper()
+	if not CLASSES.has(cls):
+		cls = "KNIGHT"
+	cdata = CLASSES[cls]
+	display = str(s.get("name", "Player"))
+	level = int(s.get("level", 1))
+	max_hp = maxi(1, int(s.get("maxHp", 100)))
+	max_mp = maxi(1, int(s.get("maxMp", 50)))
+	hp = clampi(int(s.get("hp", max_hp)), 1, max_hp)
+	mp = max_mp
+	atk = maxi(1, int(s.get("atk", 20)))
+	defense = maxi(0, int(s.get("def", 5)))
+	var d := Chars.load_model("res://assets/chars/%s.glb" % cdata["model"], cdata["hide"], 1.8)
+	if d["root"]:
+		model = d["root"]
+		anim = d["anim"]
+		if cls == "CLERIC":
+			Chars.tint(d["meshes"], Color(1.15, 1.1, 1.0))
+	else:
+		# cadangan bila aset tidak ada: kapsul sederhana
+		model = Node3D.new()
+		var cap := MeshInstance3D.new()
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.35
+		cm.height = 1.8
+		cap.mesh = cm
+		cap.position.y = 0.9
+		model.add_child(cap)
+	add_child(model)
+	# lingkaran target di kaki
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.55
+	tm.outer_radius = 0.62
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.albedo_color = Color(0.4, 0.9, 1.0, 0.6)
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tm.material = rm
+	ring.mesh = tm
+	ring.scale = Vector3(1, 0.2, 1)
+	ring.position.y = 0.05
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	Chars.play_any(anim, ["Idle"])
+
+func place_at(p: Vector3, face_yaw: float) -> void:
+	position = p
+	position.y = world.call("height_at", p.x, p.z)
+	yaw = face_yaw
+	rotation.y = yaw
+	chase = null
+	_pending.clear()
+
+func is_melee() -> bool:
+	return str(cdata["shot"]) == ""
+
+# ---------------------------------------------------------------------------
+# Per frame
+# ---------------------------------------------------------------------------
+
+func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
+	attack_cd -= delta
+	skill_cd = maxf(skill_cd - delta, 0.0)
+	dodge_cd = maxf(dodge_cd - delta, 0.0)
+	iframe = maxf(iframe - delta, 0.0)
+	busy = maxf(busy - delta, 0.0)
+	since_hurt += delta
+	combo_window -= delta
+	if combo_window <= 0.0:
+		combo = 0
+	# jadwal hit / proyektil
+	var i := 0
+	while i < _pending.size():
+		_pending[i][0] -= delta
+		if _pending[i][0] <= 0.0:
+			var cb: Callable = _pending[i][1]
+			_pending.remove_at(i)
+			if alive and cb.is_valid():
+				cb.call()
+			continue
+		i += 1
+	if not alive:
+		return
+	# regen
+	if since_hurt > 6.0 and hp < max_hp:
+		_hp_acc += max_hp * 0.03 * delta
+	if mp < max_mp:
+		_mp_acc += max_mp * (0.04 if since_hurt > 6.0 else 0.015) * delta
+	if _hp_acc >= 1.0:
+		hp = mini(max_hp, hp + int(_hp_acc))
+		_hp_acc -= int(_hp_acc)
+	if _mp_acc >= 1.0:
+		mp = mini(max_mp, mp + int(_mp_acc))
+		_mp_acc -= int(_mp_acc)
+	var move := Vector3.ZERO
+	var spd := 0.0
+	if dodge_t > 0.0:
+		dodge_t -= delta
+		move = dodge_dir
+		spd = 24.0
+	elif stick.length() > 0.12:
+		chase = null
+		var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+		var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
+		move = (right * stick.x + fwd * (-stick.y)).normalized()
+		spd = WALK if stick.length() < 0.55 else RUN
+		if busy > 0.0:
+			spd *= 0.25
+	elif chase and is_instance_valid(chase) and chase.get("alive"):
+		var to := chase.position - position
+		to.y = 0.0
+		var reach: float = float(cdata["range"]) + float(chase.get("radius"))
+		if to.length() > reach - 0.3:
+			move = to.normalized()
+			spd = RUN
+		else:
+			chase = null
+			attack()
+	else:
+		chase = null
+	moving = spd > 0.0 and move.length() > 0.01
+	if moving:
+		var np := Vector2(position.x, position.z) + Vector2(move.x, move.z) * spd * delta
+		np = world.call("push_out", np, radius)
+		if not world.call("walkable", np.x, np.y):
+			# meluncur di sepanjang dinding
+			var nx := Vector2(np.x, position.z)
+			var nz := Vector2(position.x, np.y)
+			if world.call("walkable", nx.x, nx.y):
+				np = nx
+			elif world.call("walkable", nz.x, nz.y):
+				np = nz
+			else:
+				np = Vector2(position.x, position.z)
+		position.x = np.x
+		position.z = np.y
+		if dodge_t <= 0.0 and busy <= 0.0:
+			yaw = lerp_angle(yaw, atan2(move.x, move.z), clampf(delta * 14.0, 0.0, 1.0))
+	var gy: float = world.call("height_at", position.x, position.z)
+	position.y = lerpf(position.y, gy, clampf(delta * 20.0, 0.0, 1.0))
+	rotation.y = yaw
+	_animate(stick.length())
+
+func _animate(stick_len: float) -> void:
+	if anim == null:
+		return
+	if dodge_t > 0.0 or busy > 0.0:
+		return
+	var cur := anim.current_animation
+	if (cur.contains("Attack") or cur.contains("Spell") or cur.contains("Ranged") or cur.begins_with("Hit") or cur.begins_with("Dodge")) and anim.is_playing():
+		if not moving:
+			return
+	if moving:
+		if stick_len > 0.0 and stick_len < 0.55:
+			Chars.play_any(anim, ["Walking_A", "Walking_B"], 0.2)
+		else:
+			Chars.play_any(anim, ["Running_A", "Running_B"], 0.18, 1.05)
+	else:
+		Chars.play_any(anim, ["Idle"] if since_hurt > 5.0 else ["2H_Melee_Idle", "Idle_Combat", "Idle"], 0.25)
+
+# ---------------------------------------------------------------------------
+# Aksi
+# ---------------------------------------------------------------------------
+
+func _face_target(t: Node3D) -> void:
+	if t:
+		yaw = atan2(t.position.x - position.x, t.position.z - position.z)
+		rotation.y = yaw
+
+func attack() -> void:
+	if not alive or attack_cd > 0.0 or dodge_t > 0.0:
+		return
+	var rng: float = float(cdata["range"])
+	var target: Node3D = main.call("pick_target", position, yaw, rng + 1.5 if is_melee() else rng)
+	if target == null and is_melee():
+		# lari ke target terdekat dalam 12 m
+		var far: Node3D = main.call("pick_target", position, yaw, 12.0)
+		if far:
+			chase = far
+			return
+	_face_target(target)
+	var step := combo
+	combo = (combo + 1) % 3
+	combo_window = 1.1
+	attack_cd = float(cdata["period"]) * (1.15 if step == 2 else 1.0)
+	busy = float(cdata["period"]) * 0.7
+	var names: Array = cdata["combo"]
+	Chars.play_any(anim, [names[step], names[0]], 0.06, 1.35, true)
+	var mul := 1.0 if step < 2 else 1.5
+	var col: Color = cdata["col"]
+	if is_melee():
+		_later(0.2, func():
+			var reach := float(cdata["range"]) + (0.8 if step == 2 else 0.0)
+			var origin := position + Vector3(sin(yaw), 0, cos(yaw)) * reach * 0.5
+			fx.call("slash", position + Vector3(0, 1.1, 0) + Vector3(sin(yaw), 0, cos(yaw)) * 0.9, yaw, col, reach * 0.7, 0.3 if step == 1 else (-0.3 if step == 0 else 0.0))
+			var hit_any := false
+			for m in main.call("monsters_near", origin, reach * 0.75 + (1.0 if step == 2 else 0.0)):
+				var mn: Node3D = m
+				_deal(mn, mul)
+				hit_any = true
+				if step != 2:
+					break
+			if hit_any:
+				main.call("hit_stop", 0.04 if step < 2 else 0.08)
+		)
+	else:
+		_later(0.25, func():
+			if target and is_instance_valid(target) and target.get("alive"):
+				var from := position + Vector3(0, 1.3, 0) + Vector3(sin(yaw), 0, cos(yaw)) * 0.5
+				var to := target.position + Vector3(0, float(target.get("height")) * 0.6 + (2.2 if target.get("flying") else 0.0), 0)
+				var tg := target
+				fx.call("shot", from, to, cdata["shot"], func():
+					if is_instance_valid(tg) and tg.get("alive"):
+						_deal(tg, mul)
+				)
+			else:
+				var from2 := position + Vector3(0, 1.3, 0)
+				fx.call("shot", from2, from2 + Vector3(sin(yaw), 0, cos(yaw)) * rng, cdata["shot"], Callable())
+		)
+
+func skill() -> void:
+	if not alive or skill_cd > 0.0 or dodge_t > 0.0:
+		return
+	if mp < SKILL_MP:
+		main.call("toast", Bridge.t("MP tidak cukup"))
+		return
+	mp -= SKILL_MP
+	skill_cd = SKILL_CD
+	busy = 0.8
+	var col: Color = cdata["col"]
+	Chars.play_any(anim, [cdata["skill"], cdata["combo"][0]], 0.06, 1.1, true)
+	match str(cdata["skill_kind"]):
+		"spin":
+			_later(0.3, func():
+				fx.call("ring", position, col, 6.0, 0.4)
+				fx.call("slash", position + Vector3(0, 1.0, 0), yaw, col, 4.5, 0.0)
+				for m in main.call("monsters_near", position, 6.0):
+					_deal(m, 2.3)
+				main.call("shake", 0.35)
+			)
+		"shadow":
+			var t: Node3D = main.call("pick_target", position, yaw, 14.0)
+			if t:
+				var behind := t.position - Vector3(sin(t.rotation.y), 0, cos(t.rotation.y)) * (float(t.get("radius")) + 1.0)
+				if world.call("walkable", behind.x, behind.z):
+					fx.call("burst", position + Vector3(0, 1, 0), col, 18, 4.0)
+					position = behind
+					position.y = world.call("height_at", behind.x, behind.z)
+				_face_target(t)
+				iframe = 0.5
+				_later(0.15, func():
+					if is_instance_valid(t) and t.get("alive"):
+						fx.call("slash", t.position + Vector3(0, 1.0, 0), yaw, col, 2.2, 0.6)
+						_deal(t, 3.2, true)
+						main.call("hit_stop", 0.1)
+				)
+		"volley":
+			var targets: Array = main.call("monsters_near", position, 22.0)
+			var n := 0
+			for m in targets:
+				if n >= 5:
+					break
+				var mn: Node3D = m
+				var delay := 0.2 + n * 0.08
+				_later(delay, func():
+					if is_instance_valid(mn) and mn.get("alive"):
+						fx.call("shot", position + Vector3(0, 1.4, 0), mn.position + Vector3(0, 1.0 + (2.2 if mn.get("flying") else 0.0), 0), "arrow", func():
+							if is_instance_valid(mn) and mn.get("alive"):
+								_deal(mn, 1.5)
+						)
+				)
+				n += 1
+			if n == 0:
+				fx.call("ring", position, col, 3.0)
+		"meteor":
+			var t2: Node3D = main.call("pick_target", position, yaw, 22.0)
+			var at := t2.position if t2 else position + Vector3(sin(yaw), 0, cos(yaw)) * 8.0
+			_face_target(t2)
+			at.y = world.call("height_at", at.x, at.z)
+			fx.call("telegraph", at, 6.0, 0.6, func():
+				fx.call("burst", at + Vector3(0, 0.6, 0), Color(1.0, 0.55, 0.2), 36, 9.0)
+				fx.call("ring", at, Color(1.0, 0.5, 0.2), 6.5, 0.45)
+				for m in main.call("monsters_near", at, 6.0):
+					_deal(m, 2.6)
+				main.call("shake", 0.45)
+			)
+		"heal":
+			_later(0.35, func():
+				var amt := int(max_hp * 0.3)
+				hp = mini(max_hp, hp + amt)
+				fx.call("number", position + Vector3(0, 2.2, 0), "+%d" % amt, 3)
+				fx.call("ring", position, col, 6.0, 0.6)
+				fx.call("burst", position + Vector3(0, 1.0, 0), col, 24, 3.0)
+				for m in main.call("monsters_near", position, 6.0):
+					_deal(m, 1.4)
+			)
+
+func dodge(stick: Vector2, cam_yaw: float) -> void:
+	if not alive or dodge_cd > 0.0:
+		return
+	dodge_cd = DODGE_CD
+	var dir := Vector3(sin(yaw), 0, cos(yaw))
+	if stick.length() > 0.2:
+		var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+		var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
+		dir = (right * stick.x + fwd * (-stick.y)).normalized()
+	dodge_dir = dir
+	dodge_t = 0.28
+	iframe = 0.45
+	busy = 0.0
+	chase = null
+	yaw = atan2(dir.x, dir.z)
+	Chars.play_any(anim, ["Dodge_Forward", "Roll"], 0.05, 1.3, true)
+	fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.8, 0.9, 1.0), 10, 3.0)
+
+func _deal(m: Node3D, mul: float, force_crit := false) -> void:
+	if m == null or not is_instance_valid(m) or not m.get("alive"):
+		return
+	var crit := force_crit or randf() < float(cdata["crit"])
+	var mdef: int = int(m.get("defense"))
+	var dmg := maxi(1, int((atk * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if crit else 1.0)))
+	var killed: bool = m.call("take_damage", dmg, crit, position)
+	fx.call("burst", m.position + Vector3(0, float(m.get("height")) * 0.6 + (2.2 if m.get("flying") else 0.0), 0), cdata["col"], 8, 4.0)
+	if killed:
+		main.call("on_kill", m)
+
+func _later(t: float, cb: Callable) -> void:
+	_pending.append([t, cb])
+
+func hurt(dmg: int, from: Vector3) -> void:
+	if not alive:
+		return
+	if iframe > 0.0:
+		fx.call("number", position + Vector3(0, 2.0, 0), "MISS", 4)
+		return
+	hp -= dmg
+	since_hurt = 0.0
+	fx.call("number", position + Vector3(0, 2.0, 0), str(dmg), 2)
+	main.call("shake", 0.18)
+	Bridge.vibrate(25)
+	if hp <= 0:
+		hp = 0
+		alive = false
+		chase = null
+		_pending.clear()
+		Chars.play_any(anim, ["Death_A", "Death_B"], 0.1, 1.0, true)
+		main.call("on_player_dead")
+		return
+	if busy <= 0.0 and anim:
+		Chars.play_any(anim, ["Hit_A", "Hit_B"], 0.05, 1.3, true)
+	# sedikit terdorong
+	var push := Vector2(position.x - from.x, position.z - from.z).normalized() * 0.35
+	var np := Vector2(position.x, position.z) + push
+	if world.call("walkable", np.x, np.y):
+		position.x = np.x
+		position.z = np.y
+
+func revive(at: Vector3) -> void:
+	alive = true
+	hp = max_hp
+	mp = max_mp
+	since_hurt = 99.0
+	iframe = 2.0
+	place_at(at, yaw)
+	Chars.play_any(anim, ["Idle"], 0.0, 1.0, true)
+	fx.call("ring", position, Color(0.5, 1.0, 0.7), 5.0, 0.7)

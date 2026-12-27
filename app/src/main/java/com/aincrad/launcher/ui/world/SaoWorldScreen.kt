@@ -198,6 +198,7 @@ interface WorldActions {
     fun worldBuyScroll(id: String)
     fun worldSetSecondSkill(id: String)
     fun worldSecretCode(code: String)
+    fun worldPlay3D(area: WorldArea)
     fun worldSecretQuizPassed()
     fun worldSecretAwaken(classes: List<com.aincrad.launcher.domain.model.CharClass>)
 }
@@ -253,6 +254,7 @@ fun SaoWorldScreen(
                     onOpenStatus = actions::worldOpenStatus,
                     onLogout = actions::closeWorld,
                     onPlaySound = sound,
+                    onPlay3D = actions::worldPlay3D,
                 )
                 WorldStage.HUB -> HubStage(
                     state, character, playerName,

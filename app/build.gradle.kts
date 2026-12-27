@@ -16,6 +16,8 @@ android {
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}-alpha"
         vectorDrawables { useSupportLibrary = true }
+        // Dunia 3D (Godot) hanya dibangun untuk arm64 (Xiaomi 15 Ultra & ponsel modern)
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -50,6 +52,8 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        // Pustaka Godot dikompilasi dengan Kotlin yang lebih baru
+        freeCompilerArgs += listOf("-Xskip-metadata-version-check")
     }
 
     buildFeatures {
@@ -60,6 +64,13 @@ android {
     androidResources {
         // SoundPool memakai openRawResourceFd: file audio harus tidak dikompres di APK.
         noCompress.add("wav")
+        // Proyek Godot memakai folder tersembunyi ".godot" (hasil impor): jangan diabaikan aapt.
+        ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
+    sourceSets {
+        // Proyek Godot hasil impor CI (tools/stage_godot.py) ditaruh di akar assets APK.
+        getByName("main").assets.srcDirs("godot-assets")
     }
 
     packaging {
@@ -114,6 +125,10 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.media:media:1.7.0")
+
+    // Dunia 3D: mesin Godot 4 sebagai pustaka Android (GodotFragment)
+    implementation("org.godotengine:godot:4.5.1.stable")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 
     // Penyimpanan pengaturan launcher (nama player, tema, volume SFX, favorit)
     implementation("androidx.datastore:datastore-preferences:1.1.1")

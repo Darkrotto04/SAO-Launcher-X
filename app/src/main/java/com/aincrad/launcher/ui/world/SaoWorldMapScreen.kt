@@ -240,6 +240,8 @@ fun SaoWorldMapScreen(
     onOpenStatus: () -> Unit,
     onLogout: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    /** Buka area Floor 1 di dunia 3D (Godot). */
+    onPlay3D: ((WorldArea) -> Unit)? = null,
 ) {
     val colors = SaoTheme.colors
     // Tab: 0 = Floor 1, 1 = Floor 2, 2 = Floor 3, 3 = Aincrad
@@ -435,6 +437,26 @@ fun SaoWorldMapScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(label, style = SaoTypography.dialogTitle, color = if (locked && selected != location) Color.White.copy(alpha = 0.6f) else colors.textOnAccent)
+                }
+                if (onPlay3D != null && selected.floor == 1 && !locked &&
+                    com.aincrad.launcher.ui.world.field.FieldRegions.isField(selected)
+                ) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(1.5.dp, Color(0xFFFFD54F), RoundedCornerShape(8.dp))
+                            .background(Color(0x33FFD54F))
+                            .clickable {
+                                onPlaySound(SaoSfx.MENU_OPEN)
+                                onPlay3D(selected)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("MAIN 3D (BETA)", style = SaoTypography.chip, color = Color(0xFFFFD54F))
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))

@@ -9,3 +9,6 @@ captures/
 .externalNativeBuild/
 .cxx/
 __pycache__/
+app/godot-assets/
+godot/.godot/
+godot/assets/

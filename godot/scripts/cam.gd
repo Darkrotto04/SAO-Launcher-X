@@ -1,0 +1,64 @@
+extends Node3D
+## Kamera orang ketiga: orbit (geser layar), zoom (cubit), mengikuti pemain dengan halus,
+## tidak menembus tanah, getar layar saat kena / skill.
+
+var yaw := 0.0
+var pitch := 0.42
+var dist := 9.0
+var focus := Vector3.ZERO
+var cam: Camera3D
+var _shake := 0.0
+
+const MIN_DIST := 3.5
+const MAX_DIST := 20.0
+
+func _ready() -> void:
+	cam = Camera3D.new()
+	cam.fov = 62.0
+	cam.near = 0.15
+	cam.far = 700.0
+	cam.current = true
+	add_child(cam)
+
+func snap(target: Vector3, face_yaw: float) -> void:
+	# kamera di belakang pemain (pemain menghadap +Z lokal → kamera di -arah hadap)
+	yaw = face_yaw + PI
+	focus = target
+	_place(null)
+
+func orbit(dx: float, dy: float) -> void:
+	yaw -= dx * 0.006
+	pitch = clampf(pitch + dy * 0.004, 0.08, 1.25)
+
+func zoom(factor: float) -> void:
+	dist = clampf(dist / factor, MIN_DIST, MAX_DIST)
+
+func shake(a: float) -> void:
+	_shake = maxf(_shake, a)
+
+func update(delta: float, target: Vector3, world: Node3D) -> void:
+	focus = focus.lerp(target, clampf(delta * 9.0, 0.0, 1.0))
+	_shake = maxf(_shake - delta * 1.8, 0.0)
+	_place(world)
+
+func _place(world: Node3D) -> void:
+	var look := focus + Vector3(0, 1.4, 0)
+	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
+	var p := look + off
+	if world:
+		# jangan masuk ke dalam bukit: periksa beberapa titik di sepanjang garis pandang
+		for k in 4:
+			var t := 0.25 + k * 0.25
+			var q := look.lerp(p, t)
+			var g: float = world.call("height_at", q.x, q.z)
+			if q.y < g + 0.6:
+				p.y += (g + 0.6 - q.y) / t
+	if _shake > 0.0:
+		p += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake * 0.35
+	cam.global_position = p
+	if p.distance_to(look) > 0.01:
+		cam.look_at(look, Vector3.UP)
+
+## Arah depan kamera di bidang datar, untuk gerak relatif kamera.
+func move_yaw() -> float:
+	return yaw

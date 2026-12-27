@@ -1,0 +1,52 @@
+extends Node
+## Jembatan ke SAO Launcher (plugin Android "SaoBridge").
+## Di luar Android (uji headless di CI) memakai sesi contoh.
+
+var plugin: Object = null
+var session: Dictionary = {}
+var smoke := false
+var lang := "id"
+
+const EN := {
+	"KELUAR": "EXIT", "Memuat": "Loading", "Bangkit dalam": "Reviving in", "TUMBANG": "DEFEATED",
+	"Kualitas": "Quality", "Hemat": "Low", "Tinggi": "High", "Gerbang": "Gate", "Berdiri di gerbang": "Stand in the gate",
+	"Terkunci": "Locked", "Kota": "City", "MINI BOSS": "MINI BOSS", "BOSS": "BOSS",
+	"MP tidak cukup": "Not enough MP", "Zona aman": "Safe zone", "Menuju": "Heading to", "SERANG": "ATTACK",
+	"SKILL": "SKILL", "HINDAR": "DODGE", "Grafis": "Graphics", "Seimbang": "Balanced", "Dapat": "Got",
+	"Kembali ke launcher untuk kota": "Back to the launcher for the city", "Gerbang terkunci": "Gate locked",
+}
+
+func _ready() -> void:
+	smoke = "--smoke" in OS.get_cmdline_user_args()
+	if Engine.has_singleton("SaoBridge"):
+		plugin = Engine.get_singleton("SaoBridge")
+		var raw: String = plugin.call("getSession")
+		var parsed = JSON.parse_string(raw)
+		if typeof(parsed) == TYPE_DICTIONARY:
+			session = parsed
+	if session.is_empty():
+		session = {
+			"name": "Darkrotto", "cls": "KNIGHT", "level": 12, "maxHp": 340, "maxMp": 120,
+			"atk": 64, "def": 26, "area": "PLAINS", "gfx": 1, "lang": "id", "locked": [],
+		}
+	lang = str(session.get("lang", "id"))
+
+func t(s: String) -> String:
+	if lang == "en" and EN.has(s):
+		return EN[s]
+	return s
+
+func report_kill(d: Dictionary) -> void:
+	if plugin:
+		plugin.call("reportKill", JSON.stringify(d))
+
+## Keluar dari dunia 3D. goto = area/kota tujuan di launcher ("" = kembali ke tempat semula).
+func exit_world(goto: String = "") -> void:
+	if plugin:
+		plugin.call("exitWorld", JSON.stringify({"goto": goto}))
+	else:
+		get_tree().quit()
+
+func vibrate(ms: int) -> void:
+	if plugin and not smoke:
+		plugin.call("vibrate", ms)

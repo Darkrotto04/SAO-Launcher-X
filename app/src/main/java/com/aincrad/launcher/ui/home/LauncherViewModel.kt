@@ -441,6 +441,7 @@ class LauncherViewModel(
     }
 
     fun onResume() {
+        consumeWorld3d()
         refreshGlobalGestureNav()
         refreshGestureService()
         refreshSystemState()
@@ -1030,6 +1031,60 @@ class LauncherViewModel(
 
     override fun worldSetSecondSkill(id: String) {
         viewModelScope.launch { characterRepo.setSecondSkill(id) }
+    }
+
+    override fun worldPlay3D(area: WorldArea) {
+        val c = uiState.value.character
+        val locked = org.json.JSONArray()
+        WorldArea.entries.forEach { a ->
+            val lock = !com.aincrad.launcher.ui.world.floorOpen(c, a.floor) ||
+                (a.city && !com.aincrad.launcher.ui.world.cityWalkable(c, a))
+            if (lock) locked.put(a.name)
+        }
+        val s = org.json.JSONObject()
+            .put("name", c.name)
+            .put("cls", c.charClass.name)
+            .put("level", c.level)
+            .put("maxHp", c.maxHp)
+            .put("maxMp", c.maxMp)
+            .put("atk", c.attack)
+            .put("def", c.defense)
+            .put("area", area.name)
+            .put("gfx", uiState.value.organizer.gfxQuality)
+            .put("lang", com.aincrad.launcher.ui.i18n.L.lang.code)
+            .put("locked", locked)
+        soundManager.play(SaoSfx.ALERT)
+        if (!systemActions.launch3D(s)) showInfo("Dunia 3D gagal dibuka.")
+    }
+
+    /** Terapkan hasil dunia 3D: EXP/Gold/drop tiap kill, lalu tujuan saat keluar (kota). */
+    private fun consumeWorld3d() {
+        val r = systemActions.consume3D() ?: return
+        var exp = 0L
+        var col = 0L
+        r.kills.forEach { k ->
+            val base = Bestiary.find(k.optString("mob")) ?: return@forEach
+            val def = base.copy(
+                name = k.optString("name", base.name),
+                level = k.optInt("level", base.level),
+                exp = k.optLong("exp", base.exp),
+                col = k.optLong("col", base.col),
+            )
+            exp += def.exp
+            col += def.col
+            val drop = k.optString("drop", "").takeIf { it.isNotBlank() && ItemCatalog.get(it) != null }
+            fieldKill(def, drop)
+        }
+        val goto = r.goto?.let { g -> WorldArea.entries.firstOrNull { it.name == g } }
+        if (goto != null && local.value.world != null) {
+            if (goto.city) enterCity(goto) else worldGo(goto)
+        }
+        if (r.kills.isNotEmpty()) {
+            viewModelScope.launch {
+                kotlinx.coroutines.delay(600)
+                fieldNotice("Dunia 3D: ${r.kills.size} monster dikalahkan · +$exp EXP · +$col Gold")
+            }
+        }
     }
 
     override fun worldSecretCode(code: String) {

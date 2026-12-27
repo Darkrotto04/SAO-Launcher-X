@@ -33,6 +33,9 @@ jobs:
       - name: Generate SFX
         run: python3 tools/generate_sao_sfx.py
 
+      - name: Godot 3D world (import, smoke test, stage)
+        run: bash tools/godot_ci.sh
+
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 

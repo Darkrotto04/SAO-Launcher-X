@@ -2598,6 +2598,8 @@ object L {
         m["Hanya pengawal tetap yang bisa dipanggil gratis."] = "Only permanent bodyguards can be called for free."
         m["Sewa atau beli dulu untuk melengkapinya."] = "Rent or buy first to equip them."
         m["Slot tidak valid."] = "Invalid slot."
+        m["MAIN 3D (BETA)"] = "PLAY 3D (BETA)"
+        m["Dunia 3D gagal dibuka."] = "3D world failed to open."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -2960,6 +2962,7 @@ object L {
     private fun pre0(m: LinkedHashMap<String, String>) {
         m["Aplikasi sempat berhenti. Screenshot pesan ini lalu kirim ke pengembang:\n\n"] = "The app stopped unexpectedly. Screenshot this message and send it to the developer:\n\n"
         m["UNIK · "] = "UNIQUE · "
+        m["Dunia 3D: "] = "3D world: "
     }
 }
 

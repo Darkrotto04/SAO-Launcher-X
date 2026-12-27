@@ -110,6 +110,19 @@
 
         <receiver android:name=".update.UpdateReceiver" android:exported="false" />
 
+        <!-- Dunia 3D (Godot 4): proses & task terpisah agar memori mesin 3D lepas saat keluar -->
+        <activity
+            android:name=".world3d.Sao3DActivity"
+            android:exported="false"
+            android:process=":world3d"
+            android:taskAffinity="com.aincrad.saolauncherx.world3d"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="false"
+            android:configChanges="layoutDirection|locale|orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

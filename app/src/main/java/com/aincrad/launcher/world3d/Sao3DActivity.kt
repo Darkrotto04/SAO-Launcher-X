@@ -1,0 +1,83 @@
+package com.aincrad.launcher.world3d
+
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.fragment.app.FragmentActivity
+import com.aincrad.launcher.R
+import org.godotengine.godot.Godot
+import org.godotengine.godot.GodotFragment
+import org.godotengine.godot.GodotHost
+import org.godotengine.godot.plugin.GodotPlugin
+
+/**
+ * Wadah dunia 3D (Godot 4) di dalam SAO Launcher X. Berjalan di proses terpisah ":world3d"
+ * dengan task sendiri, jadi mesin Godot tidak berbagi memori dengan launcher dan dibebaskan
+ * seluruhnya saat pemain keluar (proses diakhiri).
+ */
+class Sao3DActivity : FragmentActivity(), GodotHost {
+
+    private var godotFragment: GodotFragment? = null
+    private var bridge: SaoBridgePlugin? = null
+    private var session: String = "{}"
+    private var leaving = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        session = intent?.getStringExtra(World3dLink.EXTRA_SESSION) ?: "{}"
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        val container = FrameLayout(this).apply { id = R.id.godot_container }
+        setContentView(container)
+        val current = supportFragmentManager.findFragmentById(R.id.godot_container)
+        if (current is GodotFragment) {
+            godotFragment = current
+        } else {
+            val f = GodotFragment()
+            godotFragment = f
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.godot_container, f)
+                .commitNowAllowingStateLoss()
+        }
+    }
+
+    private fun bridgeFor(godot: Godot): SaoBridgePlugin =
+        bridge ?: SaoBridgePlugin(godot, this, session).also { bridge = it }
+
+    override fun getActivity() = this
+
+    override fun getGodot(): Godot? = godotFragment?.godot
+
+    override fun getHostPlugins(godot: Godot): Set<GodotPlugin> = setOf(bridgeFor(godot))
+
+    override fun onGodotForceQuit(instance: Godot) {
+        runOnUiThread { leave() }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
+            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        }
+    }
+
+    /** Tutup dunia 3D dan akhiri prosesnya agar memori GPU/native kembali ke sistem. */
+    fun leave() {
+        if (leaving) return
+        leaving = true
+        finishAndRemoveTask()
+        Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, 600)
+    }
+}

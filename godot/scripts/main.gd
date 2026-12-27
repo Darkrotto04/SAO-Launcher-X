@@ -1,0 +1,366 @@
+extends Node3D
+## Akar dunia 3D Floor 1: memuat area, pemain, kamera, monster, HUD; gerbang antar area;
+## laporan kill ke launcher; mode uji otomatis (--smoke) untuk CI.
+
+const Areas = preload("res://scripts/areas.gd")
+const WorldScript = preload("res://scripts/world.gd")
+const FxScript = preload("res://scripts/fx.gd")
+const PlayerScript = preload("res://scripts/player.gd")
+const MonsterScript = preload("res://scripts/monster.gd")
+const CamScript = preload("res://scripts/cam.gd")
+const HudScript = preload("res://scripts/hud.gd")
+
+const GATE_R := 3.4
+const GATE_TIME := 1.6
+const SAFE_R := 22.0
+const REVIVE_TIME := 5.0
+
+var world: Node3D
+var fx: Node3D
+var player: Node3D
+var cam: Node3D
+var hud: Control
+var monsters: Array = []
+var monster_root: Node3D
+var target: Node3D = null
+var area_id := "PLAINS"
+var quality := 1
+var gate_progress := 0.0
+var gate_name := ""
+var _gate_id := ""
+var _gate_cool := 0.0
+var safe := false
+var revive_t := 0.0
+var p_def := 0
+var _loading := false
+var _hitstop := 0.0
+var _kills := 0
+
+# mode uji
+var _smoke_order := ["PLAINS", "LAKE", "MINES", "RUINS", "WOODS", "HIVE", "LAIR", "DUNGEON"]
+var _smoke_i := 0
+var _smoke_f := 0
+var _smoke_kills := 0
+
+func _ready() -> void:
+	get_tree().root.get_window().title = "SAO Launcher X · Aincrad 3D"
+	quality = clampi(int(Bridge.session.get("gfx", 1)), 0, 2)
+	Engine.max_fps = 60 if quality > 0 else 45
+	fx = FxScript.new()
+	fx.name = "Fx"
+	add_child(fx)
+	monster_root = Node3D.new()
+	monster_root.name = "Monsters"
+	add_child(monster_root)
+	player = PlayerScript.new()
+	player.name = "Player"
+	add_child(player)
+	cam = CamScript.new()
+	cam.name = "CamRig"
+	add_child(cam)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = HudScript.new()
+	hud.main = self
+	layer.add_child(hud)
+	var start := str(Bridge.session.get("area", "PLAINS"))
+	if Bridge.smoke:
+		start = _smoke_order[0]
+	if not Areas.is_field(start):
+		start = "PLAINS"
+	load_area(start, "")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		Bridge.exit_world("")
+
+# ---------------------------------------------------------------------------
+# Muat area
+# ---------------------------------------------------------------------------
+
+func load_area(id: String, from: String) -> void:
+	if _loading:
+		return
+	_loading = true
+	hud.loading = true
+	hud.loading_text = "%s %s…" % [Bridge.t("Memuat"), Areas.display_name(id)]
+	hud.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	area_id = id
+	target = null
+	fx.call("clear_all")
+	for m in monsters:
+		(m as Node).queue_free()
+	monsters.clear()
+	if world:
+		world.queue_free()
+		world = null
+		await get_tree().process_frame
+	world = WorldScript.new()
+	world.name = "World"
+	add_child(world)
+	move_child(world, 0)
+	world.call("build", id, quality)
+	if player.get("world") == null:
+		player.call("setup", Bridge.session, world, fx, self)
+	else:
+		player.set("world", world)
+	p_def = int(player.get("defense"))
+	for sp in world.get("spawn_points"):
+		_spawn(Areas.mob_stats(sp["mob"], int(sp["level"])), sp["pos"])
+	for bp in world.get("boss_points"):
+		_spawn(bp["stats"], bp["pos"])
+	# posisi awal: di gerbang asal (masuk dari area tetangga) atau alun-alun
+	var hub: Vector3 = world.get("hub")
+	var at := hub
+	var face := 0.0
+	for g in world.get("gates"):
+		if g["id"] == from:
+			var gp: Vector3 = g["pos"]
+			var inward := (hub - gp)
+			inward.y = 0.0
+			inward = inward.normalized()
+			at = gp + inward * (GATE_R + 5.0)
+			face = atan2(inward.x, inward.z)
+	if from == "":
+		var g0: Array = world.get("gates")
+		if not g0.is_empty():
+			var d: Vector3 = g0[0]["pos"] - hub
+			face = atan2(d.x, d.z)
+	player.call("place_at", at, face)
+	if not player.get("alive"):
+		player.call("revive", at)
+	cam.call("snap", player.position, face)
+	_gate_cool = 1.5
+	gate_progress = 0.0
+	world.call("update_grass", player.position)
+	var a: Dictionary = Areas.AREAS[id]
+	hud.banner(a["name"], "Lv %d–%d · %s" % [a["lv"][0], a["lv"][1], a["mood"]])
+	hud.loading = false
+	_loading = false
+
+func _spawn(stats: Dictionary, pos: Vector3) -> void:
+	var m: Node3D = MonsterScript.new()
+	monster_root.add_child(m)
+	m.call("setup", stats, pos, world, fx, self)
+	monsters.append(m)
+
+# ---------------------------------------------------------------------------
+# API untuk pemain / monster / HUD
+# ---------------------------------------------------------------------------
+
+func in_safe_zone(p: Vector3) -> bool:
+	if world == null:
+		return false
+	var hub: Vector3 = world.get("hub")
+	return Vector2(p.x - hub.x, p.z - hub.z).length() < SAFE_R
+
+## Monster hidup terbaik untuk diserang: dekat & di depan pemain.
+func pick_target(from: Vector3, face_yaw: float, rng: float) -> Node3D:
+	var best: Node3D = null
+	var best_score := INF
+	var fwd := Vector2(sin(face_yaw), cos(face_yaw))
+	for m in monsters:
+		var mn: Node3D = m
+		if not mn.get("alive"):
+			continue
+		var v := Vector2(mn.position.x - from.x, mn.position.z - from.z)
+		var d := v.length() - float(mn.get("radius"))
+		if d > rng:
+			continue
+		var facing := fwd.dot(v.normalized()) if v.length() > 0.01 else 1.0
+		var score := d - facing * 3.0
+		if target == mn:
+			score -= 2.5
+		if score < best_score:
+			best_score = score
+			best = mn
+	return best
+
+func monsters_near(p: Vector3, r: float) -> Array:
+	var out := []
+	for m in monsters:
+		var mn: Node3D = m
+		if mn.get("alive") and Vector2(mn.position.x - p.x, mn.position.z - p.z).length() < r + float(mn.get("radius")):
+			out.append(mn)
+	return out
+
+func on_button(b: String) -> void:
+	if _loading:
+		return
+	match b:
+		"attack":
+			player.call("attack")
+		"skill":
+			player.call("skill")
+		"dodge":
+			player.call("dodge", hud.move, cam.get("yaw"))
+		"exit":
+			Bridge.exit_world("")
+		"gfx":
+			quality = (quality + 1) % 3
+			Engine.max_fps = 60 if quality > 0 else 45
+			hud.toast("%s: %s" % [Bridge.t("Grafis"), [Bridge.t("Hemat"), Bridge.t("Seimbang"), Bridge.t("Tinggi")][quality]])
+			load_area(area_id, "")
+
+func toast(t: String) -> void:
+	hud.toast(t)
+
+func shake(a: float) -> void:
+	cam.call("shake", a)
+
+func hit_stop(t: float) -> void:
+	_hitstop = maxf(_hitstop, t)
+
+func on_kill(m: Node3D) -> void:
+	var st: Dictionary = m.get("stats")
+	var drop := ""
+	var chance: float = float(st.get("dropChance", 0.0))
+	if str(st.get("drop", "")) != "" and randf() < chance:
+		drop = str(st["drop"])
+	var rep := {
+		"mob": st.get("id", "boar"), "name": st.get("name", ""), "level": int(st.get("level", 1)),
+		"exp": int(st.get("exp", 0)), "col": int(st.get("col", 0)), "drop": drop, "boss": int(st.get("boss", 0)), "area": area_id,
+	}
+	Bridge.report_kill(rep)
+	_kills += 1
+	_smoke_kills += 1
+	hud.feed("+%d EXP   +%d Gold" % [rep["exp"], rep["col"]])
+	if drop != "":
+		hud.feed("%s: %s" % [Bridge.t("Dapat"), drop.replace("u_", "").replace("_", " ").capitalize()])
+	fx.call("number", m.position + Vector3(0, float(m.get("height")) + 1.0, 0), "+%d EXP" % rep["exp"], 4)
+	if target == m:
+		target = null
+
+func on_player_dead() -> void:
+	revive_t = REVIVE_TIME
+
+# ---------------------------------------------------------------------------
+# Loop
+# ---------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if _loading or world == null:
+		return
+	if _hitstop > 0.0:
+		_hitstop -= delta
+		delta *= 0.15
+	if Bridge.smoke:
+		_smoke_step()
+	var stick: Vector2 = hud.move
+	if hud.attack_held:
+		player.call("attack")
+	player.call("update", delta, stick, cam.get("yaw"))
+	for m in monsters:
+		(m as Node3D).call("update", delta, player)
+	# revive
+	if not player.get("alive"):
+		revive_t -= delta
+		if revive_t <= 0.0:
+			player.call("revive", world.get("hub"))
+			cam.call("snap", player.position, player.get("yaw"))
+	safe = in_safe_zone(player.position)
+	# target HUD
+	var t: Node3D = pick_target(player.position, player.get("yaw"), 24.0)
+	if t:
+		target = t
+	elif target and (not is_instance_valid(target) or not target.get("alive") or (target.position - player.position).length() > 30.0):
+		target = null
+	_check_gates(delta)
+	world.call("update_grass", player.position)
+	world.call("spin_gates", delta)
+	cam.call("update", delta, player.position, world)
+
+func _check_gates(delta: float) -> void:
+	_gate_cool = maxf(_gate_cool - delta, 0.0)
+	var on := ""
+	var locked := false
+	for g in world.get("gates"):
+		var gp: Vector3 = g["pos"]
+		if Vector2(player.position.x - gp.x, player.position.z - gp.z).length() < GATE_R:
+			on = g["id"]
+			locked = g["locked"]
+	if on == "" or _gate_cool > 0.0 or not player.get("alive"):
+		gate_progress = 0.0
+		_gate_id = ""
+		return
+	if locked:
+		if _gate_id != on:
+			hud.toast("%s · %s" % [Bridge.t("Gerbang terkunci"), Areas.display_name(on)])
+		_gate_id = on
+		gate_progress = 0.0
+		return
+	if _gate_id != on:
+		_gate_id = on
+		gate_progress = 0.0
+	gate_name = Areas.display_name(on)
+	gate_progress += delta / GATE_TIME
+	if gate_progress >= 1.0:
+		gate_progress = 0.0
+		_gate_id = ""
+		if Areas.is_field(on):
+			load_area(on, area_id)
+		else:
+			# kota & tangga Floor 2 tetap di launcher (2D)
+			Bridge.exit_world(on)
+
+# ---------------------------------------------------------------------------
+# Mode uji CI: jelajahi semua area, bertarung, bunuh, ambil tangkapan layar, lalu keluar
+# ---------------------------------------------------------------------------
+
+func _smoke_step() -> void:
+	_smoke_f += 1
+	if _smoke_f == 12:
+		_shot("%s_a" % area_id)
+		player.set("atk", 99999)
+		player.set("max_hp", 999999)
+		player.set("hp", 999999)
+	elif _smoke_f == 14:
+		# dekati monster terdekat
+		var best: Node3D = null
+		var bd := INF
+		for m in monsters:
+			var mn: Node3D = m
+			var d := mn.position.distance_to(player.position)
+			if mn.get("alive") and d < bd:
+				bd = d
+				best = mn
+		if best:
+			var off := Vector3(2.0, 0, 0)
+			player.call("place_at", best.position + off, atan2(-off.x, -off.z))
+			cam.call("snap", player.position, player.get("yaw"))
+	elif _smoke_f > 14 and _smoke_f < 60:
+		player.call("attack")
+		if _smoke_f == 30:
+			player.call("skill")
+		if _smoke_f == 40:
+			player.call("dodge", Vector2(0.5, -0.5), cam.get("yaw"))
+		if _smoke_f == 50:
+			_shot("%s_b" % area_id)
+	elif _smoke_f == 60:
+		# pastikan jalur kill + laporan teruji
+		for m in monsters:
+			var mn: Node3D = m
+			if mn.get("alive"):
+				if mn.call("take_damage", 999999, false, player.position):
+					on_kill(mn)
+				break
+		print("SMOKE area %s: monsters=%d gates=%d kills=%d fps=%d" % [area_id, monsters.size(), (world.get("gates") as Array).size(), _smoke_kills, Engine.get_frames_per_second()])
+	elif _smoke_f == 70:
+		_smoke_i += 1
+		_smoke_f = 0
+		if _smoke_i >= _smoke_order.size():
+			# uji perubahan kualitas sekali
+			print("SMOKE OK kills=%d" % _kills)
+			get_tree().quit(0)
+			return
+		load_area(_smoke_order[_smoke_i], area_id)
+
+func _shot(tag: String) -> void:
+	var dir := OS.get_environment("SAO_SHOTS")
+	if dir == "" or DisplayServer.get_name() == "headless":
+		return
+	var img := get_viewport().get_texture().get_image()
+	if img:
+		img.save_png("%s/%s.png" % [dir, tag])
