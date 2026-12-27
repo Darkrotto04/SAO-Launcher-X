@@ -117,6 +117,9 @@ func load_area(id: String, from: String) -> void:
 	# posisi awal: di gerbang asal (masuk dari area tetangga) atau alun-alun
 	var hub: Vector3 = world.get("hub")
 	var at := hub
+	if world.get("town") != null:
+		at = hub + Vector3(0, 0, 30.0)   # di depan air mancur alun-alun
+		at.y = world.call("height_at", at.x, at.z)
 	var face := 0.0
 	for g in world.get("gates"):
 		if g["id"] == from:
@@ -131,6 +134,8 @@ func load_area(id: String, from: String) -> void:
 		if not g0.is_empty():
 			var d: Vector3 = g0[0]["pos"] - hub
 			face = atan2(d.x, d.z)
+	if from == "" and world.get("town") != null:
+		face = PI
 	player.call("place_at", at, face)
 	if not player.get("alive"):
 		player.call("revive", at)
@@ -282,7 +287,10 @@ func _process(delta: float) -> void:
 	if not player.get("alive"):
 		revive_t -= delta
 		if revive_t <= 0.0:
-			player.call("revive", world.get("hub"))
+			var rp: Vector3 = world.get("hub")
+			if world.get("town") != null:
+				rp += Vector3(0, 0, 30.0)
+			player.call("revive", rp)
 			cam.call("snap", player.position, player.get("yaw"))
 	safe = in_safe_zone(player.position)
 	# target HUD

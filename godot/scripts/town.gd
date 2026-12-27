@@ -1023,6 +1023,41 @@ func houses(points: Array, tint := Color(1, 1, 1), s := KS) -> void:
 		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
 		model(path, q.x, q.y, s * rng.randf_range(0.95, 1.15), q.z, 4.5, tint)
 
+## Isi tepi jalan dengan rumah menghadap jalan (kota terasa ramai), plus lampu jalan.
+func fill_streets(count: int, tint: Color, s := KS) -> void:
+	var placed := 0
+	var tries := 0
+	var inner := wall_rect.grow(-9.0) if wall_rect.size.x > 0.0 else Rect2(-W * 0.5 + 30.0, -H * 0.5 + 30.0, W - 60.0 - (W * 0.5 - 40.0 if id == "PORT" else 0.0), H - 60.0)
+	while placed < count and tries < count * 25:
+		tries += 1
+		var st: Array = streets[rng.randi() % streets.size()]
+		var a: Vector2 = st[0]
+		var b: Vector2 = st[1]
+		var hw: float = st[2]
+		if a.distance_to(b) < 12.0:
+			continue
+		var t := rng.randf_range(0.1, 0.9)
+		var dir := (b - a).normalized()
+		var side := Vector2(-dir.y, dir.x) * (1.0 if rng.randf() < 0.5 else -1.0)
+		var p := a.lerp(b, t) + side * (hw + rng.randf_range(6.5, 9.0))
+		if not inner.has_point(p):
+			continue
+		if paved(p.x, p.y) > 0.02 or w.call("in_water", p.x, p.y):
+			continue
+		var near_water := false
+		for c in canals:
+			if _rect_dist(p, c) < 6.0:
+				near_water = true
+		if near_water or w.call("blocked_by_solid", p, 5.0):
+			continue
+		var rot := atan2(-side.x, -side.y)
+		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
+		model(path, p.x, p.y, s * rng.randf_range(0.9, 1.15), rot, 4.5, tint)
+		placed += 1
+		if placed % 3 == 0:
+			var lp := a.lerp(b, t) + side * (hw + 0.8)
+			lamp(lp.x, lp.y, false)
+
 # ===========================================================================
 # Bangun (dipanggil setelah terrain siap)
 # ===========================================================================
@@ -1100,6 +1135,7 @@ func _build_dawnhold() -> void:
 	houses([Vector3(-110, -2, 0.0), Vector3(-96, -8, 0.4), Vector3(-80, 2, -0.2), Vector3(-112, 50, 1.5), Vector3(-100, 80, 1.2),
 		Vector3(-80, 84, 0.3), Vector3(-30, 82, 0.0), Vector3(-14, 72, 0.6), Vector3(18, 76, -0.4), Vector3(26, 40, 2.4),
 		Vector3(56, 60, 0.9), Vector3(70, -10, 1.8), Vector3(108, -20, 0.0), Vector3(40, -30, 0.2), Vector3(-30, -30, 2.0)], Color(1.08, 1.05, 1.0))
+	fill_streets(28, Color(1.08, 1.05, 1.0))
 	# Tenggara: kandang kuda & rumah kaca
 	model(B + "building_barracks_blue.gltf", 100, 78, KS * 0.9, PI, 5.0)
 	paddock(76, 78, 11.0, 8.0)
@@ -1177,6 +1213,7 @@ func _build_ironcrest() -> void:
 	houses([Vector3(-40, -10, 0.0), Vector3(-58, 30, 0.6), Vector3(40, -8, 3.0), Vector3(30, 50, 0.2), Vector3(-30, 70, 0.4),
 		Vector3(20, 80, 1.2), Vector3(-110, 80, 0.8), Vector3(-50, 88, 0.0), Vector3(55, 80, -0.6), Vector3(105, -10, 0.0)], Color(0.65, 0.62, 0.62))
 	model(B + "building_tavern_blue.gltf", -30, 40, KS * 1.2, 0.5, 6.0, Color(0.7, 0.66, 0.64))
+	fill_streets(24, Color(0.65, 0.62, 0.62))
 	model(B + "building_barracks_blue.gltf", 60, -12, KS * 1.1, PI, 6.0, Color(0.6, 0.58, 0.6))
 	# Sarang naga di teras timur laut
 	var nx := 92.0
@@ -1313,6 +1350,7 @@ func _build_sylvaria() -> void:
 	for i in 4:
 		stall(60 + i * 6.0, 40, 0.3, [Color(0.4, 0.6, 0.3), Color(0.85, 0.8, 0.55), Color(0.6, 0.4, 0.25)][i % 3])
 	model(B + "building_tower_A_blue.gltf", -108, -88, KS * 1.3, 0.0, 4.0, Color(0.8, 0.85, 0.75))
+	fill_streets(18, moss)
 	# Amfiteater batu
 	var ax := 80.0
 	var az := -66.0
@@ -1403,6 +1441,7 @@ func _build_marisa() -> void:
 		Vector3(-100, 80, 0.8), Vector3(-135, 90, 0.0), Vector3(-50, 30, 1.6), Vector3(-20, 90, 0.4), Vector3(0, -60, 2.8),
 		Vector3(20, -90, 0.2), Vector3(-60, -95, 0.5)], Color(1.05, 1.0, 0.95))
 	model(B + "building_tower_A_blue.gltf", -150, -40, KS * 1.1, 0.0, 4.0)
+	fill_streets(24, Color(1.05, 1.0, 0.95))
 	# kandang
 	model(B + "building_barracks_blue.gltf", -130, 110, KS * 0.8, 0.0, 5.0)
 	paddock(-105, 110, 10.0, 7.0)
