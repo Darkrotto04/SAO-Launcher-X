@@ -109,9 +109,9 @@ func late_fee() -> int:
 func desk(city: String, inn: int, inn_name: String) -> void:
 	_check_custody()
 	var s := stay()
-	var here := not s.is_empty() and s.get("city") == city and int(s.get("inn", -1)) == inn
+	var here: bool = not s.is_empty() and s.get("city") == city and int(s.get("inn", -1)) == inn
 	var st := storage()
-	var has_items := stored_count() > 0 and st.get("city") == city and int(st.get("inn", -1)) == inn
+	var has_items: bool = stored_count() > 0 and st.get("city") == city and int(st.get("inn", -1)) == inn
 	if here:
 		var left := float(s["until"]) - now()
 		var text := "%s %d · %s: %s" % [Bridge.t("Kamar"), int(s["room"]), Bridge.t("sisa waktu"), fmt_left(left)]
