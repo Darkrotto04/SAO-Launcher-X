@@ -1758,7 +1758,7 @@ func _build_marisa() -> void:
 	paddock(-105, 110, 10.0, 7.0)
 	# peti & tong di dermaga
 	for i in 8:
-		box(Vector3(60.0 + i * 2.2, 0.5, 34.0 + (i % 2) * 1.4), Vector3(1.2, 1.2, 1.2), Color(0.55, 0.4, 0.25))
+		box(Vector3(62.0 + i * 1.6, 0.6, 30.6 - (i % 2) * 1.2), Vector3(1.1, 1.1, 1.1), Color(0.55, 0.4, 0.25))
 	var hill_trees := []
 	for i in 40:
 		hill_trees.append(Vector2(rng.randf_range(-165, -140), rng.randf_range(-125, 125)))
@@ -1778,6 +1778,10 @@ func _build_marisa() -> void:
 func _spawn_villagers() -> void:
 	var count: int = [6, 10, 16][clampi(int(w.get("quality")), 0, 2)]
 	var models := ["Knight", "Barbarian", "Mage", "Rogue", "Rogue_Hooded"]
+	var elves := id == "SYLVARIA"
+	if elves:
+		# penduduk asli Sylvaria: elf (telinga runcing, pakaian hijau-krem hutan)
+		models = ["Rogue", "Mage", "Rogue", "Mage"]
 	for i in count:
 		var mname: String = models[i % models.size()]
 		var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % mname, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
@@ -1788,7 +1792,11 @@ func _spawn_villagers() -> void:
 		var root := Node3D.new()
 		root.add_child(d["root"])
 		w.add_child(root)
-		Chars.tint(d["meshes"], Color(rng.randf_range(0.7, 1.2), rng.randf_range(0.7, 1.2), rng.randf_range(0.7, 1.2)))
+		if elves:
+			Chars.tint(d["meshes"], [Color(0.75, 1.15, 0.8), Color(0.95, 1.1, 0.7), Color(1.1, 1.05, 0.85), Color(0.7, 1.0, 0.95)][i % 4])
+			_elf_ears(d["root"])
+		else:
+			Chars.tint(d["meshes"], Color(rng.randf_range(0.7, 1.2), rng.randf_range(0.7, 1.2), rng.randf_range(0.7, 1.2)))
 		if graph_pts.is_empty():
 			root.queue_free()
 			continue
@@ -1798,6 +1806,33 @@ func _spawn_villagers() -> void:
 		var v := {"node": root, "anim": d["anim"], "at": gi, "prev": -1, "to": gi, "speed": rng.randf_range(1.2, 1.7), "wait": rng.randf_range(0.0, 3.0), "side": rng.randf_range(-1.2, 1.2)}
 		villagers.append(v)
 		Chars.play_any(d["anim"], ["Idle"])
+
+## Telinga elf runcing pada tulang kepala model KayKit.
+func _elf_ears(root: Node) -> void:
+	var sk: Skeleton3D = null
+	for c in root.find_children("*", "Skeleton3D", true, false):
+		sk = c
+		break
+	if sk == null or sk.find_bone("head") < 0:
+		return
+	var ba := BoneAttachment3D.new()
+	ba.bone_name = "head"
+	sk.add_child(ba)
+	var skin := _mat(Color(1.0, 0.82, 0.68), 0.7)
+	for sd in [-1.0, 1.0]:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0
+		cm.bottom_radius = 0.13
+		cm.height = 0.6
+		cm.radial_segments = 6
+		cm.rings = 1
+		cm.material = skin
+		mi.mesh = cm
+		mi.scale = Vector3(1.0, 1.0, 0.45)
+		mi.position = Vector3(sd * 0.62, 0.62, -0.02)
+		mi.rotation = Vector3(0.0, 0.0, -sd * 1.05)
+		ba.add_child(mi)
 
 func update(delta: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0

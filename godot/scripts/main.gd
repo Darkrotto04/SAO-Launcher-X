@@ -412,6 +412,17 @@ func _smoke_step() -> void:
 				_check_interact()
 				print("SMOKE interact: %s" % interact_label)
 		print("SMOKE area %s: monsters=%d gates=%d kills=%d fps=%d" % [area_id, monsters.size(), (world.get("gates") as Array).size(), _smoke_kills, Engine.get_frames_per_second()])
+	elif _smoke_f == 63 and area_id == "SYLVARIA":
+		var tw2 = world.get("town")
+		if not tw2.villagers.is_empty():
+			var vn: Node3D = tw2.villagers[0]["node"]
+			tw2.villagers[0]["wait"] = 99.0
+			player.call("place_at", vn.position + Vector3(0, 0, 3.0), PI)
+			cam.call("snap", player.position, PI)
+			cam.set("dist", 5.0)
+	elif _smoke_f == 67 and area_id == "SYLVARIA":
+		_shot("SYLVARIA_elf")
+		cam.set("dist", 9.0)
 	elif _smoke_f == 63 and area_id == "PORT":
 		player.call("place_at", Vector3(88, 0, 28), PI * 0.5)
 		cam.call("snap", player.position, PI * 0.5)
