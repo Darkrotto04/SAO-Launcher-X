@@ -343,6 +343,8 @@ data class CharacterState(
     val visitedCities: Set<String> = emptySet(),
     /** Save point terakhir (nama WorldArea kota/area field); login kembali muncul di altarnya. */
     val savePoint: String = "",
+    /** Status dunia 3D (JSON milik Godot: penginapan, villa, barang titipan). */
+    val w3dState: String = "",
     /** Equipment terpasang: id pet → id gear (maks 1 per slot). */
     val petGearEquip: Map<String, List<String>> = emptyMap(),
     /** Anggota party NPC yang disewa di Kedai Urbus (id CompanionDef, maks 3). */

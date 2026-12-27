@@ -43,6 +43,10 @@ var interact_label := ""
 var interact_button := "MASUK"
 var _interact_item: Dictionary = {}
 var _city_world: Node3D = null
+var _stack: Array = []
+var _inn_ctx := {"inn": 0, "name": ""}
+const InnScript = preload("res://scripts/inn.gd")
+var inn
 var _door_pos := Vector3.ZERO
 var _door_face := 0.0
 var _saved_env: Environment = null
@@ -93,6 +97,7 @@ func _ready() -> void:
 	hud.main = self
 	layer.add_child(hud)
 	gold = int(Bridge.session.get("gold", 0))
+	inn = InnScript.new(self)
 	var start := str(Bridge.session.get("area", "PLAINS"))
 	if Bridge.smoke:
 		start = _smoke_order[0]
@@ -267,7 +272,38 @@ func _do_action() -> void:
 			# layanan kota (toko, quest, pandai besi) ada di kota launcher
 			Bridge.exit_world(area_id)
 		"enter":
-			_enter_interior(str(_interact_item.get("kind", "home")), int(_interact_item.get("seed", 1)), str(_interact_item.get("label", "")))
+			var k: String = str(_interact_item.get("kind", "home"))
+			if k == "inn" and _interact_item.has("inn"):
+				_inn_ctx = {"inn": int(_interact_item["inn"]), "name": str(_interact_item.get("label", ""))}
+			_enter_interior(k, int(_interact_item.get("seed", 1)), str(_interact_item.get("label", "")))
+		"desk":
+			inn.desk(area_id, int(_inn_ctx["inn"]), Bridge.t(str(_inn_ctx["name"])))
+		"room":
+			var num := int(_interact_item.get("room", 0))
+			var why: String = inn.door_check(area_id, int(_inn_ctx["inn"]), num)
+			if why != "":
+				hud.toast(why)
+			else:
+				_enter_interior("inn_room", num, "Kamar", num)
+		"sleep":
+			_sleep()
+		"storage":
+			if inn.storage_open():
+				open_storage()
+			else:
+				hud.toast(Bridge.t("Peti terkunci · masa sewa kamar sudah habis."))
+		"food_small":
+			if gold < 120:
+				hud.toast(Bridge.t("Gold tidak cukup") + " (120 Gold)")
+				return
+			gold -= 120
+			Bridge.report_event({"spend": 120})
+			if _base_atk < 0:
+				_base_atk = int(player.get("atk"))
+			player.set("atk", int(_base_atk * 1.05))
+			food_until = _now() + 600.0
+			player.set("mp", player.get("max_mp"))
+			hud.toast(Bridge.t("Minuman hangat: ATK +5% (10 menit), MP penuh · -120 Gold"))
 		"exit":
 			_exit_interior()
 		"rest":
@@ -298,54 +334,113 @@ func _do_action() -> void:
 		"talk":
 			hud.toast(Bridge.t(["Selamat datang, petualang!", "Hati-hati di luar kota ya.", "Mau teh? Hehe, bercanda.", "Aincrad indah hari ini."][randi() % 4]))
 
-func _enter_interior(kind: String, seed_v: int, label: String) -> void:
-	if _loading or _city_world != null:
+## Masuk bangunan / ruangan. Tumpukan (_stack) mendukung ruangan bertingkat:
+## kota → Inn → lantai 2 → kamar. Setiap entri menyimpan dunia sebelumnya & posisi pintu.
+func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> void:
+	if _loading:
 		return
 	_loading = true
 	hud.loading = true
 	hud.loading_text = Bridge.t("Masuk") + " " + Bridge.t(label) + "…"
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_door_pos = player.position
-	_door_face = float(player.get("yaw")) + PI
-	_city_world = world
+	var city_w: Node3D = _city_world if _city_world != null else world
+	_stack.append({"world": world, "pos": player.position, "face": float(player.get("yaw")) + PI})
+	if _city_world == null:
+		_city_world = world
 	world.visible = false
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	var it: Node3D = InteriorScript.new()
-	it.name = "Interior"
+	it.name = "Interior%d" % _stack.size()
 	add_child(it)
-	it.call("build", kind, area_id, seed_v, quality)
-	var envn: WorldEnvironment = _city_world.get("env_node")
+	it.call("build", kind, area_id, seed_v, quality, room)
+	var envn: WorldEnvironment = city_w.get("env_node")
 	if envn:
-		_saved_env = envn.environment
+		if _saved_env == null:
+			_saved_env = envn.environment
 		envn.environment = it.get("env")
 	world = it
 	player.set("world", it)
 	player.call("place_at", it.get("spawn"), PI)
 	cam.call("snap", player.position, PI)
-	cam.set("dist", 7.5)
+	cam.set("dist", 7.5 if kind != "inn_room" else 6.0)
 	cam.set("pitch", 0.8)
-	hud.banner(Bridge.t(str(it.get("area")["name"])), Bridge.t(Areas.display_name(area_id)))
+	var title := Bridge.t(label) if kind in ["inn", "bar", "bar_small"] else Bridge.t(str(it.get("area")["name"]))
+	if kind == "inn_room":
+		title = Bridge.t("Kamar") + " %d" % room
+	hud.banner(title, Bridge.t(Areas.display_name(area_id)))
 	hud.loading = false
 	_loading = false
 
 func _exit_interior() -> void:
-	if _city_world == null:
+	if _stack.is_empty():
 		return
+	var top: Dictionary = _stack.pop_back()
 	var it := world
-	world = _city_world
-	_city_world = null
+	world = top["world"]
 	world.visible = true
 	world.process_mode = Node.PROCESS_MODE_INHERIT
-	var envn: WorldEnvironment = world.get("env_node")
-	if envn and _saved_env:
-		envn.environment = _saved_env
+	var envn: WorldEnvironment = _city_world.get("env_node") if _city_world else null
+	if envn:
+		if _stack.is_empty():
+			envn.environment = _saved_env
+			_saved_env = null
+		else:
+			envn.environment = world.get("env")
+	if _stack.is_empty():
+		_city_world = null
 	it.queue_free()
 	player.set("world", world)
-	player.call("place_at", _door_pos, _door_face)
-	cam.call("snap", player.position, _door_face)
-	cam.set("dist", 9.0)
-	cam.set("pitch", 0.42)
+	player.call("place_at", top["pos"], float(top["face"]))
+	cam.call("snap", player.position, float(top["face"]))
+	var inside := not _stack.is_empty()
+	cam.set("dist", 7.5 if inside else 9.0)
+	cam.set("pitch", 0.8 if inside else 0.42)
+
+# ---------------------------------------------------------------------------
+# Dialog, penyimpanan, tidur
+# ---------------------------------------------------------------------------
+
+var _dialog_cb: Callable = Callable()
+var _dialog_opts: Array = []
+
+func open_dialog(title: String, text: String, opts: Array, cb: Callable) -> void:
+	_dialog_opts = opts
+	_dialog_cb = cb
+	var labels := []
+	for o in opts:
+		labels.append(str(o[0]))
+	hud.call("show_dialog", title, text, labels)
+
+func dialog_choice(i: int) -> void:
+	hud.call("hide_dialog")
+	if i < 0 or i >= _dialog_opts.size():
+		return
+	var v: String = str(_dialog_opts[i][1])
+	if v != "" and _dialog_cb.is_valid():
+		_dialog_cb.call(v)
+
+func feed(t: String) -> void:
+	hud.feed(t)
+
+func open_storage() -> void:
+	hud.call("show_storage")
+
+## Dipanggil HUD: pindahkan satu tumpukan barang tas <-> peti.
+func storage_move(id: String, to_store: bool) -> void:
+	if to_store:
+		inn.store(id, int(Bridge.bag.get(id, {}).get("n", 0)))
+	else:
+		inn.take(id, int(inn.storage()["items"].get(id, 0)))
+
+func _sleep() -> void:
+	hud.call("fade_sleep")
+	player.set("hp", player.get("max_hp"))
+	player.set("mp", player.get("max_mp"))
+	rested_until = _now() + 1800.0
+	Bridge.report_event({"save": area_id})
+	hud.toast(Bridge.t("Kamu tidur nyenyak dan bangun segar. HP & MP penuh · Rested: EXP +10% (30 menit)"))
+	hud.feed(Bridge.t("Titik bangkit disimpan di kota ini"))
 
 func toast(t: String) -> void:
 	hud.toast(t)
@@ -448,7 +543,7 @@ func _check_interact() -> void:
 			_interact_item = it
 			interact_label = str(it["label"])
 			_interact_action = str(it["action"])
-	interact_button = {"enter": "MASUK", "exit": "KELUAR", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
+	interact_button = {"enter": "MASUK", "exit": "KELUAR", "desk": "BICARA", "room": "BUKA", "sleep": "TIDUR", "storage": "BUKA", "food_small": "PESAN", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
 		"bard": "DENGAR", "rumor": "DENGAR", "map": "TELEPORT", "city": "BUKA"}.get(_interact_action, "MASUK")
 
 func _check_gates(delta: float) -> void:
@@ -516,7 +611,7 @@ func _smoke_step() -> void:
 			var off := Vector3(2.0, 0, 0)
 			player.call("place_at", best.position + off, atan2(-off.x, -off.z))
 			cam.call("snap", player.position, player.get("yaw"))
-	elif _smoke_f > 14 and _smoke_f < 60:
+	elif _smoke_f > 14 and _smoke_f < 70:
 		player.call("attack")
 		if _smoke_f == 30:
 			player.call("skill")
@@ -532,18 +627,38 @@ func _smoke_step() -> void:
 						_interact_item = it
 				if not _interact_item.is_empty():
 					_enter_interior("inn", 7, "Penginapan")
+			elif _smoke_f == 54:
+				gold = 99999
+				inn.desk(area_id, 0, "Inn")
 			elif _smoke_f == 55:
-				_interact_action = "rest"
-				_do_action()
-				_shot("%s_inn" % area_id)
+				_shot("%s_desk" % area_id)
+				dialog_choice(0)
+				dialog_choice(0)
+				var s0: Dictionary = inn.stay()
+				print("SMOKE inn stay room=%s" % str(s0.get("room", "-")))
 			elif _smoke_f == 56:
+				_shot("%s_inn" % area_id)
+				var s1: Dictionary = inn.stay()
+				if not s1.is_empty():
+					_enter_interior("inn_room", int(s1["room"]), "Kamar", int(s1["room"]))
+			elif _smoke_f == 60:
+				_sleep()
+				inn.store("herb", 5)
+				open_storage()
+			elif _smoke_f == 61:
+				_shot("%s_room" % area_id)
+				hud.call("hide_storage")
+				_exit_interior()
+				inn.desk(area_id, 0, "Inn")
+				dialog_choice(0)
+				print("SMOKE inn checkout stay=%s stored=%d" % [str(inn.stay().is_empty()), inn.stored_count()])
 				_exit_interior()
 				_enter_interior("bar", 9, "Bar")
-			elif _smoke_f == 59:
+			elif _smoke_f == 66:
 				_shot("%s_bar" % area_id)
 				print("SMOKE interior ok in %s" % area_id)
 				_exit_interior()
-	elif _smoke_f == 60:
+	elif _smoke_f == 70:
 		# pastikan jalur kill + laporan teruji
 		for m in monsters:
 			var mn: Node3D = m
@@ -559,7 +674,7 @@ func _smoke_step() -> void:
 				_check_interact()
 				print("SMOKE interact: %s" % interact_label)
 		print("SMOKE area %s: monsters=%d gates=%d kills=%d fps=%d" % [area_id, monsters.size(), (world.get("gates") as Array).size(), _smoke_kills, Engine.get_frames_per_second()])
-	elif _smoke_f == 63 and area_id == "SYLVARIA":
+	elif _smoke_f == 73 and area_id == "SYLVARIA":
 		var tw2 = world.get("town")
 		if not tw2.villagers.is_empty():
 			var vn: Node3D = tw2.villagers[0]["node"]
@@ -571,15 +686,15 @@ func _smoke_step() -> void:
 			player.call("place_at", vn.position + Vector3(0, 0, 3.0), PI)
 			cam.call("snap", player.position, PI)
 			cam.set("dist", 5.0)
-	elif _smoke_f == 67 and area_id == "SYLVARIA":
+	elif _smoke_f == 77 and area_id == "SYLVARIA":
 		_shot("SYLVARIA_elf")
 		cam.set("dist", 9.0)
-	elif _smoke_f == 63 and area_id == "PORT":
+	elif _smoke_f == 73 and area_id == "PORT":
 		player.call("place_at", Vector3(88, 0, 28), PI * 0.5)
 		cam.call("snap", player.position, PI * 0.5)
-	elif _smoke_f == 67 and area_id == "PORT":
+	elif _smoke_f == 77 and area_id == "PORT":
 		_shot("PORT_pier")
-	elif _smoke_f == 70:
+	elif _smoke_f == 82:
 		_smoke_i += 1
 		_smoke_f = 0
 		if _smoke_i >= _smoke_order.size():

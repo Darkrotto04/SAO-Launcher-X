@@ -9,13 +9,18 @@ const I := "res://assets/interior/"
 const FS := 0.7          # skala perabot KayKit ke dunia chibi
 
 const SIZES := {
-	"home": Vector2(12, 9), "house2": Vector2(14, 11), "inn": Vector2(18, 13), "bar": Vector2(18, 12),
+	"home": Vector2(12, 9), "house2": Vector2(14, 11), "inn": Vector2(26, 18), "bar": Vector2(18, 12),
+	"inn_upper": Vector2(26, 11), "inn_room": Vector2(8, 7), "bar_small": Vector2(12, 9),
 	"shop": Vector2(12, 9), "smith": Vector2(14, 10), "church": Vector2(16, 20), "hall": Vector2(16, 12),
 }
 const TITLES := {
 	"home": "Rumah Warga", "house2": "Rumah Besar", "inn": "Penginapan", "bar": "Bar & Kedai",
 	"shop": "Toko", "smith": "Pandai Besi", "church": "Katedral", "hall": "Balai Kota",
+	"inn_upper": "Penginapan · Lantai 2", "inn_room": "Kamar Penginapan", "bar_small": "Bar Kecil",
 }
+
+var floor_base := 0          # nomor kamar pertama di lantai ini (inn: 1, inn_upper: 11)
+var room_no := 0
 
 var kind := "home"
 var city := "TOWN"
@@ -42,7 +47,8 @@ var rng := RandomNumberGenerator.new()
 var _scene_cache := {}
 var _mats := {}
 
-func build(k: String, city_id: String, seed_v: int, q: int) -> void:
+func build(k: String, city_id: String, seed_v: int, q: int, room := 0) -> void:
+	room_no = room
 	kind = k if SIZES.has(k) else "home"
 	city = city_id
 	quality = q
@@ -52,13 +58,16 @@ func build(k: String, city_id: String, seed_v: int, q: int) -> void:
 	H = sz.y
 	area = {"name": TITLES[kind], "biome": "interior"}
 	spawn = Vector3(0, 0, H * 0.5 - 1.6)
-	if kind in ["house2", "inn"]:
+	if kind == "house2":
 		upper = Rect2(-W * 0.5, -H * 0.5, W, H * 0.38)
 		stairs = Rect2(W * 0.5 - 2.6, -H * 0.5 + H * 0.38, 2.2, 3.6)
 	_environment()
 	_room()
 	match kind:
 		"inn": _furnish_inn()
+		"inn_upper": _furnish_inn_upper()
+		"inn_room": _furnish_inn_room()
+		"bar_small": _furnish_bar_small()
 		"bar": _furnish_bar()
 		"shop": _furnish_shop()
 		"smith": _furnish_smith()
@@ -66,7 +75,12 @@ func build(k: String, city_id: String, seed_v: int, q: int) -> void:
 		"hall": _furnish_hall()
 		"house2": _furnish_house2()
 		_: _furnish_home()
-	interacts.append({"pos": Vector3(0, 0, H * 0.5 - 0.5), "label": "Keluar", "action": "exit"})
+	var exit_label := "Keluar"
+	if kind == "inn_upper":
+		exit_label = "Turun ke Lantai 1"
+	elif kind == "inn_room":
+		exit_label = "Keluar Kamar"
+	interacts.append({"pos": Vector3(0, 0, H * 0.5 - 0.5), "label": exit_label, "action": "exit"})
 	_minimap()
 
 # ---------------------------------------------------------------------------
@@ -403,39 +417,114 @@ func _furnish_house2() -> void:
 	add_solid([Vector2(0.0, -H * 0.5 + 1.6), 0.9])
 	npc("Mage", 2.0, 3.2, PI * 0.8, "Pemilik Rumah", "talk")
 
+## Pintu kamar bernomor di dinding belakang (10 pintu).
+func _room_doors(first: int) -> void:
+	var pal := _palette()
+	var n := 10
+	var step := (W - 2.0) / n
+	for i in n:
+		var x := -W * 0.5 + 1.0 + step * (i + 0.5)
+		var num := first + i
+		box(Vector3(x, 0, -H * 0.5 + 0.06), Vector3(1.3, 2.3, 0.12), (pal["trim"] as Color).lightened(0.1))
+		box(Vector3(x, 0, -H * 0.5 + 0.12), Vector3(1.1, 2.15, 0.06), Color(0.5, 0.32, 0.2))
+		box(Vector3(x + 0.38, 1.0, -H * 0.5 + 0.18), Vector3(0.12, 0.12, 0.06), Color(0.95, 0.8, 0.35), 0.6)
+		var l := Label3D.new()
+		l.text = str(num)
+		l.font_size = 64
+		l.pixel_size = 0.006
+		l.outline_size = 10
+		l.modulate = Color(1.0, 0.88, 0.5)
+		l.position = Vector3(x, 2.6, -H * 0.5 + 0.2)
+		add_child(l)
+		interacts.append({"pos": Vector3(x, 0, -H * 0.5 + 1.0), "label": "Kamar %d" % num, "action": "room", "room": num})
+
 func _furnish_inn() -> void:
-	# meja resepsionis + pemilik penginapan
-	box(Vector3(-W * 0.5 + 3.5, 0, 1.6), Vector3(5.0, 0.75, 0.8), Color(0.45, 0.3, 0.18))
-	box(Vector3(-W * 0.5 + 3.5, 0.75, 1.6), Vector3(5.2, 0.1, 1.0), Color(0.55, 0.38, 0.22))
-	box(Vector3(-W * 0.5 + 3.5, 0, 0.5), Vector3(5.0, 0.35, 1.4), Color(0.5, 0.34, 0.2))   # panggung kecil di balik meja
-	block(Rect2(-W * 0.5 + 1.0, 1.2, 5.0, 0.8))
-	put("candle_triple", -W * 0.5 + 1.6, 1.6, 0.0, 1.0, 0.0, 0.86)
-	candle_light(-W * 0.5 + 2.0, 1.8, 1.6)
-	put("keyring_hanging", -W * 0.5 + 3.5, -0.0, 0.0, 1.0, 0.0, 2.0)
-	put("shelf_large", -W * 0.5 + 3.5, upper.end.y + 0.3, 0.0, 1.0, 0.0, 1.0)
-	npc("Rogue", -W * 0.5 + 3.5, 0.5, 0.0, "Pemilik Penginapan · Istirahat", "rest", Color(1.1, 1.0, 0.85), 0.35)
+	floor_base = 1
+	_room_doors(1)
+	# meja resepsionis (rendah) + pemilik di panggung kecil di belakangnya
+	var cx := -W * 0.5 + 4.0
+	box(Vector3(cx, 0, 2.0), Vector3(5.0, 0.75, 0.8), Color(0.45, 0.3, 0.18))
+	box(Vector3(cx, 0.75, 2.0), Vector3(5.2, 0.1, 1.0), Color(0.55, 0.38, 0.22))
+	box(Vector3(cx, 0, 0.8), Vector3(5.0, 0.35, 1.4), Color(0.5, 0.34, 0.2))
+	block(Rect2(cx - 2.5, 1.6, 5.0, 0.8))
+	put("candle_triple", cx - 2.0, 2.0, 0.0, 1.0, 0.0, 0.86)
+	candle_light(cx - 2.0, 1.4, 2.0)
+	put("shelf_small_candles", cx, -0.3, 0.0, 1.0, 0.0, 0.35)
+	npc("Rogue", cx, 0.8, 0.0, "Resepsionis · Menginap", "desk", Color(1.1, 1.0, 0.85), 0.35)
 	# ruang makan
-	for k in 3:
-		var tx := 1.0 + (k % 2) * 4.0
-		var tz := 0.0 + k * 1.6
+	for k in 4:
+		var tx := -1.0 + (k % 2) * 5.0
+		var tz := 1.0 + int(k / 2) * 3.0
 		put("table_medium_tablecloth_decorated_B", tx, tz, 0.0, 0.8, 0.9)
 		put("stool", tx - 1.0, tz, 0.0, 1.0, 0.3)
 		put("stool", tx + 1.0, tz, 0.0, 1.0, 0.3)
-	fireplace(W * 0.5 - 1.6, 2.0)
-	put("rug_rectangle_B", 3.0, 3.6, 0.0, 1.2)
-	put("barrel_large_decorated", W * 0.5 - 1.0, H * 0.5 - 1.2, 0.0, 0.6, 0.6)
-	# lantai atas: kamar berderet
-	var y := UPPER_Y
-	for k in 4:
-		var bx := -W * 0.5 + 2.0 + k * 3.6
-		if bx > stairs.position.x - 1.5:
-			break
-		put("bed_single_A", bx, -H * 0.5 + 1.7, 0.0, 1.0, 0.0, y)
-		put("cabinet_small", bx + 1.3, -H * 0.5 + 0.5, 0.0, 1.0, 0.0, y)
-		add_solid([Vector2(bx, -H * 0.5 + 1.7), 0.9])
-		if k < 3:
-			box(Vector3(bx + 1.8, y, -H * 0.5 + 1.2), Vector3(0.15, 2.4, 2.4), Color(0.88, 0.82, 0.7))
-	npc("Rogue", 2.0, 3.6, PI, "Pengelana · Rumor", "rumor", Color(0.9, 1.0, 1.1))
+	fireplace(W * 0.5 - 1.6, 3.5)
+	put("rug_rectangle_B", 1.5, 5.6, 0.0, 1.4)
+	put("barrel_large_decorated", W * 0.5 - 1.0, H * 0.5 - 1.4, 0.0, 0.6, 0.6)
+	put("lamp_standing", -W * 0.5 + 0.8, H * 0.5 - 1.2, 0.0, 1.0, 0.3)
+	# tangga ke lantai 2
+	var sx := W * 0.5 - 2.4
+	var sz := -H * 0.5 + 4.5
+	for i in 7:
+		box(Vector3(sx, i * 0.4, sz + 2.4 - i * 0.6), Vector3(2.4, 0.4, 0.6), Color(0.55, 0.4, 0.25))
+	add_solid([Vector2(sx, sz + 0.8), 1.4])
+	interacts.append({"pos": Vector3(sx - 1.0, 0, sz + 3.6), "label": "Naik ke Lantai 2", "action": "enter", "kind": "inn_upper", "seed": 2})
+	var sign := Label3D.new()
+	sign.text = Bridge.t("Lantai 2 · Kamar 11-20")
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.font_size = 40
+	sign.pixel_size = 0.006
+	sign.outline_size = 8
+	sign.position = Vector3(sx, 3.4, sz + 1.5)
+	add_child(sign)
+	npc("Rogue", 2.0, 4.6, PI, "Pengelana · Rumor", "rumor", Color(0.9, 1.0, 1.1))
+
+func _furnish_inn_upper() -> void:
+	floor_base = 11
+	_room_doors(11)
+	put("rug_rectangle_stripes_B", 0, 0.5, 0.0, 2.6)
+	for i in 4:
+		put("lamp_standing", -W * 0.5 + 3.0 + i * 6.5, H * 0.5 - 1.3, 0.0, 1.0, 0.3)
+		put("cactus_small_A", -W * 0.5 + 6.0 + i * 6.5, H * 0.5 - 1.3, 0.0, 1.0, 0.3)
+	put("armchair_pillows", -W * 0.5 + 1.2, 1.5, PI * 0.5, 1.0, 0.6)
+	put("table_low", -W * 0.5 + 2.6, 1.5, 0.0, 0.8, 0.5)
+
+func _furnish_inn_room() -> void:
+	put("rug_oval_B", 0.3, 0.4, 0.0, 1.0)
+	put("bed_double_A", -W * 0.5 + 1.8, -H * 0.5 + 1.6, 0.0, 1.0, 1.2)
+	interacts.append({"pos": Vector3(-W * 0.5 + 1.8, 0, -H * 0.5 + 3.2), "label": "Tidur di Ranjang", "action": "sleep"})
+	put("chest", W * 0.5 - 1.0, -H * 0.5 + 1.0, PI, 0.8, 0.6)
+	interacts.append({"pos": Vector3(W * 0.5 - 1.4, 0, -H * 0.5 + 2.2), "label": "Peti Penyimpanan", "action": "storage"})
+	put("cabinet_small_decorated", W * 0.5 - 0.5, 1.0, -PI * 0.5, 1.0, 0.5)
+	put("table_small", 1.2, 0.6, 0.0, 0.8, 0.6)
+	put("chair_A_wood", 1.2, 1.5, PI, 1.0, 0.3)
+	put("lamp_table", 1.2, 0.6, 0.0, 1.0, 0.0, 0.56)
+	candle_light(0.0, 2.0, 0.0, 1.4)
+	var l := Label3D.new()
+	l.text = Bridge.t("Kamar") + " %d" % room_no
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.font_size = 48
+	l.pixel_size = 0.007
+	l.outline_size = 8
+	l.position = Vector3(0, 3.4, -H * 0.5 + 0.3)
+	add_child(l)
+
+func _furnish_bar_small() -> void:
+	box(Vector3(-W * 0.5 + 3.2, 0, -H * 0.5 + 2.4), Vector3(5.0, 0.8, 0.8), Color(0.42, 0.27, 0.16))
+	box(Vector3(-W * 0.5 + 3.2, 0.8, -H * 0.5 + 2.4), Vector3(5.2, 0.1, 1.0), Color(0.55, 0.36, 0.2))
+	box(Vector3(-W * 0.5 + 3.2, 0, -H * 0.5 + 1.2), Vector3(5.0, 0.35, 1.2), Color(0.48, 0.32, 0.19))
+	block(Rect2(-W * 0.5 + 0.7, -H * 0.5 + 2.0, 5.0, 0.8))
+	put("keg", -W * 0.5 + 1.2, -H * 0.5 + 0.8, 0.0, 0.45, 0.0)
+	put("keg_decorated", -W * 0.5 + 3.4, -H * 0.5 + 0.8, 0.0, 0.45, 0.0)
+	for k in 3:
+		put("stool", -W * 0.5 + 1.6 + k * 1.5, -H * 0.5 + 3.3, 0.0, 1.0, 0.0)
+	npc("Barbarian", -W * 0.5 + 3.2, -H * 0.5 + 1.2, 0.0, "Pemilik Bar · Pesan Minuman", "food_small", Color(1.0, 0.95, 0.9), 0.35)
+	for k in 2:
+		put("table_small_decorated_A", 2.0, -1.0 + k * 3.0, 0.0, 1.0, 0.7)
+		put("chair", 1.0, -1.0 + k * 3.0, PI * 0.5, 1.0, 0.3)
+		put("chair", 3.0, -1.0 + k * 3.0, -PI * 0.5, 1.0, 0.3)
+	fireplace(W * 0.5 - 1.6, -H * 0.5 + 0.6)
+	put("barrel_small_stack", W * 0.5 - 1.0, H * 0.5 - 1.4, 0.0, 0.7, 0.7)
 
 func _furnish_bar() -> void:
 	# meja bar panjang + rak minuman + tong

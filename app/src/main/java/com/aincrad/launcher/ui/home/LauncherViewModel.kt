@@ -1054,6 +1054,13 @@ class LauncherViewModel(
             .put("gfx", uiState.value.organizer.gfxQuality)
             .put("lang", com.aincrad.launcher.ui.i18n.L.lang.code)
             .put("locked", locked)
+            .put("w3d", c.w3dState.ifBlank { "{}" })
+            .put("bag", org.json.JSONArray().also { arr ->
+                c.bag.forEach { (id, n) ->
+                    val g = BagItems.get(id) ?: return@forEach
+                    if (n > 0) arr.put(org.json.JSONObject().put("id", id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name)).put("n", n))
+                }
+            })
         soundManager.play(SaoSfx.ALERT)
         if (!systemActions.launch3D(s)) showInfo("Dunia 3D gagal dibuka.")
     }
@@ -1067,6 +1074,17 @@ class LauncherViewModel(
             // istirahat di penginapan 3D: titik bangkit; makanan di bar: bayar Gold
             k.optString("save", "").takeIf { it.isNotBlank() }?.let { city ->
                 viewModelScope.launch { characterRepo.setSavePoint(city) }
+                return@forEach
+            }
+            if (k.has("state")) {
+                val st = k.optString("state", "")
+                if (st.isNotBlank()) viewModelScope.launch { characterRepo.setW3dState(st) }
+                return@forEach
+            }
+            k.optJSONObject("bag")?.let { b ->
+                val id = b.optString("id", "")
+                val n = b.optInt("n", 0)
+                if (id.isNotBlank() && n != 0) viewModelScope.launch { characterRepo.adjustBag(id, n) }
                 return@forEach
             }
             if (k.has("spend")) {

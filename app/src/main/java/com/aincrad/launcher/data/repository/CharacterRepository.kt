@@ -420,6 +420,22 @@ class CharacterRepository(context: Context) {
 
     private fun encodePetEquip(m: Map<String, List<String>>) = m.entries.filter { it.value.isNotEmpty() }.joinToString(";") { "${it.key}:${it.value.joinToString(",")}" }
 
+    /** Simpan status dunia 3D (JSON dari Godot) untuk karakter ini. */
+    suspend fun setW3dState(json: String) {
+        store.edit { prefs -> prefs[KEY_W3D] = json.take(64_000) }
+    }
+
+    /** Tambah/kurangi barang tas dari dunia 3D (mis. peti penyimpanan penginapan). */
+    suspend fun adjustBag(id: String, delta: Int) {
+        if (delta == 0 || BagItems.get(id) == null) return
+        store.edit { prefs ->
+            val bag = decodeBag(prefs).toMutableMap()
+            val n = (bag[id] ?: 0) + delta
+            if (n <= 0) bag.remove(id) else bag[id] = n
+            prefs[KEY_BAG] = encodeBag(bag)
+        }
+    }
+
     /** Simpan save point terakhir (nama WorldArea). */
     suspend fun setSavePoint(name: String) {
         store.edit { prefs -> prefs[KEY_SAVE_POINT] = name }
@@ -1099,6 +1115,7 @@ class CharacterRepository(context: Context) {
             visitedCities = prefs[KEY_VISITED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             companions = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() && com.aincrad.launcher.domain.model.Companions.get(it) != null }.orEmpty(),
             savePoint = prefs[KEY_SAVE_POINT] ?: "",
+            w3dState = prefs[KEY_W3D] ?: "",
             companionUntil = decodeLongMap(prefs[KEY_COMP_UNTIL]),
             ownedCompanions = prefs[KEY_COMP_OWNED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             companionGear = decodeGear(prefs[KEY_COMP_GEAR]),
@@ -1231,6 +1248,7 @@ class CharacterRepository(context: Context) {
         val KEY_COMP_OWNED = stringPreferencesKey("companion_owned")
         val KEY_COMP_GEAR = stringPreferencesKey("companion_gear")
         val KEY_SAVE_POINT = stringPreferencesKey("save_point")
+        val KEY_W3D = stringPreferencesKey("w3d_state")
         val KEY_ROYAL_UNTIL = longPreferencesKey("bless_royal_until")
         val KEY_ROYAL_DAY = longPreferencesKey("bless_royal_day")
         val KEY_TEMPLE_UNTIL = longPreferencesKey("bless_temple_until")

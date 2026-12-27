@@ -6,6 +6,11 @@ var plugin: Object = null
 var session: Dictionary = {}
 var smoke := false
 var lang := "id"
+## Status dunia 3D yang disimpan launcher per karakter (penginapan, villa, barang titipan).
+var state: Dictionary = {}
+## Isi tas (barang/material): id -> {"name", "n"}
+var bag: Dictionary = {}
+var names: Dictionary = {}
 
 const EN := {
 	"KELUAR": "EXIT",
@@ -109,6 +114,79 @@ const EN := {
 	"♪ Nyanyian ombak Marisa di bawah cahaya mercusuar…": "♪ A chant of Marisa's waves beneath the lighthouse glow…",
 	"Selamat datang, petualang!": "Welcome, adventurer!", "Hati-hati di luar kota ya.": "Be careful outside the city.",
 	"Mau teh? Hehe, bercanda.": "Want some tea? Hehe, just kidding.", "Aincrad indah hari ini.": "Aincrad looks lovely today.",
+	"(peti kosong)": "(chest empty)",
+	"(tas kosong)": "(bag empty)",
+	"Ambil barang titipan": "Collect stored items",
+	"Barang titipan di penginapan sudah melewati 7 hari dan hangus.": "Items left at the inn passed 7 days and were forfeited.",
+	"Barang titipan dikembalikan ke tas.": "Stored items returned to your bag.",
+	"Barangmu dititipkan di resepsionis (maks. 7 hari).": "Your items are kept at the front desk (max. 7 days).",
+	"Checkout & bayar": "Check out & pay",
+	"Checkout (kembalikan kunci)": "Check out (return key)",
+	"Checkout dulu di sana.": "Check out there first.",
+	"Checkout selesai. Terima kasih sudah menginap!": "Checked out. Thanks for staying!",
+	"Gold tidak cukup": "Not enough Gold",
+	"Kamar": "Room",
+	"Kamar ada di lorong belakang. Peti penyimpanan di kamar gratis selama masa sewa.": "Rooms are along the back hall. The room chest is free during your stay.",
+	"Kamu masih menginap di": "You are still staying at",
+	"Kamu tidur nyenyak dan bangun segar. HP & MP penuh · Rested: EXP +10% (30 menit)": "You slept well and woke up refreshed. HP & MP full · Rested: EXP +10% (30 min)",
+	"Kunci baru dibuat. Denda kunci hilang dibayar.": "A new key was made. Lost key fine paid.",
+	"Kunci hilang": "Lost key",
+	"Kunci kamar": "Room key",
+	"Lantai 2 · Kamar 11-20": "Floor 2 · Rooms 11-20",
+	"Maaf, semua kamar penuh hari ini.": "Sorry, all rooms are full today.",
+	"Masa menginap sudah habis": "Your stay has ended",
+	"Masa sewa habis. Bayar perpanjangan/checkout di resepsionis.": "Stay expired. Extend or check out at the front desk.",
+	"Menginap diperpanjang": "Stay extended",
+	"Minuman hangat: ATK +5% (10 menit), MP penuh · -120 Gold": "Warm drink: ATK +5% (10 min), MP full · -120 Gold",
+	"Perpanjang 1 hari": "Extend 1 day",
+	"Peti": "Chest",
+	"Peti Penyimpanan · ketuk barang untuk memindahkan": "Storage Chest · tap an item to move it",
+	"Peti terkunci · masa sewa kamar sudah habis.": "Chest locked · your room rental has ended.",
+	"Pilih lama menginap": "Choose length of stay",
+	"Selamat datang! Kamar kosong": "Welcome! Free rooms",
+	"TUTUP": "CLOSE",
+	"Tarif terlambat": "Late fee",
+	"Tas": "Bag",
+	"Terima kasih! Ini kunci kamar": "Thank you! Here is the key for room",
+	"Terima kunci": "Take key",
+	"Terkunci · kamar ini sedang ditempati tamu lain.": "Locked · another guest is staying in this room.",
+	"Terkunci · pesan kamar dulu di resepsionis.": "Locked · book a room at the front desk first.",
+	"Tutup": "Close",
+	"denda": "fine",
+	"gratis": "free",
+	"hari": "d",
+	"jam": "h",
+	"lantai 1": "floor 1",
+	"lantai 2": "floor 2",
+	"menit": "min",
+	"sisa waktu": "time left",
+	"1 malam (8 jam)": "1 night (8 h)",
+	"1 hari (24 jam)": "1 day (24 h)",
+	"3 hari": "3 days",
+	"Bar Besar · Embun Pagi": "Big Bar · Morning Dew",
+	"Bar Besar · Jangkar Emas": "Big Bar · Golden Anchor",
+	"Bar Besar · Kedai Naga Emas": "Big Bar · Golden Dragon Tavern",
+	"Bar Besar · Palu Besi": "Big Bar · Iron Hammer",
+	"Bar Kecil · Bara Api": "Small Bar · Embers",
+	"Bar Kecil · Cangkir Kayu": "Small Bar · Wooden Cup",
+	"Bar Kecil · Kunang": "Small Bar · Firefly",
+	"Bar Kecil · Ombak": "Small Bar · The Wave",
+	"Naik ke Lantai 2": "Go up to Floor 2",
+	"Turun ke Lantai 1": "Go down to Floor 1",
+	"Keluar Kamar": "Leave Room",
+	"Pemilik Bar · Pesan Minuman": "Bar Owner · Order Drinks",
+	"Resepsionis · Menginap": "Receptionist · Stay",
+	"Penginapan Akar Tua": "Old Root Inn",
+	"Penginapan Bara": "Ember Inn",
+	"Penginapan Bulan Perak": "Silver Moon Inn",
+	"Penginapan Camar": "Seagull Inn",
+	"Penginapan Daun Perak": "Silver Leaf Inn",
+	"Penginapan Fajar": "Dawn Inn",
+	"Penginapan Mercusuar": "Lighthouse Inn",
+	"Penginapan Tebing": "Cliff Inn",
+	"Peti Penyimpanan": "Storage Chest",
+	"Tidur di Ranjang": "Sleep in Bed",
+	"TIDUR": "SLEEP",
 }
 
 func _ready() -> void:
@@ -122,11 +200,49 @@ func _ready() -> void:
 	if session.is_empty():
 		session = {
 			"name": "Darkrotto", "cls": "KNIGHT", "level": 12, "maxHp": 340, "maxMp": 120,
-			"atk": 64, "def": 26, "area": "PLAINS", "gfx": 1, "lang": "id", "locked": [],
+			"atk": 64, "def": 26, "area": "PLAINS", "gfx": 1, "lang": "id", "locked": [], "gold": 5000,
+			"bag": [{"id": "hp_potion", "name": "Potion HP", "n": 5}, {"id": "herb", "name": "Herba", "n": 12}, {"id": "copper_ore", "name": "Bijih Tembaga", "n": 7}],
 		}
 	lang = str(session.get("lang", "id"))
+	var st = JSON.parse_string(str(session.get("w3d", "{}")))
+	if typeof(st) == TYPE_DICTIONARY:
+		state = st
+	for b in session.get("bag", []):
+		if b is Dictionary:
+			var id := str(b.get("id", ""))
+			if id != "":
+				bag[id] = {"name": str(b.get("name", id)), "n": int(b.get("n", 0))}
+				names[id] = str(b.get("name", id))
+
+func save_state() -> void:
+	report_event({"state": JSON.stringify(state)})
+
+func item_name(id: String) -> String:
+	return str(names.get(id, id))
+
+func bag_remove(id: String, n: int) -> bool:
+	var have := int(bag.get(id, {}).get("n", 0))
+	if n <= 0 or have < n:
+		return false
+	if have == n:
+		bag.erase(id)
+	else:
+		bag[id]["n"] = have - n
+	report_event({"bag": {"id": id, "n": -n}})
+	return true
+
+func bag_add(id: String, n: int) -> void:
+	if n <= 0:
+		return
+	if bag.has(id):
+		bag[id]["n"] = int(bag[id]["n"]) + n
+	else:
+		bag[id] = {"name": item_name(id), "n": n}
+	report_event({"bag": {"id": id, "n": n}})
 
 func t(s: String) -> String:
+	if lang == "en" and not EN.has(s) and s.begins_with("Kamar ") and s.substr(6).is_valid_int():
+		return "Room " + s.substr(6)
 	if lang == "en" and EN.has(s):
 		return EN[s]
 	return s

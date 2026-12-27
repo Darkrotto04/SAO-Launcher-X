@@ -45,7 +45,8 @@ var footpaths: Array = []     # [Vector2 a, Vector2 b, half_width] jalan setapak
 var player_pos := Vector3(99999, 0, 99999)
 var graph_pts: Array = []     # Vector2: titik jalan untuk warga
 var graph_adj: Array = []     # Array[int] tetangga tiap titik
-var _tree_xf := {}            # jenis pohon -> Array[Transform3D]
+var _tree_xf := {}            # jenis pohon -> Array[[x, z, skala, rot]]
+var reserved: Array = []      # Vector2: lahan bangunan khusus (Inn/Bar) yang tidak boleh diisi rumah biasa
 
 var _mats := {}
 var _batches := {}            # key -> {mesh, xforms: Array}
@@ -66,6 +67,11 @@ func _init(world: Node3D, city_id: String) -> void:
 		"SYLVARIA": _layout_sylvaria()
 		"PORT": _layout_marisa()
 		_: _layout_dawnhold()
+	match id:
+		"FORTRESS": reserved = [Vector2(30, 52), Vector2(-58, 30), Vector2(40, -8)]
+		"SYLVARIA": reserved = [Vector2(60, 0), Vector2(40, 34), Vector2(-70, 30), Vector2(-15, 60)]
+		"PORT": reserved = [Vector2(-50, 30), Vector2(-95, 25), Vector2(-20, 90)]
+		_: reserved = [Vector2(26, 40), Vector2(70, -10)]
 
 # ===========================================================================
 # Tata letak (dipanggil sebelum terrain dibangun)
@@ -347,6 +353,8 @@ func sph(pos: Vector3, r: Vector3, c: Color, emit := 0.0) -> void:
 ## Model KayKit di tanah, dengan warna opsional (dikalikan).
 func model(path: String, x: float, z: float, s: float, rot := 0.0, solid := -1.0, tint := Color(1, 1, 1), y_off := 0.0) -> Node3D:
 	var n: Node3D = w.call("place", path, x, z, s, rot, solid, -y_off)
+	if solid >= 4.0 and path.begins_with(B):
+		_footpath_to(Vector2(x, z))
 	if n and tint != Color(1, 1, 1):
 		_tint(n, tint)
 	return n
@@ -373,9 +381,11 @@ func solid(x: float, z: float, r: float) -> void:
 func block(r: Rect2) -> void:
 	(w.get("dungeon_walls") as Array).append(r)
 
-func interact(x: float, z: float, label: String, action := "city", kind := "", marker := true) -> void:
+func interact(x: float, z: float, label: String, action := "city", kind := "", marker := true, extra := {}) -> void:
 	var p := Vector3(x, gy(x, z), z)
-	interacts.append({"pos": p, "label": label, "action": action, "kind": kind, "seed": int(absf(x) * 131.0 + absf(z) * 17.0)})
+	var it := {"pos": p, "label": label, "action": action, "kind": kind, "seed": int(absf(x) * 131.0 + absf(z) * 17.0)}
+	it.merge(extra)
+	interacts.append(it)
 	if not marker:
 		return
 	# penanda layanan: kristal kecil melayang + label
@@ -631,6 +641,8 @@ func banner(x: float, z: float, c: Color, hgt := 6.0) -> void:
 	box(Vector3(x + 0.6, y + hgt - 2.75, z), Vector3(1.15, 0.2, 0.08), Color(0.95, 0.8, 0.3))
 
 func cypress(x: float, z: float, s := 1.0) -> void:
+	if paved(x, z) > 0.02 or _near_path(Vector2(x, z), 1.5):
+		return
 	var y := gy(x, z)
 	cyl(Vector3(x, y, z), 0.18 * s, 1.2 * s, Color(0.35, 0.24, 0.14))
 	sph(Vector3(x, y + 3.6 * s, z), Vector3(1.1, 3.4, 1.1) * s, Color(0.16, 0.36, 0.16))
@@ -640,6 +652,8 @@ func cherry(x: float, z: float, s := 1.0) -> void:
 	tree_at("cherry", x, z, 0.85 * s)
 
 func palm(x: float, z: float, s := 1.0) -> void:
+	if paved(x, z) > 0.02 or _near_path(Vector2(x, z), 1.5):
+		return
 	var y := gy(x, z)
 	var lean := rng.randf() * TAU
 	var d := Vector3(cos(lean), 0, sin(lean)) * 0.35
@@ -658,8 +672,8 @@ func palm(x: float, z: float, s := 1.0) -> void:
 func tree_at(kind: String, x: float, z: float, sc: float) -> void:
 	if not _tree_xf.has(kind):
 		_tree_xf[kind] = []
-	(_tree_xf[kind] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), Vector3(x, gy(x, z) - 0.15, z)))
-	solid(x, z, 0.55 * sc)
+	# ditanam di akhir build(): pohon di jalan / jalan setapak / dalam bangunan dibuang
+	(_tree_xf[kind] as Array).append([x, z, sc, rng.randf() * TAU])
 
 func _city_tree_kind() -> String:
 	var r := rng.randf()
@@ -1331,6 +1345,7 @@ func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1)) -> Vector
 	box(L.call(0, 0.25, d * 0.5 + 0.6), Vector3(1.8, 0.25, 1.0), base_c.darkened(0.1), rot)
 	solid(x, z, maxf(bw, d) * 0.5)
 	var front: Vector3 = L.call(0, 0, d * 0.5 + 1.6)
+	_footpath_to(Vector2(front.x, front.z) + (Vector2(front.x, front.z) - Vector2(x, z)).normalized() * 1.0)
 	return Vector2(front.x, front.z)
 
 ## Bangunan rumah KayKit berderet di sepanjang garis.
@@ -1363,7 +1378,7 @@ func _footpath_to(house: Vector2) -> void:
 			best_d = d
 			best_p = q
 			best_hw = st[2]
-	if best_d > 30.0 or best_d < best_hw + 4.0:
+	if best_d > 40.0 or best_d < best_hw + 1.0:
 		return
 	var dir := (house - best_p).normalized()
 	footpaths.append([best_p + dir * (best_hw - 0.3), house - dir * 2.6, 1.0])
@@ -1395,6 +1410,12 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 				near_water = true
 		if near_water or w.call("blocked_by_solid", p, 5.0):
 			continue
+		var taken := false
+		for rv in reserved:
+			if p.distance_to(rv) < 12.0:
+				taken = true
+		if taken:
+			continue
 		var rot := atan2(-side.x, -side.y)
 		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
 		if rng.randf() < 0.45:
@@ -1423,9 +1444,31 @@ func build() -> void:
 		_: _build_dawnhold()
 	_flush()
 	for k in _tree_xf:
-		Trees.multi(w, k, _tree_xf[k], int(w.get("quality")) >= 1)
+		var xfs := []
+		for t in _tree_xf[k]:
+			var tx: float = t[0]
+			var tz: float = t[1]
+			var sc: float = t[2]
+			if paved(tx, tz) > 0.02 or w.call("in_water", tx, tz) or w.call("blocked_by_solid", Vector2(tx, tz), 0.8 * sc):
+				continue
+			if _near_path(Vector2(tx, tz), 2.0 + sc):
+				continue
+			xfs.append(Transform3D(Basis(Vector3.UP, float(t[3])).scaled(Vector3.ONE * sc), Vector3(tx, gy(tx, tz) - 0.15, tz)))
+			solid(tx, tz, 0.55 * sc)
+		Trees.multi(w, k, xfs, int(w.get("quality")) >= 1)
 	_build_graph()
 	_spawn_villagers()
+
+func _near_path(p: Vector2, margin: float) -> bool:
+	for lst in [streets, footpaths]:
+		for st in lst:
+			var a: Vector2 = st[0]
+			var b: Vector2 = st[1]
+			var ab := b - a
+			var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+			if p.distance_to(a + ab * t) < float(st[2]) + margin:
+				return true
+	return false
 
 ## Graf jalan untuk warga: titik tiap 4 m di sepanjang jalan, terhubung berurutan dan di persimpangan.
 func _build_graph() -> void:
@@ -1518,8 +1561,8 @@ func _build_dawnhold() -> void:
 	model(B + "building_tavern_blue.gltf", -38, -6, KS * 1.15, 0.0, 6.0)
 	# Rumah
 	houses([Vector3(-110, -2, 0.0), Vector3(-96, -8, 0.4), Vector3(-80, 2, -0.2), Vector3(-112, 50, 1.5), Vector3(-100, 80, 1.2),
-		Vector3(-80, 84, 0.3), Vector3(-30, 82, 0.0), Vector3(-14, 72, 0.6), Vector3(18, 76, -0.4), Vector3(26, 40, 2.4),
-		Vector3(56, 60, 0.9), Vector3(70, -10, 1.8), Vector3(108, -20, 0.0), Vector3(40, -30, 0.2)], Color(1.08, 1.05, 1.0))
+		Vector3(-80, 84, 0.3), Vector3(-30, 82, 0.0), Vector3(-14, 72, 0.6), Vector3(18, 76, -0.4), 
+		Vector3(56, 60, 0.9), Vector3(108, -20, 0.0), Vector3(40, -30, 0.2)], Color(1.08, 1.05, 1.0))
 	model(B + "building_tavern_blue.gltf", -30, -30, KS * 1.1, 0.0, 6.0, Color(1.05, 0.98, 0.9))
 	fill_streets(28, Color(1.08, 1.05, 1.0))
 	# Tenggara: kandang kuda & rumah kaca
@@ -1545,8 +1588,12 @@ func _build_dawnhold() -> void:
 	interact(hub.x + 9.0, hub.y, "Kristal Teleport", "map")
 	interact(92, 52, "Colosseum")
 	interact(-82, -55, "Balai Kota", "enter", "hall")
-	interact(-38, 6, "Penginapan", "enter", "inn")
-	interact(-30, -20, "Bar & Kedai", "enter", "bar")
+	interact(-38, 6, "Penginapan Fajar", "enter", "inn", true, {"inn": 0})
+	interact(-30, -20, "Bar Besar · Kedai Naga Emas", "enter", "bar")
+	var d_inn2 := big_house(26, 40, 2.4, Color(1.08, 1.05, 1.0))
+	interact(d_inn2.x, d_inn2.y, "Penginapan Bulan Perak", "enter", "inn", true, {"inn": 1})
+	var d_bar2 := big_house(70, -10, 1.8, Color(1.08, 1.05, 1.0))
+	interact(d_bar2.x, d_bar2.y, "Bar Kecil · Cangkir Kayu", "enter", "bar_small")
 
 func _bridge_decks(c: Color) -> void:
 	for br in bridges:
@@ -1597,7 +1644,7 @@ func _build_ironcrest() -> void:
 	# Colosseum di batu (timur)
 	colosseum(88, 44, 24.0, 20.0, stone)
 	# Rumah kayu gelap
-	houses([Vector3(-40, -10, 0.0), Vector3(-58, 30, 0.6), Vector3(30, 50, 0.2), Vector3(-30, 70, 0.4),
+	houses([Vector3(-40, -10, 0.0), Vector3(-30, 70, 0.4),
 		Vector3(20, 80, 1.2), Vector3(-110, 80, 0.8), Vector3(-50, 88, 0.0), Vector3(55, 80, -0.6), Vector3(105, -10, 0.0)], Color(0.65, 0.62, 0.62))
 	model(B + "building_tavern_blue.gltf", -30, 40, KS * 1.2, 0.5, 6.0, Color(0.7, 0.66, 0.64))
 	fill_streets(24, Color(0.65, 0.62, 0.62))
@@ -1627,9 +1674,13 @@ func _build_ironcrest() -> void:
 	interact(hub.x + 8.0, hub.y, "Kristal Teleport", "map")
 	interact(88, 68, "Colosseum")
 	interact(80, -48, "Sarang Naga · Kandang")
-	interact(-30, 52, "Kedai", "enter", "bar")
+	interact(-30, 52, "Bar Besar · Palu Besi", "enter", "bar")
 	var inn_door := big_house(40, -8, PI, Color(0.75, 0.72, 0.72))
-	interact(inn_door.x, inn_door.y, "Penginapan", "enter", "inn")
+	interact(inn_door.x, inn_door.y, "Penginapan Bara", "enter", "inn", true, {"inn": 0})
+	var i_inn2 := big_house(30, 52, 0.2, Color(0.75, 0.72, 0.72))
+	interact(i_inn2.x, i_inn2.y, "Penginapan Tebing", "enter", "inn", true, {"inn": 1})
+	var i_bar2 := big_house(-58, 30, 0.6, Color(0.75, 0.72, 0.72))
+	interact(i_bar2.x, i_bar2.y, "Bar Kecil · Bara Api", "enter", "bar_small")
 
 func _dragon_statue(x: float, z: float) -> void:
 	var y := gy(x, z)
@@ -1730,8 +1781,8 @@ func _build_sylvaria() -> void:
 		lamp(hub.x + cos(a) * 14.0, hub.y + sin(a) * 14.0, k % 3 == 0)
 	# rumah berlumut & toko
 	var moss := Color(0.82, 1.0, 0.75)
-	houses([Vector3(-80, -60, 0.2), Vector3(-95, -10, 1.6), Vector3(-70, 30, 0.5), Vector3(-100, 60, 1.0), Vector3(-80, 85, 0.0),
-		Vector3(95, 40, 0.4), Vector3(30, 80, 0.8), Vector3(-15, 60, 1.2), Vector3(-15, -15, 0.6)], moss)
+	houses([Vector3(-80, -60, 0.2), Vector3(-95, -10, 1.6), Vector3(-100, 60, 1.0), Vector3(-80, 85, 0.0),
+		Vector3(95, 40, 0.4), Vector3(30, 80, 0.8), Vector3(-15, -15, 0.6)], moss)
 	model(B + "building_blacksmith_blue.gltf", -80, 0, KS * 1.2, PI * 0.5, 6.0, Color(0.85, 0.9, 0.8))
 	water_wheel(-47, 42, PI * 0.5, 3.4)
 	model(B + "building_watermill_blue.gltf", -58, 42, KS, -PI * 0.5, 5.0, moss)
@@ -1791,9 +1842,13 @@ func _build_sylvaria() -> void:
 	interact(-80, 12, "Pandai Besi", "enter", "smith")
 	interact(70, 30, "Pasar · Toko Ramuan", "enter", "shop")
 	var s_inn := big_house(60, 0, PI * 1.5, moss)
-	interact(s_inn.x, s_inn.y, "Penginapan", "enter", "inn")
+	interact(s_inn.x, s_inn.y, "Penginapan Daun Perak", "enter", "inn", true, {"inn": 0})
 	var s_bar := big_house(40, 34, PI, moss)
-	interact(s_bar.x, s_bar.y, "Bar & Kedai", "enter", "bar")
+	interact(s_bar.x, s_bar.y, "Bar Besar · Embun Pagi", "enter", "bar")
+	var s_inn2 := big_house(-70, 30, 0.5, moss)
+	interact(s_inn2.x, s_inn2.y, "Penginapan Akar Tua", "enter", "inn", true, {"inn": 1})
+	var s_bar2 := big_house(-15, 60, 1.2, moss)
+	interact(s_bar2.x, s_bar2.y, "Bar Kecil · Kunang", "enter", "bar_small")
 	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "map")
 	interact(ax, az + 4.0, "Amfiteater")
 
@@ -1831,8 +1886,8 @@ func _build_marisa() -> void:
 	model(B + "building_blacksmith_blue.gltf", -30, -55, KS * 1.2, 0.0, 6.0)
 	smoke(Vector3(-30, gy(-30, -55) + 9.0, -55))
 	# rumah bertingkat di barat (teras atas) & bawah
-	houses([Vector3(-90, -60, 0.0), Vector3(-110, -40, 1.4), Vector3(-130, -15, 0.6), Vector3(-95, 25, 1.2), Vector3(-130, 30, 0.3),
-		Vector3(-100, 80, 0.8), Vector3(-135, 90, 0.0), Vector3(-20, 90, 0.4), Vector3(0, -60, 2.8),
+	houses([Vector3(-90, -60, 0.0), Vector3(-110, -40, 1.4), Vector3(-130, -15, 0.6), Vector3(-130, 30, 0.3),
+		Vector3(-100, 80, 0.8), Vector3(-135, 90, 0.0), Vector3(0, -60, 2.8),
 		Vector3(20, -90, 0.2), Vector3(-60, -95, 0.5)], Color(1.05, 1.0, 0.95))
 	model(B + "building_tower_A_blue.gltf", -150, -40, KS * 1.1, 0.0, 4.0)
 	fill_streets(24, Color(1.05, 1.0, 0.95))
@@ -1847,11 +1902,15 @@ func _build_marisa() -> void:
 		hill_trees.append(Vector2(rng.randf_range(-165, -140), rng.randf_range(-125, 125)))
 		hill_trees.append(Vector2(rng.randf_range(-160, 40), rng.randf_range(118, 130)))
 	trees(hill_trees, 6.0, 9.0)
-	interact(-30, 12, "Penginapan · Quest", "enter", "inn")
+	interact(-30, 12, "Penginapan Camar", "enter", "inn", true, {"inn": 0})
 	interact(-30, -42, "Pandai Besi", "enter", "smith")
 	interact(28, 40, "Pasar Ikan · Toko", "enter", "shop")
 	var m_bar := big_house(-50, 30, PI * 0.5, Color(1.05, 1.0, 0.95))
-	interact(m_bar.x, m_bar.y, "Bar & Kedai", "enter", "bar")
+	interact(m_bar.x, m_bar.y, "Bar Besar · Jangkar Emas", "enter", "bar")
+	var m_inn2 := big_house(-95, 25, 1.2, Color(1.05, 1.0, 0.95))
+	interact(m_inn2.x, m_inn2.y, "Penginapan Mercusuar", "enter", "inn", true, {"inn": 1})
+	var m_bar2 := big_house(-20, 90, 0.4, Color(1.05, 1.0, 0.95))
+	interact(m_bar2.x, m_bar2.y, "Bar Kecil · Ombak", "enter", "bar_small")
 	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "map")
 	interact(70, 28, "Dermaga · Kapal")
 	interact(118, -92, "Mercusuar")

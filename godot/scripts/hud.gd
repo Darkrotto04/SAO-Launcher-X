@@ -19,6 +19,9 @@ var _banner_t := 0.0
 var _feed: Array = []      # [text, t]
 var _font: Font
 var loading := false
+var _dlg: Dictionary = {}       # {title, text, opts: Array[String]}
+var _stor := false
+var _fade := 0.0
 var loading_text := ""
 
 const JOY_R := 90.0
@@ -97,7 +100,145 @@ func _input(ev: InputEvent) -> void:
 			KEY_K: main.call("on_button", "skill")
 			KEY_L: main.call("on_button", "dodge")
 
+# ---------------------------------------------------------------------------
+# Dialog pilihan, panel penyimpanan, layar tidur
+# ---------------------------------------------------------------------------
+
+func show_dialog(title: String, text: String, opts: Array) -> void:
+	_dlg = {"title": title, "text": text, "opts": opts}
+	move = Vector2.ZERO
+	attack_held = false
+	_touch.clear()
+
+func hide_dialog() -> void:
+	_dlg = {}
+
+func show_storage() -> void:
+	_stor = true
+	move = Vector2.ZERO
+	attack_held = false
+	_touch.clear()
+
+func hide_storage() -> void:
+	_stor = false
+
+func fade_sleep() -> void:
+	_fade = 1.0
+
+func _dlg_layout() -> Dictionary:
+	var s := _sz()
+	var opts: Array = _dlg.get("opts", [])
+	var w := minf(760.0, s.x - 80.0)
+	var h := 170.0 + opts.size() * 58.0
+	var panel := Rect2((s.x - w) * 0.5, (s.y - h) * 0.5, w, h)
+	var rects := []
+	for i in opts.size():
+		rects.append(Rect2(panel.position.x + 30, panel.position.y + 150 + i * 58.0, w - 60, 48))
+	return {"panel": panel, "opts": rects}
+
+func _stor_keys() -> Array:
+	var bag_keys: Array = Bridge.bag.keys()
+	bag_keys.sort()
+	var st: Dictionary = main.get("inn").call("storage")["items"]
+	var st_keys: Array = st.keys()
+	st_keys.sort()
+	return [bag_keys.slice(0, 8), st_keys.slice(0, 8)]
+
+func _stor_layout() -> Dictionary:
+	var s := _sz()
+	var w := minf(960.0, s.x - 60.0)
+	var h := 560.0
+	var panel := Rect2((s.x - w) * 0.5, (s.y - h) * 0.5, w, h)
+	var keys := _stor_keys()
+	var left := []
+	var right := []
+	for i in (keys[0] as Array).size():
+		left.append(Rect2(panel.position.x + 20, panel.position.y + 90 + i * 50.0, w * 0.5 - 30, 44))
+	for i in (keys[1] as Array).size():
+		right.append(Rect2(panel.position.x + w * 0.5 + 10, panel.position.y + 90 + i * 50.0, w * 0.5 - 30, 44))
+	var close := Rect2(panel.position.x + w * 0.5 - 110, panel.end.y - 64, 220, 48)
+	return {"panel": panel, "left": left, "right": right, "close": close, "keys": keys}
+
+func _modal_press(p: Vector2) -> bool:
+	if not _dlg.is_empty():
+		var lay := _dlg_layout()
+		var rects: Array = lay["opts"]
+		for i in rects.size():
+			if (rects[i] as Rect2).has_point(p):
+				main.call("dialog_choice", i)
+				return true
+		return true
+	if _stor:
+		var lay2 := _stor_layout()
+		if (lay2["close"] as Rect2).has_point(p):
+			_stor = false
+			return true
+		var keys: Array = lay2["keys"]
+		for i in (lay2["left"] as Array).size():
+			if (lay2["left"][i] as Rect2).has_point(p):
+				main.call("storage_move", keys[0][i], true)
+				return true
+		for i in (lay2["right"] as Array).size():
+			if (lay2["right"][i] as Rect2).has_point(p):
+				main.call("storage_move", keys[1][i], false)
+				return true
+		return true
+	return false
+
+func _draw_modals() -> void:
+	var s := _sz()
+	if _fade > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, s), Color(0.0, 0.0, 0.03, clampf(_fade * 1.4, 0.0, 1.0)))
+		_txt(Vector2(0, s.y * 0.5), "Zzz…", 46, Color(0.8, 0.85, 1.0, clampf(_fade * 1.6, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if not _dlg.is_empty():
+		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.35))
+		var lay := _dlg_layout()
+		var panel: Rect2 = lay["panel"]
+		draw_rect(panel, Color(0.04, 0.07, 0.13, 0.94))
+		draw_rect(panel, UI_LINE, false, 2.0)
+		draw_rect(Rect2(panel.position, Vector2(panel.size.x, 46)), Color(0.12, 0.2, 0.32, 0.95))
+		_txt(panel.position + Vector2(0, 32), str(_dlg["title"]), 24, GOLD, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x)
+		draw_multiline_string(_font, panel.position + Vector2(30, 80), str(_dlg["text"]), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 60, 19, 3, Color(1, 1, 1))
+		var rects: Array = lay["opts"]
+		var opts: Array = _dlg["opts"]
+		for i in rects.size():
+			var r: Rect2 = rects[i]
+			draw_rect(r, Color(0.15, 0.28, 0.42, 0.9))
+			draw_rect(r, Color(0.6, 0.85, 1.0, 0.8), false, 1.5)
+			_txt(r.position + Vector2(0, 31), str(opts[i]), 19, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	if _stor:
+		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.35))
+		var lay2 := _stor_layout()
+		var panel2: Rect2 = lay2["panel"]
+		draw_rect(panel2, Color(0.04, 0.07, 0.13, 0.95))
+		draw_rect(panel2, UI_LINE, false, 2.0)
+		_txt(panel2.position + Vector2(0, 36), Bridge.t("Peti Penyimpanan · ketuk barang untuk memindahkan"), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, panel2.size.x)
+		_txt(panel2.position + Vector2(20, 76), Bridge.t("Tas"), 20, Color(0.8, 0.95, 1.0))
+		_txt(panel2.position + Vector2(panel2.size.x * 0.5 + 10, 76), Bridge.t("Peti"), 20, Color(0.8, 0.95, 1.0))
+		var keys: Array = lay2["keys"]
+		var st: Dictionary = main.get("inn").call("storage")["items"]
+		for i in (lay2["left"] as Array).size():
+			var r: Rect2 = lay2["left"][i]
+			var id: String = keys[0][i]
+			draw_rect(r, Color(0.12, 0.2, 0.3, 0.9))
+			_txt(r.position + Vector2(12, 29), "%s  ×%d  →" % [Bridge.item_name(id), int(Bridge.bag[id]["n"])], 18, Color(1, 1, 1))
+		for i in (lay2["right"] as Array).size():
+			var r2: Rect2 = lay2["right"][i]
+			var id2: String = keys[1][i]
+			draw_rect(r2, Color(0.2, 0.16, 0.1, 0.9))
+			_txt(r2.position + Vector2(12, 29), "←  %s  ×%d" % [Bridge.item_name(id2), int(st[id2])], 18, Color(1, 1, 1))
+		if (keys[0] as Array).is_empty():
+			_txt(panel2.position + Vector2(20, 120), Bridge.t("(tas kosong)"), 17, Color(1, 1, 1, 0.6))
+		if (keys[1] as Array).is_empty():
+			_txt(panel2.position + Vector2(panel2.size.x * 0.5 + 10, 120), Bridge.t("(peti kosong)"), 17, Color(1, 1, 1, 0.6))
+		var c: Rect2 = lay2["close"]
+		draw_rect(c, Color(0.35, 0.15, 0.15, 0.9))
+		_txt(c.position + Vector2(0, 32), Bridge.t("TUTUP"), 20, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, c.size.x)
+
 func _press(idx: int, p: Vector2) -> void:
+	if _modal_press(p):
+		queue_redraw()
+		return
 	var b := _hit_button(p)
 	if b != "":
 		_touch[idx] = {"role": b, "pos": p}
@@ -131,6 +272,8 @@ func _release(idx: int) -> void:
 	queue_redraw()
 
 func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
+	if not _dlg.is_empty() or _stor:
+		return
 	if not _touch.has(idx):
 		return
 	var role: String = _touch[idx]["role"]
@@ -171,6 +314,7 @@ func _role_points(r: String) -> Array:
 # ---------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_fade = maxf(_fade - delta * 0.4, 0.0)
 	_toast_t = maxf(_toast_t - delta, 0.0)
 	_banner_t = maxf(_banner_t - delta, 0.0)
 	var i := 0
@@ -289,6 +433,7 @@ func _draw() -> void:
 	var qn: String = [Bridge.t("Hemat"), Bridge.t("Seimbang"), Bridge.t("Tinggi")][clampi(q, 0, 2)]
 	_draw_button("gfx", qn, 0.0, Color(0.8, 0.85, 1.0), 13)
 	_txt(Vector2(s.x - 260, 30 + 46), "FPS %d" % Engine.get_frames_per_second(), 14, Color(1, 1, 1, 0.6))
+	_draw_modals()
 
 func _draw_button(id: String, label: String, cd: float, col: Color, fsize := 20) -> void:
 	var d: Array = _btn(id)
