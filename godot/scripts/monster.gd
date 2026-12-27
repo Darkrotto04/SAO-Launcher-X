@@ -325,7 +325,7 @@ func _build_ui() -> void:
 	name_label.text = "%sLv%d %s" % [tag, level, stats.get("name", mob)]
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_label.fixed_size = true
-	name_label.pixel_size = 0.0011
+	name_label.pixel_size = 0.0007
 	name_label.font_size = 48
 	name_label.outline_size = 12
 	name_label.modulate = Color(1, 1, 1) if rank == 0 else (Color(1.0, 0.7, 0.3) if rank == 2 else Color(0.9, 0.7, 1.0))

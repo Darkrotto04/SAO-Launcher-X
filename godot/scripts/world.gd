@@ -406,7 +406,13 @@ func _build_terrain_mesh() -> void:
 			var edge: float = min(min(x + W * 0.5, W * 0.5 - x), min(z + H * 0.5, H * 0.5 - z))
 			if area["biome"] != "dungeon" and edge < 10.0 and h > 20.0:
 				s = max(s, 0.6)
-			cols[i] = Color(path_mask[i], s, 0.0, 1.0)
+			# pasir hanya di tepi kolam / danau
+			var sand := 0.0
+			if not pond.is_empty():
+				var pc: Vector2 = pond["c"]
+				var e := pow((x - pc.x) / pond["rx"], 2.0) + pow((z - pc.y) / pond["rz"], 2.0)
+				sand = 1.0 - smoothstep(1.0, 1.45, e)
+			cols[i] = Color(path_mask[i], s, sand, 1.0)
 	for iz in nz - 1:
 		for ix in nx - 1:
 			var a := iz * nx + ix
@@ -478,7 +484,7 @@ void fragment() {
 	float pm = COLOR.r + (n2 - 0.5) * 0.5;
 	col = mix(col, dirt * (0.8 + 0.4 * n3), smoothstep(0.25, 0.6, pm));
 	col = mix(col, rock * (0.7 + 0.5 * n2), smoothstep(0.22, 0.42, slope + (n2 - 0.5) * 0.18));
-	col = mix(col, sand * (0.9 + 0.2 * n3), 1.0 - smoothstep(water_level + 0.2, water_level + 1.6, wpos.y));
+	col = mix(col, sand * (0.9 + 0.2 * n3), clamp(COLOR.b + (n2 - 0.5) * 0.4, 0.0, 1.0));
 	col = mix(col, snow * (0.92 + 0.1 * n3), smoothstep(0.35, 0.6, COLOR.g + (n2 - 0.5) * 0.3));
 	if (dungeon > 0.5) {
 		vec2 tile = fract(wpos.xz / 3.0);
@@ -888,7 +894,7 @@ func _build_landmarks() -> void:
 			var camp := _zone_pos(0)
 			for i in 8:
 				var a := i * TAU / 8.0
-				place(PR + "tent.gltf", camp.x + cos(a) * 20.0, camp.z + sin(a) * 15.0, KS * 1.6, a + PI, 3.0)
+				place(PR + "tent.gltf", camp.x + cos(a) * 20.0, camp.z + sin(a) * 15.0, KS * 0.8, a + PI, 2.5)
 			place(B + "building_barracks_blue.gltf", camp.x - 32.0, camp.z - 10.0, KS * 1.3, 0.4, 7.0)
 			place(PR + "weaponrack.gltf", camp.x + 6.0, camp.z + 6.0, KS, 0.0)
 			_campfire(camp.x, camp.z)
