@@ -128,16 +128,40 @@ enum class WorldArea(
     VALLEY("Lembah Taran", "Ladang dan kincir desa Taran yang diduduki pasukan taurus.", "LV 39-45", Icons.Filled.Forest, 0.48f, 0.38f, floor = 2),
     GORGE("Jurang Kristal", "Jurang penuh kristal raksasa dan benteng tanduk. Boss utama: Nerakhan.", "LV 42-48", Icons.Filled.Diamond, 0.20f, 0.30f, floor = 2),
     LABYRINTH2("Labirin Taurus", "Labirin batu merah. Boss lantai: Asterion, Raja Taurus.", "LV 46-52", Icons.Filled.AccountBalance, 0.40f, 0.12f, floor = 2),
+    // ---------------- Floor 3: Archos ----------------
+    ARCHOS("Archos Citadel", "Kota besar pertama Aincrad: Alun-alun Agung, Distrik Kerajaan (utara), Niaga (barat), Arcane & Iman (timur), Gerbang & Pelabuhan (selatan). Semua tier equipment & tunggangan.", "Kota Besar · Floor 3 · LV 50+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 3),
+    GLADE("Rimba Menara", "Hutan pohon setinggi menara tempat Tangga Aincrad tiba: nepenthes & roh hutan. 3 mini boss.", "LV 50-55", Icons.Filled.Forest, 0.50f, 0.88f, floor = 3),
+    FALLS("Tebing Air Terjun", "Tebing bertingkat dan air terjun raksasa: gargoyle & laba-laba tebing.", "LV 52-58", Icons.Filled.Water, 0.84f, 0.70f, floor = 3),
+    MOOR("Padang Bulan", "Padang berkabut dengan lingkaran batu bulan: roh & peri gelap. Boss utama: Selenaria.", "LV 55-61", Icons.Filled.Grass, 0.16f, 0.70f, floor = 3),
+    FROST("Puncak Beku", "Puncak salju berangin dan reruntuhan menara es: gargoyle es & golem kristal.", "LV 57-63", Icons.Filled.Landscape, 0.84f, 0.30f, floor = 3),
+    HOLLOW("Lembah Laba-laba", "Lembah gelap penuh jaring raksasa dan jamur bercahaya.", "LV 59-65", Icons.Filled.Whatshot, 0.18f, 0.32f, floor = 3),
+    ELFWOOD("Hutan Peri Gelap", "Benteng peri gelap di hutan ungu abadi. Boss utama: Komandan Kalvorn.", "LV 61-67", Icons.Filled.Park, 0.58f, 0.18f, floor = 3),
+    LABYRINTH3("Labirin Akar", "Labirin batu berlumut yang dililit akar raksasa. Boss lantai: Nerius, Raja Treant.", "LV 66-72", Icons.Filled.AccountBalance, 0.30f, 0.10f, floor = 3),
 }
 
 /** Jumlah quest utama Floor 1; selesai semua = Kobold Overlord kalah dan Floor 2 terbuka. */
 const val FLOOR1_MAIN_QUESTS = 8
 
+/** Jumlah quest utama Floor 1 + 2; selesai semua = Asterion kalah dan Floor 3 terbuka. */
+const val FLOOR2_MAIN_QUESTS = 14
+
 /** Floor 2 terbuka setelah seluruh quest utama Floor 1 selesai (Kobold Overlord kalah). */
 fun floor2Open(c: CharacterState): Boolean = c.questIndex >= FLOOR1_MAIN_QUESTS
 
+/** Floor 3 terbuka setelah seluruh quest utama Floor 2 selesai (Asterion kalah). */
+fun floor3Open(c: CharacterState): Boolean = c.questIndex >= FLOOR2_MAIN_QUESTS
+
 /** Lantai yang sudah terbuka untuk karakter ini. */
-fun floorOpen(c: CharacterState, floor: Int): Boolean = floor <= 1 || (floor == 2 && floor2Open(c))
+fun floorOpen(c: CharacterState, floor: Int): Boolean = floor <= 1 || (floor == 2 && floor2Open(c)) || (floor == 3 && floor3Open(c))
+
+/** Lantai tertinggi yang sudah terbuka. */
+fun openFloors(c: CharacterState): Int = if (floor3Open(c)) 3 else if (floor2Open(c)) 2 else 1
+
+/** Syarat membuka lantai [floor] (untuk pesan terkunci). */
+fun floorLockText(floor: Int): String = when (floor) {
+    2 -> "Kalahkan Kobold Overlord di Labirin Kobold dan selesaikan quest utama Floor 1, lalu naik Tangga Aincrad di utara Kobold Lair."
+    else -> "Kalahkan Asterion di Labirin Taurus dan selesaikan quest utama Floor 2, lalu naik Tangga Aincrad di Jurang Kristal."
+}
 
 /** Jalur antar lokasi. Perjalanan harus melewati tiap lokasi di antaranya. */
 val WORLD_LINKS: List<Pair<WorldArea, WorldArea>> = listOf(
@@ -154,6 +178,13 @@ val WORLD_LINKS: List<Pair<WorldArea, WorldArea>> = listOf(
     WorldArea.PASTURE to WorldArea.MESA, WorldArea.PASTURE to WorldArea.CANYON, WorldArea.PASTURE to WorldArea.VALLEY,
     WorldArea.CANYON to WorldArea.MARSH, WorldArea.VALLEY to WorldArea.MARSH, WorldArea.VALLEY to WorldArea.GORGE,
     WorldArea.MESA to WorldArea.GORGE, WorldArea.GORGE to WorldArea.LABYRINTH2,
+    // Tangga Aincrad: Jurang Kristal (F2) ↔ Rimba Menara (F3)
+    WorldArea.GORGE to WorldArea.GLADE,
+    // Floor 3
+    WorldArea.ARCHOS to WorldArea.GLADE, WorldArea.ARCHOS to WorldArea.FALLS, WorldArea.ARCHOS to WorldArea.MOOR,
+    WorldArea.GLADE to WorldArea.FALLS, WorldArea.GLADE to WorldArea.MOOR,
+    WorldArea.FALLS to WorldArea.FROST, WorldArea.MOOR to WorldArea.HOLLOW,
+    WorldArea.FROST to WorldArea.ELFWOOD, WorldArea.HOLLOW to WorldArea.ELFWOOD, WorldArea.ELFWOOD to WorldArea.LABYRINTH3,
 )
 
 /** Jalur lintas lantai (tangga). */
@@ -190,7 +221,7 @@ private data class FloorInfo(val n: Int, val name: String, val theme: String, va
 private val AINCRAD_FLOORS = listOf(
     FloorInfo(1, "Padang Awal", "4 kota, 8 area open world, 24 mini boss, 3 boss utama & Labirin Kobold.", "LV 1-36", Color(0xFF8BC34A)),
     FloorInfo(2, "Urbus", "Kota Urbus, 6 area open world (padang banteng, bukit meja, ngarai, rawa kabut, lembah Taran, jurang kristal), 18 mini boss, 2 boss utama & Labirin Taurus.", "LV 30-52", Color(0xFFE0A070)),
-    FloorInfo(3, "Verdhollow", "Hutan pohon setinggi menara dan perkemahan elf.", "LV 40-55", Color(0xFF2E7D32)),
+    FloorInfo(3, "Archos", "Archos Citadel (kota besar 5 distrik), 6 area open world (rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba, hutan peri gelap), 18 mini boss, 2 boss utama & Labirin Akar.", "LV 50-72", Color(0xFF2E7D32)),
     FloorInfo(4, "Tidewater", "Kota kanal; perjalanan dengan gondola.", "LV 50-65", Color(0xFF4FC3F7)),
     FloorInfo(5, "Ashenreach", "Reruntuhan kota batu penuh relik kuno.", "LV 60-75", Color(0xFFBCAAA4)),
     FloorInfo(6, "Cogspire", "Kastel teka-teki dan mesin jam raksasa.", "LV 70-85", Color(0xFFB0BEC5)),
@@ -211,12 +242,13 @@ fun SaoWorldMapScreen(
     onPlaySound: (SaoSfx) -> Unit,
 ) {
     val colors = SaoTheme.colors
-    // Tab: 0 = Floor 1, 1 = Floor 2, 2 = Aincrad
-    var tab by remember { mutableIntStateOf((location.floor - 1).coerceIn(0, 1)) }
+    // Tab: 0 = Floor 1, 1 = Floor 2, 2 = Floor 3, 3 = Aincrad
+    var tab by remember { mutableIntStateOf((location.floor - 1).coerceIn(0, 2)) }
     var selected by remember { mutableStateOf(location) }
     var floorSel by remember { mutableIntStateOf(location.floor) }
     val route = remember(location, selected) { com.aincrad.launcher.ui.world.field.FieldRegions.route(location, selected) }
     val bossCleared = floor2Open(character)
+    val opened = openFloors(character)
     val mapFloor = tab + 1
     val pulse by rememberInfiniteTransition(label = "mapPulse").animateFloat(
         0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "mapPulseV",
@@ -238,8 +270,12 @@ fun SaoWorldMapScreen(
         ) {
             val w = maxWidth
             val h = maxHeight
-            if (tab <= 1) {
-                if (mapFloor == 1) Floor1Canvas(route, selected, pulse) else Floor2Canvas(route, selected, pulse)
+            if (tab <= 2) {
+                when (mapFloor) {
+                    1 -> Floor1Canvas(route, selected, pulse)
+                    2 -> Floor2Canvas(route, selected, pulse)
+                    else -> Floor3Canvas(route, selected, pulse)
+                }
                 WorldArea.entries.filter { it.floor == mapFloor }.forEach { area ->
                     val locked = !floorOpen(character, area.floor) || (area.city && !cityWalkable(character, area))
                     val sel = area == selected
@@ -325,11 +361,11 @@ fun SaoWorldMapScreen(
                     }
                 }
             } else {
-                AincradCanvas(floorSel, pulse, bossCleared, location.floor) { n -> onPlaySound(SaoSfx.CLICK); floorSel = n }
+                AincradCanvas(floorSel, pulse, opened, location.floor) { n -> onPlaySound(SaoSfx.CLICK); floorSel = n }
             }
             // Tab
             Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("WORLD MAP · FLOOR 1", if (bossCleared) "FLOOR 2 · URBUS" else "FLOOR 2 🔒", "AINCRAD · F1-F7").forEachIndexed { i, label ->
+                listOf("FLOOR 1", if (opened >= 2) "FLOOR 2 · URBUS" else "FLOOR 2 🔒", if (opened >= 3) "FLOOR 3 · ARCHOS" else "FLOOR 3 🔒", "AINCRAD").forEachIndexed { i, label ->
                     Text(
                         label,
                         style = SaoTypography.chip,
@@ -340,7 +376,7 @@ fun SaoWorldMapScreen(
                             .clickable {
                                 onPlaySound(SaoSfx.CLICK)
                                 tab = i
-                                if (i <= 1 && selected.floor != i + 1) selected = if (location.floor == i + 1) location else WorldArea.entries.first { it.floor == i + 1 && it.city }
+                                if (i <= 2 && selected.floor != i + 1) selected = if (location.floor == i + 1) location else WorldArea.entries.first { it.floor == i + 1 && it.city }
                             }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     )
@@ -373,10 +409,10 @@ fun SaoWorldMapScreen(
             Text("Lokasi: ${location.label}", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
             Spacer(Modifier.height(6.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                if (tab <= 1) AreaInfo(selected, character, bossCleared, route) else FloorInfoPanel(AINCRAD_FLOORS[floorSel - 1], bossCleared, location.floor)
+                if (tab <= 2) AreaInfo(selected, character, bossCleared, route) else FloorInfoPanel(AINCRAD_FLOORS[floorSel - 1], opened, location.floor)
             }
             Spacer(Modifier.height(6.dp))
-            if (tab <= 1) {
+            if (tab <= 2) {
                 val walkable = !selected.city || cityWalkable(character, selected)
                 val locked = !floorOpen(character, selected.floor) || !walkable
                 val label = when {
@@ -437,12 +473,14 @@ private fun AreaInfo(selected: WorldArea, character: CharacterState, bossCleared
         color = Color.White.copy(alpha = 0.8f),
     )
     if (!floorOpen(character, selected.floor)) {
-        Text("Floor ${selected.floor} terkunci. Kalahkan Kobold Overlord di Labirin Kobold dan selesaikan quest utama Floor 1, lalu naik Tangga Aincrad di utara Kobold Lair.", style = SaoTypography.itemCaption, color = Color(0xFFFF8A80))
+        Text("Floor ${selected.floor} terkunci. " + floorLockText(selected.floor), style = SaoTypography.itemCaption, color = Color(0xFFFF8A80))
     } else if (selected.city && !cityWalkable(character, selected)) {
         Text("Kunjungi ${cityPrev(selected)?.label} dulu untuk membuka gerbang kota ini.", style = SaoTypography.itemCaption, color = Color(0xFFFF8A80))
     }
-    if (selected.floor >= 2) {
+    if (selected.floor == 2) {
         Text("FLOOR ${selected.floor}: monster lebih kuat & agresif, ada Elite (★) dan skill area.", style = SaoTypography.itemCaption, color = Color(0xFFEA80FC))
+    } else if (selected.floor >= 3) {
+        Text("FLOOR ${selected.floor}: monster jauh lebih kuat, Elite (★) lebih sering, skill area lebih cepat. Ajak party NPC!", style = SaoTypography.itemCaption, color = Color(0xFFEA80FC))
     }
     if (reg != null) {
         Spacer(Modifier.height(6.dp))
@@ -473,7 +511,7 @@ private fun InfoLine(label: String, value: String, color: Color = Color.White) {
 }
 
 @Composable
-private fun FloorInfoPanel(f: FloorInfo, bossCleared: Boolean, current: Int) {
+private fun FloorInfoPanel(f: FloorInfo, opened: Int, current: Int) {
     Text("FLOOR ${f.n}", style = SaoTypography.chip, color = SaoTheme.colors.accent)
     Text(f.name.uppercase(), style = SaoTypography.panelTitle, color = Color.White)
     Text(f.levels, style = SaoTypography.chip, color = Color(0xFFFFD54F))
@@ -484,12 +522,14 @@ private fun FloorInfoPanel(f: FloorInfo, bossCleared: Boolean, current: Int) {
         when {
             f.n == current -> "TERBUKA · kamu di sini. Buka tab FLOOR ${f.n} untuk detail area."
             f.n == 1 -> "TERBUKA · buka tab FLOOR 1 untuk detail area."
-            f.n == 2 && bossCleared -> "TERBUKA · naik Tangga Aincrad dari Kobold Lair. Buka tab FLOOR 2."
+            f.n == 2 && opened >= 2 -> "TERBUKA · naik Tangga Aincrad dari Kobold Lair. Buka tab FLOOR 2."
+            f.n == 3 && opened >= 3 -> "TERBUKA · naik Tangga Aincrad dari Jurang Kristal. Buka tab FLOOR 3."
             f.n == 2 -> "Terkunci · kalahkan Kobold Overlord di Labirin Kobold."
+            f.n == 3 -> "Terkunci · kalahkan Asterion di Labirin Taurus."
             else -> "Terkunci · kalahkan boss Floor ${f.n - 1}."
         },
         style = SaoTypography.itemCaption,
-        color = if (f.n == 1 || (f.n == 2 && bossCleared)) Color(0xFF69F0AE) else Color(0xFFFF8A80),
+        color = if (f.n <= opened) Color(0xFF69F0AE) else Color(0xFFFF8A80),
     )
 }
 
@@ -665,6 +705,103 @@ private fun Floor2Canvas(route: List<WorldArea>, selected: WorldArea, pulse: Flo
     }
 }
 
+/** Peta perkamen Floor 3 (Archos): kota besar dikelilingi sungai, rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba & hutan peri gelap. */
+@Composable
+private fun Floor3Canvas(route: List<WorldArea>, selected: WorldArea, pulse: Float) {
+    Canvas(Modifier.fillMaxSize()) {
+        val W = size.width
+        val H = size.height
+        drawRect(Brush.radialGradient(listOf(Color(0xFFEAE6CF), Color(0xFFC9C3A0), Color(0xFF9C9878)), center = center, radius = size.maxDimension * 0.75f))
+        var gx = 0f
+        while (gx < W) { drawLine(Color(0x14000000), Offset(gx, 0f), Offset(gx, H), strokeWidth = 1f); gx += W / 24f }
+        var gy = 0f
+        while (gy < H) { drawLine(Color(0x14000000), Offset(0f, gy), Offset(W, gy), strokeWidth = 1f); gy += W / 24f }
+        listOf(0.05f to 0.9f, 0.92f to 0.88f, 0.94f to 0.08f, 0.04f to 0.1f).forEach { (cx, cy) ->
+            for (i in 0 until 4) drawCircle(Color.White.copy(alpha = 0.55f), radius = W * (0.05f + i * 0.012f), center = Offset(W * (cx + i * 0.035f), H * cy - i * 4f))
+        }
+        fun island(dy: Float) = Path().apply {
+            moveTo(W * 0.07f, H * 0.36f + dy)
+            cubicTo(W * 0.10f, H * 0.04f + dy, W * 0.64f, H * 0.00f + dy, W * 0.90f, H * 0.14f + dy)
+            cubicTo(W * 0.99f, H * 0.30f + dy, W * 0.97f, H * 0.72f + dy, W * 0.86f, H * 0.84f + dy)
+            cubicTo(W * 0.64f, H * 0.96f + dy, W * 0.22f, H * 0.94f + dy, W * 0.07f, H * 0.74f + dy)
+            cubicTo(W * 0.01f, H * 0.58f + dy, W * 0.02f, H * 0.46f + dy, W * 0.07f, H * 0.36f + dy)
+            close()
+        }
+        val top = island(0f)
+        drawPath(island(H * 0.10f), Brush.verticalGradient(listOf(Color(0xFF5E6A5A), Color(0xFF2C342A)), startY = H * 0.2f, endY = H * 0.99f))
+        for (i in 0 until 9) {
+            val x0 = W * (0.16f + i * 0.08f)
+            val y0 = H * (0.93f - kotlin.math.abs(i - 4) * 0.012f)
+            drawPath(Path().apply { moveTo(x0 - W * 0.03f, y0 - H * 0.04f); lineTo(x0, y0 + H * (0.05f + (i % 3) * 0.02f)); lineTo(x0 + W * 0.03f, y0 - H * 0.04f); close() }, Color(0xFF3A4436))
+        }
+        drawPath(top, Color(0xFF9CC47A))
+        clipPath(top) {
+            fun region(x: Float, y: Float, r: Float, c: Color) = drawCircle(c, radius = W * r, center = Offset(W * x, H * y))
+            region(0.50f, 0.86f, 0.16f, Color(0xFF3E7D3A)) // rimba menara
+            region(0.84f, 0.70f, 0.13f, Color(0xFF8EA4A8)) // tebing air terjun
+            region(0.16f, 0.70f, 0.13f, Color(0xFFA8B4C8)) // padang bulan
+            region(0.84f, 0.30f, 0.13f, Color(0xFFF2F6FA)) // puncak beku
+            region(0.18f, 0.32f, 0.13f, Color(0xFF3E5A50)) // lembah laba-laba
+            region(0.58f, 0.18f, 0.13f, Color(0xFF7E5AA8)) // hutan peri gelap
+            region(0.30f, 0.10f, 0.07f, Color(0xFF5E7A4E)) // labirin akar
+            // Sungai cincin mengelilingi Archos + aliran ke laut timur-selatan
+            val c = Offset(W * 0.50f, H * 0.52f)
+            drawOval(Color(0xFF64B5F6), topLeft = Offset(c.x - W * 0.11f, c.y - H * 0.13f), size = Size(W * 0.22f, H * 0.26f), style = Stroke(W * 0.014f))
+            drawPath(Path().apply { moveTo(W * 0.60f, H * 0.58f); cubicTo(W * 0.70f, H * 0.62f, W * 0.76f, H * 0.78f, W * 0.98f, H * 0.86f) }, Color(0xFF64B5F6), style = Stroke(W * 0.010f))
+            drawPath(Path().apply { moveTo(W * 0.50f, H * 0.39f); cubicTo(W * 0.52f, H * 0.30f, W * 0.62f, H * 0.26f, W * 0.66f, H * 0.12f) }, Color(0xFF64B5F6), style = Stroke(W * 0.008f))
+            // Tembok kota
+            drawOval(Color(0xFFE8E2D0), topLeft = Offset(c.x - W * 0.085f, c.y - H * 0.10f), size = Size(W * 0.17f, H * 0.20f))
+            drawOval(Color(0xFF8D8478), topLeft = Offset(c.x - W * 0.085f, c.y - H * 0.10f), size = Size(W * 0.17f, H * 0.20f), style = Stroke(3f))
+            // Pohon menara
+            listOf(0.42f to 0.86f, 0.48f to 0.92f, 0.56f to 0.84f, 0.60f to 0.92f, 0.38f to 0.80f).forEach { (x, y) ->
+                val px = W * x; val py = H * y; val r = W * 0.016f
+                drawLine(Color(0xFF4E342E), Offset(px, py), Offset(px, py - r * 2.2f), strokeWidth = r * 0.5f)
+                drawCircle(Color(0xFF1B5E20), radius = r, center = Offset(px, py - r * 2.4f))
+            }
+            // Air terjun
+            listOf(0.80f, 0.86f).forEach { x ->
+                drawRect(Color(0xFF6E7B80), topLeft = Offset(W * (x - 0.03f), H * 0.64f), size = Size(W * 0.06f, H * 0.03f))
+                drawLine(Color.White.copy(alpha = 0.6f + pulse * 0.3f), Offset(W * x, H * 0.67f), Offset(W * x, H * 0.76f), strokeWidth = 4f)
+            }
+            // Lingkaran batu bulan
+            val mc = Offset(W * 0.16f, H * 0.70f)
+            for (k in 0 until 8) { val a = k * 0.785f; drawRect(Color(0xFFE8EAF6), topLeft = Offset(mc.x + kotlin.math.cos(a) * W * 0.04f - 2f, mc.y + kotlin.math.sin(a) * H * 0.04f - 6f), size = Size(4f, 10f)) }
+            // Puncak salju
+            listOf(0.80f to 0.30f, 0.86f to 0.26f, 0.90f to 0.34f).forEach { (x, y) ->
+                val px = W * x; val py = H * y; val r = W * 0.025f
+                drawPath(Path().apply { moveTo(px - r, py + r * 0.6f); lineTo(px, py - r * 0.9f); lineTo(px + r, py + r * 0.6f); close() }, Color(0xFF90A4AE))
+                drawPath(Path().apply { moveTo(px - r * 0.35f, py - r * 0.35f); lineTo(px, py - r * 0.9f); lineTo(px + r * 0.35f, py - r * 0.35f); close() }, Color.White)
+            }
+            // Jaring laba-laba
+            val wc = Offset(W * 0.18f, H * 0.32f)
+            for (k in 0 until 6) { val a = k * 1.047f; drawLine(Color(0xAAFFFFFF), wc, Offset(wc.x + kotlin.math.cos(a) * W * 0.035f, wc.y + kotlin.math.sin(a) * W * 0.035f), strokeWidth = 1.5f) }
+            drawCircle(Color(0xAAFFFFFF), radius = W * 0.022f, center = wc, style = Stroke(1.5f))
+            // Benteng peri gelap
+            val ec = Offset(W * 0.58f, H * 0.18f)
+            drawRect(Color(0xFF4A3466), topLeft = Offset(ec.x - W * 0.02f, ec.y - H * 0.06f), size = Size(W * 0.04f, H * 0.06f))
+            drawPath(Path().apply { moveTo(ec.x - W * 0.028f, ec.y - H * 0.06f); lineTo(ec.x, ec.y - H * 0.11f); lineTo(ec.x + W * 0.028f, ec.y - H * 0.06f); close() }, Color(0xFFB388FF))
+        }
+        drawPath(top, Color(0xFF3E2723).copy(alpha = 0.55f), style = Stroke(4f))
+        // Tangga dari Floor 2 (tepi selatan)
+        val sx0 = W * WorldArea.GLADE.mapX
+        for (i in 0 until 5) drawRect(Color(0xFFE8E0D0).copy(alpha = 1f - i * 0.15f), topLeft = Offset(sx0 - W * (0.04f - i * 0.004f), H * (0.96f + i * 0.008f)), size = Size(W * (0.08f - i * 0.008f), H * 0.006f))
+        WORLD_LINKS.filter { (a, b) -> a.floor == 3 && b.floor == 3 }.forEach { (a, b) ->
+            drawLine(Color(0xFF5D4037).copy(alpha = 0.75f), Offset(W * a.mapX, H * a.mapY), Offset(W * b.mapX, H * b.mapY), strokeWidth = 4f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+        }
+        for (i in 1 until route.size) {
+            val a = route[i - 1]
+            val b = route[i]
+            if (a.floor != 3 || b.floor != 3) continue
+            drawLine(Color(0xFFFFD54F), Offset(W * a.mapX, H * a.mapY), Offset(W * b.mapX, H * b.mapY), strokeWidth = 7f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 10f), phase = -pulse * 28f))
+        }
+        if (selected.floor == 3) {
+            drawCircle(Color(0xFFE53935).copy(alpha = 1f - pulse), radius = 22f + pulse * 30f, center = Offset(W * selected.mapX, H * selected.mapY), style = Stroke(width = 4f))
+        }
+    }
+}
+
 /** Posisi tengah pulau tiap lantai (0..1 dari kanvas), jalur berliku naik ke Kahyangan. */
 private val ISLAND_POS = listOf(
     0.12f to 0.78f, 0.34f to 0.84f, 0.56f to 0.68f, 0.33f to 0.54f, 0.12f to 0.41f, 0.37f to 0.27f, 0.74f to 0.36f,
@@ -672,7 +809,7 @@ private val ISLAND_POS = listOf(
 
 /** Aincrad: peta perkamen pulau-pulau melayang F1..F7; F7 = Kahyangan Nirvana. Ketuk pulau untuk info. */
 @Composable
-private fun AincradCanvas(selected: Int, pulse: Float, floor2: Boolean, current: Int, onSelect: (Int) -> Unit) {
+private fun AincradCanvas(selected: Int, pulse: Float, opened: Int, current: Int, onSelect: (Int) -> Unit) {
     val tm = androidx.compose.ui.text.rememberTextMeasurer()
     Canvas(
         Modifier
@@ -722,7 +859,7 @@ private fun AincradCanvas(selected: Int, pulse: Float, floor2: Boolean, current:
             val a = pos(n); val b = pos(n + 1)
             val mid = Offset((a.x + b.x) / 2f + (b.y - a.y) * 0.18f, (a.y + b.y) / 2f - (b.x - a.x) * 0.18f)
             val path = Path().apply { moveTo(a.x, a.y); quadraticTo(mid.x, mid.y, b.x, b.y) }
-            drawPath(path, ink.copy(alpha = if (n == 1 && floor2) 0.85f else 0.45f), style = Stroke(3f, pathEffect = dash))
+            drawPath(path, ink.copy(alpha = if (n < opened) 0.85f else 0.45f), style = Stroke(3f, pathEffect = dash))
         }
 
         // Cahaya surgawi dari Kahyangan
@@ -736,7 +873,7 @@ private fun AincradCanvas(selected: Int, pulse: Float, floor2: Boolean, current:
         fun island(n: Int) {
             val f = AINCRAD_FLOORS[n - 1]
             val c = pos(n); val r = rad(n); val ry = r * 0.42f
-            val open = n == 1 || (n == 2 && floor2)
+            val open = n <= opened
             // Bawah pulau: batu menggantung bergerigi
             val under = Path().apply {
                 moveTo(c.x - r, c.y)

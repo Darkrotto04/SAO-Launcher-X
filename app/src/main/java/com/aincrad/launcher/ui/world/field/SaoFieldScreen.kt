@@ -315,17 +315,19 @@ fun SaoFieldScreen(
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        "Lv.${t.def.level} ${t.def.name}" + if (t.isFinal) "  [BOSS LANTAI · FASE ${t.phase}/3]" else if (t.def.isBoss) "  [BOSS]" else "",
+                        "Lv.${t.def.level} ${t.def.name}" + if (t.isFinal) "  [BOSS LANTAI · FASE ${t.phase}/${t.maxPhase}]" else if (t.def.isBoss) "  [BOSS]" else "",
                         style = SaoTypography.chip,
                         color = if (t.def.isBoss) Color(0xFFFF8A80) else Color.White,
                     )
                     if (t.isFinal) {
-                        // 3 bar HP berlapis ala SAO: tiap bar = sepertiga HP
+                        // Bar HP berlapis ala SAO: tiap bar = satu fase (Asterion 3, Nerius 4)
                         val f = t.hp / t.def.maxHp.toFloat()
+                        val n = t.maxPhase
+                        val cols = if (n == 4) listOf(Color(0xFFD500F9), Color(0xFFFF1744), Color(0xFFFFB300), Color(0xFF76FF03)) else listOf(Color(0xFFFF1744), Color(0xFFFF6D00), Color(0xFFFFB300))
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            for (i in 0 until 3) {
-                                val seg = ((f - (2 - i) / 3f) * 3f).coerceIn(0f, 1f)
-                                Bar(seg, listOf(Color(0xFFFF1744), Color(0xFFFF6D00), Color(0xFFFFB300))[i], "", 52.dp)
+                            for (i in 0 until n) {
+                                val seg = ((f - (n - 1 - i) / n.toFloat()) * n).coerceIn(0f, 1f)
+                                Bar(seg, cols[i], "", if (n == 4) 40.dp else 52.dp)
                             }
                         }
                         Text("${t.hp} / ${t.def.maxHp}", style = SaoTypography.itemCaption, color = Color.White)

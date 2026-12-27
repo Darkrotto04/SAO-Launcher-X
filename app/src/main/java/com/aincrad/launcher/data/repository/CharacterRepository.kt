@@ -456,6 +456,82 @@ class CharacterRepository(context: Context) {
         }
     }
 
+    // ---------------- Layanan Archos Citadel ----------------
+
+    /** Gold di Brankas Akun (bersama untuk semua slot karakter). */
+    val bankGold: Flow<Long> = ctx.slotStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { it[KEY_BANK_GOLD] ?: 0L }
+
+    /** Setor Gold karakter aktif ke Brankas Akun. null = berhasil. */
+    suspend fun bankDeposit(amount: Long): String? {
+        if (amount <= 0L) return "Jumlah tidak valid."
+        var ok = false
+        store.edit { prefs ->
+            val bal = prefs[KEY_COL] ?: 0L
+            if (bal >= amount) { prefs[KEY_COL] = bal - amount; ok = true }
+        }
+        if (!ok) return "Gold di tas tidak cukup."
+        ctx.slotStore.edit { it[KEY_BANK_GOLD] = (it[KEY_BANK_GOLD] ?: 0L) + amount }
+        return null
+    }
+
+    /** Tarik Gold dari Brankas Akun ke karakter aktif. null = berhasil. */
+    suspend fun bankWithdraw(amount: Long): String? {
+        if (amount <= 0L) return "Jumlah tidak valid."
+        var ok = false
+        ctx.slotStore.edit { prefs ->
+            val bank = prefs[KEY_BANK_GOLD] ?: 0L
+            if (bank >= amount) { prefs[KEY_BANK_GOLD] = bank - amount; ok = true }
+        }
+        if (!ok) return "Saldo brankas tidak cukup."
+        store.edit { it[KEY_COL] = (it[KEY_COL] ?: 0L) + amount }
+        return null
+    }
+
+    /** Berkat Kerajaan: gratis sekali per hari, aktif 2 jam. null = berhasil. */
+    suspend fun claimRoyalBlessing(now: Long, day: Long): String? {
+        var error: String? = null
+        store.edit { prefs ->
+            if ((prefs[KEY_ROYAL_DAY] ?: -1L) == day) error = "Berkat Kerajaan sudah diambil hari ini. Kembali besok."
+            else { prefs[KEY_ROYAL_DAY] = day; prefs[KEY_ROYAL_UNTIL] = now + 2 * 3_600_000L }
+        }
+        return error
+    }
+
+    /** Berkat Kuil Cahaya: bayar Gold, aktif 1 jam (memperpanjang bila masih aktif). null = berhasil. */
+    suspend fun buyTempleBlessing(now: Long, cost: Long): String? {
+        var error: String? = null
+        store.edit { prefs ->
+            val bal = prefs[KEY_COL] ?: 0L
+            if (bal < cost) error = "Gold tidak cukup (butuh ${formatAmount(cost)})."
+            else {
+                prefs[KEY_COL] = bal - cost
+                val base = maxOf(now, prefs[KEY_TEMPLE_UNTIL] ?: 0L)
+                prefs[KEY_TEMPLE_UNTIL] = (base + 3_600_000L).coerceAtMost(now + 3 * 3_600_000L)
+            }
+        }
+        return error
+    }
+
+    /** Surat harian Kurir Pip: Gold + potion sekali per hari. Hasil = Gold yang didapat, null bila sudah diambil. */
+    suspend fun claimDailyMail(day: Long): Long? {
+        var gold: Long? = null
+        store.edit { prefs ->
+            if ((prefs[KEY_MAIL_DAY] ?: -1L) == day) return@edit
+            val level = prefs[KEY_LEVEL] ?: 1
+            val g = 2_000L + level * 60L
+            prefs[KEY_MAIL_DAY] = day
+            prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + g
+            val bag = decodeBag(prefs).toMutableMap()
+            bag[BagItems.HP_POTION] = (bag[BagItems.HP_POTION] ?: 0) + 5
+            bag[BagItems.MP_POTION] = (bag[BagItems.MP_POTION] ?: 0) + 3
+            prefs[KEY_BAG] = encodeBag(bag)
+            gold = g
+        }
+        return gold
+    }
+
     /** Tandai kota sudah dikunjungi (membuka teleport & kota berikutnya). */
     suspend fun markCityVisited(name: String) {
         store.edit { prefs ->
@@ -914,6 +990,10 @@ class CharacterRepository(context: Context) {
             visitedCities = prefs[KEY_VISITED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             companions = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() && com.aincrad.launcher.domain.model.Companions.get(it) != null }.orEmpty(),
             savePoint = prefs[KEY_SAVE_POINT] ?: "",
+            royalUntil = prefs[KEY_ROYAL_UNTIL] ?: 0L,
+            royalDay = prefs[KEY_ROYAL_DAY] ?: -1L,
+            templeUntil = prefs[KEY_TEMPLE_UNTIL] ?: 0L,
+            mailDay = prefs[KEY_MAIL_DAY] ?: -1L,
             petGearEquip = decodePetEquip(prefs),
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             hybrid = prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList(),
@@ -1036,6 +1116,12 @@ class CharacterRepository(context: Context) {
         val KEY_VISITED = stringPreferencesKey("visited_cities")
         val KEY_COMPANIONS = stringPreferencesKey("companions")
         val KEY_SAVE_POINT = stringPreferencesKey("save_point")
+        val KEY_ROYAL_UNTIL = longPreferencesKey("bless_royal_until")
+        val KEY_ROYAL_DAY = longPreferencesKey("bless_royal_day")
+        val KEY_TEMPLE_UNTIL = longPreferencesKey("bless_temple_until")
+        val KEY_MAIL_DAY = longPreferencesKey("mail_day")
+        /** Gold di Brankas Akun (dipakai bersama semua slot karakter). */
+        val KEY_BANK_GOLD = longPreferencesKey("bank_gold")
         val KEY_PET_EQUIP = stringPreferencesKey("pet_equip")
     }
 }

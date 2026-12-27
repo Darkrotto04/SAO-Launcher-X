@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -120,9 +121,24 @@ private const val CORE_W = 2400f
 private const val CORE_H = 1800f
 
 /** Ukuran kota diperluas: 4× luas kota lama (Ironcrest 6×). */
-private fun citySize(city: WorldArea): Pair<Float, Float> = if (city == WorldArea.FORTRESS) 5880f to 4400f else 4800f to 3600f
-/** Geser inti kota lama ke tengah kota baru. */
-private fun cityOffset(city: WorldArea): Offset = citySize(city).let { (w, h) -> Offset((w - CORE_W) / 2f, (h - CORE_H) / 2f) }
+private fun citySize(city: WorldArea): Pair<Float, Float> = when (city) {
+    WorldArea.FORTRESS -> 5880f to 4400f
+    WorldArea.ARCHOS -> ARCHOS_W to ARCHOS_H
+    else -> 4800f to 3600f
+}
+/** Geser inti kota lama ke tengah kota baru (Archos dirancang utuh, tanpa geser). */
+private fun cityOffset(city: WorldArea): Offset = if (city == WorldArea.ARCHOS) Offset.Zero else citySize(city).let { (w, h) -> Offset((w - CORE_W) / 2f, (h - CORE_H) / 2f) }
+
+/** Archos Citadel (Floor 3): kota besar pertama, 7200 × 5600. */
+private const val ARCHOS_W = 7200f
+private const val ARCHOS_H = 5600f
+/** Kanal cincin Alun-alun Agung: jari-jari luar & lebar air. */
+private const val CANAL_RX = 900f
+private const val CANAL_RY = 600f
+private const val CANAL_W = 110f
+/** Arena latihan (pagar kayu) di distrik selatan. */
+private const val RING_RX = 520f
+private const val RING_RY = 320f
 /** Altar save point kota (koordinat kota diperluas). */
 internal fun townAltarAt(city: WorldArea): Offset = com.aincrad.launcher.ui.world.field.FieldRegions.townAltar(city) + cityOffset(city)
 private const val WALL = 90f
@@ -176,6 +192,10 @@ private enum class PropKind(val solid: Float) {
     FOUNTAIN(95f), QUEST_BOARD(34f), BENCH(38f), STATUE(40f), COLOSSEUM(430f), HEDGE(48f),
     /** Distrik modern: pot tanaman, halte, kios kecil, tiang bendera, papan iklan. */
     PLANTER(30f), KIOSK(46f), FLAGPOLE(14f), BILLBOARD(40f), CART(40f),
+    /** Archos Citadel. */
+    CELESTIAL(130f), SPIRE(70f), CASTLE(0f), WATERFALL(0f), AIRSHIP(90f), WIZARD_TOWER(120f), MANA_CRYSTAL(80f),
+    FORGE(70f), PET_PEN(0f), GOLD_STATUE(40f), CATAPULT(50f), TENT(60f), CLOCK_TOWER(70f), COLONNADE(0f),
+    LAUNCHPAD(0f), MAILBOX(18f), PALISADE_BACK(0f), PALISADE_FRONT(0f), TEMPLE_SPIRE(50f), DOME(0f),
 }
 
 private data class Prop(val kind: PropKind, val p: Offset, val flip: Boolean = false)
@@ -192,7 +212,28 @@ private class TownLayout(val city: WorldArea) {
     val sylvan = city == WorldArea.SYLVARIA
     /** Kota Urbus (Floor 2): kota batu pasir di dalam bukit meja, menara batu merah, kandang banteng. */
     val urbus = city == WorldArea.URBUS
+    /** Archos Citadel (Floor 3): kota besar 5 distrik. */
+    val archos = city == WorldArea.ARCHOS
     val landmark = starter || fortress || sylvan || urbus
+
+    /** Archos: tebing teras utara, tangga, area padat (kastel), posisi NPC layanan, pusat arena latihan. */
+    val cliffs = ArrayList<Rect>()
+    val stairs = ArrayList<Rect>()
+    val solidRects = ArrayList<Rect>()
+    var terrace: Rect? = null; private set
+    var ringCenter = Offset.Zero; private set
+    val archosSpots = LinkedHashMap<NpcRole, Pair<Offset, String>>()
+
+    /** Titik di kanal cincin Alun-alun Agung (bukan di jembatan). */
+    fun inCanal(x: Float, y: Float): Boolean {
+        if (!archos) return false
+        val dx = x - plaza.x; val dy = y - plaza.y
+        val e = (dx / CANAL_RX) * (dx / CANAL_RX) + (dy / CANAL_RY) * (dy / CANAL_RY)
+        if (e > 1f) return false
+        val ei = (dx / (CANAL_RX - CANAL_W)) * (dx / (CANAL_RX - CANAL_W)) + (dy / (CANAL_RY - CANAL_W)) * (dy / (CANAL_RY - CANAL_W))
+        if (ei < 1f) return false
+        return abs(dx) >= 125f && abs(dy) >= 85f
+    }
 
     var plaza = Offset(1200f, 900f); private set
     var plazaR = 240f; private set
@@ -464,6 +505,10 @@ private class TownLayout(val city: WorldArea) {
                 teleport = Offset(1200f, 640f)
                 sideSpots = listOf(Offset(700f, 820f), Offset(1700f, 820f), Offset(760f, 1400f), Offset(1500f, 1400f))
             }
+            WorldArea.ARCHOS -> {
+                buildArchos(bl, gl)
+                sideSpots = listOf(Offset(3250f, 5140f), Offset(3250f, 5140f))
+            }
             else -> {
                 // ---------------- Kota Awal Dawnhold (desain asli) ----------------
                 monument = Rect(1140f, 430f, 1260f, 470f)
@@ -504,6 +549,7 @@ private class TownLayout(val city: WorldArea) {
             }
         }
         // ===== Perluas kota: geser inti lama ke tengah, lalu bangun distrik baru di sekelilingnya =====
+        if (!archos) {
         val (nw, nh) = citySize(city)
         val off = cityOffset(city)
         fun tr(o: Offset) = o + off
@@ -540,6 +586,7 @@ private class TownLayout(val city: WorldArea) {
         }
         spawn = Offset(gl.first { it.kind == GateKind.FIELD }.rect.center.x, nh - 220f)
         buildDistricts(bl, gl, nw, nh, off)
+        }
         props += Prop(PropKind.SAVE_ALTAR, townAltarAt(city))
         buildings = bl
         gates = gl
@@ -556,7 +603,15 @@ private class TownLayout(val city: WorldArea) {
         val base = npcsFor(city).associateBy { it.role }
         fun n(role: NpcRole, p: Offset, sign: String) = TownNpc(base.getValue(role), p.x, p.y, sign)
         fun front(sign: String, dy: Float = 50f): Offset = buildings.first { it.sign == sign }.base.let { Offset(it.center.x, it.bottom + dy) }
-        npcs = listOf(
+        val sideNpcs = npcsFor(city).filter { it.role == NpcRole.SIDE && com.aincrad.launcher.domain.model.SideQuests.giver(it.key)?.indoor != true }.mapIndexed { i, npc ->
+            val p = when {
+                npc.key.startsWith("mayor") -> mayorDoor
+                npc.key.startsWith("board") -> boardAt + Offset(0f, 46f)
+                else -> sideSpots.getOrElse(i) { Offset(plaza2.x - 260f + i * 90f, plaza2.y + 230f) }
+            }
+            TownNpc(npc, p.x, p.y, if (npc.key.startsWith("board")) "📜" else "!")
+        }
+        npcs = if (archos) archosSpots.mapNotNull { (role, at) -> base[role]?.let { TownNpc(it, at.first.x, at.first.y, at.second) } } + sideNpcs else listOf(
             n(NpcRole.QUEST, front("QUEST"), "!"),
             n(NpcRole.SMITH, front("SMITH"), "⚒"),
             n(NpcRole.ALCHEMIST, front("POTION"), "✚"),
@@ -566,14 +621,7 @@ private class TownLayout(val city: WorldArea) {
             n(NpcRole.GUIDE, guide, "i"),
             n(NpcRole.CLASS, cls, "★"),
             n(NpcRole.TELEPORT, teleport, "✦"),
-        ) + (if (buildings.any { it.sign == "TAVERN" } && NpcRole.TAVERN in base) listOf(n(NpcRole.TAVERN, front("TAVERN"), "🍺")) else emptyList()) + npcsFor(city).filter { it.role == NpcRole.SIDE && com.aincrad.launcher.domain.model.SideQuests.giver(it.key)?.indoor != true }.mapIndexed { i, npc ->
-            val p = when {
-                npc.key.startsWith("mayor") -> mayorDoor
-                npc.key.startsWith("board") -> boardAt + Offset(0f, 46f)
-                else -> sideSpots.getOrElse(i) { Offset(plaza2.x - 260f + i * 90f, plaza2.y + 230f) }
-            }
-            TownNpc(npc, p.x, p.y, if (npc.key.startsWith("board")) "📜" else "!")
-        }
+        ) + (if (buildings.any { it.sign == "TAVERN" } && NpcRole.TAVERN in base) listOf(n(NpcRole.TAVERN, front("TAVERN"), "🍺")) else emptyList()) + sideNpcs
         // Titik jalan-jalan warga: di sepanjang jalan & sekitar alun-alun.
         val rw = kotlin.random.Random(city.ordinal * 13 + 3)
         roads.forEach { rd ->
@@ -584,7 +632,188 @@ private class TownLayout(val city: WorldArea) {
                 )
             }
         }
-        repeat(10) { val a = rw.nextFloat() * 6.283f; walkSpots += plaza + Offset(cos(a) * (plazaR - 30f), sin(a) * (plazaR - 30f)) }
+        repeat(if (archos) 16 else 10) { val a = rw.nextFloat() * 6.283f; walkSpots += plaza + if (archos) Offset(cos(a) * 520f, sin(a) * 330f) else Offset(cos(a) * (plazaR - 30f), sin(a) * (plazaR - 30f)) }
+    }
+
+    /**
+     * Archos Citadel: Alun-alun Agung berkanal cincin & 4 jembatan, Distrik Utara (teras tebing:
+     * Istana, Benteng Guild, Aula Juara, air terjun kerajaan), Barat (bank, rumah lelang, pasar, bengkel tempa,
+     * alkemis), Timur (menara akademi, suaka kristal, Kuil Cahaya, taman pet), Selatan (gerbang agung,
+     * arena latihan, papan buruan, pelabuhan & dermaga kapal udara).
+     */
+    private fun buildArchos(bl: ArrayList<Building>, gl: ArrayList<Gate>) {
+        val W = ARCHOS_W
+        val H = ARCHOS_H
+        TOWN_W = W; TOWN_H = H
+        val r = theme.roofs
+        wallStyle = WallStyle.FORTRESS
+        treeKind = TreeKind.OAK
+        plaza = Offset(3600f, 2850f); plazaR = 760f
+        plaza2 = plaza
+        spawn = Offset(3600f, H - 220f)
+        val blue = Color(0xFF2F5D9C)
+        // ---------- Parit di luar tembok + jembatan gerbang ----------
+        sea += Rect(-700f, 120f, 0f, H + 600f); sea += Rect(W, 120f, W + 700f, H + 600f); sea += Rect(-700f, H, W + 700f, H + 600f)
+        bridges += Rect(3480f, H - 10f, 3720f, H + 600f)
+        bridges += Rect(-700f, 2770f, 10f, 2930f)
+        bridges += Rect(W - 10f, 2770f, W + 700f, 2930f)
+        gl += Gate(GateKind.FIELD, "Gerbang Selatan Agung → Field", Rect(3480f, H - WALL - 30f, 3720f, H))
+        gl += Gate(GateKind.MAP, "Gerbang Barat → World Map", Rect(0f, 2770f, WALL + 30f, 2930f))
+        gl += Gate(GateKind.COLOSSEUM, "Gerbang Timur → Colosseum", Rect(W - WALL - 30f, 2770f, W, 2930f))
+        colosseumAt = Offset(W - 200f, 2850f)
+        // ---------- Jalan utama & jalan distrik ----------
+        roads += Rect(3480f, 1880f, 3720f, 2280f)          // utara: tangga → kanal
+        roads += Rect(3480f, 3430f, 3720f, H)              // selatan: kanal → gerbang agung
+        roads += Rect(0f, 2770f, 2720f, 2930f)             // barat
+        roads += Rect(4480f, 2770f, W, 2930f)              // timur
+        roads += Rect(3480f, 1180f, 3720f, 1750f)          // halaman istana
+        roads += Rect(WALL, 1880f, W - WALL, 1960f)        // kaki tebing
+        roads += Rect(0f, 4300f, W, 4400f)                 // batas distrik selatan
+        roads += Rect(1250f, 1960f, 1350f, 4300f)          // barat: lorong pasar
+        roads += Rect(5450f, 1960f, 5550f, 4300f)          // timur: lorong akademi
+        roads += Rect(800f, 1180f, 2860f, 1260f)           // teras utara barat
+        roads += Rect(4340f, 1180f, 6400f, 1260f)          // teras utara timur
+        avenues += Rect(3480f, 3430f, 3720f, H - WALL); avenues += Rect(WALL, 2770f, 2720f, 2930f); avenues += Rect(4480f, 2770f, W - WALL, 2930f)
+        avenues += Rect(WALL, 4300f, 5600f, 4400f)
+        // ---------- Distrik Utara: teras di atas tebing ----------
+        terrace = Rect(WALL, 300f, W - WALL, 1750f)
+        val stairX = listOf(1480f to 1660f, 3480f to 3720f, 5540f to 5720f)
+        var cx0 = WALL
+        stairX.forEach { (a, b) ->
+            cliffs += Rect(cx0, 1750f, a, 1880f)
+            stairs += Rect(a, 1740f, b, 1890f)
+            cx0 = b
+        }
+        cliffs += Rect(cx0, 1750f, W - WALL, 1880f)
+        // Istana Kerajaan
+        props += Prop(PropKind.CASTLE, Offset(3600f, 1180f))
+        solidRects += Rect(2860f, 600f, 4340f, 1170f)
+        archosSpots[NpcRole.QUEST] = Offset(3600f, 1320f) to "!"
+        // Kanal air terjun kerajaan: dari istana, jatuh di tebing, mengalir ke kanal cincin
+        water += Rect(2980f, 1200f, 3100f, 1750f); water += Rect(4100f, 1200f, 4220f, 1750f)
+        water += Rect(2980f, 1880f, 3100f, 2400f); water += Rect(4100f, 1880f, 4220f, 2400f)
+        props += Prop(PropKind.WATERFALL, Offset(3040f, 1885f)); props += Prop(PropKind.WATERFALL, Offset(4160f, 1885f))
+        // Benteng Guild & perlengkapan perang
+        bl += Building("Benteng Guild", Rect(500f, 560f, 1700f, 980f), 260f, Color(0xFF5D4037), Color(0xFFCFC6B8), "GUILD", big = true, style = BStyle.STONE)
+        props += Prop(PropKind.TOWER, Offset(420f, 990f)); props += Prop(PropKind.TOWER, Offset(1780f, 990f))
+        props += Prop(PropKind.CATAPULT, Offset(640f, 1400f)); props += Prop(PropKind.CATAPULT, Offset(960f, 1470f), flip = true)
+        props += Prop(PropKind.TENT, Offset(1420f, 1360f)); props += Prop(PropKind.TENT, Offset(1760f, 1440f), flip = true)
+        props += Prop(PropKind.BANNER, Offset(760f, 1010f)); props += Prop(PropKind.BANNER, Offset(1440f, 1010f))
+        props += Prop(PropKind.WEAPON_RACK, Offset(1180f, 1480f))
+        archosSpots[NpcRole.GUILD] = Offset(1100f, 1220f) to "⚑"
+        // Toko faksi Quartermaster Elara (tunggangan kerajaan)
+        props += Prop(PropKind.TENT, Offset(2180f, 1330f))
+        props += Prop(PropKind.STALL, Offset(2420f, 1360f), flip = true)
+        archosSpots[NpcRole.STABLE] = Offset(2300f, 1470f) to "♞"
+        // Aula Juara: deret tiang setengah lingkaran + patung emas
+        props += Prop(PropKind.COLONNADE, Offset(5700f, 1000f))
+        listOf(Offset(5330f, 1250f), Offset(5480f, 1080f), Offset(5700f, 1020f), Offset(5920f, 1080f), Offset(6070f, 1250f)).forEach { props += Prop(PropKind.GOLD_STATUE, it) }
+        parks += Rect(5200f, 1300f, 6200f, 1600f)
+        // Teras air terjun & landasan terbang
+        props += Prop(PropKind.LAUNCHPAD, Offset(4750f, 1480f))
+        listOf(Offset(2450f, 1600f), Offset(2700f, 1450f), Offset(4500f, 1600f), Offset(4900f, 1250f), Offset(2300f, 880f), Offset(4900f, 880f), Offset(6500f, 700f), Offset(6700f, 1300f), Offset(300f, 1500f), Offset(2100f, 650f))
+            .forEach { trees += it }
+        listOf(Offset(3400f, 1300f), Offset(3800f, 1300f), Offset(3400f, 1600f), Offset(3800f, 1600f)).forEach { lamps += it }
+        parks += Rect(2350f, 1200f, 2850f, 1700f); parks += Rect(4350f, 1200f, 4850f, 1400f)
+        // ---------- Alun-alun Agung ----------
+        props += Prop(PropKind.CELESTIAL, plaza)
+        props += Prop(PropKind.SPIRE, Offset(3990f, 2610f))
+        archosSpots[NpcRole.TELEPORT] = Offset(3990f, 2740f) to "✦"
+        boardAt = Offset(3200f, 2610f)
+        props += Prop(PropKind.QUEST_BOARD, boardAt)
+        archosSpots[NpcRole.TAVERN] = Offset(3320f, 2730f) to "⚔"
+        props += Prop(PropKind.MAILBOX, Offset(3970f, 3070f))
+        archosSpots[NpcRole.MAIL] = Offset(3880f, 3110f) to "✉"
+        for (i in 0 until 8) {
+            val a = i * PI_F / 4f + PI_F / 8f
+            props += Prop(PropKind.BENCH, plaza + Offset(cos(a) * 560f, sin(a) * 370f), flip = cos(a) < 0f)
+        }
+        for (i in 0 until 16) {
+            val a = i * PI_F / 8f
+            if (abs(cos(a)) > 0.98f || abs(sin(a)) > 0.98f) continue
+            lamps += plaza + Offset(cos(a) * 700f, sin(a) * 460f)
+        }
+        listOf(Offset(-180f, -470f), Offset(180f, -470f), Offset(-180f, 470f), Offset(180f, 470f)).forEach { props += Prop(PropKind.BANNER, plaza + it) }
+        // ---------- Distrik Barat: Niaga & Kerajinan ----------
+        bl += Building("Brankas & Bank", Rect(300f, 2050f, 1050f, 2420f), 230f, Color(0xFF455A64), Color(0xFFD7D0C4), "BANK", big = true, style = BStyle.STONE)
+        props += Prop(PropKind.TOWER, Offset(230f, 2430f)); props += Prop(PropKind.TOWER, Offset(1120f, 2430f))
+        props += Prop(PropKind.CART, Offset(1150f, 2560f))
+        archosSpots[NpcRole.BANK] = Offset(675f, 2490f) to "◈"
+        bl += Building("Rumah Lelang Agung", Rect(1500f, 2020f, 2500f, 2440f), 250f, Color(0xFFB8860B), Color(0xFFF2EDE2), "MARKET", big = true, style = BStyle.STONE)
+        props += Prop(PropKind.DOME, Offset(2000f, 2441f))
+        props += Prop(PropKind.CLOCK_TOWER, Offset(2620f, 2450f))
+        for (row in 0 until 3) for (k in 0 until 5) props += Prop(PropKind.STALL, Offset(1560f + k * 230f, 3090f + row * 250f), flip = (k + row) % 2 == 1)
+        props += Prop(PropKind.BILLBOARD, Offset(1480f, 3020f)); props += Prop(PropKind.CART, Offset(2580f, 3650f))
+        repeat(6) { i -> walkSpots += Offset(1600f + i * 180f, 3200f + (i % 3) * 230f) }
+        bl += Building("Bengkel Tempa Agung", Rect(300f, 3150f, 1000f, 3450f), 200f, Color(0xFF8E3B2E), Color(0xFFE3D9C8), "SMITH", big = true, style = BStyle.STONE)
+        props += Prop(PropKind.FORGE, Offset(1110f, 3480f))
+        props += Prop(PropKind.ANVIL, Offset(820f, 3570f)); props += Prop(PropKind.ANVIL, Offset(980f, 3600f))
+        props += Prop(PropKind.BARRELS, Offset(420f, 3550f)); props += Prop(PropKind.WEAPON_RACK, Offset(560f, 3570f))
+        bl += Building("Bengkel Alkemis & Penjahit", Rect(300f, 3780f, 1000f, 4060f), 180f, Color(0xFF6D4C41), theme.wall, "POTION", big = true)
+        props += Prop(PropKind.FLOWERS, Offset(1080f, 3900f)); props += Prop(PropKind.FLOWERS, Offset(1140f, 4020f)); props += Prop(PropKind.FLOWERS, Offset(1040f, 4150f))
+        props += Prop(PropKind.STALL, Offset(1120f, 3800f), flip = true)
+        listOf(Rect(1500f, 3880f, 1800f, 4060f), Rect(1900f, 3880f, 2200f, 4060f), Rect(2300f, 3880f, 2620f, 4060f)).forEachIndexed { i, rc ->
+            bl += Building("Rumah", rc, 130f + i * 10f, r[i % r.size], theme.wall)
+        }
+        archosSpots[NpcRole.SMITH] = Offset(650f, 3500f) to "⚒"
+        archosSpots[NpcRole.ALCHEMIST] = Offset(650f, 4110f) to "✚"
+        archosSpots[NpcRole.MERCHANT] = Offset(2000f, 2490f) to "$"
+        // ---------- Distrik Timur: Arcane & Iman ----------
+        props += Prop(PropKind.WIZARD_TOWER, Offset(4950f, 2480f))
+        archosSpots[NpcRole.CLASS] = Offset(4950f, 2620f) to "★"
+        bl += Building("Kuil Cahaya", Rect(6000f, 2000f, 6900f, 2400f), 280f, Color(0xFFE0B848), Color(0xFFF7F3EA), "TEMPLE", big = true, style = BStyle.STONE)
+        props += Prop(PropKind.TEMPLE_SPIRE, Offset(5990f, 2410f)); props += Prop(PropKind.TEMPLE_SPIRE, Offset(6910f, 2410f))
+        props += Prop(PropKind.FOUNTAIN, Offset(6450f, 2640f))
+        archosSpots[NpcRole.TEMPLE] = Offset(6450f, 2480f) to "✚"
+        water += Rect(5650f, 3150f, 6400f, 3700f)
+        islands += Rect(5800f, 3260f, 6250f, 3600f)
+        bridges += Rect(5540f, 3380f, 5820f, 3470f)
+        props += Prop(PropKind.MANA_CRYSTAL, Offset(6025f, 3440f))
+        bl += Building("Kandang Roh", Rect(4560f, 3330f, 4860f, 3500f), 120f, Color(0xFF8D6E63), Color(0xFFE8D8B8), "PET")
+        props += Prop(PropKind.PET_PEN, Offset(4980f, 3760f))
+        archosSpots[NpcRole.PET] = Offset(5060f, 3520f) to "♥"
+        listOf(Rect(5650f, 3870f, 5950f, 4060f), Rect(6050f, 3870f, 6350f, 4060f), Rect(6450f, 3870f, 6780f, 4060f), Rect(4600f, 2000f, 4900f, 2180f)).forEachIndexed { i, rc ->
+            bl += Building("Rumah", rc, 130f + i * 8f, if (i % 2 == 0) blue else r[0], theme.wall)
+        }
+        listOf(Offset(5300f, 2300f), Offset(5300f, 3000f), Offset(6600f, 3100f), Offset(5700f, 2400f), Offset(4700f, 3100f), Offset(6800f, 2700f)).forEach { trees += it }
+        // ---------- Distrik Selatan: Gerbang & Pelabuhan ----------
+        ringCenter = Offset(2000f, 4950f)
+        props += Prop(PropKind.PALISADE_BACK, ringCenter - Offset(0f, RING_RY))
+        props += Prop(PropKind.PALISADE_FRONT, ringCenter + Offset(0f, RING_RY))
+        listOf(Offset(1800f, 4880f), Offset(1960f, 5010f), Offset(2150f, 4870f), Offset(2260f, 5060f), Offset(1840f, 5120f)).forEach { props += Prop(PropKind.DUMMY, it) }
+        props += Prop(PropKind.WEAPON_RACK, Offset(2330f, 4790f))
+        archosSpots[NpcRole.GUARD] = Offset(2600f, 4930f) to "⚔"
+        props += Prop(PropKind.QUEST_BOARD, Offset(3160f, 5060f))
+        props += Prop(PropKind.TOWER, Offset(3330f, 5430f)); props += Prop(PropKind.TOWER, Offset(3870f, 5430f))
+        props += Prop(PropKind.BANNER, Offset(3420f, 5300f)); props += Prop(PropKind.BANNER, Offset(3780f, 5300f))
+        // Pelabuhan & dermaga kapal udara
+        water += Rect(5650f, 4650f, W, H)
+        bridges += Rect(5900f, 4600f, 5990f, 5300f); bridges += Rect(6500f, 4600f, 6590f, 5250f)
+        props += Prop(PropKind.SHIP, Offset(6260f, 5060f)); props += Prop(PropKind.SHIP, Offset(6860f, 5170f), flip = true)
+        props += Prop(PropKind.BOAT, Offset(5780f, 5320f))
+        listOf(Offset(5760f, 4560f), Offset(6120f, 4560f), Offset(6420f, 4580f)).forEachIndexed { i, o -> props += Prop(if (i % 2 == 0) PropKind.CRATES else PropKind.BARRELS, o) }
+        props += Prop(PropKind.AIRSHIP, Offset(6350f, 4230f))
+        archosSpots[NpcRole.AIRSHIP] = Offset(6200f, 4460f) to "✈"
+        archosSpots[NpcRole.GUIDE] = Offset(5945f, 5260f) to "i"
+        listOf(Rect(300f, 4500f, 600f, 4680f), Rect(750f, 4500f, 1050f, 4680f), Rect(300f, 4950f, 600f, 5130f), Rect(750f, 4950f, 1050f, 5130f),
+            Rect(2700f, 4500f, 3000f, 4680f), Rect(3080f, 4500f, 3360f, 4680f), Rect(3850f, 4500f, 4150f, 4680f), Rect(4250f, 4500f, 4550f, 4680f),
+            Rect(4650f, 4500f, 4950f, 4680f), Rect(3900f, 4950f, 4200f, 5130f), Rect(4350f, 4950f, 4650f, 5130f), Rect(4800f, 4950f, 5100f, 5130f))
+            .forEachIndexed { i, rc -> bl += Building(if (i == 5) "Penginapan" else "Rumah", rc, 120f + (i % 3) * 15f, r[i % r.size], theme.wall) }
+        listOf(Offset(1200f, 4500f), Offset(2600f, 5300f), Offset(4300f, 5350f), Offset(5200f, 4600f), Offset(150f, 5300f), Offset(1300f, 5350f)).forEach { trees += it }
+        // ---------- Lampu sepanjang jalan besar & jembatan otomatis ----------
+        roads.forEach { rd ->
+            if (rd.width > rd.height && rd.width > 600f) { var x = rd.left + 220f; while (x < rd.right - 100f) { if (!inCanal(x, rd.top - 14f)) lamps += Offset(x, rd.top - 14f); x += 480f } }
+            else if (rd.height > 600f) { var y = rd.top + 220f; while (y < rd.bottom - 100f) { lamps += Offset(rd.left - 14f, y); y += 480f } }
+        }
+        lamps.removeAll { l -> (water + sea).any { it.inflate(20f).contains(l) } || inCanal(l.x, l.y) || bl.any { it.base.inflate(30f).contains(l) } || cliffs.any { it.inflate(20f).contains(l) } }
+        water.forEach { w0 ->
+            roads.forEach { rd ->
+                if (!rd.overlaps(w0)) return@forEach
+                val i = rd.intersect(w0)
+                if (bridges.none { it.contains(i.center) }) bridges += i.inflate(14f)
+            }
+        }
+        roads.forEach { rd -> repeat(3) { walkSpots += Offset(rd.left + (it + 0.5f) / 3f * rd.width, rd.top + rd.height / 2f) } }
     }
 
     /**
@@ -797,6 +1026,7 @@ private class TownLayout(val city: WorldArea) {
             bridges.none { it.contains(o) } && islands.none { it.contains(o) }
         ) return true
         if (buildings.any { it.solid.inflate(16f).contains(o) }) return true
+        if (archos && (cliffs.any { it.contains(o) } || solidRects.any { it.contains(o) } || inCanal(x, y))) return true
         if (hypot(x - plaza.x, y - plaza.y) < (if (landmark) 125f else 70f)) return true // air mancur / landmark
         if (port && hypot(x - lighthouse.x, y - lighthouse.y) < 60f) return true
         monument?.let { if (it.inflate(6f).contains(o)) return true }
@@ -920,6 +1150,8 @@ private fun townTheme(city: WorldArea) = when (city) {
     WorldArea.SYLVARIA -> TownTheme(listOf(Color(0xFF4E7D3A), Color(0xFF6D4C41), Color(0xFF2E7D6B)), Color(0xFFEFE6D0), Color(0xFFC9D2A8), Color(0xFFB9B08A), Color(0xFF5E9E43))
     // Urbus: atap tanah liat merah, dinding batu pasir, paving bata hangat, rumput kering di luar
     WorldArea.URBUS -> TownTheme(listOf(Color(0xFFB4532A), Color(0xFF8D5A3B), Color(0xFF6B7D3A)), Color(0xFFEBD3B0), Color(0xFFDDB98C), Color(0xFFC9A27A), Color(0xFFB8A04E))
+    // Archos: atap terakota, biru kerajaan & emas, dinding marmer krem, paving batu kapur terang
+    WorldArea.ARCHOS -> TownTheme(listOf(Color(0xFFC0502E), Color(0xFF2F5D9C), Color(0xFFB8860B)), Color(0xFFF2EDE2), Color(0xFFDAD3C4), Color(0xFFC9BFAE), Color(0xFF7CB342))
     // Kota Awal: atap terakota & kobalt, plester krem, paving batu kapur (palet paket 3D)
     else -> TownTheme(listOf(Color(0xFFC8553D), Color(0xFF2F5D8C), Color(0xFFA8432F)), Color(0xFFEADBC3), Color(0xFFD8CCB6), Color(0xFFC9BBA0), Color(0xFF7DBE55))
 }
@@ -1069,7 +1301,8 @@ fun SaoTownScreen(
                 val dt = ((now - last) / 1e9f).coerceIn(0f, 0.05f)
                 last = now
                 walker.time += dt
-                val speed = 260f * (1f + (currentCharacter.mountDef?.speedBonus ?: 0f)) * (if (walker.running) 1.6f else 1f)
+                // Archos: City Sprint +25% di dalam kota besar
+                val speed = 260f * (1f + (currentCharacter.mountDef?.speedBonus ?: 0f)) * (if (walker.running) 1.6f else 1f) * (if (layout.archos) 1.25f else 1f)
                 var dx = 0f
                 var dy = 0f
                 val joy = hypot(walker.joyX, walker.joyY)
@@ -1640,7 +1873,7 @@ private fun makeVillagers(city: WorldArea, layout: TownLayout): List<Villager> {
     val rnd = kotlin.random.Random(city.ordinal * 31 + 5)
     val out = ArrayList<Villager>()
     var tries = 0
-    val maxV = if (com.aincrad.launcher.ui.components.Gfx.quality == 0) 10 else 24
+    val maxV = if (com.aincrad.launcher.ui.components.Gfx.quality == 0) 10 else if (layout.archos) 40 else 24
     while (out.size < maxV && tries < 400) {
         tries++
         val p = villagerSpot(rnd, layout)
@@ -1781,14 +2014,18 @@ private fun DrawScope.renderTown(
                 for (i in 0 until n) drawCircle(listOf(Color(0xFFF48FB1), Color(0xFFFFF176), Color.White)[i % 3], radius = 6f, center = Offset(it.left + 30f + i * 60f, it.center.y + if (i % 2 == 0) -18f else 18f))
             }
         }
+        // Archos: teras utara, tebing, tangga, lantai arena latihan
+        if (layout.archos) drawArchosGround(layout, w.time, left, top, left + halfW * 2f, top + halfH * 2f)
         // Alun-alun & landmark lantai
         val pr = layout.plazaR
-        if (!layout.sylvan) {
+        if (!layout.sylvan && !layout.archos) {
             drawCircle(lerp(t.road, Color.White, 0.15f), radius = pr, center = layout.plaza)
             drawCircle(Color(0x22000000), radius = pr, center = layout.plaza, style = Stroke(width = 6f))
             drawCircle(Color(0x18000000), radius = pr * 0.7f, center = layout.plaza, style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 14f))))
         }
-        if (layout.fortress) {
+        if (layout.archos) {
+            drawArchosPlaza(layout, w.time)
+        } else if (layout.fortress) {
             drawCircle(Color(0xFF5E5A56), radius = 130f, center = layout.plaza)
             drawCircle(Brush.radialGradient(listOf(Color(0x66FF7A2A), Color.Transparent), center = layout.plaza, radius = 280f), radius = 280f, center = layout.plaza)
         } else if (layout.sylvan) {
@@ -1976,7 +2213,7 @@ private fun DrawScope.renderTown(
                     val mark = if (quest && character.questReady) "?" else n.sign
                     val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(mark), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = (16f / s).sp, color = Color(0xFF3E2723)))
                     drawText(l, topLeft = Offset(n.x - l.size.width / 2f, markY - l.size.height / 2f))
-                    tag(tm, n.npc.name, n.npc.role.title, n.x, n.y + 6f, s)
+                    tag(tm, n.npc.name, n.npc.titleText, n.x, n.y + 6f, s)
                 }
                 is PlayerItem -> com.aincrad.launcher.ui.components.asHero { drawTownPlayer(w, character, playerName, accent, tm, s) }
                 is VillagerItem -> {
@@ -2360,8 +2597,17 @@ private fun DrawScope.drawTownMap(layout: TownLayout, w: TownWalker, tm: TextMea
     layout.sand.forEach { drawRect(Color(0xFFF1E2B8), topLeft = p(it.left, it.top), size = Size(it.width * k, it.height * k)) }
     layout.roads.forEach { drawRect(Color(0xFFCBB68D), topLeft = p(it.left, it.top), size = Size(it.width * k, it.height * k)) }
     layout.rings.forEach { (c, rr) -> drawOval(Color(0xFFCBB68D), topLeft = p(c.x - rr, c.y - rr / 1.6f), size = Size(rr * 2 * k, rr / 1.6f * 2 * k), style = Stroke(70f * k)) }
-    drawCircle(Color(0xFFCBB68D), radius = layout.plazaR * k, center = p(layout.plaza.x, layout.plaza.y))
-    drawCircle(Color(0xFF64B5F6), radius = (if (layout.starter) 120f else 80f) * k, center = p(layout.plaza.x, layout.plaza.y))
+    if (layout.archos) {
+        val c = p(layout.plaza.x, layout.plaza.y)
+        drawOval(Color(0xFFE8DFC8), topLeft = c - Offset((CANAL_RX - CANAL_W) * k, (CANAL_RY - CANAL_W) * k), size = Size((CANAL_RX - CANAL_W) * 2f * k, (CANAL_RY - CANAL_W) * 2f * k))
+        drawOval(Color(0xFF64B5F6), topLeft = c - Offset((CANAL_RX - CANAL_W / 2f) * k, (CANAL_RY - CANAL_W / 2f) * k), size = Size((CANAL_RX - CANAL_W / 2f) * 2f * k, (CANAL_RY - CANAL_W / 2f) * 2f * k), style = Stroke(CANAL_W * k))
+        layout.terrace?.let { tr0 -> drawRect(Color(0x22FFFFFF), topLeft = p(tr0.left, tr0.top), size = Size(tr0.width * k, tr0.height * k)) }
+        layout.cliffs.forEach { drawRect(Color(0xFF7D7468), topLeft = p(it.left, it.top), size = Size(it.width * k, it.height * k)) }
+        drawCircle(Color(0xFF80DEEA), radius = 120f * k, center = c)
+    } else {
+        drawCircle(Color(0xFFCBB68D), radius = layout.plazaR * k, center = p(layout.plaza.x, layout.plaza.y))
+        drawCircle(Color(0xFF64B5F6), radius = (if (layout.starter) 120f else 80f) * k, center = p(layout.plaza.x, layout.plaza.y))
+    }
     if (layout.starter) {
         val c = p(layout.plaza.x, layout.plaza.y)
         val d = maxOf(5f, 50f * k)
@@ -2391,7 +2637,7 @@ private fun DrawScope.drawTownMap(layout: TownLayout, w: TownWalker, tm: TextMea
         drawRoundRect(Color(0xFFFFD54F), topLeft = c - Offset(r, r), size = Size(r * 2, r * 2), cornerRadius = CornerRadius(3f))
         drawRoundRect(Color(0xFF3E2723), topLeft = c - Offset(r, r), size = Size(r * 2, r * 2), cornerRadius = CornerRadius(3f), style = Stroke(1.5f))
         if (labels) {
-            val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(n.npc.role.title), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, color = Color(0xFF4E342E)))
+            val l = tm.measure(com.aincrad.launcher.ui.i18n.tr(n.npc.titleText), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, color = Color(0xFF4E342E)))
             drawText(l, topLeft = Offset(c.x - l.size.width / 2f, c.y + r + 1f))
         }
     }
@@ -2903,6 +3149,513 @@ private fun DrawScope.drawProp(pr: Prop, time: Float) {
             drawLine(Color(0xFF5D4037), Offset(p.x + 38f, p.y - 40f), Offset(p.x + 38f, p.y - 110f), strokeWidth = 6f)
             drawPath(Path().apply { moveTo(p.x - 54f, p.y - 104f); lineTo(p.x, p.y - 140f); lineTo(p.x + 54f, p.y - 104f); close() }, Color(0xFF00838F))
         }
+        else -> drawArchosProp(pr, time)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Archos Citadel: tanah, alun-alun berkanal & landmark
+// ---------------------------------------------------------------------------
+
+/** Teras marmer distrik utara, tebing batu + pagar, tangga agung, lantai arena latihan, tepi dermaga. */
+private fun DrawScope.drawArchosGround(layout: TownLayout, t: Float, left: Float, top: Float, right: Float, bottom: Float) {
+    layout.terrace?.let { tr0 ->
+        if (tr0.bottom > top && tr0.top < bottom) {
+            drawRect(Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x18FFF8E1)), startY = tr0.top, endY = tr0.bottom), topLeft = tr0.topLeft, size = tr0.size)
+            val tile = 160f
+            var y = maxOf(tr0.top, (top / tile).toInt() * tile)
+            while (y < minOf(tr0.bottom, bottom + tile)) {
+                drawLine(Color(0x22806A4A), Offset(maxOf(tr0.left, left), y), Offset(minOf(tr0.right, right), y), strokeWidth = 2f)
+                y += tile
+            }
+        }
+    }
+    // Tebing batu bertingkat dengan lumut & pagar marmer di bibir atas
+    layout.cliffs.forEach { c ->
+        if (c.right < left || c.left > right || c.bottom < top || c.top > bottom) return@forEach
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFA39A8C), Color(0xFF6E665A), Color(0xFF4A443C)), startY = c.top, endY = c.bottom), topLeft = c.topLeft, size = c.size)
+        var x = c.left
+        var i = 0
+        while (x < c.right) {
+            drawLine(Color(0x33000000), Offset(x, c.top + 10f), Offset(x + 18f, c.bottom), strokeWidth = 3f)
+            if (i % 3 == 0) drawOval(Color(0x88628A3E), topLeft = Offset(x - 20f, c.top + 30f + (i % 2) * 30f), size = Size(70f, 26f))
+            x += 90f; i++
+        }
+        drawRect(Color(0x55000000), topLeft = Offset(c.left, c.bottom - 10f), size = Size(c.width, 30f))
+        // Pagar marmer
+        drawRect(Color(0xFFF2EDE2), topLeft = Offset(c.left, c.top - 26f), size = Size(c.width, 12f))
+        var px = c.left + 20f
+        while (px < c.right - 10f) { drawRect(Color(0xFFE0D8C8), topLeft = Offset(px - 5f, c.top - 16f), size = Size(10f, 16f)); px += 40f }
+        drawRect(Color(0xFFF7F3EA), topLeft = Offset(c.left, c.top - 6f), size = Size(c.width, 8f))
+    }
+    // Tangga agung dari teras ke kota bawah
+    layout.stairs.forEach { s0 ->
+        if (s0.right < left || s0.left > right || s0.bottom < top || s0.top > bottom) return@forEach
+        var y = s0.top
+        var k = 0
+        while (y < s0.bottom) {
+            drawRect(if (k % 2 == 0) Color(0xFFEDE6D8) else Color(0xFFD5CCBA), topLeft = Offset(s0.left, y), size = Size(s0.width, 16f))
+            drawLine(Color(0x33000000), Offset(s0.left, y + 15f), Offset(s0.right, y + 15f), strokeWidth = 2f)
+            y += 16f; k++
+        }
+        listOf(s0.left - 14f, s0.right).forEach { bx ->
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFFF7F3EA), Color(0xFFCFC6B6)), startX = bx, endX = bx + 14f), topLeft = Offset(bx, s0.top - 30f), size = Size(14f, s0.height + 30f))
+            drawRect(Color(0xFFFFF8E1), topLeft = Offset(bx - 6f, s0.bottom - 14f), size = Size(26f, 26f))
+        }
+    }
+    // Lantai pasir arena latihan
+    val rc = layout.ringCenter
+    if (rc != Offset.Zero && rc.x + RING_RX > left && rc.x - RING_RX < right && rc.y + RING_RY > top && rc.y - RING_RY < bottom) {
+        drawOval(Color(0xFFD9BE8A), topLeft = Offset(rc.x - RING_RX, rc.y - RING_RY), size = Size(RING_RX * 2f, RING_RY * 2f))
+        drawOval(Color(0x22806040), topLeft = Offset(rc.x - RING_RX * 0.7f, rc.y - RING_RY * 0.7f), size = Size(RING_RX * 1.4f, RING_RY * 1.4f), style = Stroke(6f))
+        drawCircle(Color(0x55C62828), radius = 46f, center = Offset(rc.x - 260f, rc.y - 60f), style = Stroke(6f))
+        drawCircle(Color(0x55C62828), radius = 22f, center = Offset(rc.x - 260f, rc.y - 60f), style = Stroke(5f))
+    }
+    // Tepi dermaga batu
+    if (top < 4700f && bottom > 4600f) {
+        drawRect(Color(0xFF9E968A), topLeft = Offset(5640f, 4620f), size = Size(TOWN_W - 5640f, 34f))
+        drawRect(Color(0x55000000), topLeft = Offset(5640f, 4648f), size = Size(TOWN_W - 5640f, 8f))
+    }
+}
+
+/** Alun-alun Agung: lantai mosaik bintang, kanal cincin bercahaya, 4 jembatan batu, aura pemulihan. */
+private fun DrawScope.drawArchosPlaza(layout: TownLayout, t: Float) {
+    val c = layout.plaza
+    val irx = CANAL_RX - CANAL_W; val iry = CANAL_RY - CANAL_W
+    // Lantai marmer + mosaik
+    drawOval(Brush.radialGradient(listOf(Color(0xFFFFFBF2), Color(0xFFEDE5D4), Color(0xFFD6CCB8)), center = c, radius = irx), topLeft = c - Offset(irx, iry), size = Size(irx * 2f, iry * 2f))
+    listOf(0.86f, 0.62f, 0.4f).forEachIndexed { i, f ->
+        drawOval(if (i == 1) Color(0xFF2F5D9C).copy(alpha = 0.35f) else Color(0xFFC9A54A).copy(alpha = 0.55f), topLeft = c - Offset(irx * f, iry * f), size = Size(irx * 2f * f, iry * 2f * f), style = Stroke(if (i == 1) 10f else 7f))
+    }
+    for (i in 0 until 16) {
+        val a = i * PI_F / 8f
+        val r0 = if (i % 2 == 0) 0.18f else 0.42f
+        drawLine(if (i % 2 == 0) Color(0x99C9A54A) else Color(0x662F5D9C), c + Offset(cos(a) * irx * r0, sin(a) * iry * r0), c + Offset(cos(a) * irx * 0.86f, sin(a) * iry * 0.86f), strokeWidth = if (i % 2 == 0) 8f else 5f)
+    }
+    // Aura pemulihan Air Mancur Celestial
+    for (k in 0 until 3) {
+        val ph = ((t * 0.35f + k / 3f) % 1f)
+        drawOval(Color(0xFF80DEEA).copy(alpha = 0.35f * (1f - ph)), topLeft = c - Offset(180f + ph * 360f, 110f + ph * 220f), size = Size((180f + ph * 360f) * 2f, (110f + ph * 220f) * 2f), style = Stroke(5f))
+    }
+    // Kanal cincin
+    val mrx = CANAL_RX - CANAL_W / 2f; val mry = CANAL_RY - CANAL_W / 2f
+    drawOval(Color(0xFF8A8276), topLeft = c - Offset(CANAL_RX + 12f, CANAL_RY + 12f), size = Size((CANAL_RX + 12f) * 2f, (CANAL_RY + 12f) * 2f), style = Stroke(26f))
+    drawOval(Brush.radialGradient(listOf(Color(0xFF4FC3F7), Color(0xFF0288D1), Color(0xFF4FC3F7)), center = c, radius = CANAL_RX), topLeft = c - Offset(mrx, mry), size = Size(mrx * 2f, mry * 2f), style = Stroke(CANAL_W))
+    val sh = (sin(t * 1.4f) + 1f) / 2f
+    drawOval(Color.White.copy(alpha = 0.15f + sh * 0.15f), topLeft = c - Offset(mrx - 20f, mry - 20f), size = Size((mrx - 20f) * 2f, (mry - 20f) * 2f), style = Stroke(6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(60f, 90f), t * 40f)))
+    drawOval(Color(0xFFB8AE9C), topLeft = c - Offset(irx, iry), size = Size(irx * 2f, iry * 2f), style = Stroke(14f))
+    drawOval(Color(0xFFF7F3EA), topLeft = c - Offset(irx + 4f, iry + 4f), size = Size((irx + 4f) * 2f, (iry + 4f) * 2f), style = Stroke(4f))
+    // Jembatan batu ke 4 arah
+    fun bridge(r: Rect, horizontal: Boolean) {
+        drawRect(Color(0x44000000), topLeft = Offset(r.left + 8f, r.top + 10f), size = r.size)
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFF2EDE2), Color(0xFFD8CFBF)), startY = r.top, endY = r.bottom), topLeft = r.topLeft, size = r.size)
+        if (horizontal) {
+            listOf(r.top - 4f, r.bottom - 10f).forEach { y ->
+                drawRect(Color(0xFFFFFBF2), topLeft = Offset(r.left, y), size = Size(r.width, 14f))
+                var x = r.left + 10f
+                while (x < r.right) { drawRect(Color(0xFFCFC6B6), topLeft = Offset(x, y - 16f), size = Size(8f, 16f)); x += 26f }
+            }
+        } else {
+            listOf(r.left - 4f, r.right - 10f).forEach { x ->
+                drawRect(Color(0xFFFFFBF2), topLeft = Offset(x, r.top), size = Size(14f, r.height))
+                drawRect(Color(0xFFE0D8C8), topLeft = Offset(x - 4f, r.top - 30f), size = Size(22f, 30f))
+            }
+            var y = r.top + 12f
+            while (y < r.bottom) { drawLine(Color(0x22000000), Offset(r.left + 14f, y), Offset(r.right - 14f, y), strokeWidth = 2f); y += 22f }
+        }
+    }
+    bridge(Rect(c.x - 125f, c.y - CANAL_RY - 20f, c.x + 125f, c.y - iry + 20f), false)
+    bridge(Rect(c.x - 125f, c.y + iry - 20f, c.x + 125f, c.y + CANAL_RY + 20f), false)
+    bridge(Rect(c.x - CANAL_RX - 20f, c.y - 85f, c.x - irx + 20f, c.y + 85f), true)
+    bridge(Rect(c.x + irx - 20f, c.y - 85f, c.x + CANAL_RX + 20f, c.y + 85f), true)
+}
+
+/** Landmark & properti khas Archos Citadel. */
+private fun DrawScope.drawArchosProp(pr: Prop, time: Float) {
+    val p = pr.p
+    val fx = if (pr.flip) -1f else 1f
+    when (pr.kind) {
+        PropKind.CELESTIAL -> {
+            // Air Mancur Celestial: kolam bintang 8 sudut bertingkat, semburan & kilau naik
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 230f, p.y - 40f), size = Size(460f, 110f))
+            fun star(r: Float, ry: Float): Path = Path().apply {
+                for (i in 0 until 16) {
+                    val a = i * PI_F / 8f
+                    val rr = if (i % 2 == 0) 1f else 0.78f
+                    val pt = Offset(p.x + cos(a) * r * rr, p.y - 20f + sin(a) * ry * rr)
+                    if (i == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+                }
+                close()
+            }
+            drawPath(star(230f, 120f), Color(0xFFB8AE9C))
+            drawPath(star(214f, 108f), Color(0xFFF7F3EA))
+            drawPath(star(196f, 98f), Brush.radialGradient(listOf(Color(0xFFB3E5FC), Color(0xFF29B6F6), Color(0xFF0277BD)), center = Offset(p.x, p.y - 20f), radius = 200f))
+            // Tingkat tengah & puncak
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFFF7F3EA), Color(0xFFC9BFAE)), startX = p.x - 26f, endX = p.x + 26f), topLeft = Offset(p.x - 26f, p.y - 160f), size = Size(52f, 140f))
+            drawOval(Color(0xFFE8DFC8), topLeft = Offset(p.x - 100f, p.y - 120f), size = Size(200f, 50f))
+            drawOval(Color(0xFF4FC3F7), topLeft = Offset(p.x - 88f, p.y - 116f), size = Size(176f, 38f))
+            drawOval(Color(0xFFE8DFC8), topLeft = Offset(p.x - 56f, p.y - 180f), size = Size(112f, 30f))
+            drawOval(Color(0xFF81D4FA), topLeft = Offset(p.x - 46f, p.y - 177f), size = Size(92f, 22f))
+            // Bintang emas berputar di puncak
+            val sc = Offset(p.x, p.y - 230f + sin(time * 1.5f) * 8f)
+            drawCircle(Brush.radialGradient(listOf(Color(0xAAFFF59D), Color.Transparent), center = sc, radius = 90f), radius = 90f, center = sc)
+            rotate(time * 30f, pivot = sc) {
+                drawPath(Path().apply {
+                    for (i in 0 until 10) { val a = i * PI_F / 5f - PI_F / 2f; val rr = if (i % 2 == 0) 34f else 14f; val pt = Offset(sc.x + cos(a) * rr, sc.y + sin(a) * rr); if (i == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y) }
+                    close()
+                }, Brush.radialGradient(listOf(Color.White, Color(0xFFFFD54F)), center = sc, radius = 34f))
+            }
+            // Semburan air melengkung
+            for (i in 0 until 8) {
+                val a = i * PI_F / 4f
+                val tip = Offset(p.x + cos(a) * 150f, p.y - 20f + sin(a) * 78f)
+                val path = Path().apply { moveTo(p.x + cos(a) * 30f, p.y - 175f); quadraticTo(p.x + cos(a) * 110f, p.y - 230f, tip.x, tip.y - 10f) }
+                drawPath(path, Color.White.copy(alpha = 0.55f + sin(time * 4f + i) * 0.2f), style = Stroke(5f, cap = StrokeCap.Round))
+            }
+            for (k in 0 until 10) {
+                val ph = ((time * 0.4f + k / 10f) % 1f)
+                val a = k * 0.63f + time * 0.3f
+                drawCircle(Color(0xFFE0F7FA).copy(alpha = 1f - ph), radius = 4f, center = Offset(p.x + cos(a) * 160f * (1f - ph * 0.4f), p.y - 40f + sin(a) * 80f - ph * 220f))
+            }
+        }
+        PropKind.SPIRE -> drawCrystalTower(p, time)
+        PropKind.CASTLE -> drawRoyalCastle(p, time)
+        PropKind.WATERFALL -> {
+            val h = 135f
+            val w = 110f
+            drawRect(Brush.horizontalGradient(listOf(Color(0xDDB3E5FC), Color(0xFFE1F5FE), Color(0xDD4FC3F7)), startX = p.x - w / 2f, endX = p.x + w / 2f), topLeft = Offset(p.x - w / 2f, p.y - h), size = Size(w, h))
+            var yy = p.y - h + ((time * 240f) % 40f)
+            while (yy < p.y) { drawLine(Color.White.copy(alpha = 0.7f), Offset(p.x - 26f, yy), Offset(p.x - 26f, yy + 20f), strokeWidth = 4f); drawLine(Color.White.copy(alpha = 0.5f), Offset(p.x + 18f, yy + 14f), Offset(p.x + 18f, yy + 32f), strokeWidth = 3f); yy += 40f }
+            for (k in 0 until 4) {
+                val ph = ((time * 0.9f + k / 4f) % 1f)
+                drawOval(Color.White.copy(alpha = 0.55f * (1f - ph)), topLeft = Offset(p.x - w * (0.6f + ph * 0.7f), p.y - 14f - ph * 18f), size = Size(w * (1.2f + ph * 1.4f), 40f + ph * 24f))
+            }
+        }
+        PropKind.AIRSHIP -> {
+            // Menara tambat kayu + kapal udara melayang
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 150f, p.y - 20f), size = Size(300f, 50f))
+            listOf(-110f, 110f).forEach { dx -> drawLine(Color(0xFF6D4C41), Offset(p.x + dx, p.y), Offset(p.x + dx * 0.6f, p.y - 260f), strokeWidth = 14f) }
+            for (k in 0 until 4) drawLine(Color(0xFF5D4037), Offset(p.x - 110f + k * 8f, p.y - k * 65f), Offset(p.x + 110f - k * 8f, p.y - (k + 1) * 65f), strokeWidth = 6f)
+            drawRect(Color(0xFF8D6E63), topLeft = Offset(p.x - 120f, p.y - 280f), size = Size(240f, 26f))
+            drawRect(Color(0xFF4E342E), topLeft = Offset(p.x - 120f, p.y - 258f), size = Size(240f, 6f))
+            val bob = sin(time * 0.8f) * 14f
+            val sc = Offset(p.x + 40f, p.y - 520f + bob)
+            drawLine(Color(0xFF795548), Offset(p.x + 100f, p.y - 280f), Offset(sc.x + 60f, sc.y + 120f), strokeWidth = 3f)
+            drawOval(Brush.verticalGradient(listOf(Color(0xFFF5E6C8), Color(0xFFC9A877), Color(0xFF8D6E4A)), startY = sc.y - 110f, endY = sc.y + 110f), topLeft = Offset(sc.x - 260f, sc.y - 110f), size = Size(520f, 220f))
+            for (k in 1 until 6) drawArc(Color(0x55795548), 270f - 40f, 80f, false, topLeft = Offset(sc.x - 260f + k * 40f, sc.y - 110f), size = Size(520f - k * 80f, 220f), style = Stroke(3f))
+            drawPath(Path().apply { moveTo(sc.x - 260f, sc.y); lineTo(sc.x - 340f, sc.y - 70f); lineTo(sc.x - 330f, sc.y + 60f); close() }, Color(0xFFC62828))
+            val g = Offset(sc.x, sc.y + 160f)
+            drawLine(Color(0xFF5D4037), Offset(sc.x - 120f, sc.y + 90f), Offset(g.x - 110f, g.y - 20f), strokeWidth = 3f)
+            drawLine(Color(0xFF5D4037), Offset(sc.x + 120f, sc.y + 90f), Offset(g.x + 110f, g.y - 20f), strokeWidth = 3f)
+            val hull = Path().apply { moveTo(g.x - 150f, g.y - 24f); lineTo(g.x + 170f, g.y - 30f); quadraticTo(g.x + 130f, g.y + 30f, g.x + 80f, g.y + 32f); lineTo(g.x - 110f, g.y + 32f); quadraticTo(g.x - 150f, g.y + 10f, g.x - 150f, g.y - 24f); close() }
+            drawPath(hull, Brush.verticalGradient(listOf(Color(0xFF8D5A3B), Color(0xFF4E2E1C)), startY = g.y - 30f, endY = g.y + 32f))
+            drawLine(Color(0xFFFFD54F), Offset(g.x - 140f, g.y - 12f), Offset(g.x + 150f, g.y - 18f), strokeWidth = 4f)
+            val spin = time * 14f
+            listOf(-160f, 180f).forEach { dx ->
+                val pc = Offset(g.x + dx, g.y - 6f)
+                for (k in 0 until 3) { val a = spin + k * 2.094f; drawLine(Color(0xFFBCAAA4), pc, Offset(pc.x + cos(a) * 6f, pc.y + sin(a) * 34f), strokeWidth = 5f) }
+            }
+        }
+        PropKind.WIZARD_TOWER -> drawArcaneTower(p, time)
+        PropKind.MANA_CRYSTAL -> {
+            // Suaka kristal: kolam mana bercahaya, kristal raksasa melayang, kristal kecil mengorbit
+            drawOval(Brush.radialGradient(listOf(Color(0xFF80DEEA), Color(0xFF26C6DA), Color(0xFF006064)), center = p, radius = 150f), topLeft = Offset(p.x - 150f, p.y - 60f), size = Size(300f, 120f))
+            drawOval(Color(0xFFE0F7FA), topLeft = Offset(p.x - 150f, p.y - 60f), size = Size(300f, 120f), style = Stroke(6f))
+            for (k in 0 until 3) {
+                val ph = ((time * 0.5f + k / 3f) % 1f)
+                drawOval(Color.White.copy(alpha = 0.4f * (1f - ph)), topLeft = Offset(p.x - 40f - ph * 100f, p.y - 16f - ph * 40f), size = Size(80f + ph * 200f, 32f + ph * 80f), style = Stroke(3f))
+            }
+            val cy = p.y - 300f + sin(time * 1.2f) * 16f
+            drawCircle(Brush.radialGradient(listOf(Color(0x8880DEEA), Color.Transparent), center = Offset(p.x, cy), radius = 220f), radius = 220f, center = Offset(p.x, cy))
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x4480DEEA)), startY = cy, endY = p.y), topLeft = Offset(p.x - 30f, cy), size = Size(60f, p.y - cy))
+            fun gem(x: Float, y: Float, w: Float, up: Float, down: Float) {
+                drawPath(Path().apply { moveTo(x, y - up); lineTo(x + w, y); lineTo(x, y + down); lineTo(x - w, y); close() },
+                    Brush.verticalGradient(listOf(Color(0xFFE6FBFF), Color(0xFF7FE7FF), Color(0xFF1E88E5)), startY = y - up, endY = y + down))
+                drawPath(Path().apply { moveTo(x, y - up); lineTo(x + w, y); lineTo(x, y + down); close() }, Color(0x441E3A8A))
+            }
+            for (i in 0 until 7) {
+                val a = time * 0.7f + i * 0.9f
+                if (sin(a) < 0f) gem(p.x + cos(a) * 150f, cy + 50f + sin(a) * 40f, 12f, 34f, 18f)
+            }
+            gem(p.x, cy, 56f, 150f, 74f)
+            for (i in 0 until 7) {
+                val a = time * 0.7f + i * 0.9f
+                if (sin(a) >= 0f) gem(p.x + cos(a) * 150f, cy + 50f + sin(a) * 40f, 12f, 34f, 18f)
+            }
+            listOf(-220f, 220f).forEach { dx -> drawCircle(Color(0xFFCE93D8), radius = 46f, center = Offset(p.x + dx, p.y - 60f)); drawLine(Color(0xFF6D4C41), Offset(p.x + dx, p.y - 20f), Offset(p.x + dx, p.y + 20f), strokeWidth = 10f) }
+        }
+        PropKind.FORGE -> {
+            // Tungku tempa: batu dengan mulut lava, cerobong berasap, percikan bunga api
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 90f, p.y - 16f), size = Size(180f, 36f))
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFF9E968A), Color(0xFF5E574E)), startX = p.x - 80f, endX = p.x + 80f), topLeft = Offset(p.x - 80f, p.y - 150f), size = Size(160f, 150f))
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFF8A8278), Color(0xFF4E4840)), startX = p.x - 30f, endX = p.x + 30f), topLeft = Offset(p.x - 30f, p.y - 330f), size = Size(60f, 190f))
+            val f = 0.8f + sin(time * 7f) * 0.2f
+            drawCircle(Brush.radialGradient(listOf(Color(0xCCFF9800), Color.Transparent), center = Offset(p.x, p.y - 60f), radius = 140f * f), radius = 140f * f, center = Offset(p.x, p.y - 60f))
+            drawArc(Color(0xFF2A1A10), 180f, 180f, true, topLeft = Offset(p.x - 50f, p.y - 120f), size = Size(100f, 90f))
+            drawRect(Brush.verticalGradient(listOf(Color(0xFFFFEB3B), Color(0xFFFF5722)), startY = p.y - 80f, endY = p.y - 30f), topLeft = Offset(p.x - 46f, p.y - 76f), size = Size(92f, 46f))
+            for (k in 0 until 4) {
+                val ph = ((time * 0.3f + k / 4f) % 1f)
+                drawCircle(Color(0xFF9E9E9E).copy(alpha = 0.5f * (1f - ph)), radius = 22f + ph * 40f, center = Offset(p.x + sin(time + k) * 20f + ph * 40f, p.y - 340f - ph * 200f))
+            }
+            for (k in 0 until 8) {
+                val ph = ((time * 1.2f + k / 8f) % 1f)
+                drawCircle(Color(0xFFFFD54F).copy(alpha = 1f - ph), radius = 3f, center = Offset(p.x + (k - 4) * 12f * ph * 2f, p.y - 70f - ph * 90f))
+            }
+        }
+        PropKind.PET_PEN -> {
+            // Taman pet & roh: pagar kayu elips, telur roh warna-warni, makhluk kecil melompat
+            val rx = 300f; val ry = 150f
+            drawOval(Color(0xFF8BC34A), topLeft = Offset(p.x - rx, p.y - ry), size = Size(rx * 2f, ry * 2f))
+            drawOval(Color(0x2233691E), topLeft = Offset(p.x - rx * 0.8f, p.y - ry * 0.7f), size = Size(rx * 1.6f, ry * 1.4f))
+            listOf(Color(0xFF80DEEA), Color(0xFFF48FB1), Color(0xFFFFF176), Color(0xFFB39DDB)).forEachIndexed { i, col ->
+                val e = Offset(p.x - 180f + i * 110f, p.y - 40f + (i % 2) * 50f)
+                drawOval(Color(0x33000000), topLeft = Offset(e.x - 22f, e.y - 6f), size = Size(44f, 14f))
+                drawOval(Brush.radialGradient(listOf(Color.White, col), center = Offset(e.x - 6f, e.y - 30f), radius = 36f), topLeft = Offset(e.x - 18f, e.y - 50f), size = Size(36f, 50f))
+                drawCircle(Color.White.copy(alpha = 0.3f + sin(time * 2f + i) * 0.2f), radius = 26f, center = Offset(e.x, e.y - 26f))
+            }
+            for (i in 0 until 4) {
+                val a = time * 0.6f + i * 1.57f
+                val cx = p.x + cos(a) * rx * 0.6f; val hop = kotlin.math.abs(sin(time * 4f + i)) * 18f
+                val cy = p.y + sin(a) * ry * 0.5f - hop
+                val col = listOf(Color(0xFFFF8A65), Color(0xFFFFFFFF), Color(0xFF80DEEA), Color(0xFFCE93D8))[i]
+                drawOval(Color(0x33000000), topLeft = Offset(cx - 16f, cy + hop - 4f), size = Size(32f, 10f))
+                drawOval(col, topLeft = Offset(cx - 18f, cy - 26f), size = Size(36f, 28f))
+                drawCircle(col, radius = 12f, center = Offset(cx + 14f * (if (cos(a) > 0) 1f else -1f), cy - 30f))
+                drawCircle(Color(0xFF212121), radius = 2.5f, center = Offset(cx + 18f * (if (cos(a) > 0) 1f else -1f), cy - 32f))
+                if (i == 3) { drawOval(Color(0x88E1BEE7), topLeft = Offset(cx - 30f, cy - 40f), size = Size(24f, 16f)); drawOval(Color(0x88E1BEE7), topLeft = Offset(cx + 6f, cy - 40f), size = Size(24f, 16f)) }
+            }
+            // Pagar
+            for (i in 0 until 28) {
+                val a = i * PI_F * 2f / 28f
+                if (sin(a) > 0.9f) continue
+                val fp = Offset(p.x + cos(a) * rx, p.y + sin(a) * ry)
+                drawRect(Color(0xFF8D6E63), topLeft = Offset(fp.x - 5f, fp.y - 44f), size = Size(10f, 44f))
+            }
+            drawOval(Color(0xFF6D4C41), topLeft = Offset(p.x - rx, p.y - ry - 30f), size = Size(rx * 2f, ry * 2f), style = Stroke(5f))
+        }
+        PropKind.GOLD_STATUE -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 50f, p.y - 10f), size = Size(100f, 24f))
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFFF7F3EA), Color(0xFFC9BFAE)), startX = p.x - 44f, endX = p.x + 44f), topLeft = Offset(p.x - 44f, p.y - 70f), size = Size(88f, 70f))
+            drawRect(Color(0xFFFFFBF2), topLeft = Offset(p.x - 50f, p.y - 80f), size = Size(100f, 14f))
+            val gold = Brush.horizontalGradient(listOf(Color(0xFFFFF3C4), Color(0xFFE0B848), Color(0xFF8D6A1E)), startX = p.x - 30f, endX = p.x + 30f)
+            drawRect(gold, topLeft = Offset(p.x - 20f, p.y - 170f), size = Size(40f, 90f))
+            drawCircle(gold, radius = 18f, center = Offset(p.x, p.y - 188f))
+            drawPath(Path().apply { moveTo(p.x - 22f, p.y - 160f); lineTo(p.x - 40f, p.y - 90f); lineTo(p.x - 18f, p.y - 100f); close() }, Color(0xFFC9A54A))
+            drawLine(Color(0xFFE0B848), Offset(p.x + 18f, p.y - 150f), Offset(p.x + 44f, p.y - 210f), strokeWidth = 10f, cap = StrokeCap.Round)
+            drawLine(Color(0xFFFFF8E1), Offset(p.x + 44f, p.y - 210f), Offset(p.x + 62f, p.y - 300f), strokeWidth = 8f, cap = StrokeCap.Round)
+            val g = (sin(time * 2f + p.x) + 1f) / 2f
+            drawCircle(Color.White.copy(alpha = g * 0.8f), radius = 6f, center = Offset(p.x + 62f, p.y - 300f))
+        }
+        PropKind.CATAPULT -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 80f, p.y - 12f), size = Size(160f, 28f))
+            drawRect(Color(0xFF6D4C41), topLeft = Offset(p.x - 70f, p.y - 30f), size = Size(140f, 20f))
+            listOf(-50f, 50f).forEach { dx -> drawCircle(Color(0xFF4E342E), radius = 18f, center = Offset(p.x + dx, p.y - 8f)) }
+            drawLine(Color(0xFF5D4037), Offset(p.x - 20f, p.y - 30f), Offset(p.x, p.y - 100f), strokeWidth = 10f)
+            drawLine(Color(0xFF5D4037), Offset(p.x + 20f, p.y - 30f), Offset(p.x, p.y - 100f), strokeWidth = 10f)
+            drawLine(Color(0xFF8D6E63), Offset(p.x - 60f * fx, p.y - 40f), Offset(p.x + 80f * fx, p.y - 150f), strokeWidth = 9f, cap = StrokeCap.Round)
+            drawArc(Color(0xFF3E2723), 0f, 180f, true, topLeft = Offset(p.x + 70f * fx - 18f, p.y - 170f), size = Size(36f, 28f))
+        }
+        PropKind.TENT -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 110f, p.y - 14f), size = Size(220f, 32f))
+            val col = if (pr.flip) Color(0xFFC62828) else Color(0xFF2F5D9C)
+            val tent = Path().apply { moveTo(p.x - 100f, p.y); lineTo(p.x, p.y - 140f); lineTo(p.x + 100f, p.y); close() }
+            drawPath(tent, Brush.horizontalGradient(listOf(lerp(col, Color.White, 0.3f), col, lerp(col, Color.Black, 0.35f)), startX = p.x - 100f, endX = p.x + 100f))
+            drawPath(Path().apply { moveTo(p.x - 24f, p.y); lineTo(p.x, p.y - 70f); lineTo(p.x + 24f, p.y); close() }, lerp(col, Color.Black, 0.5f))
+            drawLine(Color(0xFFFFD54F), Offset(p.x - 100f, p.y), Offset(p.x + 100f, p.y), strokeWidth = 4f)
+            drawLine(Color(0xFF5D4037), Offset(p.x, p.y - 140f), Offset(p.x, p.y - 190f), strokeWidth = 4f)
+            val wave = sin(time * 3f + p.x) * 6f
+            drawPath(Path().apply { moveTo(p.x, p.y - 190f); lineTo(p.x + 40f, p.y - 182f + wave); lineTo(p.x, p.y - 172f); close() }, Color(0xFFFFD54F))
+        }
+        PropKind.CLOCK_TOWER -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 70f, p.y - 14f), size = Size(140f, 30f))
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFFF2EDE2), Color(0xFFBDB3A2)), startX = p.x - 55f, endX = p.x + 55f), topLeft = Offset(p.x - 55f, p.y - 520f), size = Size(110f, 520f))
+            for (k in 1 until 5) drawRect(Color(0x22000000), topLeft = Offset(p.x - 55f, p.y - k * 110f), size = Size(110f, 6f))
+            drawPath(Path().apply { moveTo(p.x - 70f, p.y - 520f); lineTo(p.x, p.y - 680f); lineTo(p.x + 70f, p.y - 520f); close() }, Color(0xFFB8860B))
+            val cc = Offset(p.x, p.y - 450f)
+            drawCircle(Color(0xFFFFFBF2), radius = 40f, center = cc)
+            drawCircle(Color(0xFFB8860B), radius = 40f, center = cc, style = Stroke(5f))
+            val hr = time * 0.05f; val mn = time * 0.6f
+            drawLine(Color(0xFF3E2723), cc, Offset(cc.x + sin(hr) * 22f, cc.y - cos(hr) * 22f), strokeWidth = 5f, cap = StrokeCap.Round)
+            drawLine(Color(0xFF3E2723), cc, Offset(cc.x + sin(mn) * 32f, cc.y - cos(mn) * 32f), strokeWidth = 3f, cap = StrokeCap.Round)
+            drawRect(Color(0xFF3E2723), topLeft = Offset(p.x - 20f, p.y - 330f), size = Size(40f, 70f))
+        }
+        PropKind.COLONNADE -> {
+            // Aula Juara: setengah lingkaran tiang putih beratap (bagian belakang)
+            val rx = 520f; val ry = 230f
+            val cols = 11
+            for (i in 0 until cols) {
+                val a = PI_F + i * PI_F / (cols - 1)
+                val cp = Offset(p.x + cos(a) * rx, p.y + 220f + sin(a) * ry)
+                drawRect(Brush.horizontalGradient(listOf(Color(0xFFFFFBF2), Color(0xFFCFC6B6)), startX = cp.x - 18f, endX = cp.x + 18f), topLeft = Offset(cp.x - 18f, cp.y - 240f), size = Size(36f, 240f))
+                drawRect(Color(0xFFE8DFC8), topLeft = Offset(cp.x - 26f, cp.y - 14f), size = Size(52f, 14f))
+                drawRect(Color(0xFFE8DFC8), topLeft = Offset(cp.x - 26f, cp.y - 252f), size = Size(52f, 14f))
+            }
+            drawArc(Color(0xFFF7F3EA), 180f, 180f, false, topLeft = Offset(p.x - rx - 30f, p.y + 220f - ry - 270f), size = Size((rx + 30f) * 2f, ry * 2f), style = Stroke(34f))
+            drawArc(Color(0xFFC9A54A), 180f, 180f, false, topLeft = Offset(p.x - rx - 30f, p.y + 220f - ry - 290f), size = Size((rx + 30f) * 2f, ry * 2f), style = Stroke(8f))
+            // Papan peringkat (monumen)
+            drawRect(Color(0xFF2F5D9C), topLeft = Offset(p.x - 90f, p.y - 120f), size = Size(180f, 110f))
+            drawRect(Color(0xFFFFD54F), topLeft = Offset(p.x - 90f, p.y - 120f), size = Size(180f, 110f), style = Stroke(5f))
+            for (k in 0 until 4) drawRect(Color(0xCCFFF8E1), topLeft = Offset(p.x - 70f, p.y - 100f + k * 22f), size = Size(140f - k * 20f, 8f))
+        }
+        PropKind.LAUNCHPAD -> {
+            // Landasan terbang: platform bundar, cincin rune berputar, garis angin naik
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 210f, p.y - 70f), size = Size(420f, 150f))
+            drawOval(Color(0xFFB8AE9C), topLeft = Offset(p.x - 200f, p.y - 80f), size = Size(400f, 150f))
+            drawOval(Color(0xFFF2EDE2), topLeft = Offset(p.x - 190f, p.y - 90f), size = Size(380f, 140f))
+            val g = 0.6f + sin(time * 2f) * 0.3f
+            rotate(time * 25f, pivot = Offset(p.x, p.y - 20f)) {
+                drawOval(Color(0xFF80DEEA).copy(alpha = g), topLeft = Offset(p.x - 150f, p.y - 70f), size = Size(300f, 100f), style = Stroke(6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(40f, 20f))))
+            }
+            for (k in 0 until 6) {
+                val ph = ((time * 0.6f + k / 6f) % 1f)
+                val x = p.x - 120f + k * 48f
+                drawLine(Color.White.copy(alpha = 0.5f * (1f - ph)), Offset(x, p.y - 30f - ph * 260f), Offset(x + 6f, p.y - 90f - ph * 260f), strokeWidth = 3f)
+            }
+        }
+        PropKind.MAILBOX -> {
+            drawLine(Color(0xFF4E342E), p, Offset(p.x, p.y - 60f), strokeWidth = 8f)
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFE53935), Color(0xFF8E1B1B)), startY = p.y - 120f, endY = p.y - 60f), topLeft = Offset(p.x - 30f, p.y - 120f), size = Size(60f, 64f), cornerRadius = CornerRadius(16f))
+            drawRect(Color(0xFF3E2723), topLeft = Offset(p.x - 18f, p.y - 100f), size = Size(36f, 6f))
+            drawRect(Color(0xFFFFD54F), topLeft = Offset(p.x + 30f, p.y - 118f), size = Size(6f, 30f))
+        }
+        PropKind.PALISADE_BACK, PropKind.PALISADE_FRONT -> {
+            val back = pr.kind == PropKind.PALISADE_BACK
+            val c = if (back) p + Offset(0f, RING_RY) else p - Offset(0f, RING_RY)
+            val n = 40
+            for (i in 0 until n) {
+                val a = i * PI_F * 2f / n
+                val s = sin(a)
+                if (back && s > 0f || !back && s <= 0f) continue
+                if (cos(a) > 0.93f) continue // pintu masuk timur
+                val sp = Offset(c.x + cos(a) * RING_RX, c.y + s * RING_RY)
+                drawRect(Brush.horizontalGradient(listOf(Color(0xFF8D6E63), Color(0xFF5D4037)), startX = sp.x - 11f, endX = sp.x + 11f), topLeft = Offset(sp.x - 11f, sp.y - 90f), size = Size(22f, 90f))
+                drawPath(Path().apply { moveTo(sp.x - 11f, sp.y - 90f); lineTo(sp.x, sp.y - 112f); lineTo(sp.x + 11f, sp.y - 90f); close() }, Color(0xFF6D4C41))
+                drawLine(Color(0xFF4E342E), Offset(sp.x - 16f, sp.y - 60f), Offset(sp.x + 16f, sp.y - 60f), strokeWidth = 4f)
+            }
+        }
+        PropKind.TEMPLE_SPIRE -> {
+            drawOval(Color(0x33000000), topLeft = Offset(p.x - 60f, p.y - 14f), size = Size(120f, 30f))
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFFFFFBF2), Color(0xFFCFC6B6)), startX = p.x - 45f, endX = p.x + 45f), topLeft = Offset(p.x - 45f, p.y - 480f), size = Size(90f, 480f))
+            for (k in 0 until 3) {
+                val wy = p.y - 140f - k * 110f
+                drawArc(Color(0xFF2F5D9C), 180f, 180f, true, topLeft = Offset(p.x - 16f, wy - 20f), size = Size(32f, 30f))
+                drawRect(Color(0xFF2F5D9C), topLeft = Offset(p.x - 16f, wy - 5f), size = Size(32f, 40f))
+                drawRect(Color(0x66FFF59D), topLeft = Offset(p.x - 10f, wy), size = Size(20f, 30f))
+            }
+            drawPath(Path().apply { moveTo(p.x - 60f, p.y - 480f); lineTo(p.x, p.y - 700f); lineTo(p.x + 60f, p.y - 480f); close() }, Brush.horizontalGradient(listOf(Color(0xFFFFF3C4), Color(0xFFE0B848), Color(0xFF8D6A1E)), startX = p.x - 60f, endX = p.x + 60f))
+            val g = 0.6f + sin(time * 2f + p.x) * 0.3f
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF59D).copy(alpha = g), Color.Transparent), center = Offset(p.x, p.y - 720f), radius = 60f), radius = 60f, center = Offset(p.x, p.y - 720f))
+            drawCircle(Color(0xFFFFF8E1), radius = 12f, center = Offset(p.x, p.y - 720f))
+        }
+        PropKind.DOME -> {
+            // Kubah emas Rumah Lelang (di atas atap) + lentera
+            val base = Offset(p.x, p.y - 330f)
+            drawRect(Color(0xFFE8DFC8), topLeft = Offset(base.x - 150f, base.y - 30f), size = Size(300f, 40f))
+            for (k in 0 until 7) drawRect(Color(0xFF2F5D9C), topLeft = Offset(base.x - 130f + k * 40f, base.y - 22f), size = Size(16f, 24f))
+            drawArc(Brush.radialGradient(listOf(Color(0xFFFFF3C4), Color(0xFFE0B848), Color(0xFF8D6A1E)), center = Offset(base.x - 50f, base.y - 120f), radius = 220f), 180f, 180f, true,
+                topLeft = Offset(base.x - 150f, base.y - 180f), size = Size(300f, 300f))
+            for (k in 1 until 4) drawArc(Color(0x558D6A1E), 270f - k * 14f, k * 28f, false, topLeft = Offset(base.x - 150f, base.y - 180f), size = Size(300f, 300f), style = Stroke(3f))
+            drawRect(Color(0xFFF7F3EA), topLeft = Offset(base.x - 20f, base.y - 210f), size = Size(40f, 40f))
+            drawPath(Path().apply { moveTo(base.x - 26f, base.y - 210f); lineTo(base.x, base.y - 250f); lineTo(base.x + 26f, base.y - 210f); close() }, Color(0xFFE0B848))
+        }
+        else -> Unit
+    }
+}
+
+/** Istana Kerajaan Archos: menara tengah berpuncak emas, dua sayap, menara sudut, panji biru, gerbang. */
+private fun DrawScope.drawRoyalCastle(p: Offset, t: Float) {
+    val marble = Color(0xFFF2EDE2)
+    val shade = Color(0xFFC9BFAE)
+    fun gold(y0: Float, y1: Float) = Brush.verticalGradient(listOf(Color(0xFFFFF3C4), Color(0xFFE0B848), Color(0xFF9C7420)), startY = y0, endY = y1)
+    fun tower(x: Float, baseY: Float, w: Float, h: Float, roofH: Float) {
+        drawRect(Brush.horizontalGradient(listOf(Color.White, marble, shade), startX = x - w / 2f, endX = x + w / 2f), topLeft = Offset(x - w / 2f, baseY - h), size = Size(w, h))
+        for (k in 1 until (h / 90f).toInt()) drawRect(Color(0x18000000), topLeft = Offset(x - w / 2f, baseY - k * 90f), size = Size(w, 4f))
+        val roof = Path().apply { moveTo(x - w * 0.62f, baseY - h); lineTo(x, baseY - h - roofH); lineTo(x + w * 0.62f, baseY - h); close() }
+        drawPath(roof, Brush.horizontalGradient(listOf(Color(0xFFFFF3C4), Color(0xFFE0B848), Color(0xFF8D6A1E)), startX = x - w * 0.62f, endX = x + w * 0.62f))
+        drawPath(roof, Color(0x553E2723), style = Stroke(2.5f))
+        drawLine(Color(0xFF8D6A1E), Offset(x, baseY - h - roofH), Offset(x, baseY - h - roofH - 50f), strokeWidth = 4f)
+        val wave = sin(t * 2.5f + x * 0.01f) * 8f
+        drawPath(Path().apply { moveTo(x, baseY - h - roofH - 50f); lineTo(x + 50f, baseY - h - roofH - 42f + wave); lineTo(x, baseY - h - roofH - 30f); close() }, Color(0xFF2F5D9C))
+        for (k in 0 until 2) {
+            val wy = baseY - h * (0.35f + k * 0.3f)
+            drawArc(Color(0xFF1E3A5C), 180f, 180f, true, topLeft = Offset(x - 12f, wy - 16f), size = Size(24f, 24f))
+            drawRect(Color(0xFF1E3A5C), topLeft = Offset(x - 12f, wy - 4f), size = Size(24f, 30f))
+            drawRect(Color(0x55FFE082), topLeft = Offset(x - 8f, wy), size = Size(16f, 22f))
+        }
+    }
+    // Bayangan
+    drawOval(Color(0x33000000), topLeft = Offset(p.x - 800f, p.y - 60f), size = Size(1700f, 140f))
+    // Sayap kiri & kanan
+    listOf(-1f, 1f).forEach { s ->
+        val wx = p.x + s * 470f
+        drawRect(Brush.verticalGradient(listOf(marble, shade), startY = p.y - 360f, endY = p.y), topLeft = Offset(wx - 260f, p.y - 360f), size = Size(520f, 360f))
+        drawPath(Path().apply { moveTo(wx - 290f, p.y - 360f); lineTo(wx, p.y - 500f); lineTo(wx + 290f, p.y - 360f); close() }, gold(p.y - 500f, p.y - 360f))
+        for (k in 0 until 5) {
+            val wxk = wx - 200f + k * 100f
+            drawArc(Color(0xFF1E3A5C), 180f, 180f, true, topLeft = Offset(wxk - 18f, p.y - 260f), size = Size(36f, 36f))
+            drawRect(Color(0xFF1E3A5C), topLeft = Offset(wxk - 18f, p.y - 242f), size = Size(36f, 60f))
+            drawRect(Color(0x55FFE082), topLeft = Offset(wxk - 12f, p.y - 236f), size = Size(24f, 48f))
+        }
+        // Panji biru
+        drawRect(Color(0xFF2F5D9C), topLeft = Offset(wx - 30f, p.y - 340f), size = Size(60f, 160f))
+        drawPath(Path().apply { moveTo(wx - 30f, p.y - 180f); lineTo(wx, p.y - 150f); lineTo(wx + 30f, p.y - 180f); close() }, Color(0xFF2F5D9C))
+        drawCircle(Color(0xFFFFD54F), radius = 14f, center = Offset(wx, p.y - 280f))
+        tower(p.x + s * 730f, p.y, 140f, 520f, 200f)
+        tower(p.x + s * 230f, p.y - 120f, 120f, 560f, 210f)
+    }
+    // Keep tengah
+    drawRect(Brush.horizontalGradient(listOf(Color.White, marble, shade), startX = p.x - 220f, endX = p.x + 220f), topLeft = Offset(p.x - 220f, p.y - 620f), size = Size(440f, 620f))
+    drawPath(Path().apply { moveTo(p.x - 250f, p.y - 620f); lineTo(p.x, p.y - 860f); lineTo(p.x + 250f, p.y - 620f); close() }, gold(p.y - 860f, p.y - 620f))
+    tower(p.x, p.y - 620f, 150f, 260f, 260f)
+    // Jendela mawar & gerbang
+    drawCircle(Color(0xFF2F5D9C), radius = 56f, center = Offset(p.x, p.y - 470f))
+    for (k in 0 until 8) { val a = k * PI_F / 4f; drawLine(Color(0xFFFFE082), Offset(p.x, p.y - 470f), Offset(p.x + cos(a) * 52f, p.y - 470f + sin(a) * 52f), strokeWidth = 3f) }
+    drawCircle(Color(0xFFE0B848), radius = 56f, center = Offset(p.x, p.y - 470f), style = Stroke(6f))
+    drawArc(Color(0xFF3E2723), 180f, 180f, true, topLeft = Offset(p.x - 90f, p.y - 300f), size = Size(180f, 160f))
+    drawRect(Color(0xFF3E2723), topLeft = Offset(p.x - 90f, p.y - 220f), size = Size(180f, 220f))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF8D5A3B), Color(0xFF5D3A24)), startY = p.y - 210f, endY = p.y), topLeft = Offset(p.x - 76f, p.y - 210f), size = Size(152f, 210f))
+    drawLine(Color(0xFFFFD54F), Offset(p.x, p.y - 210f), Offset(p.x, p.y), strokeWidth = 4f)
+    drawRect(Color(0xFFE8DFC8), topLeft = Offset(p.x - 160f, p.y - 20f), size = Size(320f, 24f))
+}
+
+/** Menara Akademi Arcane: menara spiral ungu bertingkat, kristal mengorbit, observatorium berkubah, lingkar rune. */
+private fun DrawScope.drawArcaneTower(p: Offset, t: Float) {
+    // Lingkar rune di dasar
+    val g = 0.5f + sin(t * 1.5f) * 0.3f
+    drawOval(Color(0xFFB388FF).copy(alpha = 0.5f * g), topLeft = Offset(p.x - 260f, p.y - 60f), size = Size(520f, 140f), style = Stroke(6f))
+    drawOval(Color(0x33000000), topLeft = Offset(p.x - 200f, p.y - 30f), size = Size(400f, 80f))
+    // Observatorium di kanan
+    val ob = Offset(p.x + 230f, p.y)
+    drawRect(Brush.horizontalGradient(listOf(Color(0xFFF2EDE2), Color(0xFFBDB3A2)), startX = ob.x - 110f, endX = ob.x + 110f), topLeft = Offset(ob.x - 110f, ob.y - 170f), size = Size(220f, 170f))
+    drawArc(Brush.radialGradient(listOf(Color(0xFF90A4AE), Color(0xFF455A64)), center = Offset(ob.x - 30f, ob.y - 220f), radius = 160f), 180f, 180f, true, topLeft = Offset(ob.x - 120f, ob.y - 290f), size = Size(240f, 240f))
+    drawLine(Color(0xFF37474F), Offset(ob.x + 10f, ob.y - 250f), Offset(ob.x + 100f, ob.y - 330f), strokeWidth = 18f, cap = StrokeCap.Round)
+    drawRect(Color(0xFF263238), topLeft = Offset(ob.x - 14f, ob.y - 290f), size = Size(28f, 70f))
+    // Menara spiral meruncing
+    val segs = 5
+    for (k in 0 until segs) {
+        val w0 = 150f - k * 18f
+        val y0 = p.y - k * 150f
+        drawRect(Brush.horizontalGradient(listOf(Color(0xFFF2EDE2), Color(0xFFD8CFBF), Color(0xFF9E9482)), startX = p.x - w0, endX = p.x + w0), topLeft = Offset(p.x - w0, y0 - 150f), size = Size(w0 * 2f, 150f))
+        // Pita spiral ungu
+        drawPath(Path().apply {
+            moveTo(p.x - w0, y0 - 30f); lineTo(p.x + w0, y0 - 110f); lineTo(p.x + w0, y0 - 80f); lineTo(p.x - w0, y0); close()
+        }, Color(0xFF7E57C2).copy(alpha = 0.85f))
+        drawArc(Color(0xFF311B92), 180f, 180f, true, topLeft = Offset(p.x - 18f, y0 - 120f), size = Size(36f, 34f))
+        drawRect(Color(0xFF311B92), topLeft = Offset(p.x - 18f, y0 - 103f), size = Size(36f, 44f))
+        drawRect(Color(0xFFB388FF).copy(alpha = g), topLeft = Offset(p.x - 12f, y0 - 98f), size = Size(24f, 36f))
+        drawRect(Color(0xFFE8DFC8), topLeft = Offset(p.x - w0 - 14f, y0 - 156f), size = Size(w0 * 2f + 28f, 14f))
+    }
+    val topY = p.y - segs * 150f
+    drawPath(Path().apply { moveTo(p.x - 90f, topY); lineTo(p.x, topY - 260f); lineTo(p.x + 90f, topY); close() }, Brush.horizontalGradient(listOf(Color(0xFFB39DDB), Color(0xFF5E35B1), Color(0xFF311B92)), startX = p.x - 90f, endX = p.x + 90f))
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFE1BEE7), Color.Transparent), center = Offset(p.x, topY - 280f), radius = 60f), radius = 60f, center = Offset(p.x, topY - 280f))
+    // Kristal mengorbit + cincin emas
+    val oc = Offset(p.x, topY - 120f)
+    drawOval(Color(0xFFFFD54F).copy(alpha = 0.7f), topLeft = Offset(oc.x - 220f, oc.y - 50f), size = Size(440f, 100f), style = Stroke(4f))
+    for (i in 0 until 5) {
+        val a = t * 0.8f + i * 1.257f
+        val cp = Offset(oc.x + cos(a) * 220f, oc.y + sin(a) * 50f)
+        drawPath(Path().apply { moveTo(cp.x, cp.y - 30f); lineTo(cp.x + 12f, cp.y); lineTo(cp.x, cp.y + 16f); lineTo(cp.x - 12f, cp.y); close() },
+            Brush.verticalGradient(listOf(Color(0xFFE6FBFF), Color(0xFF7FE7FF)), startY = cp.y - 30f, endY = cp.y + 16f))
     }
 }
 

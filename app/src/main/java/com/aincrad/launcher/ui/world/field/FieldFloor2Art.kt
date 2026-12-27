@@ -43,7 +43,7 @@ internal fun groundTexture(b: FieldEngine.Biome): Brush = when (b) {
 /** Warna lapisan noise tanah: 4 petak besar, helai gelap, helai terang, bintik. */
 internal class GroundTint(val patches: List<Color>, val dark: Color, val light: Color, val speck: Color)
 
-internal fun groundTint(r: FieldRegion): GroundTint = when {
+internal fun groundTint(r: FieldRegion): GroundTint = groundTintF3(r) ?: when {
     r.base == FieldEngine.Biome.STEPPE -> GroundTint(listOf(Color(0x30FFE9A8), Color(0x26806A20), Color(0x1FD8C070), Color(0x1A5E5420)), Color(0x557A6524), Color(0x55F5E3A0), Color(0x33795548))
     r.base == FieldEngine.Biome.MESA -> GroundTint(listOf(Color(0x30FFC79A), Color(0x267A3418), Color(0x1FE89060), Color(0x1A5A2410)), Color(0x55803C1E), Color(0x55FFD0A8), Color(0x33402010))
     r.base == FieldEngine.Biome.MARSH -> GroundTint(listOf(Color(0x2A9CCC9A), Color(0x30202E18), Color(0x1F5E8A5A), Color(0x22142010)), Color(0x55233A18), Color(0x5590B080), Color(0x33303A20))
@@ -165,7 +165,7 @@ internal fun DrawScope.drawGroundFeatures(engine: FieldEngine, left: Float, top:
             }
         }
         Landmark.MOBA -> drawMobaGround(engine, left, top, right, bottom)
-        else -> Unit
+        else -> drawGroundFeaturesF3(engine, left, top, right, bottom)
     }
 }
 
@@ -327,7 +327,7 @@ internal fun DrawScope.drawDecorF2(d: Decor, time: Float) {
                 if (i % 3 == 0) drawOval(Color(0xFFE8D48E), topLeft = Offset(bx + sw - 2.5f, y - h - 8f * k), size = Size(5f, 10f * k))
             }
         }
-        else -> Unit
+        else -> drawDecorF3(d, time)
     }
 }
 
@@ -427,7 +427,7 @@ internal fun landmarkPropsF2(engine: FieldEngine, near: (Float, Float, Float) ->
             val fort = Offset(r.zones[1].fx * r.w, r.zones[1].fy * r.h - 380f)
             if (near(fort.x, fort.y, 600f)) out += Prop(fort.y) { drawHornFort(fort, t) }
         }
-        else -> Unit
+        else -> landmarkPropsF3(engine, near, out)
     }
 }
 
@@ -700,7 +700,14 @@ internal fun DrawScope.drawAmbient(engine: FieldEngine, left: Float, top: Float,
                         drawOval(col, topLeft = Offset(px - 8f * flap, py - 5f), size = Size(8f * flap, 9f))
                         drawOval(col, topLeft = Offset(px, py - 5f), size = Size(8f * flap, 9f))
                     } else drawCircle(Color(0xAAFFF9C4), radius = 2.5f, center = Offset(bx + sin(t * 0.5f + ph) * 60f, by - 40f + sin(t * 0.8f + ph) * 20f))
-                    FieldEngine.Biome.FOREST -> {
+                    FieldEngine.Biome.FOREST -> if (engine.region.floor >= 3 && engine.region.landmark != Landmark.GLADE) {
+                        // Spora bercahaya naik pelan (lembah laba-laba / hutan peri gelap)
+                        val rise = ((t * 24f + h % 600) % 600f)
+                        val px = bx + sin(t * 0.8f + ph) * 50f; val py = by + 200f - rise
+                        val sc = if (engine.region.landmark == Landmark.ELFWOOD) Color(0xFFEA80FC) else Color(0xFF64FFDA)
+                        drawCircle(Brush.radialGradient(listOf(sc.copy(alpha = 0.6f), Color.Transparent), center = Offset(px, py), radius = 14f), radius = 14f, center = Offset(px, py))
+                        drawCircle(sc, radius = 2.4f, center = Offset(px, py))
+                    } else {
                         // Daun gugur melayang
                         val fall = ((t * 30f + h % 500) % 500f)
                         val px = bx + sin(t * 1.3f + ph) * 40f; val py = by - 300f + fall

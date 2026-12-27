@@ -42,10 +42,21 @@ object Bestiary {
         MonsterDef("taurus_king", "Taurus King", 40, 3000, 130, 55, 3500, 2500, isBoss = true),
     )
 
-    val all: List<MonsterDef> get() = floor1 + floor2
+    /** Monster Floor 3 (Archos): jauh lebih kuat dari Floor 2. */
+    val floor3 = listOf(
+        MonsterDef("nepenthes", "Nepenthes Raksasa", 48, 1500, 125, 48, 1900, 900),
+        MonsterDef("wisp", "Roh Hutan", 49, 1250, 140, 40, 1950, 950),
+        MonsterDef("spider", "Laba-laba Tebing", 50, 1450, 150, 50, 2100, 1000),
+        MonsterDef("gargoyle", "Gargoyle Batu", 52, 1800, 145, 70, 2300, 1100),
+        MonsterDef("dark_elf", "Peri Gelap", 54, 1700, 165, 60, 2500, 1250),
+        MonsterDef("golem", "Golem Kristal", 56, 2300, 160, 85, 2700, 1350),
+        MonsterDef("nerius", "Nerius, Raja Treant", 64, 6000, 210, 90, 8000, 6000, isBoss = true),
+    )
+
+    val all: List<MonsterDef> get() = floor1 + floor2 + floor3
 
     /** Cari definisi monster dari id di Floor 1 maupun Floor 2. */
-    fun find(id: String): MonsterDef? = floor1.firstOrNull { it.id == id } ?: floor2.firstOrNull { it.id == id }
+    fun find(id: String): MonsterDef? = floor1.firstOrNull { it.id == id } ?: floor2.firstOrNull { it.id == id } ?: floor3.firstOrNull { it.id == id }
 
     /** Monster acak yang sesuai level pemain (tanpa boss). */
     fun randomFor(level: Int, random: Random = Random): MonsterDef {

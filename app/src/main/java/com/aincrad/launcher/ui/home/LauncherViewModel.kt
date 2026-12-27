@@ -253,6 +253,44 @@ class LauncherViewModel(
         com.aincrad.launcher.ui.world.PartyHooks.dismiss = { id ->
             viewModelScope.launch { characterRepo.dismissCompanion(id) }
         }
+        // Layanan Archos Citadel
+        viewModelScope.launch { characterRepo.bankGold.collect { com.aincrad.launcher.ui.world.CityHooks.bankGold = it } }
+        com.aincrad.launcher.ui.world.CityHooks.deposit = { amt ->
+            viewModelScope.launch {
+                val err = characterRepo.bankDeposit(amt)
+                if (err != null) showInfo(err) else { soundManager.play(SaoSfx.CLICK); showInfo("Disetor ke Brankas Akun: ${com.aincrad.launcher.domain.model.formatAmount(amt)} Gold.") }
+            }
+        }
+        com.aincrad.launcher.ui.world.CityHooks.withdraw = { amt ->
+            viewModelScope.launch {
+                val err = characterRepo.bankWithdraw(amt)
+                if (err != null) showInfo(err) else { soundManager.play(SaoSfx.CLICK); showInfo("Ditarik dari Brankas Akun: ${com.aincrad.launcher.domain.model.formatAmount(amt)} Gold.") }
+            }
+        }
+        com.aincrad.launcher.ui.world.CityHooks.claimMail = {
+            viewModelScope.launch {
+                val day = java.time.LocalDate.now().toEpochDay()
+                val g = characterRepo.claimDailyMail(day)
+                if (g == null) showInfo("Surat hari ini sudah diambil. Kurir Pip datang lagi besok.")
+                else { soundManager.play(SaoSfx.ALERT); showInfo("Surat harian dibuka: +${com.aincrad.launcher.domain.model.formatAmount(g)} Gold, 5 HP Potion, 3 MP Potion.") }
+            }
+        }
+        com.aincrad.launcher.ui.world.CityHooks.royalBlessing = {
+            viewModelScope.launch {
+                val err = characterRepo.claimRoyalBlessing(System.currentTimeMillis(), java.time.LocalDate.now().toEpochDay())
+                if (err != null) showInfo(err) else { soundManager.play(SaoSfx.ALERT); showInfo("Berkat Kerajaan aktif 2 jam: EXP +5%, ATK +5%, DEF +5%.") }
+            }
+        }
+        com.aincrad.launcher.ui.world.CityHooks.templeBlessing = {
+            viewModelScope.launch {
+                val err = characterRepo.buyTempleBlessing(System.currentTimeMillis(), com.aincrad.launcher.ui.world.CityHooks.TEMPLE_COST)
+                if (err != null) showInfo(err) else {
+                    engine?.let { e -> e.hp = e.maxHp; e.mp = e.maxMp }
+                    soundManager.play(SaoSfx.ALERT)
+                    showInfo("Berkat Cahaya aktif 1 jam: EXP +10%, DEF +10%. HP & MP dipulihkan penuh.")
+                }
+            }
+        }
         com.aincrad.launcher.ui.world.QuestHooks.talk = { key ->
             viewModelScope.launch {
                 handleQuest(characterRepo.reportQuestAction(com.aincrad.launcher.domain.model.QuestType.MEET, key) +
@@ -1288,7 +1326,7 @@ class LauncherViewModel(
         e.gateLock = { a ->
             val ch = uiState.value.character
             when {
-                !com.aincrad.launcher.ui.world.floorOpen(ch, a.floor) -> "Floor ${a.floor} terkunci · kalahkan Kobold Overlord & selesaikan quest utama Floor 1"
+                !com.aincrad.launcher.ui.world.floorOpen(ch, a.floor) -> "Floor ${a.floor} terkunci · " + com.aincrad.launcher.ui.world.floorLockText(a.floor)
                 a.city && !com.aincrad.launcher.ui.world.cityWalkable(ch, a) -> "Gerbang ${a.label} terkunci · kunjungi ${com.aincrad.launcher.ui.world.cityPrev(a)?.label ?: "kota sebelumnya"} dulu"
                 else -> null
             }
@@ -1302,7 +1340,10 @@ class LauncherViewModel(
         updateWorld { it.copy(stage = WorldStage.CITY, city = city, location = city, banner = null, statusOpen = false) }
         viewModelScope.launch {
             characterRepo.markCityVisited(city.name)
-            if (first && city.floor == 2) {
+            if (first && city == WorldArea.ARCHOS) {
+                soundManager.play(SaoSfx.ALERT)
+                fieldNotice("Kota besar ditemukan: ${city.label}! Selamat datang di Floor 3. Alun-alun Agung, 4 distrik, bank akun, kuil & dermaga kapal udara kini terbuka.")
+            } else if (first && city.floor == 2) {
                 soundManager.play(SaoSfx.ALERT)
                 fieldNotice("Kota baru ditemukan: ${city.label}! Selamat datang di Floor 2. Teleport ke kota ini kini terbuka.")
             } else if (first && city != WorldArea.TOWN) {
@@ -1334,7 +1375,7 @@ class LauncherViewModel(
         val w = local.value.world
         val c = uiState.value.character
         if (!com.aincrad.launcher.ui.world.floorOpen(c, area.floor)) {
-            showInfo("Floor ${area.floor} masih terkunci. Kalahkan Kobold Overlord di Labirin Kobold dan selesaikan quest utama Floor 1, lalu naik lewat Tangga Aincrad di utara Kobold Lair.")
+            showInfo("Floor ${area.floor} masih terkunci. " + com.aincrad.launcher.ui.world.floorLockText(area.floor))
             return
         }
         val from = if (w?.stage == WorldStage.MAP) w.mapReturn else w?.stage
@@ -1525,7 +1566,9 @@ class LauncherViewModel(
         lastField = area
         updateWorld { it.copy(fieldArea = area, location = area) }
         val c = uiState.value.character
-        if (r.floor != com.aincrad.launcher.ui.world.field.FieldRegions.of(prev)?.floor && r.floor >= 2)
+        if (r.floor != com.aincrad.launcher.ui.world.field.FieldRegions.of(prev)?.floor && r.floor >= 3)
+            fieldNotice("✦ FLOOR ${r.floor} · ARCHOS\nMonster jauh lebih kuat, Elite lebih sering, skill area lebih cepat. Ajak party NPC. ${r.name} disarankan ${r.levels}.")
+        else if (r.floor != com.aincrad.launcher.ui.world.field.FieldRegions.of(prev)?.floor && r.floor >= 2)
             fieldNotice("✦ FLOOR ${r.floor} · URBUS\nMonster lebih kuat & agresif, ada monster Elite dan skill area. ${r.name} disarankan ${r.levels}.")
         else if (c.level + 4 < r.minLv) fieldNotice("Hati-hati! ${r.name} disarankan ${r.levels}.")
     }
@@ -1542,7 +1585,7 @@ class LauncherViewModel(
     fun fieldKill(monster: MonsterDef, dropItemId: String?) {
         viewModelScope.launch {
             characterRepo.addCol(monster.col)
-            val exp = characterRepo.addExp(monster.exp)
+            val exp = characterRepo.addExp((monster.exp * uiState.value.character.blessingExpMul()).toLong())
             if (dropItemId != null) {
                 val item = ItemCatalog.get(dropItemId)
                 if (characterRepo.grantItem(dropItemId)) {

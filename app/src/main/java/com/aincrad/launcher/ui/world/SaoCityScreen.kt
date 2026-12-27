@@ -114,11 +114,41 @@ enum class NpcRole(val title: String) {
     SIDE("Quest Sampingan"),
     TELEPORT("Teleport Antar Kota"),
     TAVERN("Kedai Petualang · Rekrut Party"),
+    MAIL("Kotak Surat & Kurir"),
+    BANK("Bank & Brankas Akun"),
+    TEMPLE("Kuil Cahaya · Berkat"),
+    PET("Pet & Roh Pendamping"),
+    AIRSHIP("Kapal Udara & Pelayaran"),
+    GUILD("Guild & Perang Wilayah"),
 }
 
-internal data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float, val key: String = "")
+internal data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float, val key: String = "", val title: String? = null) {
+    /** Judul yang tampil di papan nama & dialog (bisa khusus per kota). */
+    val titleText: String get() = title ?: role.title
+}
+
+/** NPC layanan Archos Citadel: 16 NPC di Alun-alun Agung dan 4 distrik. */
+private fun archosNpcs(): List<CityNpc> = listOf(
+    CityNpc(NpcRole.QUEST, "Kanselir Agung Aldric", AvatarLook(Race.HUMAN, CharClass.CLERIC, Gender.MALE, hairColor = 7, outfitColor = 4, skinTone = 0, hairStyle = HairStyle.LONG), 0f, 0f, title = "Quest Utama & Reputasi"),
+    CityNpc(NpcRole.SMITH, "Master Torin", AvatarLook(Race.DWARF, CharClass.KNIGHT, Gender.MALE, hairColor = 2, outfitColor = 0, skinTone = 1, hairStyle = HairStyle.SHORT), 0f, 0f, title = "Pandai Besi Agung"),
+    CityNpc(NpcRole.ALCHEMIST, "Herbalis Sera", AvatarLook(Race.ELF, CharClass.MAGE, Gender.FEMALE, hairColor = 3, outfitColor = 3, skinTone = 0, hairStyle = HairStyle.PONYTAIL), 0f, 0f, title = "Alkemis & Ramuan"),
+    CityNpc(NpcRole.MERCHANT, "Broker Midas", AvatarLook(Race.HUMAN, CharClass.ARCHER, Gender.MALE, hairColor = 6, outfitColor = 6, skinTone = 2, hairStyle = HairStyle.SHORT), 0f, 0f, title = "Rumah Lelang & Pasar"),
+    CityNpc(NpcRole.STABLE, "Quartermaster Elara", AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.FEMALE, hairColor = 1, outfitColor = 1, skinTone = 0, hairStyle = HairStyle.PONYTAIL), 0f, 0f, title = "Toko Faksi · Tunggangan Kerajaan"),
+    CityNpc(NpcRole.GUARD, "Instruktur Rex", AvatarLook(Race.BEASTKIN, CharClass.SWORDSMAN, Gender.MALE, hairColor = 0, outfitColor = 2, skinTone = 2, hairStyle = HairStyle.SPIKY), 0f, 0f, title = "Arena Latihan · PvP · Floor Boss"),
+    CityNpc(NpcRole.GUIDE, "Nelayan Tua Barnaby", AvatarLook(Race.HUMAN, CharClass.ARCHER, Gender.MALE, hairColor = 7, outfitColor = 5, skinTone = 3, hairStyle = HairStyle.SHORT), 0f, 0f, title = "Pemandu Dunia · Dermaga"),
+    CityNpc(NpcRole.CLASS, "Archmage Solis", AvatarLook(Race.ELF, CharClass.MAGE, Gender.MALE, hairColor = 4, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0f, 0f, title = "Guru Kelas · Job & Cabang"),
+    CityNpc(NpcRole.TELEPORT, "Arsiparis Lyra", AvatarLook(Race.ELF, CharClass.MAGE, Gender.FEMALE, hairColor = 7, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0f, 0f, title = "Penjaga Menara Teleport"),
+    CityNpc(NpcRole.TAVERN, "Kapten Vane", AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 0, outfitColor = 1, skinTone = 1, hairStyle = HairStyle.SHORT), 0f, 0f, title = "Party & Raid"),
+    CityNpc(NpcRole.MAIL, "Kurir Pip", AvatarLook(Race.BEASTKIN, CharClass.ARCHER, Gender.MALE, hairColor = 2, outfitColor = 6, skinTone = 1, hairStyle = HairStyle.SPIKY), 0f, 0f),
+    CityNpc(NpcRole.BANK, "Matron Clara", AvatarLook(Race.HUMAN, CharClass.CLERIC, Gender.FEMALE, hairColor = 5, outfitColor = 4, skinTone = 0, hairStyle = HairStyle.SHOULDER), 0f, 0f),
+    CityNpc(NpcRole.TEMPLE, "Pendeta Agung Aurelia", AvatarLook(Race.ANGEL, CharClass.CLERIC, Gender.FEMALE, hairColor = 0, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0f, 0f),
+    CityNpc(NpcRole.PET, "Pawang Luna", AvatarLook(Race.BEASTKIN, CharClass.ARCHER, Gender.FEMALE, hairColor = 6, outfitColor = 3, skinTone = 0, hairStyle = HairStyle.TWIN_TAILS), 0f, 0f),
+    CityNpc(NpcRole.AIRSHIP, "Kapten Sterling", AvatarLook(Race.HUMAN, CharClass.SWORDSMAN, Gender.MALE, hairColor = 3, outfitColor = 0, skinTone = 2, hairStyle = HairStyle.MEDIUM), 0f, 0f),
+    CityNpc(NpcRole.GUILD, "Komandan Gareth", AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 1, outfitColor = 0, skinTone = 0, hairStyle = HairStyle.SHORT), 0f, 0f),
+)
 
 internal fun npcsFor(city: WorldArea): List<CityNpc> {
+    if (city == WorldArea.ARCHOS) return archosNpcs().mapIndexed { i, n -> n.copy(x = 0.06f + (i % 8) * 0.12f, y = if (i < 8) 0.55f else 0.7f) } + sideGivers(city)
     val suffix = when (city) {
         WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda", "Navigator Ilsa", "Laksamana Bren")
         WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale", "Juru Kisah Orin", "Grandmaster Varr")
@@ -138,7 +168,12 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
         CityNpc(NpcRole.TELEPORT, "Penjaga Kristal Teleport", AvatarLook(Race.ELF, CharClass.MAGE, Gender.FEMALE, hairColor = 7, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0.5f, 0.3f),
     ) + (if (city == WorldArea.URBUS) listOf(
         CityNpc(NpcRole.TAVERN, "Nyonya Kedai Greta", AvatarLook(Race.HUMAN, CharClass.CLERIC, Gender.FEMALE, hairColor = 1, outfitColor = 6, skinTone = 1, hairStyle = HairStyle.PONYTAIL), 0.30f, 0.70f),
-    ) else emptyList()) + com.aincrad.launcher.domain.model.SideQuests.givers.filter { it.city == city.name }.mapIndexed { i, g ->
+    ) else emptyList()) + sideGivers(city)
+}
+
+/** NPC quest sampingan di kota [city] (termasuk walikota & papan quest). */
+private fun sideGivers(city: WorldArea): List<CityNpc> =
+    com.aincrad.launcher.domain.model.SideQuests.givers.filter { it.city == city.name }.mapIndexed { i, g ->
         CityNpc(
             NpcRole.SIDE, g.name,
             if (g.key == com.aincrad.launcher.domain.model.SideQuests.DARK_KNIGHT) AvatarLook(
@@ -152,7 +187,6 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
             0.2f + i * 0.5f, 0.66f, key = g.key,
         )
     }
-}
 
 /** Area field tempat target quest berada. */
 fun questArea(targetId: String, type: QuestType): WorldArea = when {
@@ -169,6 +203,13 @@ fun questArea(targetId: String, type: QuestType): WorldArea = when {
     targetId == "scorpion" -> WorldArea.CANYON
     targetId == "taurus" -> WorldArea.VALLEY
     targetId == "taurus_king" -> WorldArea.LABYRINTH2
+    targetId == "nepenthes" -> WorldArea.GLADE
+    targetId == "wisp" -> WorldArea.MOOR
+    targetId == "spider" -> WorldArea.FALLS
+    targetId == "gargoyle" -> WorldArea.FROST
+    targetId == "dark_elf" -> WorldArea.ELFWOOD
+    targetId == "golem" -> WorldArea.FROST
+    targetId == "nerius" -> WorldArea.LABYRINTH3
     else -> WorldArea.PLAINS
 }
 
@@ -177,6 +218,7 @@ private data class CityTheme(val sky: List<Color>, val roofs: List<Color>, val w
 private fun themeOf(city: WorldArea) = when (city) {
     WorldArea.PORT -> CityTheme(listOf(Color(0xFF5EB6E8), Color(0xFFBDE6F7)), listOf(Color(0xFF1565C0), Color(0xFF00838F), Color(0xFFEF6C00)), Color(0xFFF5EBDD), Color(0xFFD8C9A8))
     WorldArea.URBUS -> CityTheme(listOf(Color(0xFFF0A868), Color(0xFFFFE3B8)), listOf(Color(0xFFB4532A), Color(0xFF8D5A3B), Color(0xFF5E7D4A)), Color(0xFFEBD3B0), Color(0xFFD7B48A))
+    WorldArea.ARCHOS -> CityTheme(listOf(Color(0xFF7EC8F0), Color(0xFFF5F0E0)), listOf(Color(0xFFC0502E), Color(0xFF2F5D9C), Color(0xFFB8860B)), Color(0xFFF2EDE2), Color(0xFFD8D2C4))
     WorldArea.FORTRESS -> CityTheme(listOf(Color(0xFF3A4A6B), Color(0xFFB59B8B)), listOf(Color(0xFF4E342E), Color(0xFF37474F), Color(0xFF8E1B1B)), Color(0xFF9E9E9E), Color(0xFF8D8478))
     else -> CityTheme(listOf(Color(0xFF7EC8F0), Color(0xFFFFF1D6)), listOf(Color(0xFFC62828), Color(0xFF6D4C41), Color(0xFF2E7D32)), Color(0xFFFFF3E0), Color(0xFFCFC2A3))
 }
@@ -278,7 +320,7 @@ fun SaoCityScreen(
                         drawText(l, topLeft = Offset(foot.x - l.size.width / 2f, markY - 12.dp.toPx() + bounce - l.size.height / 2f))
                     }
                     val name = textMeasurer.measure(com.aincrad.launcher.ui.i18n.tr(npc.name), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFFFFF59D)))
-                    val role = textMeasurer.measure(com.aincrad.launcher.ui.i18n.tr(npc.role.title), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 9.sp, color = Color.White))
+                    val role = textMeasurer.measure(com.aincrad.launcher.ui.i18n.tr(npc.titleText), TextStyle(fontFamily = Rajdhani, fontWeight = FontWeight.SemiBold, fontSize = 9.sp, color = Color.White))
                     val tagW = maxOf(name.size.width, role.size.width) + 14.dp.toPx()
                     val tagTop = foot.y + 4.dp.toPx()
                     drawRoundRect(Color(0xB3000000), topLeft = Offset(foot.x - tagW / 2f, tagTop), size = Size(tagW, (name.size.height + role.size.height).toFloat() + 4.dp.toPx()), cornerRadius = CornerRadius(8.dp.toPx()))
@@ -500,7 +542,7 @@ internal fun NpcDialog(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(npc.name.uppercase(), style = SaoTypography.chip, color = Color(0xFFFFF59D))
-                Text(npc.role.title, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f))
+                Text(npc.titleText, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f))
             }
             Box(
                 Modifier
@@ -524,7 +566,14 @@ internal fun NpcDialog(
             NpcRole.CLASS -> "$who, kekuatanmu terus tumbuh. Mari kita lihat."
             NpcRole.TELEPORT -> "Selamat datang di Aula Utama, $who. Kristal ini menghubungkan semua kota. Perjalanan antar kota hanya lewat sini."
             NpcRole.SIDE -> "Oh, $who! Kebetulan sekali, aku butuh bantuan."
-            NpcRole.TAVERN -> "Selamat datang di Kedai Petualang, $who! Boss Floor 2 terlalu berat dilawan sendirian. Sewa teman seperjalanan di sini."
+            NpcRole.TAVERN -> if (city == WorldArea.ARCHOS) "$who! Kapten Vane, koordinator party & raid. Nerius di Labirin Akar tidak bisa dikalahkan sendirian. Bentuk party di sini."
+                else "Selamat datang di Kedai Petualang, $who! Boss Floor 2 terlalu berat dilawan sendirian. Sewa teman seperjalanan di sini."
+            NpcRole.MAIL -> "Pip di sini! Ada surat untukmu, $who. Setiap hari aku membawa kiriman dari dewan kota."
+            NpcRole.BANK -> "Selamat datang di Brankas Archos, $who. Gold di brankas bisa diambil oleh semua karaktermu."
+            NpcRole.TEMPLE -> "Cahaya menyertaimu, $who. Terimalah berkat sebelum menghadapi kegelapan lantai ini."
+            NpcRole.PET -> "Halo $who! Telur roh dan pet kecil di taman ini menunggu tuan baru."
+            NpcRole.AIRSHIP -> "Ahoy, $who! Kapal udaraku terbang ke kota mana pun yang sudah kau temukan, termasuk lantai bawah."
+            NpcRole.GUILD -> "Salam, $who. Benteng Guild ini pusat aliansi dan perang wilayah Archos."
         }
         Text(greet, style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
         Spacer(Modifier.height(4.dp))
@@ -587,8 +636,90 @@ internal fun NpcDialog(
             NpcRole.GUIDE -> GuideContent(character, city)
             NpcRole.CLASS -> ClassMasterTabs(character, onAdvanceClass, secret)
             NpcRole.TELEPORT -> TeleportContent(city, character, onTeleport)
-            NpcRole.TAVERN -> TavernContent(character)
+            NpcRole.TAVERN -> {
+                TavernContent(character)
+                if (city == WorldArea.ARCHOS) {
+                    Spacer(Modifier.height(6.dp))
+                    DialogButton("BERANGKAT RAID · LABIRIN AKAR", Color(0xFFFF7043), Modifier.fillMaxWidth()) { onGoArea(WorldArea.LABYRINTH3) }
+                }
+            }
+            NpcRole.MAIL -> MailContent(character)
+            NpcRole.BANK -> BankContent(character)
+            NpcRole.TEMPLE -> TempleContent(character)
+            NpcRole.PET -> PetShop(character, pets)
+            NpcRole.AIRSHIP -> {
+                DialogText("Rute kapal udara ke kota yang sudah ditemukan (biaya & syarat level sama dengan kristal teleport).")
+                TeleportContent(city, character, onTeleport)
+            }
+            NpcRole.GUILD -> GuildContent(character, onArena)
         }
+    }
+}
+
+/** Kurir Pip: surat harian berisi Gold & potion (sekali per hari). */
+@Composable
+private fun MailContent(character: CharacterState) {
+    val today = java.time.LocalDate.now().toEpochDay()
+    val claimed = character.mailDay == today
+    DialogText(
+        if (claimed) "Surat hari ini sudah kau buka. Kiriman berikutnya datang besok pagi."
+        else "Surat hari ini: ${formatAmount(2_000L + character.level * 60L)} Gold, 5 HP Potion dan 3 MP Potion dari dewan kota Archos."
+    )
+    DialogButton(if (claimed) "SUDAH DIAMBIL" else "BUKA SURAT HARIAN", if (claimed) Color.DarkGray else Color(0xFFFFD54F), Modifier.fillMaxWidth()) {
+        if (!claimed) CityHooks.claimMail?.invoke()
+    }
+    Spacer(Modifier.height(6.dp))
+    Text("Kiriman antar pemain & lelang lintas server butuh mode online (belum ada).", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.55f))
+}
+
+/** Matron Clara: Brankas Akun, Gold dipakai bersama oleh 3 slot karakter. */
+@Composable
+private fun BankContent(character: CharacterState) {
+    val bank = CityHooks.bankGold
+    DialogText("Brankas Akun: ${formatAmount(bank)} Gold\nGold di tas: ${formatAmount(character.col)} Gold\nSetor di satu karakter, tarik dengan karakter lain.")
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(1_000L, 10_000L, 100_000L).forEach { a ->
+            DialogButton("SETOR ${formatAmount(a)}", Color(0xFF66BB6A), Modifier.weight(1f)) { CityHooks.deposit?.invoke(a) }
+        }
+        DialogButton("SETOR SEMUA", Color(0xFF66BB6A), Modifier.weight(1f)) { if (character.col > 0) CityHooks.deposit?.invoke(character.col) }
+    }
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(1_000L, 10_000L, 100_000L).forEach { a ->
+            DialogButton("TARIK ${formatAmount(a)}", Color(0xFF4FC3F7), Modifier.weight(1f)) { CityHooks.withdraw?.invoke(a) }
+        }
+        DialogButton("TARIK SEMUA", Color(0xFF4FC3F7), Modifier.weight(1f)) { if (bank > 0) CityHooks.withdraw?.invoke(bank) }
+    }
+}
+
+/** Pendeta Agung Aurelia: Berkat Cahaya 1 jam (EXP +10%, DEF +10%) + pulih penuh. */
+@Composable
+private fun TempleContent(character: CharacterState) {
+    val now = System.currentTimeMillis()
+    val left = ((character.templeUntil - now) / 60_000L).coerceAtLeast(0L)
+    DialogText(
+        "Berkat Cahaya: EXP +10% dan DEF +10% selama 1 jam, HP & MP dipulihkan penuh. Persembahan ${formatAmount(CityHooks.TEMPLE_COST)} Gold. " +
+            "Bisa ditumpuk sampai 3 jam." + (if (left > 0) "\nBerkat aktif: sisa $left menit." else "")
+    )
+    DialogButton("TERIMA BERKAT CAHAYA", Color(0xFFFFF59D), Modifier.fillMaxWidth()) { CityHooks.templeBlessing?.invoke() }
+}
+
+/** Komandan Gareth: Berkat Kerajaan harian & latihan perang (PvP Arena). Guild online menyusul. */
+@Composable
+private fun GuildContent(character: CharacterState, onArena: () -> Unit) {
+    val today = java.time.LocalDate.now().toEpochDay()
+    val now = System.currentTimeMillis()
+    val claimed = character.royalDay == today
+    val left = ((character.royalUntil - now) / 60_000L).coerceAtLeast(0L)
+    DialogText(
+        "Berkat Kerajaan: gratis sekali per hari, EXP +5%, ATK +5%, DEF +5% selama 2 jam." + (if (left > 0) "\nBerkat aktif: sisa $left menit." else "") +
+            "\nPembuatan guild, Siege War & pajak wilayah butuh mode online (belum ada). Sementara, asah taktik perang di PvP Arena."
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DialogButton(if (claimed) "BERKAT SUDAH DIAMBIL" else "AMBIL BERKAT KERAJAAN", if (claimed) Color.DarkGray else Color(0xFFFFD54F), Modifier.weight(1f)) {
+            if (!claimed) CityHooks.royalBlessing?.invoke()
+        }
+        DialogButton("PvP ARENA", Color(0xFFE57373), Modifier.weight(1f), onArena)
     }
 }
 
@@ -749,6 +880,7 @@ fun teleportReq(city: WorldArea): Pair<Int, Long> = when (city) {
     WorldArea.SYLVARIA -> 18 to 800L
     WorldArea.FORTRESS -> 25 to 1_500L
     WorldArea.URBUS -> 30 to 3_000L
+    WorldArea.ARCHOS -> 50 to 6_000L
     else -> 1 to 100L
 }
 

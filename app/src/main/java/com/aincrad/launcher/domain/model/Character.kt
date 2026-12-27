@@ -347,7 +347,18 @@ data class CharacterState(
     val petGearEquip: Map<String, List<String>> = emptyMap(),
     /** Anggota party NPC yang disewa di Kedai Urbus (id CompanionDef, maks 3). */
     val companions: List<String> = emptyList(),
+    /** Berkat Kerajaan Archos aktif sampai (epoch ms) & hari klaim terakhir (epoch day). */
+    val royalUntil: Long = 0L,
+    val royalDay: Long = -1L,
+    /** Berkat Kuil Cahaya aktif sampai (epoch ms). */
+    val templeUntil: Long = 0L,
+    /** Hari terakhir surat harian Kurir Pip diambil (epoch day). */
+    val mailDay: Long = -1L,
 ) {
+    /** Pengali EXP dari berkat kota yang masih aktif. */
+    fun blessingExpMul(now: Long = System.currentTimeMillis()): Float =
+        1f + (if (royalUntil > now) 0.05f else 0f) + (if (templeUntil > now) 0.10f else 0f)
+
     val petDef: PetDef? get() = Pets.get(activePet)?.takeIf { it.id in pets }
     val petProgress: PetProgress? get() = activePet?.let { pets[it] }
     fun petGearOf(petId: String?): List<PetGear> = petGearEquip[petId].orEmpty().mapNotNull { PetGears.get(it) }

@@ -60,6 +60,19 @@ object PartyHooks {
     @Volatile var dismiss: ((String) -> Unit)? = null
 }
 
+/** Layanan NPC Archos Citadel (bank akun, surat harian, berkat kerajaan & kuil). Diisi ViewModel. */
+object CityHooks {
+    /** Saldo Brankas Akun (state Compose, diperbarui ViewModel). */
+    var bankGold by androidx.compose.runtime.mutableLongStateOf(0L)
+    @Volatile var deposit: ((Long) -> Unit)? = null
+    @Volatile var withdraw: ((Long) -> Unit)? = null
+    @Volatile var claimMail: (() -> Unit)? = null
+    @Volatile var royalBlessing: (() -> Unit)? = null
+    @Volatile var templeBlessing: (() -> Unit)? = null
+    /** Biaya Berkat Kuil Cahaya (1 jam). */
+    const val TEMPLE_COST = 3_000L
+}
+
 /** Kota tempat NPC target quest TEMUI/ANTAR berada ("elder" = Dawnhold). */
 fun questTargetCity(def: QuestDef): WorldArea? {
     if (def.type != QuestType.MEET && def.type != QuestType.DELIVER) return null

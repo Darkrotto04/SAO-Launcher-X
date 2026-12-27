@@ -123,7 +123,7 @@ class ArenaMatch(val title: String, val total: Int, val modeLabel: String) {
     var result = 0
 }
 
-enum class DecorType { TREE, PINE, ROCK, BUSH, FLOWER, GRASS, BUTTE, DEAD_TREE, REED, CRYSTAL, HAYBALE, CACTUS, TALLGRASS }
+enum class DecorType { TREE, PINE, ROCK, BUSH, FLOWER, GRASS, BUTTE, DEAD_TREE, REED, CRYSTAL, HAYBALE, CACTUS, TALLGRASS, GIANT_TREE, GLOWSHROOM, MOONSTONE, ICE_SPIKE, WEB, FERN }
 
 class Decor(val type: DecorType, val x: Float, val y: Float, val size: Float, val variant: Int)
 
@@ -217,8 +217,10 @@ class FieldMonster(
     var summoned = false
     val alive get() = mode != MonsterMode.DEAD
     val special get() = rank > 0 || npc != null || elite || skilled
-    /** Boss lantai raksasa dengan 3 fase. */
-    val isFinal get() = rank == 2 && def.id == "taurus_king"
+    /** Boss lantai raksasa: Asterion (3 fase) atau Nerius (4 fase). */
+    val isFinal get() = rank == 2 && (def.id == "taurus_king" || def.id == "nerius")
+    /** Jumlah fase boss lantai. */
+    val maxPhase get() = if (def.id == "nerius") 4 else 3
 }
 
 class FloatText(val text: String, var x: Float, var y: Float, val color: Color, val big: Boolean) {
@@ -740,10 +742,15 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
     /** Skala monster ke level tertentu (stat naik per level di atas level dasarnya). */
     private fun scaledTo(def: MonsterDef, level: Int): MonsterDef {
         val s = scaledRaw(def, level)
-        // Monster Floor 2: lebih tebal, lebih keras memukul, hadiah lebih besar
-        if (Bestiary.floor2.none { it.id == def.id }) return s
-        return s.copy(maxHp = (s.maxHp * HARD_HP).toInt(), attack = (s.attack * HARD_ATK).toInt(), defense = (s.defense * HARD_DEF).toInt(),
-            exp = (s.exp * HARD_REWARD).toLong(), col = (s.col * HARD_REWARD).toLong())
+        // Monster Floor 2/3: lebih tebal, lebih keras memukul, hadiah lebih besar (Floor 3 paling keras)
+        val f3 = Bestiary.floor3.any { it.id == def.id }
+        if (!f3 && Bestiary.floor2.none { it.id == def.id }) return s
+        val hp = if (f3) HARD3_HP else HARD_HP
+        val atk = if (f3) HARD3_ATK else HARD_ATK
+        val df = if (f3) HARD3_DEF else HARD_DEF
+        val rw = if (f3) HARD3_REWARD else HARD_REWARD
+        return s.copy(maxHp = (s.maxHp * hp).toInt(), attack = (s.attack * atk).toInt(), defense = (s.defense * df).toInt(),
+            exp = (s.exp * rw).toLong(), col = (s.col * rw).toLong())
     }
 
     private fun scaledRaw(def: MonsterDef, level: Int): MonsterDef {
@@ -761,13 +768,14 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
 
     /** Monster biasa di area: Floor 2 punya skill area & peluang Elite. */
     private fun spawnMob(r: Random, def: MonsterDef, x: Float, y: Float): FieldMonster {
-        val hard = region.floor >= 2 && Bestiary.floor2.any { it.id == def.id }
-        if (hard && r.nextFloat() < ELITE_CHANCE) {
+        val f3 = Bestiary.floor3.any { it.id == def.id }
+        val hard = region.floor >= 2 && (f3 || Bestiary.floor2.any { it.id == def.id })
+        if (hard && r.nextFloat() < (if (f3) ELITE_CHANCE3 else ELITE_CHANCE)) {
             val e = def.copy(name = "Elite ${def.name}", maxHp = (def.maxHp * 2.2f).toInt(), attack = (def.attack * 1.3f).toInt(),
                 defense = (def.defense * 1.15f).toInt(), exp = def.exp * 3, col = def.col * 3)
             return FieldMonster(nextId++, e, x, y, sizeMul = 1.22f, elite = true).also { it.skillTimer = 3f + r.nextFloat() * 4f }
         }
-        return FieldMonster(nextId++, def, x, y, skilled = hard).also { if (hard) it.skillTimer = 4f + r.nextFloat() * 8f }
+        return FieldMonster(nextId++, def, x, y, skilled = hard).also { if (hard) it.skillTimer = (if (f3) 3f else 4f) + r.nextFloat() * (if (f3) 6f else 8f) }
     }
 
     private fun subAt(x: Float, y: Float): SubZone = region.zones.minBy { (it.fx * worldW - x).let { d -> d * d } + (it.fy * worldH - y).let { d -> d * d } }
@@ -870,6 +878,16 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             }
         }
         if (reg.landmark == Landmark.GORGE && biome == Biome.HIGHLAND) place(DecorType.CRYSTAL, 6, 80f, 0.9f)
+        // Floor 3: pohon menara, jamur bercahaya, batu bulan, paku es, jaring raksasa, pakis
+        when (reg.landmark) {
+            Landmark.GLADE -> { place(DecorType.GIANT_TREE, 3, 200f, 1f); place(DecorType.FERN, 22, 12f, 0.8f); place(DecorType.GLOWSHROOM, 4, 30f, 0.8f) }
+            Landmark.FALLS -> { place(DecorType.FERN, 10, 12f, 0.8f); place(DecorType.GIANT_TREE, 1, 200f, 0.8f) }
+            Landmark.MOOR -> { place(DecorType.MOONSTONE, 3, 90f, 0.9f); place(DecorType.GLOWSHROOM, 3, 30f, 0.7f) }
+            Landmark.FROST -> { place(DecorType.ICE_SPIKE, 9, 70f, 0.9f) }
+            Landmark.HOLLOW -> { place(DecorType.WEB, 5, 60f, 1f); place(DecorType.GLOWSHROOM, 14, 30f, 0.9f); place(DecorType.GIANT_TREE, 1, 200f, 0.9f) }
+            Landmark.ELFWOOD -> { place(DecorType.GIANT_TREE, 2, 200f, 0.9f); place(DecorType.GLOWSHROOM, 7, 30f, 0.8f); place(DecorType.FERN, 8, 12f, 0.7f) }
+            else -> Unit
+        }
         // Bahan kumpul
         val oreLand = biome == Biome.HIGHLAND || biome == Biome.SNOW || biome == Biome.MESA || reg.landmark == Landmark.MINES
         repeat(if (oreLand) 5 else 2) {
@@ -906,8 +924,12 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         }
         // Mini boss & boss utama di chunk ini
         bosses.filter { b -> b.at.x >= x0 && b.at.x < x0 + CHUNK && b.at.y >= y0 && b.at.y < y0 + CHUNK }.forEach { b ->
-            mons += FieldMonster(nextId++, dz(bossDef(b.baseId, b.name, b.level, b.rank, b.drop), b.at.x, b.at.y, true), b.at.x, b.at.y, rank = b.rank,
-                sizeMul = if (b.rank == 2 && b.baseId == "taurus_king") FINAL_SIZE else if (b.rank == 2) 1.9f else 1.45f)
+            val bd = bossDef(b.baseId, b.name, b.level, b.rank, b.drop).let { d ->
+                // Nerius: boss lantai Floor 3 lebih tebal & keras dari Asterion
+                if (b.rank == 2 && b.baseId == "nerius") d.copy(maxHp = (d.maxHp * 1.5f).toInt(), attack = (d.attack * 1.2f).toInt(), defense = (d.defense * 1.15f).toInt()) else d
+            }
+            mons += FieldMonster(nextId++, dz(bd, b.at.x, b.at.y, true), b.at.x, b.at.y, rank = b.rank,
+                sizeMul = if (b.rank == 2 && b.baseId == "nerius") FINAL_SIZE3 else if (b.rank == 2 && b.baseId == "taurus_king") FINAL_SIZE else if (b.rank == 2) 1.9f else 1.45f)
         }
         return Chunk(dec, nds, mons)
     }
@@ -1146,6 +1168,17 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         buffs += b
         floats += FloatText(b.name, px, py - 150f, b.color, false)
     }
+    private var blessCheck = 0f
+
+    /** Berkat kota Archos (tersimpan di karakter) jadi buff field selama masih aktif. */
+    private fun syncBlessings() {
+        val now = System.currentTimeMillis()
+        val royal = (character.royalUntil - now) / 1000f
+        if (royal > 0f && buffs.none { it.name == BLESS_ROYAL }) addBuff(TimedBuff(BLESS_ROYAL, Color(0xFFFFD54F), royal, atk = 0.05f, def = 0.05f))
+        val temple = (character.templeUntil - now) / 1000f
+        if (temple > 0f && buffs.none { it.name == BLESS_TEMPLE }) addBuff(TimedBuff(BLESS_TEMPLE, Color(0xFFFFF8E1), temple, def = 0.10f))
+    }
+
     internal val buffAtk get() = 1f + buffs.sumOf { it.atk.toDouble() }.toFloat()
     private val buffDef get() = (buffs.sumOf { it.def.toDouble() }.toFloat() +
         (if (character.hasBranch(ClassBranch.SUMMONER)) allies.count { it.alive } * 0.05f else 0f)).coerceAtMost(0.7f)
@@ -1883,6 +1916,8 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         for (i in skillCd.indices) skillCd[i] = max(0f, skillCd[i] - dt)
         buffs.forEach { it.left -= dt }
         buffs.removeAll { it.left <= 0f }
+        blessCheck -= dt
+        if (blessCheck <= 0f) { blessCheck = 1f; syncBlessings() }
         attackCd = max(0f, attackCd - dt)
         comboWindow = max(0f, comboWindow - dt)
         spinAnim = max(0f, spinAnim - dt * 3.2f)
@@ -2211,6 +2246,13 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         "scorpion" -> MobSkill("Sengat Racun", 0.85f, 130f, false, 2.0f, Element.FIRE)
         "taurus" -> MobSkill("Gempa Kapak", 1.1f, 230f, false, 1.8f, Element.EARTH)
         "taurus_king" -> MobSkill("Kapak Kembar Asterion", 1.1f, 320f, false, 2.6f, Element.LIGHTNING)
+        "nepenthes" -> MobSkill("Semburan Getah", 0.85f, 170f, false, 1.9f, Element.SHADOW)
+        "wisp" -> MobSkill("Ledakan Roh", 0.9f, 210f, true, 1.9f, Element.HOLY)
+        "spider" -> MobSkill("Jaring Racun", 0.75f, 180f, false, 2.0f, Element.SHADOW)
+        "gargoyle" -> MobSkill("Hantaman Batu", 0.95f, 240f, false, 2.1f, Element.EARTH)
+        "dark_elf" -> MobSkill("Tebasan Bulan Hitam", 0.7f, 200f, false, 2.2f, Element.SHADOW)
+        "golem" -> MobSkill("Getaran Kristal", 1.1f, 270f, true, 2.2f, Element.ICE)
+        "nerius" -> MobSkill("Akar Penjerat", 1.0f, 340f, false, 2.9f, Element.EARTH)
         else -> null
     }
 
@@ -2232,11 +2274,14 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
 
     // ---------------- Boss lantai raksasa (Asterion) ----------------
 
-    private fun finalSkillName(m: FieldMonster) = when (m.phase) { 1 -> "Kapak Kembar Asterion"; 2 -> "Badai Kapak"; else -> "Gempa Labirin" }
+    private fun finalSkillName(m: FieldMonster) = if (m.def.id == "nerius") when (m.phase) {
+        1 -> "Akar Penjerat"; 2 -> "Lingkar Duri"; 3 -> "Hujan Spora Busuk"; else -> "Murka Hutan Purba"
+    } else when (m.phase) { 1 -> "Kapak Kembar Asterion"; 2 -> "Badai Kapak"; else -> "Gempa Labirin" }
 
     /** Pola serangan sesuai fase: 1 satu lingkaran besar, 2 + cincin 4 lingkaran, 3 hujan 5 lingkaran + gelombang kejut. */
     private fun finalPattern(m: FieldMonster) {
         m.extraCasts.clear()
+        if (m.def.id == "nerius") { neriusPattern(m); return }
         when (m.phase) {
             1 -> Unit
             2 -> {
@@ -2252,8 +2297,41 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         m.skillTimer *= when (m.phase) { 1 -> 1f; 2 -> 0.8f; else -> 0.6f }
     }
 
+    /**
+     * Pola Nerius (4 fase): 1 akar di bawah pemain + 2 akar samping, 2 cincin 6 duri,
+     * 3 hujan 6 spora + ledakan diri, 4 garis akar menuju pemain + cincin 8 duri + ledakan diri besar.
+     */
+    private fun neriusPattern(m: FieldMonster) {
+        when (m.phase) {
+            1 -> {
+                m.extraR = 160f
+                val a0 = atan2(py - m.y, px - m.x)
+                listOf(-0.9f, 0.9f).forEach { d -> m.extraCasts += Offset(px + cos(a0 + 1.5708f) * 300f * d, py + sin(a0 + 1.5708f) * 170f * d) }
+            }
+            2 -> {
+                m.extraR = 180f
+                for (i in 0 until 6) { val a = i * 1.0472f + time * 0.7f; m.extraCasts += Offset(m.x + cos(a) * 460f, m.y + sin(a) * 250f) }
+            }
+            3 -> {
+                m.extraR = 190f
+                for (i in 0 until 6) m.extraCasts += Offset(px + (rnd.nextFloat() - 0.5f) * 900f, py + (rnd.nextFloat() - 0.5f) * 500f)
+                m.castX = m.x; m.castY = m.y; m.castR = 500f
+            }
+            else -> {
+                m.extraR = 170f
+                val dx = px - m.x; val dy = py - m.y
+                val len = hypot(dx, dy).coerceAtLeast(1f)
+                for (i in 1..5) m.extraCasts += Offset(m.x + dx / len * (i * 260f), m.y + dy / len * (i * 260f) * 0.7f)
+                for (i in 0 until 8) { val a = i * 0.7854f; m.extraCasts += Offset(m.x + cos(a) * 640f, m.y + sin(a) * 340f) }
+                m.castX = m.x; m.castY = m.y; m.castR = 560f
+            }
+        }
+        m.skillTimer *= when (m.phase) { 1 -> 0.95f; 2 -> 0.8f; 3 -> 0.65f; else -> 0.5f }
+    }
+
     /** Pergantian fase boss lantai: amukan, panggil pengawal, guncangan layar. */
     private fun updateFinalBoss(m: FieldMonster) {
+        if (m.def.id == "nerius") { updateNerius(m); return }
         val f = m.hp / m.def.maxHp.toFloat()
         val want = if (f > 0.66f) 1 else if (f > 0.33f) 2 else 3
         if (want <= m.phase) return
@@ -2272,6 +2350,35 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             val def = scaledTo(guard, m.def.level - 4).let { g -> g.copy(name = "Pengawal Asterion", maxHp = (g.maxHp * 2f).toInt(), attack = (g.attack * 1.2f).toInt()) }
             monsters += FieldMonster(nextId++, def, gx, gy, sizeMul = 1.25f, elite = true).also { g -> g.summoned = true; g.mode = MonsterMode.CHASE; g.skillTimer = 3f + i }
             effects += Effect(EffectType.EARTH, gx, gy - 20f, Color(0xFFFF7043), 160f, 0.8f)
+        }
+    }
+
+    /** Fase Nerius: 75% / 50% / 25%. Fase 2 panggil peri gelap, fase 3-4 golem; fase 4 memulihkan 4% HP sekali. */
+    private fun updateNerius(m: FieldMonster) {
+        val f = m.hp / m.def.maxHp.toFloat()
+        val want = if (f > 0.75f) 1 else if (f > 0.5f) 2 else if (f > 0.25f) 3 else 4
+        if (want <= m.phase) return
+        m.phase = want
+        m.enraged = true
+        shake = 1.4f
+        m.skillTimer = 1.3f
+        effects += Effect(EffectType.RING, m.x, m.y - 20f, Color(0xFF76FF03), 800f, 1.1f)
+        effects += Effect(EffectType.EARTH, m.x, m.y - 40f, Color(0xFF8D6E63), 520f, 1f)
+        effects += Effect(EffectType.BURST, m.x, m.y - 260f, Color(0xFFD500F9), 340f, 0.9f)
+        floats += FloatText(when (want) { 2 -> "FASE 2 · LINGKAR DURI"; 3 -> "FASE 3 · SPORA BUSUK"; else -> "FASE 4 · MURKA HUTAN PURBA" }, m.x, m.y - 620f, Color(0xFF76FF03), true)
+        if (want == 4) {
+            val heal = (m.def.maxHp * 0.04f).toInt()
+            m.hp = min(m.def.maxHp, m.hp + heal)
+            floats += FloatText("+$heal", m.x, m.y - 540f, Color(0xFF76FF03), true)
+        }
+        val guard = Bestiary.find(if (want == 2) "dark_elf" else "golem") ?: return
+        val n = when (want) { 2 -> 2; 3 -> 2; else -> 3 }
+        for (i in 0 until n) {
+            val a = i * 6.283f / n + 0.6f
+            val gx = m.x + cos(a) * 480f; val gy = m.y + sin(a) * 270f
+            val def = scaledTo(guard, m.def.level - 6).let { g -> g.copy(name = if (want == 2) "Pengawal Nerius" else "Golem Akar", maxHp = (g.maxHp * 2.2f).toInt(), attack = (g.attack * 1.2f).toInt()) }
+            monsters += FieldMonster(nextId++, def, gx, gy, sizeMul = 1.3f, elite = true).also { g -> g.summoned = true; g.mode = MonsterMode.CHASE; g.skillTimer = 2.5f + i }
+            effects += Effect(EffectType.EARTH, gx, gy - 20f, Color(0xFF9CCC65), 170f, 0.8f)
         }
     }
 
@@ -2687,6 +2794,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
                 DecorType.TREE -> 26f * d.size; DecorType.PINE -> 20f * d.size; DecorType.ROCK -> 36f * d.size
                 DecorType.BUTTE -> 200f * d.size; DecorType.DEAD_TREE -> 18f * d.size; DecorType.CRYSTAL -> 30f * d.size
                 DecorType.HAYBALE -> 34f * d.size; DecorType.CACTUS -> 16f * d.size
+                DecorType.GIANT_TREE -> 80f * d.size; DecorType.MOONSTONE -> 32f * d.size; DecorType.ICE_SPIKE -> 26f * d.size
                 else -> 0f
             }
             if (r > 0f && near(d.x, d.y, r + 12f)) return true
@@ -2762,6 +2870,15 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         const val COMPANION_REVIVE = 20f
         /** Skala gambar boss lantai raksasa (Asterion). */
         const val FINAL_SIZE = 3.1f
+        const val BLESS_ROYAL = "Berkat Kerajaan"
+        const val BLESS_TEMPLE = "Berkat Cahaya"
+        /** Ukuran Nerius (boss lantai Floor 3). */
+        const val FINAL_SIZE3 = 3.6f
+        const val ELITE_CHANCE3 = 0.14f
+        const val HARD3_HP = 1.45f
+        const val HARD3_ATK = 1.3f
+        const val HARD3_DEF = 1.2f
+        const val HARD3_REWARD = 1.45f
         /** Peluang monster Elite di Floor 2. */
         const val ELITE_CHANCE = 0.1f
         /** Pengali stat monster Floor 2. */

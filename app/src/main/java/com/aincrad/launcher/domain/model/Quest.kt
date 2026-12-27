@@ -137,6 +137,8 @@ object SideQuests {
         QuestGiver("board_port", "Papan Quest", "PORT", "Papan Quest"),
         QuestGiver("board_sylvaria", "Papan Quest", "SYLVARIA", "Papan Quest"),
         QuestGiver("board_fortress", "Papan Quest", "FORTRESS", "Papan Quest"),
+        QuestGiver("board_archos", "Papan Pengumuman & Party", "ARCHOS", "Papan Quest"),
+        QuestGiver("bounty_archos", "Penjaga Gerbang Brom", "ARCHOS", "Papan Buruan"),
         // NPC kemah di open world (zona aman di sekitar pusat area)
         QuestGiver("camp_plains", "Pengelana Tomas", "PLAINS", "Kemah Pengelana"),
         QuestGiver("camp_lake", "Pemancing Lio", "LAKE", "Kemah Danau"),
@@ -224,6 +226,14 @@ object SideQuests {
         q("b_fort1", "board_fortress", "Kiriman Senjata", "Antar pedang pesanan kepada Kadet Rio di Dawnhold.", QuestType.DELIVER, "cadet", 1, 360, 420, lv = 5),
         q("b_fort2", "board_fortress", "Pasukan Kobold", "Hadiah untuk 14 Kobold Scout.", QuestType.KILL, "kobold", 14, 700, 780, lv = 7),
         q("b_fort3", "board_fortress", "Batu untuk Tembok", "Kumpulkan 12 bijih untuk tembok benteng.", QuestType.GATHER, "ore", 12, 560, 620, lv = 6),
+        // ---------------- Archos Citadel: papan pengumuman alun-alun & papan buruan gerbang selatan ----------------
+        q("b_arch1", "board_archos", "Surat untuk Urbus", "Antar dokumen dewan kota kepada Tetua Urbus lewat kristal teleport.", QuestType.DELIVER, "elder", 1, 8_000, 5_000, lv = 50),
+        q("b_arch2", "board_archos", "Ramuan Rimba", "Herbalist Sera butuh 12 herbal dari Floor 3.", QuestType.GATHER, "herb", 12, 9_000, 6_000, lv = 50, bag = mapOf(BagItems.HP_POTION to 10)),
+        q("b_arch3", "board_archos", "Pemburu Roh", "Kalahkan 12 Roh Hutan yang mengganggu jalur dagang.", QuestType.KILL, "wisp", 12, 14_000, 8_000, lv = 53),
+        q("h_arch1", "bounty_archos", "Buruan: Nepenthes", "Hadiah untuk 15 Nepenthes Raksasa di luar gerbang selatan.", QuestType.KILL, "nepenthes", 15, 16_000, 10_000, lv = 50),
+        q("h_arch2", "bounty_archos", "Buruan: Laba-laba", "Hadiah untuk 15 Laba-laba Tebing.", QuestType.KILL, "spider", 15, 20_000, 12_000, lv = 54, req = "h_arch1"),
+        q("h_arch3", "bounty_archos", "Buruan: Gargoyle", "Hadiah untuk 12 Gargoyle Batu.", QuestType.KILL, "gargoyle", 12, 24_000, 14_000, lv = 57, req = "h_arch2"),
+        q("h_arch4", "bounty_archos", "Buruan: Golem Kristal", "Hadiah untuk 10 Golem Kristal.", QuestType.KILL, "golem", 10, 30_000, 18_000, lv = 60, req = "h_arch3"),
         // ---------------- NPC kemah open world: cari barang, antar, temui ----------------
         q("c_pl1", "camp_plains", "Tas yang Hilang", "Tasku jatuh saat dikejar babi hutan. Cari di padang (titik bercahaya).", QuestType.FIND, "find_plains", 1, 140, 160),
         q("c_pl2", "camp_plains", "Kabar untuk Rowan", "Antar kabar panen dari padang kepada Petani Rowan di Dawnhold.", QuestType.DELIVER, "farmer", 1, 160, 180, req = "c_pl1"),
@@ -273,6 +283,13 @@ object QuestBook {
         QuestDef("q12", "Sengat Ngarai", "Kalahkan Red Scorpion di Ngarai Angin.", QuestType.KILL, "scorpion", 6, 6_200, 4_600),
         QuestDef("q13", "Pasukan Tanduk", "Usir Taurus Warrior dari Lembah Taran.", QuestType.KILL, "taurus", 8, 7_500, 5_500),
         QuestDef("q14", "Raja Labirin", "Kalahkan Asterion, Raja Taurus di Labirin Taurus.", QuestType.KILL, "taurus_king", 1, 20_000, 15_000),
+        // ---------------- Floor 3: Archos ----------------
+        QuestDef("q15", "Rimba Pemakan", "Naik Tangga Aincrad ke Floor 3 dan kalahkan Nepenthes Raksasa di Rimba Menara.", QuestType.KILL, "nepenthes", 8, 24_000, 12_000, rewardBag = mapOf(BagItems.HP_POTION to 15)),
+        QuestDef("q16", "Cahaya yang Tersesat", "Tenangkan Roh Hutan yang mengamuk di Padang Bulan.", QuestType.KILL, "wisp", 8, 27_000, 13_500, rewardBag = mapOf(BagItems.MP_POTION to 15)),
+        QuestDef("q17", "Sutra di Tebing", "Bersihkan Laba-laba Tebing di Tebing Air Terjun.", QuestType.KILL, "spider", 8, 30_000, 15_000),
+        QuestDef("q18", "Penjaga Batu", "Hancurkan Gargoyle Batu di Puncak Beku.", QuestType.KILL, "gargoyle", 8, 34_000, 17_000),
+        QuestDef("q19", "Pasukan Bayangan", "Pukul mundur pasukan Peri Gelap di Hutan Peri Gelap.", QuestType.KILL, "dark_elf", 10, 40_000, 20_000),
+        QuestDef("q20", "Raja Akar", "Kalahkan Nerius, Raja Treant di Labirin Akar.", QuestType.KILL, "nerius", 1, 90_000, 60_000),
     ).map { it.copy(category = QuestCategory.MAIN) }
 
     fun get(index: Int): QuestDef? = main.getOrNull(index)

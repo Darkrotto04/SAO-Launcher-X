@@ -98,6 +98,39 @@ object UniqueItems {
         u("u_bull_plate", "Zirah Banteng", EquipSlot.ARMOR, Rarity.MYTH, 49, mapOf(StatType.VIT to 12), "Pelat tebal taurus berzirah."),
         u("u_taurus_tome", "Buku Rune Taurus", EquipSlot.SHIELD, Rarity.MYTH, 50, mapOf(StatType.INT to 12), "Rune perang dukun taurus."),
         u("u_asterion_axe", "Kapak Asterion", EquipSlot.WEAPON, Rarity.GOD, 52, mapOf(StatType.STR to 16, StatType.VIT to 8), "Kapak kembar Raja Taurus. Boss lantai Floor 2."),
+        // ================= Floor 3: Archos =================
+        // ---------------- Rimba Menara ----------------
+        u("u_nectar_charm", "Jimat Nektar Nepenthes", EquipSlot.ACCESSORY, Rarity.MYTH, 51, mapOf(StatType.VIT to 8, StatType.INT to 5), "Nektar manis yang membekukan waktu sesaat."),
+        u("u_wisp_lantern", "Inti Lentera Roh", EquipSlot.SHIELD, Rarity.MYTH, 53, mapOf(StatType.INT to 13), "Roh hutan yang terkurung di kaca."),
+        u("u_towerbark_mail", "Zirah Kulit Pohon Menara", EquipSlot.ARMOR, Rarity.MYTH, 54, mapOf(StatType.VIT to 13), "Kulit kayu sekeras besi."),
+        // ---------------- Tebing Air Terjun ----------------
+        u("u_spray_boots", "Sepatu Percik Air Terjun", EquipSlot.BOOTS, Rarity.MYTH, 54, mapOf(StatType.AGI to 10, StatType.DEX to 4), "Licin seperti batu di bawah air terjun."),
+        u("u_cliffweb_bow", "Busur Jaring Tebing", EquipSlot.WEAPON, Rarity.MYTH, 56, mapOf(StatType.DEX to 14, StatType.AGI to 5), "Tali busur dari sutra laba-laba tebing."),
+        u("u_gargoyle_helm", "Helm Gargoyle", EquipSlot.HEAD, Rarity.MYTH, 57, mapOf(StatType.VIT to 10, StatType.STR to 5), "Bertanduk batu, berat namun kokoh."),
+        // ---------------- Padang Bulan ----------------
+        u("u_moonstone_ring", "Cincin Batu Bulan", EquipSlot.ACCESSORY, Rarity.MYTH, 57, mapOf(StatType.INT to 9, StatType.DEX to 6), "Bersinar terang saat bulan purnama."),
+        u("u_moor_robe", "Jubah Kabut Padang", EquipSlot.ARMOR, Rarity.MYTH, 58, mapOf(StatType.INT to 14), "Ditenun dari kabut padang bulan."),
+        u("u_lunar_dagger", "Belati Sabit Bulan", EquipSlot.WEAPON, Rarity.MYTH, 59, mapOf(StatType.AGI to 14, StatType.DEX to 5), "Melengkung seperti bulan sabit."),
+        u("u_selenaria_staff", "Tongkat Selenaria", EquipSlot.WEAPON, Rarity.MYTH, 62, mapOf(StatType.INT to 17, StatType.VIT to 5), "Tongkat roh bulan. Boss utama Padang Bulan."),
+        // ---------------- Puncak Beku ----------------
+        u("u_frost_mace", "Gada Es Abadi", EquipSlot.WEAPON, Rarity.MYTH, 59, mapOf(StatType.STR to 13, StatType.VIT to 6), "Tidak pernah mencair."),
+        u("u_glacier_shield", "Perisai Gletser", EquipSlot.SHIELD, Rarity.MYTH, 60, mapOf(StatType.VIT to 14), "Bongkah gletser berlapis rune."),
+        u("u_crystal_core", "Inti Golem Kristal", EquipSlot.SHIELD, Rarity.MYTH, 61, mapOf(StatType.INT to 12, StatType.VIT to 4), "Berdenyut seperti jantung."),
+        // ---------------- Lembah Laba-laba ----------------
+        u("u_silk_cloak", "Mantel Sutra Laba-laba", EquipSlot.ARMOR, Rarity.MYTH, 61, mapOf(StatType.AGI to 12, StatType.DEX to 4), "Ringan dan nyaris tak terlihat."),
+        u("u_venom_whip", "Cambuk Taring Racun", EquipSlot.WEAPON, Rarity.MYTH, 62, mapOf(StatType.DEX to 12, StatType.AGI to 6), "Ujungnya meneteskan bisa."),
+        u("u_broodmother_eye", "Mata Ratu Sarang", EquipSlot.ACCESSORY, Rarity.MYTH, 63, mapOf(StatType.DEX to 9, StatType.INT to 7), "Delapan mata yang melihat segalanya."),
+        // ---------------- Hutan Peri Gelap ----------------
+        u("u_darkelf_sword", "Pedang Peri Gelap", EquipSlot.WEAPON, Rarity.MYTH, 63, mapOf(StatType.STR to 13, StatType.AGI to 7), "Bilah hitam berkilau ungu."),
+        u("u_shadow_quiver", "Tabung Panah Bayangan", EquipSlot.SHIELD, Rarity.MYTH, 64, mapOf(StatType.DEX to 13), "Anak panah muncul dari bayangan."),
+        u("u_elfwood_boots", "Sepatu Hutan Abadi", EquipSlot.BOOTS, Rarity.MYTH, 64, mapOf(StatType.AGI to 11, StatType.VIT to 5), "Langkah tanpa suara."),
+        u("u_kalvorn_plate", "Zirah Komandan Kalvorn", EquipSlot.ARMOR, Rarity.GOD, 67, mapOf(StatType.VIT to 16, StatType.STR to 6), "Zirah komandan peri gelap. Boss utama Hutan Peri Gelap."),
+        // ---------------- Labirin Akar ----------------
+        u("u_root_helm", "Helm Akar Membatu", EquipSlot.HEAD, Rarity.MYTH, 67, mapOf(StatType.VIT to 12, StatType.STR to 5), "Akar yang mengeras jadi batu."),
+        u("u_moss_mail", "Zirah Rantai Lumut", EquipSlot.ARMOR, Rarity.MYTH, 69, mapOf(StatType.VIT to 15), "Rantai berlumut yang memulihkan diri."),
+        u("u_druid_tome", "Buku Druid Terlarang", EquipSlot.SHIELD, Rarity.MYTH, 70, mapOf(StatType.INT to 15), "Mantra yang membangunkan pohon."),
+        u("u_nerius_staff", "Tongkat Nerius", EquipSlot.WEAPON, Rarity.GOD, 72, mapOf(StatType.INT to 19, StatType.VIT to 9), "Ranting jantung Raja Treant. Boss lantai Floor 3."),
+        u("u_nerius_greatsword", "Pedang Akar Nerius", EquipSlot.WEAPON, Rarity.GOD, 72, mapOf(StatType.STR to 19, StatType.VIT to 9), "Pedang dari akar jantung Raja Treant. Boss lantai Floor 3."),
         // ---------------- Colosseum ----------------
         u("u_champion_belt", "Sabuk Juara Colosseum", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 15, mapOf(StatType.STR to 4, StatType.AGI to 4, StatType.VIT to 4), "Hadiah juara arena."),
     )
