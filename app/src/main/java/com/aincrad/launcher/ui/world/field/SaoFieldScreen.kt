@@ -315,11 +315,21 @@ fun SaoFieldScreen(
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        "Lv.${t.def.level} ${t.def.name}" + if (t.def.isBoss) "  [BOSS]" else "",
+                        "Lv.${t.def.level} ${t.def.name}" + if (t.isFinal) "  [BOSS LANTAI · FASE ${t.phase}/3]" else if (t.def.isBoss) "  [BOSS]" else "",
                         style = SaoTypography.chip,
                         color = if (t.def.isBoss) Color(0xFFFF8A80) else Color.White,
                     )
-                    Bar(t.hp / t.def.maxHp.toFloat(), Color(0xFFE53935), "${t.hp} / ${t.def.maxHp}", 160.dp)
+                    if (t.isFinal) {
+                        // 3 bar HP berlapis ala SAO: tiap bar = sepertiga HP
+                        val f = t.hp / t.def.maxHp.toFloat()
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            for (i in 0 until 3) {
+                                val seg = ((f - (2 - i) / 3f) * 3f).coerceIn(0f, 1f)
+                                Bar(seg, listOf(Color(0xFFFF1744), Color(0xFFFF6D00), Color(0xFFFFB300))[i], "", 52.dp)
+                            }
+                        }
+                        Text("${t.hp} / ${t.def.maxHp}", style = SaoTypography.itemCaption, color = Color.White)
+                    } else Bar(t.hp / t.def.maxHp.toFloat(), Color(0xFFE53935), "${t.hp} / ${t.def.maxHp}", 160.dp)
                 }
             }
 
@@ -702,9 +712,22 @@ fun SaoFieldScreen(
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("COLOSSEUM · ${a.modeLabel}", style = SaoTypography.chip, color = Color(0xFFFFD54F))
-                    val left = engine.monsters.count { it.alive }
-                    Text("Lawan tersisa $left/${a.total} · ${"%d:%02d".format(a.elapsed.toInt() / 60, a.elapsed.toInt() % 60)}", style = SaoTypography.itemCaption, color = Color.White)
+                    val mb = engine.moba
+                    if (mb != null) {
+                        Text("${a.title} · ${"%d:%02d".format(mb.elapsed.toInt() / 60, mb.elapsed.toInt() % 60)}", style = SaoTypography.chip, color = Color(0xFFFFD54F))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("BIRU ${mb.blueKills}", style = SaoTypography.chip, color = Color(0xFF4FC3F7))
+                            Text("  ⚔  ", style = SaoTypography.chip, color = Color.White)
+                            Text("${mb.redKills} MERAH", style = SaoTypography.chip, color = Color(0xFFEF5350))
+                        }
+                        Text("Menara ${mb.turretsLeft(engine, true)}/9 vs ${mb.turretsLeft(engine, false)}/9" + if (mb.lordBuffT > 0f) " · Buff Lord ${mb.lordBuffT.toInt()}s" else "",
+                            style = SaoTypography.itemCaption, color = Color.White)
+                        if (mb.announceT > 0f) Text(mb.announce, style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
+                    } else {
+                        Text("COLOSSEUM · ${a.modeLabel}", style = SaoTypography.chip, color = Color(0xFFFFD54F))
+                        val left = engine.monsters.count { it.alive }
+                        Text("Lawan tersisa $left/${a.total} · ${"%d:%02d".format(a.elapsed.toInt() / 60, a.elapsed.toInt() % 60)}", style = SaoTypography.itemCaption, color = Color.White)
+                    }
                 }
                 if (a.countdown > 0f) {
                     Text(
@@ -723,7 +746,8 @@ fun SaoFieldScreen(
                             Text(if (a.result > 0) "VICTORY" else "DEFEAT", style = SaoTypography.hudClock, color = if (a.result > 0) Color(0xFFFFD54F) else SaoPalette.CancelRed)
                             Text(a.title, style = SaoTypography.itemTitle, color = Color.White)
                             Text(
-                                if (a.result > 0) "Waktu ${"%d:%02d".format(a.elapsed.toInt() / 60, a.elapsed.toInt() % 60)} · hadiah EXP, Gold & bonus juara sudah masuk."
+                                if (engine.moba != null) (if (a.result > 0) "Inti Merah hancur! Skor ${engine.moba?.blueKills} - ${engine.moba?.redKills}. Hadiah sudah masuk." else "Inti Biru hancur. Tidak ada penalti, coba lagi!")
+                                else if (a.result > 0) "Waktu ${"%d:%02d".format(a.elapsed.toInt() / 60, a.elapsed.toInt() % 60)} · hadiah EXP, Gold & bonus juara sudah masuk."
                                 else "Kamu tumbang. Tidak ada penalti di Colosseum, coba lagi!",
                                 style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
                             )
@@ -742,6 +766,14 @@ fun SaoFieldScreen(
             // Transisi pindah area: layar gelap memudar + nama area
             RegionTransition(engine)
 
+            if (engine.dead && engine.moba != null && engine.arena?.result == 0) {
+                Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("TUMBANG", style = SaoTypography.hudClock, color = SaoPalette.CancelRed)
+                        Text("Bangkit di markas dalam ${engine.respawnTimer.coerceAtLeast(0f).roundToInt()}...", style = SaoTypography.itemTitle, color = Color.White)
+                    }
+                }
+            }
             if (engine.dead && engine.arena == null) {
                 Box(
                     Modifier
@@ -825,12 +857,39 @@ private fun Minimap(engine: FieldEngine, modifier: Modifier, frame: Long, charac
             }
             drawPath(path, Color(0xFFD7C79A), style = Stroke(width = if (full) 2.5f else 4f))
         }
-        if (!full) {
+        if (engine.moba != null) {
+            // PvP Arena: menara & inti (berlian warna tim), pahlawan & prajurit
+            fun diamond(c: Offset, r: Float, col: Color) {
+                drawPath(Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close() }, col)
+                drawPath(Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close() }, Color.White, style = Stroke(1f))
+            }
+            engine.monsters.forEach { u ->
+                if (!u.alive) return@forEach
+                when (u.mobaKind) {
+                    3 -> diamond(m(u.x, u.y), 4.5f, Color(0xFFEF5350))
+                    4 -> diamond(m(u.x, u.y), 7f, Color(0xFFEF5350))
+                    0 -> drawCircle(Color(0xFFFF1744), radius = 3.5f, center = m(u.x, u.y))
+                    5 -> drawCircle(if (u.rank > 0) Color(0xFFB388FF) else Color(0xFF9CCC65), radius = if (u.rank > 0) 4f else 2.5f, center = m(u.x, u.y))
+                    else -> drawCircle(Color(0xFFFF8A80), radius = 1.6f, center = m(u.x, u.y))
+                }
+            }
+            engine.allies.forEach { u ->
+                if (u.hp <= 0) return@forEach
+                when (u.mobaKind) {
+                    3 -> diamond(m(u.x, u.y), 4.5f, Color(0xFF29B6F6))
+                    4 -> diamond(m(u.x, u.y), 7f, Color(0xFF29B6F6))
+                    0 -> drawCircle(Color(0xFF4FC3F7), radius = 3.5f, center = m(u.x, u.y))
+                    else -> drawCircle(Color(0xFF81D4FA), radius = 1.6f, center = m(u.x, u.y))
+                }
+            }
+        } else if (!full) {
             engine.nodes.forEach { if (it.available) drawCircle(Color(0xFFFFF176), radius = 2f, center = m(it.x, it.y)) }
             engine.monsters.forEach {
                 if (it.alive) drawCircle(if (it.def.isBoss) Color(0xFFFF1744) else Color(0xFFFF8A80), radius = if (it.def.isBoss) 5f else 2.2f, center = m(it.x, it.y))
             }
         }
+        // Anggota party NPC (biru)
+        if (engine.moba == null) engine.allies.forEach { if (it.alive && it.isCompanion) drawCircle(Color(0xFF4FC3F7), radius = 3f, center = m(it.x, it.y)) }
         // Penanda quest: area target (kuning) & gerbang kota asal untuk melapor (hijau)
         if (engine.arena == null) character.activeQuests.forEach { q ->
             if (q.ready) {

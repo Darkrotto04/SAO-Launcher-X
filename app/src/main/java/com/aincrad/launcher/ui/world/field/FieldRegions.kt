@@ -8,7 +8,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /** Landmark khas tiap area open world (digambar renderer). */
-enum class Landmark { VERDANT, LAKE, MINES, RUINS, WOODS, HIVE, LAIR, LABYRINTH, ARENA, PASTURE, MESA, CANYON, MARSH, VALLEY, GORGE }
+enum class Landmark { VERDANT, LAKE, MINES, RUINS, WOODS, HIVE, LAIR, LABYRINTH, ARENA, PASTURE, MESA, CANYON, MARSH, VALLEY, GORGE, MOBA }
 
 /** Sub-zona di dalam area: satu jenis monster, tingkat kesulitan 0..1 dari rentang level area. */
 class SubZone(val id: String, val name: String, val fx: Float, val fy: Float, val monsterId: String, val difficulty: Float, val color: Color)
@@ -390,6 +390,16 @@ object FieldRegions {
         landmark = Landmark.ARENA,
         mood = "Pasir arena dikelilingi tribun penonton.",
     )
+    /** PvP Arena: peta MOBA 3 jalur (lihat [MobaMap]). */
+    val moba = FieldRegion(
+        WorldArea.ARENA, "Lembah Tiga Jalur", MobaMap.S, MobaMap.S, 1, 99, FieldEngine.Biome.MEADOW, null, 0f,
+        zones = listOf(SubZone("moba", "Lembah Tiga Jalur", 0.5f, 0.5f, "wolf", 0f, Color(0xFF80DEEA))),
+        bosses = emptyList(),
+        landmark = Landmark.MOBA,
+        hubFx = 0.06f, hubFy = 0.94f,
+        mood = "Tiga jalur, sungai diagonal, hutan bertebing. Hancurkan Inti Merah!",
+    )
+
     /** Pusat & jari-jari lantai arena. */
     val arenaCenter = Offset(4500f, 3300f)
     val arenaRadius = Offset(3200f, 1850f)

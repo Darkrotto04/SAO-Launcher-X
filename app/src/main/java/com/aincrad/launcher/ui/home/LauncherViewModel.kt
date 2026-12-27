@@ -59,6 +59,7 @@ import com.aincrad.launcher.ui.world.ShopTab
 import com.aincrad.launcher.domain.model.Mounts
 import com.aincrad.launcher.ui.world.field.FieldEngine
 import com.aincrad.launcher.ui.world.field.FieldEvents
+import com.aincrad.launcher.ui.world.field.startMoba
 import com.aincrad.launcher.domain.model.QuestBook
 import com.aincrad.launcher.domain.model.RedeemKind
 import com.aincrad.launcher.domain.model.TopUpPack
@@ -240,6 +241,18 @@ class LauncherViewModel(
     init {
         loadSlotNames()
         // Quest TEMUI / ANTAR / CARI: maju saat bicara dengan NPC target atau menemukan titik pencarian
+        com.aincrad.launcher.ui.world.PartyHooks.hire = { id ->
+            viewModelScope.launch {
+                val err = characterRepo.hireCompanion(id)
+                if (err != null) showInfo(err) else {
+                    soundManager.play(SaoSfx.ALERT)
+                    showInfo("${com.aincrad.launcher.domain.model.Companions.get(id)?.name} bergabung dengan party-mu! Dia akan ikut bertarung di field.")
+                }
+            }
+        }
+        com.aincrad.launcher.ui.world.PartyHooks.dismiss = { id ->
+            viewModelScope.launch { characterRepo.dismissCompanion(id) }
+        }
         com.aincrad.launcher.ui.world.QuestHooks.talk = { key ->
             viewModelScope.launch {
                 handleQuest(characterRepo.reportQuestAction(com.aincrad.launcher.domain.model.QuestType.MEET, key) +
@@ -1224,6 +1237,9 @@ class LauncherViewModel(
                     com.aincrad.launcher.ui.world.field.ArenaFoe(e.npcDef("${names[i]} · ${cls.label}", lv, tough), look = look, ranged = ranged)
                 }
                 e.startArena(if (n == 1) foes[0].def.name else "1 vs $n", "NPC", foes)
+            }
+            com.aincrad.launcher.ui.world.ArenaMode.PVP -> {
+                e.startMoba(config.pvpSize)
             }
             else -> {
                 showInfo("Mode ${config.mode.label} butuh akun online dan segera hadir.")

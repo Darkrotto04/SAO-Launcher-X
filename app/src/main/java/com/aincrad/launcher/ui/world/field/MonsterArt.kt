@@ -56,6 +56,29 @@ internal fun DrawScope.drawMonsterChibi(m: FieldMonster, forceRight: Boolean = f
     val flash = m.hitFlash
     fun t(c: Color) = if (flash > 0f) lerp(c, Color.White, flash * 0.75f) else c
     val dir = if (forceRight) 1f else if (m.facingLeft) -1f else 1f
+    // Unit PvP Arena (menara, inti, prajurit merah)
+    if (m.mobaKind in 1..4) {
+        drawMobaUnit(m.mobaKind, false, x, y, ph, ph, m.swing, dir, m.hp / m.def.maxHp.coerceAtLeast(1).toFloat())
+        if (flash > 0f) drawCircle(Color.White.copy(alpha = flash * 0.35f), radius = 40f, center = Offset(x, y - 60f))
+        return
+    }
+    // Boss lantai raksasa: retakan bara di tanah, aura fase, uap napas
+    if (m.isFinal) {
+        val phaseCol = when (m.phase) { 1 -> Color(0xFFFFB300); 2 -> Color(0xFFFF6D00); else -> Color(0xFFFF1744) }
+        val g = 0.5f + sin(ph * 1.2f) * 0.2f
+        drawOval(Brush.radialGradient(listOf(phaseCol.copy(alpha = 0.55f * g), Color.Transparent), center = Offset(x, y - 6f), radius = 150f),
+            topLeft = Offset(x - 150f, y - 56f), size = Size(300f, 112f))
+        for (i in 0 until 7) {
+            val a = i * 0.9f
+            val len = 70f + (i % 3) * 22f
+            drawLine(phaseCol.copy(alpha = 0.8f), Offset(x + cos(a) * 20f, y + sin(a) * 8f), Offset(x + cos(a) * len, y + sin(a) * len * 0.4f), strokeWidth = 2.5f)
+        }
+        if (m.phase >= 2) for (i in 0 until 8) {
+            val k = ((ph * 0.35f + i / 8f) % 1f)
+            val an = i * 0.8f + ph * 0.5f
+            drawCircle(phaseCol.copy(alpha = (1f - k) * 0.8f), radius = 4f, center = Offset(x + cos(an) * 60f, y - 20f - k * 170f))
+        }
+    }
     val strong = m.def.level >= 15
     // Aura monster kuat (jauh dari kota)
     if (strong || m.def.isBoss) {

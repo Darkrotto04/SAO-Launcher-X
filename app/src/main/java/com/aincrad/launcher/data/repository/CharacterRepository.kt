@@ -425,6 +425,37 @@ class CharacterRepository(context: Context) {
         store.edit { prefs -> prefs[KEY_SAVE_POINT] = name }
     }
 
+    /** Sewa anggota party NPC di Kedai Urbus. null = berhasil, selain itu pesan gagal. */
+    suspend fun hireCompanion(id: String): String? {
+        val def = com.aincrad.launcher.domain.model.Companions.get(id) ?: return "Petualang tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val list = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+            val level = prefs[KEY_LEVEL] ?: 1
+            val fee = com.aincrad.launcher.domain.model.Companions.fee(level)
+            val bal = prefs[KEY_COL] ?: 0L
+            when {
+                id in list -> error = "${def.name} sudah ada di party-mu."
+                list.size >= com.aincrad.launcher.domain.model.Companions.MAX -> error = "Party penuh (maks ${com.aincrad.launcher.domain.model.Companions.MAX} NPC). Berhentikan satu dulu."
+                level < com.aincrad.launcher.domain.model.Companions.MIN_LEVEL -> error = "Butuh LV ${com.aincrad.launcher.domain.model.Companions.MIN_LEVEL} untuk merekrut."
+                bal < fee -> error = "Gold tidak cukup (butuh $fee)."
+                else -> {
+                    prefs[KEY_COL] = bal - fee
+                    prefs[KEY_COMPANIONS] = (list + id).joinToString(",")
+                }
+            }
+        }
+        return error
+    }
+
+    /** Berhentikan anggota party NPC (biaya sewa tidak kembali). */
+    suspend fun dismissCompanion(id: String) {
+        store.edit { prefs ->
+            val list = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+            prefs[KEY_COMPANIONS] = (list - id).joinToString(",")
+        }
+    }
+
     /** Tandai kota sudah dikunjungi (membuka teleport & kota berikutnya). */
     suspend fun markCityVisited(name: String) {
         store.edit { prefs ->
@@ -881,6 +912,7 @@ class CharacterRepository(context: Context) {
             activePet = prefs[KEY_ACTIVE_PET] ?: "pixie",
             petGearOwned = prefs[KEY_PET_GEAR]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             visitedCities = prefs[KEY_VISITED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            companions = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() && com.aincrad.launcher.domain.model.Companions.get(it) != null }.orEmpty(),
             savePoint = prefs[KEY_SAVE_POINT] ?: "",
             petGearEquip = decodePetEquip(prefs),
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
@@ -1002,6 +1034,7 @@ class CharacterRepository(context: Context) {
         val KEY_ACTIVE_PET = stringPreferencesKey("active_pet")
         val KEY_PET_GEAR = stringPreferencesKey("pet_gear")
         val KEY_VISITED = stringPreferencesKey("visited_cities")
+        val KEY_COMPANIONS = stringPreferencesKey("companions")
         val KEY_SAVE_POINT = stringPreferencesKey("save_point")
         val KEY_PET_EQUIP = stringPreferencesKey("pet_equip")
     }

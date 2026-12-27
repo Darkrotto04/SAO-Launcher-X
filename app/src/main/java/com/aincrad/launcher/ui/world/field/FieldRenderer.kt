@@ -269,6 +269,13 @@ fun DrawScope.renderField(
         // Label nama (di atas semua objek)
         engine.monsters.forEach { m ->
             if (!m.alive || !visible(m.x, m.y)) return@forEach
+            if (m.mobaKind == 1 || m.mobaKind == 2) {
+                // Prajurit: bar HP kecil saja
+                val w = 46f
+                drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(m.x - w / 2, m.y - 116f), size = Size(w, 6f))
+                drawRect(Color(0xFFE53935), topLeft = Offset(m.x - w / 2, m.y - 116f), size = Size(w * m.hp / m.def.maxHp, 6f))
+                return@forEach
+            }
             val h = if (m.npc != null) PLAYER_HEIGHT + 10f else monsterHeight(m) * m.sizeMul
             val tag = when { m.npc != null -> "⚔ "; m.rank == 2 -> "☠ BOSS · "; m.rank == 1 -> "◆ MINI BOSS · "; m.elite -> "★ "; else -> "" }
             label(textMeasurer, "${tag}Lv.${m.def.level} ${m.def.name}", m.x, m.y - h - 26f, when {
@@ -280,6 +287,12 @@ fun DrawScope.renderField(
                 drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(m.x - w / 2, m.y - h - 14f), size = Size(w, 7f))
                 drawRect(Color(0xFFE53935), topLeft = Offset(m.x - w / 2, m.y - h - 14f), size = Size(w * m.hp / m.def.maxHp, 7f))
             }
+        }
+        // Nama anggota party / pahlawan biru
+        engine.allies.forEach { a ->
+            if (!a.alive || !visible(a.x, a.y) || a.name.isEmpty() || a.mobaKind in 1..2) return@forEach
+            val h = if (a.look != null) PLAYER_HEIGHT + 30f else mobaUnitHeight(a.mobaKind) + 30f
+            label(textMeasurer, if (a.isCompanion) "♦ ${a.name}" else a.name, a.x, a.y - h - 14f, Color(0xFF81D4FA), s, small = true)
         }
         engine.nodes.forEach { n ->
             if (n.available && visible(n.x, n.y) && FieldEngine.dist(n.x, n.y, engine.px, engine.py) < 400f) {
@@ -425,6 +438,7 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
     drawLake(engine)
     if (engine.region.landmark == Landmark.RUINS) withTransform({ scale(2.4f, 2.4f, pivot = engine.region.hub) }) { drawRuins(engine, engine.region.hub) }
     if (engine.region.landmark == Landmark.LABYRINTH) drawDungeonFloor(left, top, right, bottom, engine.time, engine)
+    if (engine.region.landmark == Landmark.LABYRINTH && Dungeon.floor >= 2) drawFinalBossHall(engine)
     drawBossAltars(engine, left, top, right, bottom)
 }
 
@@ -914,6 +928,9 @@ internal fun monsterHeight(m: FieldMonster): Float = when (m.def.id) {
     "scorpion" -> 80f
     "taurus" -> 175f
     "taurus_king" -> 240f
+    "moba_turret" -> 360f
+    "moba_core" -> 330f
+    "moba_minion", "moba_minion_r" -> 104f
     else -> 70f
 }
 
@@ -1437,6 +1454,38 @@ private fun DrawScope.drawAlly(a: Ally, t: Float) {
     val x = a.x
     val y = a.y
     val flash = a.hitFlash
+    // Unit arena biru (prajurit, menara, inti)
+    if (a.mobaKind in 1..4) {
+        drawMobaUnit(a.mobaKind, true, x, y, t, a.walkPhase + a.phase * 0.2f, a.swing, if (a.facingLeft) -1f else 1f, a.hp / a.maxHp.coerceAtLeast(1).toFloat())
+        if (flash > 0f) drawCircle(Color.White.copy(alpha = flash * 0.35f), radius = 40f, center = Offset(x, y - 60f))
+        val w = if (a.mobaKind >= 3) 120f else 46f
+        val by = y - mobaUnitHeight(a.mobaKind) - (if (a.mobaKind >= 3) 0f else 12f)
+        drawRect(Color(0xAA000000), topLeft = Offset(x - w / 2f, by), size = Size(w, if (a.mobaKind >= 3) 10f else 6f))
+        drawRect(Color(0xFF42A5F5), topLeft = Offset(x - w / 2f, by), size = Size(w * a.hp / a.maxHp.coerceAtLeast(1), if (a.mobaKind >= 3) 10f else 6f))
+        return
+    }
+    // Anggota party / pahlawan biru: avatar lengkap dengan animasi jalan & ayunan
+    a.look?.let { look ->
+        val pose = AvatarPose(
+            walkPhase = a.walkPhase,
+            isWalking = a.moving > 0.3f,
+            bob = sin(a.phase * 0.3f) * 1.1f,
+            swing = if (a.swing > 0f) 1f - a.swing else 0f,
+            combo = a.id,
+            stance = 1f,
+            hurt = a.hitFlash,
+            yaw = if (a.facingLeft) -(PI / 2).toFloat() else (PI / 2).toFloat(),
+            pitch = 0.35f,
+        )
+        drawOval(Color(0x4429B6F6), topLeft = Offset(x - 34f, y - 10f), size = Size(68f, 20f))
+        drawOval(Color(0xFF29B6F6), topLeft = Offset(x - 34f, y - 10f), size = Size(68f, 20f), style = Stroke(2f))
+        drawAvatarAt(look, Color(0xFF29B6F6), Offset(x, y), PLAYER_HEIGHT, pose, if (a.facingLeft) -1f else 1f)
+        val w = 60f
+        val by = y - PLAYER_HEIGHT - 26f
+        drawRect(Color(0xAA000000), topLeft = Offset(x - w / 2f, by), size = Size(w, 7f))
+        drawRect(Color(0xFF66BB6A), topLeft = Offset(x - w / 2f, by), size = Size(w * a.hp / a.maxHp.coerceAtLeast(1), 7f))
+        return
+    }
     drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(x - 26f, y - 7f), size = Size(52f, 14f))
     when (a.kind) {
         AllyKind.SPIRIT -> {
@@ -1483,6 +1532,7 @@ private fun DrawScope.drawAlly(a: Ally, t: Float) {
             drawCircle(Color(0xFFFFCA28), radius = 12f, center = Offset(c.x, c.y - 26f))
             drawPath(Path().apply { moveTo(c.x + 8f, c.y - 28f); lineTo(c.x + 22f, c.y - 24f); lineTo(c.x + 8f, c.y - 20f); close() }, Color(0xFF5D4037))
         }
+        else -> drawCircle(a.kind.color, radius = 20f, center = Offset(x, y - 40f))
     }
     if (flash > 0f) drawCircle(Color.White.copy(alpha = flash * 0.5f), radius = 40f, center = Offset(x, y - 80f))
     // Bar HP & sisa waktu

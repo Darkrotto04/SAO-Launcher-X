@@ -54,6 +54,12 @@ object QuestHooks {
     @Volatile var find: ((String) -> Unit)? = null
 }
 
+/** Rekrut / berhentikan anggota party NPC (Kedai Urbus); diisi ViewModel. */
+object PartyHooks {
+    @Volatile var hire: ((String) -> Unit)? = null
+    @Volatile var dismiss: ((String) -> Unit)? = null
+}
+
 /** Kota tempat NPC target quest TEMUI/ANTAR berada ("elder" = Dawnhold). */
 fun questTargetCity(def: QuestDef): WorldArea? {
     if (def.type != QuestType.MEET && def.type != QuestType.DELIVER) return null

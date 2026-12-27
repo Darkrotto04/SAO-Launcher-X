@@ -345,6 +345,8 @@ data class CharacterState(
     val savePoint: String = "",
     /** Equipment terpasang: id pet → id gear (maks 1 per slot). */
     val petGearEquip: Map<String, List<String>> = emptyMap(),
+    /** Anggota party NPC yang disewa di Kedai Urbus (id CompanionDef, maks 3). */
+    val companions: List<String> = emptyList(),
 ) {
     val petDef: PetDef? get() = Pets.get(activePet)?.takeIf { it.id in pets }
     val petProgress: PetProgress? get() = activePet?.let { pets[it] }

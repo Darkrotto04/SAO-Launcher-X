@@ -448,7 +448,7 @@ private class TownLayout(val city: WorldArea) {
                 props += Prop(PropKind.BARRELS, Offset(1800f, 1540f))
                 props += Prop(PropKind.CRATES, Offset(1900f, 1500f))
                 props += Prop(PropKind.CRATES, Offset(2160f, 830f))
-                props += Prop(PropKind.BANNER, Offset(780f, 580f))
+                bl += Building("Kedai Petualang", Rect(600f, 620f, 900f, 790f), 150f, Color(0xFF6D3B1E), theme.wall, "TAVERN", style = BStyle.STONE)
                 props += Prop(PropKind.BANNER, Offset(1620f, 580f))
                 props += Prop(PropKind.WELL, Offset(860f, 1220f))
                 props += Prop(PropKind.ANVIL, Offset(600f, 1240f))
@@ -566,7 +566,7 @@ private class TownLayout(val city: WorldArea) {
             n(NpcRole.GUIDE, guide, "i"),
             n(NpcRole.CLASS, cls, "★"),
             n(NpcRole.TELEPORT, teleport, "✦"),
-        ) + npcsFor(city).filter { it.role == NpcRole.SIDE && com.aincrad.launcher.domain.model.SideQuests.giver(it.key)?.indoor != true }.mapIndexed { i, npc ->
+        ) + (if (buildings.any { it.sign == "TAVERN" } && NpcRole.TAVERN in base) listOf(n(NpcRole.TAVERN, front("TAVERN"), "🍺")) else emptyList()) + npcsFor(city).filter { it.role == NpcRole.SIDE && com.aincrad.launcher.domain.model.SideQuests.giver(it.key)?.indoor != true }.mapIndexed { i, npc ->
             val p = when {
                 npc.key.startsWith("mayor") -> mayorDoor
                 npc.key.startsWith("board") -> boardAt + Offset(0f, 46f)
@@ -2200,6 +2200,7 @@ private fun DrawScope.drawBuilding(b: Building, tm: TextMeasurer, s: Float) {
             "MARKET" -> "$ PASAR & BANK"
             "QUEST" -> "! BALAI TETUA"
             "STABLE" -> "♞ KANDANG"
+            "TAVERN" -> "🍺 KEDAI"
             "DRAGON" -> "♦ SARANG NAGA"
             "MAYOR" -> "★ BALAI WALIKOTA"
             "ROYAL" -> "♛ ISTANA KERAJAAN"

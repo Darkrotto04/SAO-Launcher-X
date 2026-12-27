@@ -113,6 +113,7 @@ enum class NpcRole(val title: String) {
     CLASS("Guru Kelas"),
     SIDE("Quest Sampingan"),
     TELEPORT("Teleport Antar Kota"),
+    TAVERN("Kedai Petualang · Rekrut Party"),
 }
 
 internal data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float, val key: String = "")
@@ -135,7 +136,9 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
         CityNpc(NpcRole.GUIDE, suffix[6], AvatarLook(Race.ANGEL, CharClass.CLERIC, Gender.FEMALE, hairColor = 0, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0.06f, 0.72f),
         CityNpc(NpcRole.CLASS, suffix[7], AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 5, outfitColor = 2, skinTone = 0, hairStyle = HairStyle.SHORT), 0.86f, 0.46f),
         CityNpc(NpcRole.TELEPORT, "Penjaga Kristal Teleport", AvatarLook(Race.ELF, CharClass.MAGE, Gender.FEMALE, hairColor = 7, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), 0.5f, 0.3f),
-    ) + com.aincrad.launcher.domain.model.SideQuests.givers.filter { it.city == city.name }.mapIndexed { i, g ->
+    ) + (if (city == WorldArea.URBUS) listOf(
+        CityNpc(NpcRole.TAVERN, "Nyonya Kedai Greta", AvatarLook(Race.HUMAN, CharClass.CLERIC, Gender.FEMALE, hairColor = 1, outfitColor = 6, skinTone = 1, hairStyle = HairStyle.PONYTAIL), 0.30f, 0.70f),
+    ) else emptyList()) + com.aincrad.launcher.domain.model.SideQuests.givers.filter { it.city == city.name }.mapIndexed { i, g ->
         CityNpc(
             NpcRole.SIDE, g.name,
             if (g.key == com.aincrad.launcher.domain.model.SideQuests.DARK_KNIGHT) AvatarLook(
@@ -521,6 +524,7 @@ internal fun NpcDialog(
             NpcRole.CLASS -> "$who, kekuatanmu terus tumbuh. Mari kita lihat."
             NpcRole.TELEPORT -> "Selamat datang di Aula Utama, $who. Kristal ini menghubungkan semua kota. Perjalanan antar kota hanya lewat sini."
             NpcRole.SIDE -> "Oh, $who! Kebetulan sekali, aku butuh bantuan."
+            NpcRole.TAVERN -> "Selamat datang di Kedai Petualang, $who! Boss Floor 2 terlalu berat dilawan sendirian. Sewa teman seperjalanan di sini."
         }
         Text(greet, style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
         Spacer(Modifier.height(4.dp))
@@ -583,6 +587,48 @@ internal fun NpcDialog(
             NpcRole.GUIDE -> GuideContent(character, city)
             NpcRole.CLASS -> ClassMasterTabs(character, onAdvanceClass, secret)
             NpcRole.TELEPORT -> TeleportContent(city, character, onTeleport)
+            NpcRole.TAVERN -> TavernContent(character)
+        }
+    }
+}
+
+/** Kedai Petualang: rekrut / berhentikan anggota party NPC (maks 3). */
+@Composable
+private fun TavernContent(character: CharacterState) {
+    val fee = com.aincrad.launcher.domain.model.Companions.fee(character.level)
+    val max = com.aincrad.launcher.domain.model.Companions.MAX
+    DialogText(
+        "Party: ${character.companions.size}/$max NPC. Biaya sewa ${formatAmount(fee)} Gold (sekali bayar, naik sesuai level). " +
+            "Anggota party ikut bertarung di field & labirin, bangkit lagi 20 detik setelah tumbang. Tidak ikut ke Colosseum."
+    )
+    if (character.level < com.aincrad.launcher.domain.model.Companions.MIN_LEVEL) {
+        Text("Butuh LV ${com.aincrad.launcher.domain.model.Companions.MIN_LEVEL} untuk merekrut.", style = SaoTypography.itemCaption, color = Color(0xFFFF8A80))
+        Spacer(Modifier.height(6.dp))
+    }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(com.aincrad.launcher.domain.model.Companions.all, key = { it.id }) { c ->
+            val inParty = c.id in character.companions
+            Column(
+                modifier = Modifier
+                    .width(150.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .border(1.dp, if (inParty) Color(0xFF66BB6A) else Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SaoAvatarPortrait(c.look, 52.dp, accent = Color(0xFF4FC3F7))
+                Text(c.name.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
+                Text(c.role.label, style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
+                Text(c.title, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+                Text(c.role.desc, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.55f), maxLines = 3, minLines = 3)
+                Spacer(Modifier.height(4.dp))
+                if (inParty) DialogButton("BERHENTIKAN", Color(0xFFE57373), Modifier.fillMaxWidth()) { PartyHooks.dismiss?.invoke(c.id) }
+                else DialogButton(
+                    if (character.companions.size >= max) "PARTY PENUH" else "SEWA",
+                    if (character.companions.size >= max) Color.DarkGray else Color(0xFF4FC3F7), Modifier.fillMaxWidth(),
+                ) { if (character.companions.size < max) PartyHooks.hire?.invoke(c.id) }
+            }
         }
     }
 }

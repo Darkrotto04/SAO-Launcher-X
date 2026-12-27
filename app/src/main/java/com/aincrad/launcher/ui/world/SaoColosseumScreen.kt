@@ -54,9 +54,9 @@ import com.aincrad.launcher.ui.world.field.FieldRegions
 
 /** Mode lawan Colosseum. */
 enum class ArenaMode(val label: String, val subtitle: String, val online: Boolean) {
-    BOSS("Boss Monster", "Pilih atau acak boss Floor 1", false),
+    BOSS("Boss Monster", "Pilih atau acak boss Floor 1 & 2", false),
     NPC("NPC Petarung", "Duel petarung level sama / acak", false),
-    PVP("Antar Pemain", "Duel PvP online", true),
+    PVP("PvP Arena", "Peta 3 jalur · 1v1 / 3v3 / 5v5 vs NPC", false),
     PARTY("Antar Party", "Party vs party online", true),
 }
 
@@ -66,6 +66,8 @@ data class ArenaConfig(
     val bossIndex: Int = -1,
     val npcSameLevel: Boolean = true,
     val npcCount: Int = 1,
+    /** Jumlah pemain per tim PvP Arena (1, 3, 5). */
+    val pvpSize: Int = 3,
 )
 
 private val Gold = Color(0xFFFFD54F)
@@ -90,6 +92,7 @@ fun SaoColosseumScreen(
     var bossIndex by remember { mutableIntStateOf(initial.bossIndex) }
     var sameLevel by remember { mutableStateOf(initial.npcSameLevel) }
     var count by remember { mutableIntStateOf(initial.npcCount) }
+    var pvpSize by remember { mutableIntStateOf(initial.pvpSize) }
     val bosses = remember { FieldRegions.allBosses() }
 
     Row(
@@ -199,7 +202,25 @@ fun SaoColosseumScreen(
                         style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.8f),
                     )
                 }
-                ArenaMode.PVP, ArenaMode.PARTY -> {
+                ArenaMode.PVP -> {
+                    Text("UKURAN TIM", style = SaoTypography.chip, color = Gold)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 3, 5).forEach { n -> Chip("$n vs $n", pvpSize == n) { onPlaySound(SaoSfx.CLICK); pvpSize = n } }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    MobaMiniMap(Modifier.fillMaxWidth().height(110.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Lembah Tiga Jalur: markas biru (kamu) di kiri bawah, markas merah di kanan atas. 3 jalur (atas, tengah, bawah) dengan " +
+                            "3 menara per jalur, sungai diagonal, hutan bertebing, Lord Tanduk & Kadal Purba. Prajurit muncul tiap 30 detik. " +
+                            "Hancurkan menara berurutan lalu Inti Merah untuk menang. Tumbang = bangkit lagi di markas. " +
+                            if (pvpSize == 1) "1v1: hanya jalur tengah." else "Tim biru diisi pahlawan NPC.",
+                        style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.8f),
+                    )
+                    Text("Multiplayer online menyusul setelah akun online tersedia.", style = SaoTypography.itemCaption, color = Color(0xFF80DEEA))
+                }
+                ArenaMode.PARTY -> {
                     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(42.dp))
                         Text("SEGERA HADIR", style = SaoTypography.panelTitle, color = Color.White)
@@ -245,7 +266,7 @@ fun SaoColosseumScreen(
                     .background(if (canStart) Gold else Color.White.copy(alpha = 0.12f))
                     .clickable(enabled = canStart) {
                         onPlaySound(SaoSfx.MENU_OPEN)
-                        onStart(ArenaConfig(mode, bossIndex, sameLevel, count))
+                        onStart(ArenaConfig(mode, bossIndex, sameLevel, count, pvpSize))
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -280,6 +301,28 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
+}
+
+/** Peta mini PvP Arena: 3 jalur, sungai, markas biru & merah. */
+@Composable
+private fun MobaMiniMap(modifier: Modifier) {
+    Canvas(modifier) {
+        val side = minOf(size.width, size.height)
+        val ox = (size.width - side) / 2f
+        val k = side / com.aincrad.launcher.ui.world.field.MobaMap.S
+        fun p(o: Offset) = Offset(ox + o.x * k, o.y * k)
+        drawRect(Color(0xFF2E5E2E), topLeft = Offset(ox, 0f), size = Size(side, side))
+        drawLine(Color(0xFF4FB3D9), Offset(ox, 0f), Offset(ox + side, side), strokeWidth = side * 0.08f)
+        com.aincrad.launcher.ui.world.field.MobaMap.lanes.forEach { pts ->
+            for (i in 0 until pts.size - 1) drawLine(Color(0xFFC9B892), p(pts[i]), p(pts[i + 1]), strokeWidth = side * 0.05f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        drawCircle(Color(0xFF29B6F6), radius = side * 0.08f, center = p(com.aincrad.launcher.ui.world.field.MobaMap.blueBase))
+        drawCircle(Color(0xFFEF5350), radius = side * 0.08f, center = p(com.aincrad.launcher.ui.world.field.MobaMap.redBase))
+        for (l in 0..2) for (t in 0..2) {
+            drawCircle(Color(0xFF81D4FA), radius = side * 0.018f, center = p(com.aincrad.launcher.ui.world.field.MobaMap.turretPos(true, l, t)))
+            drawCircle(Color(0xFFFF8A80), radius = side * 0.018f, center = p(com.aincrad.launcher.ui.world.field.MobaMap.turretPos(false, l, t)))
+        }
+    }
 }
 
 /** Gambar mini Colosseum (tampak atas miring). */

@@ -164,7 +164,84 @@ internal fun DrawScope.drawGroundFeatures(engine: FieldEngine, left: Float, top:
                 drawOval(GroundTextures.marsh, topLeft = Offset(p.x - 460f, p.y - 190f), size = Size(920f, 380f), alpha = 0.35f)
             }
         }
+        Landmark.MOBA -> drawMobaGround(engine, left, top, right, bottom)
         else -> Unit
+    }
+}
+
+/**
+ * Aula boss lantai Floor 2 (ruang utara Labirin Taurus): karpet merah ke takhta,
+ * lingkaran rune berdenyut di bawah Asterion, retakan bara, anglo api & panji di dinding.
+ */
+internal fun DrawScope.drawFinalBossHall(engine: FieldEngine) {
+    val room = Dungeon.bossRoom
+    val c = Dungeon.bossAt
+    val t = engine.time
+    val boss = engine.monsters.firstOrNull { it.isFinal }
+    val phase = boss?.takeIf { it.alive }?.phase ?: 1
+    val heat = when (phase) { 1 -> Color(0xFFFFB300); 2 -> Color(0xFFFF6D00); else -> Color(0xFFFF1744) }
+    // Lantai gelap + karpet merah dari selatan ke takhta
+    drawRect(Color(0x55200806), topLeft = room.topLeft, size = room.size)
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF8E1B1B), Color(0xFF5A0E0E)), startY = room.top, endY = room.bottom), topLeft = Offset(c.x - 230f, room.top + 120f), size = Size(460f, room.height - 120f))
+    drawRect(Color(0xFFFFC107), topLeft = Offset(c.x - 230f, room.top + 120f), size = Size(460f, room.height - 120f), style = Stroke(10f))
+    // Lingkaran rune besar
+    val g = 0.55f + sin(t * 1.8f) * 0.25f
+    drawOval(Brush.radialGradient(listOf(heat.copy(alpha = 0.45f * g), Color.Transparent), center = c, radius = 900f), topLeft = Offset(c.x - 900f, c.y - 420f), size = Size(1800f, 840f))
+    listOf(820f, 640f, 460f).forEachIndexed { i, r ->
+        drawOval(heat.copy(alpha = 0.65f - i * 0.15f), topLeft = Offset(c.x - r, c.y - r * 0.45f), size = Size(r * 2f, r * 0.9f), style = Stroke(8f - i * 2f))
+    }
+    rotate(t * 12f, pivot = c) {
+        for (i in 0 until 12) {
+            val a = i / 12f * 6.283f
+            val p = Offset(c.x + cos(a) * 730f, c.y + sin(a) * 330f)
+            drawRect(heat.copy(alpha = 0.8f), topLeft = Offset(p.x - 14f, p.y - 14f), size = Size(28f, 28f))
+        }
+    }
+    // Retakan bara memancar dari pusat
+    for (i in 0 until 14) {
+        val a = i * 0.45f + 0.2f
+        val len = 520f + (i % 4) * 140f
+        val mid = Offset(c.x + cos(a) * len * 0.5f + sin(i * 3f) * 40f, c.y + sin(a) * len * 0.22f)
+        val end = Offset(c.x + cos(a) * len, c.y + sin(a) * len * 0.45f)
+        drawLine(Color(0xFF2A0A06), c, mid, strokeWidth = 14f, cap = StrokeCap.Round)
+        drawLine(Color(0xFF2A0A06), mid, end, strokeWidth = 10f, cap = StrokeCap.Round)
+        drawLine(heat.copy(alpha = g), c, mid, strokeWidth = 5f, cap = StrokeCap.Round)
+        drawLine(heat.copy(alpha = g * 0.8f), mid, end, strokeWidth = 3f, cap = StrokeCap.Round)
+    }
+    // Takhta batu di dinding utara
+    val th = Offset(c.x, room.top + 150f)
+    drawRect(Color(0xFF3E1610), topLeft = Offset(th.x - 260f, th.y - 260f), size = Size(520f, 280f))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF7A2E22), Color(0xFF4A1A12)), startY = th.y - 240f, endY = th.y), topLeft = Offset(th.x - 200f, th.y - 240f), size = Size(400f, 240f))
+    listOf(-1f, 1f).forEach { s ->
+        val horn = Path().apply {
+            moveTo(th.x + s * 180f, th.y - 240f)
+            cubicTo(th.x + s * 300f, th.y - 300f, th.x + s * 340f, th.y - 420f, th.x + s * 260f, th.y - 520f)
+            cubicTo(th.x + s * 270f, th.y - 410f, th.x + s * 220f, th.y - 320f, th.x + s * 130f, th.y - 240f)
+            close()
+        }
+        drawPath(horn, Brush.linearGradient(listOf(Color(0xFFFFF8E1), Color(0xFFBCAAA4)), start = Offset(th.x + s * 180f, th.y - 240f), end = Offset(th.x + s * 260f, th.y - 520f)))
+        drawPath(horn, Ink2, style = Stroke(3f))
+    }
+    drawCircle(heat.copy(alpha = g), radius = 26f, center = Offset(th.x, th.y - 180f))
+    // Anglo api & panji di sepanjang dinding
+    var x = room.left + 380f
+    var i = 0
+    while (x < room.right - 300f) {
+        if (kotlin.math.abs(x - c.x) > 420f) {
+            listOf(room.top + 70f, room.bottom - 30f).forEach { by ->
+                val f = 0.8f + sin(t * 8f + x * 0.01f + by) * 0.2f
+                drawRect(Color(0xFF3E2723), topLeft = Offset(x - 26f, by - 70f), size = Size(52f, 70f))
+                drawOval(Brush.radialGradient(listOf(Color(0xCCFFB74D), Color.Transparent), center = Offset(x, by - 110f), radius = 120f * f), topLeft = Offset(x - 120f * f, by - 230f * f), size = Size(240f * f, 240f * f))
+                drawPath(Path().apply { moveTo(x - 22f, by - 70f); quadraticTo(x, by - 70f - 90f * f, x + 22f, by - 70f); close() }, Color(0xFFFF7043))
+            }
+            if (i % 2 == 0) {
+                drawRect(Color(0xFF8E1B1B), topLeft = Offset(x + 140f, room.top + 10f), size = Size(70f, 150f))
+                drawPath(Path().apply { moveTo(x + 140f, room.top + 160f); lineTo(x + 175f, room.top + 190f); lineTo(x + 210f, room.top + 160f); close() }, Color(0xFF8E1B1B))
+                drawCircle(Color(0xFFFFC107), radius = 14f, center = Offset(x + 175f, room.top + 70f))
+            }
+        }
+        x += 620f
+        i++
     }
 }
 

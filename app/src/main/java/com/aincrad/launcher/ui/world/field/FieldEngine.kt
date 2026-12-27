@@ -41,14 +41,25 @@ interface FieldEvents {
     fun onSavePoint(area: com.aincrad.launcher.ui.world.WorldArea) {}
 }
 
-/** Jenis sekutu panggilan (Summoner). */
+/** Jenis sekutu: summon Summoner, anggota party NPC (Kedai Urbus), dan unit tim biru PvP Arena. */
 enum class AllyKind(val label: String, val color: Color, val speed: Float, val reach: Float, val cd: Float, val taunt: Boolean, val hpMul: Float, val atkMul: Float) {
     SPIRIT("Roh Api", Color(0xFFFF8A50), 200f, 210f, 1.0f, false, 0.45f, 0.7f),
     GOLEM("Golem Batu", Color(0xFF9E9E9E), 140f, 85f, 1.5f, true, 1.6f, 0.6f),
     PHOENIX("Phoenix", Color(0xFFFFB300), 240f, 230f, 1.7f, false, 0.6f, 1.15f),
+    // Anggota party / pahlawan arena (digambar sebagai avatar)
+    TANK("Penjaga", Color(0xFF90CAF9), 200f, 80f, 1.1f, true, 1.35f, 0.65f),
+    HEALER("Penyembuh", Color(0xFF69F0AE), 200f, 240f, 1.3f, false, 0.85f, 0.45f),
+    RANGER("Pemanah", Color(0xFFFFD54F), 210f, 280f, 0.9f, false, 0.85f, 0.85f),
+    CASTER("Penyihir", Color(0xFFCE93D8), 195f, 250f, 1.6f, false, 0.75f, 1.0f),
+    FIGHTER("Petarung", Color(0xFFFF8A65), 215f, 78f, 0.8f, false, 1.0f, 0.9f),
+    // Unit tim biru PvP Arena
+    MINION("Prajurit", Color(0xFF4FC3F7), 150f, 70f, 1.2f, false, 1f, 1f),
+    MINION_RANGED("Pemanah Prajurit", Color(0xFF4FC3F7), 150f, 220f, 1.5f, false, 1f, 1f),
+    TURRET("Menara", Color(0xFF29B6F6), 0f, 720f, 1.3f, false, 1f, 1f),
+    CORE("Inti Kristal", Color(0xFF29B6F6), 0f, 0f, 99f, false, 1f, 1f),
 }
 
-/** Sekutu di field: summon Summoner (dan nanti anggota party). */
+/** Sekutu di field: summon Summoner, anggota party NPC, dan unit tim biru PvP Arena. */
 class Ally(val id: Int, val kind: AllyKind, var x: Float, var y: Float, val maxHp: Int, val atk: Int, val def: Int) {
     var hp = maxHp
     var life = 25f
@@ -57,6 +68,29 @@ class Ally(val id: Int, val kind: AllyKind, var x: Float, var y: Float, val maxH
     var facingLeft = false
     var hitFlash = 0f
     var tauntCd = 0f
+    /** Penampilan avatar (anggota party / pahlawan arena); null = summon/unit biasa. */
+    var look: com.aincrad.launcher.domain.model.AvatarLook? = null
+    var name: String = ""
+    /** Id anggota party Kedai (null = bukan anggota party). */
+    var companionId: String? = null
+    /** Level pemain saat stat dihitung (anggota party dihitung ulang saat naik level). */
+    var lvl = 0
+    /** Waktu bangkit kembali (anggota party / pahlawan arena yang tumbang). */
+    var reviveT = 0f
+    /** Unit PvP Arena: 0 pahlawan, 1 prajurit, 2 prajurit jarak jauh, 3 menara, 4 inti; -1 bukan unit arena. */
+    var mobaKind = -1
+    var lane = 0
+    var pathI = 1
+    var tier = 0
+    var homeX = 0f
+    var homeY = 0f
+    var skillT = 6f
+    var walkPhase = 0f
+    var moving = 0f
+    var swing = 0f
+    var prevX = x
+    var prevY = y
+    val isCompanion get() = companionId != null
     val alive get() = hp > 0 && life > 0f
 }
 
@@ -170,8 +204,21 @@ class FieldMonster(
     var moving = 0f
     var prevX = homeX
     var prevY = homeY
+    /** Unit PvP Arena: 0 pahlawan, 1 prajurit, 2 prajurit jarak jauh, 3 menara, 4 inti, 5 monster hutan; -1 bukan unit arena. */
+    var mobaKind = -1
+    var lane = 0
+    var pathI = 1
+    var tier = 0
+    /** Fase boss lantai (Asterion): 1..3, dan lingkaran telegraf tambahan. */
+    var phase = 1
+    val extraCasts = ArrayList<Offset>()
+    var extraR = 0f
+    /** Dipanggil boss (hilang saat boss kalah / area berganti). */
+    var summoned = false
     val alive get() = mode != MonsterMode.DEAD
     val special get() = rank > 0 || npc != null || elite || skilled
+    /** Boss lantai raksasa dengan 3 fase. */
+    val isFinal get() = rank == 2 && def.id == "taurus_king"
 }
 
 class FloatText(val text: String, var x: Float, var y: Float, val color: Color, val big: Boolean) {
@@ -210,7 +257,7 @@ class TimedBuff(val name: String, val color: Color, val total: Float, val atk: F
  * Logika game field real-time: gerak pemain, AI monster, combat, skill, gather, auto-hunt.
  * Tidak memakai state Compose; layar memicu redraw lewat frame clock.
  */
-class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
+class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
 
     /** Area open world aktif. Tiap area adalah peta terpisah (lihat [FieldRegions]). */
     var region: FieldRegion = FieldRegions.all.first()
@@ -240,6 +287,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     /** Pertandingan Colosseum aktif (null = open world biasa). */
     var arena: ArenaMatch? = null
+    /** Pertandingan PvP Arena (MOBA 3 jalur) yang sedang berjalan. */
+    var moba: MobaMatch? = null
         private set
     private val arenaLocked get() = arena?.let { it.countdown > 0f || it.result != 0 } ?: false
 
@@ -291,7 +340,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     val canFly: Boolean get() = flyMax > 0f
     /** Alasan tidak boleh terbang di sini (null = boleh). */
     private fun flyBlockReason(): String? = when {
-        arena != null || region.landmark == Landmark.ARENA -> "Tidak bisa terbang di Colosseum"
+        arena != null || region.landmark == Landmark.ARENA || region.landmark == Landmark.MOBA -> "Tidak bisa terbang di Colosseum"
         region.landmark == Landmark.LABYRINTH -> "Langit-langit labirin terlalu rendah"
         dead -> "…"
         else -> null
@@ -473,8 +522,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     /** Danau/kolam area ini (pusat, jari-jari) atau null. */
     val pond: Pair<Offset, Offset>? get() = region.pondWorld
 
-    private val rnd = Random(seed)
-    private var nextId = 0
+    internal val rnd = Random(seed)
+    internal var nextId = 0
 
     // ---------------- Generator area ----------------
 
@@ -544,6 +593,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     fun biomeAt(x: Float, y: Float): Biome {
         val r = region
         if (r.landmark == Landmark.ARENA) return Biome.SHORE
+        if (r.landmark == Landmark.MOBA) return MobaMap.biome(x, y)
         if (inPond(x, y, 520f) && !inPond(x, y, 0f)) return if (r.base == Biome.MARSH) Biome.MARSH else Biome.SHORE
         val seed = 3 + r.area.ordinal * 7
         if (r.landmark == Landmark.LAIR && y < r.h * 0.22f + vnoise(x, 0f, 3000f, seed) * 900f) return Biome.SNOW
@@ -752,6 +802,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     val zone: FieldZone get() = region.zoneAt(px, py)
 
     private fun blocked(x: Float, y: Float, pad: Float = 18f): Boolean = when (region.landmark) {
+        Landmark.MOBA -> MobaMap.blocked(x, y, pad)
         Landmark.LABYRINTH -> Dungeon.blocked(x, y, pad) || (!dungeonOpen && x > Dungeon.barrier.left - pad && x < Dungeon.barrier.right + pad && y > Dungeon.barrier.top - pad && y < Dungeon.barrier.bottom + pad)
         Landmark.ARENA -> !inArenaFloor(x, y, pad) || FieldRegions.arenaRocks.any { r ->
             val dx = (x - r.x) / (r.r + pad)
@@ -776,6 +827,19 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         val x0 = cx * CHUNK; val y0 = cy * CHUNK
         val dec = ArrayList<Decor>(); val nds = ArrayList<GatherNode>(); val mons = ArrayList<FieldMonster>()
         if (reg.landmark == Landmark.ARENA) return Chunk(dec, nds, mons)
+        if (reg.landmark == Landmark.MOBA) {
+            // Arena PvP: semak & pohon hanya di hutan (di luar jalur, sungai & tebing), rumput di jalur
+            repeat(70) {
+                val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
+                when {
+                    MobaMap.blocked(x, y, 60f) -> Unit
+                    MobaMap.onLane(x, y, 120f) || MobaMap.inRiver(x, y) -> if (r.nextFloat() < 0.35f) dec += Decor(DecorType.GRASS, x, y, 0.7f + r.nextFloat() * 0.4f, r.nextInt(4))
+                    MobaMap.nearBase(x, y) -> Unit
+                    else -> dec += Decor(if (r.nextFloat() < 0.12f) DecorType.TREE else if (r.nextFloat() < 0.4f) DecorType.BUSH else if (r.nextFloat() < 0.5f) DecorType.FLOWER else DecorType.GRASS, x, y, 0.8f + r.nextFloat() * 0.5f, r.nextInt(4))
+                }
+            }
+            return Chunk(dec, nds, mons)
+        }
         val biome = biomeAt(x0 + CHUNK / 2, y0 + CHUNK / 2)
         fun ok(x: Float, y: Float, pathPad: Float) = x in 40f..(worldW - 40f) && y in 200f..(worldH - 40f) &&
             !nearPath(x, y, pathPad) && !inPond(x, y, 60f) &&
@@ -841,7 +905,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         }
         // Mini boss & boss utama di chunk ini
         bosses.filter { b -> b.at.x >= x0 && b.at.x < x0 + CHUNK && b.at.y >= y0 && b.at.y < y0 + CHUNK }.forEach { b ->
-            mons += FieldMonster(nextId++, dz(bossDef(b.baseId, b.name, b.level, b.rank, b.drop), b.at.x, b.at.y, true), b.at.x, b.at.y, rank = b.rank, sizeMul = if (b.rank == 2) 1.9f else 1.45f)
+            mons += FieldMonster(nextId++, dz(bossDef(b.baseId, b.name, b.level, b.rank, b.drop), b.at.x, b.at.y, true), b.at.x, b.at.y, rank = b.rank,
+                sizeMul = if (b.rank == 2 && b.baseId == "taurus_king") FINAL_SIZE else if (b.rank == 2) 1.9f else 1.45f)
         }
         return Chunk(dec, nds, mons)
     }
@@ -909,7 +974,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     /** Altar save point area aktif (null di arena). */
-    val altar: Offset? get() = if (region.landmark == Landmark.ARENA) null else region.altar
+    val altar: Offset? get() = if (region.landmark == Landmark.ARENA || region.landmark == Landmark.MOBA) null else region.altar
     private var altarArmed = true
 
     /** Login kembali: muncul tepat di depan altar save point area [r]. */
@@ -1031,6 +1096,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     /** Keluar dari pertandingan (menyerah / selesai). */
     fun leaveArena() {
         arena = null
+        moba = null
+        allies.clear()
         monsters.clear()
         effects.clear()
         // Colosseum tanpa penalti: pulih penuh
@@ -1078,7 +1145,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         buffs += b
         floats += FloatText(b.name, px, py - 150f, b.color, false)
     }
-    private val buffAtk get() = 1f + buffs.sumOf { it.atk.toDouble() }.toFloat()
+    internal val buffAtk get() = 1f + buffs.sumOf { it.atk.toDouble() }.toFloat()
     private val buffDef get() = (buffs.sumOf { it.def.toDouble() }.toFloat() +
         (if (character.hasBranch(ClassBranch.SUMMONER)) allies.count { it.alive } * 0.05f else 0f)).coerceAtMost(0.7f)
 
@@ -1164,7 +1231,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     /** Panggil sekutu Summoner sesuai rank (2: Roh Api, 3: + Golem, 4: + Phoenix). */
     private fun summonAllies() {
-        allies.clear()
+        allies.removeAll { it.companionId == null && it.mobaKind < 0 }
         val rank = character.classRank
         val kinds = buildList { add(AllyKind.SPIRIT); if (rank >= 3) add(AllyKind.GOLEM); if (rank >= 4) add(AllyKind.PHOENIX) }
         val power = basePower() * (if (rank >= 3) 1.2f else 1f)
@@ -1179,16 +1246,78 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         floats += FloatText("SUMMON: " + kinds.joinToString(" + ") { it.label }, px, py - 160f, Color(0xFFCE93D8), true)
     }
 
+    /**
+     * Anggota party NPC (disewa di Kedai Urbus) mengikuti pemain di field biasa.
+     * Tidak ikut ke Colosseum / PvP Arena. Stat dihitung ulang saat pemain naik level.
+     */
+    private fun syncCompanions() {
+        val want = if (arena == null && moba == null && region.landmark != Landmark.ARENA && region.landmark != Landmark.MOBA) character.companions else emptyList()
+        val have = allies.filter { it.isCompanion }
+        if (have.size == want.size && have.all { a -> a.companionId in want && a.lvl == character.level }) return
+        allies.removeAll { it.isCompanion && (it.companionId !in want || it.lvl != character.level) }
+        want.forEachIndexed { i, id ->
+            if (allies.any { it.companionId == id }) return@forEachIndexed
+            val def = com.aincrad.launcher.domain.model.Companions.get(id) ?: return@forEachIndexed
+            val kind = when (def.role) {
+                com.aincrad.launcher.domain.model.CompanionRole.TANK -> AllyKind.TANK
+                com.aincrad.launcher.domain.model.CompanionRole.HEALER -> AllyKind.HEALER
+                com.aincrad.launcher.domain.model.CompanionRole.RANGER -> AllyKind.RANGER
+                com.aincrad.launcher.domain.model.CompanionRole.CASTER -> AllyKind.CASTER
+                com.aincrad.launcher.domain.model.CompanionRole.FIGHTER -> AllyKind.FIGHTER
+            }
+            val ax = px - 140f + i * 140f
+            val ay = py + 90f
+            allies += Ally(nextId++, kind, ax, ay, (maxHp * kind.hpMul).roundToInt().coerceAtLeast(80),
+                (basePower() * kind.atkMul * 0.9f).roundToInt().coerceAtLeast(5),
+                (character.defense * (if (kind == AllyKind.TANK) 1.3f else 0.85f)).roundToInt()).also { a ->
+                a.look = def.look; a.name = def.name; a.companionId = id; a.lvl = character.level; a.life = Float.MAX_VALUE
+            }
+        }
+    }
+
     private fun updateAllies(dt: Float) {
         if (allies.isEmpty()) return
         val it = allies.iterator()
         var idx = 0
         while (it.hasNext()) {
             val a = it.next()
-            a.life -= dt
             a.cd = max(0f, a.cd - dt)
             a.hitFlash = max(0f, a.hitFlash - dt * 4f)
+            a.swing = max(0f, a.swing - dt * 3f)
             a.phase += dt * 6f
+            val mv = if (dt > 0f) hypot(a.x - a.prevX, a.y - a.prevY) / dt else 0f
+            a.moving += ((if (mv > 5f) 1f else 0f) - a.moving) * min(1f, dt * 8f)
+            if (a.moving > 0.3f) a.walkPhase += dt * 9f
+            a.prevX = a.x; a.prevY = a.y
+            // Unit tim biru PvP Arena dikendalikan AI arena
+            if (a.mobaKind >= 0) {
+                moba?.updateBlue(this, a, dt)
+                continue
+            }
+            // Anggota party: tumbang lalu bangkit lagi di dekat pemain
+            if (a.isCompanion) {
+                if (a.hp <= 0) {
+                    if (a.reviveT <= 0f) {
+                        a.reviveT = COMPANION_REVIVE
+                        effects += Effect(EffectType.BURST, a.x, a.y - 30f, a.kind.color, 60f, 0.5f)
+                        floats += FloatText("${a.name} tumbang!", a.x, a.y - 150f, Color(0xFFFF8A80), false)
+                    }
+                    a.reviveT -= dt
+                    if (a.reviveT <= 0f && !dead) {
+                        a.hp = a.maxHp / 2
+                        a.x = px - 90f; a.y = py + 70f
+                        effects += Effect(EffectType.HOLY, a.x, a.y - 40f, Color(0xFF69F0AE), 90f, 0.7f)
+                        floats += FloatText("${a.name} bangkit", a.x, a.y - 150f, Color(0xFF69F0AE), false)
+                    }
+                    idx++
+                    continue
+                }
+                if (dead) { idx++; continue }
+                companionAct(a, idx, dt)
+                idx++
+                continue
+            }
+            a.life -= dt
             if (!a.alive || dead) {
                 effects += Effect(EffectType.BURST, a.x, a.y - 30f, a.kind.color, 60f, 0.5f)
                 it.remove()
@@ -1198,12 +1327,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             val tgt = target?.takeIf { t -> dist(t.x, t.y, a.x, a.y) < 700f }
                 ?: monsters.filter { m -> m.alive && dist(m.x, m.y, px, py) < 520f }.minByOrNull { m -> dist(m.x, m.y, a.x, a.y) }
             if (tgt == null) {
-                // Mengikuti pemain dalam formasi
-                val ang = idx * 2.1f + time * 0.3f
-                val fx = px + kotlin.math.cos(ang) * 120f
-                val fy = py + kotlin.math.sin(ang) * 60f
-                val d = dist(a.x, a.y, fx, fy)
-                if (d > 20f) { val st = min(d, a.kind.speed * 1.3f * dt); a.x += (fx - a.x) / d * st; a.y += (fy - a.y) / d * st; a.facingLeft = fx < a.x }
+                followPlayer(a, idx, dt)
             } else {
                 val d = dist(a.x, a.y, tgt.x, tgt.y)
                 a.facingLeft = tgt.x < a.x
@@ -1221,41 +1345,114 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                             damageMonster(tgt, dmg, false, a.kind.color)
                             poison(tgt, 2f, dmg / 6)
                         }
-                        AllyKind.GOLEM -> {
-                            effects += Effect(EffectType.EARTH, tgt.x, tgt.y - 20f, a.kind.color, 70f, 0.5f)
-                            damageMonster(tgt, dmg, false, a.kind.color)
-                        }
                         AllyKind.PHOENIX -> {
                             effects += Effect(EffectType.FIRE, tgt.x, tgt.y - 30f, a.kind.color, 150f, 0.7f)
                             monsters.filter { m -> m.alive && dist(m.x, m.y, tgt.x, tgt.y) < 150f }.take(6).forEach { m ->
                                 damageMonster(m, if (m === tgt) dmg else (dmg * 0.6f).roundToInt().coerceAtLeast(1), false, a.kind.color)
                             }
                         }
+                        else -> {
+                            effects += Effect(EffectType.EARTH, tgt.x, tgt.y - 20f, a.kind.color, 70f, 0.5f)
+                            damageMonster(tgt, dmg, false, a.kind.color)
+                        }
                     }
                     if (tgt.mode != MonsterMode.CHASE && tgt.alive) { tgt.mode = MonsterMode.CHASE }
                 }
             }
             // Golem men-taunt musuh di sekitarnya (peran tank)
-            if (a.kind.taunt) {
-                a.tauntCd -= dt
-                if (a.tauntCd <= 0f) {
-                    a.tauntCd = 3f
-                    monsters.filter { m -> m.alive && m.rank < 2 && dist(m.x, m.y, a.x, a.y) < 300f }.forEach { m ->
-                        m.tauntAllyId = a.id
-                        m.tauntT = 3.5f
-                        if (m.mode != MonsterMode.CHASE) m.mode = MonsterMode.CHASE
-                    }
-                    effects += Effect(EffectType.RING, a.x, a.y - 10f, Color(0xFF90CAF9), 300f, 0.5f)
-                }
-            }
+            if (a.kind.taunt) tauntAround(a, dt)
             idx++
         }
     }
 
+    private fun followPlayer(a: Ally, idx: Int, dt: Float) {
+        val ang = idx * 2.1f + time * 0.3f
+        val fx = px + cos(ang) * 130f
+        val fy = py + sin(ang) * 70f
+        val d = dist(a.x, a.y, fx, fy)
+        if (d > 900f) { a.x = fx; a.y = fy; return }
+        if (d > 20f) { val st = min(d, a.kind.speed * (if (d > 300f) 1.8f else 1.3f) * dt); a.x += (fx - a.x) / d * st; a.y += (fy - a.y) / d * st; a.facingLeft = fx < a.x }
+    }
+
+    private fun tauntAround(a: Ally, dt: Float) {
+        a.tauntCd -= dt
+        if (a.tauntCd > 0f) return
+        a.tauntCd = if (a.isCompanion) 4f else 3f
+        monsters.filter { m -> m.alive && m.rank < 2 && dist(m.x, m.y, a.x, a.y) < 300f }.forEach { m ->
+            m.tauntAllyId = a.id
+            m.tauntT = 3.5f
+            if (m.mode != MonsterMode.CHASE) m.mode = MonsterMode.CHASE
+        }
+        effects += Effect(EffectType.RING, a.x, a.y - 10f, Color(0xFF90CAF9), 300f, 0.5f)
+    }
+
+    /** AI anggota party: tank memprovokasi, penyembuh memulihkan, pemanah & penyihir menyerang dari jauh. */
+    private fun companionAct(a: Ally, idx: Int, dt: Float) {
+        // Penyembuh: pulihkan pemain / anggota lain yang terluka
+        if (a.kind == AllyKind.HEALER && a.cd <= 0f) {
+            val hurt = allies.filter { o -> o.alive && o.isCompanion && o.hp < o.maxHp * 0.6f }.minByOrNull { o -> o.hp / o.maxHp.toFloat() }
+            if (hp < maxHp * 0.7f && dist(a.x, a.y, px, py) < 520f) {
+                a.cd = 2.2f; a.swing = 1f
+                val h = (a.atk * 2.6f).roundToInt().coerceAtLeast(maxHp / 15)
+                hp = min(maxHp, hp + h)
+                floats += FloatText("+$h", px, py - 120f, Color(0xFF69F0AE), false)
+                effects += Effect(EffectType.HEAL, px, py - 30f, Color(0xFF69F0AE), 70f, 0.7f)
+                effects += Effect(EffectType.HOLY, a.x, a.y - 60f, Color(0xFF69F0AE), 50f, 0.5f)
+                return
+            }
+            if (hurt != null && dist(a.x, a.y, hurt.x, hurt.y) < 520f) {
+                a.cd = 2.2f; a.swing = 1f
+                hurt.hp = min(hurt.maxHp, hurt.hp + (a.atk * 2.2f).roundToInt().coerceAtLeast(hurt.maxHp / 12))
+                effects += Effect(EffectType.HEAL, hurt.x, hurt.y - 30f, Color(0xFF69F0AE), 60f, 0.6f)
+                return
+            }
+        }
+        if (a.kind == AllyKind.TANK) tauntAround(a, dt)
+        val tgt = target?.takeIf { t -> t.alive && dist(t.x, t.y, a.x, a.y) < 750f }
+            ?: monsters.filter { m -> m.alive && (m.mode == MonsterMode.CHASE || dist(m.x, m.y, px, py) < 420f) && dist(m.x, m.y, px, py) < 650f }
+                .minByOrNull { m -> dist(m.x, m.y, a.x, a.y) }
+        if (tgt == null || dist(a.x, a.y, px, py) > 1100f) { followPlayer(a, idx, dt); return }
+        val d = dist(a.x, a.y, tgt.x, tgt.y)
+        a.facingLeft = tgt.x < a.x
+        val reach = a.kind.reach + (if (a.kind.reach < 100f) 20f * tgt.sizeMul else 0f)
+        if (d > reach) {
+            val st = min(d - reach + 5f, a.kind.speed * dt)
+            a.x += (tgt.x - a.x) / d * st; a.y += (tgt.y - a.y) / d * st
+            return
+        }
+        if (a.cd > 0f) return
+        a.cd = a.kind.cd
+        a.swing = 1f
+        val ang = atan2(tgt.y - a.y, tgt.x - a.x)
+        val dmg = (rollDamage(a.atk, tgt.def.defense) / buffAtk).roundToInt().coerceAtLeast(1)
+        when (a.kind) {
+            AllyKind.RANGER -> {
+                shots += Shot(a.x, a.y - 70f, tgt, ShotKind.ARROW, a.kind.color, (d / 900f).coerceIn(0.15f, 0.45f))
+                later((d / 900f).coerceIn(0.15f, 0.45f)) { damageMonster(tgt, dmg, false, a.kind.color) }
+            }
+            AllyKind.CASTER -> {
+                effects += Effect(EffectType.FIRE, tgt.x, tgt.y - 30f, a.kind.color, 140f, 0.6f)
+                monsters.filter { m -> m.alive && dist(m.x, m.y, tgt.x, tgt.y) < 150f }.take(6).forEach { m ->
+                    damageMonster(m, if (m === tgt) dmg else (dmg * 0.6f).roundToInt().coerceAtLeast(1), false, a.kind.color)
+                }
+            }
+            AllyKind.HEALER -> {
+                effects += Effect(EffectType.HOLY, tgt.x, tgt.y - 40f, a.kind.color, 60f, 0.5f)
+                damageMonster(tgt, dmg, false, a.kind.color)
+            }
+            else -> {
+                effects += Effect(EffectType.SLASH, tgt.x, tgt.y - 30f, a.kind.color, 70f, 0.3f, ang)
+                damageMonster(tgt, dmg, false, a.kind.color)
+            }
+        }
+        if (tgt.mode != MonsterMode.CHASE && tgt.alive) tgt.mode = MonsterMode.CHASE
+    }
+
     /** Monster menyerang sekutu (target taunt). */
-    private fun monsterHitAlly(m: FieldMonster, a: Ally) {
+    internal fun monsterHitAlly(m: FieldMonster, a: Ally, mul: Float = 1f) {
         m.swing = 1f
-        val dmg = rollDamage(m.def.attack, a.def).coerceAtLeast(1)
+        if (a.kind == AllyKind.CORE && moba?.exposed(false, a.lane) == false) return
+        val dmg = (rollDamage(m.def.attack, a.def) * mul).roundToInt().coerceAtLeast(1)
         a.hp = max(0, a.hp - dmg)
         a.hitFlash = 1f
         floats += FloatText("-$dmg", a.x, a.y - 80f, Color(0xFFFFAB91), false)
@@ -1700,6 +1897,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         dashCd = max(0f, dashCd - dt)
         exitCd = max(0f, exitCd - dt)
         updateClassSystems(dt)
+        syncCompanions()
+        moba?.tick(this, dt)
         arena?.let { a ->
             if (a.countdown > 0f) {
                 val before = a.countdown
@@ -1713,7 +1912,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 }
             } else if (a.result == 0) {
                 a.elapsed += dt
-                if (monsters.none { it.alive }) {
+                if (moba == null && monsters.none { it.alive }) {
                     a.result = 1
                     auto = false
                     floats += FloatText("VICTORY!", px, py - 170f, Color(0xFFFFD54F), true)
@@ -1846,7 +2045,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         if (hp < maxHp * 0.5f && skillCd[FieldSkill.FIRST_AID.ordinal] <= 0f && mp >= FieldSkill.FIRST_AID.mpCost) pressSkill(FieldSkill.FIRST_AID)
 
         val t = target ?: monsters
-            .filter { it.alive && (arena != null || !it.def.isBoss) && dist(it.x, it.y, px, py) < (if (arena != null) 9999f else 700f) }
+            .filter { it.alive && it.mobaKind != 4 && (arena != null || !it.def.isBoss) && dist(it.x, it.y, px, py) < (if (moba != null) 900f else if (arena != null) 9999f else 700f) }
             .minByOrNull { dist(it.x, it.y, px, py) }
             ?.also { targetId = it.id }
             ?: return false
@@ -1908,6 +2107,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 m.stunT -= dt
                 return@forEach
             }
+            moba?.let { mb -> mb.updateRed(this, m, dt); return@forEach }
+            if (m.isFinal) updateFinalBoss(m)
             val dPlayer = dist(m.x, m.y, px, py)
             val hard = region.floor >= 2
             val aggroRange = if (arena != null) 99999f else if (flying || inSafeZone) -1f else if (m.def.isBoss) (if (hard) 380f else 320f) else if (hard) 280f else 200f
@@ -1967,6 +2168,20 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                             }
                             return@forEach
                         }
+                        // Anggota party / summon yang lebih dekat ikut jadi sasaran
+                        val near = allies.filter { a -> a.alive }.minByOrNull { a -> dist(m.x, m.y, a.x, a.y) }
+                        if (near != null && m.rank < 2) {
+                            val da = dist(m.x, m.y, near.x, near.y)
+                            if (da < 320f && da < dPlayer - 50f) {
+                                if (da > m.reach) stepToward(m, near.x, near.y, spd * dt)
+                                else if (m.attackCd <= 0f) {
+                                    m.attackCd = if (m.def.isBoss) 1.6f else 1.4f
+                                    m.facingLeft = near.x < m.x
+                                    monsterHitAlly(m, near)
+                                }
+                                return@forEach
+                            }
+                        }
                         if (dPlayer > m.reach) {
                             stepToward(m, px, py, spd * dt)
                         } else if (m.attackCd <= 0f) {
@@ -2009,8 +2224,54 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         m.skillTimer = (when { m.rank == 2 -> 7f; m.npc != null -> 6.5f; m.elite -> 7.5f; m.skilled -> 10f + rnd.nextFloat() * 4f; else -> 9f }) * (if (m.enraged) 0.6f else 1f)
         m.facingLeft = px < m.x
         m.swing = 1f
-        floats += FloatText("AWAS! " + when { m.npc != null -> m.npc.charClass.skillName; sk != null -> sk.name; m.rank == 2 -> "Hantaman Bumi"; else -> "Serangan Area" },
+        if (m.isFinal) finalPattern(m)
+        floats += FloatText("AWAS! " + when { m.isFinal -> finalSkillName(m); m.npc != null -> m.npc.charClass.skillName; sk != null -> sk.name; m.rank == 2 -> "Hantaman Bumi"; else -> "Serangan Area" },
             m.x, m.y - monsterLabelY(m), Color(0xFFFF8A80), false)
+    }
+
+    // ---------------- Boss lantai raksasa (Asterion) ----------------
+
+    private fun finalSkillName(m: FieldMonster) = when (m.phase) { 1 -> "Kapak Kembar Asterion"; 2 -> "Badai Kapak"; else -> "Gempa Labirin" }
+
+    /** Pola serangan sesuai fase: 1 satu lingkaran besar, 2 + cincin 4 lingkaran, 3 hujan 5 lingkaran + gelombang kejut. */
+    private fun finalPattern(m: FieldMonster) {
+        m.extraCasts.clear()
+        when (m.phase) {
+            1 -> Unit
+            2 -> {
+                m.extraR = 170f
+                for (i in 0 until 4) { val a = i * 1.5708f + time; m.extraCasts += Offset(m.x + cos(a) * 380f, m.y + sin(a) * 200f) }
+            }
+            else -> {
+                m.extraR = 190f
+                for (i in 0 until 5) m.extraCasts += Offset(px + (rnd.nextFloat() - 0.5f) * 760f, py + (rnd.nextFloat() - 0.5f) * 420f)
+                m.castX = m.x; m.castY = m.y; m.castR = 470f
+            }
+        }
+        m.skillTimer *= when (m.phase) { 1 -> 1f; 2 -> 0.8f; else -> 0.6f }
+    }
+
+    /** Pergantian fase boss lantai: amukan, panggil pengawal, guncangan layar. */
+    private fun updateFinalBoss(m: FieldMonster) {
+        val f = m.hp / m.def.maxHp.toFloat()
+        val want = if (f > 0.66f) 1 else if (f > 0.33f) 2 else 3
+        if (want <= m.phase) return
+        m.phase = want
+        m.enraged = true
+        shake = 1.2f
+        m.skillTimer = 1.5f
+        effects += Effect(EffectType.RING, m.x, m.y - 20f, Color(0xFFFF1744), 700f, 1f)
+        effects += Effect(EffectType.BURST, m.x, m.y - 200f, Color(0xFFFFEA00), 300f, 0.9f)
+        floats += FloatText(if (want == 2) "FASE 2 · AMUKAN RAJA" else "FASE 3 · GEMPA LABIRIN", m.x, m.y - 520f, Color(0xFFFF1744), true)
+        val guard = Bestiary.find("taurus") ?: return
+        val n = if (want == 2) 2 else 3
+        for (i in 0 until n) {
+            val a = i * 6.283f / n + 0.4f
+            val gx = m.x + cos(a) * 420f; val gy = m.y + sin(a) * 240f
+            val def = scaledTo(guard, m.def.level - 4).let { g -> g.copy(name = "Pengawal Asterion", maxHp = (g.maxHp * 2f).toInt(), attack = (g.attack * 1.2f).toInt()) }
+            monsters += FieldMonster(nextId++, def, gx, gy, sizeMul = 1.25f, elite = true).also { g -> g.summoned = true; g.mode = MonsterMode.CHASE; g.skillTimer = 3f + i }
+            effects += Effect(EffectType.EARTH, gx, gy - 20f, Color(0xFFFF7043), 160f, 0.8f)
+        }
     }
 
     private fun monsterLabelY(m: FieldMonster) = if (m.npc != null) 190f else 150f * m.sizeMul
@@ -2021,9 +2282,16 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         val el = m.npc?.charClass?.element ?: sk?.el ?: if (m.rank == 2) Element.EARTH else Element.FIRE
         elementFx(el, m.castX, m.castY - 20f, m.castR, 0f)
         effects += Effect(EffectType.RING, m.castX, m.castY, Color(0xFFFF5252), m.castR, 0.4f)
+        m.extraCasts.forEach { c ->
+            elementFx(el, c.x, c.y - 20f, m.extraR, 0f)
+            effects += Effect(EffectType.RING, c.x, c.y, Color(0xFFFF5252), m.extraR, 0.4f)
+        }
+        if (m.extraCasts.isNotEmpty()) shake = max(shake, 0.6f)
+        val inExtra = m.extraCasts.any { c -> dist(px, py, c.x, c.y) < m.extraR + 10f }
+        allies.filter { a -> a.alive && (dist(a.x, a.y, m.castX, m.castY) < m.castR || m.extraCasts.any { c -> dist(a.x, a.y, c.x, c.y) < m.extraR }) }.forEach { a -> monsterHitAlly(m, a, 1.6f) }
+        m.extraCasts.clear()
         if (dead) return
-        allies.filter { it.alive && dist(it.x, it.y, m.castX, m.castY) < m.castR }.forEach { a -> monsterHitAlly(m, a) }
-        if (invulnT <= 0f && dist(px, py, m.castX, m.castY) < m.castR + 10f) {
+        if (invulnT <= 0f && (dist(px, py, m.castX, m.castY) < m.castR + 10f || inExtra)) {
             val mul = when { m.rank == 2 -> maxOf(2.4f, sk?.mul ?: 0f); m.npc != null -> 2.0f; sk != null -> sk.mul * (if (m.elite) 1.15f else 1f); else -> 1.8f }
             val dmg = (rollDamage((m.def.attack * mul).roundToInt(), character.defense) * (1f - buffDef)).roundToInt().coerceAtLeast(1)
             hitPlayer(dmg, m)
@@ -2300,8 +2568,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         targetId = m.id
     }
 
-    private fun damageMonster(m: FieldMonster, rawDmg: Int, crit: Boolean, tint: Color? = null) {
+    internal fun damageMonster(m: FieldMonster, rawDmg: Int, crit: Boolean, tint: Color? = null) {
         if (!m.alive) return
+        moba?.let { mb -> if (!mb.canHit(this, m)) { floats += FloatText("TERLINDUNGI", m.x, m.y - 90f, Color(0xFF90CAF9), false); return } }
         val dmg = (rawDmg * buffAtk * (if (chainTimer > 0f) 1.3f else 1f)).roundToInt().coerceAtLeast(1)
         m.hp = max(0, m.hp - dmg)
         m.hitFlash = 1f
@@ -2314,6 +2583,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             if (m.elite) floats += FloatText("ELITE TUMBANG!", m.x, m.y - 140f, Color(0xFFE040FB), true)
             if (m.npc != null) floats += FloatText("${m.def.name} TUMBANG!", m.x, m.y - 160f, Color(0xFFFFD54F), true)
             if (targetId == m.id) targetId = null
+            moba?.onRedDown(this, m)
+            if (m.isFinal) monsters.filter { it.summoned && it.alive }.forEach { it.hp = 0; it.mode = MonsterMode.DEAD; it.respawn = 1e9f }
             val luck = character.totalOf(StatType.LUK) * 0.005f
             val drop = m.def.dropItemId?.takeIf { rnd.nextFloat() < m.def.dropChance + luck }
                 ?: if (rnd.nextFloat() < GEAR_DROP_CHANCE * (if (m.elite) 3f else 1f) + luck) ItemCatalog.rollGearDrop(m.def.level, luck, rnd)?.id else null
@@ -2349,7 +2620,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         hitPlayer(dmg, m)
     }
 
-    private fun hitPlayer(dmg: Int, m: FieldMonster) {
+    internal fun hitPlayer(dmg: Int, m: FieldMonster) {
         hp = max(0, hp - dmg)
         hurtAnim = 1f
         combatTimer = 3f
@@ -2362,7 +2633,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             navX = -1f
             navArea = null
             val a = arena
-            if (a != null) {
+            val mb = moba
+            if (mb != null) {
+                respawnTimer = mb.respawnTime(character.level)
+                mb.redKills++
+                floats += FloatText("TUMBANG! Bangkit di markas…", px, py - 170f, Color(0xFFFF5252), true)
+            } else if (a != null) {
                 respawnTimer = 1e9f
                 if (a.result == 0) {
                     a.result = -1
@@ -2378,8 +2654,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     private fun respawn() {
         dead = false
-        px = spawnX
-        py = spawnY
+        val mb = moba
+        px = if (mb != null) MobaMap.blueFountain.x else spawnX
+        py = if (mb != null) MobaMap.blueFountain.y else spawnY
+        allies.filter { it.isCompanion }.forEachIndexed { i, a -> a.x = px - 120f + i * 120f; a.y = py + 80f; if (a.hp <= 0) { a.hp = a.maxHp / 2; a.reviveT = 0f } }
         petX = px - 40f
         petY = py + 10f
         updateChunks(force = true)
@@ -2389,7 +2667,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         monsters.filter { it.mode == MonsterMode.CHASE }.forEach { it.mode = MonsterMode.RETURN }
     }
 
-    private fun rollDamage(attack: Int, defense: Int): Int {
+    internal fun rollDamage(attack: Int, defense: Int): Int {
         val v = 0.85f + rnd.nextFloat() * 0.3f
         return max(1, (attack * v - defense * 0.5f).roundToInt())
     }
@@ -2448,7 +2726,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     /** @return true bila sampai tujuan. */
-    private fun stepToward(m: FieldMonster, tx: Float, ty: Float, step: Float, ghost: Boolean = false): Boolean {
+    internal fun stepToward(m: FieldMonster, tx: Float, ty: Float, step: Float, ghost: Boolean = false): Boolean {
         val d = dist(m.x, m.y, tx, ty)
         if (d <= step || d < 4f) {
             m.x = tx
@@ -2479,6 +2757,10 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         /** Kecepatan animasi serangan (1/detik): 1 ayunan ≈ 0,42 dtk. */
         const val ATTACK_RATE = 2.4f
         const val GEAR_DROP_CHANCE = 0.06f
+        /** Detik sampai anggota party yang tumbang bangkit lagi. */
+        const val COMPANION_REVIVE = 20f
+        /** Skala gambar boss lantai raksasa (Asterion). */
+        const val FINAL_SIZE = 3.1f
         /** Peluang monster Elite di Floor 2. */
         const val ELITE_CHANCE = 0.1f
         /** Pengali stat monster Floor 2. */
