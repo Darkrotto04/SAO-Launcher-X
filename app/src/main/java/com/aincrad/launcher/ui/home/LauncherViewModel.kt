@@ -1272,7 +1272,7 @@ class LauncherViewModel(
         e.gateLock = { a ->
             val ch = uiState.value.character
             when {
-                a == WorldArea.FLOOR2 -> if (ch.questIndex >= QuestBook.main.size) "Floor 2 segera hadir di update berikutnya" else "Floor 2 terkunci · kalahkan Kobold Overlord"
+                !com.aincrad.launcher.ui.world.floorOpen(ch, a.floor) -> "Floor ${a.floor} terkunci · kalahkan Kobold Overlord & selesaikan quest utama Floor 1"
                 a.city && !com.aincrad.launcher.ui.world.cityWalkable(ch, a) -> "Gerbang ${a.label} terkunci · kunjungi ${com.aincrad.launcher.ui.world.cityPrev(a)?.label ?: "kota sebelumnya"} dulu"
                 else -> null
             }
@@ -1286,7 +1286,10 @@ class LauncherViewModel(
         updateWorld { it.copy(stage = WorldStage.CITY, city = city, location = city, banner = null, statusOpen = false) }
         viewModelScope.launch {
             characterRepo.markCityVisited(city.name)
-            if (first && city != WorldArea.TOWN) {
+            if (first && city.floor == 2) {
+                soundManager.play(SaoSfx.ALERT)
+                fieldNotice("Kota baru ditemukan: ${city.label}! Selamat datang di Floor 2. Teleport ke kota ini kini terbuka.")
+            } else if (first && city != WorldArea.TOWN) {
                 soundManager.play(SaoSfx.ALERT)
                 val next = com.aincrad.launcher.ui.world.CITY_CHAIN.getOrNull(com.aincrad.launcher.ui.world.CITY_CHAIN.indexOf(city) + 1)
                 fieldNotice("Kota baru ditemukan: ${city.label}! Teleport ke kota ini kini terbuka." + (next?.let { " Berikutnya: ${it.label}." } ?: ""))
@@ -1314,6 +1317,10 @@ class LauncherViewModel(
     override fun worldGo(area: WorldArea) {
         val w = local.value.world
         val c = uiState.value.character
+        if (!com.aincrad.launcher.ui.world.floorOpen(c, area.floor)) {
+            showInfo("Floor ${area.floor} masih terkunci. Kalahkan Kobold Overlord di Labirin Kobold dan selesaikan quest utama Floor 1, lalu naik lewat Tangga Aincrad di utara Kobold Lair.")
+            return
+        }
         val from = if (w?.stage == WorldStage.MAP) w.mapReturn else w?.stage
         val inField = from == WorldStage.FIELD && engine?.arena == null
         // Kota: teleport bila sudah ditemukan, jalan kaki bila sudah terbuka
@@ -1337,10 +1344,6 @@ class LauncherViewModel(
                 if (from == WorldStage.CITY || from == WorldStage.COLOSSEUM || from == WorldStage.LOGIN || from == null) worldOpenColosseum()
                 else showInfo("Colosseum ada di gerbang setiap kota. Masuk ke kota terdekat dulu, lalu pilih Colosseum di Penjaga Gerbang.")
             }
-            area == WorldArea.FLOOR2 -> showInfo(
-                if (uiState.value.character.questIndex >= QuestBook.main.size) "Floor 2 segera hadir di update berikutnya."
-                else "Kalahkan Kobold Overlord di Labirin Kobold untuk membuka Floor 2.",
-            )
         }
     }
 
@@ -1506,7 +1509,9 @@ class LauncherViewModel(
         lastField = area
         updateWorld { it.copy(fieldArea = area, location = area) }
         val c = uiState.value.character
-        if (c.level + 4 < r.minLv) fieldNotice("Hati-hati! ${r.name} disarankan ${r.levels}.")
+        if (r.floor != com.aincrad.launcher.ui.world.field.FieldRegions.of(prev)?.floor && r.floor >= 2)
+            fieldNotice("✦ FLOOR ${r.floor} · URBUS\nMonster lebih kuat & agresif, ada monster Elite dan skill area. ${r.name} disarankan ${r.levels}.")
+        else if (c.level + 4 < r.minLv) fieldNotice("Hati-hati! ${r.name} disarankan ${r.levels}.")
     }
 
 

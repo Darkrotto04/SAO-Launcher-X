@@ -89,7 +89,7 @@ class ArenaMatch(val title: String, val total: Int, val modeLabel: String) {
     var result = 0
 }
 
-enum class DecorType { TREE, PINE, ROCK, BUSH, FLOWER, GRASS }
+enum class DecorType { TREE, PINE, ROCK, BUSH, FLOWER, GRASS, BUTTE, DEAD_TREE, REED, CRYSTAL, HAYBALE, CACTUS, TALLGRASS }
 
 class Decor(val type: DecorType, val x: Float, val y: Float, val size: Float, val variant: Int)
 
@@ -118,6 +118,10 @@ class FieldMonster(
     val sizeMul: Float = 1f,
     val npc: com.aincrad.launcher.domain.model.AvatarLook? = null,
     val ranged: Boolean = false,
+    /** Monster Elite (Floor 2+): lebih besar, kuat, selalu punya skill area. */
+    val elite: Boolean = false,
+    /** Monster biasa yang punya skill area sendiri (monster Floor 2). */
+    val skilled: Boolean = false,
 ) {
     /** Jarak serang. */
     val reach: Float = when {
@@ -125,6 +129,7 @@ class FieldMonster(
         npc != null -> 75f
         rank == 2 -> 95f
         def.isBoss -> 85f
+        def.id == "taurus" || def.id == "bull" -> 70f
         else -> 55f
     }
     /** Ayunan serangan 0..1 (animasi NPC). */
@@ -166,7 +171,7 @@ class FieldMonster(
     var prevX = homeX
     var prevY = homeY
     val alive get() = mode != MonsterMode.DEAD
-    val special get() = rank > 0 || npc != null
+    val special get() = rank > 0 || npc != null || elite || skilled
 }
 
 class FloatText(val text: String, var x: Float, var y: Float, val color: Color, val big: Boolean) {
@@ -516,7 +521,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     // ---------------- Bioma & chunk ----------------
 
-    enum class Biome { MEADOW, FOREST, HIGHLAND, SNOW, SHORE }
+    enum class Biome { MEADOW, FOREST, HIGHLAND, SNOW, SHORE, STEPPE, MESA, MARSH }
 
     private fun h01(ix: Int, iy: Int, seed: Int): Float {
         var h = ix * 374761393 + iy * 668265263 + seed * 982451653
@@ -539,12 +544,14 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     fun biomeAt(x: Float, y: Float): Biome {
         val r = region
         if (r.landmark == Landmark.ARENA) return Biome.SHORE
-        if (inPond(x, y, 520f) && !inPond(x, y, 0f)) return Biome.SHORE
+        if (inPond(x, y, 520f) && !inPond(x, y, 0f)) return if (r.base == Biome.MARSH) Biome.MARSH else Biome.SHORE
         val seed = 3 + r.area.ordinal * 7
         if (r.landmark == Landmark.LAIR && y < r.h * 0.22f + vnoise(x, 0f, 3000f, seed) * 900f) return Biome.SNOW
         val sec = r.secondary
         if (sec != null && vnoise(x, y, 3400f, seed) > 0.86f - r.secondaryAmount) return sec
-        if (r.base != Biome.HIGHLAND && vnoise(x, y, 2600f, seed + 1) > 0.8f) return Biome.HIGHLAND
+        // Petak berbatu: Floor 2 memakai batu merah (mesa), rawa tidak punya petak berbatu
+        val rocky = if (r.floor >= 2) Biome.MESA else Biome.HIGHLAND
+        if (r.base != rocky && r.base != Biome.HIGHLAND && r.base != Biome.MARSH && vnoise(x, y, 2600f, seed + 1) > 0.8f) return rocky
         return r.base
     }
 
@@ -681,6 +688,14 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     /** Skala monster ke level tertentu (stat naik per level di atas level dasarnya). */
     private fun scaledTo(def: MonsterDef, level: Int): MonsterDef {
+        val s = scaledRaw(def, level)
+        // Monster Floor 2: lebih tebal, lebih keras memukul, hadiah lebih besar
+        if (Bestiary.floor2.none { it.id == def.id }) return s
+        return s.copy(maxHp = (s.maxHp * HARD_HP).toInt(), attack = (s.attack * HARD_ATK).toInt(), defense = (s.defense * HARD_DEF).toInt(),
+            exp = (s.exp * HARD_REWARD).toLong(), col = (s.col * HARD_REWARD).toLong())
+    }
+
+    private fun scaledRaw(def: MonsterDef, level: Int): MonsterDef {
         val bonus = level - def.level
         if (bonus <= 0) return def.copy(level = level.coerceAtLeast(1))
         return def.copy(
@@ -691,6 +706,17 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             exp = (def.exp * (1f + bonus * 0.3f)).toLong(),
             col = (def.col * (1f + bonus * 0.18f)).toLong(),
         )
+    }
+
+    /** Monster biasa di area: Floor 2 punya skill area & peluang Elite. */
+    private fun spawnMob(r: Random, def: MonsterDef, x: Float, y: Float): FieldMonster {
+        val hard = region.floor >= 2 && Bestiary.floor2.any { it.id == def.id }
+        if (hard && r.nextFloat() < ELITE_CHANCE) {
+            val e = def.copy(name = "Elite ${def.name}", maxHp = (def.maxHp * 2.2f).toInt(), attack = (def.attack * 1.3f).toInt(),
+                defense = (def.defense * 1.15f).toInt(), exp = def.exp * 3, col = def.col * 3)
+            return FieldMonster(nextId++, e, x, y, sizeMul = 1.22f, elite = true).also { it.skillTimer = 3f + r.nextFloat() * 4f }
+        }
+        return FieldMonster(nextId++, def, x, y, skilled = hard).also { if (hard) it.skillTimer = 4f + r.nextFloat() * 8f }
     }
 
     private fun subAt(x: Float, y: Float): SubZone = region.zones.minBy { (it.fx * worldW - x).let { d -> d * d } + (it.fy * worldH - y).let { d -> d * d } }
@@ -708,7 +734,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     /** Statistik boss dari level & rank. Drop unik kadang-kadang (mini 15%, utama 35%). */
     fun bossDef(baseId: String, name: String, level: Int, rank: Int, drop: String?): MonsterDef {
-        val base = scaledTo(Bestiary.floor1.firstOrNull { it.id == baseId } ?: Bestiary.floor1.first(), level)
+        val base = scaledTo(Bestiary.find(baseId) ?: Bestiary.floor1.first(), level)
         return if (rank == 2) base.copy(name = name, maxHp = base.maxHp * 16, attack = (base.attack * 1.8f).toInt(), defense = (base.defense * 1.5f).toInt(),
             exp = base.exp * 15, col = base.col * 15, isBoss = true, dropItemId = drop, dropChance = if (drop != null) 0.35f else 0f)
         else base.copy(name = name, maxHp = base.maxHp * 6, attack = (base.attack * 1.4f).toInt(), defense = (base.defense * 1.25f).toInt(),
@@ -764,16 +790,30 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             Biome.HIGHLAND -> { place(DecorType.ROCK, 34, 80f, 0.9f); place(DecorType.PINE, 8, 90f); place(DecorType.GRASS, 15, 10f, 0.6f) }
             Biome.SNOW -> { place(DecorType.PINE, 34, 90f, 1f); place(DecorType.ROCK, 10, 80f) }
             Biome.SHORE -> { place(DecorType.BUSH, 6, 60f); place(DecorType.FLOWER, 12, 10f, 0.7f); place(DecorType.GRASS, 20, 10f, 0.7f) }
+            Biome.STEPPE -> {
+                place(DecorType.TALLGRASS, 70, 12f, 0.8f); place(DecorType.BUSH, 6, 70f); place(DecorType.ROCK, 4, 70f); place(DecorType.TREE, 3, 90f, 0.8f)
+                place(DecorType.FLOWER, 10, 10f, 0.6f)
+                if (reg.landmark == Landmark.PASTURE || reg.landmark == Landmark.VALLEY) place(DecorType.HAYBALE, 3, 80f, 0.9f)
+            }
+            Biome.MESA -> {
+                place(DecorType.BUTTE, 2, 160f, 0.9f); place(DecorType.ROCK, 18, 80f, 0.9f); place(DecorType.CACTUS, 9, 60f, 0.8f)
+                place(DecorType.DEAD_TREE, 3, 80f, 0.8f); place(DecorType.TALLGRASS, 12, 12f, 0.6f)
+                if (reg.landmark == Landmark.GORGE) place(DecorType.CRYSTAL, 7, 80f, 0.9f)
+            }
+            Biome.MARSH -> {
+                place(DecorType.DEAD_TREE, 14, 90f, 0.9f); place(DecorType.REED, 45, 12f, 0.8f); place(DecorType.BUSH, 6, 70f); place(DecorType.TREE, 4, 90f, 0.9f)
+            }
         }
+        if (reg.landmark == Landmark.GORGE && biome == Biome.HIGHLAND) place(DecorType.CRYSTAL, 6, 80f, 0.9f)
         // Bahan kumpul
-        val oreLand = biome == Biome.HIGHLAND || biome == Biome.SNOW || reg.landmark == Landmark.MINES
+        val oreLand = biome == Biome.HIGHLAND || biome == Biome.SNOW || biome == Biome.MESA || reg.landmark == Landmark.MINES
         repeat(if (oreLand) 5 else 2) {
             val x = x0 + r.nextFloat() * CHUNK; val y = y0 + r.nextFloat() * CHUNK
             if (ok(x, y, 60f) && !blocked(x, y, 40f)) nds += GatherNode(nextId++, if (oreLand) NodeType.ORE else NodeType.HERB, x, y)
         }
         // Kawanan monster: jenis & level mengikuti sub-zona terdekat
         val sub = subAt(x0 + CHUNK / 2, y0 + CHUNK / 2)
-        val baseDef = Bestiary.floor1.firstOrNull { it.id == sub.monsterId } ?: Bestiary.floor1.first()
+        val baseDef = Bestiary.find(sub.monsterId) ?: Bestiary.floor1.first()
         val entryDist = hypot(x0 + CHUNK / 2 - spawnX, y0 + CHUNK / 2 - spawnY)
         if (entryDist > 900f && reg.landmark != Landmark.LABYRINTH) repeat(1 + r.nextInt(2)) {
             val gx = x0 + 200f + r.nextFloat() * (CHUNK - 400f); val gy = y0 + 200f + r.nextFloat() * (CHUNK - 400f)
@@ -781,22 +821,22 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             val lv = reg.levelAt(subAt(gx, gy).difficulty)
             repeat(3 + r.nextInt(3)) {
                 val x = gx + r.nextFloat() * 360f - 180f; val y = gy + r.nextFloat() * 360f - 180f
-                if (!inPond(x, y, 40f)) mons += FieldMonster(nextId++, scaledTo(baseDef, lv + r.nextInt(3) - 1), x, y)
+                if (!inPond(x, y, 40f)) mons += spawnMob(r, scaledTo(baseDef, lv + r.nextInt(3) - 1), x, y)
             }
         }
         // Kamp tetap di pusat tiap sub-zona & penjaga dungeon
         val camps = buildList {
             reg.zones.forEach { z -> add(Triple(z.monsterId, 6, Offset(z.fx * worldW, z.fy * worldH) to reg.levelAt(z.difficulty))) }
-            if (reg.landmark == Landmark.LABYRINTH) Dungeon.guards.forEach { (p, n) -> add(Triple("kobold", n, p to reg.levelAt(subAt(p.x, p.y).difficulty))) }
+            if (reg.landmark == Landmark.LABYRINTH) Dungeon.guards.forEach { (p, n) -> val z = subAt(p.x, p.y); add(Triple(z.monsterId, n, p to reg.levelAt(z.difficulty))) }
         }
         camps.filter { (_, _, cl) -> val c = cl.first; c.x >= x0 && c.x < x0 + CHUNK && c.y >= y0 && c.y < y0 + CHUNK }.forEach { (id, n, cl) ->
             val (c, lv) = cl
-            val def = Bestiary.floor1.firstOrNull { it.id == id } ?: return@forEach
+            val def = Bestiary.find(id) ?: return@forEach
             repeat(n) {
                 var x = c.x + r.nextFloat() * 520f - 260f
                 var y = c.y + r.nextFloat() * 520f - 260f
                 if (blocked(x, y, 30f) || inPond(x, y, 40f)) { x = c.x; y = c.y }
-                mons += FieldMonster(nextId++, dz(scaledTo(def, lv + r.nextInt(3) - 1), x, y, false), x, y)
+                mons += spawnMob(r, dz(scaledTo(def, lv + r.nextInt(3) - 1), x, y, false), x, y)
             }
         }
         // Mini boss & boss utama di chunk ini
@@ -826,6 +866,9 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                         Biome.HIGHLAND -> 0xFF9E9079.toInt()
                         Biome.SNOW -> 0xFFE8F1F7.toInt()
                         Biome.SHORE -> 0xFFE3D19D.toInt()
+                        Biome.STEPPE -> 0xFFC9B45A.toInt()
+                        Biome.MESA -> 0xFFC2713E.toInt()
+                        Biome.MARSH -> 0xFF4E6B47.toInt()
                     }
                 }
                 bmp.setPixel(i, j, c)
@@ -838,6 +881,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
      * atau gerbang pertama bila tidak ada.
      */
     fun loadRegion(r: FieldRegion, from: com.aincrad.launcher.ui.world.WorldArea?) {
+        if (r.landmark == Landmark.LABYRINTH) Dungeon.use(r.floor)
         region = r
         worldW = r.w
         worldH = r.h
@@ -1865,7 +1909,8 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                 return@forEach
             }
             val dPlayer = dist(m.x, m.y, px, py)
-            val aggroRange = if (arena != null) 99999f else if (flying || inSafeZone) -1f else if (m.def.isBoss) 320f else 200f
+            val hard = region.floor >= 2
+            val aggroRange = if (arena != null) 99999f else if (flying || inSafeZone) -1f else if (m.def.isBoss) (if (hard) 380f else 320f) else if (hard) 280f else 200f
             // Skill area boss / NPC: telegraf lingkaran merah, menghindar dengan DASH
             if (m.castT > 0f) {
                 m.castT -= dt
@@ -1909,7 +1954,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                                 return@forEach
                             }
                         }
-                        val spd = (if (m.npc != null) 150f else if (m.def.isBoss) 95f else 115f) * (if (m.enraged) 1.3f else 1f) * (if (m.slowT > 0f) 0.55f else 1f)
+                        val spd = (if (m.npc != null) 150f else if (m.def.isBoss) 95f else 115f) * (if (m.enraged) 1.3f else 1f) * (if (m.slowT > 0f) 0.55f else 1f) * (if (hard) 1.15f else 1f)
                         // Diprovokasi Golem: kejar & serang sekutu itu
                         val ally = m.tauntAllyId?.let { id -> allies.firstOrNull { it.id == id && it.alive } }
                         if (ally != null) {
@@ -1925,7 +1970,7 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
                         if (dPlayer > m.reach) {
                             stepToward(m, px, py, spd * dt)
                         } else if (m.attackCd <= 0f) {
-                            m.attackCd = (if (m.npc != null) 1.15f else if (m.def.isBoss) 1.6f else 1.4f) * (if (m.enraged) 0.65f else 1f)
+                            m.attackCd = (if (m.npc != null) 1.15f else if (m.def.isBoss) 1.6f else 1.4f) * (if (m.enraged) 0.65f else 1f) * (if (hard) 0.85f else 1f)
                             m.facingLeft = px < m.x
                             monsterAttack(m)
                         }
@@ -1941,16 +1986,30 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
     }
 
     /** Mulai skill area: lingkaran telegraf di posisi pemain. */
+    /** Skill area khas tiap monster Floor 2: (nama, waktu cast, radius, berpusat di monster). */
+    private class MobSkill(val name: String, val cast: Float, val radius: Float, val self: Boolean, val mul: Float, val el: Element)
+    private fun mobSkill(m: FieldMonster): MobSkill? = when (m.def.id) {
+        "bull" -> MobSkill("Seruduk Gemuruh", 0.9f, 170f, false, 1.7f, Element.EARTH)
+        "toad" -> MobSkill("Ludah Asam", 1.0f, 150f, false, 1.6f, Element.SHADOW)
+        "lizard" -> MobSkill("Hantaman Ekor", 0.8f, 210f, true, 1.6f, Element.EARTH)
+        "scorpion" -> MobSkill("Sengat Racun", 0.85f, 130f, false, 2.0f, Element.FIRE)
+        "taurus" -> MobSkill("Gempa Kapak", 1.1f, 230f, false, 1.8f, Element.EARTH)
+        "taurus_king" -> MobSkill("Kapak Kembar Asterion", 1.1f, 320f, false, 2.6f, Element.LIGHTNING)
+        else -> null
+    }
+
     private fun startCast(m: FieldMonster) {
-        m.castTotal = when { m.rank == 2 -> if (m.enraged) 1.0f else 1.3f; m.npc != null -> 0.9f; else -> 1.1f }
+        val sk = mobSkill(m)
+        m.castTotal = when { m.rank == 2 -> if (m.enraged) 1.0f else 1.3f; m.npc != null -> 0.9f; sk != null -> sk.cast; else -> 1.1f }
         m.castT = m.castTotal
-        m.castR = when { m.rank == 2 -> 280f; m.npc != null -> 160f; else -> 180f }
-        m.castX = px
-        m.castY = py
-        m.skillTimer = (when { m.rank == 2 -> 7f; m.npc != null -> 6.5f; else -> 9f }) * (if (m.enraged) 0.6f else 1f)
+        m.castR = when { m.rank == 2 -> sk?.radius?.coerceAtLeast(280f) ?: 280f; m.npc != null -> 160f; sk != null -> sk.radius * (if (m.elite) 1.2f else 1f); else -> 180f }
+        val self = sk?.self == true && m.rank != 2
+        m.castX = if (self) m.x else px
+        m.castY = if (self) m.y else py
+        m.skillTimer = (when { m.rank == 2 -> 7f; m.npc != null -> 6.5f; m.elite -> 7.5f; m.skilled -> 10f + rnd.nextFloat() * 4f; else -> 9f }) * (if (m.enraged) 0.6f else 1f)
         m.facingLeft = px < m.x
         m.swing = 1f
-        floats += FloatText("AWAS! " + when { m.rank == 2 -> "Hantaman Bumi"; m.npc != null -> m.npc.charClass.skillName; else -> "Serangan Area" },
+        floats += FloatText("AWAS! " + when { m.npc != null -> m.npc.charClass.skillName; sk != null -> sk.name; m.rank == 2 -> "Hantaman Bumi"; else -> "Serangan Area" },
             m.x, m.y - monsterLabelY(m), Color(0xFFFF8A80), false)
     }
 
@@ -1958,13 +2017,14 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
 
     /** Akhir cast: kena bila pemain masih di dalam lingkaran. */
     private fun resolveCast(m: FieldMonster) {
-        val el = m.npc?.charClass?.element ?: if (m.rank == 2) Element.EARTH else Element.FIRE
+        val sk = mobSkill(m)
+        val el = m.npc?.charClass?.element ?: sk?.el ?: if (m.rank == 2) Element.EARTH else Element.FIRE
         elementFx(el, m.castX, m.castY - 20f, m.castR, 0f)
         effects += Effect(EffectType.RING, m.castX, m.castY, Color(0xFFFF5252), m.castR, 0.4f)
         if (dead) return
         allies.filter { it.alive && dist(it.x, it.y, m.castX, m.castY) < m.castR }.forEach { a -> monsterHitAlly(m, a) }
         if (invulnT <= 0f && dist(px, py, m.castX, m.castY) < m.castR + 10f) {
-            val mul = when { m.rank == 2 -> 2.4f; m.npc != null -> 2.0f; else -> 1.8f }
+            val mul = when { m.rank == 2 -> maxOf(2.4f, sk?.mul ?: 0f); m.npc != null -> 2.0f; sk != null -> sk.mul * (if (m.elite) 1.15f else 1f); else -> 1.8f }
             val dmg = (rollDamage((m.def.attack * mul).roundToInt(), character.defense) * (1f - buffDef)).roundToInt().coerceAtLeast(1)
             hitPlayer(dmg, m)
         } else {
@@ -2251,11 +2311,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             m.respawn = if (arena != null) 1e9f else when (m.rank) { 2 -> 300f; 1 -> 120f; else -> if (m.def.isBoss) 60f else 10f }
             m.castT = 0f
             if (m.rank > 0 && arena == null) floats += FloatText(if (m.rank == 2) "BOSS UTAMA KALAH!" else "MINI BOSS KALAH!", m.x, m.y - 140f, Color(0xFFFFD54F), true)
+            if (m.elite) floats += FloatText("ELITE TUMBANG!", m.x, m.y - 140f, Color(0xFFE040FB), true)
             if (m.npc != null) floats += FloatText("${m.def.name} TUMBANG!", m.x, m.y - 160f, Color(0xFFFFD54F), true)
             if (targetId == m.id) targetId = null
             val luck = character.totalOf(StatType.LUK) * 0.005f
             val drop = m.def.dropItemId?.takeIf { rnd.nextFloat() < m.def.dropChance + luck }
-                ?: if (rnd.nextFloat() < GEAR_DROP_CHANCE + luck) ItemCatalog.rollGearDrop(m.def.level, luck, rnd)?.id else null
+                ?: if (rnd.nextFloat() < GEAR_DROP_CHANCE * (if (m.elite) 3f else 1f) + luck) ItemCatalog.rollGearDrop(m.def.level, luck, rnd)?.id else null
             floats += FloatText("+${m.def.exp} EXP", m.x, m.y - 100f, Color(0xFFB2FF59), false)
             effects += Effect(EffectType.BURST, m.x, m.y - 20f, Color(0xFFFFFFFF), 60f, 0.4f)
             events.onKill(m.def, drop)
@@ -2343,7 +2404,12 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
             return dNew < r && dNew < hypot(ox - cx, (oy - cy) * 1.7f)
         }
         for (d in decor) {
-            val r = when (d.type) { DecorType.TREE -> 26f * d.size; DecorType.PINE -> 20f * d.size; DecorType.ROCK -> 36f * d.size; else -> 0f }
+            val r = when (d.type) {
+                DecorType.TREE -> 26f * d.size; DecorType.PINE -> 20f * d.size; DecorType.ROCK -> 36f * d.size
+                DecorType.BUTTE -> 200f * d.size; DecorType.DEAD_TREE -> 18f * d.size; DecorType.CRYSTAL -> 30f * d.size
+                DecorType.HAYBALE -> 34f * d.size; DecorType.CACTUS -> 16f * d.size
+                else -> 0f
+            }
             if (r > 0f && near(d.x, d.y, r + 12f)) return true
         }
         if (arena == null) for (m in monsters) if (m.alive && near(m.x, m.y, 30f * m.sizeMul + (if (m.def.isBoss) 20f else 0f))) return true
@@ -2413,6 +2479,13 @@ class FieldEngine(private val events: FieldEvents, seed: Int = 1406) {
         /** Kecepatan animasi serangan (1/detik): 1 ayunan ≈ 0,42 dtk. */
         const val ATTACK_RATE = 2.4f
         const val GEAR_DROP_CHANCE = 0.06f
+        /** Peluang monster Elite di Floor 2. */
+        const val ELITE_CHANCE = 0.1f
+        /** Pengali stat monster Floor 2. */
+        const val HARD_HP = 1.2f
+        const val HARD_ATK = 1.15f
+        const val HARD_DEF = 1.1f
+        const val HARD_REWARD = 1.2f
 
         fun dist(x1: Float, y1: Float, x2: Float, y2: Float) = hypot(x1 - x2, y1 - y2)
 

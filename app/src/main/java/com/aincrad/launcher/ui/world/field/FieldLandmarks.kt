@@ -59,7 +59,7 @@ internal fun landmarkProps(engine: FieldEngine, view: androidx.compose.ui.geomet
             }
             if (near(c.x, c.y, 300f)) out += Prop(c.y) { drawBonfire(c, t) }
         }
-        else -> Unit
+        else -> landmarkPropsF2(engine, { x, y, rad -> near(x, y, rad) }, out)
     }
     return out
 }
@@ -73,7 +73,7 @@ private fun DrawScope.drawGate(engine: FieldEngine, g: FieldGate, tm: TextMeasur
     val lock = engine.gateLock(g.target)
     val core = when {
         lock != null -> Color(0xFFFF5252)
-        g.target == WorldArea.FLOOR2 -> Color(0xFFB388FF)
+        g.target.floor != engine.region.floor -> Color(0xFFB388FF)
         g.target.city -> Color(0xFFFFD54F)
         else -> Color(0xFF4DD0E1)
     }
@@ -135,7 +135,8 @@ private fun DrawScope.drawGate(engine: FieldEngine, g: FieldGate, tm: TextMeasur
     val region = FieldRegions.of(g.target)
     val sub = when {
         lock != null -> "TERKUNCI"
-        g.target == WorldArea.FLOOR2 -> "Lantai berikutnya"
+        g.target.floor > engine.region.floor -> "Tangga Aincrad · naik ke Floor ${g.target.floor}"
+        g.target.floor < engine.region.floor -> "Tangga Aincrad · turun ke Floor ${g.target.floor}"
         g.target.city -> "Kota · Safe Zone"
         region != null -> region.levels
         else -> ""

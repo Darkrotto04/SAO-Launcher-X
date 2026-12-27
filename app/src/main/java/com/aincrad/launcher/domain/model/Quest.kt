@@ -266,6 +266,13 @@ object QuestBook {
         QuestDef("q6", "Sarang Tawon", "Kalahkan Giant Hornet.", QuestType.KILL, "hornet", 4, 200, 150),
         QuestDef("q7", "Pemburu Kobold", "Kalahkan Kobold Scout di utara.", QuestType.KILL, "kobold", 5, 280, 220, rewardItemId = "steel_rapier"),
         QuestDef("q8", "Penguasa Lantai", "Kalahkan Kobold Chieftain di sarang barat laut.", QuestType.KILL, "chief", 1, 700, 600, rewardItemId = "knight_shield"),
+        // ---------------- Floor 2: Urbus ----------------
+        QuestDef("q9", "Tangga ke Urbus", "Naik Tangga Aincrad dan kalahkan Thunder Bull di Padang Banteng.", QuestType.KILL, "bull", 6, 4_000, 3_000, rewardBag = mapOf(BagItems.HP_POTION to 10)),
+        QuestDef("q10", "Katak Kolam Ternak", "Basmi Mire Toad di kolam Padang Banteng.", QuestType.KILL, "toad", 6, 4_600, 3_400, rewardBag = mapOf(BagItems.MP_POTION to 10)),
+        QuestDef("q11", "Sisik Meja Batu", "Kalahkan Stone Lizard di Dataran Meja Batu.", QuestType.KILL, "lizard", 6, 5_400, 4_000),
+        QuestDef("q12", "Sengat Ngarai", "Kalahkan Red Scorpion di Ngarai Angin.", QuestType.KILL, "scorpion", 6, 6_200, 4_600),
+        QuestDef("q13", "Pasukan Tanduk", "Usir Taurus Warrior dari Lembah Taran.", QuestType.KILL, "taurus", 8, 7_500, 5_500),
+        QuestDef("q14", "Raja Labirin", "Kalahkan Asterion, Raja Taurus di Labirin Taurus.", QuestType.KILL, "taurus_king", 1, 20_000, 15_000),
     ).map { it.copy(category = QuestCategory.MAIN) }
 
     fun get(index: Int): QuestDef? = main.getOrNull(index)

@@ -63,6 +63,18 @@ internal fun DrawScope.drawMonsterChibi(m: FieldMonster, forceRight: Boolean = f
         drawOval(Brush.radialGradient(listOf((if (m.def.isBoss) Color(0xFFFF1744) else Color(0xFFB388FF)).copy(alpha = a), Color.Transparent), center = Offset(x, y - 10f), radius = 90f),
             topLeft = Offset(x - 90f, y - 40f), size = Size(180f, 70f))
     }
+    // Elite: lingkar sihir magenta berputar di tanah + percikan naik
+    if (m.elite) {
+        val a = 0.45f + sin(ph * 1.3f) * 0.15f
+        drawOval(Brush.radialGradient(listOf(Color(0xFFE040FB).copy(alpha = a), Color.Transparent), center = Offset(x, y - 6f), radius = 110f),
+            topLeft = Offset(x - 110f, y - 46f), size = Size(220f, 84f))
+        drawOval(Color(0xFFEA80FC).copy(alpha = 0.8f), topLeft = Offset(x - 62f, y - 18f), size = Size(124f, 36f), style = Stroke(3f))
+        for (i in 0 until 6) {
+            val k = ((ph * 0.25f + i / 6f) % 1f)
+            val an = i * 1.05f + ph * 0.6f
+            drawCircle(Color(0xFFF3E5F5).copy(alpha = 1f - k), radius = 3f, center = Offset(x + cos(an) * 48f, y - 10f - k * 110f))
+        }
+    }
     drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(x - 40f, y - 9f), size = Size(80f, 20f))
 
     when (m.def.id) {
@@ -255,6 +267,223 @@ internal fun DrawScope.drawMonsterChibi(m: FieldMonster, forceRight: Boolean = f
             for (i in 0 until 4) {
                 val a = i * 1.6f + ph * 0.1f
                 drawCircle(Color(0xFFF48FB1), radius = 4f, center = Offset(x + cos(a) * 30f + sway, y - 140f + sin(a) * 18f))
+            }
+        }
+        "bull" -> {
+            val bob = sin(ph) * 2.5f
+            // Kaki & kuku
+            listOf(-30f, -12f, 14f, 32f).forEachIndexed { i, lx ->
+                val sw = sin(ph + i * 1.6f) * 6f
+                drawRoundRectSafe(t(Color(0xFF3E2A20)), Offset(x + lx - 7f + sw, y - 28f), Size(14f, 28f), 6f)
+                drawOval(Color(0xFF1B120E), topLeft = Offset(x + lx - 8f + sw, y - 6f), size = Size(16f, 8f))
+            }
+            // Ekor berjumbai
+            val tb = Offset(x - dir * 52f, y - 58f + bob)
+            drawLine(t(Color(0xFF3E2A20)), tb, Offset(tb.x - dir * 12f, tb.y + 30f + sin(ph) * 4f), strokeWidth = 4f, cap = StrokeCap.Round)
+            drawOval(t(Color(0xFF1B120E)), topLeft = Offset(tb.x - dir * 12f - 6f, tb.y + 26f + sin(ph) * 4f), size = Size(12f, 16f))
+            // Badan besar + punuk
+            ball(Offset(x - dir * 8f, y - 50f + bob), 52f, 32f, t(Color(0xFF5D4037)), t(Color(0xFFA1887F)), t(Color(0xFF2B1B14)))
+            ball(Offset(x + dir * 16f, y - 70f + bob), 28f, 20f, t(Color(0xFF4E342E)), t(Color(0xFF8D6E63)), t(Color(0xFF241610)), 2.5f)
+            // Garis petir di badan
+            val bolt = Path().apply {
+                moveTo(x - dir * 40f, y - 62f + bob); lineTo(x - dir * 20f, y - 52f + bob); lineTo(x - dir * 26f, y - 46f + bob)
+                lineTo(x + dir * 4f, y - 36f + bob); lineTo(x - dir * 4f, y - 48f + bob); lineTo(x - dir * 18f, y - 58f + bob); close()
+            }
+            drawPath(bolt, Color(0xFF4FC3F7).copy(alpha = 0.75f + sin(ph * 3f) * 0.2f))
+            drawOval(t(Color(0xFFD7CCC8)).copy(alpha = 0.6f), topLeft = Offset(x - dir * 8f - 30f, y - 34f + bob), size = Size(60f, 14f)) // perut
+            // Kepala
+            val hc = Offset(x + dir * 46f, y - 56f + bob)
+            ball(hc, 26f, 24f, t(Color(0xFF6D4C41)), t(Color(0xFFBCAAA4)), t(Color(0xFF3E2723)))
+            // Tanduk melengkung
+            listOf(-1f, 1f).forEach { s2 ->
+                val horn = Path().apply {
+                    moveTo(hc.x + s2 * 10f, hc.y - 16f)
+                    cubicTo(hc.x + s2 * 34f, hc.y - 20f, hc.x + s2 * 44f, hc.y - 34f, hc.x + s2 * 38f, hc.y - 52f)
+                    cubicTo(hc.x + s2 * 34f, hc.y - 36f, hc.x + s2 * 24f, hc.y - 28f, hc.x + s2 * 12f, hc.y - 8f)
+                    close()
+                }
+                drawPath(horn, Brush.linearGradient(listOf(Color(0xFFFFF8E1), Color(0xFFBCAAA4)), start = Offset(hc.x, hc.y - 10f), end = Offset(hc.x + s2 * 40f, hc.y - 50f)))
+                drawPath(horn, Outline, style = Stroke(2.5f))
+            }
+            ball(Offset(hc.x + dir * 16f, hc.y + 10f), 15f, 11f, t(Color(0xFFD7B9A0)), Color.White, t(Color(0xFF8D6E63)), 2.5f)
+            drawCircle(Outline, radius = 2.5f, center = Offset(hc.x + dir * 12f, hc.y + 10f)); drawCircle(Outline, radius = 2.5f, center = Offset(hc.x + dir * 21f, hc.y + 10f))
+            drawArc(Color(0xFFFFC107), 0f, 180f, false, topLeft = Offset(hc.x + dir * 16f - 7f, hc.y + 12f), size = Size(14f, 12f), style = Stroke(3f)) // cincin hidung
+            animeEye(Offset(hc.x - 6f + dir * 4f, hc.y - 5f), 7f, Color(0xFFFF3D00), dir, angry = true)
+            animeEye(Offset(hc.x + 9f + dir * 4f, hc.y - 5f), 7f, Color(0xFFFF3D00), dir, angry = true)
+            // Percikan listrik di tanduk
+            if (sin(ph * 2.3f) > 0.4f) listOf(-1f, 1f).forEach { s2 ->
+                val p0 = Offset(hc.x + s2 * 38f, hc.y - 52f)
+                drawLine(Color(0xFFB3E5FC), p0, Offset(p0.x + s2 * 10f, p0.y - 8f), strokeWidth = 2.5f)
+                drawLine(Color(0xFFB3E5FC), Offset(p0.x + s2 * 10f, p0.y - 8f), Offset(p0.x + s2 * 4f, p0.y - 18f), strokeWidth = 2.5f)
+            }
+        }
+        "toad" -> {
+            val puff = (sin(ph * 1.4f) + 1f) / 2f
+            val hop = kotlin.math.abs(sin(ph * 0.7f)) * 4f
+            val cy = y - 30f - hop
+            // Kaki belakang
+            listOf(-1f, 1f).forEach { s2 -> ball(Offset(x + s2 * 38f, y - 14f), 20f, 13f, t(Color(0xFF55702A)), t(Color(0xFFA5C46A)), t(Color(0xFF2C3D14)), 2.5f) }
+            // Badan
+            ball(Offset(x, cy), 46f, 30f, t(Color(0xFF6B8E23)), t(Color(0xFFC5E1A5)), t(Color(0xFF33461A)))
+            drawOval(t(Color(0xFFE6EE9C)).copy(alpha = 0.7f), topLeft = Offset(x - 26f, cy + 4f), size = Size(52f, 20f)) // perut
+            // Bintil racun ungu
+            listOf(Offset(-20f, -18f), Offset(6f, -24f), Offset(24f, -12f), Offset(-30f, -4f), Offset(14f, -4f)).forEach { o ->
+                drawCircle(t(Color(0xFF8E24AA)), radius = 5f, center = Offset(x + o.x, cy + o.y))
+                drawCircle(Color.White.copy(alpha = 0.4f), radius = 1.8f, center = Offset(x + o.x - 1.5f, cy + o.y - 1.5f))
+            }
+            // Kantung tenggorokan
+            drawOval(Color(0xFFFFF59D).copy(alpha = 0.85f), topLeft = Offset(x + dir * 22f - 14f - puff * 4f, cy + 6f), size = Size(28f + puff * 8f, 16f + puff * 8f))
+            drawOval(Outline, topLeft = Offset(x + dir * 22f - 14f - puff * 4f, cy + 6f), size = Size(28f + puff * 8f, 16f + puff * 8f), style = Stroke(2f))
+            // Kaki depan
+            listOf(-1f, 1f).forEach { s2 -> drawLine(t(Color(0xFF55702A)), Offset(x + dir * 18f + s2 * 14f, cy + 18f), Offset(x + dir * 22f + s2 * 18f, y - 2f), strokeWidth = 8f, cap = StrokeCap.Round) }
+            // Mata menonjol
+            listOf(-1f, 1f).forEach { s2 ->
+                val ec = Offset(x + dir * 14f + s2 * 14f, cy - 26f)
+                ball(ec, 13f, 12f, t(Color(0xFF7CA32E)), t(Color(0xFFDCEDC8)), t(Color(0xFF3B5217)), 2.5f)
+                animeEye(Offset(ec.x + dir * 2f, ec.y - 1f), 7f, Color(0xFFFFD600), dir)
+            }
+            // Mulut lebar
+            drawArc(Outline, 10f, 160f, false, topLeft = Offset(x + dir * 10f - 26f, cy - 14f), size = Size(52f, 22f), style = Stroke(3f, cap = StrokeCap.Round))
+        }
+        "lizard" -> {
+            val bob = sin(ph) * 1.5f
+            val sway = sin(ph * 0.8f) * 8f
+            // Ekor panjang meruncing
+            val tail = Path().apply {
+                moveTo(x - dir * 30f, y - 34f + bob)
+                quadraticBezierTo(x - dir * 70f, y - 30f + sway, x - dir * 104f, y - 14f + sway)
+                quadraticBezierTo(x - dir * 68f, y - 14f + sway * 0.5f, x - dir * 30f, y - 18f + bob)
+                close()
+            }
+            drawPath(tail, Brush.linearGradient(listOf(t(Color(0xFF8D7B68)), t(Color(0xFF5D4E3F))), start = Offset(x, y - 30f), end = Offset(x - dir * 100f, y - 14f)))
+            drawPath(tail, Outline, style = Stroke(2.5f))
+            // Kaki terbuka ke samping
+            listOf(-26f, 22f).forEachIndexed { i, lx ->
+                listOf(-1f, 1f).forEach { s2 ->
+                    val sw = sin(ph + i * 2f + s2) * 6f
+                    val k0 = Offset(x + lx, y - 26f)
+                    val k1 = Offset(x + lx + sw + s2 * 6f, y - 4f)
+                    drawLine(t(Color(0xFF6D5D4C)), k0, k1, strokeWidth = 9f, cap = StrokeCap.Round)
+                    for (c in -1..1) drawLine(Color(0xFFEFEBE9), k1, Offset(k1.x + c * 5f + dir * 4f, k1.y + 4f), strokeWidth = 2f, cap = StrokeCap.Round)
+                }
+            }
+            // Badan rendah
+            ball(Offset(x, y - 30f + bob), 46f, 20f, t(Color(0xFF9E8B74)), t(Color(0xFFD7CCC8)), t(Color(0xFF4E4234)))
+            // Pelat batu di punggung
+            for (i in 0 until 5) {
+                val px0 = x - dir * 30f + dir * i * 15f
+                val h = 14f + (i % 2) * 6f
+                val plate = Path().apply { moveTo(px0 - 8f, y - 44f + bob); lineTo(px0, y - 44f - h + bob); lineTo(px0 + 8f, y - 44f + bob); close() }
+                drawPath(plate, Brush.verticalGradient(listOf(Color(0xFFCFD8DC), Color(0xFF78909C)), startY = y - 44f - h, endY = y - 44f))
+                drawPath(plate, Outline, style = Stroke(2f))
+            }
+            // Kepala
+            val hc = Offset(x + dir * 48f, y - 34f + bob)
+            ball(hc, 24f, 15f, t(Color(0xFFA1907A)), t(Color(0xFFE0D7CC)), t(Color(0xFF5D4E3F)))
+            drawLine(Outline, Offset(hc.x + dir * 2f, hc.y + 6f), Offset(hc.x + dir * 22f, hc.y + 4f), strokeWidth = 2.5f, cap = StrokeCap.Round)
+            listOf(-8f, 4f).forEach { hx -> drawPath(Path().apply { moveTo(hc.x + hx - 4f, hc.y - 12f); lineTo(hc.x + hx - dir * 6f, hc.y - 24f); lineTo(hc.x + hx + 4f, hc.y - 12f); close() }, Color(0xFFB0BEC5)) }
+            animeEye(Offset(hc.x + dir * 4f, hc.y - 4f), 6.5f, Color(0xFFFF9100), dir, angry = true)
+            // Lidah sesekali
+            if (sin(ph * 1.7f) > 0.75f) drawLine(Color(0xFFE91E63), Offset(hc.x + dir * 22f, hc.y + 4f), Offset(hc.x + dir * 36f, hc.y + 2f), strokeWidth = 2.5f, cap = StrokeCap.Round)
+        }
+        "scorpion" -> {
+            val bob = sin(ph) * 1.5f
+            // Kaki 3 pasang
+            for (i in 0 until 3) listOf(-1f, 1f).forEach { s2 ->
+                val sw = sin(ph * 1.4f + i * 1.3f + s2) * 5f
+                val k0 = Offset(x - dir * 8f + dir * (i - 1) * 14f, y - 22f)
+                val knee = Offset(k0.x + s2 * 16f + sw, y - 30f)
+                val foot = Offset(k0.x + s2 * 26f + sw, y - 2f)
+                drawLine(t(Color(0xFF8E1B1B)), k0, knee, strokeWidth = 5f, cap = StrokeCap.Round)
+                drawLine(t(Color(0xFF8E1B1B)), knee, foot, strokeWidth = 4f, cap = StrokeCap.Round)
+            }
+            // Badan bersegmen
+            ball(Offset(x - dir * 6f, y - 24f + bob), 34f, 17f, t(Color(0xFFC62828)), t(Color(0xFFFF8A80)), t(Color(0xFF5D0F0F)))
+            for (i in -1..1) drawArc(Outline.copy(alpha = 0.6f), 200f, 140f, false, topLeft = Offset(x - dir * 6f + i * 14f - 10f, y - 38f + bob), size = Size(20f, 28f), style = Stroke(2.5f))
+            // Ekor melengkung (5 ruas) + sengat bercahaya
+            val curl = sin(ph * 0.9f) * 0.15f
+            var prev = Offset(x - dir * 34f, y - 28f + bob)
+            for (i in 1..5) {
+                val a = (-0.3f - i * 0.48f - curl) // radian, naik melengkung ke depan
+                val seg = Offset(prev.x - dir * cos(a) * 15f, prev.y + sin(a) * 15f)
+                ball(seg, 10f - i * 0.8f, 9f - i * 0.7f, t(Color(0xFFD32F2F)), t(Color(0xFFFFAB91)), t(Color(0xFF6D1010)), 2f)
+                prev = seg
+            }
+            val glow = 0.6f + sin(ph * 2.5f) * 0.3f
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFC6FF00).copy(alpha = glow), Color.Transparent), center = prev, radius = 22f), radius = 22f, center = prev)
+            drawPath(Path().apply { moveTo(prev.x - 5f, prev.y); lineTo(prev.x + dir * 16f, prev.y + 10f); lineTo(prev.x + 5f, prev.y + 4f); close() }, Color(0xFF263238))
+            // Capit
+            listOf(-1f, 1f).forEach { s2 ->
+                val sh = Offset(x + dir * 22f, y - 22f + bob + s2 * 6f)
+                val el = Offset(sh.x + dir * 18f, sh.y + s2 * 10f - 6f)
+                drawLine(t(Color(0xFFB71C1C)), sh, el, strokeWidth = 7f, cap = StrokeCap.Round)
+                val open = (sin(ph * 2f + s2) + 1f) * 0.15f
+                ball(Offset(el.x + dir * 12f, el.y), 13f, 9f, t(Color(0xFFD32F2F)), t(Color(0xFFFFCDD2)), t(Color(0xFF6D1010)), 2f)
+                drawLine(Outline, Offset(el.x + dir * 16f, el.y), Offset(el.x + dir * 30f, el.y - 6f - open * 20f), strokeWidth = 4f, cap = StrokeCap.Round)
+                drawLine(Outline, Offset(el.x + dir * 16f, el.y + 2f), Offset(el.x + dir * 30f, el.y + 6f + open * 20f), strokeWidth = 4f, cap = StrokeCap.Round)
+            }
+            animeEye(Offset(x + dir * 14f, y - 34f + bob), 5f, Color(0xFF212121), dir, angry = true)
+            animeEye(Offset(x + dir * 24f, y - 33f + bob), 5f, Color(0xFF212121), dir, angry = true)
+        }
+        "taurus", "taurus_king" -> {
+            val king = m.def.id == "taurus_king"
+            val k = if (king) 1.5f else 1.1f
+            val bob = sin(ph) * 2f * k
+            val skin = if (king) Color(0xFF4E2A1A) else Color(0xFF8D5524)
+            // Jubah raja di belakang
+            if (king) drawPath(Path().apply { moveTo(x - 30f * k, y - 100f * k + bob); lineTo(x - 44f * k, y - 4f); lineTo(x + 40f * k, y - 4f); lineTo(x + 26f * k, y - 100f * k + bob); close() },
+                Brush.verticalGradient(listOf(Color(0xFF8E1B1B), Color(0xFF3A0A0A)), startY = y - 100f * k, endY = y))
+            // Kaki tebal berkuku
+            listOf(-1f, 1f).forEach { s2 ->
+                val sw = sin(ph + (if (s2 > 0) 0f else 3.14f)) * 6f * k
+                drawLine(t(lerp(skin, Color.Black, 0.3f)), Offset(x + s2 * 12f * k, y - 44f * k), Offset(x + s2 * 13f * k + sw, y - 8f), strokeWidth = 15f * k, cap = StrokeCap.Round)
+                drawOval(Color(0xFF1B120E), topLeft = Offset(x + s2 * 13f * k + sw - 9f * k, y - 10f), size = Size(18f * k, 10f))
+            }
+            // Cawat / rok zirah
+            drawPath(Path().apply { moveTo(x - 24f * k, y - 54f * k + bob); lineTo(x - 28f * k, y - 30f * k); lineTo(x + 28f * k, y - 30f * k); lineTo(x + 24f * k, y - 54f * k + bob); close() },
+                if (king) Color(0xFFB8860B) else Color(0xFF5D4037))
+            // Lengan belakang
+            drawLine(t(lerp(skin, Color.Black, 0.25f)), Offset(x - dir * 24f * k, y - 92f * k + bob), Offset(x - dir * 30f * k, y - 52f * k + bob), strokeWidth = 13f * k, cap = StrokeCap.Round)
+            // Badan berotot
+            ball(Offset(x, y - 78f * k + bob), 31f * k, 32f * k, t(skin), t(lerp(skin, Color.White, 0.4f)), t(lerp(skin, Color.Black, 0.45f)))
+            drawArc(Outline.copy(alpha = 0.5f), 20f, 140f, false, topLeft = Offset(x - 20f * k, y - 100f * k + bob), size = Size(18f * k, 16f * k), style = Stroke(2f))
+            drawArc(Outline.copy(alpha = 0.5f), 20f, 140f, false, topLeft = Offset(x + 2f * k, y - 100f * k + bob), size = Size(18f * k, 16f * k), style = Stroke(2f))
+            drawRect(Color(0xFF3E2723), topLeft = Offset(x - 28f * k, y - 60f * k + bob), size = Size(56f * k, 8f * k))
+            drawCircle(Color(0xFFFFC107), radius = 5f * k, center = Offset(x, y - 56f * k + bob))
+            if (king) listOf(-1f, 1f).forEach { s2 -> ball(Offset(x + s2 * 28f * k, y - 102f * k + bob), 14f * k, 10f * k, Color(0xFFFFD54F), Color(0xFFFFF8E1), Color(0xFFB8860B), 2.5f) }
+            // Kepala banteng
+            val hc = Offset(x + dir * 4f * k, y - 122f * k + bob)
+            ball(hc, 22f * k, 21f * k, t(lerp(skin, Color.Black, 0.15f)), t(lerp(skin, Color.White, 0.35f)), t(lerp(skin, Color.Black, 0.5f)))
+            ball(Offset(hc.x + dir * 13f * k, hc.y + 10f * k), 13f * k, 10f * k, t(Color(0xFFC9A27E)), Color.White, t(Color(0xFF8D6E63)), 2.5f)
+            drawArc(Color(0xFFFFC107), 0f, 180f, false, topLeft = Offset(hc.x + dir * 13f * k - 6f * k, hc.y + 12f * k), size = Size(12f * k, 10f * k), style = Stroke(2.5f))
+            listOf(-1f, 1f).forEach { s2 ->
+                val horn = Path().apply {
+                    moveTo(hc.x + s2 * 12f * k, hc.y - 12f * k)
+                    cubicTo(hc.x + s2 * 34f * k, hc.y - 14f * k, hc.x + s2 * 40f * k, hc.y - 30f * k, hc.x + s2 * 30f * k, hc.y - 46f * k)
+                    cubicTo(hc.x + s2 * 30f * k, hc.y - 30f * k, hc.x + s2 * 22f * k, hc.y - 22f * k, hc.x + s2 * 10f * k, hc.y - 4f * k)
+                    close()
+                }
+                drawPath(horn, Brush.linearGradient(listOf(Color(0xFFFFF8E1), if (king) Color(0xFFFFB300) else Color(0xFF9E9E9E)), start = hc, end = Offset(hc.x + s2 * 30f * k, hc.y - 46f * k)))
+                drawPath(horn, Outline, style = Stroke(2.5f))
+            }
+            animeEye(Offset(hc.x - 6f * k + dir * 3f, hc.y - 4f * k), 6.5f * k, if (king) Color(0xFFFFEA00) else Color(0xFFFF1744), dir, angry = true)
+            animeEye(Offset(hc.x + 8f * k + dir * 3f, hc.y - 4f * k), 6.5f * k, if (king) Color(0xFFFFEA00) else Color(0xFFFF1744), dir, angry = true)
+            if (king) drawPath(Path().apply {
+                moveTo(hc.x - 14f * k, hc.y - 16f * k); lineTo(hc.x - 10f * k, hc.y - 30f * k); lineTo(hc.x - 3f * k, hc.y - 20f * k)
+                lineTo(hc.x + 2f * k, hc.y - 34f * k); lineTo(hc.x + 7f * k, hc.y - 20f * k); lineTo(hc.x + 13f * k, hc.y - 30f * k); lineTo(hc.x + 15f * k, hc.y - 16f * k); close()
+            }, Brush.verticalGradient(listOf(Color(0xFFFFF176), Color(0xFFFF8F00)), startY = hc.y - 34f * k, endY = hc.y - 16f * k))
+            // Lengan depan + kapak besar (kapak kembar untuk raja)
+            val hand = Offset(x + dir * 30f * k, y - 66f * k + bob)
+            drawLine(t(skin), Offset(x + dir * 22f * k, y - 94f * k + bob), hand, strokeWidth = 14f * k, cap = StrokeCap.Round)
+            val top = Offset(hand.x + dir * 6f * k, y - 150f * k + bob)
+            drawLine(Color(0xFF4E342E), Offset(hand.x - dir * 2f * k, y - 30f * k + bob), top, strokeWidth = 6f * k, cap = StrokeCap.Round)
+            val bladeCol = Brush.linearGradient(listOf(Color(0xFFF5F5F5), Color(0xFF78909C)), start = top, end = Offset(top.x + dir * 40f * k, top.y + 30f * k))
+            val blade = Path().apply { moveTo(top.x, top.y + 4f * k); quadraticBezierTo(top.x + dir * 50f * k, top.y - 4f * k, top.x + dir * 40f * k, top.y + 40f * k); lineTo(top.x, top.y + 30f * k); close() }
+            drawPath(blade, bladeCol); drawPath(blade, Outline, style = Stroke(2.5f))
+            if (king) {
+                val b2 = Path().apply { moveTo(top.x, top.y + 4f * k); quadraticBezierTo(top.x - dir * 50f * k, top.y - 4f * k, top.x - dir * 40f * k, top.y + 40f * k); lineTo(top.x, top.y + 30f * k); close() }
+                drawPath(b2, bladeCol); drawPath(b2, Outline, style = Stroke(2.5f))
+                drawCircle(Color(0xFFFFEA00).copy(alpha = 0.5f + sin(ph * 3f) * 0.3f), radius = 8f * k, center = Offset(top.x, top.y + 16f * k))
             }
         }
         else -> ball(Offset(x, y - 30f), 30f, 28f, t(Color(0xFFBA68C8)), Color.White, t(Color(0xFF6A1B9A)))

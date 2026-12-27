@@ -121,6 +121,7 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
     val suffix = when (city) {
         WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda", "Navigator Ilsa", "Laksamana Bren")
         WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale", "Juru Kisah Orin", "Grandmaster Varr")
+        WorldArea.URBUS -> listOf("Tetua Bram", "Empu Tauron", "Alkemis Selka", "Saudagar Haddo", "Pawang Banteng Rina", "Penjaga Tangga Orvo", "Pemandu Mesa Lin", "Guru Kelas Darius")
         WorldArea.SYLVARIA -> listOf("Tetua Elowen", "Penempa Thalor", "Peracik Lyra", "Saudagar Fae", "Penunggang Griffin Sena", "Penjaga Akar", "Penjaga Pohon Aeris", "Arch-Druid Miren")
         else -> listOf("Tetua Aldric", "Pandai Besi Brom", "Alkemis Mira", "Saudagar Fenn", "Penjaga Kandang Tara", "Penjaga Gerbang", "Pemandu Yui", "Guru Kelas Heath")
     }
@@ -159,6 +160,12 @@ fun questArea(targetId: String, type: QuestType): WorldArea = when {
     targetId == "treant" -> WorldArea.RUINS
     targetId == "chief" -> WorldArea.DUNGEON
     targetId == "slime" -> WorldArea.LAKE
+    targetId == "bull" -> WorldArea.PASTURE
+    targetId == "toad" -> WorldArea.PASTURE
+    targetId == "lizard" -> WorldArea.MESA
+    targetId == "scorpion" -> WorldArea.CANYON
+    targetId == "taurus" -> WorldArea.VALLEY
+    targetId == "taurus_king" -> WorldArea.LABYRINTH2
     else -> WorldArea.PLAINS
 }
 
@@ -166,6 +173,7 @@ private data class CityTheme(val sky: List<Color>, val roofs: List<Color>, val w
 
 private fun themeOf(city: WorldArea) = when (city) {
     WorldArea.PORT -> CityTheme(listOf(Color(0xFF5EB6E8), Color(0xFFBDE6F7)), listOf(Color(0xFF1565C0), Color(0xFF00838F), Color(0xFFEF6C00)), Color(0xFFF5EBDD), Color(0xFFD8C9A8))
+    WorldArea.URBUS -> CityTheme(listOf(Color(0xFFF0A868), Color(0xFFFFE3B8)), listOf(Color(0xFFB4532A), Color(0xFF8D5A3B), Color(0xFF5E7D4A)), Color(0xFFEBD3B0), Color(0xFFD7B48A))
     WorldArea.FORTRESS -> CityTheme(listOf(Color(0xFF3A4A6B), Color(0xFFB59B8B)), listOf(Color(0xFF4E342E), Color(0xFF37474F), Color(0xFF8E1B1B)), Color(0xFF9E9E9E), Color(0xFF8D8478))
     else -> CityTheme(listOf(Color(0xFF7EC8F0), Color(0xFFFFF1D6)), listOf(Color(0xFFC62828), Color(0xFF6D4C41), Color(0xFF2E7D32)), Color(0xFFFFF3E0), Color(0xFFCFC2A3))
 }
@@ -685,13 +693,16 @@ fun cityVisited(c: CharacterState, city: WorldArea): Boolean = city == WorldArea
 fun cityPrev(city: WorldArea): WorldArea? = CITY_CHAIN.indexOf(city).takeIf { it > 0 }?.let { CITY_CHAIN[it - 1] }
 
 /** Boleh masuk lewat gerbang field: sudah pernah dikunjungi, atau kota sebelumnya sudah dikunjungi. */
-fun cityWalkable(c: CharacterState, city: WorldArea): Boolean = cityVisited(c, city) || cityPrev(city)?.let { cityVisited(c, it) } == true
+fun cityWalkable(c: CharacterState, city: WorldArea): Boolean =
+    if (city.floor >= 2) floorOpen(c, city.floor)
+    else cityVisited(c, city) || cityPrev(city)?.let { cityVisited(c, it) } == true
 
 /** Syarat level & biaya teleport ke kota. */
 fun teleportReq(city: WorldArea): Pair<Int, Long> = when (city) {
     WorldArea.PORT -> 10 to 300L
     WorldArea.SYLVARIA -> 18 to 800L
     WorldArea.FORTRESS -> 25 to 1_500L
+    WorldArea.URBUS -> 30 to 3_000L
     else -> 1 to 100L
 }
 
@@ -715,6 +726,7 @@ internal fun TeleportContent(current: WorldArea, character: CharacterState, onTe
                     Text("✦ " + dest.label, style = SaoTypography.chip, color = Color.White)
                     Text(
                         if (found) "LV $lv+ · ${com.aincrad.launcher.domain.model.formatAmount(cost)} Gold"
+                        else if (dest.floor >= 2) "Belum ditemukan · naik Tangga Aincrad dari Kobold Lair"
                         else "Belum ditemukan · jalan kaki dari ${cityPrev(dest)?.label ?: "-"} lewat field",
                         style = SaoTypography.itemCaption, color = if (ok) Color(0xFFFFD54F) else Color(0xFFFF8A80),
                     )
@@ -722,6 +734,6 @@ internal fun TeleportContent(current: WorldArea, character: CharacterState, onTe
                 Text(if (ok) "TELEPORT ›" else if (!found) "TERKUNCI" else if (character.level < lv) "LV KURANG" else "GOLD KURANG", style = SaoTypography.chip, color = if (ok) Color(0xFFB388FF) else Color.Gray)
             }
         }
-        Text("Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Dawnhold → Marisa → Sylvaria → Ironcrest.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+        Text("Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Dawnhold → Marisa → Sylvaria → Ironcrest. Kota Urbus (Floor 2) terbuka setelah naik Tangga Aincrad.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
     }
 }

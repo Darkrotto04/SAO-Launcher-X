@@ -190,7 +190,9 @@ private class TownLayout(val city: WorldArea) {
     val fortress = city == WorldArea.FORTRESS
     /** Desa Sylvaria: desa elf di hutan, Pohon Dunia, sungai, rumah pohon. */
     val sylvan = city == WorldArea.SYLVARIA
-    val landmark = starter || fortress || sylvan
+    /** Kota Urbus (Floor 2): kota batu pasir di dalam bukit meja, menara batu merah, kandang banteng. */
+    val urbus = city == WorldArea.URBUS
+    val landmark = starter || fortress || sylvan || urbus
 
     var plaza = Offset(1200f, 900f); private set
     var plazaR = 240f; private set
@@ -414,6 +416,54 @@ private class TownLayout(val city: WorldArea) {
                 teleport = Offset(1200f, 570f)
                 sideSpots = listOf(Offset(700f, 800f), Offset(1560f, 800f), Offset(860f, 1380f), Offset(1600f, 1380f))
             }
+            WorldArea.URBUS -> {
+                // ---------------- Kota Urbus (Floor 2) ----------------
+                plaza = Offset(1200f, 960f); plazaR = 250f
+                spawn = Offset(1200f, 1600f)
+                rings += plaza to 330f
+                roads += Rect(1120f, 300f, 1280f, TOWN_H)
+                roads += Rect(0f, 900f, TOWN_W, 1020f)
+                roads += Rect(400f, 790f, 480f, 900f)
+                roads += Rect(1920f, 790f, 2000f, 900f)
+                sand += Rect(WALL + 10f, 320f, 760f, 600f)
+                sand += Rect(1640f, 320f, TOWN_W - WALL - 10f, 600f)
+                sand += Rect(620f, 1100f, 1060f, 1360f)
+                sand += Rect(1340f, 1100f, 1780f, 1360f)
+                bl += Building("Balai Meja Batu", Rect(820f, 320f, 1580f, 560f), 240f, r[0], theme.wall, big = true, style = BStyle.STONE)
+                bl += Building("Balai Tetua", Rect(260f, 620f, 540f, 790f), 150f, r[1], theme.wall, "QUEST", style = BStyle.STONE)
+                bl += Building("Pasar & Bank", Rect(1860f, 620f, 2140f, 790f), 150f, r[2], theme.wall, "MARKET", style = BStyle.STONE)
+                bl += Building("Pandai Besi", Rect(260f, 1120f, 540f, 1290f), 140f, Color(0xFF4E2A1A), theme.wall, "SMITH", style = BStyle.STONE)
+                bl += Building("Toko Ramuan", Rect(1860f, 1120f, 2140f, 1290f), 130f, r[1], theme.wall, "POTION", style = BStyle.STONE)
+                bl += Building("Kandang Banteng", Rect(1560f, 1440f, 1840f, 1600f), 110f, Color(0xFF8D5A3B), Color(0xFFE0C29A), "STABLE")
+                bl += Building("Rumah", Rect(150f, 330f, 380f, 480f), 120f, r[2], theme.wall, style = BStyle.STONE)
+                bl += Building("Rumah", Rect(2020f, 330f, 2250f, 480f), 120f, r[0], theme.wall, style = BStyle.STONE)
+                bl += Building("Rumah", Rect(600f, 1440f, 820f, 1600f), 110f, r[0], theme.wall, style = BStyle.STONE)
+                bl += Building("Gudang", Rect(150f, 1440f, 380f, 1600f), 110f, Color(0xFF6D4C41), theme.wall, style = BStyle.STONE)
+                props += Prop(PropKind.STATUE, plaza)
+                listOf(Offset(560f, 380f), Offset(700f, 520f), Offset(1700f, 400f), Offset(1840f, 540f), Offset(700f, 1300f), Offset(1700f, 1320f), Offset(2200f, 1000f), Offset(200f, 1060f))
+                    .forEach { props += Prop(PropKind.ROCK, it) }
+                props += Prop(PropKind.STALL, Offset(1000f, 1100f))
+                props += Prop(PropKind.STALL, Offset(1400f, 1100f), flip = true)
+                props += Prop(PropKind.STALL, Offset(1500f, 830f))
+                props += Prop(PropKind.BARRELS, Offset(1800f, 1540f))
+                props += Prop(PropKind.CRATES, Offset(1900f, 1500f))
+                props += Prop(PropKind.CRATES, Offset(2160f, 830f))
+                props += Prop(PropKind.BANNER, Offset(780f, 580f))
+                props += Prop(PropKind.BANNER, Offset(1620f, 580f))
+                props += Prop(PropKind.WELL, Offset(860f, 1220f))
+                props += Prop(PropKind.ANVIL, Offset(600f, 1240f))
+                treeKind = TreeKind.PALM
+                listOf(Offset(1060f, 660f), Offset(1340f, 660f), Offset(980f, 1300f), Offset(1420f, 1300f), Offset(260f, 960f), Offset(2140f, 960f), Offset(1040f, 1640f), Offset(1360f, 1640f), Offset(560f, 860f), Offset(1840f, 860f))
+                    .forEach { trees += it }
+                listOf(Offset(1060f, 780f), Offset(1340f, 780f), Offset(1060f, 1140f), Offset(1340f, 1140f), Offset(1200f, 1480f), Offset(620f, 960f), Offset(1780f, 960f)).forEach { lamps += it }
+                gl += Gate(GateKind.FIELD, "Gerbang Selatan → Field", Rect(1120f, TOWN_H - WALL - 30f, 1280f, TOWN_H))
+                gl += Gate(GateKind.COLOSSEUM, "Gerbang Timur → Colosseum", Rect(TOWN_W - WALL - 30f, 900f, TOWN_W, 1020f))
+                gl += Gate(GateKind.MAP, "Gerbang Barat → World Map", Rect(0f, 900f, WALL + 30f, 1020f))
+                guard = Offset(1350f, 1580f)
+                guide = Offset(1050f, 1110f); cls = Offset(1350f, 1110f)
+                teleport = Offset(1200f, 640f)
+                sideSpots = listOf(Offset(700f, 820f), Offset(1700f, 820f), Offset(760f, 1400f), Offset(1500f, 1400f))
+            }
             else -> {
                 // ---------------- Kota Awal Dawnhold (desain asli) ----------------
                 monument = Rect(1140f, 430f, 1260f, 470f)
@@ -544,7 +594,7 @@ private class TownLayout(val city: WorldArea) {
     private fun buildDistricts(bl: ArrayList<Building>, gl: ArrayList<Gate>, nw: Float, nh: Float, off: Offset) {
         pendingBuildings = bl
         val r = theme.roofs
-        val style = when { fortress -> BStyle.STONE; sylvan -> BStyle.TREEHOUSE; else -> BStyle.TIMBER }
+        val style = when { fortress || urbus -> BStyle.STONE; sylvan -> BStyle.TREEHOUSE; else -> BStyle.TIMBER }
         val core = Rect(off.x - 60f, off.y + 230f, off.x + CORE_W + 60f, off.y + CORE_H + 20f)
         val reserved = ArrayList<Rect>()
         reserved += core
@@ -868,6 +918,8 @@ private fun townTheme(city: WorldArea) = when (city) {
     WorldArea.PORT -> TownTheme(listOf(Color(0xFF1565C0), Color(0xFF00838F), Color(0xFFEF6C00)), Color(0xFFF5EBDD), Color(0xFFE6D8B8), Color(0xFFD9C8A0), Color(0xFF8BC34A))
     WorldArea.FORTRESS -> TownTheme(listOf(Color(0xFF4E342E), Color(0xFF37474F), Color(0xFF8E1B1B)), Color(0xFFB0A89E), Color(0xFF9A9186), Color(0xFF857B70), Color(0xFF6E8B4A))
     WorldArea.SYLVARIA -> TownTheme(listOf(Color(0xFF4E7D3A), Color(0xFF6D4C41), Color(0xFF2E7D6B)), Color(0xFFEFE6D0), Color(0xFFC9D2A8), Color(0xFFB9B08A), Color(0xFF5E9E43))
+    // Urbus: atap tanah liat merah, dinding batu pasir, paving bata hangat, rumput kering di luar
+    WorldArea.URBUS -> TownTheme(listOf(Color(0xFFB4532A), Color(0xFF8D5A3B), Color(0xFF6B7D3A)), Color(0xFFEBD3B0), Color(0xFFDDB98C), Color(0xFFC9A27A), Color(0xFFB8A04E))
     // Kota Awal: atap terakota & kobalt, plester krem, paving batu kapur (palet paket 3D)
     else -> TownTheme(listOf(Color(0xFFC8553D), Color(0xFF2F5D8C), Color(0xFFA8432F)), Color(0xFFEADBC3), Color(0xFFD8CCB6), Color(0xFFC9BBA0), Color(0xFF7DBE55))
 }
@@ -1745,6 +1797,15 @@ private fun DrawScope.renderTown(
                 val a = i * PI_F / 4f
                 drawLine(Color(0xFF5B4030), layout.plaza, layout.plaza + Offset(cos(a) * 170f, sin(a) * 90f), strokeWidth = 18f, cap = StrokeCap.Round)
             }
+        } else if (layout.urbus) {
+            // Mosaik matahari batu merah + patung banteng di tengah
+            drawCircle(Color(0xFFC0703E), radius = 170f, center = layout.plaza)
+            for (i in 0 until 12) {
+                val a = i * PI_F / 6f + w.time * 0.05f
+                drawLine(if (i % 2 == 0) Color(0xFFF0C090) else Color(0xFF8E3B2E), layout.plaza + Offset(cos(a) * 60f, sin(a) * 36f), layout.plaza + Offset(cos(a) * 165f, sin(a) * 100f), strokeWidth = 14f, cap = StrokeCap.Round)
+            }
+            drawCircle(Color(0xFFFFD54F), radius = 56f, center = layout.plaza)
+            drawCircle(Brush.radialGradient(listOf(Color(0x55FFB74D), Color.Transparent), center = layout.plaza, radius = 300f), radius = 300f, center = layout.plaza)
         } else if (layout.starter) {
             val glow = 0.85f + sin(w.time * 1.6f) * 0.15f
             drawCircle(Brush.radialGradient(listOf(Color(0x557FE7FF), Color.Transparent), center = layout.plaza, radius = 300f * glow), radius = 300f * glow, center = layout.plaza)

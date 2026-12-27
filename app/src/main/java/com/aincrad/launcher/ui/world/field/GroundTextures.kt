@@ -114,6 +114,57 @@ object GroundTextures {
         }
     }
 
+
+    /** Padang ilalang emas (Floor 2). */
+    val steppe: Brush by lazy {
+        bmp(71, 0xFFB8A04E.toInt()) { c, r, p ->
+            blotches(c, r, p, intArrayOf(0x55D8C27A, 0x448A7A34, 0x44E8D89A, 0x336E8B3A), 46, 40f, 120f)
+            blades(c, r, p, intArrayOf(0xFFC9B060.toInt(), 0xFFA08A3C.toInt(), 0xFFE0CC86.toInt(), 0xFF8C7A32.toInt(), 0xFF9AA04A.toInt()), 2400, 16f, 2f)
+            dots(c, r, p, intArrayOf(0xFFFFF3C4.toInt(), 0xFFF4B860.toInt()), 30, 2.5f)
+        }
+    }
+
+    /** Tanah batu merah berdebu dengan retakan (mesa, Floor 2). */
+    val mesa: Brush by lazy {
+        bmp(83, 0xFFC0703E.toInt()) { c, r, p ->
+            blotches(c, r, p, intArrayOf(0x55D98C55, 0x55A0522D, 0x44E8A878, 0x338C4A28), 55, 30f, 120f)
+            dots(c, r, p, intArrayOf(0xFF9C5530.toInt(), 0xFFE0A070.toInt(), 0xFF7A3E22.toInt(), 0xFFF0C090.toInt()), 280, 4.5f)
+            // Retakan tanah kering
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 1.6f
+            p.color = 0x667A3A1E
+            repeat(26) {
+                var x = r.nextFloat() * N; var y = r.nextFloat() * N
+                var a = r.nextFloat() * 6.283f
+                repeat(5) {
+                    val nx = x + cos(a) * 18f; val ny = y + sin(a) * 18f
+                    wrap(x, y, 24f) { xx, yy -> c.drawLine(xx, yy, xx + (nx - x), yy + (ny - y), p) }
+                    x = nx; y = ny; a += (r.nextFloat() - 0.5f) * 1.6f
+                }
+            }
+            p.style = Paint.Style.FILL
+            blades(c, r, p, intArrayOf(0xFF8A7A3A.toInt(), 0xFFA89148.toInt()), 160, 9f, 1.5f)
+        }
+    }
+
+    /** Lumpur rawa gelap dengan genangan & lumut (Floor 2). */
+    val marsh: Brush by lazy {
+        bmp(97, 0xFF4A5E3A.toInt()) { c, r, p ->
+            blotches(c, r, p, intArrayOf(0x66334428, 0x554E6A3A, 0x55303A24, 0x44607A44), 60, 30f, 120f)
+            // Genangan air
+            repeat(14) {
+                val x = r.nextFloat() * N; val y = r.nextFloat() * N
+                val w = 18f + r.nextFloat() * 30f; val h = w * 0.5f
+                wrap(x, y, w) { xx, yy ->
+                    p.color = 0xAA2E4A48.toInt(); c.drawOval(xx - w, yy - h, xx + w, yy + h, p)
+                    p.color = 0x334FC3B0; c.drawOval(xx - w * 0.6f, yy - h * 0.7f, xx + w * 0.2f, yy - h * 0.1f, p)
+                }
+            }
+            blades(c, r, p, intArrayOf(0xFF3E5A2A.toInt(), 0xFF5A7A3A.toInt(), 0xFF6E8B4A.toInt()), 1300, 13f, 2f)
+            dots(c, r, p, intArrayOf(0xFF6D5A3E.toInt(), 0xFF8A9E5A.toInt()), 120, 3f)
+        }
+    }
+
     /** Jalan batu bulat (cobblestone) bercampur tanah. */
     val path: Brush by lazy {
         bmp(67, 0xFFB39A72.toInt()) { c, r, p ->

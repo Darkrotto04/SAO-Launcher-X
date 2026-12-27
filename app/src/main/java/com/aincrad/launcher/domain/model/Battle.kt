@@ -32,6 +32,21 @@ object Bestiary {
         MonsterDef("chief", "Kobold Chieftain", 9, 380, 32, 14, 260, 180, "iron_helm", 0.35f, isBoss = true),
     )
 
+    /** Floor 2 (Urbus): monster lebih kuat, agresif, dan punya skill area sendiri. */
+    val floor2 = listOf(
+        MonsterDef("bull", "Thunder Bull", 28, 800, 78, 28, 820, 420),
+        MonsterDef("toad", "Mire Toad", 28, 700, 70, 22, 760, 380),
+        MonsterDef("lizard", "Stone Lizard", 29, 880, 74, 36, 880, 440),
+        MonsterDef("scorpion", "Red Scorpion", 30, 760, 88, 30, 920, 460),
+        MonsterDef("taurus", "Taurus Warrior", 32, 1050, 95, 40, 1150, 600),
+        MonsterDef("taurus_king", "Taurus King", 40, 3000, 130, 55, 3500, 2500, isBoss = true),
+    )
+
+    val all: List<MonsterDef> get() = floor1 + floor2
+
+    /** Cari definisi monster dari id di Floor 1 maupun Floor 2. */
+    fun find(id: String): MonsterDef? = floor1.firstOrNull { it.id == id } ?: floor2.firstOrNull { it.id == id }
+
     /** Monster acak yang sesuai level pemain (tanpa boss). */
     fun randomFor(level: Int, random: Random = Random): MonsterDef {
         val pool = floor1.filter { !it.isBoss && it.level <= level + 2 }

@@ -8,7 +8,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /** Landmark khas tiap area open world (digambar renderer). */
-enum class Landmark { VERDANT, LAKE, MINES, RUINS, WOODS, HIVE, LAIR, LABYRINTH, ARENA }
+enum class Landmark { VERDANT, LAKE, MINES, RUINS, WOODS, HIVE, LAIR, LABYRINTH, ARENA, PASTURE, MESA, CANYON, MARSH, VALLEY, GORGE }
 
 /** Sub-zona di dalam area: satu jenis monster, tingkat kesulitan 0..1 dari rentang level area. */
 class SubZone(val id: String, val name: String, val fx: Float, val fy: Float, val monsterId: String, val difficulty: Float, val color: Color)
@@ -46,7 +46,11 @@ class FieldRegion(
     val pond: Pair<Offset, Offset>? = null,
     val gateOverride: Map<WorldArea, Offset> = emptyMap(),
     val mood: String = "",
+    /** Warna atmosfer (color grading layar) area ini; transparan = cahaya siang biasa. */
+    val grade: Color = Color.Transparent,
 ) {
+    /** Lantai Aincrad area ini. */
+    val floor: Int get() = area.floor
     val hub get() = Offset(w * hubFx, h * hubFy)
     /** Altar save point area ini (dekat alun-alun/landmark). */
     val altar get() = Offset((w * hubFx + 450f).coerceAtMost(w - 300f), (h * hubFy + 650f).coerceAtMost(h - 300f))
@@ -225,7 +229,8 @@ object FieldRegions {
                 BossSpec("Dukun Kobold", "kobold", 0.40f, 0.10f, 1, "u_shaman_mask", "k_snow"),
             ),
             landmark = Landmark.LAIR,
-            mood = "Dataran tinggi kobold: kemah, api unggun dan tebing salju di utara.",
+            gateOverride = mapOf(WorldArea.PASTURE to Offset(W * 0.78f, 420f)),
+            mood = "Dataran tinggi kobold: kemah, api unggun dan tebing salju di utara. Tangga Aincrad naik ke Floor 2.",
         ),
         FieldRegion(
             WorldArea.DUNGEON, "Labirin Kobold", 10000f, 8000f, 26, 36, FieldEngine.Biome.HIGHLAND, null, 0f,
@@ -243,6 +248,126 @@ object FieldRegions {
             landmark = Landmark.LABYRINTH, hubFx = 0.9f, hubFy = 0.74375f,
             gateOverride = mapOf(WorldArea.LAIR to Offset(9580f, 5950f)),
             mood = "Labirin batu gelap. Kobold Overlord menunggu di ruang utara.",
+        ),
+        // ======================= FLOOR 2: URBUS =======================
+        FieldRegion(
+            WorldArea.PASTURE, "Padang Banteng", W, H, 30, 35, FieldEngine.Biome.STEPPE, FieldEngine.Biome.MEADOW, 0.2f,
+            zones = listOf(
+                SubZone("p_grass", "Padang Ilalang", 0.42f, 0.70f, "bull", 0.05f, Color(0xFFFFD54F)),
+                SubZone("p_pond", "Kolam Ternak", 0.74f, 0.40f, "toad", 0.45f, Color(0xFF4DB6AC)),
+                SubZone("p_horn", "Bukit Tanduk", 0.24f, 0.30f, "bull", 0.9f, Color(0xFFFFB74D)),
+            ),
+            bosses = listOf(
+                BossSpec("Banteng Gemuruh", "bull", 0.56f, 0.84f, 1, "u_thunder_horn", "p_grass"),
+                BossSpec("Katak Raja Kolam", "toad", 0.86f, 0.52f, 1, "u_toad_crown", "p_pond"),
+                BossSpec("Tanduk Baja", "bull", 0.12f, 0.20f, 1, "u_steelhorn_axe", "p_horn"),
+            ),
+            landmark = Landmark.PASTURE, hubFx = 0.52f, hubFy = 0.52f,
+            pond = Offset(0.74f, 0.28f) to Offset(1200f, 760f),
+            gateOverride = mapOf(WorldArea.LAIR to Offset(W * 0.24f, H - 420f)),
+            mood = "Padang ilalang emas berangin, peternakan tua dan Tangga Aincrad dari Floor 1.",
+            grade = Color(0x18FFC86B),
+        ),
+        FieldRegion(
+            WorldArea.MESA, "Dataran Meja Batu", W, H, 32, 38, FieldEngine.Biome.MESA, FieldEngine.Biome.STEPPE, 0.25f,
+            zones = listOf(
+                SubZone("ms_foot", "Kaki Tebing", 0.62f, 0.70f, "lizard", 0.05f, Color(0xFFFF8A65)),
+                SubZone("ms_red", "Padang Batu Merah", 0.34f, 0.74f, "scorpion", 0.5f, Color(0xFFE57373)),
+                SubZone("ms_top", "Puncak Meja", 0.36f, 0.30f, "lizard", 0.9f, Color(0xFFFFAB91)),
+            ),
+            bosses = listOf(
+                BossSpec("Kadal Batu Purba", "lizard", 0.74f, 0.82f, 1, "u_stonescale_mail", "ms_foot"),
+                BossSpec("Kalajengking Merah", "scorpion", 0.22f, 0.86f, 1, "u_red_stinger", "ms_red"),
+                BossSpec("Penguasa Puncak", "lizard", 0.22f, 0.20f, 1, "u_summit_boots", "ms_top"),
+                BossSpec("Gargantua, Kadal Mesa", "lizard", 0.84f, 0.22f, 2, "u_mesa_crown"),
+            ),
+            landmark = Landmark.MESA, hubFx = 0.55f, hubFy = 0.50f,
+            mood = "Bukit meja merah menjulang, debu berputar dan sisik kadal berkilat di bawah matahari.",
+            grade = Color(0x22FF8A3D),
+        ),
+        FieldRegion(
+            WorldArea.CANYON, "Ngarai Angin", W, H, 35, 41, FieldEngine.Biome.MESA, FieldEngine.Biome.HIGHLAND, 0.3f,
+            zones = listOf(
+                SubZone("c_sand", "Pasir Berbisik", 0.30f, 0.70f, "scorpion", 0.1f, Color(0xFFFFCC80)),
+                SubZone("c_path", "Jalur Prajurit", 0.70f, 0.66f, "taurus", 0.5f, Color(0xFFBCAAA4)),
+                SubZone("c_deep", "Dasar Ngarai", 0.62f, 0.24f, "scorpion", 0.9f, Color(0xFFFF7043)),
+            ),
+            bosses = listOf(
+                BossSpec("Kalajengking Pasir", "scorpion", 0.16f, 0.82f, 1, "u_sand_quiver", "c_sand"),
+                BossSpec("Komandan Taurus", "taurus", 0.86f, 0.80f, 1, "u_taurus_hammer", "c_path"),
+                BossSpec("Ratu Kalajengking", "scorpion", 0.78f, 0.12f, 1, "u_scorpion_whip", "c_deep"),
+            ),
+            landmark = Landmark.CANYON, hubFx = 0.46f, hubFy = 0.48f,
+            mood = "Ngarai berangin: lengkung batu raksasa, dasar sungai kering dan jembatan tali.",
+            grade = Color(0x1EFFA060),
+        ),
+        FieldRegion(
+            WorldArea.MARSH, "Rawa Kabut", W, H, 37, 43, FieldEngine.Biome.MARSH, FieldEngine.Biome.FOREST, 0.2f,
+            zones = listOf(
+                SubZone("mr_edge", "Tepi Rawa", 0.26f, 0.76f, "toad", 0.1f, Color(0xFF80CBC4)),
+                SubZone("mr_dead", "Bakau Mati", 0.76f, 0.74f, "lizard", 0.5f, Color(0xFF8D9E6B)),
+                SubZone("mr_heart", "Jantung Kabut", 0.70f, 0.22f, "toad", 0.9f, Color(0xFF4DB6AC)),
+            ),
+            bosses = listOf(
+                BossSpec("Katak Racun", "toad", 0.12f, 0.86f, 1, "u_venom_orb", "mr_edge"),
+                BossSpec("Kadal Lumpur", "lizard", 0.88f, 0.86f, 1, "u_mudscale_vest", "mr_dead"),
+                BossSpec("Hantu Kabut", "toad", 0.86f, 0.12f, 1, "u_mist_robe", "mr_heart"),
+            ),
+            landmark = Landmark.MARSH, hubFx = 0.44f, hubFy = 0.50f,
+            pond = Offset(0.50f, 0.30f) to Offset(2600f, 1500f),
+            mood = "Rawa gelap berkabut, titian kayu lapuk, pohon mati dan kunang-kunang.",
+            grade = Color(0x2A3FA08C),
+        ),
+        FieldRegion(
+            WorldArea.VALLEY, "Lembah Taran", W, H, 39, 45, FieldEngine.Biome.STEPPE, FieldEngine.Biome.FOREST, 0.25f,
+            zones = listOf(
+                SubZone("vl_farm", "Ladang Taran", 0.40f, 0.72f, "bull", 0.1f, Color(0xFFDCE775)),
+                SubZone("vl_ruin", "Desa Runtuh", 0.72f, 0.46f, "taurus", 0.5f, Color(0xFFBCAAA4)),
+                SubZone("vl_camp", "Kamp Taurus", 0.30f, 0.24f, "taurus", 0.9f, Color(0xFFFF8A65)),
+            ),
+            bosses = listOf(
+                BossSpec("Banteng Hitam", "bull", 0.20f, 0.84f, 1, "u_blackhide_boots", "vl_farm"),
+                BossSpec("Kepala Rampok Taurus", "taurus", 0.88f, 0.56f, 1, "u_taran_amulet", "vl_ruin"),
+                BossSpec("Jenderal Taurus", "taurus", 0.16f, 0.14f, 1, "u_general_cleaver", "vl_camp"),
+            ),
+            landmark = Landmark.VALLEY, hubFx = 0.52f, hubFy = 0.54f,
+            mood = "Lembah ladang gandum, kincir angin dan desa Taran yang diduduki pasukan taurus.",
+            grade = Color(0x16FFE08A),
+        ),
+        FieldRegion(
+            WorldArea.GORGE, "Jurang Kristal", W, H, 42, 48, FieldEngine.Biome.HIGHLAND, FieldEngine.Biome.MESA, 0.35f,
+            zones = listOf(
+                SubZone("g_crack", "Celah Kristal", 0.66f, 0.72f, "scorpion", 0.1f, Color(0xFFB388FF)),
+                SubZone("g_fort", "Benteng Tanduk", 0.30f, 0.66f, "taurus", 0.5f, Color(0xFFBCAAA4)),
+                SubZone("g_cave", "Gua Permata", 0.64f, 0.26f, "lizard", 0.9f, Color(0xFF80DEEA)),
+            ),
+            bosses = listOf(
+                BossSpec("Kalajengking Kristal", "scorpion", 0.82f, 0.84f, 1, "u_crystal_earring", "g_crack"),
+                BossSpec("Penjaga Benteng Taurus", "taurus", 0.16f, 0.80f, 1, "u_horn_shield", "g_fort"),
+                BossSpec("Basilisk Permata", "lizard", 0.80f, 0.14f, 1, "u_gem_staff", "g_cave"),
+                BossSpec("Nerakhan, Basilisk Kristal", "lizard", 0.14f, 0.26f, 2, "u_nerakhan_bow"),
+            ),
+            landmark = Landmark.GORGE, hubFx = 0.48f, hubFy = 0.48f,
+            mood = "Jurang batu ungu penuh kristal raksasa yang berdenyut cahaya, dijaga benteng taurus.",
+            grade = Color(0x247A5CFF),
+        ),
+        FieldRegion(
+            WorldArea.LABYRINTH2, "Labirin Taurus", 10000f, 8000f, 46, 52, FieldEngine.Biome.MESA, null, 0f,
+            zones = listOf(
+                SubZone("t_outer", "Lorong Luar", 0.50f, 0.75f, "taurus", 0.2f, Color(0xFFEF9A9A)),
+                SubZone("t_mid", "Lorong Tengah", 0.45f, 0.55f, "taurus", 0.55f, Color(0xFFEF5350)),
+                SubZone("t_guard", "Ruang Penjaga", 0.50f, 0.38f, "taurus", 0.9f, Color(0xFFC62828)),
+            ),
+            bosses = listOf(
+                BossSpec("Penjaga Gerbang Taurus", "taurus", 0.30f, 0.75f, 1, "u_gatekeeper_helm", "t_outer"),
+                BossSpec("Taurus Berzirah", "taurus", 0.65f, 0.55f, 1, "u_bull_plate", "t_mid"),
+                BossSpec("Dukun Taurus", "taurus", 0.29f, 0.375f, 1, "u_taurus_tome", "t_guard"),
+                BossSpec("Asterion, Raja Taurus", "taurus_king", 0.50f, 0.23125f, 2, "u_asterion_axe"),
+            ),
+            landmark = Landmark.LABYRINTH, hubFx = 0.9f, hubFy = 0.74375f,
+            gateOverride = mapOf(WorldArea.GORGE to Offset(9580f, 5950f)),
+            mood = "Labirin batu merah bergema derap kaki. Asterion menunggu di ruang utara.",
+            grade = Color(0x22B0302A),
         ),
     )
 
@@ -308,6 +433,7 @@ object FieldRegions {
     /** Altar save point di tiap kota (unit kota, lihat SaoTownScreen). */
     fun townAltar(city: WorldArea): Offset = when (city) {
         WorldArea.PORT -> Offset(700f, 1500f)
+        WorldArea.URBUS -> Offset(980f, 1480f)
         WorldArea.SYLVARIA -> Offset(900f, 1480f)
         WorldArea.FORTRESS -> Offset(1010f, 1480f)
         else -> Offset(990f, 1490f)
@@ -335,7 +461,7 @@ object FieldRegions {
             if (cur != from && !isField(cur)) continue
             WORLD_LINKS.forEach { (a, b) ->
                 val next = when (cur) { a -> b; b -> a; else -> null } ?: return@forEach
-                if (next in seen || next == WorldArea.FLOOR2 || next == WorldArea.ARENA) return@forEach
+                if (next in seen || next == WorldArea.ARENA) return@forEach
                 if (next != to && !isField(next)) return@forEach
                 seen += next
                 prev[next] = cur
@@ -349,6 +475,6 @@ object FieldRegions {
         return path
     }
 
-    /** Semua boss (mini & utama) di Floor 1 untuk pilihan Colosseum. */
+    /** Semua boss (mini & utama) Floor 1 & 2 untuk pilihan Colosseum. */
     fun allBosses(): List<Pair<FieldRegion, BossSpec>> = all.flatMap { r -> r.bosses.map { r to it } }
 }

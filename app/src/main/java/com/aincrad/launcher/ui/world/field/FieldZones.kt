@@ -29,31 +29,70 @@ enum class DungeonDifficulty(val label: String, val color: Color, val hp: Float,
 }
 
 /**
- * Dungeon Labirin Kobold (area DUNGEON): labirin acak tetap (seed) 10×10 sel berdinding batu pasir,
- * ruang boss 2 baris teratas, pintu masuk di dinding timur (baris 8) dijaga portal kesulitan.
+ * Dungeon labirin (Labirin Kobold di Floor 1, Labirin Taurus di Floor 2): labirin acak tetap (seed per lantai)
+ * 10×10 sel, ruang boss 2 baris teratas, pintu masuk di dinding timur (baris 8) dijaga portal kesulitan.
  */
 object Dungeon {
     val bounds = Rect(2000f, 1200f, 8000f, 6800f)
-    private const val T = 110f
+    internal const val T = 110f
     const val COLS = 10
     const val ROWS = 10
     const val CW = 600f
     const val CH = 560f
-    private const val ENTRY_ROW = 8
+    internal const val ENTRY_ROW = 8
 
     fun cellCenter(c: Int, r: Int) = Offset(bounds.left + (c + 0.5f) * CW, bounds.top + (r + 0.5f) * CH)
 
+    private val mazes = HashMap<Int, Maze>()
+    private var maze: Maze = mazeOf(1)
+    /** Lantai labirin yang sedang dimuat (menentukan bentuk labirin & warna batu). */
+    var floor: Int = 1
+        private set
+
+    private fun mazeOf(f: Int) = mazes.getOrPut(f) { Maze(if (f == 1) 1406 else 1406 + f * 7717, if (f == 1) 77 else 77 + f * 31, extraLoops = if (f == 1) 14 else 9) }
+
+    /** Ganti labirin aktif sesuai lantai area yang dimuat. */
+    fun use(f: Int) { floor = f; maze = mazeOf(f) }
+
     /** Dinding (dunia), hasil generator labirin; segmen segaris digabung. */
-    val walls: List<Rect>
+    val walls: List<Rect> get() = maze.walls
     /** Sel buntu (untuk dekorasi & penjaga). */
-    val deadEnds: List<Offset>
+    val deadEnds: List<Offset> get() = maze.deadEnds
     /** Persimpangan dinding (pilar). */
-    val pillars: List<Offset>
+    val pillars: List<Offset> get() = maze.pillars
     /** Kelompok penjaga: (posisi, jumlah). */
+    val guards: List<Pair<Offset, Int>> get() = maze.guards
+
+    val entrance = Offset(8000f, bounds.top + (ENTRY_ROW + 0.5f) * CH)
+    /** Portal kesulitan di luar pintu masuk. */
+    val portal = Offset(8000f + 260f, bounds.top + (ENTRY_ROW + 0.5f) * CH)
+    /** Penghalang pintu (tertutup sampai kesulitan dipilih di portal). */
+    val barrier = Rect(8000f - T - 20f, bounds.top + ENTRY_ROW * CH + 40f, 8000f + 40f, bounds.top + (ENTRY_ROW + 1) * CH - 40f)
+    val bossRoom = Rect(2000f + T, 1200f + T, 8000f - T, 1200f + 2 * CH - T / 2f)
+    val bossAt = Offset(5000f, 1200f + CH)
+
+    fun inside(x: Float, y: Float) = bounds.contains(Offset(x, y))
+    fun blocked(x: Float, y: Float, pad: Float = 18f) = walls.any { x > it.left - pad && x < it.right + pad && y > it.top - pad && y < it.bottom + pad }
+}
+
+/** Satu labirin hasil generator (recursive backtracker + jalan pintas). */
+internal class Maze(seed: Int, guardSeed: Int, extraLoops: Int) {
+    private val COLS = Dungeon.COLS
+    private val ROWS = Dungeon.ROWS
+    private val CW = Dungeon.CW
+    private val CH = Dungeon.CH
+    private val T = Dungeon.T
+    private val ENTRY_ROW = Dungeon.ENTRY_ROW
+    private val bounds = Dungeon.bounds
+    private fun cellCenter(c: Int, r: Int) = Dungeon.cellCenter(c, r)
+
+    val walls: List<Rect>
+    val deadEnds: List<Offset>
+    val pillars: List<Offset>
     val guards: List<Pair<Offset, Int>>
 
     init {
-        val rnd = kotlin.random.Random(1406)
+        val rnd = kotlin.random.Random(seed)
         // wallE[c][r]: dinding di timur sel (c,r); wallS[c][r]: dinding di selatan sel (c,r)
         val wallE = Array(COLS) { BooleanArray(ROWS) { true } }
         val wallS = Array(COLS) { BooleanArray(ROWS) { true } }
@@ -78,7 +117,7 @@ object Dungeon {
             stack.addLast(x to y)
         }
         // Tambah jalan pintas (lingkaran) agar tidak terlalu linear
-        repeat(14) {
+        repeat(extraLoops) {
             val c = rnd.nextInt(COLS - 1); val r = 2 + rnd.nextInt(ROWS - 2)
             if (rnd.nextBoolean()) wallE[c][r] = false else if (r < ROWS - 1) wallS[c][r] = false
         }
@@ -133,20 +172,8 @@ object Dungeon {
             }
         }
         // Penjaga: di sel buntu & sel acak (bukan sel masuk)
-        val rg = kotlin.random.Random(77)
+        val rg = kotlin.random.Random(guardSeed)
         val picks = (deadEnds.shuffled(rg).take(7) + List(6) { cellCenter(rg.nextInt(COLS - 1), 2 + rg.nextInt(ROWS - 3)) })
         guards = picks.mapIndexed { i, p -> p to (3 + i % 2) }
     }
-
-    val entrance = Offset(8000f, bounds.top + (ENTRY_ROW + 0.5f) * CH)
-    /** Portal kesulitan di luar pintu masuk. */
-    val portal = Offset(8000f + 260f, bounds.top + (ENTRY_ROW + 0.5f) * CH)
-    /** Penghalang pintu (tertutup sampai kesulitan dipilih di portal). */
-    val barrier = Rect(8000f - T - 20f, bounds.top + ENTRY_ROW * CH + 40f, 8000f + 40f, bounds.top + (ENTRY_ROW + 1) * CH - 40f)
-    val bossRoom = Rect(2000f + T, 1200f + T, 8000f - T, 1200f + 2 * CH - T / 2f)
-    val bossAt = Offset(5000f, 1200f + CH)
-
-    fun inside(x: Float, y: Float) = bounds.contains(Offset(x, y))
-    fun blocked(x: Float, y: Float, pad: Float = 18f) = walls.any { x > it.left - pad && x < it.right + pad && y > it.top - pad && y < it.bottom + pad }
-
 }

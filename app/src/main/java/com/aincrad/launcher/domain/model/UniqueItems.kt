@@ -66,6 +66,38 @@ object UniqueItems {
         u("u_sentinel_plate", "Zirah Sentinel", EquipSlot.ARMOR, Rarity.LEGENDARY, 29, mapOf(StatType.VIT to 8), "Pelat batu penjaga labirin."),
         u("u_hex_rod", "Tongkat Kutukan", EquipSlot.WEAPON, Rarity.LEGENDARY, 30, mapOf(StatType.INT to 10), "Masih berbisik mantra kobold."),
         u("u_overlord_cleaver", "Golok Overlord", EquipSlot.WEAPON, Rarity.MYTH, 34, mapOf(StatType.STR to 12, StatType.VIT to 5), "Senjata Kobold Overlord. Boss utama Labirin."),
+        // ======================= FLOOR 2 =======================
+        // ---------------- Padang Banteng ----------------
+        u("u_thunder_horn", "Jimat Tanduk Guntur", EquipSlot.ACCESSORY, Rarity.EPIC, 31, mapOf(StatType.STR to 7, StatType.VIT to 4), "Tanduk Banteng Gemuruh yang masih bergetar."),
+        u("u_toad_crown", "Mahkota Katak Raja", EquipSlot.HEAD, Rarity.EPIC, 32, mapOf(StatType.VIT to 6, StatType.LUK to 4), "Mahkota lumut emas dari kolam ternak."),
+        u("u_steelhorn_axe", "Kapak Tanduk Baja", EquipSlot.WEAPON, Rarity.EPIC, 34, mapOf(StatType.STR to 9), "Kapak dari tanduk sekeras baja."),
+        // ---------------- Dataran Meja Batu ----------------
+        u("u_stonescale_mail", "Zirah Sisik Batu", EquipSlot.ARMOR, Rarity.LEGENDARY, 33, mapOf(StatType.VIT to 9), "Sisik kadal purba yang sekeras tebing."),
+        u("u_red_stinger", "Belati Sengat Merah", EquipSlot.WEAPON, Rarity.LEGENDARY, 35, mapOf(StatType.AGI to 7, StatType.DEX to 4), "Belati dari sengat Kalajengking Merah."),
+        u("u_summit_boots", "Sepatu Puncak Meja", EquipSlot.BOOTS, Rarity.LEGENDARY, 36, mapOf(StatType.AGI to 6, StatType.VIT to 3), "Tak pernah tergelincir di tebing."),
+        u("u_mesa_crown", "Mahkota Gargantua", EquipSlot.HEAD, Rarity.MYTH, 40, mapOf(StatType.STR to 9, StatType.VIT to 8), "Mahkota sisik Gargantua. Boss utama Dataran Meja Batu."),
+        // ---------------- Ngarai Angin ----------------
+        u("u_sand_quiver", "Tabung Panah Pasir", EquipSlot.SHIELD, Rarity.LEGENDARY, 36, mapOf(StatType.DEX to 8), "Panah melesat secepat badai pasir."),
+        u("u_taurus_hammer", "Palu Komandan Taurus", EquipSlot.WEAPON, Rarity.LEGENDARY, 38, mapOf(StatType.STR to 8, StatType.VIT to 4), "Palu perang komandan taurus."),
+        u("u_scorpion_whip", "Cambuk Ekor Ratu", EquipSlot.WEAPON, Rarity.LEGENDARY, 40, mapOf(StatType.DEX to 7, StatType.AGI to 5), "Ruas ekor Ratu Kalajengking."),
+        // ---------------- Rawa Kabut ----------------
+        u("u_venom_orb", "Orb Racun Rawa", EquipSlot.SHIELD, Rarity.LEGENDARY, 38, mapOf(StatType.INT to 9), "Orb hijau berisi kabut beracun."),
+        u("u_mudscale_vest", "Rompi Sisik Lumpur", EquipSlot.ARMOR, Rarity.LEGENDARY, 40, mapOf(StatType.AGI to 6, StatType.DEX to 5), "Ringan dan licin seperti lumpur rawa."),
+        u("u_mist_robe", "Jubah Kabut", EquipSlot.ARMOR, Rarity.LEGENDARY, 42, mapOf(StatType.INT to 10, StatType.VIT to 3), "Jubah yang menyatu dengan kabut."),
+        // ---------------- Lembah Taran ----------------
+        u("u_blackhide_boots", "Sepatu Kulit Hitam", EquipSlot.BOOTS, Rarity.LEGENDARY, 40, mapOf(StatType.VIT to 5, StatType.AGI to 5), "Dari kulit Banteng Hitam."),
+        u("u_taran_amulet", "Kalung Desa Taran", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 42, mapOf(StatType.LUK to 8, StatType.INT to 4), "Pusaka desa yang dirampas taurus."),
+        u("u_general_cleaver", "Golok Jenderal Taurus", EquipSlot.WEAPON, Rarity.LEGENDARY, 44, mapOf(StatType.STR to 11), "Golok lebar Jenderal Taurus."),
+        // ---------------- Jurang Kristal ----------------
+        u("u_crystal_earring", "Anting Kristal", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 43, mapOf(StatType.DEX to 7, StatType.LUK to 5), "Berdenyut seirama jurang."),
+        u("u_horn_shield", "Perisai Tanduk", EquipSlot.SHIELD, Rarity.LEGENDARY, 45, mapOf(StatType.VIT to 10), "Perisai benteng tanduk taurus."),
+        u("u_gem_staff", "Tongkat Permata", EquipSlot.WEAPON, Rarity.LEGENDARY, 46, mapOf(StatType.INT to 12), "Permata basilisk di ujung tongkat."),
+        u("u_nerakhan_bow", "Busur Basilisk Kristal", EquipSlot.WEAPON, Rarity.MYTH, 48, mapOf(StatType.DEX to 13, StatType.AGI to 5), "Busur dari tulang Nerakhan. Boss utama Jurang Kristal."),
+        // ---------------- Labirin Taurus ----------------
+        u("u_gatekeeper_helm", "Helm Penjaga Gerbang", EquipSlot.HEAD, Rarity.MYTH, 47, mapOf(StatType.VIT to 9, StatType.STR to 5), "Helm bertanduk penjaga labirin."),
+        u("u_bull_plate", "Zirah Banteng", EquipSlot.ARMOR, Rarity.MYTH, 49, mapOf(StatType.VIT to 12), "Pelat tebal taurus berzirah."),
+        u("u_taurus_tome", "Buku Rune Taurus", EquipSlot.SHIELD, Rarity.MYTH, 50, mapOf(StatType.INT to 12), "Rune perang dukun taurus."),
+        u("u_asterion_axe", "Kapak Asterion", EquipSlot.WEAPON, Rarity.GOD, 52, mapOf(StatType.STR to 16, StatType.VIT to 8), "Kapak kembar Raja Taurus. Boss lantai Floor 2."),
         // ---------------- Colosseum ----------------
         u("u_champion_belt", "Sabuk Juara Colosseum", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 15, mapOf(StatType.STR to 4, StatType.AGI to 4, StatType.VIT to 4), "Hadiah juara arena."),
     )

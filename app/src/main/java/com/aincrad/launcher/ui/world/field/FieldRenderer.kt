@@ -270,9 +270,12 @@ fun DrawScope.renderField(
         engine.monsters.forEach { m ->
             if (!m.alive || !visible(m.x, m.y)) return@forEach
             val h = if (m.npc != null) PLAYER_HEIGHT + 10f else monsterHeight(m) * m.sizeMul
-            val tag = when { m.npc != null -> "⚔ "; m.rank == 2 -> "☠ BOSS · "; m.rank == 1 -> "◆ MINI BOSS · "; else -> "" }
-            label(textMeasurer, "${tag}Lv.${m.def.level} ${m.def.name}", m.x, m.y - h - 26f, when (m.rank) { 2 -> Color(0xFFFF5252); 1 -> Color(0xFFFFAB40); else -> if (m.def.isBoss) Color(0xFFFF8A80) else Color(0xFFFFE082) }, s)
-            if (m.hp < m.def.maxHp || engine.targetId == m.id || m.rank > 0) {
+            val tag = when { m.npc != null -> "⚔ "; m.rank == 2 -> "☠ BOSS · "; m.rank == 1 -> "◆ MINI BOSS · "; m.elite -> "★ "; else -> "" }
+            label(textMeasurer, "${tag}Lv.${m.def.level} ${m.def.name}", m.x, m.y - h - 26f, when {
+                m.rank == 2 -> Color(0xFFFF5252); m.rank == 1 -> Color(0xFFFFAB40); m.elite -> Color(0xFFEA80FC)
+                m.def.isBoss -> Color(0xFFFF8A80); else -> Color(0xFFFFE082)
+            }, s)
+            if (m.hp < m.def.maxHp || engine.targetId == m.id || m.rank > 0 || m.elite) {
                 val w = 70f * m.sizeMul
                 drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(m.x - w / 2, m.y - h - 14f), size = Size(w, 7f))
                 drawRect(Color(0xFFE53935), topLeft = Offset(m.x - w / 2, m.y - h - 14f), size = Size(w * m.hp / m.def.maxHp, 7f))
@@ -292,9 +295,11 @@ fun DrawScope.renderField(
         }
 
         if (engine.region.landmark == Landmark.LABYRINTH && Dungeon.entrance.x in left - 600f..right + 600f && Dungeon.entrance.y in top - 600f..bottom + 600f) {
-            label(textMeasurer, "⚔ DUNGEON · Labirin Kobold", Dungeon.entrance.x + 120f, Dungeon.entrance.y - 360f, Color(0xFFFF8A80), s)
+            label(textMeasurer, "⚔ DUNGEON · ${engine.region.name}", Dungeon.entrance.x + 120f, Dungeon.entrance.y - 360f, Color(0xFFFF8A80), s)
         }
+        drawFog(engine, left, top, right, bottom) { a, b -> hash(a, b) }
         drawEffects(engine)
+        drawAmbient(engine, left, top, right, bottom) { a, b -> hash(a, b) }
         drawClouds(engine.time, left, top, right, bottom)
 
         engine.floats.forEach { f ->
@@ -318,11 +323,8 @@ fun DrawScope.renderField(
         val pc = Offset((engine.px - left) * s, (engine.py - 60f - top) * s)
         drawRect(Brush.radialGradient(listOf(Color(0x00000000), Color(0x66000010), Color(0xCC000010)), center = pc, radius = size.minDimension * 0.75f))
     }
-    // Cahaya matahari hangat + vignette (ruang layar)
-    drawRect(Brush.linearGradient(listOf(Color(0x22FFF3C4), Color.Transparent, Color(0x14203050)), start = Offset.Zero, end = Offset(size.width, size.height)))
-    drawRect(
-        Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color(0x55000000)), center = center, radius = size.maxDimension * 0.75f),
-    )
+    // Cahaya, color grading area, berkas cahaya & vignette (ruang layar)
+    drawAtmosphere(engine)
 }
 
 // ---------------------------------------------------------------------------
@@ -330,8 +332,10 @@ fun DrawScope.renderField(
 // ---------------------------------------------------------------------------
 
 private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, right: Float, bottom: Float) {
-    // Tekstur rumput lebat (seamless) sebagai dasar
-    drawRect(GroundTextures.meadow, topLeft = Offset(left, top), size = Size(right - left, bottom - top))
+    // Tekstur bioma dasar area (seamless)
+    val baseBiome = engine.region.base
+    drawRect(groundTexture(baseBiome), topLeft = Offset(left, top), size = Size(right - left, bottom - top))
+    val tint = groundTint(engine.region)
     // Warna bioma (hutan lebat, dataran tinggi, salju, pantai) — sama dengan minimap
     run {
         val cell = 500f
@@ -340,13 +344,8 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
             var gy = (top / cell).toInt() - 2
             while (gy * cell < bottom + cell * 2) {
                 val cx = gx * cell + cell / 2; val cy = gy * cell + cell / 2
-                val tex = when (engine.biomeAt(cx, cy)) {
-                    FieldEngine.Biome.FOREST -> GroundTextures.forest
-                    FieldEngine.Biome.HIGHLAND -> GroundTextures.highland
-                    FieldEngine.Biome.SNOW -> GroundTextures.snow
-                    FieldEngine.Biome.SHORE -> GroundTextures.shore
-                    FieldEngine.Biome.MEADOW -> null
-                }
+                val b = engine.biomeAt(cx, cy)
+                val tex = if (b == baseBiome) null else groundTexture(b)
                 if (tex != null) {
                     // Tepi lembut: lingkar luar tipis lalu inti penuh
                     drawOval(tex, topLeft = Offset(cx - cell * 0.95f, cy - cell * 0.95f), size = Size(cell * 1.9f, cell * 1.9f), alpha = 0.45f)
@@ -372,28 +371,24 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
     cells(260f) { gx, gy, h ->
         val cx = gx * 260f + (h % 100) / 100f * 260f
         val cy = gy * 260f + ((h / 100) % 100) / 100f * 260f
-        val c = when (h % 4) {
-            0 -> Color(0x30E6EE9C)
-            1 -> Color(0x26386B1E)
-            2 -> Color(0x1F9CCC65)
-            else -> Color(0x1A2E5E1E)
-        }
+        val c = tint.patches[h % 4]
         drawOval(c, topLeft = Offset(cx - 150f, cy - 80f), size = Size(300f + (h % 90), 160f + (h % 50)))
     }
     cells(70f) { gx, gy, h ->
         val bx = gx * 70f + (h % 70)
         val by = gy * 70f + ((h / 70) % 70)
-        val dark = Color(0x5530601A)
-        val light = Color(0x55C5E1A5)
+        val dark = tint.dark
+        val light = tint.light
         if (h % 3 != 0) {
             drawLine(dark, Offset(bx, by), Offset(bx - 4f, by - 10f), strokeWidth = 2f, cap = StrokeCap.Round)
             drawLine(dark, Offset(bx + 4f, by), Offset(bx + 6f, by - 12f), strokeWidth = 2f, cap = StrokeCap.Round)
         }
         if (h % 5 == 0) drawLine(light, Offset(bx + 20f, by + 14f), Offset(bx + 18f, by + 4f), strokeWidth = 2f, cap = StrokeCap.Round)
-        if (h % 17 == 0) drawOval(Color(0x33795548), topLeft = Offset(bx - 18f, by - 6f), size = Size(36f, 12f))
+        if (h % 17 == 0) drawOval(tint.speck, topLeft = Offset(bx - 18f, by - 6f), size = Size(36f, 12f))
     }
 
-    drawBorders(engine, left, top, right, bottom)
+    if (engine.region.floor >= 2) drawBordersFloor2(engine, left, top, right, bottom) { a, b -> hash(a, b) } else drawBorders(engine, left, top, right, bottom)
+    drawGroundFeatures(engine, left, top, right, bottom)
 
     // Jalan tanah: bayangan lembut, tepi, permukaan, garis roda, kerikil
     val join = androidx.compose.ui.graphics.StrokeJoin.Round
@@ -437,8 +432,9 @@ private fun DrawScope.drawGround(engine: FieldEngine, left: Float, top: Float, r
 private fun DrawScope.drawDungeonFloor(left: Float, top: Float, right: Float, bottom: Float, time: Float, engine: FieldEngine) {
     val b = Dungeon.bounds
     if (b.right < left || b.left > right || b.bottom < top || b.top > bottom) return
+    val f2 = Dungeon.floor >= 2
     drawRect(Color(0x33000000), topLeft = Offset(b.left - 60f, b.top - 40f), size = Size(b.width + 120f, b.height + 120f))
-    drawRect(Color(0xFFA9C3CC), topLeft = Offset(b.left, b.top), size = Size(b.width, b.height))
+    drawRect(if (f2) Color(0xFF8C5A4A) else Color(0xFFA9C3CC), topLeft = Offset(b.left, b.top), size = Size(b.width, b.height))
     // Ubin 100: pola papan catur halus + nat
     val tile = 100f
     var x = kotlin.math.max(b.left, (left / tile).toInt() * tile)
@@ -447,10 +443,10 @@ private fun DrawScope.drawDungeonFloor(left: Float, top: Float, right: Float, bo
         while (y < kotlin.math.min(b.bottom, bottom + tile)) {
             val ix = (x / tile).toInt(); val iy = (y / tile).toInt()
             val h = hash(ix, iy)
-            val base = if ((ix + iy) % 2 == 0) Color(0xFFB7CFD6) else Color(0xFFA3BEC8)
-            drawRect(if (h % 11 == 0) Color(0xFF94B1BC) else base, topLeft = Offset(x + 2f, y + 2f), size = Size(tile - 4f, tile - 4f))
+            val base = if (f2) (if ((ix + iy) % 2 == 0) Color(0xFF9C6A56) else Color(0xFF8A5A48)) else if ((ix + iy) % 2 == 0) Color(0xFFB7CFD6) else Color(0xFFA3BEC8)
+            drawRect(if (h % 11 == 0) (if (f2) Color(0xFF7A4A3A) else Color(0xFF94B1BC)) else base, topLeft = Offset(x + 2f, y + 2f), size = Size(tile - 4f, tile - 4f))
             if (h % 13 == 0) drawLine(Color(0x66566E78), Offset(x + 18f, y + 24f), Offset(x + 70f, y + 64f), strokeWidth = 2.5f) // retak
-            if (h % 29 == 0) drawCircle(Color(0x5581D4FA), radius = 22f, center = Offset(x + 50f, y + 50f)) // genangan
+            if (h % 29 == 0) drawCircle(if (f2) Color(0x66FF7043) else Color(0x5581D4FA), radius = 22f, center = Offset(x + 50f, y + 50f)) // genangan / bara
             y += tile
         }
         x += tile
@@ -553,9 +549,10 @@ private fun DrawScope.drawDungeonPortal(engine: FieldEngine, time: Float) {
 /** Dinding batu pasir hangat setinggi 220 (tampak depan + atas), dengan obor & lumut. */
 private fun DrawScope.drawDungeonWall(r: androidx.compose.ui.geometry.Rect) {
     val hgt = 220f
+    val f2 = Dungeon.floor >= 2
     drawRect(Color(0x55000000), topLeft = Offset(r.left, r.bottom - 10f), size = Size(r.width, 40f))
-    // Sisi depan
-    drawRect(Brush.verticalGradient(listOf(Color(0xFFD9C08E), Color(0xFF9C7B4C)), startY = r.bottom - hgt, endY = r.bottom), topLeft = Offset(r.left, r.bottom - hgt), size = Size(r.width, hgt))
+    // Sisi depan (Floor 2: basal merah gelap)
+    drawRect(Brush.verticalGradient(if (f2) listOf(Color(0xFF9A4636), Color(0xFF4E1E16)) else listOf(Color(0xFFD9C08E), Color(0xFF9C7B4C)), startY = r.bottom - hgt, endY = r.bottom), topLeft = Offset(r.left, r.bottom - hgt), size = Size(r.width, hgt))
     // Garis bata
     var yy = r.bottom - hgt + 44f
     var row = 0
@@ -584,8 +581,8 @@ private fun DrawScope.drawDungeonWall(r: androidx.compose.ui.geometry.Rect) {
         }
     }
     // Sisi atas (lebih terang) + bibir
-    drawRect(Color(0xFFF2E3C0), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, r.height))
-    drawRect(Color(0xFF8A6A3E), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, r.height), style = Stroke(3f))
+    drawRect(if (f2) Color(0xFFB8604C) else Color(0xFFF2E3C0), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, r.height))
+    drawRect(if (f2) Color(0xFF3E1610) else Color(0xFF8A6A3E), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, r.height), style = Stroke(3f))
     drawRect(Color(0x55FFFFFF), topLeft = Offset(r.left, r.top - hgt), size = Size(r.width, 6f))
 }
 
@@ -770,7 +767,7 @@ private fun DrawScope.drawDecor(d: Decor, time: Float) {
     val k = d.size
     when (d.type) {
         DecorType.TREE -> {
-            drawOval(Color.Black.copy(alpha = 0.25f), topLeft = Offset(d.x - 80f * k, d.y - 16f * k), size = Size(170f * k, 38f * k))
+            castShadow(d.x, d.y, 170f * k, 38f * k, 0.25f)
             // Akar + batang bertekstur
             drawPath(Path().apply {
                 moveTo(d.x - 22f * k, d.y + 2f * k); quadraticTo(d.x - 10f * k, d.y - 10f * k, d.x - 11f * k, d.y - 90f * k)
@@ -800,7 +797,7 @@ private fun DrawScope.drawDecor(d: Decor, time: Float) {
             }
         }
         DecorType.PINE -> {
-            drawOval(Color.Black.copy(alpha = 0.24f), topLeft = Offset(d.x - 50f * k, d.y - 12f * k), size = Size(110f * k, 26f * k))
+            castShadow(d.x, d.y, 110f * k, 26f * k, 0.24f)
             drawRect(Brush.horizontalGradient(listOf(Color(0xFF795548), Color(0xFF4E342E)), startX = d.x - 8f * k, endX = d.x + 8f * k), topLeft = Offset(d.x - 8f * k, d.y - 40f * k), size = Size(16f * k, 42f * k))
             for (i in 0 until 4) {
                 val w = (74f - i * 15f) * k
@@ -814,7 +811,7 @@ private fun DrawScope.drawDecor(d: Decor, time: Float) {
             }
         }
         DecorType.ROCK -> {
-            drawOval(Color.Black.copy(alpha = 0.22f), topLeft = Offset(d.x - 40f * k, d.y - 8f * k), size = Size(84f * k, 20f * k))
+            castShadow(d.x, d.y, 84f * k, 20f * k, 0.22f)
             val rock = Path().apply {
                 moveTo(d.x - 36f * k, d.y)
                 lineTo(d.x - 30f * k, d.y - 34f * k)
@@ -847,10 +844,13 @@ private fun DrawScope.drawDecor(d: Decor, time: Float) {
         }
         DecorType.GRASS -> {
             val c = Color(0xFF558B2F)
-            drawLine(c, Offset(d.x - 6f * k, d.y), Offset(d.x - 10f * k, d.y - 16f * k), strokeWidth = 3f)
-            drawLine(c, Offset(d.x, d.y), Offset(d.x + 1f * k, d.y - 20f * k), strokeWidth = 3f)
-            drawLine(c, Offset(d.x + 6f * k, d.y), Offset(d.x + 11f * k, d.y - 14f * k), strokeWidth = 3f)
+            // Bergoyang tertiup angin
+            val sw = sin(time * 1.4f + d.x * 0.005f + d.y * 0.003f) * 4f * k
+            drawLine(c, Offset(d.x - 6f * k, d.y), Offset(d.x - 10f * k + sw, d.y - 16f * k), strokeWidth = 3f)
+            drawLine(c, Offset(d.x, d.y), Offset(d.x + 1f * k + sw, d.y - 20f * k), strokeWidth = 3f)
+            drawLine(c, Offset(d.x + 6f * k, d.y), Offset(d.x + 11f * k + sw, d.y - 14f * k), strokeWidth = 3f)
         }
+        else -> drawDecorF2(d, time)
     }
 }
 
@@ -908,6 +908,12 @@ internal fun monsterHeight(m: FieldMonster): Float = when (m.def.id) {
     "kobold" -> 96f
     "treant" -> 140f
     "chief" -> 170f
+    "bull" -> 96f
+    "toad" -> 70f
+    "lizard" -> 62f
+    "scorpion" -> 80f
+    "taurus" -> 175f
+    "taurus_king" -> 240f
     else -> 70f
 }
 
