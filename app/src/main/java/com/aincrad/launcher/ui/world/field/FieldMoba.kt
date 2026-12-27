@@ -11,6 +11,7 @@ import com.aincrad.launcher.domain.model.Gender
 import com.aincrad.launcher.domain.model.HairStyle
 import com.aincrad.launcher.domain.model.MonsterDef
 import com.aincrad.launcher.domain.model.Race
+import com.aincrad.launcher.domain.model.element
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot

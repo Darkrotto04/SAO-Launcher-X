@@ -287,9 +287,10 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
 
     /** Pertandingan Colosseum aktif (null = open world biasa). */
     var arena: ArenaMatch? = null
+        internal set
     /** Pertandingan PvP Arena (MOBA 3 jalur) yang sedang berjalan. */
     var moba: MobaMatch? = null
-        private set
+        internal set
     private val arenaLocked get() = arena?.let { it.countdown > 0f || it.result != 0 } ?: false
 
     var character: CharacterState = CharacterState()
@@ -1020,7 +1021,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
 
     /** Tujuan akhir navigasi lintas area (null = tidak ada). */
     var navArea: com.aincrad.launcher.ui.world.WorldArea? = null
-        private set
+        internal set
     private var navAreaHunt = false
     private var navMonster: String? = null
 
