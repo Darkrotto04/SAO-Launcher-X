@@ -255,6 +255,30 @@ fun SaoFieldScreen(
                         Bar(character.expFraction, Color(0xFFFFD54F), "EXP ${(character.expFraction * 100).roundToInt()}%", 130.dp, thin = true)
                     }
                 }
+                // Status party NPC: HP langsung, perlengkapan, sisa kontrak sewa
+                val party = engine.allies.filter { it.isCompanion }
+                if (party.isNotEmpty()) Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    party.forEach { a ->
+                        val id = a.companionId ?: return@forEach
+                        val g = character.gearOf(id)
+                        val owned = id in character.ownedCompanions
+                        Row(
+                            Modifier.width(176.dp).clip(RoundedCornerShape(6.dp)).background(Panel).padding(horizontal = 5.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            a.look?.let { SaoAvatarPortrait(it, 24.dp, accent = if (a.alive) Color(0xFF66BB6A) else Color.Gray) }
+                            Spacer(Modifier.width(5.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    a.name + "  ⚔${g[0]} 🛡${g[1]} ✦${g[2]}" + if (owned) "" else "  ⏳" + com.aincrad.launcher.ui.world.contractLeft(character.companionUntil[id] ?: 0L),
+                                    style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color.White, maxLines = 1,
+                                )
+                                if (a.alive) Bar(a.hp / a.maxHp.toFloat(), SaoPalette.HpGreen, "${a.hp}", 130.dp, thin = true)
+                                else Text("Tumbang · bangkit ${kotlin.math.ceil(a.reviveT).toInt()} dtk", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color(0xFFFF8A80))
+                            }
+                        }
+                    }
+                }
                 Text(
                     engine.region.name.uppercase() + " · " + engine.zone.name + " · " + engine.zone.levels,
                     style = SaoTypography.itemCaption,

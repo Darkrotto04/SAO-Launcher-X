@@ -241,17 +241,43 @@ class LauncherViewModel(
     init {
         loadSlotNames()
         // Quest TEMUI / ANTAR / CARI: maju saat bicara dengan NPC target atau menemukan titik pencarian
-        com.aincrad.launcher.ui.world.PartyHooks.hire = { id ->
+        fun compName(id: String) = com.aincrad.launcher.domain.model.Companions.get(id)?.name ?: id
+        com.aincrad.launcher.ui.world.PartyHooks.hire = { id, hours ->
             viewModelScope.launch {
-                val err = characterRepo.hireCompanion(id)
+                val renew = id in characterRepo.character.first().activeCompanions()
+                val err = characterRepo.hireCompanion(id, hours, System.currentTimeMillis())
                 if (err != null) showInfo(err) else {
                     soundManager.play(SaoSfx.ALERT)
-                    showInfo("${com.aincrad.launcher.domain.model.Companions.get(id)?.name} bergabung dengan party-mu! Dia akan ikut bertarung di field.")
+                    showInfo(if (renew) "Kontrak ${compName(id)} diperpanjang $hours jam." else "${compName(id)} disewa $hours jam dan bergabung dengan party-mu!")
                 }
+            }
+        }
+        com.aincrad.launcher.ui.world.PartyHooks.buy = { id ->
+            viewModelScope.launch {
+                val err = characterRepo.buyCompanion(id, System.currentTimeMillis())
+                if (err != null) showInfo(err) else { soundManager.play(SaoSfx.ALERT); showInfo("${compName(id)} bersumpah setia: kini pengawal tetapmu, kontraknya tidak pernah habis.") }
+            }
+        }
+        com.aincrad.launcher.ui.world.PartyHooks.recall = { id ->
+            viewModelScope.launch {
+                val err = characterRepo.recallCompanion(id, System.currentTimeMillis())
+                if (err != null) showInfo(err) else { soundManager.play(SaoSfx.CLICK); showInfo("${compName(id)} kembali ke party.") }
             }
         }
         com.aincrad.launcher.ui.world.PartyHooks.dismiss = { id ->
             viewModelScope.launch { characterRepo.dismissCompanion(id) }
+        }
+        com.aincrad.launcher.ui.world.PartyHooks.upgrade = { id, slot ->
+            viewModelScope.launch {
+                val err = characterRepo.upgradeCompanionGear(id, slot, System.currentTimeMillis())
+                if (err != null) showInfo(err) else { soundManager.play(SaoSfx.CLICK); showInfo("${com.aincrad.launcher.domain.model.Companions.GEAR_SLOTS[slot]} ${compName(id)} naik tingkat.") }
+            }
+        }
+        // Party lama (sebelum sistem kontrak) dapat kontrak sewa 24 jam
+        viewModelScope.launch {
+            characterRepo.character.collect { c ->
+                if (c.companions.any { it !in c.ownedCompanions && it !in c.companionUntil }) characterRepo.migrateLegacyCompanions(System.currentTimeMillis())
+            }
         }
         // Layanan Archos Citadel
         viewModelScope.launch { characterRepo.bankGold.collect { com.aincrad.launcher.ui.world.CityHooks.bankGold = it } }

@@ -51,6 +51,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -723,42 +725,137 @@ private fun GuildContent(character: CharacterState, onArena: () -> Unit) {
     }
 }
 
-/** Kedai Petualang: rekrut / berhentikan anggota party NPC (maks 3). */
+/** Sisa waktu kontrak sewa dalam teks singkat. */
+internal fun contractLeft(until: Long, now: Long = System.currentTimeMillis()): String {
+    val m = ((until - now) / 60_000L).coerceAtLeast(0L)
+    return if (m >= 60) "${m / 60} jam ${m % 60} mnt" else "$m mnt"
+}
+
+/** Kedai Petualang: tab REKRUT (sewa 1/24 jam atau beli pengawal tetap) dan STATUS PARTY (lengkapi perlengkapan). */
 @Composable
 private fun TavernContent(character: CharacterState) {
-    val fee = com.aincrad.launcher.domain.model.Companions.fee(character.level)
-    val max = com.aincrad.launcher.domain.model.Companions.MAX
-    DialogText(
-        "Party: ${character.companions.size}/$max NPC. Biaya sewa ${formatAmount(fee)} Gold (sekali bayar, naik sesuai level). " +
-            "Anggota party ikut bertarung di field & labirin, bangkit lagi 20 detik setelah tumbang. Tidak ikut ke Colosseum."
-    )
-    if (character.level < com.aincrad.launcher.domain.model.Companions.MIN_LEVEL) {
-        Text("Butuh LV ${com.aincrad.launcher.domain.model.Companions.MIN_LEVEL} untuk merekrut.", style = SaoTypography.itemCaption, color = Color(0xFFFF8A80))
-        Spacer(Modifier.height(6.dp))
+    val C = com.aincrad.launcher.domain.model.Companions
+    var tab by remember { mutableIntStateOf(if (character.activeCompanions().isNotEmpty()) 1 else 0) }
+    // Detak per menit agar sisa kontrak ikut berkurang
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); now = System.currentTimeMillis() } }
+    val active = character.activeCompanions(now)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DialogButton("REKRUT", if (tab == 0) Color(0xFF4FC3F7) else Color.DarkGray, Modifier.weight(1f)) { tab = 0 }
+        DialogButton("STATUS PARTY ${active.size}/${C.MAX}", if (tab == 1) Color(0xFF66BB6A) else Color.DarkGray, Modifier.weight(1f)) { tab = 1 }
+    }
+    Spacer(Modifier.height(6.dp))
+    if (tab == 0) {
+        DialogText(
+            "Sewa: ${formatAmount(C.rentFee(character.level, 1))} Gold / 1 jam, ${formatAmount(C.rentFee(character.level, 24))} Gold / 24 jam (waktu nyata, bisa diperpanjang). " +
+                "Beli: ${formatAmount(C.buyPrice(character.level))} Gold, jadi pengawal tetap yang bersumpah setia seumur hidup. Tarif naik sesuai level."
+        )
+        if (character.level < C.MIN_LEVEL) {
+            Text("Butuh LV ${C.MIN_LEVEL} untuk merekrut.", style = SaoTypography.itemCaption, color = Color(0xFFFF8A80))
+            Spacer(Modifier.height(6.dp))
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(C.all, key = { it.id }) { c ->
+                val owned = c.id in character.ownedCompanions
+                val inParty = c.id in active
+                val full = active.size >= C.MAX
+                Column(
+                    modifier = Modifier
+                        .width(160.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .border(1.dp, if (owned) Color(0xFFFFD54F) else if (inParty) Color(0xFF66BB6A) else Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                        .padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    SaoAvatarPortrait(c.look, 52.dp, accent = Color(0xFF4FC3F7))
+                    Text(c.name.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
+                    Text(c.role.label, style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
+                    Text(c.title, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+                    Text(c.role.desc, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.55f), maxLines = 3, minLines = 3)
+                    Text(
+                        when {
+                            owned -> if (inParty) "PENGAWAL TETAP · DI PARTY" else "PENGAWAL TETAP · ISTIRAHAT"
+                            inParty -> "SEWA · sisa ${contractLeft(character.companionUntil[c.id] ?: now, now)}"
+                            else -> "TERSEDIA"
+                        },
+                        style = SaoTypography.itemCaption, color = if (owned) Color(0xFFFFD54F) else if (inParty) Color(0xFF69F0AE) else Color.White.copy(alpha = 0.6f), maxLines = 1,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    when {
+                        owned && inParty -> DialogButton("ISTIRAHATKAN", Color(0xFFE57373), Modifier.fillMaxWidth()) { PartyHooks.dismiss?.invoke(c.id) }
+                        owned -> DialogButton(if (full) "PARTY PENUH" else "PANGGIL", if (full) Color.DarkGray else Color(0xFF66BB6A), Modifier.fillMaxWidth()) { if (!full) PartyHooks.recall?.invoke(c.id) }
+                        else -> {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                val can = inParty || !full
+                                DialogButton(if (inParty) "+1 JAM" else "1 JAM", if (can) Color(0xFF4FC3F7) else Color.DarkGray, Modifier.weight(1f)) { if (can) PartyHooks.hire?.invoke(c.id, 1) }
+                                DialogButton(if (inParty) "+24 JAM" else "24 JAM", if (can) Color(0xFF4FC3F7) else Color.DarkGray, Modifier.weight(1f)) { if (can) PartyHooks.hire?.invoke(c.id, 24) }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            DialogButton("BELI · ${formatAmount(C.buyPrice(character.level))}", Color(0xFFFFD54F), Modifier.fillMaxWidth()) { PartyHooks.buy?.invoke(c.id) }
+                            if (inParty) {
+                                Spacer(Modifier.height(4.dp))
+                                DialogButton("BERHENTIKAN", Color(0xFFE57373), Modifier.fillMaxWidth()) { PartyHooks.dismiss?.invoke(c.id) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        PartyStatus(character, now, manage = true)
+    }
+}
+
+/** Status party: peran, kontrak, bonus perlengkapan; [manage] = tombol naikkan perlengkapan (di kedai). */
+@Composable
+internal fun PartyStatus(character: CharacterState, now: Long = System.currentTimeMillis(), manage: Boolean = false) {
+    val C = com.aincrad.launcher.domain.model.Companions
+    val active = character.activeCompanions(now)
+    if (active.isEmpty()) {
+        DialogText("Party kosong. Sewa atau beli anggota di tab REKRUT.")
+        return
     }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(com.aincrad.launcher.domain.model.Companions.all, key = { it.id }) { c ->
-            val inParty = c.id in character.companions
+        items(active, key = { it }) { id ->
+            val c = C.get(id) ?: return@items
+            val g = character.gearOf(id)
+            val (bAtk, bHp, bDef) = C.gearBonus(g)
+            val owned = id in character.ownedCompanions
             Column(
                 modifier = Modifier
-                    .width(150.dp)
+                    .width(200.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color.White.copy(alpha = 0.07f))
-                    .border(1.dp, if (inParty) Color(0xFF66BB6A) else Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                    .border(1.dp, if (owned) Color(0xFFFFD54F) else Color(0xFF66BB6A), RoundedCornerShape(8.dp))
                     .padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                SaoAvatarPortrait(c.look, 52.dp, accent = Color(0xFF4FC3F7))
-                Text(c.name.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
-                Text(c.role.label, style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
-                Text(c.title, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
-                Text(c.role.desc, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.55f), maxLines = 3, minLines = 3)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SaoAvatarPortrait(c.look, 44.dp, accent = Color(0xFF4FC3F7))
+                    Spacer(Modifier.width(6.dp))
+                    Column {
+                        Text("${c.name.uppercase()} · LV ${character.level}", style = SaoTypography.chip, color = Color.White, maxLines = 1)
+                        Text(c.role.label, style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
+                        Text(if (owned) "Pengawal tetap" else "Sewa · sisa ${contractLeft(character.companionUntil[id] ?: now, now)}",
+                            style = SaoTypography.itemCaption, color = if (owned) Color(0xFFFFD54F) else Color(0xFF69F0AE), maxLines = 1)
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
-                if (inParty) DialogButton("BERHENTIKAN", Color(0xFFE57373), Modifier.fillMaxWidth()) { PartyHooks.dismiss?.invoke(c.id) }
-                else DialogButton(
-                    if (character.companions.size >= max) "PARTY PENUH" else "SEWA",
-                    if (character.companions.size >= max) Color.DarkGray else Color(0xFF4FC3F7), Modifier.fillMaxWidth(),
-                ) { if (character.companions.size < max) PartyHooks.hire?.invoke(c.id) }
+                Text("ATK +${(bAtk * 100).toInt()}% · HP +${(bHp * 100).toInt()}% · DEF +${(bDef * 100).toInt()}%", style = SaoTypography.itemCaption, color = Color.White)
+                C.GEAR_SLOTS.forEachIndexed { slot, label ->
+                    val lv = g[slot]
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                        Text("$label +$lv", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.width(70.dp))
+                        Box(Modifier.weight(1f).height(4.dp).background(Color.White.copy(alpha = 0.15f))) {
+                            Box(Modifier.fillMaxWidth(lv / C.MAX_GEAR.toFloat()).height(4.dp).background(Color(0xFF4FC3F7)))
+                        }
+                        if (manage) {
+                            Spacer(Modifier.width(4.dp))
+                            if (lv >= C.MAX_GEAR) Text("MAX", style = SaoTypography.chip, color = Color(0xFFFFD54F))
+                            else DialogButton(formatAmount(C.gearCost(lv)), Color(0xFF66BB6A), Modifier.width(64.dp)) { PartyHooks.upgrade?.invoke(id, slot) }
+                        }
+                    }
+                }
             }
         }
     }

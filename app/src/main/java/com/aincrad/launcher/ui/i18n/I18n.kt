@@ -112,6 +112,7 @@ object L {
             en13(this)
             en14(this)
             en15(this)
+            en16(this)
         }
     }
 
@@ -2580,6 +2581,23 @@ object L {
         m["Ranting jantung Raja Treant. Boss lantai Floor 3."] = "A heartwood branch of the Treant King. Floor 3 floor boss."
         m["Pedang Akar Nerius"] = "Nerius's Root Sword"
         m["Pedang dari akar jantung Raja Treant. Boss lantai Floor 3."] = "A sword from the Treant King's heart root. Floor 3 floor boss."
+        m["REKRUT"] = "RECRUIT"
+        m["PENGAWAL TETAP · DI PARTY"] = "PERMANENT GUARD · IN PARTY"
+        m["PENGAWAL TETAP · ISTIRAHAT"] = "PERMANENT GUARD · RESTING"
+        m["TERSEDIA"] = "AVAILABLE"
+        m["ISTIRAHATKAN"] = "REST"
+        m["1 JAM"] = "1 HOUR"
+        m["24 JAM"] = "24 HOURS"
+        m["+1 JAM"] = "+1 HOUR"
+        m["+24 JAM"] = "+24 HOURS"
+        m["Party kosong. Sewa atau beli anggota di tab REKRUT."] = "Party is empty. Rent or buy members in the RECRUIT tab."
+        m["Pengawal tetap"] = "Permanent guard"
+    }
+
+    private fun en16(m: HashMap<String, String>) {
+        m["Hanya pengawal tetap yang bisa dipanggil gratis."] = "Only permanent bodyguards can be called for free."
+        m["Sewa atau beli dulu untuk melengkapinya."] = "Rent or buy first to equip them."
+        m["Slot tidak valid."] = "Invalid slot."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -2917,6 +2935,26 @@ object L {
         m["Disetor ke Brankas Akun: {0} Gold."] = "Deposited to the Account Vault: {0} Gold."
         m["Ditarik dari Brankas Akun: {0} Gold."] = "Withdrawn from the Account Vault: {0} Gold."
         m["Surat harian dibuka: +{0} Gold, 5 HP Potion, 3 MP Potion."] = "Daily letter opened: +{0} Gold, 5 HP Potions, 3 MP Potions."
+        m["STATUS PARTY {0}/{1}"] = "PARTY STATUS {0}/{1}"
+        m["Sewa: {0} Gold / 1 jam, {1} Gold / 24 jam (waktu nyata, bisa diperpanjang). Beli: {2} Gold, jadi pengawal tetap yang bersumpah setia seumur hidup. Tarif naik sesuai level."] = "Rent: {0} Gold / 1 hour, {1} Gold / 24 hours (real time, extendable). Buy: {2} Gold, becomes a permanent bodyguard sworn for life. Rates rise with your level."
+        m["SEWA · sisa {0}"] = "RENTED · {0} left"
+        m["BELI · {0}"] = "BUY · {0}"
+        m["{0} · LV {1}"] = "{0} · LV {1}"
+        m["Sewa · sisa {0}"] = "Rented · {0} left"
+        m["ATK +{0}% · HP +{1}% · DEF +{2}%"] = "ATK +{0}% · HP +{1}% · DEF +{2}%"
+        m["Senjata +{0}"] = "Weapon +{0}"
+        m["Zirah +{0}"] = "Armor +{0}"
+        m["Jimat +{0}"] = "Charm +{0}"
+        m["{0} jam {1} mnt"] = "{0} h {1} min"
+        m["{0} mnt"] = "{0} min"
+        m["Tumbang · bangkit {0} dtk"] = "Down · revives in {0} s"
+        m["Kontrak {0} diperpanjang {1} jam."] = "{0}'s contract extended by {1} hours."
+        m["{0} disewa {1} jam dan bergabung dengan party-mu!"] = "{0} rented for {1} hours and joined your party!"
+        m["{0} bersumpah setia: kini pengawal tetapmu, kontraknya tidak pernah habis."] = "{0} swore loyalty: now your permanent bodyguard, the contract never ends."
+        m["{0} kembali ke party."] = "{0} is back in the party."
+        m["{0} sudah menjadi pengawal tetapmu."] = "{0} is already your permanent bodyguard."
+        m["{0} sudah maksimal."] = "{0} is already maxed."
+        m["Party penuh (maks {0} NPC)."] = "Party full (max {0} NPCs)."
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {

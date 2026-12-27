@@ -45,6 +45,25 @@ object Companions {
 
     fun get(id: String): CompanionDef? = all.firstOrNull { it.id == id }
 
-    /** Biaya sewa sekali bayar, naik mengikuti level pemain. */
+    /** Tarif sewa 1 jam, naik mengikuti level pemain. */
     fun fee(level: Int): Long = 3_000L + level * 150L
+
+    /** Biaya sewa untuk [hours] jam (24 jam = tarif 12 jam). */
+    fun rentFee(level: Int, hours: Int): Long = fee(level) * (if (hours >= 24) 12 else hours)
+
+    /** Harga kontrak seumur hidup (pengawal tetap, tidak pernah habis). */
+    fun buyPrice(level: Int): Long = fee(level) * 40
+
+    /** Perlengkapan anggota party: 0 senjata, 1 zirah, 2 jimat. */
+    val GEAR_SLOTS = listOf("Senjata", "Zirah", "Jimat")
+    const val MAX_GEAR = 10
+
+    /** Biaya menaikkan perlengkapan dari tingkat [lv] ke lv+1. */
+    fun gearCost(lv: Int): Long = 2_000L * (lv + 1) * (lv + 1)
+
+    /** Bonus dari perlengkapan: ATK, HP, DEF (pecahan, 0.08 = +8%). */
+    fun gearBonus(g: List<Int>): Triple<Float, Float, Float> {
+        val w = g.getOrElse(0) { 0 }; val a = g.getOrElse(1) { 0 }; val c = g.getOrElse(2) { 0 }
+        return Triple(w * 0.08f + c * 0.05f, a * 0.08f + c * 0.05f, a * 0.06f)
+    }
 }

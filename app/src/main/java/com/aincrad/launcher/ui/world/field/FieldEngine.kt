@@ -73,6 +73,8 @@ class Ally(val id: Int, val kind: AllyKind, var x: Float, var y: Float, val maxH
     var name: String = ""
     /** Id anggota party Kedai (null = bukan anggota party). */
     var companionId: String? = null
+    /** Tanda tingkat perlengkapan (spawn ulang bila berubah). */
+    var gearSig = 0
     /** Level pemain saat stat dihitung (anggota party dihitung ulang saat naik level). */
     var lvl = 0
     /** Waktu bangkit kembali (anggota party / pahlawan arena yang tumbang). */
@@ -1285,10 +1287,11 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
      * Tidak ikut ke Colosseum / PvP Arena. Stat dihitung ulang saat pemain naik level.
      */
     private fun syncCompanions() {
-        val want = if (arena == null && moba == null && region.landmark != Landmark.ARENA && region.landmark != Landmark.MOBA) character.companions else emptyList()
+        val want = if (arena == null && moba == null && region.landmark != Landmark.ARENA && region.landmark != Landmark.MOBA) character.activeCompanions() else emptyList()
+        fun sig(id: String?) = id?.let { character.gearOf(it).fold(0) { acc, v -> acc * 16 + v } } ?: 0
         val have = allies.filter { it.isCompanion }
-        if (have.size == want.size && have.all { a -> a.companionId in want && a.lvl == character.level }) return
-        allies.removeAll { it.isCompanion && (it.companionId !in want || it.lvl != character.level) }
+        if (have.size == want.size && have.all { a -> a.companionId in want && a.lvl == character.level && a.gearSig == sig(a.companionId) }) return
+        allies.removeAll { it.isCompanion && (it.companionId !in want || it.lvl != character.level || it.gearSig != sig(it.companionId)) }
         want.forEachIndexed { i, id ->
             if (allies.any { it.companionId == id }) return@forEachIndexed
             val def = com.aincrad.launcher.domain.model.Companions.get(id) ?: return@forEachIndexed
@@ -1301,10 +1304,11 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             }
             val ax = px - 140f + i * 140f
             val ay = py + 90f
-            allies += Ally(nextId++, kind, ax, ay, (maxHp * kind.hpMul).roundToInt().coerceAtLeast(80),
-                (basePower() * kind.atkMul * 0.9f).roundToInt().coerceAtLeast(5),
-                (character.defense * (if (kind == AllyKind.TANK) 1.3f else 0.85f)).roundToInt()).also { a ->
-                a.look = def.look; a.name = def.name; a.companionId = id; a.lvl = character.level; a.life = Float.MAX_VALUE
+            val (gAtk, gHp, gDef) = com.aincrad.launcher.domain.model.Companions.gearBonus(character.gearOf(id))
+            allies += Ally(nextId++, kind, ax, ay, (maxHp * kind.hpMul * (1f + gHp)).roundToInt().coerceAtLeast(80),
+                (basePower() * kind.atkMul * 0.9f * (1f + gAtk)).roundToInt().coerceAtLeast(5),
+                (character.defense * (if (kind == AllyKind.TANK) 1.3f else 0.85f) * (1f + gDef)).roundToInt()).also { a ->
+                a.look = def.look; a.name = def.name; a.companionId = id; a.lvl = character.level; a.life = Float.MAX_VALUE; a.gearSig = sig(id)
             }
         }
     }

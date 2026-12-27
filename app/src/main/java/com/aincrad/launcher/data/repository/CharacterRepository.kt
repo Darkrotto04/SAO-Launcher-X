@@ -426,34 +426,143 @@ class CharacterRepository(context: Context) {
     }
 
     /** Sewa anggota party NPC di Kedai Urbus. null = berhasil, selain itu pesan gagal. */
-    suspend fun hireCompanion(id: String): String? {
-        val def = com.aincrad.launcher.domain.model.Companions.get(id) ?: return "Petualang tidak dikenal."
+    private fun decodeLongMap(raw: String?): Map<String, Long> = raw?.split(",")?.mapNotNull {
+        val kv = it.split(":"); if (kv.size == 2) kv[1].toLongOrNull()?.let { v -> kv[0] to v } else null
+    }?.toMap() ?: emptyMap()
+
+    private fun encodeLongMap(m: Map<String, Long>): String = m.entries.joinToString(",") { "${it.key}:${it.value}" }
+
+    private fun decodeGear(raw: String?): Map<String, List<Int>> = raw?.split(",")?.mapNotNull {
+        val kv = it.split(":"); if (kv.size == 2) kv[0] to kv[1].split(".").map { n -> n.toIntOrNull() ?: 0 }.let { l -> List(3) { i -> l.getOrElse(i) { 0 } } } else null
+    }?.toMap() ?: emptyMap()
+
+    private fun encodeGear(m: Map<String, List<Int>>): String = m.entries.joinToString(",") { "${it.key}:${it.value.joinToString(".")}" }
+
+    private fun compList(prefs: Preferences) = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+    private fun ownedSet(prefs: Preferences) = prefs[KEY_COMP_OWNED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+
+    /** Party lama (sebelum ada kontrak) dapat kontrak sewa 24 jam sekali. */
+    suspend fun migrateLegacyCompanions(now: Long) {
+        store.edit { prefs ->
+            val until = decodeLongMap(prefs[KEY_COMP_UNTIL]).toMutableMap()
+            val owned = ownedSet(prefs)
+            var changed = false
+            compList(prefs).forEach { id -> if (id !in owned && id !in until) { until[id] = now + 24 * 3_600_000L; changed = true } }
+            if (changed) prefs[KEY_COMP_UNTIL] = encodeLongMap(until)
+        }
+    }
+
+    /** Sewa (atau perpanjang) anggota party selama [hours] jam. null = berhasil. */
+    suspend fun hireCompanion(id: String, hours: Int, now: Long): String? {
+        val C = com.aincrad.launcher.domain.model.Companions
+        val def = C.get(id) ?: return "Petualang tidak dikenal."
         var error: String? = null
         store.edit { prefs ->
-            val list = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+            val until = decodeLongMap(prefs[KEY_COMP_UNTIL]).toMutableMap()
+            val owned = ownedSet(prefs)
+            // anggota yang kontraknya habis tidak dihitung
+            val list = compList(prefs).filter { it in owned || (until[it] ?: Long.MAX_VALUE) > now }
             val level = prefs[KEY_LEVEL] ?: 1
-            val fee = com.aincrad.launcher.domain.model.Companions.fee(level)
+            val fee = C.rentFee(level, hours)
             val bal = prefs[KEY_COL] ?: 0L
             when {
-                id in list -> error = "${def.name} sudah ada di party-mu."
-                list.size >= com.aincrad.launcher.domain.model.Companions.MAX -> error = "Party penuh (maks ${com.aincrad.launcher.domain.model.Companions.MAX} NPC). Berhentikan satu dulu."
-                level < com.aincrad.launcher.domain.model.Companions.MIN_LEVEL -> error = "Butuh LV ${com.aincrad.launcher.domain.model.Companions.MIN_LEVEL} untuk merekrut."
-                bal < fee -> error = "Gold tidak cukup (butuh $fee)."
+                id in owned -> error = "${def.name} sudah menjadi pengawal tetapmu."
+                id !in list && list.size >= C.MAX -> error = "Party penuh (maks ${C.MAX} NPC). Berhentikan satu dulu."
+                level < C.MIN_LEVEL -> error = "Butuh LV ${C.MIN_LEVEL} untuk merekrut."
+                bal < fee -> error = "Gold tidak cukup (butuh ${formatAmount(fee)})."
                 else -> {
                     prefs[KEY_COL] = bal - fee
-                    prefs[KEY_COMPANIONS] = (list + id).joinToString(",")
+                    until[id] = maxOf(now, until[id] ?: 0L) + hours * 3_600_000L
+                    prefs[KEY_COMP_UNTIL] = encodeLongMap(until)
+                    prefs[KEY_COMPANIONS] = (if (id in list) list else list + id).joinToString(",")
                 }
             }
         }
         return error
     }
 
-    /** Berhentikan anggota party NPC (biaya sewa tidak kembali). */
+    /** Beli kontrak seumur hidup: pengawal tetap yang tidak pernah habis. null = berhasil. */
+    suspend fun buyCompanion(id: String, now: Long): String? {
+        val C = com.aincrad.launcher.domain.model.Companions
+        val def = C.get(id) ?: return "Petualang tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val until = decodeLongMap(prefs[KEY_COMP_UNTIL]).toMutableMap()
+            val owned = ownedSet(prefs)
+            val list = compList(prefs).filter { it in owned || (until[it] ?: Long.MAX_VALUE) > now }
+            val level = prefs[KEY_LEVEL] ?: 1
+            val price = C.buyPrice(level)
+            val bal = prefs[KEY_COL] ?: 0L
+            when {
+                id in owned -> error = "${def.name} sudah menjadi pengawal tetapmu."
+                level < C.MIN_LEVEL -> error = "Butuh LV ${C.MIN_LEVEL} untuk merekrut."
+                bal < price -> error = "Gold tidak cukup (butuh ${formatAmount(price)})."
+                else -> {
+                    prefs[KEY_COL] = bal - price
+                    prefs[KEY_COMP_OWNED] = (owned + id).joinToString(",")
+                    until.remove(id); prefs[KEY_COMP_UNTIL] = encodeLongMap(until)
+                    if (id !in list && list.size < C.MAX) prefs[KEY_COMPANIONS] = (list + id).joinToString(",")
+                    else prefs[KEY_COMPANIONS] = list.joinToString(",")
+                }
+            }
+        }
+        return error
+    }
+
+    /** Panggil pengawal tetap ke party (gratis). null = berhasil. */
+    suspend fun recallCompanion(id: String, now: Long): String? {
+        val C = com.aincrad.launcher.domain.model.Companions
+        var error: String? = null
+        store.edit { prefs ->
+            val until = decodeLongMap(prefs[KEY_COMP_UNTIL])
+            val owned = ownedSet(prefs)
+            val list = compList(prefs).filter { it in owned || (until[it] ?: Long.MAX_VALUE) > now }
+            when {
+                id !in owned -> error = "Hanya pengawal tetap yang bisa dipanggil gratis."
+                id in list -> Unit
+                list.size >= C.MAX -> error = "Party penuh (maks ${C.MAX} NPC)."
+                else -> prefs[KEY_COMPANIONS] = (list + id).joinToString(",")
+            }
+        }
+        return error
+    }
+
+    /** Keluarkan anggota dari party. Pengawal tetap tetap milikmu; sisa waktu sewa hangus. */
     suspend fun dismissCompanion(id: String) {
         store.edit { prefs ->
-            val list = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
-            prefs[KEY_COMPANIONS] = (list - id).joinToString(",")
+            prefs[KEY_COMPANIONS] = (compList(prefs) - id).joinToString(",")
+            val until = decodeLongMap(prefs[KEY_COMP_UNTIL]).toMutableMap()
+            if (until.remove(id) != null) prefs[KEY_COMP_UNTIL] = encodeLongMap(until)
         }
+    }
+
+    /** Naikkan perlengkapan anggota party (slot 0 senjata, 1 zirah, 2 jimat). null = berhasil. */
+    suspend fun upgradeCompanionGear(id: String, slot: Int, now: Long): String? {
+        val C = com.aincrad.launcher.domain.model.Companions
+        var error: String? = null
+        store.edit { prefs ->
+            val until = decodeLongMap(prefs[KEY_COMP_UNTIL])
+            val owned = ownedSet(prefs)
+            val active = id in owned || (id in compList(prefs) && (until[id] ?: Long.MAX_VALUE) > now)
+            val gear = decodeGear(prefs[KEY_COMP_GEAR]).toMutableMap()
+            val g = (gear[id] ?: listOf(0, 0, 0)).toMutableList()
+            val lv = g.getOrElse(slot) { 0 }
+            val cost = C.gearCost(lv)
+            val bal = prefs[KEY_COL] ?: 0L
+            when {
+                !active -> error = "Sewa atau beli dulu untuk melengkapinya."
+                slot !in 0..2 -> error = "Slot tidak valid."
+                lv >= C.MAX_GEAR -> error = "${C.GEAR_SLOTS[slot]} sudah maksimal."
+                bal < cost -> error = "Gold tidak cukup (butuh ${formatAmount(cost)})."
+                else -> {
+                    prefs[KEY_COL] = bal - cost
+                    g[slot] = lv + 1
+                    gear[id] = g
+                    prefs[KEY_COMP_GEAR] = encodeGear(gear)
+                }
+            }
+        }
+        return error
     }
 
     // ---------------- Layanan Archos Citadel ----------------
@@ -990,6 +1099,9 @@ class CharacterRepository(context: Context) {
             visitedCities = prefs[KEY_VISITED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             companions = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() && com.aincrad.launcher.domain.model.Companions.get(it) != null }.orEmpty(),
             savePoint = prefs[KEY_SAVE_POINT] ?: "",
+            companionUntil = decodeLongMap(prefs[KEY_COMP_UNTIL]),
+            ownedCompanions = prefs[KEY_COMP_OWNED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            companionGear = decodeGear(prefs[KEY_COMP_GEAR]),
             royalUntil = prefs[KEY_ROYAL_UNTIL] ?: 0L,
             royalDay = prefs[KEY_ROYAL_DAY] ?: -1L,
             templeUntil = prefs[KEY_TEMPLE_UNTIL] ?: 0L,
@@ -1115,6 +1227,9 @@ class CharacterRepository(context: Context) {
         val KEY_PET_GEAR = stringPreferencesKey("pet_gear")
         val KEY_VISITED = stringPreferencesKey("visited_cities")
         val KEY_COMPANIONS = stringPreferencesKey("companions")
+        val KEY_COMP_UNTIL = stringPreferencesKey("companion_until")
+        val KEY_COMP_OWNED = stringPreferencesKey("companion_owned")
+        val KEY_COMP_GEAR = stringPreferencesKey("companion_gear")
         val KEY_SAVE_POINT = stringPreferencesKey("save_point")
         val KEY_ROYAL_UNTIL = longPreferencesKey("bless_royal_until")
         val KEY_ROYAL_DAY = longPreferencesKey("bless_royal_day")

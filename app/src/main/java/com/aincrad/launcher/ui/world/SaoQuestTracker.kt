@@ -56,8 +56,13 @@ object QuestHooks {
 
 /** Rekrut / berhentikan anggota party NPC (Kedai Urbus); diisi ViewModel. */
 object PartyHooks {
-    @Volatile var hire: ((String) -> Unit)? = null
+    /** Sewa / perpanjang (id, jam). */
+    @Volatile var hire: ((String, Int) -> Unit)? = null
+    @Volatile var buy: ((String) -> Unit)? = null
+    @Volatile var recall: ((String) -> Unit)? = null
     @Volatile var dismiss: ((String) -> Unit)? = null
+    /** Naikkan perlengkapan (id, slot). */
+    @Volatile var upgrade: ((String, Int) -> Unit)? = null
 }
 
 /** Layanan NPC Archos Citadel (bank akun, surat harian, berkat kerajaan & kuil). Diisi ViewModel. */
