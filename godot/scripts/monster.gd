@@ -397,7 +397,9 @@ func update(delta: float, player: Node3D) -> void:
 	position.y = world.call("height_at", position.x, position.z)
 	rotation.y = yaw
 	_animate(delta, moving)
-	hp_bar.visible = engaged or hp < max_hp
+	hp_bar.visible = (engaged or hp < max_hp) and d < 40.0
+	# nama hanya untuk monster dekat (boss lebih jauh) agar tidak bertumpuk
+	name_label.visible = d < (45.0 if rank > 0 else 22.0)
 	hp_mat.set_shader_parameter("fill", float(hp) / float(max_hp))
 
 func _roll_damage(mul: float) -> int:

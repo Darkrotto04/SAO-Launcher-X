@@ -13,6 +13,11 @@ const EN := {
 	"Terkunci": "Locked", "Kota": "City", "MINI BOSS": "MINI BOSS", "BOSS": "BOSS",
 	"MP tidak cukup": "Not enough MP", "Zona aman": "Safe zone", "Menuju": "Heading to", "SERANG": "ATTACK",
 	"SKILL": "SKILL", "HINDAR": "DODGE", "Grafis": "Graphics", "Seimbang": "Balanced", "Dapat": "Got",
+	"Padang Verdant": "Verdant Plains", "Danau Cermin": "Mirror Lake", "Bukit Tembaga": "Copper Hills",
+	"Reruntuhan Kuno": "Ancient Ruins", "Hutan Bisikan": "Whisper Woods", "Sarang Tawon": "Hornet Nest",
+	"Dataran Kobold": "Kobold Lair", "Labirin Kobold": "Kobold Labyrinth", "Kota Dawnhold": "Dawnhold City",
+	"Pelabuhan Marisa": "Marisa Harbor", "Benteng Ironcrest": "Ironcrest Fortress", "Desa Sylvaria": "Sylvaria Village",
+	"Tangga Aincrad · Floor 2": "Aincrad Stairway · Floor 2",
 	"Kembali ke launcher untuk kota": "Back to the launcher for the city", "Gerbang terkunci": "Gate locked",
 }
 

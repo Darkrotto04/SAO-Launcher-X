@@ -136,7 +136,7 @@ func load_area(id: String, from: String) -> void:
 	gate_progress = 0.0
 	world.call("update_grass", player.position)
 	var a: Dictionary = Areas.AREAS[id]
-	hud.banner(a["name"], "Lv %d–%d · %s" % [a["lv"][0], a["lv"][1], a["mood"]])
+	hud.banner(Areas.display_name(id), "Lv %d–%d" % [a["lv"][0], a["lv"][1]] + ("" if Bridge.lang == "en" else " · " + str(a["mood"])))
 	hud.loading = false
 	_loading = false
 

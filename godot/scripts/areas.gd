@@ -108,9 +108,11 @@ static func neighbors(id: String) -> Array:
 	return out
 
 static func display_name(id: String) -> String:
-	if AREAS.has(id):
-		return AREAS[id]["name"]
-	return CITY_NAMES.get(id, id)
+	var n: String = AREAS[id]["name"] if AREAS.has(id) else str(CITY_NAMES.get(id, id))
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree and tree.root.has_node("Bridge"):
+		return tree.root.get_node("Bridge").call("t", n)
+	return n
 
 ## Statistik monster setara level (rumus sama dengan FieldEngine.scaledRaw).
 static func mob_stats(mob: String, level: int) -> Dictionary:

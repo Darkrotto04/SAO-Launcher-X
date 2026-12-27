@@ -339,4 +339,4 @@ func _draw_minimap(r: Rect2) -> void:
 	var f := Vector2(sin(y), cos(y))
 	var side := Vector2(f.y, -f.x)
 	draw_colored_polygon(PackedVector2Array([pp + f * 8.0, pp - f * 5.0 + side * 5.0, pp - f * 5.0 - side * 5.0]), Color(1, 1, 1))
-	_txt(r.position + Vector2(0, r.size.y + 18), wd.get("area").get("name", ""), 15, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	_txt(r.position + Vector2(0, r.size.y + 18), Bridge.t(str(wd.get("area").get("name", ""))), 15, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
