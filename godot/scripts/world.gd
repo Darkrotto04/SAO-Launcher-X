@@ -872,6 +872,15 @@ func _make_minimap() -> void:
 				img.set_pixel(xx, yy, Color(0.86, 0.82, 0.72, 0.95))
 	minimap_tex = ImageTexture.create_from_image(img)
 
+func on_bridge(x: float, z: float) -> bool:
+	if town == null:
+		return false
+	var p := Vector2(x, z)
+	for br in town.bridges:
+		if (br[0] as Rect2).grow(0.8).has_point(p):
+			return true
+	return false
+
 ## Dorong titik keluar dari warga kota (tidak bisa ditembus).
 func push_dynamic(p: Vector2, radius: float) -> Vector2:
 	if town == null:
@@ -1502,7 +1511,7 @@ func _build_grass_chunk(k: Vector2i) -> Array:
 			continue
 		if path_at(x, z) > 0.35 or in_water(x, z):
 			continue
-		if town and blocked_by_solid(Vector2(x, z), 0.2):
+		if town and (blocked_by_solid(Vector2(x, z), 0.2) or on_bridge(x, z)):
 			continue
 		var y := height_at(x, z)
 		if water_level > -999.0 and y < water_level + 0.3:

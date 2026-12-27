@@ -806,41 +806,217 @@ func colosseum(x: float, z: float, rx: float, rz: float, c: Color) -> void:
 		banner(x + cos(a) * rx, z + sin(a) * rz, _banner_color(), 15.0)
 	solid(x, z, maxf(rx, rz) + 1.0)
 
-func boat(x: float, z: float, rot: float, s := 1.0, sail := Color(0.95, 0.93, 0.86)) -> void:
+## Tali/batang di antara dua titik (silinder tipis).
+func rope(a: Vector3, b: Vector3, r: float, c: Color, parent: Node3D = null) -> void:
+	var d := b - a
+	var length := d.length()
+	if length < 0.01:
+		return
+	var y := d / length
+	var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized()
+	var z := x.cross(y)
+	var xf := Transform3D(Basis(x * r * 2.0, y * length, z * r * 2.0), (a + b) * 0.5)
+	if parent:
+		var mi := MeshInstance3D.new()
+		var cm := _unit_cyl.duplicate() as CylinderMesh
+		cm.radial_segments = 5
+		cm.material = _mat(c, 0.9)
+		mi.mesh = cm
+		mi.transform = xf
+		parent.add_child(mi)
+	else:
+		_prim_batch("rope", _unit_cyl, c, xf)
+
+var _hull_cache := {}
+
+## Lambung kapal melengkung (penampang elips, haluan runcing, buritan rata, sisi naik di ujung).
+func _hull(length: float, width: float, depth: float) -> ArrayMesh:
+	var key := "%s|%s|%s" % [length, width, depth]
+	if _hull_cache.has(key):
+		return _hull_cache[key]
+	var ns := 18
+	var nr := 10
+	var rings := []
+	for i in ns + 1:
+		var t := float(i) / ns
+		var hw := width * 0.5 * pow(sin(PI * clampf(t * 0.92 + 0.08, 0.0, 1.0)), 0.55)
+		if t > 0.72:
+			hw *= lerpf(1.0, 0.06, pow((t - 0.72) / 0.28, 1.3))
+		if t < 0.06:
+			hw = maxf(hw, width * 0.33)
+		var top := 0.5 + 1.4 * pow(absf(t - 0.45) * 2.0, 2.2)
+		var d := depth * (0.55 + 0.45 * sin(PI * t))
+		var ring := []
+		for j in nr + 1:
+			var th := -PI * 0.5 + PI * float(j) / nr
+			ring.append(Vector3(hw * sin(th), top - (top + d) * cos(th), (t - 0.5) * length))
+		rings.append(ring)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in ns:
+		for j in nr:
+			var a: Vector3 = rings[i][j]
+			var b: Vector3 = rings[i][j + 1]
+			var c: Vector3 = rings[i + 1][j]
+			var e: Vector3 = rings[i + 1][j + 1]
+			st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
+			st.add_vertex(b); st.add_vertex(c); st.add_vertex(e)
+	# buritan (transom) dan geladak
+	var r0: Array = rings[0]
+	var cen0 := Vector3(0, r0[0].y - 0.6, r0[0].z)
+	for j in nr:
+		st.add_vertex(cen0); st.add_vertex(r0[j]); st.add_vertex(r0[j + 1])
+	st.generate_normals()
+	var am := ArrayMesh.new()
+	st.commit(am)
+	am.surface_set_material(0, _mat(Color(0.42, 0.27, 0.16), 0.8))
+	var dk := SurfaceTool.new()
+	dk.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in ns:
+		var l0: Vector3 = rings[i][0]
+		var r1: Vector3 = rings[i][nr]
+		var l1: Vector3 = rings[i + 1][0]
+		var r2: Vector3 = rings[i + 1][nr]
+		var dy := -0.35
+		l0.y = 0.55 + dy; r1.y = 0.55 + dy; l1.y = 0.55 + dy; r2.y = 0.55 + dy
+		dk.add_vertex(l0); dk.add_vertex(r1); dk.add_vertex(l1)
+		dk.add_vertex(r1); dk.add_vertex(r2); dk.add_vertex(l1)
+	dk.generate_normals()
+	dk.commit(am)
+	am.surface_set_material(1, _mat(Color(0.7, 0.55, 0.36), 0.9))
+	_hull_cache[key] = am
+	return am
+
+var _sail_mat: ShaderMaterial
+
+func _sail_material(c: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec3 col : source_color;
+void vertex() {
+	float bx = 1.0 - pow(UV.x * 2.0 - 1.0, 2.0);
+	float by = 1.0 - pow(UV.y * 2.0 - 1.0, 2.0);
+	VERTEX.z += bx * by * 0.9 + sin(TIME * 2.0 + UV.y * 5.0) * 0.06 * bx;
+}
+void fragment() {
+	float stripe = step(0.5, fract(UV.x * 3.0));
+	ALBEDO = col * (0.9 + 0.1 * stripe);
+	ROUGHNESS = 0.95;
+	BACKLIGHT = col * 0.4;
+}
+"""
+	m.shader = sh
+	m.set_shader_parameter("col", c)
+	return m
+
+## Kapal layar: lambung melengkung, geladak, kastil buritan berjendela, tiang & layar menggembung,
+## tali-temali, bendera, sarang gagak, haluan bertiang (bowsprit), kemudi, jendela meriam.
+## masts = 0 → perahu dayung.
+func boat(x: float, z: float, rot: float, s := 1.0, sail := Color(0.95, 0.93, 0.86), masts := -1) -> void:
 	var root := Node3D.new()
 	root.position = Vector3(x, -1.0, z)
 	root.rotation.y = rot
 	root.scale = Vector3.ONE * s
 	w.add_child(root)
-	var hull := _mat(Color(0.45, 0.3, 0.18))
-	var add := func(mesh: Mesh, pos: Vector3, rotv: Vector3) -> void:
+	if masts < 0:
+		masts = 2 if s >= 1.4 else 1
+	var L := 12.0 if masts > 0 else 5.0
+	var Wd := 3.8 if masts > 0 else 1.8
+	var hull_mi := MeshInstance3D.new()
+	hull_mi.mesh = _hull(L, Wd, 1.6 if masts > 0 else 0.7)
+	root.add_child(hull_mi)
+	var wood := Color(0.42, 0.27, 0.16)
+	var trim := Color(0.85, 0.7, 0.3)
+	var add_box := func(pos: Vector3, size: Vector3, c: Color, emit: float) -> void:
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
+		var bm := BoxMesh.new()
+		bm.size = size
+		bm.material = _mat(c, 0.85, emit)
+		mi.mesh = bm
 		mi.position = pos
-		mi.rotation = rotv
 		root.add_child(mi)
-	var hb := BoxMesh.new()
-	hb.size = Vector3(2.6, 1.2, 7.0)
-	hb.material = hull
-	add.call(hb, Vector3(0, 0.3, 0), Vector3.ZERO)
-	var bow := PrismMesh.new()
-	bow.size = Vector3(2.6, 2.2, 1.2)
-	bow.material = hull
-	add.call(bow, Vector3(0, 0.3, 4.1), Vector3(PI * 0.5, 0, 0))
-	var deck := BoxMesh.new()
-	deck.size = Vector3(2.3, 0.1, 6.8)
-	deck.material = _mat(Color(0.65, 0.5, 0.32))
-	add.call(deck, Vector3(0, 0.92, 0), Vector3.ZERO)
-	var mast := CylinderMesh.new()
-	mast.top_radius = 0.08
-	mast.bottom_radius = 0.12
-	mast.height = 7.0
-	mast.material = hull
-	add.call(mast, Vector3(0, 4.4, 0.4), Vector3.ZERO)
-	var sl := BoxMesh.new()
-	sl.size = Vector3(0.05, 4.2, 3.2)
-	sl.material = _mat(sail)
-	add.call(sl, Vector3(0.1, 4.8, 0.4), Vector3(0, PI * 0.5, 0))
+	if masts == 0:
+		for k in 2:
+			add_box.call(Vector3(0, 0.45, -0.8 + k * 1.6), Vector3(1.5, 0.1, 0.35), Color(0.6, 0.45, 0.28), 0.0)
+		rope(Vector3(-0.8, 0.5, 0), Vector3(-2.2, -0.2, 0.6), 0.04, wood, root)
+		rope(Vector3(0.8, 0.5, 0), Vector3(2.2, -0.2, 0.6), 0.04, wood, root)
+		boats.append(root)
+		return
+	# kastil buritan + jendela bercahaya
+	var sz := -L * 0.5 + 1.6
+	add_box.call(Vector3(0, 1.4, sz), Vector3(Wd * 0.7, 1.6, 2.8), wood.lightened(0.05), 0.0)
+	add_box.call(Vector3(0, 2.3, sz), Vector3(Wd * 0.75, 0.15, 3.0), Color(0.62, 0.48, 0.3), 0.0)
+	for k in 3:
+		add_box.call(Vector3(-0.8 + k * 0.8, 1.5, sz - 1.45), Vector3(0.45, 0.5, 0.05), Color(1.0, 0.85, 0.45), 1.6)
+	add_box.call(Vector3(0, 0.95, -L * 0.5 + 0.2), Vector3(Wd * 0.72, 0.12, 0.1), trim, 0.0)
+	# jendela meriam di sisi lambung
+	for sd in [-1.0, 1.0]:
+		for k in 4:
+			var pz := -L * 0.22 + k * 1.6
+			add_box.call(Vector3(sd * Wd * 0.47, 0.25, pz), Vector3(0.08, 0.35, 0.45), Color(0.12, 0.08, 0.05), 0.0)
+		add_box.call(Vector3(sd * Wd * 0.46, 0.62, 0), Vector3(0.06, 0.1, L * 0.7), trim, 0.0)
+	# pagar geladak
+	for sd in [-1.0, 1.0]:
+		for k in 9:
+			var pz := -L * 0.32 + k * 1.0
+			add_box.call(Vector3(sd * Wd * 0.43, 0.85, pz), Vector3(0.08, 0.6, 0.08), wood, 0.0)
+		add_box.call(Vector3(sd * Wd * 0.43, 1.15, -L * 0.32 + 4.0), Vector3(0.1, 0.08, 8.2), wood, 0.0)
+	# haluan: bowsprit + patung kecil
+	var bow := Vector3(0, 1.6, L * 0.5 - 0.3)
+	rope(bow, bow + Vector3(0, 1.4, 3.6), 0.12, wood, root)
+	add_box.call(bow + Vector3(0, -0.4, 0.4), Vector3(0.4, 0.6, 0.6), trim, 0.2)
+	# kemudi
+	add_box.call(Vector3(0, -0.4, -L * 0.5 - 0.15), Vector3(0.15, 1.6, 0.8), wood.darkened(0.15), 0.0)
+	# tiang, tiang layar (yard), layar menggembung, bendera, sarang gagak
+	var mast_z := [L * 0.12, -L * 0.18] if masts >= 2 else [0.0]
+	var tops := []
+	for mi_z in mast_z:
+		var mz: float = mi_z
+		var mh := 11.0 if mz == mast_z[0] else 9.5
+		rope(Vector3(0, 0.2, mz), Vector3(0, mh, mz), 0.16, wood, root)
+		tops.append(Vector3(0, mh, mz))
+		for k in 2:
+			var yy := 3.8 + k * 3.6
+			var span := 5.2 - k * 1.2
+			rope(Vector3(-span * 0.5, yy + 2.6, mz), Vector3(span * 0.5, yy + 2.6, mz), 0.08, wood, root)
+			var sail_mi := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = Vector2(span * 0.95, 2.8)
+			pm.orientation = PlaneMesh.FACE_Z
+			pm.subdivide_width = 6
+			pm.subdivide_depth = 4
+			pm.material = _sail_material(sail)
+			sail_mi.mesh = pm
+			sail_mi.position = Vector3(0, yy + 1.15, mz + 0.15)
+			root.add_child(sail_mi)
+		var nest := MeshInstance3D.new()
+		var nc := CylinderMesh.new()
+		nc.top_radius = 0.55
+		nc.bottom_radius = 0.45
+		nc.height = 0.5
+		nc.material = _mat(wood)
+		nest.mesh = nc
+		nest.position = Vector3(0, mh - 1.2, mz)
+		root.add_child(nest)
+		add_box.call(Vector3(0.6, mh + 0.3, mz), Vector3(1.2, 0.6, 0.04), _banner_color(), 0.0)
+	# tali-temali: puncak tiang ke haluan, buritan dan sisi kapal
+	var rope_c := Color(0.55, 0.45, 0.32)
+	for t in tops:
+		var tp: Vector3 = t
+		rope(tp, bow + Vector3(0, 1.2, 3.4), 0.03, rope_c, root)
+		rope(tp, Vector3(0, 2.4, -L * 0.5 + 0.5), 0.03, rope_c, root)
+		for sd in [-1.0, 1.0]:
+			for k in 3:
+				rope(tp - Vector3(0, 1.4, 0), Vector3(sd * Wd * 0.45, 1.1, tp.z - 1.0 + k * 1.0), 0.025, rope_c, root)
+	var lantern := OmniLight3D.new()
+	lantern.light_color = Color(1.0, 0.8, 0.45)
+	lantern.light_energy = 1.0
+	lantern.omni_range = 6.0
+	lantern.position = Vector3(0, 3.0, -L * 0.5)
+	root.add_child(lantern)
 	boats.append(root)
 
 func lighthouse(x: float, z: float) -> void:
@@ -878,21 +1054,82 @@ func lighthouse(x: float, z: float) -> void:
 	w.add_child(l)
 	solid(x, z, 3.0)
 
+## Dermaga: papan kayu, tiang pancang di bawah papan, pagar setinggi pinggang chibi
+## (tiang tiap 3 m) dengan dua tali tambang; tidak ada pagar di sambungan antar dermaga.
 func pier(r: Rect2) -> void:
 	var deck := Color(0.55, 0.4, 0.25)
+	var deck_y := 0.6
 	var horizontal := r.size.x > r.size.y
-	var n := int((r.size.x if horizontal else r.size.y) / 1.2)
+	var length := r.size.x if horizontal else r.size.y
+	var n := int(length / 1.2)
 	for i in n:
 		var t := (i + 0.5) / n
 		var p := Vector2(r.position.x + r.size.x * t, r.position.y + r.size.y * 0.5) if horizontal else Vector2(r.position.x + r.size.x * 0.5, r.position.y + r.size.y * t)
-		var sz := Vector3(1.1, 0.25, r.size.y) if horizontal else Vector3(r.size.x, 0.25, 1.1)
-		box(Vector3(p.x, 0.35, p.y), sz, deck.darkened(0.08 * (i % 2)))
-	var posts := int((r.size.x if horizontal else r.size.y) / 6.0)
-	for i in posts + 1:
-		var t := float(i) / maxi(posts, 1)
+		var sz := Vector3(1.1, 0.22, r.size.y) if horizontal else Vector3(r.size.x, 0.22, 1.1)
+		box(Vector3(p.x, deck_y - 0.22, p.y), sz, deck.darkened(0.08 * (i % 2)))
+	# tiang pancang di bawah papan (tidak muncul di atas lantai)
+	var piles := int(length / 4.0)
+	for i in piles + 1:
+		var t := float(i) / maxi(piles, 1)
 		for side in [0.0, 1.0]:
 			var p := Vector2(r.position.x + r.size.x * t, r.position.y + r.size.y * side) if horizontal else Vector2(r.position.x + r.size.x * side, r.position.y + r.size.y * t)
-			cyl(Vector3(p.x, -3.0, p.y), 0.22, 4.4, Color(0.4, 0.28, 0.17))
+			cyl(Vector3(p.x, -4.0, p.y), 0.2, 4.0 + deck_y - 0.24, Color(0.35, 0.25, 0.16))
+	# pagar: tiang pendek + 2 tali tambang
+	var post_h := 1.05
+	var rope_c := Color(0.78, 0.66, 0.45)
+	for side in [0.0, 1.0]:
+		var count := int(length / 3.0)
+		var prev := Vector3.ZERO
+		var has_prev := false
+		for i in count + 1:
+			var t := float(i) / maxi(count, 1)
+			var p := Vector2(r.position.x + r.size.x * t, r.position.y + r.size.y * side) if horizontal else Vector2(r.position.x + r.size.x * side, r.position.y + r.size.y * t)
+			# dalam/menempel dermaga lain = sambungan: tanpa tiang & tali
+			var joint := false
+			for br in bridges:
+				var o: Rect2 = br[0]
+				if o != r and o.grow(0.6).has_point(p):
+					joint = true
+			if joint:
+				has_prev = false
+				continue
+			var base := Vector3(p.x, deck_y, p.y)
+			cyl(base, 0.09, post_h, Color(0.4, 0.28, 0.17))
+			sph(base + Vector3(0, post_h, 0), Vector3(0.22, 0.12, 0.22), Color(0.4, 0.28, 0.17))
+			if has_prev:
+				for hgt in [0.5, 0.95]:
+					var a: Vector3 = prev + Vector3(0, hgt, 0)
+					var b: Vector3 = base + Vector3(0, hgt, 0)
+					var mid := (a + b) * 0.5 - Vector3(0, 0.12, 0)
+					rope(a, mid, 0.035, rope_c)
+					rope(mid, b, 0.035, rope_c)
+			prev = base
+			has_prev = true
+	# pagar memblok jalan keluar samping (tidak jatuh ke laut), kecuali di sambungan dermaga
+	var thick := 0.4
+	for side in [0.0, 1.0]:
+		var run_start := -1.0
+		var steps := int(length / 0.5)
+		for i in steps + 1:
+			var d := minf(i * 0.5, length)
+			var p := Vector2(r.position.x + d, r.position.y + r.size.y * side) if horizontal else Vector2(r.position.x + r.size.x * side, r.position.y + d)
+			var joint := false
+			for br in bridges:
+				var o: Rect2 = br[0]
+				if o != r and o.grow(0.6).has_point(p):
+					joint = true
+			var last := i == steps
+			if not joint and run_start < 0.0:
+				run_start = d
+			if (joint or last) and run_start >= 0.0:
+				var e := d if last and not joint else d - 0.5
+				if e > run_start:
+					var a := Vector2(r.position.x + run_start, r.position.y + r.size.y * side) if horizontal else Vector2(r.position.x + r.size.x * side, r.position.y + run_start)
+					if horizontal:
+						block(Rect2(a.x, a.y - thick * 0.5, e - run_start, thick))
+					else:
+						block(Rect2(a.x - thick * 0.5, a.y, thick, e - run_start))
+				run_start = -1.0
 
 func greenhouse(x: float, z: float) -> void:
 	var y := gy(x, z)
@@ -1495,11 +1732,12 @@ func _build_marisa() -> void:
 		palm(rng.randf_range(42, 60), rng.randf_range(-90, 120), rng.randf_range(0.8, 1.2))
 	for br in bridges:
 		pier(br[0])
-	boat(112, 46, 0.1, 1.6)
-	boat(80, 52, PI * 0.5, 1.0, Color(0.9, 0.5, 0.4))
-	boat(140, 14, 0.0, 2.4)
-	boat(70, 85, PI * 0.5, 0.9)
-	boat(160, -60, 0.8, 1.2)
+	boat(112, 48, 0.0, 1.0, Color(0.96, 0.94, 0.86), 2)
+	boat(84, 54, PI * 0.5, 1.0, Color(0.9, 0.5, 0.4), 0)
+	boat(142, 14, 0.0, 1.6, Color(0.96, 0.94, 0.86), 2)
+	boat(72, 84, PI * 0.5, 1.0, Color(0.85, 0.85, 0.8), 0)
+	boat(165, -60, 0.8, 1.2, Color(0.85, 0.3, 0.25), 1)
+	boat(100, 0, 0.0, 1.0, Color(0.9, 0.9, 0.85), 0)
 	lighthouse(132, -100)
 	waterfall(-150, -112, 6.0, 20.0, 4.0)
 	# pasar ikan & toko
