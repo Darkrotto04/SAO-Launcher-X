@@ -208,6 +208,7 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 	if moving:
 		var np := Vector2(position.x, position.z) + Vector2(move.x, move.z) * spd * delta
 		np = world.call("push_out", np, radius)
+		np = world.call("push_dynamic", np, radius)
 		if not world.call("walkable", np.x, np.y):
 			# meluncur di sepanjang dinding
 			var nx := Vector2(np.x, position.z)

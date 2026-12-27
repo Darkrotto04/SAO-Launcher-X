@@ -305,34 +305,31 @@ func _draw_button(id: String, label: String, cd: float, col: Color, fsize := 20)
 		draw_arc(c, r * 0.5, -PI * 0.5, -PI * 0.5 + TAU * clampf(cd, 0.0, 1.0), 32, Color(0, 0, 0, 0.55), r)
 	_txt(c + Vector2(-r, fsize * 0.35), label, fsize, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
 
-func _draw_minimap(r: Rect2) -> void:
+func _draw_minimap(r0: Rect2) -> void:
 	var wd: Node3D = main.get("world")
 	if wd == null:
 		return
 	var W: float = wd.get("W")
 	var H: float = wd.get("H")
-	draw_rect(r, Color(0.02, 0.06, 0.1, 0.6))
+	# tinggi bingkai mengikuti perbandingan peta
+	var r := Rect2(r0.position, Vector2(r0.size.x, minf(r0.size.x * H / W, 200.0)))
+	var tex: Texture2D = wd.get("minimap_tex")
+	draw_rect(r.grow(3.0), Color(0.02, 0.05, 0.1, 0.45))
+	if tex:
+		draw_texture_rect(tex, r, false, Color(1, 1, 1, 0.88))
+	else:
+		draw_rect(r, Color(0.02, 0.06, 0.1, 0.6))
 	draw_rect(r, UI_LINE, false, 1.5)
 	var to_map := func(p: Vector3) -> Vector2:
 		return r.position + Vector2((p.x / W + 0.5) * r.size.x, (p.z / H + 0.5) * r.size.y)
-	var pond: Dictionary = wd.get("pond")
-	if not pond.is_empty():
-		var pc: Vector2 = pond["c"]
-		var cc: Vector2 = to_map.call(Vector3(pc.x, 0, pc.y))
-		var rx: float = float(pond["rx"]) / W * r.size.x
-		var ry: float = float(pond["rz"]) / H * r.size.y
-		var pts := PackedVector2Array()
-		for k in 20:
-			var a := k * TAU / 20.0
-			pts.append(cc + Vector2(cos(a) * rx, sin(a) * ry))
-		draw_colored_polygon(pts, Color(0.2, 0.45, 0.8, 0.6))
-	for wr in wd.get("dungeon_walls"):
-		var rr: Rect2 = wr
-		var a1: Vector2 = to_map.call(Vector3(rr.position.x, 0, rr.position.y))
-		var a2: Vector2 = to_map.call(Vector3(rr.end.x, 0, rr.end.y))
-		draw_rect(Rect2(a1, a2 - a1), Color(0.75, 0.65, 0.5, 0.8))
 	var hub: Vector3 = wd.get("hub")
-	draw_circle(to_map.call(hub), 4.0, Color(0.6, 1.0, 0.7))
+	draw_circle(to_map.call(hub), 3.0, Color(0.6, 1.0, 0.7))
+	var tw = wd.get("town")
+	if tw != null:
+		for it in tw.interacts:
+			draw_circle(to_map.call(it["pos"]), 2.5, Color(0.45, 0.9, 1.0))
+		for v in tw.villagers:
+			draw_circle(to_map.call((v["node"] as Node3D).position), 1.5, Color(1.0, 1.0, 0.85))
 	for g in wd.get("gates"):
 		var gc := Color(1.0, 0.3, 0.3) if g["locked"] else (GOLD if g["city"] else Color(0.35, 0.85, 1.0))
 		draw_circle(to_map.call(g["pos"]), 5.0, gc)

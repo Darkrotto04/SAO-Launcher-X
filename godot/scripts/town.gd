@@ -10,6 +10,7 @@ const N := "res://assets/props/nature/"
 const PR := "res://assets/props/props/"
 const KS := 7.5
 const Chars = preload("res://scripts/chars.gd")
+const Trees = preload("res://scripts/trees.gd")
 
 const CITY_DATA := {
 	"TOWN": {"W": 320.0, "H": 250.0, "hub": Vector2(0, 14)},
@@ -40,6 +41,11 @@ var flyers: Array = []        # {node, c: Vector3, r, speed, t}
 var villagers: Array = []     # {node, anim, target: Vector3, speed, wait}
 var walk_points: Array = []   # Vector2
 var rng := RandomNumberGenerator.new()
+var footpaths: Array = []     # [Vector2 a, Vector2 b, half_width] jalan setapak ke rumah
+var player_pos := Vector3(99999, 0, 99999)
+var graph_pts: Array = []     # Vector2: titik jalan untuk warga
+var graph_adj: Array = []     # Array[int] tetangga tiap titik
+var _tree_xf := {}            # jenis pohon -> Array[Transform3D]
 
 var _mats := {}
 var _batches := {}            # key -> {mesh, xforms: Array}
@@ -186,19 +192,28 @@ func height(x: float, z: float) -> float:
 	h += pow(1.0 - smoothstep(0.0, 26.0, edge), 2.0) * 24.0
 	return h
 
-func paved(x: float, z: float) -> float:
-	var p := Vector2(x, z)
-	var best := 0.0
-	for s in streets:
-		var a: Vector2 = s[0]
-		var b: Vector2 = s[1]
-		var hw: float = s[2]
+func _seg_paved(p: Vector2, list: Array, best: float) -> float:
+	for st in list:
+		var a: Vector2 = st[0]
+		var b: Vector2 = st[1]
+		var hw: float = st[2]
+		var m := hw + 1.0
+		if p.x < minf(a.x, b.x) - m or p.x > maxf(a.x, b.x) + m or p.y < minf(a.y, b.y) - m or p.y > maxf(a.y, b.y) + m:
+			continue
 		var ab := b - a
 		var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
 		var d := p.distance_to(a + ab * t)
 		best = maxf(best, 1.0 - smoothstep(hw - 0.6, hw + 0.6, d))
 		if best >= 1.0:
 			return 1.0
+	return best
+
+func paved(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	var best := _seg_paved(p, streets, 0.0)
+	if best >= 1.0:
+		return 1.0
+	best = _seg_paved(p, footpaths, best)
 	for pl in plazas:
 		var d2: float = p.distance_to(pl[0])
 		best = maxf(best, 1.0 - smoothstep(float(pl[1]) - 0.8, float(pl[1]) + 0.8, d2))
@@ -620,11 +635,7 @@ func cypress(x: float, z: float, s := 1.0) -> void:
 	solid(x, z, 0.6 * s)
 
 func cherry(x: float, z: float, s := 1.0) -> void:
-	var y := gy(x, z)
-	cyl(Vector3(x, y, z), 0.22 * s, 2.6 * s, Color(0.36, 0.22, 0.16))
-	sph(Vector3(x, y + 3.6 * s, z), Vector3(2.6, 2.0, 2.6) * s, Color(0.98, 0.7, 0.82))
-	sph(Vector3(x + 1.2 * s, y + 3.2 * s, z + 0.6 * s), Vector3(1.6, 1.3, 1.6) * s, Color(1.0, 0.78, 0.88))
-	solid(x, z, 0.5 * s)
+	tree_at("cherry", x, z, 0.85 * s)
 
 func palm(x: float, z: float, s := 1.0) -> void:
 	var y := gy(x, z)
@@ -641,19 +652,25 @@ func palm(x: float, z: float, s := 1.0) -> void:
 		_prim_batch("leaf", _unit_box, Color(0.22, 0.55, 0.2), leaf)
 	solid(x, z, 0.5 * s)
 
+## Pohon prosedural (lihat trees.gd); dikumpulkan lalu digambar sekaligus di akhir build().
+func tree_at(kind: String, x: float, z: float, sc: float) -> void:
+	if not _tree_xf.has(kind):
+		_tree_xf[kind] = []
+	(_tree_xf[kind] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), Vector3(x, gy(x, z) - 0.15, z)))
+	solid(x, z, 0.55 * sc)
+
+func _city_tree_kind() -> String:
+	var r := rng.randf()
+	match id:
+		"FORTRESS": return "pine" if r < 0.75 else "dark"
+		"SYLVARIA": return "oak" if r < 0.45 else ("dark" if r < 0.8 else "birch")
+		"PORT": return "oak" if r < 0.8 else "birch"
+	return "oak" if r < 0.75 else "birch"
+
 func trees(positions: Array, s_min := 6.0, s_max := 9.0) -> void:
-	var a := []
-	var b := []
 	for p in positions:
 		var q: Vector2 = p
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(s_min, s_max)), Vector3(q.x, gy(q.x, q.y) - 0.2, q.y))
-		if rng.randf() < 0.5:
-			a.append(xf)
-		else:
-			b.append(xf)
-		solid(q.x, q.y, 0.9)
-	w.call("_multi", N + "tree_single_A.gltf", a)
-	w.call("_multi", N + "tree_single_B.gltf", b)
+		tree_at(_city_tree_kind(), q.x, q.y, rng.randf_range(s_min, s_max) / 6.5)
 
 func _fire(p: Vector3, size: float, light := true) -> void:
 	var fire := CPUParticles3D.new()
@@ -1022,6 +1039,28 @@ func houses(points: Array, tint := Color(1, 1, 1), s := KS) -> void:
 		var q: Vector3 = p   # x, z, rot
 		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
 		model(path, q.x, q.y, s * rng.randf_range(0.95, 1.15), q.z, 4.5, tint)
+		_footpath_to(Vector2(q.x, q.y))
+
+## Jalan setapak dari jalan terdekat ke depan rumah.
+func _footpath_to(house: Vector2) -> void:
+	var best_d := 1e9
+	var best_p := Vector2.ZERO
+	var best_hw := 3.0
+	for st in streets:
+		var a: Vector2 = st[0]
+		var b: Vector2 = st[1]
+		var ab := b - a
+		var t: float = clampf((house - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+		var q := a + ab * t
+		var d := house.distance_to(q)
+		if d < best_d:
+			best_d = d
+			best_p = q
+			best_hw = st[2]
+	if best_d > 30.0 or best_d < best_hw + 4.0:
+		return
+	var dir := (house - best_p).normalized()
+	footpaths.append([best_p + dir * (best_hw - 0.3), house - dir * 2.6, 1.0])
 
 ## Isi tepi jalan dengan rumah menghadap jalan (kota terasa ramai), plus lampu jalan.
 func fill_streets(count: int, tint: Color, s := KS) -> void:
@@ -1053,6 +1092,7 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 		var rot := atan2(-side.x, -side.y)
 		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
 		model(path, p.x, p.y, s * rng.randf_range(0.9, 1.15), rot, 4.5, tint)
+		footpaths.append([a.lerp(b, t) + side * (hw - 0.3), p - side * 2.6, 1.0])
 		placed += 1
 		if placed % 3 == 0:
 			var lp := a.lerp(b, t) + side * (hw + 0.8)
@@ -1070,7 +1110,40 @@ func build() -> void:
 		"PORT": _build_marisa()
 		_: _build_dawnhold()
 	_flush()
+	for k in _tree_xf:
+		Trees.multi(w, k, _tree_xf[k], int(w.get("quality")) >= 1)
+	_build_graph()
 	_spawn_villagers()
+
+## Graf jalan untuk warga: titik tiap 4 m di sepanjang jalan, terhubung berurutan dan di persimpangan.
+func _build_graph() -> void:
+	graph_pts.clear()
+	graph_adj.clear()
+	for st in streets:
+		var a: Vector2 = st[0]
+		var b: Vector2 = st[1]
+		var n := maxi(1, int(a.distance_to(b) / 4.0))
+		var prev := -1
+		for i in n + 1:
+			var p := a.lerp(b, float(i) / n)
+			if w.call("blocked_by_solid", p, 0.8) or not w.call("walkable", p.x, p.y):
+				prev = -1
+				continue
+			var idx := graph_pts.size()
+			graph_pts.append(p)
+			graph_adj.append([])
+			if prev >= 0:
+				(graph_adj[prev] as Array).append(idx)
+				(graph_adj[idx] as Array).append(prev)
+			prev = idx
+	var count := graph_pts.size()
+	for i in count:
+		var pi: Vector2 = graph_pts[i]
+		for j in range(i + 1, count):
+			var pj: Vector2 = graph_pts[j]
+			if pi.distance_to(pj) < 4.5 and not (graph_adj[i] as Array).has(j):
+				(graph_adj[i] as Array).append(j)
+				(graph_adj[j] as Array).append(i)
 
 # ---------------------------------------------------------------------------
 # Kota Dawnhold: katedral putih-emas di teras utara, kanal & jembatan, air mancur,
@@ -1478,9 +1551,13 @@ func _spawn_villagers() -> void:
 		root.add_child(d["root"])
 		w.add_child(root)
 		Chars.tint(d["meshes"], Color(rng.randf_range(0.7, 1.2), rng.randf_range(0.7, 1.2), rng.randf_range(0.7, 1.2)))
-		var start: Vector2 = walk_points[rng.randi() % walk_points.size()] + Vector2(rng.randf_range(-4, 4), rng.randf_range(-4, 4))
+		if graph_pts.is_empty():
+			root.queue_free()
+			continue
+		var gi := rng.randi() % graph_pts.size()
+		var start: Vector2 = graph_pts[gi]
 		root.position = Vector3(start.x, gy(start.x, start.y), start.y)
-		var v := {"node": root, "anim": d["anim"], "target": root.position, "speed": rng.randf_range(1.2, 1.8), "wait": rng.randf_range(0.0, 3.0)}
+		var v := {"node": root, "anim": d["anim"], "at": gi, "prev": -1, "to": gi, "speed": rng.randf_range(1.2, 1.7), "wait": rng.randf_range(0.0, 3.0), "side": rng.randf_range(-1.2, 1.2)}
 		villagers.append(v)
 		Chars.play_any(d["anim"], ["Idle"])
 
@@ -1510,24 +1587,60 @@ func update(delta: float) -> void:
 			wn.rotation.z = sin(t * 3.0) * 0.6 * (1.0 if wn.position.x > 0 else -1.0)
 	for v in villagers:
 		var n3: Node3D = v["node"]
-		var tg: Vector3 = v["target"]
-		var to := tg - n3.position
-		to.y = 0.0
-		if to.length() < 0.6:
+		if v["wait"] > 0.0:
 			v["wait"] -= delta
 			Chars.play_any(v["anim"], ["Idle"], 0.3)
-			if v["wait"] <= 0.0:
-				var p: Vector2 = walk_points[rng.randi() % walk_points.size()] + Vector2(rng.randf_range(-5, 5), rng.randf_range(-5, 5))
-				v["target"] = Vector3(p.x, 0, p.y)
-				v["wait"] = rng.randf_range(2.0, 6.0)
 			continue
-		var step := to.normalized() * float(v["speed"]) * delta
+		var tp: Vector2 = graph_pts[int(v["to"])]
+		var target := Vector3(tp.x, 0, tp.y)
+		var to := target - n3.position
+		to.y = 0.0
+		if to.length() < 0.5:
+			# sampai di titik: pilih tetangga berikutnya (jangan balik kecuali buntu)
+			var here := int(v["to"])
+			var nbs: Array = graph_adj[here]
+			var choices := []
+			for nb in nbs:
+				if int(nb) != int(v["prev"]):
+					choices.append(nb)
+			if choices.is_empty():
+				choices = nbs.duplicate()
+			v["prev"] = here
+			if choices.is_empty():
+				v["wait"] = 2.0
+			else:
+				v["to"] = int(choices[rng.randi() % choices.size()])
+			if rng.randf() < 0.06:
+				v["wait"] = rng.randf_range(2.0, 5.0)
+			continue
+		var dir := to.normalized()
+		var step := dir * float(v["speed"]) * delta
 		var np := Vector2(n3.position.x + step.x, n3.position.z + step.z)
-		if not w.call("walkable", np.x, np.y):
-			v["target"] = n3.position
+		# berhenti bila pemain atau warga lain menghalangi di depan
+		var blocked := Vector2(player_pos.x, player_pos.z).distance_to(np) < 1.1
+		if not blocked:
+			for o in villagers:
+				if is_same(o, v):
+					continue
+				var on: Node3D = o["node"]
+				var op := Vector2(on.position.x, on.position.z)
+				if op.distance_to(np) < 0.9 and (op - Vector2(n3.position.x, n3.position.z)).dot(Vector2(dir.x, dir.z)) > 0.0:
+					blocked = true
+					break
+		if blocked or w.call("blocked_by_solid", np, 0.35) or not w.call("walkable", np.x, np.y):
+			v["wait"] = 0.4
+			v["stuck"] = int(v.get("stuck", 0)) + 1
+			if int(v["stuck"]) > 3 and int(v["prev"]) >= 0:
+				# berbalik arah agar dua warga yang berpapasan tidak macet
+				var back := int(v["prev"])
+				v["prev"] = v["to"]
+				v["to"] = back
+				v["stuck"] = 0
+			n3.rotation.y = lerp_angle(n3.rotation.y, atan2(dir.x, dir.z), clampf(delta * 6.0, 0.0, 1.0))
 			continue
+		v["stuck"] = 0
 		n3.position.x = np.x
 		n3.position.z = np.y
 		n3.position.y = gy(np.x, np.y)
-		n3.rotation.y = lerp_angle(n3.rotation.y, atan2(to.x, to.z), clampf(delta * 6.0, 0.0, 1.0))
+		n3.rotation.y = lerp_angle(n3.rotation.y, atan2(dir.x, dir.z), clampf(delta * 6.0, 0.0, 1.0))
 		Chars.play_any(v["anim"], ["Walking_A", "Walking_B"], 0.25)

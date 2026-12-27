@@ -4,6 +4,7 @@ extends Node3D
 
 const Areas = preload("res://scripts/areas.gd")
 const TownScript = preload("res://scripts/town.gd")
+const Trees = preload("res://scripts/trees.gd")
 const RES := 2.0
 const KS := 7.5        # skala aset KayKit (1 unit heksa ≈ 7.5 m)
 const GRASS_CHUNK := 16.0
@@ -11,6 +12,7 @@ const GRASS_RADIUS := 2
 
 var area_id := "PLAINS"
 var town = null           # town.gd bila area ini kota
+var minimap_tex: ImageTexture = null
 var area: Dictionary = {}
 var W := Areas.W
 var H := Areas.H
@@ -84,6 +86,11 @@ func build(id: String, q: int) -> void:
 	for g in gates:
 		g["pos"].y = height_at(g["pos"].x, g["pos"].z)
 	_build_environment()
+	if town:
+		town.build()
+		for iz in nz:
+			for ix in nx:
+				path_mask[iz * nx + ix] = town.paved(-W * 0.5 + ix * RES, -H * 0.5 + iz * RES)
 	_build_terrain_mesh()
 	_build_water()
 	if area["biome"] == "dungeon":
@@ -91,7 +98,6 @@ func build(id: String, q: int) -> void:
 	elif town:
 		_build_town_water()
 		_build_backdrop()
-		town.build()
 	else:
 		_build_backdrop()
 		_scatter_nature()
@@ -100,6 +106,7 @@ func build(id: String, q: int) -> void:
 	finalize_solids()
 	if town == null:
 		_make_spawns()
+	_make_minimap()
 	_make_grass_resources()
 
 func _setup_pond() -> void:
@@ -730,10 +737,7 @@ const PR := "res://assets/props/props/"
 
 func _scatter_nature() -> void:
 	var density: float = area["trees"]
-	var tree_models := ["tree_single_A", "tree_single_B", "trees_A_small", "trees_B_small", "trees_A_medium", "trees_B_medium"]
-	var by_model := {}
-	for m in tree_models:
-		by_model[m] = []
+	var by_kind := {}
 	var count := int(260 * density)
 	var forest := _detail
 	var tries := 0
@@ -747,13 +751,15 @@ func _scatter_nature() -> void:
 			continue
 		if not _free_spot(x, z, 2.5):
 			continue
-		var m: String = tree_models[rng.randi() % tree_models.size()]
-		var s := rng.randf_range(6.0, 9.5) if m.begins_with("tree_single") else rng.randf_range(5.0, 7.0)
-		by_model[m].append(_xf(x, z, s, rng.randf() * TAU, 0.2))
-		add_solid([Vector2(x, z), 0.9 if m.begins_with("tree_single") else 2.2])
+		var kind := _tree_kind()
+		var sc := rng.randf_range(0.9, 1.45)
+		if not by_kind.has(kind):
+			by_kind[kind] = []
+		by_kind[kind].append(_xf(x, z, sc, rng.randf() * TAU, 0.15))
+		add_solid([Vector2(x, z), 0.55 * sc])
 		placed += 1
-	for m in tree_models:
-		_multi(N + m + ".gltf", by_model[m])
+	for k in by_kind:
+		Trees.multi(self, k, by_kind[k], quality >= 1)
 	# Batu
 	var rocks := {}
 	for r in ["rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "rock_single_E"]:
@@ -781,6 +787,104 @@ func _scatter_nature() -> void:
 			add_solid([Vector2(x, z), 6.0])
 	_multi(N + "hills_A_trees.gltf", hills.slice(0, hills.size() / 2))
 	_multi(N + "hills_B_trees.gltf", hills.slice(hills.size() / 2))
+
+## Jenis pohon sesuai bioma (acak berbobot).
+func _tree_kind() -> String:
+	var r := rng.randf()
+	match area["biome"]:
+		"highland": return "pine" if r < 0.7 else "autumn"
+		"ruins": return "dark" if r < 0.5 else ("oak" if r < 0.8 else "autumn")
+		"forest": return "dark" if r < 0.4 else ("oak" if r < 0.7 else "pine")
+		"hive": return "autumn" if r < 0.6 else "oak"
+		"lair": return "pine" if r < 0.8 else "dark"
+		"lake": return "oak" if r < 0.6 else ("birch" if r < 0.85 else "cherry")
+	return "oak" if r < 0.7 else ("birch" if r < 0.9 else "pine")
+
+## Peta kecil: gambar seluruh area (rumput berbayang bukit, jalan, air, pasir, bangunan, pohon, tembok).
+func _make_minimap() -> void:
+	var mw := 224
+	var mh := maxi(32, int(mw * H / W))
+	var img := Image.create(mw, mh, false, Image.FORMAT_RGBA8)
+	var pal := _palette()
+	var grass_a: Color = pal["ga"]
+	var grass_b: Color = pal["gb"]
+	var path_c: Color = town.cobble() if town else pal["dirt"]
+	var sand_c: Color = pal["sand"]
+	var rock_c: Color = pal["rock"]
+	var water_c := Color(0.22, 0.5, 0.82)
+	var light := Vector3(-0.6, 0.8, -0.5).normalized()
+	for py in mh:
+		var z := (py + 0.5) / mh * H - H * 0.5
+		for px in mw:
+			var x := (px + 0.5) / mw * W - W * 0.5
+			var c := grass_a.lerp(grass_b, clampf(_detail.get_noise_2d(x * 0.5, z * 0.5) * 0.8 + 0.5, 0.0, 1.0))
+			var n := normal_at(x, z)
+			if n.y < 0.78:
+				c = c.lerp(rock_c, 0.7)
+			if area["biome"] == "dungeon":
+				c = Color(0.42, 0.4, 0.38)
+			var sd := 0.0
+			if town:
+				sd = town.sand(x, z)
+			if sd > 0.4:
+				c = sand_c
+			if path_at(x, z) > 0.4:
+				c = path_c if not town else path_c.darkened(0.05)
+			if in_water(x, z):
+				c = water_c
+			else:
+				c = c * clampf(0.55 + n.dot(light) * 0.6, 0.5, 1.15)
+			c.a = 0.82
+			img.set_pixel(px, py, c)
+	var sx := mw / W
+	var sz := mh / H
+	var roof := Color(0.3, 0.45, 0.68)
+	if town:
+		match area_id:
+			"FORTRESS": roof = Color(0.3, 0.3, 0.34)
+			"SYLVARIA": roof = Color(0.38, 0.5, 0.3)
+			"PORT": roof = Color(0.72, 0.4, 0.3)
+	for so in solid_circles:
+		var p: Vector2 = so[0]
+		var r: float = so[1]
+		var cx := int((p.x + W * 0.5) * sx)
+		var cy := int((p.y + H * 0.5) * sz)
+		var rp := maxi(1, int(r * sx))
+		var col := Color(0.12, 0.3, 0.12, 0.9) if r < 2.5 else roof
+		if r >= 2.5:
+			col.a = 0.95
+		for dy in range(-rp, rp + 1):
+			for dx in range(-rp, rp + 1):
+				if r < 2.5 and dx * dx + dy * dy > rp * rp:
+					continue
+				var qx := cx + dx
+				var qy := cy + dy
+				if qx >= 0 and qy >= 0 and qx < mw and qy < mh:
+					img.set_pixel(qx, qy, col)
+	for wr in dungeon_walls:
+		var rr: Rect2 = wr
+		var x0 := clampi(int((rr.position.x + W * 0.5) * sx), 0, mw - 1)
+		var x1 := clampi(int((rr.end.x + W * 0.5) * sx), 0, mw - 1)
+		var y0 := clampi(int((rr.position.y + H * 0.5) * sz), 0, mh - 1)
+		var y1 := clampi(int((rr.end.y + H * 0.5) * sz), 0, mh - 1)
+		for yy in range(y0, y1 + 1):
+			for xx in range(x0, x1 + 1):
+				img.set_pixel(xx, yy, Color(0.86, 0.82, 0.72, 0.95))
+	minimap_tex = ImageTexture.create_from_image(img)
+
+## Dorong titik keluar dari warga kota (tidak bisa ditembus).
+func push_dynamic(p: Vector2, radius: float) -> Vector2:
+	if town == null:
+		return p
+	var out := p
+	for v in town.villagers:
+		var n: Node3D = v["node"]
+		var vp := Vector2(n.position.x, n.position.z)
+		var d := out.distance_to(vp)
+		var minr := radius + 0.45
+		if d < minr and d > 0.001:
+			out = vp + (out - vp) / d * minr
+	return out
 
 func _build_backdrop() -> void:
 	var mountains := ["mountain_A_grass_trees", "mountain_B_grass_trees", "mountain_C_grass_trees", "mountain_A_grass", "mountain_B"]

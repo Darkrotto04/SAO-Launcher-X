@@ -281,6 +281,9 @@ func _process(delta: float) -> void:
 	if hud.attack_held:
 		player.call("attack")
 	player.call("update", delta, stick, cam.get("yaw"))
+	var tw = world.get("town")
+	if tw != null:
+		tw.player_pos = player.position
 	for m in monsters:
 		(m as Node3D).call("update", delta, player)
 	# revive
