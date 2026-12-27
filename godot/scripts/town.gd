@@ -373,9 +373,11 @@ func solid(x: float, z: float, r: float) -> void:
 func block(r: Rect2) -> void:
 	(w.get("dungeon_walls") as Array).append(r)
 
-func interact(x: float, z: float, label: String, action := "city") -> void:
+func interact(x: float, z: float, label: String, action := "city", kind := "", marker := true) -> void:
 	var p := Vector3(x, gy(x, z), z)
-	interacts.append({"pos": p, "label": label, "action": action})
+	interacts.append({"pos": p, "label": label, "action": action, "kind": kind, "seed": int(absf(x) * 131.0 + absf(z) * 17.0)})
+	if not marker:
+		return
 	# penanda layanan: kristal kecil melayang + label
 	var mi := MeshInstance3D.new()
 	var pm := PrismMesh.new()
@@ -1270,12 +1272,79 @@ void fragment() {
 		mist.position = Vector3(x, bottom + 0.5, z + 1.5)
 		w.add_child(mist)
 
+var _unit_prism: PrismMesh
+
+func _roof_color() -> Color:
+	match id:
+		"FORTRESS": return Color(0.25, 0.27, 0.32)
+		"SYLVARIA": return Color(0.32, 0.5, 0.25)
+		"PORT": return Color(0.78, 0.38, 0.25)
+	return Color(0.22, 0.45, 0.58)
+
+func _base_color() -> Color:
+	match id:
+		"FORTRESS": return Color(0.45, 0.44, 0.45)
+		"SYLVARIA": return Color(0.5, 0.38, 0.25)
+		"PORT": return Color(0.92, 0.9, 0.84)
+	return Color(0.86, 0.82, 0.74)
+
+## Rumah besar 2 lantai prosedural: lantai bawah batu, lantai atas kayu-plester menjorok,
+## balok kayu gelap, atap pelana, cerobong, jendela bercahaya, pintu dan pot bunga.
+## Depan rumah = arah +Z lokal (diputar rot). Mengembalikan posisi depan pintu.
+func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1)) -> Vector2:
+	if _unit_prism == null:
+		_unit_prism = PrismMesh.new()
+	var y := gy(x, z) - 0.3
+	var b := Basis(Vector3.UP, rot)
+	var L := func(lx: float, ly: float, lz: float) -> Vector3:
+		return Vector3(x, y, z) + b * Vector3(lx, ly, lz)
+	var base_c := _base_color() * tint
+	var plaster := Color(0.95, 0.92, 0.85) * tint
+	var beam := Color(0.35, 0.22, 0.14)
+	var bw := rng.randf_range(8.0, 10.0)
+	var d := rng.randf_range(6.5, 7.5)
+	box(L.call(0, 0, 0), Vector3(bw, 3.4, d), base_c, rot)
+	box(L.call(0, 3.4, 0), Vector3(bw + 0.8, 0.3, d + 0.8), beam, rot)
+	box(L.call(0, 3.7, 0), Vector3(bw + 0.6, 3.0, d + 0.6), plaster, rot)
+	# balok kayu lantai atas
+	for i in 5:
+		var lx := -bw * 0.5 - 0.3 + i * (bw + 0.6) / 4.0
+		box(L.call(lx, 3.7, d * 0.5 + 0.32), Vector3(0.25, 3.0, 0.1), beam, rot)
+		box(L.call(lx, 3.7, -d * 0.5 - 0.32), Vector3(0.25, 3.0, 0.1), beam, rot)
+	box(L.call(0, 5.1, d * 0.5 + 0.33), Vector3(bw + 0.6, 0.2, 0.1), beam, rot)
+	# atap pelana (punggung atap sejajar lebar rumah)
+	var roof := _roof_color()
+	var xf := Transform3D(b * Basis(Vector3.UP, PI * 0.5).scaled(Vector3(bw + 1.4, 3.2, d + 1.6)), L.call(0, 6.7 + 1.6, 0))
+	_prim_batch("prism", _unit_prism, roof, xf)
+	box(L.call(bw * 0.28, 7.0, -d * 0.15), Vector3(0.9, 3.0, 0.9), base_c.darkened(0.15), rot)
+	# jendela bercahaya + pintu + pot bunga
+	for i in 3:
+		var lx := -bw * 0.32 + i * bw * 0.32
+		box(L.call(lx, 4.4, d * 0.5 + 0.36), Vector3(1.0, 1.2, 0.05), Color(1.0, 0.85, 0.5), rot, 1.4)
+		box(L.call(lx, 4.25, d * 0.5 + 0.5), Vector3(1.2, 0.25, 0.3), Color(0.45, 0.3, 0.18), rot)
+		sph(L.call(lx, 4.55, d * 0.5 + 0.5), Vector3(0.5, 0.25, 0.18), [Color(0.95, 0.4, 0.5), Color(1.0, 0.85, 0.3), Color(0.6, 0.5, 1.0)][i])
+	for i in 2:
+		var lx2 := (-1.0 if i == 0 else 1.0) * bw * 0.3
+		box(L.call(lx2, 1.2, d * 0.5 + 0.02), Vector3(1.1, 1.2, 0.05), Color(1.0, 0.85, 0.5), rot, 1.2)
+	box(L.call(0, 0.3, d * 0.5 + 0.03), Vector3(1.4, 2.4, 0.08), Color(0.4, 0.25, 0.14), rot)
+	box(L.call(0, 2.7, d * 0.5 + 0.35), Vector3(2.0, 0.15, 0.7), roof.darkened(0.1), rot)
+	box(L.call(0, 0.25, d * 0.5 + 0.6), Vector3(1.8, 0.25, 1.0), base_c.darkened(0.1), rot)
+	solid(x, z, maxf(bw, d) * 0.5)
+	var front: Vector3 = L.call(0, 0, d * 0.5 + 1.6)
+	return Vector2(front.x, front.z)
+
 ## Bangunan rumah KayKit berderet di sepanjang garis.
 func houses(points: Array, tint := Color(1, 1, 1), s := KS) -> void:
 	for p in points:
 		var q: Vector3 = p   # x, z, rot
 		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
-		model(path, q.x, q.y, s * rng.randf_range(0.95, 1.15), q.z, 4.5, tint)
+		if rng.randf() < 0.4:
+			var door := big_house(q.x, q.y, q.z, tint)
+			interact(door.x, door.y, "Rumah Besar", "enter", "house2", false)
+		else:
+			model(path, q.x, q.y, s * rng.randf_range(0.95, 1.15), q.z, 4.5, tint)
+			var dd := Vector2(sin(q.z), cos(q.z)) * 4.2
+			interact(q.x + dd.x, q.y + dd.y, "Rumah", "enter", "home", false)
 		_footpath_to(Vector2(q.x, q.y))
 
 ## Jalan setapak dari jalan terdekat ke depan rumah.
@@ -1328,8 +1397,14 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 			continue
 		var rot := atan2(-side.x, -side.y)
 		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
-		model(path, p.x, p.y, s * rng.randf_range(0.9, 1.15), rot, 4.5, tint)
-		footpaths.append([a.lerp(b, t) + side * (hw - 0.3), p - side * 2.6, 1.0])
+		if rng.randf() < 0.45:
+			var door := big_house(p.x, p.y, rot, tint)
+			interact(door.x, door.y, "Rumah Besar", "enter", "house2", false)
+			footpaths.append([a.lerp(b, t) + side * (hw - 0.3), p - side * 3.6, 1.1])
+		else:
+			model(path, p.x, p.y, s * rng.randf_range(0.9, 1.15), rot, 4.5, tint)
+			interact(p.x - side.x * 4.0, p.y - side.y * 4.0, "Rumah", "enter", "home", false)
+			footpaths.append([a.lerp(b, t) + side * (hw - 0.3), p - side * 2.6, 1.0])
 		placed += 1
 		if placed % 3 == 0:
 			var lp := a.lerp(b, t) + side * (hw + 0.8)
@@ -1444,7 +1519,8 @@ func _build_dawnhold() -> void:
 	# Rumah
 	houses([Vector3(-110, -2, 0.0), Vector3(-96, -8, 0.4), Vector3(-80, 2, -0.2), Vector3(-112, 50, 1.5), Vector3(-100, 80, 1.2),
 		Vector3(-80, 84, 0.3), Vector3(-30, 82, 0.0), Vector3(-14, 72, 0.6), Vector3(18, 76, -0.4), Vector3(26, 40, 2.4),
-		Vector3(56, 60, 0.9), Vector3(70, -10, 1.8), Vector3(108, -20, 0.0), Vector3(40, -30, 0.2), Vector3(-30, -30, 2.0)], Color(1.08, 1.05, 1.0))
+		Vector3(56, 60, 0.9), Vector3(70, -10, 1.8), Vector3(108, -20, 0.0), Vector3(40, -30, 0.2)], Color(1.08, 1.05, 1.0))
+	model(B + "building_tavern_blue.gltf", -30, -30, KS * 1.1, 0.0, 6.0, Color(1.05, 0.98, 0.9))
 	fill_streets(28, Color(1.08, 1.05, 1.0))
 	# Tenggara: kandang kuda & rumah kaca
 	model(B + "building_barracks_blue.gltf", 100, 78, KS * 0.9, PI, 5.0)
@@ -1463,13 +1539,14 @@ func _build_dawnhold() -> void:
 	trees(out)
 	for k in 10:
 		banner(-120 + k * 26.0, -46.0, Color(0.9, 0.75, 0.25), 7.0)
-	interact(0, -50, "Katedral · Quest Utama")
-	interact(-96, 20, "Pandai Besi")
-	interact(40, 10, "Pasar · Toko")
+	interact(0, -50, "Katedral · Quest Utama", "enter", "church")
+	interact(-96, 20, "Pandai Besi", "enter", "smith")
+	interact(40, 10, "Pasar · Toko", "enter", "shop")
 	interact(hub.x + 9.0, hub.y, "Kristal Teleport", "map")
 	interact(92, 52, "Colosseum")
-	interact(-82, -55, "Balai Kota")
-	interact(-38, 6, "Penginapan")
+	interact(-82, -55, "Balai Kota", "enter", "hall")
+	interact(-38, 6, "Penginapan", "enter", "inn")
+	interact(-30, -20, "Bar & Kedai", "enter", "bar")
 
 func _bridge_decks(c: Color) -> void:
 	for br in bridges:
@@ -1520,7 +1597,7 @@ func _build_ironcrest() -> void:
 	# Colosseum di batu (timur)
 	colosseum(88, 44, 24.0, 20.0, stone)
 	# Rumah kayu gelap
-	houses([Vector3(-40, -10, 0.0), Vector3(-58, 30, 0.6), Vector3(40, -8, 3.0), Vector3(30, 50, 0.2), Vector3(-30, 70, 0.4),
+	houses([Vector3(-40, -10, 0.0), Vector3(-58, 30, 0.6), Vector3(30, 50, 0.2), Vector3(-30, 70, 0.4),
 		Vector3(20, 80, 1.2), Vector3(-110, 80, 0.8), Vector3(-50, 88, 0.0), Vector3(55, 80, -0.6), Vector3(105, -10, 0.0)], Color(0.65, 0.62, 0.62))
 	model(B + "building_tavern_blue.gltf", -30, 40, KS * 1.2, 0.5, 6.0, Color(0.7, 0.66, 0.64))
 	fill_streets(24, Color(0.65, 0.62, 0.62))
@@ -1544,13 +1621,15 @@ func _build_ironcrest() -> void:
 		var a := rng.randf() * TAU
 		pines.append(Vector2(cos(a) * rng.randf_range(138, 152), sin(a) * rng.randf_range(115, 128)))
 	trees(pines, 5.0, 8.0)
-	interact(0, -46, "Kastil Ironcrest · Quest")
-	interact(-82, 22, "Bengkel Tempa")
-	interact(-80, 55, "Pasar")
+	interact(0, -46, "Kastil Ironcrest · Quest", "enter", "hall")
+	interact(-82, 22, "Bengkel Tempa", "enter", "smith")
+	interact(-80, 55, "Pasar", "enter", "shop")
 	interact(hub.x + 8.0, hub.y, "Kristal Teleport", "map")
 	interact(88, 68, "Colosseum")
 	interact(80, -48, "Sarang Naga · Kandang")
-	interact(-30, 52, "Kedai")
+	interact(-30, 52, "Kedai", "enter", "bar")
+	var inn_door := big_house(40, -8, PI, Color(0.75, 0.72, 0.72))
+	interact(inn_door.x, inn_door.y, "Penginapan", "enter", "inn")
 
 func _dragon_statue(x: float, z: float) -> void:
 	var y := gy(x, z)
@@ -1652,7 +1731,7 @@ func _build_sylvaria() -> void:
 	# rumah berlumut & toko
 	var moss := Color(0.82, 1.0, 0.75)
 	houses([Vector3(-80, -60, 0.2), Vector3(-95, -10, 1.6), Vector3(-70, 30, 0.5), Vector3(-100, 60, 1.0), Vector3(-80, 85, 0.0),
-		Vector3(40, 30, 2.6), Vector3(60, 0, 3.0), Vector3(95, 40, 0.4), Vector3(30, 80, 0.8), Vector3(-15, 60, 1.2), Vector3(-15, -15, 0.6)], moss)
+		Vector3(95, 40, 0.4), Vector3(30, 80, 0.8), Vector3(-15, 60, 1.2), Vector3(-15, -15, 0.6)], moss)
 	model(B + "building_blacksmith_blue.gltf", -80, 0, KS * 1.2, PI * 0.5, 6.0, Color(0.85, 0.9, 0.8))
 	water_wheel(-47, 42, PI * 0.5, 3.4)
 	model(B + "building_watermill_blue.gltf", -58, 42, KS, -PI * 0.5, 5.0, moss)
@@ -1709,8 +1788,12 @@ func _build_sylvaria() -> void:
 		ff.position = Vector3(0, gy(0, 0) + 2.5, 0)
 		w.add_child(ff)
 	interact(tx, tz + 14.0, "Pohon Dunia · Tetua")
-	interact(-80, 12, "Pandai Besi")
-	interact(70, 30, "Pasar · Toko Ramuan")
+	interact(-80, 12, "Pandai Besi", "enter", "smith")
+	interact(70, 30, "Pasar · Toko Ramuan", "enter", "shop")
+	var s_inn := big_house(60, 0, PI * 1.5, moss)
+	interact(s_inn.x, s_inn.y, "Penginapan", "enter", "inn")
+	var s_bar := big_house(40, 34, PI, moss)
+	interact(s_bar.x, s_bar.y, "Bar & Kedai", "enter", "bar")
 	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "map")
 	interact(ax, az + 4.0, "Amfiteater")
 
@@ -1749,7 +1832,7 @@ func _build_marisa() -> void:
 	smoke(Vector3(-30, gy(-30, -55) + 9.0, -55))
 	# rumah bertingkat di barat (teras atas) & bawah
 	houses([Vector3(-90, -60, 0.0), Vector3(-110, -40, 1.4), Vector3(-130, -15, 0.6), Vector3(-95, 25, 1.2), Vector3(-130, 30, 0.3),
-		Vector3(-100, 80, 0.8), Vector3(-135, 90, 0.0), Vector3(-50, 30, 1.6), Vector3(-20, 90, 0.4), Vector3(0, -60, 2.8),
+		Vector3(-100, 80, 0.8), Vector3(-135, 90, 0.0), Vector3(-20, 90, 0.4), Vector3(0, -60, 2.8),
 		Vector3(20, -90, 0.2), Vector3(-60, -95, 0.5)], Color(1.05, 1.0, 0.95))
 	model(B + "building_tower_A_blue.gltf", -150, -40, KS * 1.1, 0.0, 4.0)
 	fill_streets(24, Color(1.05, 1.0, 0.95))
@@ -1764,9 +1847,11 @@ func _build_marisa() -> void:
 		hill_trees.append(Vector2(rng.randf_range(-165, -140), rng.randf_range(-125, 125)))
 		hill_trees.append(Vector2(rng.randf_range(-160, 40), rng.randf_range(118, 130)))
 	trees(hill_trees, 6.0, 9.0)
-	interact(-30, 12, "Penginapan · Quest")
-	interact(-30, -42, "Pandai Besi")
-	interact(28, 40, "Pasar Ikan · Toko")
+	interact(-30, 12, "Penginapan · Quest", "enter", "inn")
+	interact(-30, -42, "Pandai Besi", "enter", "smith")
+	interact(28, 40, "Pasar Ikan · Toko", "enter", "shop")
+	var m_bar := big_house(-50, 30, PI * 0.5, Color(1.05, 1.0, 0.95))
+	interact(m_bar.x, m_bar.y, "Bar & Kedai", "enter", "bar")
 	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "map")
 	interact(70, 28, "Dermaga · Kapal")
 	interact(118, -92, "Mercusuar")

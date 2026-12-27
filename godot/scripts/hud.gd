@@ -281,7 +281,7 @@ func _draw() -> void:
 	_draw_button("exit", Bridge.t("KELUAR"), 0.0, Color(1.0, 0.6, 0.6), 14)
 	var il: String = main.get("interact_label")
 	if il != "":
-		_draw_button("act", Bridge.t("MASUK"), 0.0, Color(0.45, 0.9, 1.0), 16)
+		_draw_button("act", Bridge.t(str(main.get("interact_button"))), 0.0, Color(0.45, 0.9, 1.0), 14)
 		var ab: Array = _btn("act")
 		var ac: Vector2 = ab[0]
 		_txt(ac + Vector2(-220, -58), Bridge.t(il), 18, Color(0.8, 0.95, 1.0), HORIZONTAL_ALIGNMENT_RIGHT, 270)

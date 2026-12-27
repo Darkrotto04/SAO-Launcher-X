@@ -19,6 +19,8 @@ fetch() { # repo commit dir
 fetch KayKit-Character-Pack-Adventures-1.0 672074b73ba276876a19e8816ecdc5241817ab47 adv
 fetch KayKit-Character-Pack-Skeletons-1.0 15b62b9bad122f72926c10fb14d622c73819fa54 skel
 fetch KayKit-Medieval-Hexagon-Pack-1.0 84fa4e91af6a88989be7c99e0891cede11f2ca38 hex
+fetch KayKit-Furniture-Bits-1.0 96d5930a8dbdb363409bbc2d3341718b00e17c9c furn
+fetch KayKit-Dungeon-Remastered-1.0 b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07 dun
 
 cp "$TMP"/adv/addons/kaykit_character_pack_adventures/Characters/gltf/{Knight,Barbarian,Mage,Rogue,Rogue_Hooded}.glb "$DEST/chars/"
 cp "$TMP"/skel/addons/kaykit_character_pack_skeletons/Characters/gltf/{Skeleton_Minion,Skeleton_Warrior,Skeleton_Rogue,Skeleton_Mage}.glb "$DEST/enemies/"
@@ -42,6 +44,18 @@ for f in "$HEX"/buildings/*/*; do
     *_green.*|*_red.*|*_yellow.*) continue ;;
   esac
   cp "$f" "$DEST/props/buildings/"
+done
+# Interior rumah, Inn, Bar, toko (perabot + properti dungeon)
+mkdir -p "$DEST/interior"
+cp "$TMP"/furn/addons/kaykit_furniture_bits/Assets/gltf/* "$DEST/interior/"
+DUN="$TMP/dun/addons/kaykit_dungeon_remastered/Assets/gltf"
+for n in keg keg_decorated barrel_large barrel_large_decorated barrel_small barrel_small_stack table_long table_long_decorated_A \
+  table_long_tablecloth table_long_tablecloth_decorated_A table_medium_tablecloth table_medium_tablecloth_decorated_B table_small_decorated_A \
+  stool chair candle_lit candle_triple torch_mounted shelf_large shelf_small_candles shelves chest chest_gold crates_stacked \
+  box_large box_small_decorated box_stacked bottle_A_brown bottle_A_green bottle_B_green bottle_C_brown plate_food_A plate_food_B \
+  plate_stack sword_shield sword_shield_gold wall_shelves bed_decorated bed_frame coin_stack_large coin_stack_medium \
+  trunk_large_A trunk_medium_B pillar_decorated banner_patternA_red banner_patternB_blue banner_shield_green banner_triple_yellow; do
+  if [ -f "$DUN/$n.gltf.glb" ]; then cp "$DUN/$n.gltf.glb" "$DEST/interior/$n.glb"; else cp "$DUN/$n.glb" "$DEST/interior/$n.glb"; fi
 done
 cp "$TMP"/adv/addons/kaykit_character_pack_adventures/LICENSE.txt "$DEST/LICENSE_KayKit_Adventurers.txt"
 cp "$TMP"/hex/addons/kaykit_medieval_hexagon_pack/LICENSE.txt "$DEST/LICENSE_KayKit_Hexagon.txt" 2>/dev/null || true

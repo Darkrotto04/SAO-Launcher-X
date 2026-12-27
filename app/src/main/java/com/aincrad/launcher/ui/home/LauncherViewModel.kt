@@ -1049,6 +1049,7 @@ class LauncherViewModel(
             .put("maxMp", c.maxMp)
             .put("atk", c.attack)
             .put("def", c.defense)
+            .put("gold", c.col)
             .put("area", area.name)
             .put("gfx", uiState.value.organizer.gfxQuality)
             .put("lang", com.aincrad.launcher.ui.i18n.L.lang.code)
@@ -1063,6 +1064,16 @@ class LauncherViewModel(
         var exp = 0L
         var col = 0L
         r.kills.forEach { k ->
+            // istirahat di penginapan 3D: titik bangkit; makanan di bar: bayar Gold
+            k.optString("save", "").takeIf { it.isNotBlank() }?.let { city ->
+                viewModelScope.launch { characterRepo.setSavePoint(city) }
+                return@forEach
+            }
+            if (k.has("spend")) {
+                val cost = k.optLong("spend", 0L).coerceAtLeast(0L)
+                if (cost > 0) viewModelScope.launch { characterRepo.addCol(-cost) }
+                return@forEach
+            }
             // kota yang dikunjungi di dunia 3D
             k.optString("visit", "").takeIf { it.isNotBlank() }?.let { city ->
                 if (WorldArea.entries.any { it.name == city && it.city }) {
@@ -1086,7 +1097,7 @@ class LauncherViewModel(
         if (goto != null && local.value.world != null) {
             if (goto.city) enterCity(goto) else worldGo(goto)
         }
-        val killCount = r.kills.count { !it.has("visit") }
+        val killCount = r.kills.count { it.has("mob") }
         if (killCount > 0) {
             viewModelScope.launch {
                 kotlinx.coroutines.delay(600)

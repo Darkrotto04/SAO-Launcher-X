@@ -9,6 +9,7 @@ const PlayerScript = preload("res://scripts/player.gd")
 const MonsterScript = preload("res://scripts/monster.gd")
 const CamScript = preload("res://scripts/cam.gd")
 const HudScript = preload("res://scripts/hud.gd")
+const InteriorScript = preload("res://scripts/interior.gd")
 
 const GATE_R := 3.4
 const GATE_TIME := 1.6
@@ -39,6 +40,31 @@ var _kills := 0
 # mode uji
 var _smoke_order := ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "PLAINS", "LAKE", "MINES", "RUINS", "WOODS", "HIVE", "LAIR", "DUNGEON"]
 var interact_label := ""
+var interact_button := "MASUK"
+var _interact_item: Dictionary = {}
+var _city_world: Node3D = null
+var _door_pos := Vector3.ZERO
+var _door_face := 0.0
+var _saved_env: Environment = null
+var rested_until := 0.0
+var food_until := 0.0
+var _base_atk := -1
+var gold := 0
+const RUMORS := [
+	"Kabarnya Kobold Lord menyimpan harta di ruang terdalam Labirin.",
+	"Serigala Dire di Hutan Bisikan lebih ganas saat senja.",
+	"Pandai besi bilang senjata langka jatuh dari mini boss bertanda bintang.",
+	"Konon tangga ke Floor 2 dijaga raksasa bertanduk.",
+	"Lingkaran merah di tanah? Tekan HINDAR tepat waktu!",
+	"Istirahat di penginapan memberi EXP lebih banyak setelahnya.",
+	"Pedagang Marisa membeli ikan segar dengan harga bagus.",
+	"Para elf Sylvaria menjaga Pohon Dunia sejak awal Aincrad.",
+]
+const SONGS := [
+	"♪ Lagu para pendekar yang menembus lantai demi lantai…",
+	"♪ Balada sang naga Ironcrest dan ksatria pemberani…",
+	"♪ Nyanyian ombak Marisa di bawah cahaya mercusuar…",
+]
 var _interact_action := ""
 const CITY_CHAIN := ["TOWN", "PORT", "SYLVARIA", "FORTRESS"]
 var _smoke_i := 0
@@ -66,6 +92,7 @@ func _ready() -> void:
 	hud = HudScript.new()
 	hud.main = self
 	layer.add_child(hud)
+	gold = int(Bridge.session.get("gold", 0))
 	var start := str(Bridge.session.get("area", "PLAINS"))
 	if Bridge.smoke:
 		start = _smoke_order[0]
@@ -222,16 +249,103 @@ func on_button(b: String) -> void:
 		"exit":
 			Bridge.exit_world("")
 		"act":
-			if _interact_action == "map":
-				Bridge.exit_world("")
-			elif _interact_action == "city":
-				# layanan kota (toko, quest, pandai besi) ada di kota launcher
-				Bridge.exit_world(area_id)
+			_do_action()
 		"gfx":
 			quality = (quality + 1) % 3
 			Engine.max_fps = 60 if quality > 0 else 45
 			hud.toast("%s: %s" % [Bridge.t("Grafis"), [Bridge.t("Hemat"), Bridge.t("Seimbang"), Bridge.t("Tinggi")][quality]])
 			load_area(area_id, "")
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+func _do_action() -> void:
+	match _interact_action:
+		"map":
+			Bridge.exit_world("")
+		"city":
+			# layanan kota (toko, quest, pandai besi) ada di kota launcher
+			Bridge.exit_world(area_id)
+		"enter":
+			_enter_interior(str(_interact_item.get("kind", "home")), int(_interact_item.get("seed", 1)), str(_interact_item.get("label", "")))
+		"exit":
+			_exit_interior()
+		"rest":
+			player.set("hp", player.get("max_hp"))
+			player.set("mp", player.get("max_mp"))
+			rested_until = _now() + 1800.0
+			Bridge.report_event({"save": area_id})
+			hud.toast(Bridge.t("Istirahat selesai · HP & MP penuh · Rested: EXP +10% (30 menit)"))
+			hud.feed(Bridge.t("Titik bangkit disimpan di kota ini"))
+		"food":
+			if gold < 200:
+				hud.toast(Bridge.t("Gold tidak cukup (200 Gold)"))
+				return
+			gold -= 200
+			Bridge.report_event({"spend": 200})
+			if _base_atk < 0:
+				_base_atk = int(player.get("atk"))
+			player.set("atk", int(_base_atk * 1.1))
+			food_until = _now() + 600.0
+			player.set("hp", player.get("max_hp"))
+			hud.toast(Bridge.t("Hidangan Kedai: ATK +10% (10 menit), HP penuh · -200 Gold"))
+		"bard":
+			player.set("mp", player.get("max_mp"))
+			hud.toast(Bridge.t(SONGS[randi() % SONGS.size()]))
+			hud.feed(Bridge.t("Semangat pulih: MP penuh"))
+		"rumor":
+			hud.toast(Bridge.t(RUMORS[randi() % RUMORS.size()]))
+		"talk":
+			hud.toast(Bridge.t(["Selamat datang, petualang!", "Hati-hati di luar kota ya.", "Mau teh? Hehe, bercanda.", "Aincrad indah hari ini."][randi() % 4]))
+
+func _enter_interior(kind: String, seed_v: int, label: String) -> void:
+	if _loading or _city_world != null:
+		return
+	_loading = true
+	hud.loading = true
+	hud.loading_text = Bridge.t("Masuk") + " " + Bridge.t(label) + "…"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_door_pos = player.position
+	_door_face = float(player.get("yaw")) + PI
+	_city_world = world
+	world.visible = false
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	var it: Node3D = InteriorScript.new()
+	it.name = "Interior"
+	add_child(it)
+	it.call("build", kind, area_id, seed_v, quality)
+	var envn: WorldEnvironment = _city_world.get("env_node")
+	if envn:
+		_saved_env = envn.environment
+		envn.environment = it.get("env")
+	world = it
+	player.set("world", it)
+	player.call("place_at", it.get("spawn"), PI)
+	cam.call("snap", player.position, PI)
+	cam.set("dist", 7.5)
+	cam.set("pitch", 0.8)
+	hud.banner(Bridge.t(str(it.get("area")["name"])), Bridge.t(Areas.display_name(area_id)))
+	hud.loading = false
+	_loading = false
+
+func _exit_interior() -> void:
+	if _city_world == null:
+		return
+	var it := world
+	world = _city_world
+	_city_world = null
+	world.visible = true
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	var envn: WorldEnvironment = world.get("env_node")
+	if envn and _saved_env:
+		envn.environment = _saved_env
+	it.queue_free()
+	player.set("world", world)
+	player.call("place_at", _door_pos, _door_face)
+	cam.call("snap", player.position, _door_face)
+	cam.set("dist", 9.0)
+	cam.set("pitch", 0.42)
 
 func toast(t: String) -> void:
 	hud.toast(t)
@@ -248,9 +362,10 @@ func on_kill(m: Node3D) -> void:
 	var chance: float = float(st.get("dropChance", 0.0))
 	if str(st.get("drop", "")) != "" and randf() < chance:
 		drop = str(st["drop"])
+	var exp_mul := 1.1 if _now() < rested_until else 1.0
 	var rep := {
 		"mob": st.get("id", "boar"), "name": st.get("name", ""), "level": int(st.get("level", 1)),
-		"exp": int(st.get("exp", 0)), "col": int(st.get("col", 0)), "drop": drop, "boss": int(st.get("boss", 0)), "area": area_id,
+		"exp": int(int(st.get("exp", 0)) * exp_mul), "col": int(st.get("col", 0)), "drop": drop, "boss": int(st.get("boss", 0)), "area": area_id,
 	}
 	Bridge.report_kill(rep)
 	_kills += 1
@@ -311,17 +426,30 @@ func _process(delta: float) -> void:
 func _check_interact() -> void:
 	interact_label = ""
 	_interact_action = ""
+	_interact_item = {}
+	if food_until > 0.0 and _now() > food_until:
+		food_until = 0.0
+		if _base_atk >= 0:
+			player.set("atk", _base_atk)
+	var list: Array = []
 	var t = world.get("town")
-	if t == null or not player.get("alive"):
+	if t != null:
+		list = t.interacts
+	elif world.get("is_interior") == true:
+		list = world.get("interacts")
+	if list.is_empty() or not player.get("alive"):
 		return
-	var best := 4.5
-	for it in t.interacts:
+	var best := 3.2 if t == null else 4.5
+	for it in list:
 		var ip: Vector3 = it["pos"]
 		var d := Vector2(ip.x - player.position.x, ip.z - player.position.z).length()
 		if d < best:
 			best = d
+			_interact_item = it
 			interact_label = str(it["label"])
 			_interact_action = str(it["action"])
+	interact_button = {"enter": "MASUK", "exit": "KELUAR", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
+		"bard": "DENGAR", "rumor": "DENGAR", "map": "TELEPORT", "city": "BUKA"}.get(_interact_action, "MASUK")
 
 func _check_gates(delta: float) -> void:
 	_gate_cool = maxf(_gate_cool - delta, 0.0)
@@ -396,6 +524,25 @@ func _smoke_step() -> void:
 			player.call("dodge", Vector2(0.5, -0.5), cam.get("yaw"))
 		if _smoke_f == 50:
 			_shot("%s_b" % area_id)
+		if Areas.is_city(area_id):
+			if _smoke_f == 51:
+				var tw3 = world.get("town")
+				for it in tw3.interacts:
+					if it.get("kind", "") == "inn":
+						_interact_item = it
+				if not _interact_item.is_empty():
+					_enter_interior("inn", 7, "Penginapan")
+			elif _smoke_f == 55:
+				_interact_action = "rest"
+				_do_action()
+				_shot("%s_inn" % area_id)
+			elif _smoke_f == 56:
+				_exit_interior()
+				_enter_interior("bar", 9, "Bar")
+			elif _smoke_f == 59:
+				_shot("%s_bar" % area_id)
+				print("SMOKE interior ok in %s" % area_id)
+				_exit_interior()
 	elif _smoke_f == 60:
 		# pastikan jalur kill + laporan teruji
 		for m in monsters:

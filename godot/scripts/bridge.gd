@@ -24,6 +24,16 @@ const EN := {
 	"Pasar": "Market", "Sarang Naga · Kandang": "Dragon Nest · Stable", "Kedai": "Tavern", "Pohon Dunia · Tetua": "World Tree · Elder",
 	"Pasar · Toko Ramuan": "Market · Potion Shop", "Amfiteater": "Amphitheater", "Penginapan · Quest": "Inn · Quest",
 	"Pasar Ikan · Toko": "Fish Market · Shop", "Dermaga · Kapal": "Docks · Ships", "Mercusuar": "Lighthouse",
+	"Keluar": "Exit", "Rumah": "House", "Rumah Besar": "Large House", "Rumah Warga": "Villager's House", "Bar & Kedai": "Bar & Tavern",
+	"Toko": "Shop", "Katedral": "Cathedral", "Warga": "Villager", "Pemilik Rumah": "Home Owner", "Masuk": "Entering",
+	"Pemilik Penginapan · Istirahat": "Innkeeper · Rest", "Pengelana · Rumor": "Traveler · Rumors", "Bartender · Pesan Makanan": "Bartender · Order Food",
+	"Pemusik · Dengarkan": "Bard · Listen", "Papan Rumor": "Rumor Board", "Pedagang · Toko": "Merchant · Shop", "Pandai Besi · Tempa": "Blacksmith · Forge",
+	"Pendeta · Quest": "Priest · Quest", "Walikota · Quest": "Mayor · Quest",
+	"Istirahat selesai · HP & MP penuh · Rested: EXP +10% (30 menit)": "Rested · HP & MP full · Rested: EXP +10% (30 min)",
+	"Titik bangkit disimpan di kota ini": "Respawn point saved in this city", "Gold tidak cukup (200 Gold)": "Not enough Gold (200 Gold)",
+	"Hidangan Kedai: ATK +10% (10 menit), HP penuh · -200 Gold": "Tavern meal: ATK +10% (10 min), HP full · -200 Gold",
+	"Semangat pulih: MP penuh": "Spirits lifted: MP full", "MASUK": "ENTER", "KELUAR": "EXIT", "BICARA": "TALK", "ISTIRAHAT": "REST",
+	"PESAN": "ORDER", "DENGAR": "LISTEN", "TELEPORT": "TELEPORT", "BUKA": "OPEN",
 	"Kembali ke launcher untuk kota": "Back to the launcher for the city", "Gerbang terkunci": "Gate locked",
 }
 
@@ -46,6 +56,10 @@ func t(s: String) -> String:
 	if lang == "en" and EN.has(s):
 		return EN[s]
 	return s
+
+func report_event(d: Dictionary) -> void:
+	if plugin:
+		plugin.call("reportKill", JSON.stringify(d))
 
 func report_visit(city: String) -> void:
 	if plugin:
