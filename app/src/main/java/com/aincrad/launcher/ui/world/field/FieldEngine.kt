@@ -2101,7 +2101,15 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         }
     }
 
+    /** Monster yang dipanggil saat loop update berjalan; masuk ke [monsters] setelah loop (hindari ConcurrentModificationException). */
+    private val spawnQueue = ArrayList<FieldMonster>()
+
     private fun updateMonsters(dt: Float) {
+        updateMonstersLoop(dt)
+        if (spawnQueue.isNotEmpty()) { monsters += spawnQueue; spawnQueue.clear() }
+    }
+
+    private fun updateMonstersLoop(dt: Float) {
         val arenaWait = arena?.let { it.countdown > 0f } ?: false
         monsters.forEach { m ->
             m.swing = max(0f, m.swing - dt * ATTACK_RATE)
@@ -2348,7 +2356,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             val a = i * 6.283f / n + 0.4f
             val gx = m.x + cos(a) * 420f; val gy = m.y + sin(a) * 240f
             val def = scaledTo(guard, m.def.level - 4).let { g -> g.copy(name = "Pengawal Asterion", maxHp = (g.maxHp * 2f).toInt(), attack = (g.attack * 1.2f).toInt()) }
-            monsters += FieldMonster(nextId++, def, gx, gy, sizeMul = 1.25f, elite = true).also { g -> g.summoned = true; g.mode = MonsterMode.CHASE; g.skillTimer = 3f + i }
+            spawnQueue += FieldMonster(nextId++, def, gx, gy, sizeMul = 1.25f, elite = true).also { g -> g.summoned = true; g.mode = MonsterMode.CHASE; g.skillTimer = 3f + i }
             effects += Effect(EffectType.EARTH, gx, gy - 20f, Color(0xFFFF7043), 160f, 0.8f)
         }
     }
@@ -2377,7 +2385,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             val a = i * 6.283f / n + 0.6f
             val gx = m.x + cos(a) * 480f; val gy = m.y + sin(a) * 270f
             val def = scaledTo(guard, m.def.level - 6).let { g -> g.copy(name = if (want == 2) "Pengawal Nerius" else "Golem Akar", maxHp = (g.maxHp * 2.2f).toInt(), attack = (g.attack * 1.2f).toInt()) }
-            monsters += FieldMonster(nextId++, def, gx, gy, sizeMul = 1.3f, elite = true).also { g -> g.summoned = true; g.mode = MonsterMode.CHASE; g.skillTimer = 2.5f + i }
+            spawnQueue += FieldMonster(nextId++, def, gx, gy, sizeMul = 1.3f, elite = true).also { g -> g.summoned = true; g.mode = MonsterMode.CHASE; g.skillTimer = 2.5f + i }
             effects += Effect(EffectType.EARTH, gx, gy - 20f, Color(0xFF9CCC65), 170f, 0.8f)
         }
     }
