@@ -336,7 +336,7 @@ func _build_environment() -> void:
 	env.ambient_light_color = Color(0.35, 0.3, 0.28)
 	env.ambient_light_energy = 0.9 if area["biome"] != "dungeon" else 0.5
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 0.95
 	env.glow_enabled = quality >= 1
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.08
@@ -352,7 +352,7 @@ func _build_environment() -> void:
 	add_child(env_node)
 	sun = DirectionalLight3D.new()
 	sun.light_color = pal["sun"]
-	sun.light_energy = 1.25 if area["biome"] != "dungeon" else 0.25
+	sun.light_energy = 1.05 if area["biome"] != "dungeon" else 0.25
 	sun.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
 	sun.shadow_enabled = quality >= 1
 	sun.directional_shadow_max_distance = 70.0 if quality >= 2 else 45.0
