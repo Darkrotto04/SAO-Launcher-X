@@ -726,7 +726,7 @@ private class TownLayout(val city: WorldArea) {
         archosSpots[NpcRole.MAIL] = Offset(3880f, 3110f) to "✉"
         for (i in 0 until 8) {
             val a = i * PI_F / 4f + PI_F / 8f
-            props += Prop(PropKind.BENCH, plaza + Offset(cos(a) * 560f, sin(a) * 370f), flip = cos(a) < 0f)
+            props += Prop(PropKind.BENCH, plaza + Offset(cos(a) * 470f, sin(a) * 300f), flip = cos(a) < 0f)
         }
         for (i in 0 until 16) {
             val a = i * PI_F / 8f
