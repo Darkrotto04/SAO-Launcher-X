@@ -417,6 +417,10 @@ func _smoke_step() -> void:
 		if not tw2.villagers.is_empty():
 			var vn: Node3D = tw2.villagers[0]["node"]
 			tw2.villagers[0]["wait"] = 99.0
+			var hubp: Vector3 = world.get("hub")
+			vn.position = Vector3(hubp.x, 0, hubp.z + 40.0)
+			vn.position.y = world.call("height_at", vn.position.x, vn.position.z)
+			vn.rotation.y = 0.0
 			player.call("place_at", vn.position + Vector3(0, 0, 3.0), PI)
 			cam.call("snap", player.position, PI)
 			cam.set("dist", 5.0)
