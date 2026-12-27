@@ -2046,7 +2046,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         if (hp < maxHp * 0.5f && skillCd[FieldSkill.FIRST_AID.ordinal] <= 0f && mp >= FieldSkill.FIRST_AID.mpCost) pressSkill(FieldSkill.FIRST_AID)
 
         val t = target ?: monsters
-            .filter { it.alive && it.mobaKind != 4 && (arena != null || !it.def.isBoss) && dist(it.x, it.y, px, py) < (if (moba != null) 900f else if (arena != null) 9999f else 700f) }
+            .filter { it.alive && it.mobaKind != 4 && moba?.canHit(this, it) != false && (arena != null || !it.def.isBoss) && dist(it.x, it.y, px, py) < (if (moba != null) 900f else if (arena != null) 9999f else 700f) }
             .minByOrNull { dist(it.x, it.y, px, py) }
             ?.also { targetId = it.id }
             ?: return false

@@ -158,3 +158,81 @@ Pawang Banteng Rina	Bull Tamer Rina
 Penjaga Tangga Orvo	Stair Warden Orvo
 Pemandu Mesa Lin	Mesa Guide Lin
 Guru Kelas Darius	Class Master Darius
+Penjaga	Guardian
+Penyembuh	Healer
+Pemanah	Archer
+Penyihir	Sorcerer
+Petarung	Fighter
+Prajurit	Soldier
+Pemanah Prajurit	Soldier Archer
+Inti Kristal	Crystal Core
+Memprovokasi monster di sekitar dan menahan serangan.	Taunts nearby monsters and soaks up attacks.
+Memulihkan HP-mu dan anggota party yang terluka.	Restores your HP and that of wounded party members.
+Menembak dari jauh, damage tunggal tinggi.	Shoots from range with high single-target damage.
+Sihir area, kuat melawan kerumunan.	Area magic, strong against crowds.
+Petarung jarak dekat dengan serangan cepat.	Close-range fighter with fast attacks.
+Perisai Tua dari Ironcrest	Old Shield of Ironcrest
+Ksatria Pengembara	Wandering Knight
+Pendeta Menara Kristal	Priestess of the Crystal Tower
+Tabib Hutan Sylvaria	Sylvaria Forest Healer
+Pemburu Padang Banteng	Bull Pasture Hunter
+Pemanah Angin Ngarai	Canyon Wind Archer
+Penyihir Api Urbus	Urbus Fire Mage
+Pendekar Pedang Bayaran	Mercenary Swordsman
+Kedai Petualang · Rekrut Party	Adventurers' Tavern · Recruit Party
+Kedai Petualang	Adventurers' Tavern
+Nyonya Kedai Greta	Innkeeper Greta
+🍺 KEDAI	🍺 TAVERN
+Selamat datang di Kedai Petualang, {0}! Boss Floor 2 terlalu berat dilawan sendirian. Sewa teman seperjalanan di sini.	Welcome to the Adventurers' Tavern, {0}! Floor 2 bosses are too tough to face alone. Hire companions here.
+Party: {0}/{1} NPC. Biaya sewa {2} Gold (sekali bayar, naik sesuai level). Anggota party ikut bertarung di field & labirin, bangkit lagi 20 detik setelah tumbang. Tidak ikut ke Colosseum.	Party: {0}/{1} NPC. Hire fee {2} Gold (one-time, rises with level). Party members fight with you in the field & labyrinth and get back up 20 seconds after falling. They do not join the Colosseum.
+Butuh LV {0} untuk merekrut.	Requires LV {0} to recruit.
+BERHENTIKAN	DISMISS
+PARTY PENUH	PARTY FULL
+SEWA	HIRE
+{0} bergabung dengan party-mu! Dia akan ikut bertarung di field.	{0} joined your party! They will fight alongside you in the field.
+{0} sudah ada di party-mu.	{0} is already in your party.
+Party penuh (maks {0} NPC). Berhentikan satu dulu.	Party full (max {0} NPC). Dismiss one first.
+Petualang tidak dikenal.	Unknown adventurer.
+{0} tumbang!	{0} is down!
+{0} bangkit	{0} is back up
+Peta 3 jalur · 1v1 / 3v3 / 5v5 vs NPC	3-lane map · 1v1 / 3v3 / 5v5 vs NPC
+Pilih atau acak boss Floor 1 & 2	Pick or randomize a Floor 1 & 2 boss
+UKURAN TIM	TEAM SIZE
+Multiplayer online menyusul setelah akun online tersedia.	Online multiplayer will follow once online accounts are available.
+1v1: hanya jalur tengah.	1v1: mid lane only.
+Tim biru diisi pahlawan NPC.	The blue team is filled with NPC heroes.
+Lembah Tiga Jalur	Valley of Three Lanes
+Tiga jalur, sungai diagonal, hutan bertebing. Hancurkan Inti Merah!	Three lanes, a diagonal river, cliffs in the jungle. Destroy the Red Core!
+Jalur Atas	Top Lane
+Jalur Tengah	Mid Lane
+Jalur Bawah	Bottom Lane
+Prajurit Merah	Red Soldier
+Pemanah Merah	Red Archer
+Menara Merah	Red Tower
+Menara Biru	Blue Tower
+Inti Merah	Red Core
+Inti Biru	Blue Core
+Menara Merah · {0}	Red Tower · {0}
+Lord Tanduk	Horned Lord
+Kadal Purba	Ancient Lizard
+Prajurit telah muncul!	Soldiers have spawned!
+Musuh tumbang: {0}!	Enemy down: {0}!
+Menara musuh hancur! ({0})	Enemy tower destroyed! ({0})
+Lord Tanduk kalah! Tim biru +30% serangan 90 detik.	Horned Lord defeated! Blue team +30% attack for 90 seconds.
+Kadal Purba kalah! Gold tambahan untukmu.	Ancient Lizard defeated! Bonus Gold for you.
+TERLINDUNGI	PROTECTED
+TUMBANG! Bangkit di markas…	DOWN! Respawning at base…
+TUMBANG	DOWN
+Bangkit di markas dalam {0}...	Respawning at base in {0}...
+BIRU {0}	BLUE {0}
+{0} MERAH	{0} RED
+Menara {0}/9 vs {1}/9	Towers {0}/9 vs {1}/9
+ · Buff Lord {0}s	 · Lord buff {0}s
+Inti Merah hancur! Skor {0} - {1}. Hadiah sudah masuk.	Red Core destroyed! Score {0} - {1}. Rewards received.
+Inti Biru hancur. Tidak ada penalti, coba lagi!	Blue Core destroyed. No penalty, try again!
+FASE 2 · AMUKAN RAJA	PHASE 2 · KING'S RAGE
+FASE 3 · GEMPA LABIRIN	PHASE 3 · LABYRINTH QUAKE
+Badai Kapak	Axe Storm
+Gempa Labirin	Labyrinth Quake
+Pengawal Asterion	Asterion's Guard
+  [BOSS LANTAI · FASE {0}/3]	  [FLOOR BOSS · PHASE {0}/3]

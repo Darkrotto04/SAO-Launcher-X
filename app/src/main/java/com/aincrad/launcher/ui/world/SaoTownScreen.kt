@@ -440,7 +440,7 @@ private class TownLayout(val city: WorldArea) {
                 bl += Building("Rumah", Rect(600f, 1440f, 820f, 1600f), 110f, r[0], theme.wall, style = BStyle.STONE)
                 bl += Building("Gudang", Rect(150f, 1440f, 380f, 1600f), 110f, Color(0xFF6D4C41), theme.wall, style = BStyle.STONE)
                 props += Prop(PropKind.STATUE, plaza)
-                listOf(Offset(560f, 380f), Offset(700f, 520f), Offset(1700f, 400f), Offset(1840f, 540f), Offset(700f, 1300f), Offset(1700f, 1320f), Offset(2200f, 1000f), Offset(200f, 1060f))
+                listOf(Offset(560f, 380f), Offset(720f, 850f), Offset(1700f, 400f), Offset(1840f, 540f), Offset(700f, 1300f), Offset(1700f, 1320f), Offset(2200f, 1000f), Offset(200f, 1060f))
                     .forEach { props += Prop(PropKind.ROCK, it) }
                 props += Prop(PropKind.STALL, Offset(1000f, 1100f))
                 props += Prop(PropKind.STALL, Offset(1400f, 1100f), flip = true)
