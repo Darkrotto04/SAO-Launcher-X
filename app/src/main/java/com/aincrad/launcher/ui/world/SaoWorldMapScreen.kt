@@ -439,7 +439,7 @@ fun SaoWorldMapScreen(
                     Text(label, style = SaoTypography.dialogTitle, color = if (locked && selected != location) Color.White.copy(alpha = 0.6f) else colors.textOnAccent)
                 }
                 if (onPlay3D != null && selected.floor == 1 && !locked &&
-                    com.aincrad.launcher.ui.world.field.FieldRegions.isField(selected)
+                    (com.aincrad.launcher.ui.world.field.FieldRegions.isField(selected) || selected.city)
                 ) {
                     Spacer(Modifier.height(6.dp))
                     Box(

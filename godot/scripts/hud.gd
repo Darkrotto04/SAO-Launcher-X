@@ -43,12 +43,15 @@ func _btn(id: String) -> Array:
 		"dodge": return [Vector2(s.x - 255, s.y - 250), 46.0]
 		"exit": return [Vector2(s.x - 50, 46), 32.0]
 		"gfx": return [Vector2(s.x - 125, 46), 32.0]
+		"act": return [Vector2(s.x - 118, s.y - 300), 44.0]
 	return [Vector2(-999, -999), 0.0]
 
-const BUTTONS := ["attack", "skill", "dodge", "exit", "gfx"]
+const BUTTONS := ["attack", "skill", "dodge", "exit", "gfx", "act"]
 
 func _hit_button(p: Vector2) -> String:
 	for b in BUTTONS:
+		if b == "act" and str(main.get("interact_label")) == "":
+			continue
 		var d: Array = _btn(b)
 		if p.distance_to(d[0]) <= float(d[1]) + 14.0:
 			return b
@@ -276,6 +279,12 @@ func _draw() -> void:
 	_draw_button("skill", Bridge.t("SKILL"), sk, p.get("cdata")["col"])
 	_draw_button("dodge", Bridge.t("HINDAR"), float(p.get("dodge_cd")) / 1.0, Color(0.7, 0.9, 1.0))
 	_draw_button("exit", Bridge.t("KELUAR"), 0.0, Color(1.0, 0.6, 0.6), 14)
+	var il: String = main.get("interact_label")
+	if il != "":
+		_draw_button("act", Bridge.t("MASUK"), 0.0, Color(0.45, 0.9, 1.0), 16)
+		var ab: Array = _btn("act")
+		var ac: Vector2 = ab[0]
+		_txt(ac + Vector2(-220, -58), Bridge.t(il), 18, Color(0.8, 0.95, 1.0), HORIZONTAL_ALIGNMENT_RIGHT, 270)
 	var q: int = main.get("quality")
 	var qn: String = [Bridge.t("Hemat"), Bridge.t("Seimbang"), Bridge.t("Tinggi")][clampi(q, 0, 2)]
 	_draw_button("gfx", qn, 0.0, Color(0.8, 0.85, 1.0), 13)

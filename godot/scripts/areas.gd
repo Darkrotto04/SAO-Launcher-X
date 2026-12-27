@@ -98,6 +98,21 @@ const AREAS := {
 static func is_field(id: String) -> bool:
 	return AREAS.has(id)
 
+## Kota Floor 1 yang punya versi 3D.
+const CITIES := {
+	"TOWN": "Kota Dawnhold", "PORT": "Pelabuhan Marisa", "FORTRESS": "Benteng Ironcrest", "SYLVARIA": "Desa Sylvaria",
+}
+
+static func is_city(id: String) -> bool:
+	return CITIES.has(id)
+
+## Data area untuk kota (bentuknya sama dengan AREAS agar world.gd bisa memakainya).
+static func city_area(id: String) -> Dictionary:
+	return {
+		"name": CITIES[id], "lv": [1, 1], "biome": "city", "amp": 0.0, "trees": 0.0,
+		"flowers": 0.8 if id == "SYLVARIA" else 0.5, "mood": "Zona aman · kota", "zones": [], "bosses": [], "hub": [0.5, 0.5],
+	}
+
 static func neighbors(id: String) -> Array:
 	var out := []
 	for l in LINKS:

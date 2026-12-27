@@ -18,6 +18,12 @@ const EN := {
 	"Dataran Kobold": "Kobold Lair", "Labirin Kobold": "Kobold Labyrinth", "Kota Dawnhold": "Dawnhold City",
 	"Pelabuhan Marisa": "Marisa Harbor", "Benteng Ironcrest": "Ironcrest Fortress", "Desa Sylvaria": "Sylvaria Village",
 	"Tangga Aincrad · Floor 2": "Aincrad Stairway · Floor 2",
+	"Kota · Zona aman": "City · Safe zone", "MASUK": "ENTER", "Katedral · Quest Utama": "Cathedral · Main Quest",
+	"Pandai Besi": "Blacksmith", "Pasar · Toko": "Market · Shop", "Kristal Teleport": "Teleport Crystal", "Colosseum": "Colosseum",
+	"Balai Kota": "City Hall", "Penginapan": "Inn", "Kastil Ironcrest · Quest": "Ironcrest Castle · Quest", "Bengkel Tempa": "Forge",
+	"Pasar": "Market", "Sarang Naga · Kandang": "Dragon Nest · Stable", "Kedai": "Tavern", "Pohon Dunia · Tetua": "World Tree · Elder",
+	"Pasar · Toko Ramuan": "Market · Potion Shop", "Amfiteater": "Amphitheater", "Penginapan · Quest": "Inn · Quest",
+	"Pasar Ikan · Toko": "Fish Market · Shop", "Dermaga · Kapal": "Docks · Ships", "Mercusuar": "Lighthouse",
 	"Kembali ke launcher untuk kota": "Back to the launcher for the city", "Gerbang terkunci": "Gate locked",
 }
 
@@ -40,6 +46,10 @@ func t(s: String) -> String:
 	if lang == "en" and EN.has(s):
 		return EN[s]
 	return s
+
+func report_visit(city: String) -> void:
+	if plugin:
+		plugin.call("reportKill", JSON.stringify({"visit": city}))
 
 func report_kill(d: Dictionary) -> void:
 	if plugin:

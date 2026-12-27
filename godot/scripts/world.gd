@@ -3,12 +3,14 @@ extends Node3D
 ## pohon/batu/bangunan KayKit, landmark per area, gunung latar, awan, langit & cahaya, gerbang antar area.
 
 const Areas = preload("res://scripts/areas.gd")
+const TownScript = preload("res://scripts/town.gd")
 const RES := 2.0
 const KS := 7.5        # skala aset KayKit (1 unit heksa ≈ 7.5 m)
 const GRASS_CHUNK := 16.0
 const GRASS_RADIUS := 2
 
 var area_id := "PLAINS"
+var town = null           # town.gd bila area ini kota
 var area: Dictionary = {}
 var W := Areas.W
 var H := Areas.H
@@ -46,7 +48,12 @@ var terrain_body: StaticBody3D
 
 func build(id: String, q: int) -> void:
 	area_id = id
-	area = Areas.AREAS[id]
+	town = null
+	if Areas.is_city(id):
+		town = TownScript.new(self, id)
+		area = Areas.city_area(id)
+	else:
+		area = Areas.AREAS[id]
 	quality = q
 	rng.seed = hash(id)
 	for c in get_children():
@@ -55,6 +62,9 @@ func build(id: String, q: int) -> void:
 	_grass_chunks.clear(); _grass_center = Vector2i(99999, 99999)
 	W = Areas.W if area["biome"] != "dungeon" else 260.0
 	H = Areas.H if area["biome"] != "dungeon" else 260.0
+	if town:
+		W = town.W
+		H = town.H
 	nx = int(W / RES) + 1
 	nz = int(H / RES) + 1
 	_noise.seed = hash(id) & 0xffff
@@ -65,6 +75,8 @@ func build(id: String, q: int) -> void:
 	_detail.frequency = 0.03
 	var hb: Array = area["hub"]
 	hub = Vector3((hb[0] - 0.5) * W, 0.0, (hb[1] - 0.5) * H)
+	if town:
+		hub = Vector3(town.hub.x, 0.0, town.hub.y)
 	_setup_pond()
 	_place_gates()
 	_build_paths_and_heights()
@@ -76,13 +88,18 @@ func build(id: String, q: int) -> void:
 	_build_water()
 	if area["biome"] == "dungeon":
 		_build_dungeon()
+	elif town:
+		_build_town_water()
+		_build_backdrop()
+		town.build()
 	else:
 		_build_backdrop()
 		_scatter_nature()
 		_build_landmarks()
 	_build_gates()
 	finalize_solids()
-	_make_spawns()
+	if town == null:
+		_make_spawns()
 	_make_grass_resources()
 
 func _setup_pond() -> void:
@@ -108,6 +125,9 @@ func _place_gates() -> void:
 			p = Vector3(W * 0.28, 0.0, -H * 0.5 + 20.0)
 		if area["biome"] == "dungeon":
 			p = Vector3(W * 0.5 - 14.0, 0.0, H * 0.35)
+		if town and town.gate_pos.has(nb):
+			var tg: Vector2 = town.gate_pos[nb]
+			p = Vector3(tg.x, 0.0, tg.y)
 		# hindari gerbang bertumpuk
 		for g in gates:
 			if (g["pos"] as Vector3).distance_to(p) < 30.0:
@@ -126,6 +146,14 @@ func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 func _build_paths_and_heights() -> void:
 	heights.resize(nx * nz)
 	path_mask.resize(nx * nz)
+	if town:
+		for iz in nz:
+			var tz := -H * 0.5 + iz * RES
+			for ix in nx:
+				var tx := -W * 0.5 + ix * RES
+				heights[iz * nx + ix] = town.height(tx, tz)
+				path_mask[iz * nx + ix] = town.paved(tx, tz)
+		return
 	var biome: String = area["biome"]
 	var amp: float = area["amp"]
 	var segs: Array = []
@@ -209,7 +237,13 @@ func height_at(x: float, z: float) -> float:
 	var h10 := heights[i + 1]
 	var h01 := heights[i + nx]
 	var h11 := heights[i + nx + 1]
-	return lerp(lerp(h00, h10, tx), lerp(h01, h11, tx), tz)
+	var h: float = lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+	if town:
+		var p := Vector2(x, z)
+		for br in town.bridges:
+			if (br[0] as Rect2).has_point(p):
+				h = maxf(h, float(br[1]))
+	return h
 
 func path_at(x: float, z: float) -> float:
 	var ix := clampi(int(round((x + W * 0.5) / RES)), 0, nx - 1)
@@ -224,6 +258,12 @@ func normal_at(x: float, z: float) -> Vector3:
 	return Vector3(hl - hr, 2.0, hd - hu).normalized()
 
 func in_water(x: float, z: float) -> bool:
+	if town:
+		var p := Vector2(x, z)
+		for wr in town.waters:
+			if (wr[0] as Rect2).has_point(p) and height_at(x, z) < float(wr[1]) - 0.4:
+				return true
+		return false
 	return water_level > -999.0 and height_at(x, z) < water_level - 0.4
 
 ## Titik bisa dilalui pemain/monster (dalam batas, bukan air dalam, bukan dinding labirin / batang pohon).
@@ -291,6 +331,8 @@ func push_out(p: Vector2, radius: float) -> Vector2:
 # ---------------------------------------------------------------------------
 
 func _palette() -> Dictionary:
+	if town:
+		return town.palette()
 	match area["biome"]:
 		"lake":
 			return {"top": Color(0.25, 0.5, 0.92), "hor": Color(0.72, 0.86, 0.98), "sun": Color(1.0, 0.96, 0.88), "fog": Color(0.75, 0.86, 0.96), "fogd": 0.0035,
@@ -408,7 +450,10 @@ func _build_terrain_mesh() -> void:
 				s = max(s, 0.6)
 			# pasir hanya di tepi kolam / danau
 			var sand := 0.0
-			if not pond.is_empty():
+			if town:
+				sand = town.sand(x, z)
+				s = 0.0
+			elif not pond.is_empty():
 				var pc: Vector2 = pond["c"]
 				var e := pow((x - pc.x) / pond["rx"], 2.0) + pow((z - pc.y) / pond["rz"], 2.0)
 				sand = 1.0 - smoothstep(1.0, 1.45, e)
@@ -438,6 +483,9 @@ func _build_terrain_mesh() -> void:
 	mat.set_shader_parameter("water_level", water_level)
 	mat.set_shader_parameter("noise_tex", _noise_texture(0.02, 7))
 	mat.set_shader_parameter("dungeon", 1.0 if area["biome"] == "dungeon" else 0.0)
+	mat.set_shader_parameter("paved_on", 1.0 if town else 0.0)
+	if town:
+		mat.set_shader_parameter("cobble", town.cobble())
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -466,6 +514,8 @@ uniform vec3 sand : source_color;
 uniform vec3 snow : source_color;
 uniform float water_level;
 uniform float dungeon;
+uniform float paved_on = 0.0;
+uniform vec3 cobble : source_color = vec3(0.75, 0.72, 0.66);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -482,7 +532,18 @@ void fragment() {
 	float slope = 1.0 - wnorm.y;
 	vec3 col = g;
 	float pm = COLOR.r + (n2 - 0.5) * 0.5;
-	col = mix(col, dirt * (0.8 + 0.4 * n3), smoothstep(0.25, 0.6, pm));
+	vec3 path_col = dirt * (0.8 + 0.4 * n3);
+	if (paved_on > 0.5) {
+		vec2 cp = wpos.xz * 0.8;
+		cp.x += step(1.0, mod(floor(cp.y), 2.0)) * 0.5;
+		vec2 cell = floor(cp);
+		vec2 f = fract(cp);
+		float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+		float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+		path_col = cobble * (0.8 + 0.3 * rnd) * mix(0.55, 1.0, smoothstep(0.02, 0.1, e)) * (0.9 + 0.2 * n2);
+		pm = COLOR.r;
+	}
+	col = mix(col, path_col, smoothstep(0.25, 0.6, pm));
 	col = mix(col, rock * (0.7 + 0.5 * n2), smoothstep(0.22, 0.42, slope + (n2 - 0.5) * 0.18));
 	col = mix(col, sand * (0.9 + 0.2 * n3), clamp(COLOR.b + (n2 - 0.5) * 0.4, 0.0, 1.0));
 	col = mix(col, snow * (0.92 + 0.1 * n3), smoothstep(0.35, 0.6, COLOR.g + (n2 - 0.5) * 0.3));
@@ -527,6 +588,25 @@ void fragment() {
 	EMISSION = vec3(1.0) * smoothstep(0.72, 0.8, n) * 0.25;
 }
 """
+
+func _build_town_water() -> void:
+	for wr in town.waters:
+		var r: Rect2 = wr[0]
+		var pm := PlaneMesh.new()
+		pm.size = r.size
+		pm.subdivide_width = clampi(int(r.size.x / 6.0), 2, 40)
+		pm.subdivide_depth = clampi(int(r.size.y / 6.0), 2, 40)
+		var sh := Shader.new()
+		sh.code = WATER_SHADER
+		var mat := ShaderMaterial.new()
+		mat.shader = sh
+		mat.set_shader_parameter("noise_tex", _noise_texture(0.03, 11))
+		pm.material = mat
+		var mi := MeshInstance3D.new()
+		mi.mesh = pm
+		mi.position = Vector3(r.get_center().x, float(wr[1]), r.get_center().y)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 
 func _build_water() -> void:
 	if pond.is_empty():
@@ -707,6 +787,8 @@ func _build_backdrop() -> void:
 		lists[m] = []
 	var per := 13
 	for side in 4:
+		if area_id == "PORT" and side == 3:
+			continue
 		for i in per:
 			var t := (i + rng.randf_range(0.1, 0.9)) / per
 			var x := 0.0
@@ -750,6 +832,8 @@ func _build_backdrop() -> void:
 		cl.add_child(mmi)
 
 func _process(delta: float) -> void:
+	if town:
+		town.update(delta)
 	var cl := get_node_or_null("Clouds")
 	if cl:
 		cl.position.x = fmod(cl.position.x + delta * 1.5 + W, W * 2.0) - W
@@ -1311,6 +1395,8 @@ func _build_grass_chunk(k: Vector2i) -> Array:
 		if abs(x) > W * 0.5 - 4.0 or abs(z) > H * 0.5 - 4.0:
 			continue
 		if path_at(x, z) > 0.35 or in_water(x, z):
+			continue
+		if town and blocked_by_solid(Vector2(x, z), 0.2):
 			continue
 		var y := height_at(x, z)
 		if water_level > -999.0 and y < water_level + 0.3:

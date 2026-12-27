@@ -1,0 +1,1494 @@
+extends RefCounted
+## Kota 3D Floor 1 (Dawnhold, Benteng Ironcrest, Desa Sylvaria, Pelabuhan Marisa), mengikuti
+## concept art pemilik. Menyediakan bentuk tanah (teras, kanal, pantai), jalan berbatu, air,
+## jembatan, dinding, lalu membangun bangunan, dekorasi, warga yang berjalan dan titik layanan.
+##
+## Koordinat: x = timur, z = selatan (sama dengan minimap). Pusat kota = (0, 0).
+
+const B := "res://assets/props/buildings/"
+const N := "res://assets/props/nature/"
+const PR := "res://assets/props/props/"
+const KS := 7.5
+const Chars = preload("res://scripts/chars.gd")
+
+const CITY_DATA := {
+	"TOWN": {"W": 320.0, "H": 250.0, "hub": Vector2(0, 14)},
+	"FORTRESS": {"W": 320.0, "H": 270.0, "hub": Vector2(0, 20)},
+	"SYLVARIA": {"W": 320.0, "H": 270.0, "hub": Vector2(10, 18)},
+	"PORT": {"W": 340.0, "H": 270.0, "hub": Vector2(-10, 40)},
+}
+
+var w: Node3D                 # world.gd
+var id := "TOWN"
+var W := 320.0
+var H := 250.0
+var hub := Vector2.ZERO
+var waters: Array = []        # [Rect2, level]
+var bridges: Array = []       # [Rect2, deck_y]
+var streets: Array = []       # [Vector2 a, Vector2 b, half_width]
+var plazas: Array = []        # [Vector2 c, radius]
+var terraces: Array = []      # [Rect2, height]  (tepi: dinding penahan, kecuali celah tangga)
+var canals: Array = []        # [Rect2] tanah diturunkan
+var sand_zone := Rect2()      # pantai
+var interacts: Array = []     # {pos: Vector3, label: String, action: String}
+var gate_pos := {}            # tetangga -> Vector2
+var wall_rect := Rect2()      # dinding kota (kosong = tanpa dinding)
+var wall_gaps: Array = []     # [side ("n","s","w","e"), coord]
+var boats: Array = []         # Node3D, bergoyang
+var spinners: Array = []      # [Node3D, speed]
+var flyers: Array = []        # {node, c: Vector3, r, speed, t}
+var villagers: Array = []     # {node, anim, target: Vector3, speed, wait}
+var walk_points: Array = []   # Vector2
+var rng := RandomNumberGenerator.new()
+
+var _mats := {}
+var _batches := {}            # key -> {mesh, xforms: Array}
+var _noise := FastNoiseLite.new()
+
+func _init(world: Node3D, city_id: String) -> void:
+	w = world
+	id = city_id
+	var d: Dictionary = CITY_DATA.get(id, CITY_DATA["TOWN"])
+	W = d["W"]
+	H = d["H"]
+	hub = d["hub"]
+	rng.seed = hash(id) + 77
+	_noise.seed = hash(id) & 0xfff
+	_noise.frequency = 0.012
+	match id:
+		"FORTRESS": _layout_ironcrest()
+		"SYLVARIA": _layout_sylvaria()
+		"PORT": _layout_marisa()
+		_: _layout_dawnhold()
+
+# ===========================================================================
+# Tata letak (dipanggil sebelum terrain dibangun)
+# ===========================================================================
+
+func _street(a: Vector2, b: Vector2, width := 7.0) -> void:
+	streets.append([a, b, width * 0.5])
+
+func _layout_dawnhold() -> void:
+	wall_rect = Rect2(-130, -100, 260, 196)
+	gate_pos["PLAINS"] = Vector2(0, H * 0.5 - 14.0)
+	wall_gaps = [["s", 0.0]]
+	terraces = [[Rect2(-130, -100, 260, 58), 6.0]]
+	canals = [Rect2(-130, -24, 190, 8), Rect2(-54, -24, 8, 120)]
+	for c in canals:
+		waters.append([c, -1.2])
+	plazas = [[hub, 24.0], [Vector2(-22, 52), 11.0], [Vector2(0, -66), 16.0]]
+	_street(Vector2(0, 96), Vector2(0, -42), 9.0)       # jalan utama dari gerbang selatan
+	_street(Vector2(0, -42), Vector2(0, -70), 10.0)     # tangga agung ke katedral
+	_street(Vector2(-125, 14), Vector2(125, 14), 7.0)   # jalan timur-barat
+	_street(Vector2(-80, -42), Vector2(-80, -68), 6.0)  # tangga istana
+	_street(Vector2(0, 14), Vector2(-22, 52), 5.0)
+	_street(Vector2(-22, 52), Vector2(-95, 60), 5.0)
+	_street(Vector2(40, 14), Vector2(70, 50), 5.0)
+	_street(Vector2(-80, -48), Vector2(85, -48), 5.0)   # jalan teras
+	bridges = [[Rect2(-6, -26, 12, 12), 0.6], [Rect2(-56, 8, 12, 12), 0.6], [Rect2(-56, 50, 12, 14), 0.6], [Rect2(-84, -26, 8, 12), 0.6]]
+	walk_points = [Vector2(0, 80), Vector2(0, 30), Vector2(-40, 14), Vector2(60, 14), Vector2(100, 14), Vector2(-22, 52),
+		Vector2(-90, 58), Vector2(55, 40), Vector2(20, -2), Vector2(-20, -2), Vector2(-100, 14)]
+
+func _layout_ironcrest() -> void:
+	wall_rect = Rect2(-125, -70, 250, 175)
+	gate_pos["WOODS"] = Vector2(0, H * 0.5 - 14.0)
+	wall_gaps = [["s", 0.0]]
+	terraces = [[Rect2(-125, -70, 250, 34), 9.0]]
+	plazas = [[hub, 20.0], [Vector2(-75, 55), 12.0]]
+	_street(Vector2(0, 106), Vector2(0, -36), 9.0)
+	_street(Vector2(0, -36), Vector2(0, -64), 9.0)
+	_street(Vector2(-120, 20), Vector2(120, 20), 7.0)
+	_street(Vector2(-75, 20), Vector2(-75, 70), 6.0)
+	_street(Vector2(40, 20), Vector2(82, 52), 6.0)
+	_street(Vector2(-100, -42), Vector2(100, -42), 5.0)
+	walk_points = [Vector2(0, 90), Vector2(0, 40), Vector2(-50, 20), Vector2(50, 20), Vector2(-75, 55), Vector2(-100, 20),
+		Vector2(100, 20), Vector2(25, 0), Vector2(-25, 0), Vector2(60, 40)]
+
+func _layout_sylvaria() -> void:
+	wall_rect = Rect2(-125, -105, 250, 205)
+	gate_pos["WOODS"] = Vector2(0, H * 0.5 - 14.0)
+	gate_pos["LAIR"] = Vector2(-W * 0.5 + 14.0, -30.0)
+	wall_gaps = [["s", 0.0], ["w", -30.0]]
+	canals = [Rect2(-46, -140, 12, 280)]
+	waters.append([canals[0], -1.0])
+	plazas = [[hub, 16.0], [Vector2(10, -42), 26.0]]
+	_street(Vector2(0, 100), hub, 6.0)
+	_street(hub, Vector2(10, -30), 6.0)
+	_street(Vector2(-125, -30), Vector2(-20, -30), 5.0)
+	_street(Vector2(-110, 12), Vector2(110, 12), 5.0)
+	_street(hub, Vector2(78, 62), 4.5)
+	_street(Vector2(40, -30), Vector2(80, -62), 4.5)
+	bridges = [[Rect2(-48, -36, 16, 12), 0.7], [Rect2(-48, 6, 16, 12), 0.7], [Rect2(-48, 56, 16, 10), 0.7]]
+	walk_points = [Vector2(0, 85), Vector2(10, 18), Vector2(-80, 12), Vector2(80, 12), Vector2(10, -25), Vector2(-90, -30),
+		Vector2(70, 55), Vector2(60, -50), Vector2(-20, 12), Vector2(30, 40)]
+
+func _layout_marisa() -> void:
+	wall_rect = Rect2()
+	gate_pos["MINES"] = Vector2(-40, H * 0.5 - 14.0)
+	gate_pos["LAKE"] = Vector2(-W * 0.5 + 14.0, 0.0)
+	terraces = [[Rect2(-170, -135, 105, 270), 6.0]]
+	sand_zone = Rect2(38, -100, 60, 235)
+	waters.append([Rect2(62, -200, 200, 400), -1.0])
+	plazas = [[hub, 18.0], [Vector2(-110, -10), 12.0]]
+	_street(Vector2(-40, 122), Vector2(-40, 60), 6.0)
+	_street(Vector2(-40, 60), hub, 6.0)
+	_street(Vector2(-156, 0), Vector2(-65, 0), 6.0)
+	_street(Vector2(-65, 0), Vector2(55, 30), 6.0)
+	_street(hub, Vector2(50, 60), 5.0)
+	_street(Vector2(-65, -50), Vector2(30, -50), 5.0)
+	_street(Vector2(-65, 60), Vector2(-150, 60), 5.0)
+	_street(Vector2(30, -50), Vector2(110, -95), 4.0)
+	# dermaga = jembatan di atas air laut
+	bridges = [[Rect2(55, 24, 75, 8), 0.6], [Rect2(95, 24, 8, 50), 0.6], [Rect2(122, 0, 8, 32), 0.6], [Rect2(55, 70, 50, 7), 0.6]]
+	walk_points = [Vector2(-40, 100), Vector2(-10, 40), Vector2(30, 30), Vector2(80, 28), Vector2(-110, 0), Vector2(-110, 60),
+		Vector2(0, -50), Vector2(40, -10), Vector2(-60, 60), Vector2(20, 60)]
+
+# ===========================================================================
+# Bentuk tanah & jalan
+# ===========================================================================
+
+func _rect_dist(p: Vector2, r: Rect2) -> float:
+	var dx: float = maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0)
+	var dz: float = maxf(maxf(r.position.y - p.y, p.y - r.end.y), 0.0)
+	return sqrt(dx * dx + dz * dz)
+
+func height(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	var h := _noise.get_noise_2d(x, z) * 0.6
+	for t in terraces:
+		var r: Rect2 = t[0]
+		var d := _rect_dist(p, r)
+		h += float(t[1]) * (1.0 - smoothstep(0.0, 2.5, d))
+	match id:
+		"FORTRESS":
+			# tebing gunung di belakang kastil
+			h += pow(1.0 - smoothstep(-H * 0.5, -H * 0.5 + 60.0, z), 1.6) * 40.0
+		"SYLVARIA":
+			h += _noise.get_noise_2d(x * 0.5 + 99.0, z * 0.5) * 2.0
+			# bukit tebing air terjun di utara
+			h += (1.0 - smoothstep(-H * 0.5 + 10.0, -H * 0.5 + 34.0, z)) * 16.0 * (1.0 - smoothstep(0.0, 1.0, absf(x + 40.0) / 160.0))
+		"PORT":
+			# pantai turun ke laut di timur, tanjung mercusuar di timur laut
+			var sea := smoothstep(50.0, 95.0, x)
+			var cape := (1.0 - smoothstep(-80.0, -55.0, z)) * (1.0 - smoothstep(120.0, 150.0, x))
+			h = lerpf(h, -5.0, sea * (1.0 - cape))
+			h += cape * 9.0 * smoothstep(60.0, 100.0, x)
+	for c in canals:
+		var r2: Rect2 = c
+		var dc := _rect_dist(p, r2)
+		h = lerpf(h, -3.6, 1.0 - smoothstep(0.0, 1.2, dc))
+	# gunung di tepi peta (kecuali laut Marisa di timur)
+	var edge: float = minf(minf(x + W * 0.5, W * 0.5 - x), minf(z + H * 0.5, H * 0.5 - z))
+	if id == "PORT":
+		edge = minf(minf(x + W * 0.5, z + H * 0.5), H * 0.5 - z)
+		if x > 60.0:
+			edge = 99.0
+	h += pow(1.0 - smoothstep(0.0, 26.0, edge), 2.0) * 24.0
+	return h
+
+func paved(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	var best := 0.0
+	for s in streets:
+		var a: Vector2 = s[0]
+		var b: Vector2 = s[1]
+		var hw: float = s[2]
+		var ab := b - a
+		var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+		var d := p.distance_to(a + ab * t)
+		best = maxf(best, 1.0 - smoothstep(hw - 0.6, hw + 0.6, d))
+		if best >= 1.0:
+			return 1.0
+	for pl in plazas:
+		var d2: float = p.distance_to(pl[0])
+		best = maxf(best, 1.0 - smoothstep(float(pl[1]) - 0.8, float(pl[1]) + 0.8, d2))
+	return best
+
+func sand(x: float, z: float) -> float:
+	if sand_zone.size.x <= 0.0:
+		return 0.0
+	return 1.0 - smoothstep(0.0, 6.0, _rect_dist(Vector2(x, z), sand_zone))
+
+func palette() -> Dictionary:
+	match id:
+		"FORTRESS":
+			return {"top": Color(0.32, 0.42, 0.6), "hor": Color(0.74, 0.76, 0.8), "sun": Color(1.0, 0.9, 0.78), "fog": Color(0.7, 0.72, 0.76), "fogd": 0.006,
+				"ga": Color(0.36, 0.46, 0.26), "gb": Color(0.46, 0.5, 0.3), "dirt": Color(0.34, 0.33, 0.33), "rock": Color(0.4, 0.4, 0.42), "sand": Color(0.6, 0.56, 0.5)}
+		"SYLVARIA":
+			return {"top": Color(0.3, 0.55, 0.78), "hor": Color(0.7, 0.84, 0.72), "sun": Color(1.0, 0.95, 0.8), "fog": Color(0.6, 0.74, 0.6), "fogd": 0.006,
+				"ga": Color(0.25, 0.5, 0.18), "gb": Color(0.38, 0.58, 0.22), "dirt": Color(0.5, 0.4, 0.28), "rock": Color(0.5, 0.5, 0.46), "sand": Color(0.62, 0.56, 0.42)}
+		"PORT":
+			return {"top": Color(0.22, 0.52, 0.92), "hor": Color(0.78, 0.9, 0.98), "sun": Color(1.0, 0.95, 0.85), "fog": Color(0.8, 0.9, 0.97), "fogd": 0.0025,
+				"ga": Color(0.38, 0.62, 0.24), "gb": Color(0.55, 0.7, 0.3), "dirt": Color(0.66, 0.62, 0.56), "rock": Color(0.55, 0.52, 0.48), "sand": Color(0.92, 0.84, 0.62)}
+		_:
+			return {"top": Color(0.28, 0.54, 0.92), "hor": Color(0.9, 0.86, 0.76), "sun": Color(1.0, 0.93, 0.8), "fog": Color(0.86, 0.88, 0.9), "fogd": 0.003,
+				"ga": Color(0.38, 0.62, 0.22), "gb": Color(0.55, 0.7, 0.28), "dirt": Color(0.74, 0.7, 0.62), "rock": Color(0.75, 0.72, 0.66), "sand": Color(0.84, 0.78, 0.6)}
+
+## Warna batu jalan (dipakai shader).
+func cobble() -> Color:
+	match id:
+		"FORTRESS": return Color(0.36, 0.35, 0.36)
+		"SYLVARIA": return Color(0.55, 0.47, 0.35)
+		"PORT": return Color(0.7, 0.66, 0.6)
+	return Color(0.8, 0.76, 0.68)
+
+# ===========================================================================
+# Bantuan membangun
+# ===========================================================================
+
+func _mat(c: Color, rough := 0.85, emit := 0.0, metal := 0.0) -> StandardMaterial3D:
+	var key := "%s|%s|%s|%s" % [c, rough, emit, metal]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	if c.a < 0.999:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if emit > 0.0:
+		m.emission_enabled = true
+		m.emission = Color(c.r, c.g, c.b)
+		m.emission_energy_multiplier = emit
+	_mats[key] = m
+	return m
+
+func gy(x: float, z: float) -> float:
+	return w.call("height_at", x, z)
+
+## Tambah salinan mesh ke batch (MultiMesh) — sedikit draw call untuk banyak benda.
+func _batch(key: String, mesh: Mesh, xf: Transform3D) -> void:
+	if not _batches.has(key):
+		_batches[key] = {"mesh": mesh, "xf": []}
+	(_batches[key]["xf"] as Array).append(xf)
+
+func _flush() -> void:
+	for k in _batches:
+		var b: Dictionary = _batches[k]
+		var xfs: Array = b["xf"]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = b["mesh"]
+		mm.instance_count = xfs.size()
+		for i in xfs.size():
+			mm.set_instance_transform(i, xfs[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		w.add_child(mmi)
+	_batches.clear()
+
+var _unit_box: BoxMesh
+var _unit_cyl: CylinderMesh
+var _unit_cone: CylinderMesh
+var _unit_sph: SphereMesh
+
+func _units() -> void:
+	_unit_box = BoxMesh.new()
+	_unit_cyl = CylinderMesh.new()
+	_unit_cyl.radial_segments = 14
+	_unit_cyl.rings = 1
+	_unit_cyl.top_radius = 0.5
+	_unit_cyl.bottom_radius = 0.5
+	_unit_cone = CylinderMesh.new()
+	_unit_cone.radial_segments = 14
+	_unit_cone.rings = 1
+	_unit_cone.top_radius = 0.001
+	_unit_cone.bottom_radius = 0.5
+	_unit_sph = SphereMesh.new()
+	_unit_sph.radial_segments = 14
+	_unit_sph.rings = 8
+	_unit_sph.radius = 0.5
+	_unit_sph.height = 1.0
+
+## Kotak berwarna (pusat bawah di pos), dibatch per warna.
+func box(pos: Vector3, size: Vector3, c: Color, rot := 0.0, emit := 0.0) -> void:
+	var key := "box%s%s" % [c, emit]
+	if not _batches.has(key):
+		var m := _unit_box.duplicate() as BoxMesh
+		m.material = _mat(c, 0.85, emit)
+		_batch(key, m, Transform3D(Basis(Vector3.UP, rot).scaled(size), pos + Vector3(0, size.y * 0.5, 0)))
+	else:
+		_batch(key, _batches[key]["mesh"], Transform3D(Basis(Vector3.UP, rot).scaled(size), pos + Vector3(0, size.y * 0.5, 0)))
+
+func _prim_batch(kind: String, unit: Mesh, c: Color, xf: Transform3D, emit := 0.0) -> void:
+	var key := "%s%s%s" % [kind, c, emit]
+	var mesh: Mesh
+	if _batches.has(key):
+		mesh = _batches[key]["mesh"]
+	else:
+		mesh = unit.duplicate()
+		(mesh as PrimitiveMesh).material = _mat(c, 0.8, emit)
+	_batch(key, mesh, xf)
+
+func cyl(pos: Vector3, r: float, h: float, c: Color, emit := 0.0) -> void:
+	_prim_batch("cyl", _unit_cyl, c, Transform3D(Basis().scaled(Vector3(r * 2.0, h, r * 2.0)), pos + Vector3(0, h * 0.5, 0)), emit)
+
+func cone(pos: Vector3, r: float, h: float, c: Color, emit := 0.0) -> void:
+	_prim_batch("cone", _unit_cone, c, Transform3D(Basis().scaled(Vector3(r * 2.0, h, r * 2.0)), pos + Vector3(0, h * 0.5, 0)), emit)
+
+func sph(pos: Vector3, r: Vector3, c: Color, emit := 0.0) -> void:
+	_prim_batch("sph", _unit_sph, c, Transform3D(Basis().scaled(r * 2.0), pos), emit)
+
+## Model KayKit di tanah, dengan warna opsional (dikalikan).
+func model(path: String, x: float, z: float, s: float, rot := 0.0, solid := -1.0, tint := Color(1, 1, 1), y_off := 0.0) -> Node3D:
+	var n: Node3D = w.call("place", path, x, z, s, rot, solid, -y_off)
+	if n and tint != Color(1, 1, 1):
+		_tint(n, tint)
+	return n
+
+func _tint(n: Node, c: Color) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		if mi.mesh:
+			for i in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(i)
+				if m is StandardMaterial3D:
+					var key := "tint%s%s" % [m.get_instance_id(), c]
+					if not _mats.has(key):
+						var d: StandardMaterial3D = m.duplicate()
+						d.albedo_color = d.albedo_color * c
+						_mats[key] = d
+					mi.set_surface_override_material(i, _mats[key])
+	for ch in n.get_children():
+		_tint(ch, c)
+
+func solid(x: float, z: float, r: float) -> void:
+	w.call("add_solid", [Vector2(x, z), r])
+
+func block(r: Rect2) -> void:
+	(w.get("dungeon_walls") as Array).append(r)
+
+func interact(x: float, z: float, label: String, action := "city") -> void:
+	var p := Vector3(x, gy(x, z), z)
+	interacts.append({"pos": p, "label": label, "action": action})
+	# penanda layanan: kristal kecil melayang + label
+	var mi := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.6, 1.0, 0.6)
+	pm.material = _mat(Color(0.4, 0.9, 1.0), 0.2, 2.0)
+	mi.mesh = pm
+	mi.position = p + Vector3(0, 3.2, 0)
+	mi.rotation.z = PI
+	w.add_child(mi)
+	spinners.append([mi, 1.5])
+	var l := Label3D.new()
+	l.text = Bridge.t(label)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.fixed_size = true
+	l.pixel_size = 0.0008
+	l.font_size = 48
+	l.outline_size = 12
+	l.modulate = Color(0.85, 0.95, 1.0)
+	l.position = p + Vector3(0, 4.2, 0)
+	w.add_child(l)
+
+# ---------------------------------------------------------------------------
+# Komponen arsitektur
+# ---------------------------------------------------------------------------
+
+## Dinding lurus sejajar sumbu dari a ke b dengan merlon; ikut menutup jalan (tabrakan).
+func wall(a: Vector2, b: Vector2, h: float, thick: float, c: Color) -> void:
+	var horizontal := absf(b.x - a.x) > absf(b.y - a.y)
+	var length := a.distance_to(b)
+	if length < 0.5:
+		return
+	var mid := (a + b) * 0.5
+	var base := minf(gy(a.x, a.y), gy(b.x, b.y)) - 1.0
+	var size := Vector3(length, h + 1.0, thick) if horizontal else Vector3(thick, h + 1.0, length)
+	box(Vector3(mid.x, base, mid.y), size, c)
+	var top := base + h + 1.0
+	var n := int(length / 2.4)
+	for i in n:
+		var t := (i + 0.5) / n
+		var p := a.lerp(b, t)
+		var ms := Vector3(1.3, 1.1, thick + 0.2) if horizontal else Vector3(thick + 0.2, 1.1, 1.3)
+		if i % 2 == 0:
+			box(Vector3(p.x, top, p.y), ms, c.darkened(0.05))
+	var r := Rect2(mid.x - size.x * 0.5, mid.y - size.z * 0.5, size.x, size.z).grow(0.4)
+	block(r)
+
+func tower(x: float, z: float, r: float, h: float, c: Color, roof: Color, torch := false) -> void:
+	var y := gy(x, z) - 1.0
+	cyl(Vector3(x, y, z), r, h + 1.0, c)
+	cyl(Vector3(x, y + h + 1.0, z), r * 1.15, 1.2, c.darkened(0.08))
+	if roof.a > 0.0:
+		cone(Vector3(x, y + h + 2.2, z), r * 1.25, r * 2.2, roof)
+	else:
+		for k in 8:
+			var a := k * TAU / 8.0
+			box(Vector3(x + cos(a) * r * 1.05, y + h + 2.2, z + sin(a) * r * 1.05), Vector3(1.1, 1.0, 1.1), c, -a)
+		if torch and w.get("quality") >= 1:
+			_fire(Vector3(x, y + h + 2.4, z), 0.5, false)
+	solid(x, z, r + 0.4)
+
+## Dinding kota persegi dengan menara sudut, menara sela, dan celah gerbang + gerbang menara.
+func city_walls(c: Color, roof: Color, h := 9.0, torch := false) -> void:
+	if wall_rect.size.x <= 0.0:
+		return
+	var r := wall_rect
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var sides := {"n": [corners[0], corners[1]], "e": [corners[1], corners[2]], "s": [corners[3], corners[2]], "w": [corners[0], corners[3]]}
+	for side in sides:
+		var a: Vector2 = sides[side][0]
+		var b: Vector2 = sides[side][1]
+		var gaps := []
+		for g in wall_gaps:
+			if g[0] == side:
+				gaps.append(float(g[1]))
+		gaps.sort()
+		var cur := a
+		var horizontal := side == "n" or side == "s"
+		for gc in gaps:
+			var gp := Vector2(gc, a.y) if horizontal else Vector2(a.x, gc)
+			var off := Vector2(7.0, 0) if horizontal else Vector2(0, 7.0)
+			wall(cur, gp - off, h, 2.6, c)
+			_gatehouse(gp, horizontal, h, c, roof, torch)
+			cur = gp + off
+		wall(cur, b, h, 2.6, c)
+		# menara sela
+		var seg_len := a.distance_to(b)
+		var nt := int(seg_len / 62.0)
+		for i in range(1, nt):
+			var p := a.lerp(b, float(i) / nt)
+			var near_gap := false
+			for gc in gaps:
+				var gp2 := Vector2(gc, a.y) if horizontal else Vector2(a.x, gc)
+				if p.distance_to(gp2) < 14.0:
+					near_gap = true
+			if not near_gap:
+				tower(p.x, p.y, 3.2, h + 3.0, c, roof, torch)
+	for k in corners:
+		var cp: Vector2 = k
+		tower(cp.x, cp.y, 4.5, h + 6.0, c, roof, torch)
+
+func _gatehouse(p: Vector2, horizontal: bool, h: float, c: Color, roof: Color, torch: bool) -> void:
+	var off := Vector2(8.5, 0) if horizontal else Vector2(0, 8.5)
+	for s in [-1.0, 1.0]:
+		var q: Vector2 = p + off * s
+		tower(q.x, q.y, 3.6, h + 5.0, c, roof, torch)
+	var y := gy(p.x, p.y)
+	var size := Vector3(14.0, 3.0, 3.4) if horizontal else Vector3(3.4, 3.0, 14.0)
+	box(Vector3(p.x, y + h - 1.0, p.y), size, c.darkened(0.06))
+	# spanduk kota di atas gerbang
+	var bc := _banner_color()
+	box(Vector3(p.x, y + h - 4.0, p.y), Vector3(2.2, 3.2, 3.6) if horizontal else Vector3(3.6, 3.2, 2.2), bc)
+
+func _banner_color() -> Color:
+	match id:
+		"FORTRESS": return Color(0.5, 0.1, 0.1)
+		"SYLVARIA": return Color(0.15, 0.45, 0.2)
+		"PORT": return Color(0.75, 0.3, 0.2)
+	return Color(0.9, 0.72, 0.25)
+
+## Dinding penahan di tepi teras, dengan celah tangga.
+func terrace_edges(c: Color, stairs: Array) -> void:
+	for t in terraces:
+		var r: Rect2 = t[0]
+		var th: float = t[1]
+		# hanya tepi yang menghadap kota (bukan tepi peta)
+		var edges := []
+		if r.end.y < H * 0.5 - 30.0:
+			edges.append([Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y)])
+		if r.end.x < W * 0.5 - 30.0:
+			edges.append([Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y)])
+		for e in edges:
+			var a: Vector2 = e[0]
+			var b: Vector2 = e[1]
+			var horizontal := absf(b.x - a.x) > absf(b.y - a.y)
+			var gaps := []
+			for s in stairs:
+				var sp: Vector2 = s
+				var on := absf(sp.y - a.y) < 4.0 if horizontal else absf(sp.x - a.x) < 4.0
+				if on:
+					gaps.append(sp.x if horizontal else sp.y)
+			gaps.sort()
+			var cur := a
+			for g in gaps:
+				var gp := Vector2(g, a.y) if horizontal else Vector2(a.x, g)
+				var off := Vector2(6.0, 0) if horizontal else Vector2(0, 6.0)
+				_retaining(cur, gp - off, th, c, horizontal)
+				_stairs(gp, th, horizontal, c)
+				cur = gp + off
+			_retaining(cur, b, th, c, horizontal)
+
+func _retaining(a: Vector2, b: Vector2, th: float, c: Color, horizontal: bool) -> void:
+	var length := a.distance_to(b)
+	if length < 0.5:
+		return
+	var mid := (a + b) * 0.5
+	var base := th * 0.0 - 1.0
+	var size := Vector3(length, th + 2.2, 1.6) if horizontal else Vector3(1.6, th + 2.2, length)
+	box(Vector3(mid.x, gy(mid.x, mid.y + (3.0 if horizontal else 0.0)) + base, mid.y), size, c)
+	# pagar batu di atas
+	var n := int(length / 3.0)
+	for i in n:
+		var p := a.lerp(b, (i + 0.5) / n)
+		box(Vector3(p.x, gy(p.x, p.y - (2.0 if horizontal else 0.0)), p.y), Vector3(0.6, 1.1, 0.6), c.lightened(0.1))
+	block(Rect2(mid.x - size.x * 0.5, mid.y - size.z * 0.5, size.x, size.z).grow(0.3))
+
+func _stairs(p: Vector2, th: float, horizontal: bool, c: Color) -> void:
+	var steps := int(th / 0.45)
+	for i in steps:
+		var t := float(i) / steps
+		var off := (-3.0 + t * 6.0)
+		var q := Vector2(p.x, p.y - off) if horizontal else Vector2(p.x - off, p.y)
+		var sz := Vector3(11.0, 0.5, 0.9) if horizontal else Vector3(0.9, 0.5, 11.0)
+		box(Vector3(q.x, gy(q.x, q.y) - 0.35, q.y), sz, c.lightened(0.05))
+
+func fountain(x: float, z: float, r: float, stone: Color, crystal := false) -> void:
+	var y := gy(x, z)
+	cyl(Vector3(x, y - 0.3, z), r, 1.2, stone)
+	cyl(Vector3(x, y + 0.85, z), r * 0.92, 0.12, Color(0.3, 0.6, 0.85, 0.85), 0.3)
+	cyl(Vector3(x, y, z), r * 0.18, 3.0, stone.lightened(0.05))
+	cyl(Vector3(x, y + 3.0, z), r * 0.42, 0.5, stone)
+	if crystal:
+		var mi := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(1.6, 3.6, 1.6)
+		pm.material = _mat(Color(0.45, 0.8, 1.0, 0.9), 0.1, 2.5)
+		mi.mesh = pm
+		mi.position = Vector3(x, y + 5.6, z)
+		w.add_child(mi)
+		spinners.append([mi, 0.6])
+		var l := OmniLight3D.new()
+		l.light_color = Color(0.5, 0.85, 1.0)
+		l.light_energy = 2.5
+		l.omni_range = 16.0
+		l.position = Vector3(x, y + 6.0, z)
+		w.add_child(l)
+	else:
+		cyl(Vector3(x, y + 3.5, z), r * 0.08, 1.6, stone)
+	# semburan air
+	if w.get("quality") >= 1:
+		var p := CPUParticles3D.new()
+		p.amount = 60 if w.get("quality") >= 2 else 30
+		p.lifetime = 1.2
+		p.direction = Vector3.UP
+		p.spread = 14.0
+		p.initial_velocity_min = 4.0
+		p.initial_velocity_max = 5.5
+		p.gravity = Vector3(0, -9.8, 0)
+		p.scale_amount_min = 0.12
+		p.scale_amount_max = 0.22
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 6
+		sm.rings = 3
+		sm.material = _mat(Color(0.75, 0.9, 1.0, 0.7), 0.1, 0.4)
+		p.mesh = sm
+		p.position = Vector3(x, y + (5.0 if not crystal else 3.6), z)
+		w.add_child(p)
+	solid(x, z, r + 0.3)
+
+func stall(x: float, z: float, rot: float, awning: Color) -> void:
+	var y := gy(x, z)
+	var d := Vector2(cos(rot), sin(rot))
+	var s := Vector2(-d.y, d.x)
+	for cx in [-1.0, 1.0]:
+		for cz in [-1.0, 1.0]:
+			var q: Vector2 = Vector2(x, z) + d * 1.4 * cx + s * 1.0 * cz
+			box(Vector3(q.x, y, q.y), Vector3(0.18, 2.6, 0.18), Color(0.4, 0.27, 0.16))
+	box(Vector3(x, y + 0.9, z), Vector3(3.2, 0.2, 2.0), Color(0.55, 0.38, 0.22), -rot)
+	box(Vector3(x, y + 1.1, z), Vector3(2.6, 0.5, 1.4), [Color(0.85, 0.3, 0.2), Color(0.95, 0.75, 0.2), Color(0.4, 0.7, 0.3), Color(0.6, 0.4, 0.8)][rng.randi() % 4], -rot)
+	box(Vector3(x, y + 2.6, z), Vector3(3.6, 0.15, 2.6), awning, -rot)
+	box(Vector3(x, y + 2.75, z), Vector3(3.6, 0.15, 0.8), awning.lightened(0.35), -rot)
+	solid(x, z, 1.8)
+
+func lamp(x: float, z: float, light := false) -> void:
+	var y := gy(x, z)
+	cyl(Vector3(x, y, z), 0.09, 3.6, Color(0.15, 0.15, 0.17))
+	box(Vector3(x, y + 3.6, z), Vector3(0.45, 0.55, 0.45), Color(1.0, 0.85, 0.5), 0.0, 2.2)
+	if light:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.8, 0.5)
+		l.light_energy = 1.0
+		l.omni_range = 9.0
+		l.position = Vector3(x, y + 3.8, z)
+		w.add_child(l)
+
+func banner(x: float, z: float, c: Color, hgt := 6.0) -> void:
+	var y := gy(x, z)
+	cyl(Vector3(x, y, z), 0.08, hgt, Color(0.35, 0.3, 0.25))
+	box(Vector3(x + 0.6, y + hgt - 2.6, z), Vector3(1.1, 2.4, 0.06), c)
+	box(Vector3(x + 0.6, y + hgt - 2.75, z), Vector3(1.15, 0.2, 0.08), Color(0.95, 0.8, 0.3))
+
+func cypress(x: float, z: float, s := 1.0) -> void:
+	var y := gy(x, z)
+	cyl(Vector3(x, y, z), 0.18 * s, 1.2 * s, Color(0.35, 0.24, 0.14))
+	sph(Vector3(x, y + 3.6 * s, z), Vector3(1.1, 3.4, 1.1) * s, Color(0.16, 0.36, 0.16))
+	solid(x, z, 0.6 * s)
+
+func cherry(x: float, z: float, s := 1.0) -> void:
+	var y := gy(x, z)
+	cyl(Vector3(x, y, z), 0.22 * s, 2.6 * s, Color(0.36, 0.22, 0.16))
+	sph(Vector3(x, y + 3.6 * s, z), Vector3(2.6, 2.0, 2.6) * s, Color(0.98, 0.7, 0.82))
+	sph(Vector3(x + 1.2 * s, y + 3.2 * s, z + 0.6 * s), Vector3(1.6, 1.3, 1.6) * s, Color(1.0, 0.78, 0.88))
+	solid(x, z, 0.5 * s)
+
+func palm(x: float, z: float, s := 1.0) -> void:
+	var y := gy(x, z)
+	var lean := rng.randf() * TAU
+	var d := Vector3(cos(lean), 0, sin(lean)) * 0.35
+	var top := Vector3(x, y, z)
+	for i in 6:
+		var p := Vector3(x, y, z) + d * float(i) * s + Vector3(0, i * 1.1 * s, 0)
+		cyl(p, (0.28 - i * 0.025) * s, 1.2 * s, Color(0.55, 0.42, 0.28))
+		top = p + Vector3(0, 1.2 * s, 0)
+	for k in 7:
+		var a := k * TAU / 7.0
+		var leaf := Transform3D(Basis(Vector3.UP, -a).rotated(Vector3(cos(a + PI * 0.5), 0, sin(a + PI * 0.5)), 0.35).scaled(Vector3(3.6, 0.12, 0.8) * s), top + Vector3(cos(a), -0.2, sin(a)) * 1.6 * s)
+		_prim_batch("leaf", _unit_box, Color(0.22, 0.55, 0.2), leaf)
+	solid(x, z, 0.5 * s)
+
+func trees(positions: Array, s_min := 6.0, s_max := 9.0) -> void:
+	var a := []
+	var b := []
+	for p in positions:
+		var q: Vector2 = p
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(s_min, s_max)), Vector3(q.x, gy(q.x, q.y) - 0.2, q.y))
+		if rng.randf() < 0.5:
+			a.append(xf)
+		else:
+			b.append(xf)
+		solid(q.x, q.y, 0.9)
+	w.call("_multi", N + "tree_single_A.gltf", a)
+	w.call("_multi", N + "tree_single_B.gltf", b)
+
+func _fire(p: Vector3, size: float, light := true) -> void:
+	var fire := CPUParticles3D.new()
+	fire.amount = 24
+	fire.lifetime = 0.7
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fire.emission_sphere_radius = size * 0.5
+	fire.direction = Vector3.UP
+	fire.spread = 15.0
+	fire.initial_velocity_min = 1.0 * size * 2.0
+	fire.initial_velocity_max = 2.0 * size * 2.0
+	fire.gravity = Vector3(0, 1.0, 0)
+	fire.scale_amount_min = 0.3 * size
+	fire.scale_amount_max = 0.6 * size
+	var qm := SphereMesh.new()
+	qm.radius = 0.5
+	qm.height = 1.0
+	qm.radial_segments = 6
+	qm.rings = 3
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.vertex_color_use_as_albedo = true
+	qm.material = fm
+	fire.mesh = qm
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.85, 0.35, 1.0))
+	grad.set_color(1, Color(0.9, 0.2, 0.05, 0.0))
+	fire.color_ramp = grad
+	fire.position = p
+	w.add_child(fire)
+	if light:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.6, 0.25)
+		l.light_energy = 2.0
+		l.omni_range = 10.0 * size
+		l.position = p + Vector3(0, 0.6, 0)
+		w.add_child(l)
+
+func smoke(p: Vector3) -> void:
+	if w.get("quality") < 1:
+		return
+	var s := CPUParticles3D.new()
+	s.amount = 18
+	s.lifetime = 4.0
+	s.direction = Vector3.UP
+	s.spread = 10.0
+	s.initial_velocity_min = 1.2
+	s.initial_velocity_max = 2.0
+	s.gravity = Vector3(0.6, 0.3, 0)
+	s.scale_amount_min = 0.8
+	s.scale_amount_max = 1.8
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 6
+	sm.rings = 3
+	sm.material = _mat(Color(0.25, 0.24, 0.24, 0.35), 1.0)
+	s.mesh = sm
+	s.position = p
+	w.add_child(s)
+
+func water_wheel(x: float, z: float, rot: float, r := 4.0) -> void:
+	var root := Node3D.new()
+	root.position = Vector3(x, gy(x, z) + r * 0.6, z)
+	root.rotation.y = rot
+	w.add_child(root)
+	var wheel := Node3D.new()
+	root.add_child(wheel)
+	var wood := _mat(Color(0.42, 0.28, 0.16))
+	for k in 12:
+		var a := k * TAU / 12.0
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.25, r * 2.0, 0.35)
+		bm.material = wood
+		mi.mesh = bm
+		mi.rotation.z = a
+		wheel.add_child(mi)
+		var pad := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.9, 0.2, 1.6)
+		pb.material = wood
+		pad.mesh = pb
+		pad.position = Vector3(cos(a) * r, sin(a) * r, 0)
+		pad.rotation.z = a
+		wheel.add_child(pad)
+	spinners.append([wheel, -0.6, "z"])
+
+func colosseum(x: float, z: float, rx: float, rz: float, c: Color) -> void:
+	var y := gy(x, z)
+	var n := 40
+	for tier in 2:
+		for i in n:
+			var a := i * TAU / n
+			var p := Vector2(x + cos(a) * rx, z + sin(a) * rz)
+			var yy := y + tier * 6.0 - 1.0
+			box(Vector3(p.x, yy, p.y), Vector3(1.4, 4.6, 1.6), c, -a)
+		# lengkungan atas tiap tingkat (balok antar pilar)
+		for i in n:
+			var a := (i + 0.5) * TAU / n
+			var p := Vector2(x + cos(a) * rx, z + sin(a) * rz)
+			box(Vector3(p.x, y + tier * 6.0 + 3.6, p.y), Vector3(1.0, 1.4, TAU * maxf(rx, rz) / n + 0.6), c.darkened(0.06), -a)
+	# bangku penonton bertingkat
+	for k in 5:
+		var s := 1.0 - k * 0.11
+		var mi := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.82
+		tm.outer_radius = 1.0
+		tm.rings = 40
+		tm.ring_segments = 4
+		tm.material = _mat(c.darkened(0.12 + k * 0.03))
+		mi.mesh = tm
+		mi.position = Vector3(x, y + 9.0 - k * 1.6, z)
+		mi.scale = Vector3(rx * s, 1.6, rz * s)
+		w.add_child(mi)
+	cyl(Vector3(x, y - 0.4, z), 1.0, 0.5, Color(0.85, 0.75, 0.55))
+	var floor_mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.0
+	cm.bottom_radius = 1.0
+	cm.height = 0.3
+	cm.radial_segments = 32
+	cm.material = _mat(Color(0.86, 0.76, 0.56))
+	floor_mi.mesh = cm
+	floor_mi.position = Vector3(x, y, z)
+	floor_mi.scale = Vector3(rx * 0.5, 1.0, rz * 0.5)
+	w.add_child(floor_mi)
+	for k in 6:
+		var a := k * TAU / 6.0
+		banner(x + cos(a) * rx, z + sin(a) * rz, _banner_color(), 15.0)
+	solid(x, z, maxf(rx, rz) + 1.0)
+
+func boat(x: float, z: float, rot: float, s := 1.0, sail := Color(0.95, 0.93, 0.86)) -> void:
+	var root := Node3D.new()
+	root.position = Vector3(x, -1.0, z)
+	root.rotation.y = rot
+	root.scale = Vector3.ONE * s
+	w.add_child(root)
+	var hull := _mat(Color(0.45, 0.3, 0.18))
+	var add := func(mesh: Mesh, pos: Vector3, rotv: Vector3) -> void:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.position = pos
+		mi.rotation = rotv
+		root.add_child(mi)
+	var hb := BoxMesh.new()
+	hb.size = Vector3(2.6, 1.2, 7.0)
+	hb.material = hull
+	add.call(hb, Vector3(0, 0.3, 0), Vector3.ZERO)
+	var bow := PrismMesh.new()
+	bow.size = Vector3(2.6, 2.2, 1.2)
+	bow.material = hull
+	add.call(bow, Vector3(0, 0.3, 4.1), Vector3(PI * 0.5, 0, 0))
+	var deck := BoxMesh.new()
+	deck.size = Vector3(2.3, 0.1, 6.8)
+	deck.material = _mat(Color(0.65, 0.5, 0.32))
+	add.call(deck, Vector3(0, 0.92, 0), Vector3.ZERO)
+	var mast := CylinderMesh.new()
+	mast.top_radius = 0.08
+	mast.bottom_radius = 0.12
+	mast.height = 7.0
+	mast.material = hull
+	add.call(mast, Vector3(0, 4.4, 0.4), Vector3.ZERO)
+	var sl := BoxMesh.new()
+	sl.size = Vector3(0.05, 4.2, 3.2)
+	sl.material = _mat(sail)
+	add.call(sl, Vector3(0.1, 4.8, 0.4), Vector3(0, PI * 0.5, 0))
+	boats.append(root)
+
+func lighthouse(x: float, z: float) -> void:
+	var y := gy(x, z)
+	for i in 6:
+		cyl(Vector3(x, y + i * 3.0, z), 2.6 - i * 0.18, 3.0, Color(0.95, 0.95, 0.92) if i % 2 == 0 else Color(0.8, 0.2, 0.18))
+	cyl(Vector3(x, y + 18.0, z), 1.8, 0.5, Color(0.2, 0.2, 0.22))
+	cyl(Vector3(x, y + 18.5, z), 1.3, 2.2, Color(1.0, 0.9, 0.55, 0.85), 3.0)
+	cone(Vector3(x, y + 20.7, z), 1.8, 2.4, Color(0.2, 0.2, 0.22))
+	var beam_root := Node3D.new()
+	beam_root.position = Vector3(x, y + 19.6, z)
+	w.add_child(beam_root)
+	var beam := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.4
+	cm.bottom_radius = 5.0
+	cm.height = 60.0
+	var bm := StandardMaterial3D.new()
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bm.albedo_color = Color(1.0, 0.95, 0.7, 0.12)
+	cm.material = bm
+	beam.mesh = cm
+	beam.rotation.z = PI * 0.5
+	beam.position = Vector3(30.0, 0, 0)
+	beam_root.add_child(beam)
+	spinners.append([beam_root, 0.5])
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.9, 0.6)
+	l.light_energy = 2.0
+	l.omni_range = 14.0
+	l.position = Vector3(x, y + 19.5, z)
+	w.add_child(l)
+	solid(x, z, 3.0)
+
+func pier(r: Rect2) -> void:
+	var deck := Color(0.55, 0.4, 0.25)
+	var horizontal := r.size.x > r.size.y
+	var n := int((r.size.x if horizontal else r.size.y) / 1.2)
+	for i in n:
+		var t := (i + 0.5) / n
+		var p := Vector2(r.position.x + r.size.x * t, r.position.y + r.size.y * 0.5) if horizontal else Vector2(r.position.x + r.size.x * 0.5, r.position.y + r.size.y * t)
+		var sz := Vector3(1.1, 0.25, r.size.y) if horizontal else Vector3(r.size.x, 0.25, 1.1)
+		box(Vector3(p.x, 0.35, p.y), sz, deck.darkened(0.08 * (i % 2)))
+	var posts := int((r.size.x if horizontal else r.size.y) / 6.0)
+	for i in posts + 1:
+		var t := float(i) / maxi(posts, 1)
+		for side in [0.0, 1.0]:
+			var p := Vector2(r.position.x + r.size.x * t, r.position.y + r.size.y * side) if horizontal else Vector2(r.position.x + r.size.x * side, r.position.y + r.size.y * t)
+			cyl(Vector3(p.x, -3.0, p.y), 0.22, 4.4, Color(0.4, 0.28, 0.17))
+
+func greenhouse(x: float, z: float) -> void:
+	var y := gy(x, z)
+	box(Vector3(x, y, z), Vector3(9.0, 4.0, 6.0), Color(0.75, 0.92, 0.95, 0.45))
+	var pm := PrismMesh.new()
+	pm.size = Vector3(9.4, 2.4, 6.2)
+	pm.material = _mat(Color(0.7, 0.9, 0.95, 0.45), 0.1)
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	mi.position = Vector3(x, y + 5.2, z)
+	w.add_child(mi)
+	for i in 4:
+		box(Vector3(x - 3.6 + i * 2.4, y, z - 2.8), Vector3(0.12, 4.0, 0.12), Color(0.9, 0.9, 0.9))
+	for i in 6:
+		sph(Vector3(x - 3.0 + i * 1.2, y + 0.6, z), Vector3(0.7, 0.7, 0.7), Color(0.3, 0.6, 0.25).lerp(Color(0.9, 0.4, 0.6), float(i % 3) / 3.0))
+	solid(x, z, 4.5)
+
+func paddock(x: float, z: float, rw: float, rd: float) -> void:
+	var wood := Color(0.5, 0.35, 0.2)
+	var y0 := gy(x, z)
+	var pts := [Vector2(x - rw, z - rd), Vector2(x + rw, z - rd), Vector2(x + rw, z + rd), Vector2(x - rw, z + rd)]
+	for i in 4:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % 4]
+		var n := int(a.distance_to(b) / 2.5)
+		for k in n + 1:
+			var p := a.lerp(b, float(k) / n)
+			box(Vector3(p.x, gy(p.x, p.y), p.y), Vector3(0.2, 1.3, 0.2), wood)
+		var mid := (a + b) * 0.5
+		var horizontal := absf(b.x - a.x) > 0.1
+		for rail in [0.55, 1.05]:
+			box(Vector3(mid.x, gy(mid.x, mid.y) + rail, mid.y), Vector3(a.distance_to(b), 0.12, 0.1) if horizontal else Vector3(0.1, 0.12, a.distance_to(b)), wood)
+	# kuda sederhana
+	for i in 3:
+		var hx := x + rng.randf_range(-rw * 0.6, rw * 0.6)
+		var hz := z + rng.randf_range(-rd * 0.6, rd * 0.6)
+		_horse(hx, hz, rng.randf() * TAU, [Color(0.45, 0.28, 0.15), Color(0.92, 0.9, 0.86), Color(0.2, 0.15, 0.12)][i])
+	solid(x, z, minf(rw, rd))
+
+func _horse(x: float, z: float, rot: float, c: Color) -> void:
+	var y := gy(x, z)
+	var f := Vector3(cos(rot), 0, sin(rot))
+	var b := Basis(Vector3.UP, -rot)
+	_prim_batch("sph", _unit_sph, c, Transform3D(b.scaled(Vector3(2.0, 1.0, 0.9)), Vector3(x, y + 1.45, z)))
+	_prim_batch("sph", _unit_sph, c, Transform3D(b.scaled(Vector3(0.9, 0.5, 0.45)), Vector3(x, y + 2.3, z) + f * 1.2))
+	for sx in [-0.6, 0.6]:
+		for sz in [-0.25, 0.25]:
+			var p: Vector3 = Vector3(x, y, z) + f * sx + Vector3(-f.z, 0, f.x) * sz
+			cyl(p, 0.09, 1.1, c.darkened(0.2))
+
+## Naga sederhana yang terbang memutar di langit (Ironcrest).
+func dragon_flyer(center: Vector3, radius: float, speed: float, c: Color) -> void:
+	var root := Node3D.new()
+	w.add_child(root)
+	var mat := _mat(c, 0.6)
+	var body := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.9
+	cap.height = 6.0
+	cap.material = mat
+	body.mesh = cap
+	body.rotation.x = PI * 0.5
+	root.add_child(body)
+	var head := MeshInstance3D.new()
+	var hs := SphereMesh.new()
+	hs.radius = 0.8
+	hs.height = 1.4
+	hs.material = mat
+	head.mesh = hs
+	head.position = Vector3(0, 0.4, 3.4)
+	root.add_child(head)
+	var tail := MeshInstance3D.new()
+	var tc := CylinderMesh.new()
+	tc.top_radius = 0.05
+	tc.bottom_radius = 0.5
+	tc.height = 5.0
+	tc.material = mat
+	tail.mesh = tc
+	tail.rotation.x = -PI * 0.5
+	tail.position = Vector3(0, 0, -5.0)
+	root.add_child(tail)
+	var wings := []
+	for s in [-1.0, 1.0]:
+		var piv := Node3D.new()
+		piv.position = Vector3(s * 0.7, 0.4, 0.4)
+		root.add_child(piv)
+		var wm := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(7.0, 0.1, 4.0)
+		pm.material = _mat(c.darkened(0.2), 0.7)
+		wm.mesh = pm
+		wm.position = Vector3(s * 3.5, 0, 0)
+		piv.add_child(wm)
+		wings.append(piv)
+	flyers.append({"node": root, "c": center, "r": radius, "speed": speed, "t": rng.randf() * TAU, "wings": wings})
+
+func waterfall(x: float, z: float, width: float, top: float, bottom: float) -> void:
+	var qm := QuadMesh.new()
+	qm.size = Vector2(width, top - bottom)
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix;
+uniform sampler2D n : repeat_enable, filter_linear;
+void fragment() {
+	float v = texture(n, vec2(UV.x * 2.0, UV.y * 1.5 - TIME * 1.2)).r;
+	ALBEDO = mix(vec3(0.55, 0.78, 0.95), vec3(1.0), smoothstep(0.55, 0.8, v));
+	ALPHA = 0.82;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("n", w.call("_noise_texture", 0.05, 21))
+	qm.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = qm
+	mi.position = Vector3(x, (top + bottom) * 0.5, z)
+	w.add_child(mi)
+	if w.get("quality") >= 1:
+		var mist := CPUParticles3D.new()
+		mist.amount = 30
+		mist.lifetime = 2.0
+		mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		mist.emission_box_extents = Vector3(width * 0.5, 0.5, 1.0)
+		mist.direction = Vector3.UP
+		mist.initial_velocity_min = 0.5
+		mist.initial_velocity_max = 1.5
+		mist.gravity = Vector3.ZERO
+		mist.scale_amount_min = 1.0
+		mist.scale_amount_max = 2.2
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 6
+		sm.rings = 3
+		sm.material = _mat(Color(1, 1, 1, 0.25), 1.0)
+		mist.mesh = sm
+		mist.position = Vector3(x, bottom + 0.5, z + 1.5)
+		w.add_child(mist)
+
+## Bangunan rumah KayKit berderet di sepanjang garis.
+func houses(points: Array, tint := Color(1, 1, 1), s := KS) -> void:
+	for p in points:
+		var q: Vector3 = p   # x, z, rot
+		var path := B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
+		model(path, q.x, q.y, s * rng.randf_range(0.95, 1.15), q.z, 4.5, tint)
+
+# ===========================================================================
+# Bangun (dipanggil setelah terrain siap)
+# ===========================================================================
+
+func build() -> void:
+	_units()
+	match id:
+		"FORTRESS": _build_ironcrest()
+		"SYLVARIA": _build_sylvaria()
+		"PORT": _build_marisa()
+		_: _build_dawnhold()
+	_flush()
+	_spawn_villagers()
+
+# ---------------------------------------------------------------------------
+# Kota Dawnhold: katedral putih-emas di teras utara, kanal & jembatan, air mancur,
+# Colosseum timur, pandai besi & kincir air barat, kandang & rumah kaca tenggara.
+# ---------------------------------------------------------------------------
+
+func _build_dawnhold() -> void:
+	var stone := Color(0.9, 0.88, 0.82)
+	var gold := Color(0.95, 0.75, 0.28)
+	var roof := Color(0.25, 0.48, 0.52)
+	city_walls(stone, Color(0.25, 0.45, 0.55), 9.0)
+	terrace_edges(stone.darkened(0.08), [Vector2(0, -42), Vector2(-80, -42)])
+	# Katedral agung
+	model(B + "building_church_blue.gltf", 0, -72, KS * 2.6, 0.0, 14.0, Color(1.15, 1.12, 1.05))
+	for sx in [-1.0, 1.0]:
+		var x: float = 15.0 * sx
+		var y := gy(x, -64)
+		cyl(Vector3(x, y, -64), 2.4, 26.0, stone)
+		for k in 4:
+			cyl(Vector3(x, y + 6.0 + k * 5.0, -64), 2.6, 0.5, gold)
+		cone(Vector3(x, y + 26.0, -64), 2.9, 12.0, roof)
+		cyl(Vector3(x, y + 38.0, -64), 0.15, 3.0, gold, 1.5)
+		solid(x, -64, 2.8)
+	var cy := gy(0, -60)
+	cyl(Vector3(0, cy + 14.0, -57.5), 2.6, 0.2, Color(1.0, 0.8, 0.35), 2.0)   # jendela mawar
+	# Balai kota / istana di teras barat laut
+	model(B + "building_castle_blue.gltf", -82, -76, KS * 1.25, 0.0, 14.0, Color(1.12, 1.1, 1.05))
+	model(B + "building_church_blue.gltf", 86, -74, KS * 1.3, 0.0, 7.0, Color(1.1, 1.06, 1.0))
+	# Air mancur & plaza
+	fountain(hub.x, hub.y, 7.0, stone)
+	fountain(-22, 52, 3.5, stone)
+	for k in 8:
+		var a := k * TAU / 8.0 + 0.2
+		lamp(hub.x + cos(a) * 20.0, hub.y + sin(a) * 20.0, k % 2 == 0)
+	for k in 6:
+		var a := k * TAU / 6.0
+		cherry(hub.x + cos(a) * 29.0, hub.y + sin(a) * 25.0, 1.0)
+	# kanal: tepi batu
+	for c in canals:
+		var r: Rect2 = c
+		if r.size.x > r.size.y:
+			box(Vector3(r.get_center().x, -1.6, r.position.y - 0.5), Vector3(r.size.x, 2.4, 1.0), stone.darkened(0.12))
+			box(Vector3(r.get_center().x, -1.6, r.end.y + 0.5), Vector3(r.size.x, 2.4, 1.0), stone.darkened(0.12))
+		else:
+			box(Vector3(r.position.x - 0.5, -1.6, r.get_center().y), Vector3(1.0, 2.4, r.size.y), stone.darkened(0.12))
+			box(Vector3(r.end.x + 0.5, -1.6, r.get_center().y), Vector3(1.0, 2.4, r.size.y), stone.darkened(0.12))
+	_bridge_decks(stone)
+	# Pandai besi + kincir air di kanal
+	model(B + "building_blacksmith_blue.gltf", -96, 30, KS * 1.3, PI * 0.5, 6.0)
+	smoke(Vector3(-96, gy(-96, 30) + 10.0, 30))
+	_fire(Vector3(-90, gy(-90, 34) + 1.2, 34), 0.6)
+	model(B + "building_watermill_blue.gltf", -66, 72, KS * 1.2, -PI * 0.5, 6.0)
+	water_wheel(-56.5, 72, PI * 0.5, 3.6)
+	# Colosseum timur
+	colosseum(92, 28, 26.0, 21.0, Color(0.88, 0.84, 0.74))
+	# Pasar
+	for i in 6:
+		stall(34 + (i % 3) * 7.0, -4 + (i / 3) * 9.0, 0.0, [Color(0.85, 0.25, 0.2), Color(0.95, 0.8, 0.3), Color(0.25, 0.5, 0.8)][i % 3])
+	model(B + "building_market_blue.gltf", 52, -16, KS * 1.1, PI, 6.0)
+	model(B + "building_tavern_blue.gltf", -38, -6, KS * 1.15, 0.0, 6.0)
+	# Rumah
+	houses([Vector3(-110, -2, 0.0), Vector3(-96, -8, 0.4), Vector3(-80, 2, -0.2), Vector3(-112, 50, 1.5), Vector3(-100, 80, 1.2),
+		Vector3(-80, 84, 0.3), Vector3(-30, 82, 0.0), Vector3(-14, 72, 0.6), Vector3(18, 76, -0.4), Vector3(26, 40, 2.4),
+		Vector3(56, 60, 0.9), Vector3(70, -10, 1.8), Vector3(108, -20, 0.0), Vector3(40, -30, 0.2), Vector3(-30, -30, 2.0)], Color(1.08, 1.05, 1.0))
+	# Tenggara: kandang kuda & rumah kaca
+	model(B + "building_barracks_blue.gltf", 100, 78, KS * 0.9, PI, 5.0)
+	paddock(76, 78, 11.0, 8.0)
+	greenhouse(44, 80)
+	# Pohon: cemara di teras, sakura di kota
+	for x in [-115, -60, -40, 30, 50, 112]:
+		cypress(float(x), -52.0, 1.1)
+	for p in [Vector2(-120, 40), Vector2(-75, 40), Vector2(10, 40), Vector2(64, 86), Vector2(118, 0), Vector2(-118, 88), Vector2(30, 60)]:
+		cherry(p.x, p.y, rng.randf_range(0.9, 1.3))
+	var out := []
+	for i in 40:
+		var a := rng.randf() * TAU
+		var p := Vector2(cos(a) * rng.randf_range(140, 150), sin(a) * rng.randf_range(108, 118))
+		out.append(p)
+	trees(out)
+	for k in 10:
+		banner(-120 + k * 26.0, -46.0, Color(0.9, 0.75, 0.25), 7.0)
+	interact(0, -50, "Katedral · Quest Utama")
+	interact(-96, 20, "Pandai Besi")
+	interact(40, 10, "Pasar · Toko")
+	interact(hub.x + 9.0, hub.y, "Kristal Teleport", "map")
+	interact(92, 52, "Colosseum")
+	interact(-82, -55, "Balai Kota")
+	interact(-38, 6, "Penginapan")
+
+func _bridge_decks(c: Color) -> void:
+	for br in bridges:
+		var r: Rect2 = br[0]
+		var y: float = br[1]
+		box(Vector3(r.get_center().x, y - 0.6, r.get_center().y), Vector3(r.size.x, 0.6, r.size.y), c)
+		var horizontal := r.size.x > r.size.y
+		for s in [0.0, 1.0]:
+			if horizontal:
+				box(Vector3(r.get_center().x, y, r.position.y + r.size.y * s), Vector3(r.size.x, 1.0, 0.4), c.darkened(0.08))
+			else:
+				box(Vector3(r.position.x + r.size.x * s, y, r.get_center().y), Vector3(0.4, 1.0, r.size.y), c.darkened(0.08))
+
+# ---------------------------------------------------------------------------
+# Benteng Ironcrest: batu gelap, kastil di tebing utara, alun-alun kristal biru,
+# bengkel tempa barat, Colosseum batu timur, sarang naga, obor di menara, naga terbang.
+# ---------------------------------------------------------------------------
+
+func _build_ironcrest() -> void:
+	var stone := Color(0.42, 0.42, 0.45)
+	var dark := Color(0.3, 0.3, 0.33)
+	city_walls(stone, Color(0, 0, 0, 0), 11.0, true)
+	terrace_edges(dark, [Vector2(0, -36), Vector2(-70, -36)])
+	model(B + "building_castle_blue.gltf", 0, -66, KS * 2.0, 0.0, 18.0, Color(0.55, 0.55, 0.62))
+	for sx in [-1.0, 1.0]:
+		tower(30.0 * sx, -58.0, 4.0, 22.0, dark, Color(0.2, 0.22, 0.3), false)
+	banner(-12, -44, Color(0.5, 0.1, 0.1), 9.0)
+	banner(12, -44, Color(0.5, 0.1, 0.1), 9.0)
+	fountain(hub.x, hub.y, 6.0, dark, true)
+	for k in 8:
+		var a := k * TAU / 8.0
+		var px := hub.x + cos(a) * 17.0
+		var pz := hub.y + sin(a) * 17.0
+		cyl(Vector3(px, gy(px, pz), pz), 0.5, 2.2, dark)
+		if w.get("quality") >= 1 and k % 2 == 0:
+			_fire(Vector3(px, gy(px, pz) + 2.4, pz), 0.45, k % 4 == 0)
+	# Bengkel tempa: cerobong, api, asap, kincir
+	model(B + "building_blacksmith_blue.gltf", -88, 10, KS * 1.5, PI * 0.5, 7.0, Color(0.6, 0.58, 0.6))
+	cyl(Vector3(-100, gy(-100, 0), 0), 1.6, 16.0, dark)
+	smoke(Vector3(-100, gy(-100, 0) + 16.5, 0))
+	_fire(Vector3(-80, gy(-80, 16) + 1.0, 16), 0.9)
+	box(Vector3(-80, gy(-80, 16), 16), Vector3(3.0, 1.0, 2.0), Color(1.0, 0.45, 0.1), 0.0, 3.0)
+	water_wheel(-112, 30, 0.0, 4.0)
+	model(B + "building_lumbermill_blue.gltf", -98, 40, KS * 1.1, 0.0, 6.0, Color(0.6, 0.58, 0.6))
+	# Pasar tenda
+	for i in 5:
+		stall(-90 + i * 7.0, 62, 0.0, [Color(0.7, 0.6, 0.4), Color(0.5, 0.15, 0.12), Color(0.35, 0.45, 0.35)][i % 3])
+	# Colosseum di batu (timur)
+	colosseum(88, 44, 24.0, 20.0, stone)
+	# Rumah kayu gelap
+	houses([Vector3(-40, -10, 0.0), Vector3(-58, 30, 0.6), Vector3(40, -8, 3.0), Vector3(30, 50, 0.2), Vector3(-30, 70, 0.4),
+		Vector3(20, 80, 1.2), Vector3(-110, 80, 0.8), Vector3(-50, 88, 0.0), Vector3(55, 80, -0.6), Vector3(105, -10, 0.0)], Color(0.65, 0.62, 0.62))
+	model(B + "building_tavern_blue.gltf", -30, 40, KS * 1.2, 0.5, 6.0, Color(0.7, 0.66, 0.64))
+	model(B + "building_barracks_blue.gltf", 60, -12, KS * 1.1, PI, 6.0, Color(0.6, 0.58, 0.6))
+	# Sarang naga di teras timur laut
+	var nx := 92.0
+	var nz := -54.0
+	var ny := gy(nx, nz)
+	for k in 14:
+		var a := k * TAU / 14.0
+		box(Vector3(nx + cos(a) * 6.0, ny, nz + sin(a) * 6.0), Vector3(5.0, 0.8, 0.9), Color(0.35, 0.25, 0.15), -a + 0.6)
+	for k in 3:
+		sph(Vector3(nx - 1.5 + k * 1.5, ny + 0.7, nz), Vector3(0.8, 1.1, 0.8), [Color(0.6, 0.2, 0.15), Color(0.3, 0.45, 0.3), Color(0.7, 0.6, 0.3)][k], 0.3)
+	_dragon_statue(nx + 10.0, nz + 2.0)
+	solid(nx, nz, 7.0)
+	dragon_flyer(Vector3(0, 70, -60), 90.0, 0.25, Color(0.45, 0.25, 0.2))
+	dragon_flyer(Vector3(40, 55, 0), 120.0, -0.18, Color(0.3, 0.32, 0.35))
+	# pinus di lereng
+	var pines := []
+	for i in 50:
+		var a := rng.randf() * TAU
+		pines.append(Vector2(cos(a) * rng.randf_range(138, 152), sin(a) * rng.randf_range(115, 128)))
+	trees(pines, 5.0, 8.0)
+	interact(0, -46, "Kastil Ironcrest · Quest")
+	interact(-82, 22, "Bengkel Tempa")
+	interact(-80, 55, "Pasar")
+	interact(hub.x + 8.0, hub.y, "Kristal Teleport", "map")
+	interact(88, 68, "Colosseum")
+	interact(80, -48, "Sarang Naga · Kandang")
+	interact(-30, 52, "Kedai")
+
+func _dragon_statue(x: float, z: float) -> void:
+	var y := gy(x, z)
+	var c := Color(0.35, 0.35, 0.38)
+	box(Vector3(x, y, z), Vector3(4.0, 1.5, 4.0), c.darkened(0.1))
+	sph(Vector3(x, y + 4.0, z), Vector3(2.4, 3.6, 2.2), c)
+	sph(Vector3(x, y + 7.4, z + 1.0), Vector3(1.2, 1.2, 1.8), c)
+	cone(Vector3(x - 0.5, y + 7.8, z + 0.6), 0.25, 1.4, c.darkened(0.2))
+	cone(Vector3(x + 0.5, y + 7.8, z + 0.6), 0.25, 1.4, c.darkened(0.2))
+	for s in [-1.0, 1.0]:
+		var xf := Transform3D(Basis(Vector3.FORWARD, 0.6 * s).scaled(Vector3(6.0, 0.2, 3.0)), Vector3(x + 3.0 * s, y + 5.6, z - 0.5))
+		_prim_batch("box", _unit_box, c.darkened(0.1), xf)
+	solid(x, z, 2.6)
+
+# ---------------------------------------------------------------------------
+# Desa Sylvaria: Pohon Dunia raksasa, sungai + air terjun di utara, jembatan kayu,
+# pagar kayu runcing, menara jaga, rumah berlumut, amfiteater batu, kandang.
+# ---------------------------------------------------------------------------
+
+func _palisade(a: Vector2, b: Vector2) -> void:
+	var n := int(a.distance_to(b) / 0.9)
+	for i in n:
+		var p := a.lerp(b, (i + 0.5) / n)
+		var hh := 4.0 + (i % 3) * 0.3
+		var y := gy(p.x, p.y) - 0.5
+		cyl(Vector3(p.x, y, p.y), 0.42, hh, Color(0.45, 0.3, 0.17))
+		cone(Vector3(p.x, y + hh, p.y), 0.42, 0.9, Color(0.5, 0.35, 0.2))
+	var horizontal := absf(b.x - a.x) > absf(b.y - a.y)
+	var mid := (a + b) * 0.5
+	var size := Vector2(a.distance_to(b), 1.2) if horizontal else Vector2(1.2, a.distance_to(b))
+	block(Rect2(mid - size * 0.5, size).grow(0.3))
+
+func _build_sylvaria() -> void:
+	var wood := Color(0.48, 0.33, 0.2)
+	# pagar kayu runcing dengan gerbang
+	var r := wall_rect
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	_palisade(corners[0], corners[1])
+	_palisade(corners[1], corners[2])
+	_palisade(corners[3], Vector2(-7, r.end.y))
+	_palisade(Vector2(7, r.end.y), corners[2])
+	_palisade(corners[0], Vector2(r.position.x, -37))
+	_palisade(Vector2(r.position.x, -23), corners[3])
+	for g in [Vector3(0, r.end.y, 0), Vector3(r.position.x, -30, 1)]:
+		var horizontal: bool = g.z == 0
+		for s in [-1.0, 1.0]:
+			var px: float = g.x + (8.0 * s if horizontal else 0.0)
+			var pz: float = g.y + (0.0 if horizontal else 8.0 * s)
+			var y := gy(px, pz)
+			for c4 in 4:
+				var off := Vector2(1.2 * (1 if c4 % 2 == 0 else -1), 1.2 * (1 if c4 < 2 else -1))
+				cyl(Vector3(px + off.x, y, pz + off.y), 0.25, 8.0, wood)
+			box(Vector3(px, y + 6.5, pz), Vector3(3.6, 0.3, 3.6), wood)
+			cone(Vector3(px, y + 8.0, pz), 2.8, 2.6, Color(0.35, 0.5, 0.25))
+			solid(px, pz, 2.2)
+		var gy0 := gy(g.x, g.y)
+		box(Vector3(g.x, gy0 + 5.2, g.y), Vector3(14.0, 1.0, 1.0) if horizontal else Vector3(1.0, 1.0, 14.0), wood)
+	# Pohon Dunia
+	var tx := 10.0
+	var tz := -48.0
+	var ty := gy(tx, tz)
+	var bark := Color(0.38, 0.26, 0.17)
+	for i in 6:
+		cyl(Vector3(tx, ty + i * 7.0 - 1.0, tz), 7.5 - i * 0.7, 7.2, bark.lightened(i * 0.02))
+	for k in 9:
+		var a := k * TAU / 9.0
+		var xf := Transform3D(Basis(Vector3.UP, -a).rotated(Vector3(-sin(a), 0, cos(a)), 0.9).scaled(Vector3(3.0, 16.0, 3.0)), Vector3(tx + cos(a) * 8.5, ty + 2.0, tz + sin(a) * 8.5))
+		_prim_batch("cyl", _unit_cyl, bark, xf)
+	var leaf := Color(0.3, 0.58, 0.2)
+	for k in 9:
+		var a := k * TAU / 9.0
+		sph(Vector3(tx + cos(a) * 20.0, ty + 44.0 + rng.randf_range(-4, 4), tz + sin(a) * 18.0), Vector3(22, 14, 22), leaf.lerp(Color(0.45, 0.68, 0.25), rng.randf()))
+	sph(Vector3(tx, ty + 52.0, tz), Vector3(36, 20, 34), leaf.lightened(0.05))
+	for k in 6:
+		var a := k * TAU / 6.0 + 0.3
+		box(Vector3(tx + cos(a) * 9.0, ty + 14.0 + k * 2.0, tz + sin(a) * 9.0), Vector3(5.0, 0.4, 5.0), wood, -a)
+		lamp(tx + cos(a) * 11.0, tz + sin(a) * 11.0, k % 3 == 0)
+	model(B + "building_home_B_blue.gltf", tx + 9.0, tz + 9.0, KS * 1.4, 0.6, 0.0, Color(0.85, 1.0, 0.8))
+	solid(tx, tz, 10.0)
+	# sungai: tepi batu, air terjun utara
+	waterfall(-40, -H * 0.5 + 22.0, 12.0, 16.0, -1.0)
+	for i in 24:
+		var z := -120.0 + i * 10.0
+		for sx in [-48.0, -32.0]:
+			sph(Vector3(sx + rng.randf_range(-1, 1), gy(sx, z) - 0.2, z), Vector3(1.8, 1.0, 2.6), Color(0.5, 0.5, 0.48))
+	for br in bridges:
+		var rr: Rect2 = br[0]
+		var y: float = br[1]
+		var n := int(rr.size.x / 1.0)
+		for k in n:
+			box(Vector3(rr.position.x + 0.5 + k, y - 0.4, rr.get_center().y), Vector3(0.9, 0.3, rr.size.y), wood.darkened(0.06 * (k % 2)))
+		for s in [0.0, 1.0]:
+			box(Vector3(rr.get_center().x, y + 0.8, rr.position.y + rr.size.y * s), Vector3(rr.size.x, 0.15, 0.15), wood)
+	# Plaza air mancur
+	fountain(hub.x, hub.y, 4.5, Color(0.6, 0.6, 0.56))
+	for k in 6:
+		var a := k * TAU / 6.0
+		lamp(hub.x + cos(a) * 14.0, hub.y + sin(a) * 14.0, k % 3 == 0)
+	# rumah berlumut & toko
+	var moss := Color(0.82, 1.0, 0.75)
+	houses([Vector3(-80, -60, 0.2), Vector3(-95, -10, 1.6), Vector3(-70, 30, 0.5), Vector3(-100, 60, 1.0), Vector3(-80, 85, 0.0),
+		Vector3(40, 30, 2.6), Vector3(60, 0, 3.0), Vector3(95, 40, 0.4), Vector3(30, 80, 0.8), Vector3(-15, 60, 1.2), Vector3(-15, -15, 0.6)], moss)
+	model(B + "building_blacksmith_blue.gltf", -80, 0, KS * 1.2, PI * 0.5, 6.0, Color(0.85, 0.9, 0.8))
+	water_wheel(-47, 42, PI * 0.5, 3.4)
+	model(B + "building_watermill_blue.gltf", -58, 42, KS, -PI * 0.5, 5.0, moss)
+	model(B + "building_market_blue.gltf", 82, 18, KS * 1.1, PI, 6.0, moss)
+	for i in 4:
+		stall(60 + i * 6.0, 40, 0.3, [Color(0.4, 0.6, 0.3), Color(0.85, 0.8, 0.55), Color(0.6, 0.4, 0.25)][i % 3])
+	model(B + "building_tower_A_blue.gltf", -108, -88, KS * 1.3, 0.0, 4.0, Color(0.8, 0.85, 0.75))
+	# Amfiteater batu
+	var ax := 80.0
+	var az := -66.0
+	for k in 5:
+		for i in 14:
+			var a := PI * 0.1 + i * PI * 0.8 / 13.0
+			var rad := 8.0 + k * 2.4
+			box(Vector3(ax + cos(a) * rad, gy(ax, az) + k * 0.6, az - sin(a) * rad), Vector3(2.4, 0.6, 1.8), Color(0.6, 0.6, 0.56), a)
+	for k in 4:
+		cyl(Vector3(ax - 12.0 + k * 8.0, gy(ax, az), az - 20.0), 0.8, 5.0, Color(0.6, 0.6, 0.56))
+	solid(ax, az - 10.0, 12.0)
+	# Kandang kuda
+	model(B + "building_lumbermill_blue.gltf", 100, 82, KS * 0.9, PI, 5.0, moss)
+	paddock(76, 78, 11.0, 8.0)
+	# Hutan rapat di sekitar desa
+	var forest := []
+	for i in 90:
+		var a := rng.randf() * TAU
+		forest.append(Vector2(cos(a) * rng.randf_range(135, 155), sin(a) * rng.randf_range(112, 130)))
+	for i in 18:
+		var p := Vector2(rng.randf_range(-115, 115), rng.randf_range(-95, 95))
+		if paved(p.x, p.y) < 0.1 and absf(p.x + 40.0) > 12.0 and p.distance_to(Vector2(tx, tz)) > 30.0 and not w.call("blocked_by_solid", p, 4.0):
+			forest.append(p)
+	trees(forest, 7.0, 11.0)
+	# kunang-kunang
+	if w.get("quality") >= 1:
+		var ff := CPUParticles3D.new()
+		ff.amount = 80
+		ff.lifetime = 5.0
+		ff.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		ff.emission_box_extents = Vector3(110, 3, 90)
+		ff.direction = Vector3.UP
+		ff.spread = 180.0
+		ff.initial_velocity_min = 0.1
+		ff.initial_velocity_max = 0.5
+		ff.gravity = Vector3.ZERO
+		ff.scale_amount_min = 0.08
+		ff.scale_amount_max = 0.15
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 6
+		sm.rings = 3
+		sm.material = _mat(Color(0.8, 1.0, 0.4), 0.2, 4.0)
+		ff.mesh = sm
+		ff.position = Vector3(0, gy(0, 0) + 2.5, 0)
+		w.add_child(ff)
+	interact(tx, tz + 14.0, "Pohon Dunia · Tetua")
+	interact(-80, 12, "Pandai Besi")
+	interact(70, 30, "Pasar · Toko Ramuan")
+	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "map")
+	interact(ax, az + 4.0, "Amfiteater")
+
+# ---------------------------------------------------------------------------
+# Pelabuhan Marisa: kota bertingkat di barat, pantai & laut timur, dermaga kayu dan
+# kapal, mercusuar di tanjung, pasar ikan, palem, air terjun kecil di tebing.
+# ---------------------------------------------------------------------------
+
+func _build_marisa() -> void:
+	var stone := Color(0.78, 0.74, 0.66)
+	terrace_edges(stone.darkened(0.08), [Vector2(-65, 0), Vector2(-65, 60), Vector2(-65, -50)])
+	fountain(hub.x, hub.y, 4.5, stone)
+	for k in 6:
+		var a := k * TAU / 6.0
+		lamp(hub.x + cos(a) * 15.0, hub.y + sin(a) * 15.0, k % 3 == 0)
+	for p in [Vector2(-25, 25), Vector2(5, 60), Vector2(30, 10), Vector2(44, 50), Vector2(46, -20), Vector2(40, 90), Vector2(-30, 70)]:
+		palm(p.x, p.y, rng.randf_range(0.9, 1.2))
+	for i in 10:
+		palm(rng.randf_range(42, 60), rng.randf_range(-90, 120), rng.randf_range(0.8, 1.2))
+	for br in bridges:
+		pier(br[0])
+	boat(112, 46, 0.1, 1.6)
+	boat(80, 52, PI * 0.5, 1.0, Color(0.9, 0.5, 0.4))
+	boat(140, 14, 0.0, 2.4)
+	boat(70, 85, PI * 0.5, 0.9)
+	boat(160, -60, 0.8, 1.2)
+	lighthouse(132, -100)
+	waterfall(-150, -112, 6.0, 20.0, 4.0)
+	# pasar ikan & toko
+	for i in 6:
+		stall(20 + (i % 3) * 7.0, 20 + (i / 3) * 8.0, 0.2, [Color(0.85, 0.3, 0.25), Color(0.95, 0.95, 0.9), Color(0.3, 0.55, 0.8)][i % 3])
+	model(B + "building_market_blue.gltf", 10, -20, KS * 1.1, PI * 0.5, 6.0)
+	model(B + "building_tavern_blue.gltf", -30, 0, KS * 1.2, PI * 0.5, 6.0)
+	model(B + "building_blacksmith_blue.gltf", -30, -55, KS * 1.2, 0.0, 6.0)
+	smoke(Vector3(-30, gy(-30, -55) + 9.0, -55))
+	# rumah bertingkat di barat (teras atas) & bawah
+	houses([Vector3(-90, -60, 0.0), Vector3(-110, -40, 1.4), Vector3(-130, -15, 0.6), Vector3(-95, 25, 1.2), Vector3(-130, 30, 0.3),
+		Vector3(-100, 80, 0.8), Vector3(-135, 90, 0.0), Vector3(-50, 30, 1.6), Vector3(-20, 90, 0.4), Vector3(0, -60, 2.8),
+		Vector3(20, -90, 0.2), Vector3(-60, -95, 0.5)], Color(1.05, 1.0, 0.95))
+	model(B + "building_tower_A_blue.gltf", -150, -40, KS * 1.1, 0.0, 4.0)
+	# kandang
+	model(B + "building_barracks_blue.gltf", -130, 110, KS * 0.8, 0.0, 5.0)
+	paddock(-105, 110, 10.0, 7.0)
+	# peti & tong di dermaga
+	for i in 8:
+		box(Vector3(60.0 + i * 2.2, 0.5, 34.0 + (i % 2) * 1.4), Vector3(1.2, 1.2, 1.2), Color(0.55, 0.4, 0.25))
+	var hill_trees := []
+	for i in 40:
+		hill_trees.append(Vector2(rng.randf_range(-165, -140), rng.randf_range(-125, 125)))
+		hill_trees.append(Vector2(rng.randf_range(-160, 40), rng.randf_range(118, 130)))
+	trees(hill_trees, 6.0, 9.0)
+	interact(-30, 12, "Penginapan · Quest")
+	interact(-30, -42, "Pandai Besi")
+	interact(28, 40, "Pasar Ikan · Toko")
+	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "map")
+	interact(70, 28, "Dermaga · Kapal")
+	interact(118, -92, "Mercusuar")
+
+# ===========================================================================
+# Warga & animasi
+# ===========================================================================
+
+func _spawn_villagers() -> void:
+	var count: int = [6, 10, 16][clampi(int(w.get("quality")), 0, 2)]
+	var models := ["Knight", "Barbarian", "Mage", "Rogue", "Rogue_Hooded"]
+	for i in count:
+		var mname: String = models[i % models.size()]
+		var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % mname, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
+			"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
+			"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Knight_Helmet", "Mage_Hat"], rng.randf_range(1.6, 1.85))
+		if d["root"] == null:
+			continue
+		var root := Node3D.new()
+		root.add_child(d["root"])
+		w.add_child(root)
+		Chars.tint(d["meshes"], Color(rng.randf_range(0.7, 1.2), rng.randf_range(0.7, 1.2), rng.randf_range(0.7, 1.2)))
+		var start: Vector2 = walk_points[rng.randi() % walk_points.size()] + Vector2(rng.randf_range(-4, 4), rng.randf_range(-4, 4))
+		root.position = Vector3(start.x, gy(start.x, start.y), start.y)
+		var v := {"node": root, "anim": d["anim"], "target": root.position, "speed": rng.randf_range(1.2, 1.8), "wait": rng.randf_range(0.0, 3.0)}
+		villagers.append(v)
+		Chars.play_any(d["anim"], ["Idle"])
+
+func update(delta: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for s in spinners:
+		var n: Node3D = s[0]
+		if s.size() > 2 and s[2] == "z":
+			n.rotation.z += delta * float(s[1])
+		else:
+			n.rotation.y += delta * float(s[1])
+	for b in boats:
+		var bn: Node3D = b
+		bn.position.y = -1.0 + sin(t * 1.1 + bn.position.x * 0.1) * 0.18
+		bn.rotation.z = sin(t * 0.9 + bn.position.z * 0.1) * 0.05
+	for f in flyers:
+		f["t"] += delta * float(f["speed"])
+		var a: float = f["t"]
+		var c: Vector3 = f["c"]
+		var r: float = f["r"]
+		var n2: Node3D = f["node"]
+		n2.position = c + Vector3(cos(a) * r, sin(a * 2.0) * 6.0, sin(a) * r)
+		var dir := Vector3(-sin(a), 0, cos(a)) * signf(float(f["speed"]))
+		n2.rotation.y = atan2(dir.x, dir.z)
+		for wg in f["wings"]:
+			var wn: Node3D = wg
+			wn.rotation.z = sin(t * 3.0) * 0.6 * (1.0 if wn.position.x > 0 else -1.0)
+	for v in villagers:
+		var n3: Node3D = v["node"]
+		var tg: Vector3 = v["target"]
+		var to := tg - n3.position
+		to.y = 0.0
+		if to.length() < 0.6:
+			v["wait"] -= delta
+			Chars.play_any(v["anim"], ["Idle"], 0.3)
+			if v["wait"] <= 0.0:
+				var p: Vector2 = walk_points[rng.randi() % walk_points.size()] + Vector2(rng.randf_range(-5, 5), rng.randf_range(-5, 5))
+				v["target"] = Vector3(p.x, 0, p.y)
+				v["wait"] = rng.randf_range(2.0, 6.0)
+			continue
+		var step := to.normalized() * float(v["speed"]) * delta
+		var np := Vector2(n3.position.x + step.x, n3.position.z + step.z)
+		if not w.call("walkable", np.x, np.y):
+			v["target"] = n3.position
+			continue
+		n3.position.x = np.x
+		n3.position.z = np.y
+		n3.position.y = gy(np.x, np.y)
+		n3.rotation.y = lerp_angle(n3.rotation.y, atan2(to.x, to.z), clampf(delta * 6.0, 0.0, 1.0))
+		Chars.play_any(v["anim"], ["Walking_A", "Walking_B"], 0.25)

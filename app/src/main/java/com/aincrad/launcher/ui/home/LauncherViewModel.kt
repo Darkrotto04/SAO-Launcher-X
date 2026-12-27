@@ -1063,6 +1063,13 @@ class LauncherViewModel(
         var exp = 0L
         var col = 0L
         r.kills.forEach { k ->
+            // kota yang dikunjungi di dunia 3D
+            k.optString("visit", "").takeIf { it.isNotBlank() }?.let { city ->
+                if (WorldArea.entries.any { it.name == city && it.city }) {
+                    viewModelScope.launch { characterRepo.markCityVisited(city) }
+                }
+                return@forEach
+            }
             val base = Bestiary.find(k.optString("mob")) ?: return@forEach
             val def = base.copy(
                 name = k.optString("name", base.name),
@@ -1079,10 +1086,11 @@ class LauncherViewModel(
         if (goto != null && local.value.world != null) {
             if (goto.city) enterCity(goto) else worldGo(goto)
         }
-        if (r.kills.isNotEmpty()) {
+        val killCount = r.kills.count { !it.has("visit") }
+        if (killCount > 0) {
             viewModelScope.launch {
                 kotlinx.coroutines.delay(600)
-                fieldNotice("Dunia 3D: ${r.kills.size} monster dikalahkan · +$exp EXP · +$col Gold")
+                fieldNotice("Dunia 3D: $killCount monster dikalahkan · +$exp EXP · +$col Gold")
             }
         }
     }

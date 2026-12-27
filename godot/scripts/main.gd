@@ -37,7 +37,10 @@ var _hitstop := 0.0
 var _kills := 0
 
 # mode uji
-var _smoke_order := ["PLAINS", "LAKE", "MINES", "RUINS", "WOODS", "HIVE", "LAIR", "DUNGEON"]
+var _smoke_order := ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "PLAINS", "LAKE", "MINES", "RUINS", "WOODS", "HIVE", "LAIR", "DUNGEON"]
+var interact_label := ""
+var _interact_action := ""
+const CITY_CHAIN := ["TOWN", "PORT", "SYLVARIA", "FORTRESS"]
 var _smoke_i := 0
 var _smoke_f := 0
 var _smoke_kills := 0
@@ -66,7 +69,7 @@ func _ready() -> void:
 	var start := str(Bridge.session.get("area", "PLAINS"))
 	if Bridge.smoke:
 		start = _smoke_order[0]
-	if not Areas.is_field(start):
+	if not Areas.is_field(start) and not Areas.is_city(start):
 		start = "PLAINS"
 	load_area(start, "")
 
@@ -135,10 +138,23 @@ func load_area(id: String, from: String) -> void:
 	_gate_cool = 1.5
 	gate_progress = 0.0
 	world.call("update_grass", player.position)
-	var a: Dictionary = Areas.AREAS[id]
-	hud.banner(Areas.display_name(id), "Lv %d–%d" % [a["lv"][0], a["lv"][1]] + ("" if Bridge.lang == "en" else " · " + str(a["mood"])))
+	if Areas.is_city(id):
+		hud.banner(Areas.display_name(id), Bridge.t("Kota · Zona aman"))
+		_visit_city(id)
+	else:
+		var a: Dictionary = Areas.AREAS[id]
+		hud.banner(Areas.display_name(id), "Lv %d–%d" % [a["lv"][0], a["lv"][1]] + ("" if Bridge.lang == "en" else " · " + str(a["mood"])))
 	hud.loading = false
 	_loading = false
+
+## Kota dikunjungi: buka kota berikutnya di rantai dan laporkan ke launcher.
+func _visit_city(id: String) -> void:
+	Bridge.report_visit(id)
+	var i := CITY_CHAIN.find(id)
+	var locked: Array = Bridge.session.get("locked", [])
+	if i >= 0 and i + 1 < CITY_CHAIN.size():
+		locked.erase(CITY_CHAIN[i + 1])
+	Bridge.session["locked"] = locked
 
 func _spawn(stats: Dictionary, pos: Vector3) -> void:
 	var m: Node3D = MonsterScript.new()
@@ -153,6 +169,8 @@ func _spawn(stats: Dictionary, pos: Vector3) -> void:
 func in_safe_zone(p: Vector3) -> bool:
 	if world == null:
 		return false
+	if world.get("town") != null:
+		return true
 	var hub: Vector3 = world.get("hub")
 	return Vector2(p.x - hub.x, p.z - hub.z).length() < SAFE_R
 
@@ -198,6 +216,12 @@ func on_button(b: String) -> void:
 			player.call("dodge", hud.move, cam.get("yaw"))
 		"exit":
 			Bridge.exit_world("")
+		"act":
+			if _interact_action == "map":
+				Bridge.exit_world("")
+			elif _interact_action == "city":
+				# layanan kota (toko, quest, pandai besi) ada di kota launcher
+				Bridge.exit_world(area_id)
 		"gfx":
 			quality = (quality + 1) % 3
 			Engine.max_fps = 60 if quality > 0 else 45
@@ -268,9 +292,25 @@ func _process(delta: float) -> void:
 	elif target and (not is_instance_valid(target) or not target.get("alive") or (target.position - player.position).length() > 30.0):
 		target = null
 	_check_gates(delta)
+	_check_interact()
 	world.call("update_grass", player.position)
 	world.call("spin_gates", delta)
 	cam.call("update", delta, player.position, world)
+
+func _check_interact() -> void:
+	interact_label = ""
+	_interact_action = ""
+	var t = world.get("town")
+	if t == null or not player.get("alive"):
+		return
+	var best := 4.5
+	for it in t.interacts:
+		var ip: Vector3 = it["pos"]
+		var d := Vector2(ip.x - player.position.x, ip.z - player.position.z).length()
+		if d < best:
+			best = d
+			interact_label = str(it["label"])
+			_interact_action = str(it["action"])
 
 func _check_gates(delta: float) -> void:
 	_gate_cool = maxf(_gate_cool - delta, 0.0)
@@ -299,7 +339,7 @@ func _check_gates(delta: float) -> void:
 	if gate_progress >= 1.0:
 		gate_progress = 0.0
 		_gate_id = ""
-		if Areas.is_field(on):
+		if Areas.is_field(on) or Areas.is_city(on):
 			load_area(on, area_id)
 		else:
 			# kota & tangga Floor 2 tetap di launcher (2D)
@@ -311,7 +351,14 @@ func _check_gates(delta: float) -> void:
 
 func _smoke_step() -> void:
 	_smoke_f += 1
-	if _smoke_f == 12:
+	if _smoke_f == 8 and Areas.is_city(area_id):
+		cam.set("dist", 55.0)
+		cam.set("pitch", 0.75)
+	elif _smoke_f == 11 and Areas.is_city(area_id):
+		_shot("%s_o" % area_id)
+		cam.set("dist", 9.0)
+		cam.set("pitch", 0.42)
+	elif _smoke_f == 12:
 		_shot("%s_a" % area_id)
 		player.set("atk", 99999)
 		player.set("max_hp", 999999)
@@ -346,6 +393,13 @@ func _smoke_step() -> void:
 				if mn.call("take_damage", 999999, false, player.position):
 					on_kill(mn)
 				break
+		if Areas.is_city(area_id):
+			var tw = world.get("town")
+			print("SMOKE city %s: interacts=%d villagers=%d" % [area_id, tw.interacts.size(), tw.villagers.size()])
+			if not tw.interacts.is_empty():
+				player.call("place_at", tw.interacts[0]["pos"] + Vector3(1.0, 0, 1.0), 0.0)
+				_check_interact()
+				print("SMOKE interact: %s" % interact_label)
 		print("SMOKE area %s: monsters=%d gates=%d kills=%d fps=%d" % [area_id, monsters.size(), (world.get("gates") as Array).size(), _smoke_kills, Engine.get_frames_per_second()])
 	elif _smoke_f == 70:
 		_smoke_i += 1
