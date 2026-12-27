@@ -331,6 +331,9 @@ fun CharacterContent(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Pill("Level ${character.level}", Color.White, Color.Black.copy(alpha = 0.25f))
+                        if (character.levelTier != com.aincrad.launcher.domain.model.LevelTier.NORMAL) {
+                            Pill(character.levelTier.label, Color.Black, Color(character.levelTier.color))
+                        }
                         Pill(character.race.label, Color.White, Color.White.copy(alpha = 0.18f))
                         Pill(character.className, Color.White, Color.White.copy(alpha = 0.18f))
                     }
@@ -341,7 +344,7 @@ fun CharacterContent(
                     }
                     Spacer(Modifier.height(3.dp))
                     ProgressTrack(character.expFraction, Color.White, Color.Black.copy(alpha = 0.25f), 8.dp)
-                    Text("${character.exp} / ${character.expToNext}", style = SaoTypography.itemCaption.copy(letterSpacing = 0.5.sp), color = Color.White.copy(alpha = 0.7f))
+                    Text(character.expLabel, style = SaoTypography.itemCaption.copy(letterSpacing = 0.5.sp), color = Color.White.copy(alpha = 0.7f))
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Currency(Icons.Filled.MonetizationOn, Color(0xFFFFD54F), formatAmount(character.col))

@@ -694,10 +694,15 @@ private fun HubStage(
                     Text(playerName.uppercase(), style = SaoTypography.itemTitle, color = Color.White)
                     Text("${character.race.label} · ${character.className}".uppercase(), style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
                 }
-                Text("LV ${character.level}", style = SaoTypography.itemTitle, color = colors.accent)
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("LV ${character.level}", style = SaoTypography.itemTitle, color = colors.accent)
+                    if (character.levelTier != com.aincrad.launcher.domain.model.LevelTier.NORMAL) {
+                        Text(character.levelTier.label.uppercase(), style = SaoTypography.itemCaption, color = Color(character.levelTier.color))
+                    }
+                }
             }
             Spacer(Modifier.height(6.dp))
-            WorldBar("EXP", character.expFraction, "${character.exp} / ${character.expToNext}", colors.accent)
+            WorldBar("EXP", character.expFraction, character.expLabel, colors.accent)
             Spacer(Modifier.height(6.dp))
             Row {
                 Text("HP ${character.maxHp}", style = SaoTypography.itemCaption, color = SaoPalette.HpGreen, modifier = Modifier.weight(1f))

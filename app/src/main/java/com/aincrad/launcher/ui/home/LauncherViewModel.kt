@@ -1660,6 +1660,17 @@ class LauncherViewModel(
     private fun fieldLevelUp(result: ExpResult?) {
         if (result == null || result.levelsGained <= 0) return
         soundManager.play(SaoSfx.ALERT)
+        val before = com.aincrad.launcher.domain.model.LevelTier.of(result.newLevel - result.levelsGained)
+        val after = com.aincrad.launcher.domain.model.LevelTier.of(result.newLevel)
+        if (after != before) {
+            fieldNotice(
+                if (after == com.aincrad.launcher.domain.model.LevelTier.GOD)
+                    "★ GOD TIER ★  LV ${result.newLevel} tercapai! Level maksimal. ATK, DEF, HP & MP ×1,25."
+                else
+                    "LEVEL UP!  LV ${result.newLevel}  ·  Tingkat baru: ${after.label} (ATK, DEF, HP & MP ×${after.power})"
+            )
+            return
+        }
         fieldNotice("LEVEL UP!  LV ${result.newLevel}  ·  +${result.levelsGained * CharacterState.POINTS_PER_LEVEL} stat points")
     }
 

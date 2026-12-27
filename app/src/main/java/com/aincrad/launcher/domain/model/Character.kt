@@ -446,7 +446,13 @@ data class CharacterState(
 
     val expToNext: Long get() = expForLevel(level)
 
-    val expFraction: Float get() = (exp.toFloat() / expToNext.toFloat()).coerceIn(0f, 1f)
+    val expFraction: Float get() = if (level >= MAX_LEVEL) 1f else (exp.toFloat() / expToNext.toFloat()).coerceIn(0f, 1f)
+
+    /** Tingkat level di atas LV 100: Ascended, Mythic, God Tier (LV 200). */
+    val levelTier: LevelTier get() = LevelTier.of(level)
+
+    /** Teks EXP untuk bar: "MAX · GOD TIER" di level maksimal. */
+    val expLabel: String get() = if (level >= MAX_LEVEL) "MAX · GOD TIER" else "$exp / $expToNext"
 
     val equippedItems: List<ItemDef> get() = equipped.values.mapNotNull { ItemCatalog.get(it) }
 
@@ -477,7 +483,7 @@ data class CharacterState(
     val attack: Int
         get() {
             val raw = totalOf(StatType.STR) * 2 + totalOf(StatType.DEX) + equippedItems.sumOf { it.attack }
-            val boosted = raw * ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f)
+            val boosted = raw * ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power
             return if (race == Race.DEMON) (boosted * 1.1f).toInt() else boosted.toInt()
         }
 
@@ -487,28 +493,47 @@ data class CharacterState(
             if (race == Race.DWARF) raw *= 1.1f
             if (hasClass(CharClass.KNIGHT)) raw *= 1.15f
             if (branch == ClassBranch.GUARDIAN) raw *= 1.2f
-            raw *= ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f)
+            raw *= ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power
             return raw.toInt()
         }
 
-    val maxHp: Int get() = 100 + (level - 1) * 20 + totalOf(StatType.VIT) * 10
+    val maxHp: Int get() = ((100 + (level - 1) * 20 + totalOf(StatType.VIT) * 10) * levelTier.power).toInt()
 
     val maxMp: Int
         get() {
             var raw = (30 + (level - 1) * 5 + totalOf(StatType.INT) * 6).toFloat()
             if (race == Race.ELF) raw *= 1.15f
             if (hasClass(CharClass.MAGE)) raw *= 1.2f
-            return raw.toInt()
+            return (raw * levelTier.power).toInt()
         }
 
     fun ownedFor(slot: EquipSlot): List<ItemDef> = ownedItems.mapNotNull { ItemCatalog.get(it) }.filter { it.slot == slot }
 
     companion object {
-        const val MAX_LEVEL = 100
+        const val MAX_LEVEL = 200
         const val POINTS_PER_LEVEL = 3
 
-        /** EXP yang dibutuhkan untuk naik dari [level] ke level berikutnya. */
-        fun expForLevel(level: Int): Long = (100.0 * level.toDouble().pow(1.5)).roundToInt().toLong()
+        /**
+         * EXP yang dibutuhkan untuk naik dari [level] ke level berikutnya.
+         * Di atas LV 100 kurvanya makin curam (LV 199 ≈ 3,5× rumus dasar).
+         */
+        fun expForLevel(level: Int): Long {
+            val base = 100.0 * level.toDouble().pow(1.5)
+            val steep = if (level >= 100) 1.0 + (level - 99) / 40.0 else 1.0
+            return (base * steep).roundToInt().toLong()
+        }
+    }
+}
+
+/** Tingkat level setelah LV 100. [power] mengalikan ATK, DEF, HP dan MP. */
+enum class LevelTier(val label: String, val minLevel: Int, val power: Float, val color: Long) {
+    NORMAL("", 1, 1f, 0xFFFFFFFF),
+    ASCENDED("Ascended", 100, 1.05f, 0xFF80DEEA),
+    MYTHIC("Mythic", 150, 1.12f, 0xFFCE93D8),
+    GOD("God Tier", 200, 1.25f, 0xFFFFD54F);
+
+    companion object {
+        fun of(level: Int): LevelTier = entries.last { level >= it.minLevel }
     }
 }
 

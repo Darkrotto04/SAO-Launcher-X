@@ -2963,6 +2963,7 @@ object L {
         m["Aplikasi sempat berhenti. Screenshot pesan ini lalu kirim ke pengembang:\n\n"] = "The app stopped unexpectedly. Screenshot this message and send it to the developer:\n\n"
         m["UNIK · "] = "UNIQUE · "
         m["Dunia 3D: "] = "3D world: "
+        m["★ GOD TIER ★  LV "] = "★ GOD TIER ★  LV "
     }
 }
 
