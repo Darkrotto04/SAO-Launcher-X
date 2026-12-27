@@ -96,6 +96,19 @@ const EN := {
 	"BUKA": "OPEN",
 	"Kembali ke launcher untuk kota": "Back to the launcher for the city",
 	"Gerbang terkunci": "Gate locked",
+	"Kabarnya Kobold Lord menyimpan harta di ruang terdalam Labirin.": "They say the Kobold Lord hides treasure in the deepest room of the Labyrinth.",
+	"Serigala Dire di Hutan Bisikan lebih ganas saat senja.": "The Dire Wolves of Whisper Woods turn fiercer at dusk.",
+	"Pandai besi bilang senjata langka jatuh dari mini boss bertanda bintang.": "The blacksmith says rare weapons drop from star-marked mini bosses.",
+	"Konon tangga ke Floor 2 dijaga raksasa bertanduk.": "Rumor has it a horned giant guards the stairs to Floor 2.",
+	"Lingkaran merah di tanah? Tekan HINDAR tepat waktu!": "A red circle on the ground? Press DODGE just in time!",
+	"Istirahat di penginapan memberi EXP lebih banyak setelahnya.": "Resting at the inn gives you more EXP afterwards.",
+	"Pedagang Marisa membeli ikan segar dengan harga bagus.": "Marisa merchants pay well for fresh fish.",
+	"Para elf Sylvaria menjaga Pohon Dunia sejak awal Aincrad.": "The elves of Sylvaria have guarded the World Tree since Aincrad began.",
+	"♪ Lagu para pendekar yang menembus lantai demi lantai…": "♪ A song of the warriors who clear floor after floor…",
+	"♪ Balada sang naga Ironcrest dan ksatria pemberani…": "♪ The ballad of the Ironcrest dragon and the brave knight…",
+	"♪ Nyanyian ombak Marisa di bawah cahaya mercusuar…": "♪ A chant of Marisa's waves beneath the lighthouse glow…",
+	"Selamat datang, petualang!": "Welcome, adventurer!", "Hati-hati di luar kota ya.": "Be careful outside the city.",
+	"Mau teh? Hehe, bercanda.": "Want some tea? Hehe, just kidding.", "Aincrad indah hari ini.": "Aincrad looks lovely today.",
 }
 
 func _ready() -> void:

@@ -298,7 +298,7 @@ func put(model_name: String, x: float, z: float, rot := 0.0, s := 1.0, solid := 
 		add_solid([Vector2(x, z), solid])
 	return n
 
-func npc(model: String, x: float, z: float, rot: float, label: String, action: String, tint := Color(1, 1, 1)) -> void:
+func npc(model: String, x: float, z: float, rot: float, label: String, action: String, tint := Color(1, 1, 1), lift := 0.0) -> void:
 	var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % model, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
 		"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
 		"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Knight_Helmet", "Mage_Hat", "Knight_Cape", "Mage_Cape", "Rogue_Cape", "Barbarian_Cape"], 1.75)
@@ -306,14 +306,14 @@ func npc(model: String, x: float, z: float, rot: float, label: String, action: S
 		return
 	var root := Node3D.new()
 	root.add_child(d["root"])
-	root.position = Vector3(x, height_at(x, z), z)
+	root.position = Vector3(x, height_at(x, z) + lift, z)
 	root.rotation.y = rot
 	add_child(root)
 	if tint != Color(1, 1, 1):
 		Chars.tint(d["meshes"], tint)
 	Chars.play_any(d["anim"], ["Idle", "Idle_B"])
 	npcs.append(root)
-	interacts.append({"pos": root.position + Vector3(sin(rot), 0, cos(rot)) * 1.6, "label": label, "action": action})
+	interacts.append({"pos": Vector3(root.position.x, 0, root.position.z) + Vector3(sin(rot), 0, cos(rot)) * 1.6, "label": label, "action": action})
 	var l := Label3D.new()
 	l.text = Bridge.t(label)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -405,14 +405,15 @@ func _furnish_house2() -> void:
 
 func _furnish_inn() -> void:
 	# meja resepsionis + pemilik penginapan
-	box(Vector3(-W * 0.5 + 3.5, 0, 1.6), Vector3(5.0, 1.1, 1.0), Color(0.45, 0.3, 0.18))
-	box(Vector3(-W * 0.5 + 3.5, 1.1, 1.6), Vector3(5.2, 0.12, 1.2), Color(0.55, 0.38, 0.22))
-	block(Rect2(-W * 0.5 + 1.0, 1.1, 5.0, 1.0))
-	put("candle_triple", -W * 0.5 + 2.0, 1.6, 0.0, 1.0, 0.0, 1.22)
+	box(Vector3(-W * 0.5 + 3.5, 0, 1.6), Vector3(5.0, 0.75, 0.8), Color(0.45, 0.3, 0.18))
+	box(Vector3(-W * 0.5 + 3.5, 0.75, 1.6), Vector3(5.2, 0.1, 1.0), Color(0.55, 0.38, 0.22))
+	box(Vector3(-W * 0.5 + 3.5, 0, 0.5), Vector3(5.0, 0.35, 1.4), Color(0.5, 0.34, 0.2))   # panggung kecil di balik meja
+	block(Rect2(-W * 0.5 + 1.0, 1.2, 5.0, 0.8))
+	put("candle_triple", -W * 0.5 + 1.6, 1.6, 0.0, 1.0, 0.0, 0.86)
 	candle_light(-W * 0.5 + 2.0, 1.8, 1.6)
 	put("keyring_hanging", -W * 0.5 + 3.5, -0.0, 0.0, 1.0, 0.0, 2.0)
 	put("shelf_large", -W * 0.5 + 3.5, upper.end.y + 0.3, 0.0, 1.0, 0.0, 1.0)
-	npc("Barbarian", -W * 0.5 + 3.5, 0.6, 0.0, "Pemilik Penginapan · Istirahat", "rest")
+	npc("Rogue", -W * 0.5 + 3.5, 0.5, 0.0, "Pemilik Penginapan · Istirahat", "rest", Color(1.1, 1.0, 0.85), 0.35)
 	# ruang makan
 	for k in 3:
 		var tx := 1.0 + (k % 2) * 4.0
@@ -438,17 +439,18 @@ func _furnish_inn() -> void:
 
 func _furnish_bar() -> void:
 	# meja bar panjang + rak minuman + tong
-	box(Vector3(0, 0, -H * 0.5 + 2.6), Vector3(W * 0.55, 1.15, 0.9), Color(0.4, 0.26, 0.15))
-	box(Vector3(0, 1.15, -H * 0.5 + 2.6), Vector3(W * 0.57, 0.12, 1.1), Color(0.55, 0.36, 0.2))
+	box(Vector3(0, 0, -H * 0.5 + 2.6), Vector3(W * 0.55, 0.8, 0.9), Color(0.4, 0.26, 0.15))
+	box(Vector3(0, 0.8, -H * 0.5 + 2.6), Vector3(W * 0.57, 0.1, 1.1), Color(0.55, 0.36, 0.2))
+	box(Vector3(0, 0, -H * 0.5 + 1.6), Vector3(W * 0.55, 0.35, 1.1), Color(0.48, 0.32, 0.19))
 	block(Rect2(-W * 0.275, -H * 0.5 + 2.1, W * 0.55, 1.0))
 	for k in 5:
 		put("stool", -W * 0.22 + k * W * 0.11, -H * 0.5 + 3.6, 0.0, 1.0, 0.0)
 	for k in 3:
 		put("keg_decorated", -W * 0.18 + k * W * 0.18, -H * 0.5 + 0.9, 0.0, 0.55, 0.0)
 	for k in 6:
-		put(["bottle_A_brown", "bottle_A_green", "bottle_B_green", "bottle_C_brown"][k % 4], -1.5 + k * 0.6, -H * 0.5 + 2.6, 0.0, 1.0, 0.0, 1.27)
+		put(["bottle_A_brown", "bottle_A_green", "bottle_B_green", "bottle_C_brown"][k % 4], -1.5 + k * 0.6, -H * 0.5 + 2.6, 0.0, 1.0, 0.0, 0.92)
 	put("wall_shelves", W * 0.3, -H * 0.5 + 0.3, 0.0, 0.8, 0.0, 0.0)
-	npc("Barbarian", 0.0, -H * 0.5 + 1.8, 0.0, "Bartender · Pesan Makanan", "food", Color(1.1, 0.95, 0.85))
+	npc("Barbarian", 0.0, -H * 0.5 + 1.6, 0.0, "Bartender · Pesan Makanan", "food", Color(1.1, 0.95, 0.85), 0.35)
 	# meja pengunjung
 	for k in 4:
 		var tx := -W * 0.32 + (k % 2) * W * 0.25
@@ -466,16 +468,17 @@ func _furnish_bar() -> void:
 	npc("Rogue", -W * 0.5 + 2.2, 3.6, 0.6, "Papan Rumor", "rumor")
 
 func _furnish_shop() -> void:
-	box(Vector3(0, 0, -0.8), Vector3(5.0, 1.1, 1.0), Color(0.45, 0.3, 0.18))
-	box(Vector3(0, 1.1, -0.8), Vector3(5.2, 0.12, 1.2), Color(0.55, 0.38, 0.22))
+	box(Vector3(0, 0, -0.8), Vector3(5.0, 0.75, 0.8), Color(0.45, 0.3, 0.18))
+	box(Vector3(0, 0.75, -0.8), Vector3(5.2, 0.1, 1.0), Color(0.55, 0.38, 0.22))
+	box(Vector3(0, 0, -1.9), Vector3(5.0, 0.35, 1.2), Color(0.5, 0.34, 0.2))
 	block(Rect2(-2.5, -1.3, 5.0, 1.0))
 	for k in 3:
 		put("shelf_B_large_decorated", -W * 0.5 + 2.0 + k * 3.6, -H * 0.5 + 0.35, 0.0, 1.0, 0.0, 0.0)
 		put("shelf_B_large_decorated", -W * 0.5 + 2.0 + k * 3.6, -H * 0.5 + 0.35, 0.0, 1.0, 0.0, 1.4)
 	put("crates_stacked", W * 0.5 - 1.2, 2.0, 0.0, 0.7, 0.9)
 	put("chest_gold", -W * 0.5 + 1.2, 2.5, PI * 0.5, 0.7, 0.6)
-	put("coin_stack_large", 1.0, -0.8, 0.0, 1.0, 0.0, 1.22)
-	npc("Rogue", 0.0, -1.8, 0.0, "Pedagang · Toko", "city", Color(1.1, 1.05, 0.9))
+	put("coin_stack_large", 1.6, -0.8, 0.0, 1.0, 0.0, 0.86)
+	npc("Rogue", 0.0, -1.9, 0.0, "Pedagang · Toko", "city", Color(1.1, 1.05, 0.9), 0.35)
 
 func _furnish_smith() -> void:
 	fireplace(-W * 0.5 + 2.0, -H * 0.5 + 0.6)
