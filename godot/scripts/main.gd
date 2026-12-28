@@ -709,6 +709,7 @@ func _smoke_step() -> void:
 				open_storage()
 			elif _smoke_f == 61:
 				_shot("%s_room" % area_id)
+				hud.set("_fade", 0.0)
 				hud.call("hide_storage")
 				_exit_interior()
 				inn.desk(area_id, 0, "Inn")

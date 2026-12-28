@@ -194,7 +194,7 @@ func _on_villa(choice: String, city: String) -> void:
 		Bridge.state["villa"] = null
 		Bridge.save_state()
 		var msg := Bridge.t("Checkout villa selesai. Terima kasih!")
-		if stored_count() > 0:
+		if stored_count() > 0 and int(st.get("inn", -1)) >= 100:
 			msg += " " + Bridge.t("Barangmu dititipkan di kantor villa (maks. 7 hari).")
 		main.call("toast", msg)
 	elif choice == "pickup":
