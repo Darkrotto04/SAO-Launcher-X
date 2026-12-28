@@ -1569,7 +1569,7 @@ func _build_hill() -> void:
 			var b := hp(D, vend)
 			var mid := (a + b) * 0.5
 			var out := hp((i + 0.5) * ds, vend + (-3.0 if vend < vc else 3.0))
-			var vertical := hill["side"] == "e"
+			var vertical: bool = str(hill["side"]) == "e"
 			var len := D - i * ds
 			var size := Vector3(len, HILL_STEP + 1.6, 1.4) if vertical else Vector3(1.4, HILL_STEP + 1.6, len)
 			box(Vector3(mid.x, gy(out.x, out.y) + i * HILL_STEP - 0.6, mid.y), size, stone.darkened(0.05 * i))
@@ -1579,7 +1579,7 @@ func _build_hill() -> void:
 		var c: Vector2 = sp[0]
 		var rot: float = sp[1]
 		var n: int = sp[2]
-		var tint := [Color(1.05, 1.0, 0.95), Color(0.95, 1.0, 1.08), Color(1.08, 0.98, 0.9)][n % 3]
+		var tint: Color = [Color(1.05, 1.0, 0.95), Color(0.95, 1.0, 1.08), Color(1.08, 0.98, 0.9)][n % 3]
 		var door := big_house(c.x, c.y, rot, tint)
 		interact(door.x, door.y, "Villa %d" % n, "villa", "villa", false, {"villa": n})
 		var fwd := Vector2(sin(rot), cos(rot))
@@ -1587,9 +1587,9 @@ func _build_hill() -> void:
 		var y := gy(c.x, c.y)
 		# pagar tanaman di sisi & belakang kapling, kolam di taman belakang
 		for sgn in [-1.0, 1.0]:
-			var a := c + side * sgn * 11.0 + fwd * 4.0
-			var b := c + side * sgn * 11.0 - fwd * 12.0
-			var mid := (a + b) * 0.5
+			var a: Vector2 = c + side * sgn * 11.0 + fwd * 4.0
+			var b: Vector2 = c + side * sgn * 11.0 - fwd * 12.0
+			var mid: Vector2 = (a + b) * 0.5
 			box(Vector3(mid.x, gy(mid.x, mid.y), mid.y), Vector3(0.8, 1.0, 16.0), Color(0.25, 0.5, 0.25), rot)
 		var back := c - fwd * 12.0
 		box(Vector3(back.x, gy(back.x, back.y), back.y), Vector3(22.0, 1.0, 0.8), Color(0.25, 0.5, 0.25), rot)
@@ -1627,7 +1627,7 @@ func _hill_wall(u: float, v0: float, v1: float, c: Color, level: int) -> void:
 	var mid := (a + b) * 0.5
 	var low := hp(u - 2.5, (v0 + v1) * 0.5)
 	var base := gy(low.x, low.y) - 0.6
-	var vertical := hill["side"] == "e"
+	var vertical: bool = str(hill["side"]) == "e"
 	var size := Vector3(1.4, HILL_STEP + 1.6, v1 - v0) if vertical else Vector3(v1 - v0, HILL_STEP + 1.6, 1.4)
 	box(Vector3(mid.x, base, mid.y), size, c.darkened(0.05 * level))
 	var n := int((v1 - v0) / 3.0)
@@ -1642,7 +1642,7 @@ func _hill_stairs(u: float, v: float, c: Color) -> void:
 	for k in steps:
 		var t := float(k) / (steps - 1)
 		var q := hp(u - 3.0 + t * 6.0, v)
-		var vertical := hill["side"] == "e"
+		var vertical: bool = str(hill["side"]) == "e"
 		var sz := Vector3(0.9, 0.5, 10.0) if vertical else Vector3(10.0, 0.5, 0.9)
 		box(Vector3(q.x, gy(q.x, q.y) - 0.35, q.y), sz, c.lightened(0.08))
 	for sgn in [-1.0, 1.0]:
