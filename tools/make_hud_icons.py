@@ -610,6 +610,28 @@ def ring(d, c, sil):
     d.polygon([(C - 60, C - 110), (C, C - 210), (C + 60, C - 110), (C, C - 50)], fill=c if c else rgba("#7fd8ff"))
 
 
+def jumper(d, c, sil):
+    col = c if c else rgba("#e8f6ff")
+    d.ellipse([C - 40, C - 220, C + 40, C - 140], fill=col)
+    d.line([(C, C - 130), (C, C + 10)], fill=col, width=40)
+    d.line([(C, C - 100), (C - 110, C - 170)], fill=col, width=28)
+    d.line([(C, C - 100), (C + 110, C - 170)], fill=col, width=28)
+    d.line([(C, C + 10), (C - 80, C + 70), (C - 40, C + 120)], fill=col, width=32)
+    d.line([(C, C + 10), (C + 80, C + 70), (C + 40, C + 120)], fill=col, width=32)
+    d.arc([C - 170, C + 120, C + 170, C + 230], 200, 340, fill=col, width=14)
+    d.polygon([(C - 30, C + 200), (C, C + 160), (C + 30, C + 200)], fill=col)
+
+
+def horse(d, c, sil):
+    col = c if c else rgba("#c8894a")
+    d.polygon([(C - 60, C + 210), (C - 90, C + 20), (C - 40, C - 120), (C + 40, C - 190), (C + 170, C - 120), (C + 190, C - 60),
+               (C + 120, C - 40), (C + 60, C - 40), (C + 40, C + 40), (C + 90, C + 210)], fill=col)
+    d.polygon([(C + 30, C - 180), (C + 10, C - 250), (C + 70, C - 185)], fill=col)
+    if not sil:
+        d.polygon([(C - 40, C - 120), (C + 40, C - 190), (C + 20, C - 150), (C - 70, C + 40), (C - 100, C + 30)], fill=rgba("#5a3a20"))
+        d.ellipse([C + 80, C - 140, C + 110, C - 110], fill=rgba("#1a1a1a"))
+
+
 # ---- bahan (TAS)
 
 def herb(d, c, sil):
@@ -764,6 +786,8 @@ MENU = {
     "slot_ring": (ring, "#3a3014", "#ffe08a"),
     "slot_shield": (lambda d, c, s: shield(d, c, s), "#2f4f7a", "#bfe0ff"),
     "slot_weapon": (lambda d, c, s: sword(d, c, s, ang=-45), "#3b4f6e", "#cfe6ff"),
+    "jump": (jumper, "#1e4a3a", "#d0ffe0"),
+    "menu_mount": (horse, "#3a2a1a", "#ffd8a0"),
     "item_herb": (herb, "#1e3a1e", "#c0ffb0"),
     "item_ore": (ore, "#3a2a1a", "#ffd0a0"),
     "item_gem": (gem, "#1a2e48", "#c8f0ff"),
@@ -777,7 +801,7 @@ MENU = {
 }
 
 # Ikon tanpa lencana (hanya gambar + glow) untuk tombol kaca transparan di klaster tempur.
-GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "dodge", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"]
+GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "dodge", "jump", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"]
 
 
 def main():

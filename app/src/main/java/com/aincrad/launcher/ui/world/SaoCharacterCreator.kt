@@ -119,6 +119,9 @@ fun SaoCharacterCreator(
     onConfirm: (AvatarLook, String) -> Unit,
     onCancel: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    onPreview3D: (AvatarLook, String) -> Unit = { _, _ -> },
+    slotDir: String? = null,
+    previewReady: Boolean = false,
 ) {
     val colors = SaoTheme.colors
     var look by remember(initial) { mutableStateOf(initial) }
@@ -176,6 +179,11 @@ fun SaoCharacterCreator(
                         Modifier.padding(bottom = 40.dp, top = 56.dp).fillMaxHeight().fillMaxWidth(0.62f),
                         autoRotate = autoRotate,
                         glow = colors.accent,
+                        own = when {
+                            previewReady && look == initial -> "preview"
+                            !isFirstTime && look == initial -> slotDir
+                            else -> null
+                        },
                         fallback = chibi,
                     )
                 } else chibi()
@@ -194,6 +202,22 @@ fun SaoCharacterCreator(
                             .clickable { onPlaySound(SaoSfx.CLICK); onCancel() },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Filled.Close, contentDescription = "Batal", tint = Color.White, modifier = Modifier.size(20.dp)) }
+                }
+            }
+            // Pratinjau 3D: buka model 3D dengan tampilan yang sedang diedit
+            Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 64.dp, end = 10.dp), horizontalAlignment = Alignment.End) {
+                Text(
+                    "◈ PRATINJAU 3D",
+                    style = SaoTypography.chip,
+                    color = Color(0xFF0B1424),
+                    modifier = Modifier.clip(ChipShape)
+                        .background(Brush.horizontalGradient(listOf(colors.accent, Color(0xFFFFD54F))))
+                        .clickable { onPlaySound(SaoSfx.MENU_OPEN); onPreview3D(look, name.trim()) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+                if (show3d && look != initial) {
+                    Text("Model 3D berubah setelah pratinjau", style = SaoTypography.itemCaption, color = Color.White,
+                        modifier = Modifier.padding(top = 4.dp).clip(ChipShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp))
                 }
             }
             // Preset pose (kiri) & ekspresi (kanan)

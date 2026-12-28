@@ -54,6 +54,17 @@ object Char3dFrames {
             ctx.assets.open("char3d/$key.webp").use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
         }.getOrNull()?.also { cache.put(key, it) }
     }
+
+    /** Folder potret karakter sendiri (dibuat dunia 3D): filesDir/char3d/<name>/<i>.webp. */
+    fun ownDir(ctx: Context, name: String?): java.io.File? =
+        name?.let { java.io.File(ctx.filesDir, "char3d/$it") }?.takeIf { java.io.File(it, "${ANGLES - 1}.webp").exists() }
+
+    /** Tanda versi folder (berubah saat potret dibuat ulang). */
+    fun stamp(dir: java.io.File?): Long = dir?.let { java.io.File(it, "0.webp").lastModified() } ?: 0L
+
+    fun ownFrame(dir: java.io.File, i: Int): ImageBitmap? = runCatching {
+        BitmapFactory.decodeFile(java.io.File(dir, "${Math.floorMod(i, ANGLES)}.webp").absolutePath)?.asImageBitmap()
+    }.getOrNull()
 }
 
 @Composable
@@ -63,15 +74,21 @@ fun Char3dModel(
     autoRotate: Boolean = false,
     startAngle: Int = 1,
     glow: Color = Color(0xFF7FD8FF),
+    /** Subfolder potret karakter sendiri (mis. "slot0"); bila ada dipakai, bukan model kelas. */
+    own: String? = null,
     fallback: @Composable () -> Unit = {},
 ) {
     val ctx = LocalContext.current
-    if (!remember { Char3dFrames.available(ctx) }) {
+    val ownDir = Char3dFrames.ownDir(ctx, own)
+    val stamp = Char3dFrames.stamp(ownDir)
+    if (ownDir == null && !remember { Char3dFrames.available(ctx) }) {
         Box(modifier, contentAlignment = Alignment.Center) { fallback() }
         return
     }
-    val frames by produceState<List<ImageBitmap?>?>(null, cls) {
-        value = withContext(Dispatchers.IO) { (0 until Char3dFrames.ANGLES).map { Char3dFrames.frame(ctx, cls, it) } }
+    val frames by produceState<List<ImageBitmap?>?>(null, cls, own, stamp) {
+        value = withContext(Dispatchers.IO) {
+            (0 until Char3dFrames.ANGLES).map { if (ownDir != null) Char3dFrames.ownFrame(ownDir, it) else Char3dFrames.frame(ctx, cls, it) }
+        }
     }
     var angle by remember(cls) { mutableFloatStateOf(startAngle.toFloat()) }
     var dragging by remember { mutableFloatStateOf(0f) }

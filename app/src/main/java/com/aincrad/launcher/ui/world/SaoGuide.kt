@@ -100,6 +100,10 @@ private val TOPICS = listOf(
     },
 )
 
+/** Topik Pemandu untuk dunia 3D (judul, isi), sudah diterjemahkan. */
+fun guideTopics3d(c: CharacterState, city: WorldArea): List<Pair<String, String>> =
+    TOPICS.map { com.aincrad.launcher.ui.i18n.tr(it.title).uppercase() to com.aincrad.launcher.ui.i18n.tr(it.body(c, city)) }
+
 /** Isi dialog NPC Pemandu: topik tutorial & penjelasan dunia. */
 @Composable
 internal fun GuideContent(character: CharacterState, city: WorldArea) {

@@ -129,6 +129,11 @@ data class WorldState(
     val service3d: String? = null,
     /** Kota tempat pemain berada di dunia 3D saat membuka layanan (tombol kembali). */
     val from3d: WorldArea? = null,
+    /** Change Look dibuka dari layar akun (kembali ke login setelah simpan/batal). */
+    val fromLogin: Boolean = false,
+    /** Tampilan yang sedang diedit (bertahan saat pratinjau 3D dibuka). */
+    val draftLook: AvatarLook? = null,
+    val draftName: String? = null,
 )
 
 /** Level minimum untuk menantang Floor Boss. */
@@ -138,6 +143,9 @@ private val CardShape = RoundedCornerShape(6.dp)
 
 /** Semua aksi SAO World; diimplementasikan oleh LauncherViewModel. */
 interface WorldActions {
+    fun worldSlotStatus(slot: Int) {}
+    fun worldSlotEditLook(slot: Int) {}
+    fun worldPreview3D(look: AvatarLook, name: String) {}
     fun worldLinkStart()
     fun worldLinked()
     fun worldHunt()
@@ -239,16 +247,20 @@ fun SaoWorldScreen(
         ) { stage ->
             when (stage) {
                 WorldStage.LOGIN -> LoginPager(sound, actions::closeWorld) {
-                    LoginStage(state, actions::worldSelectSlot, actions::worldDeleteSlot, actions::worldRenameSlot, actions::closeWorld, sound)
+                    LoginStage(state, actions::worldSelectSlot, actions::worldDeleteSlot, actions::worldRenameSlot, actions::closeWorld, sound,
+                        onStatus = actions::worldSlotStatus, onEditLook = actions::worldSlotEditLook)
                 }
                 WorldStage.LINKING -> LinkStartStage(actions::worldLinked, sound)
                 WorldStage.CREATE -> SaoCharacterCreator(
-                    initial = character.look,
-                    playerName = playerName,
+                    initial = state.draftLook ?: character.look,
+                    playerName = state.draftName ?: playerName,
                     isFirstTime = !character.hasCreatedCharacter,
                     onConfirm = actions::saveAvatar,
                     onCancel = actions::cancelCreate,
                     onPlaySound = sound,
+                    onPreview3D = actions::worldPreview3D,
+                    slotDir = "slot${state.activeSlot}",
+                    previewReady = state.draftLook != null,
                 )
                 WorldStage.MAP -> SaoWorldMapScreen(
                     character = character,
@@ -405,6 +417,8 @@ private fun LoginStage(
     onRename: (Int, String) -> Unit,
     onClose: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
+    onStatus: (Int) -> Unit = {},
+    onEditLook: (Int) -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     var selected by remember(state.activeSlot) { mutableStateOf(state.activeSlot) }
@@ -436,14 +450,24 @@ private fun LoginStage(
                 if (chosen != null) {
                     Char3dModel(
                         chosen.look.charClass,
-                        Modifier.fillMaxSize().padding(top = 6.dp, bottom = 54.dp),
+                        Modifier.fillMaxSize().padding(top = 6.dp, bottom = 90.dp),
                         autoRotate = true,
                         glow = colors.accent,
+                        own = "slot$selected",
                         fallback = { SaoAvatarPortrait(chosen.look, 120.dp, accent = colors.accent) },
                     )
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.35f)).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(chosen.name.ifBlank { "Pemain ${selected + 1}" }.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
                         Text("LV ${chosen.level} · " + chosen.className.ifBlank { chosen.look.charClass.label }, style = SaoTypography.itemCaption, color = colors.accent, maxLines = 1)
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("STATUS", style = SaoTypography.chip, color = Color.White, textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
+                                    .clickable { onPlaySound(SaoSfx.MENU_OPEN); onStatus(selected) }.padding(vertical = 6.dp))
+                            Text("TAMPILAN", style = SaoTypography.chip, color = colors.textOnAccent, textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(colors.accent)
+                                    .clickable { onPlaySound(SaoSfx.MENU_OPEN); onEditLook(selected) }.padding(vertical = 6.dp))
+                        }
                     }
                     Text("⟲ geser untuk memutar", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp))
                 } else {
@@ -492,6 +516,7 @@ private fun LoginStage(
                                     slot.look.charClass,
                                     Modifier.fillMaxWidth().weight(1f),
                                     startAngle = 1,
+                                    own = "slot$i",
                                     glow = if (sel) colors.accent else Color.White.copy(alpha = 0.5f),
                                     fallback = { SaoAvatarPortrait(slot.look, 64.dp, accent = colors.accent) },
                                 )
@@ -523,6 +548,8 @@ private fun LoginStage(
                                     modifier = Modifier.size(30.dp).clip(CircleShape).clickable { onPlaySound(SaoSfx.CLICK); menuFor = i }.padding(4.dp),
                                 )
                                 androidx.compose.material3.DropdownMenu(expanded = menuFor == i, onDismissRequest = { menuFor = null }) {
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Status karakter") }, onClick = { menuFor = null; onStatus(i) })
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Ubah tampilan") }, onClick = { menuFor = null; onEditLook(i) })
                                     androidx.compose.material3.DropdownMenuItem(text = { Text("Lihat akun") }, onClick = { menuFor = null; dialog = "view" to i })
                                     androidx.compose.material3.DropdownMenuItem(text = { Text("Ganti nama") }, onClick = { menuFor = null; dialog = "rename" to i })
                                     androidx.compose.material3.DropdownMenuItem(text = { Text("Hapus karakter…", color = Color(0xFFE53935)) }, onClick = { menuFor = null; dialog = "delete" to i })

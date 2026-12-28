@@ -2603,6 +2603,11 @@ object L {
         m["↩  KEMBALI KE DUNIA 3D"] = "↩  BACK TO THE 3D WORLD"
         m["AKUN KOSONG"] = "EMPTY ACCOUNT"
         m["⟲ geser untuk memutar"] = "⟲ drag to rotate"
+        m["TAMPILAN"] = "LOOK"
+        m["Status karakter"] = "Character status"
+        m["Ubah tampilan"] = "Change look"
+        m["◈ PRATINJAU 3D"] = "◈ 3D PREVIEW"
+        m["Model 3D berubah setelah pratinjau"] = "The 3D model updates after the preview"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

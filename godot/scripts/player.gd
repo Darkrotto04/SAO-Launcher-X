@@ -4,6 +4,7 @@ extends Node3D
 
 const Chars = preload("res://scripts/chars.gd")
 const CharView = preload("res://scripts/charview.gd")
+const Look = preload("res://scripts/look.gd")
 
 ## model, sembunyikan, jarak, jeda serangan, kombo animasi, skill, warna, proyektil, kritikal
 const CLASSES := {
@@ -75,6 +76,17 @@ var dodge_cd := 0.0
 var iframe := 0.0
 var dodge_t := 0.0
 var dodge_dir := Vector3.ZERO
+var dodge_spd := 16.0
+var _dodge_age := 9.0      # detik sejak dodge terakhir (ketuk 2× = tambah roll)
+var _rolled := false
+var jump_h := 0.0          # tinggi lompatan di atas tanah
+var jump_v := 0.0
+var airborne := false
+## Jalan otomatis (ketuk peta): daftar titik tujuan berurutan.
+var nav_path: Array = []
+var nav_done: Callable
+var _nav_stuck := 0.0
+var _nav_last := Vector3.ZERO
 var combo := 0
 var combo_window := 0.0
 var busy := 0.0         # animasi serangan menahan gerak
@@ -88,6 +100,10 @@ var fx: Node3D
 var main: Node
 var anim: AnimationPlayer
 var model: Node3D
+## Tunggangan (beast.gd) di bawah pemain; null = jalan kaki.
+var mount_node: Node3D = null
+var mount_speed := 0.0
+const BeastScript = preload("res://scripts/beast.gd")
 var _pending: Array = []   # [waktu, Callable]
 var _hp_acc := 0.0
 var _mp_acc := 0.0
@@ -122,6 +138,7 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 		anim = d["anim"]
 		if cls == "CLERIC":
 			Chars.tint(d["meshes"], Color(1.15, 1.1, 1.0))
+		Look.apply(model, s.get("look", {}), cls)
 	else:
 		# cadangan bila aset tidak ada: kapsul sederhana
 		model = Node3D.new()
@@ -154,6 +171,9 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 	Chars.play_any(anim, ["Idle"])
 
 func place_at(p: Vector3, face_yaw: float) -> void:
+	airborne = false
+	jump_h = 0.0
+	nav_path.clear()
 	position = p
 	position.y = world.call("height_at", p.x, p.z)
 	yaw = face_yaw
@@ -216,12 +236,14 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		_mp_acc -= int(_mp_acc)
 	var move := Vector3.ZERO
 	var spd := 0.0
+	_dodge_age += delta
 	if dodge_t > 0.0:
 		dodge_t -= delta
 		move = dodge_dir
-		spd = 24.0
+		spd = dodge_spd
 	elif stick.length() > 0.12:
 		chase = null
+		nav_path.clear()
 		var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 		var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 		move = (right * stick.x + fwd * (-stick.y)).normalized()
@@ -238,9 +260,31 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		else:
 			chase = null
 			attack()
+	elif not nav_path.is_empty():
+		# jalan otomatis ke titik di peta
+		var goal: Vector3 = nav_path[0]
+		var to2 := Vector3(goal.x - position.x, 0, goal.z - position.z)
+		if to2.length() < 1.2:
+			nav_path.pop_front()
+			_nav_stuck = 0.0
+			if nav_path.is_empty() and nav_done.is_valid():
+				nav_done.call()
+		else:
+			move = to2.normalized()
+			spd = RUN
+			_nav_stuck += delta
+			if _nav_stuck > 1.2:
+				if _nav_last.distance_to(position) < 0.6:
+					nav_path.pop_front()   # tersangkut: lewati titik ini
+				_nav_stuck = 0.0
+				_nav_last = position
 	else:
 		chase = null
+	if mount_node and dodge_t <= 0.0:
+		spd *= 1.0 + mount_speed + 0.3
 	moving = spd > 0.0 and move.length() > 0.01
+	if mount_node:
+		mount_node.call("animate", delta, moving, 1.0 + mount_speed)
 	if moving:
 		var np := Vector2(position.x, position.z) + Vector2(move.x, move.z) * spd * delta
 		np = world.call("push_out", np, radius)
@@ -260,7 +304,18 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		if dodge_t <= 0.0 and busy <= 0.0:
 			yaw = lerp_angle(yaw, atan2(move.x, move.z), clampf(delta * 14.0, 0.0, 1.0))
 	var gy: float = world.call("height_at", position.x, position.z)
-	position.y = lerpf(position.y, gy, clampf(delta * 20.0, 0.0, 1.0))
+	if airborne:
+		jump_v -= 24.0 * delta
+		jump_h += jump_v * delta
+		if jump_h <= 0.0:
+			jump_h = 0.0
+			jump_v = 0.0
+			airborne = false
+			if dodge_t <= 0.0 and busy <= 0.0:
+				Chars.play_any(anim, ["Jump_Land"], 0.05, 1.4, true)
+		position.y = gy + jump_h
+	else:
+		position.y = lerpf(position.y, gy, clampf(delta * 20.0, 0.0, 1.0))
 	rotation.y = yaw
 	_animate(stick.length())
 
@@ -270,6 +325,15 @@ func _animate(stick_len: float) -> void:
 	if dodge_t > 0.0 or busy > 0.0:
 		return
 	var cur := anim.current_animation
+	if mount_node:
+		Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"], 0.2)
+		return
+	if airborne:
+		if not cur.begins_with("Jump"):
+			Chars.play_any(anim, ["Jump_Idle"], 0.1)
+		return
+	if cur == "Jump_Land" and anim.is_playing() and not moving:
+		return
 	if (cur.contains("Attack") or cur.contains("Spell") or cur.contains("Ranged") or cur.begins_with("Hit") or cur.begins_with("Dodge")) and anim.is_playing():
 		if not moving:
 			return
@@ -291,6 +355,8 @@ func _face_target(t: Node3D) -> void:
 		rotation.y = yaw
 
 func attack() -> void:
+	if mount_node:
+		dismount()
 	if not alive or attack_cd > 0.0 or dodge_t > 0.0:
 		return
 	var rng: float = float(cdata["range"])
@@ -342,6 +408,8 @@ func attack() -> void:
 		)
 
 func skill() -> void:
+	if mount_node:
+		dismount()
 	if not alive or skill_cd > 0.0 or dodge_t > 0.0:
 		return
 	if mp < SKILL_MP:
@@ -500,6 +568,8 @@ func face_point(p: Vector3) -> void:
 
 ## aim = titik bidikan di tanah (Vector3.INF = tanpa bidik: target otomatis/terkunci).
 func cast_slot(i: int, aim := Vector3.INF) -> void:
+	if mount_node:
+		dismount()
 	if i < 0 or i >= 4 or not alive or dodge_t > 0.0:
 		return
 	var d = slots[i]
@@ -639,23 +709,98 @@ func _support(eff: String, ev: float, nm: String, col: Color, targets: Array, de
 					m.set("engaged", true)
 					m.set("state", "chase")
 
+## Ketuk 1×: melompat ke arah joystick (depan bila diam, kanan/kiri bila joystick ke samping).
+## Ketuk 2× cepat: lompatan diteruskan dengan roll (depan/belakang/kanan/kiri), lebih jauh.
 func dodge(stick: Vector2, cam_yaw: float) -> void:
-	if not alive or dodge_cd > 0.0:
+	if not alive:
 		return
-	dodge_cd = DODGE_CD
+	if mount_node:
+		dismount()
 	var dir := Vector3(sin(yaw), 0, cos(yaw))
 	if stick.length() > 0.2:
 		var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 		var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 		dir = (right * stick.x + fwd * (-stick.y)).normalized()
+	# arah relatif hadap karakter: depan / belakang / kanan / kiri
+	var face := Vector3(sin(yaw), 0, cos(yaw))
+	var side := Vector3(cos(yaw), 0, -sin(yaw))
+	var fd := dir.dot(face)
+	var sd := dir.dot(side)
+	var rel := "Forward"
+	if absf(sd) > absf(fd):
+		rel = "Left" if sd > 0.0 else "Right"
+	elif fd < 0.0:
+		rel = "Backward"
+	if dodge_t > 0.0 and _dodge_age < 0.45 and not _rolled:
+		# ketuk kedua: roll lanjutan
+		_rolled = true
+		dodge_dir = dir
+		dodge_t += 0.34
+		dodge_spd = 19.0
+		iframe = maxf(iframe, 0.6)
+		Chars.play_any(anim, ["Dodge_" + rel, "Dodge_Forward"], 0.05, 1.25, true)
+		fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.8, 0.9, 1.0), 12, 3.5)
+		return
+	if dodge_cd > 0.0:
+		return
+	dodge_cd = DODGE_CD
+	_dodge_age = 0.0
+	_rolled = false
 	dodge_dir = dir
-	dodge_t = 0.28
-	iframe = 0.45
+	dodge_t = 0.3
+	dodge_spd = 13.0
+	iframe = 0.4
 	busy = 0.0
 	chase = null
-	yaw = atan2(dir.x, dir.z)
-	Chars.play_any(anim, ["Dodge_Forward", "Roll"], 0.05, 1.3, true)
-	fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.8, 0.9, 1.0), 10, 3.0)
+	nav_path.clear()
+	# lompat ke samping tanpa berbalik; ke depan/belakang menghadap arah lompatan
+	if rel == "Forward" or rel == "Backward":
+		yaw = atan2(dir.x, dir.z)
+	airborne = true
+	jump_v = 6.5
+	jump_h = maxf(jump_h, 0.01)
+	Chars.play_any(anim, ["Jump_Full_Short", "Jump_Start"], 0.05, 1.5, true)
+	fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.8, 0.9, 1.0), 8, 2.5)
+
+## Naik tunggangan jenis kind (PONY/HORSE/WOLF/GRIFFIN/DRAGON/PEGASUS/UNICORN/WYVERN).
+func set_mount(kind: String, speed: float) -> void:
+	dismount()
+	if kind == "":
+		return
+	var b: Node3D = BeastScript.new()
+	b.call("build", kind, 1.0)
+	add_child(b)
+	mount_node = b
+	mount_speed = clampf(speed, 0.0, 1.5)
+	if model:
+		model.position.y = float(b.get("saddle")) - 0.35
+	fx.call("burst", position + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.6), 16, 3.0)
+	Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"], 0.1)
+
+func dismount() -> void:
+	if mount_node:
+		mount_node.queue_free()
+	mount_node = null
+	mount_speed = 0.0
+	if model:
+		model.position.y = 0.0
+
+## Lompat di tempat / sambil berlari.
+func jump() -> void:
+	if not alive or airborne or busy > 0.0:
+		return
+	airborne = true
+	jump_v = 8.0
+	jump_h = 0.01
+	Chars.play_any(anim, ["Jump_Full_Long", "Jump_Start"], 0.05, 1.2, true)
+
+## Jalan otomatis melalui titik-titik (Vector3). cb dipanggil saat sampai.
+func walk_path(pts: Array, cb := Callable()) -> void:
+	nav_path = pts.duplicate()
+	nav_done = cb
+	chase = null
+	_nav_stuck = 0.0
+	_nav_last = position
 
 func _deal(m: Node3D, mul: float, force_crit := false) -> void:
 	if m == null or not is_instance_valid(m) or not m.get("alive"):
@@ -690,6 +835,7 @@ func hurt(dmg: int, from: Vector3) -> void:
 	if hp <= 0:
 		hp = 0
 		alive = false
+		dismount()
 		chase = null
 		_pending.clear()
 		Chars.play_any(anim, ["Death_A", "Death_B"], 0.1, 1.0, true)

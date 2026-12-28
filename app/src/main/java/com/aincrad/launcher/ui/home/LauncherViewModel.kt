@@ -871,6 +871,24 @@ class LauncherViewModel(
         }
     }
 
+    /** Layar akun: buka status karakter slot ini (tanpa masuk dunia). */
+    override fun worldSlotStatus(slot: Int) {
+        viewModelScope.launch {
+            characterRepo.selectSlot(slot)
+            updateWorld { it.copy(activeSlot = slot) }
+            openCharacter()
+        }
+    }
+
+    /** Layar akun: ubah tampilan (rambut, kulit, mata, ...) karakter slot ini. */
+    override fun worldSlotEditLook(slot: Int) {
+        viewModelScope.launch {
+            characterRepo.selectSlot(slot)
+            closeCharacter()
+            updateWorld { it.copy(activeSlot = slot, stage = WorldStage.CREATE, createOnly = false, fromLogin = true, draftLook = null, draftName = null) }
+        }
+    }
+
     override fun worldDeleteSlot(slot: Int) {
         viewModelScope.launch {
             characterRepo.deleteSlot(slot)
@@ -1060,6 +1078,40 @@ class LauncherViewModel(
     }
 
     override fun worldPlay3D(area: WorldArea) {
+        val s = session3D(area)
+        soundManager.play(SaoSfx.ALERT)
+        if (!systemActions.launch3D(s)) showInfo("Dunia 3D gagal dibuka.")
+    }
+
+    /** Tampilan Change Look untuk model 3D (warna sudah dalam hex RRGGBB). */
+    private fun look3d(l: AvatarLook): org.json.JSONObject {
+        fun hex(v: Long) = String.format("%06X", (v and 0xFFFFFF))
+        fun pick(list: List<Long>, i: Int) = hex(list[i.coerceIn(0, list.size - 1)])
+        return org.json.JSONObject()
+            .put("hair", pick(com.aincrad.launcher.domain.model.AvatarPalette.hair, l.hairColor))
+            .put("skin", pick(com.aincrad.launcher.domain.model.AvatarPalette.skin, l.skinTone))
+            .put("eye", pick(com.aincrad.launcher.domain.model.AvatarPalette.eyes, l.eyeColor))
+            .put("outfit", pick(com.aincrad.launcher.domain.model.AvatarPalette.outfit, l.outfitColor))
+            .put("style", l.hairStyle.name).put("gender", l.gender.name).put("race", l.race.name).put("hood", l.mageHood)
+    }
+
+    /** Pratinjau 3D dari Change Look: model dengan tampilan yang sedang diedit (belum disimpan). */
+    override fun worldPreview3D(look: AvatarLook, name: String) {
+        updateWorld { it.copy(draftLook = look, draftName = name) }
+        val dir = systemActions.char3dDir("preview")
+        dir.deleteRecursively()
+        val s = session3D(WorldArea.PLAINS)
+            .put("preview", true)
+            .put("cls", look.charClass.name)
+            .put("look", look3d(look))
+            .put("portraitDir", dir.absolutePath)
+        if (name.isNotBlank()) s.put("name", name)
+        soundManager.play(SaoSfx.MENU_OPEN)
+        if (!systemActions.launch3D(s)) showInfo("Dunia 3D gagal dibuka.")
+    }
+
+
+    private fun session3D(area: WorldArea): org.json.JSONObject {
         val c = uiState.value.character
         val locked = org.json.JSONArray()
         WorldArea.entries.forEach { a ->
@@ -1184,8 +1236,28 @@ class LauncherViewModel(
                     if (n > 0) arr.put(org.json.JSONObject().put("id", id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name)).put("n", n))
                 }
             })
-        soundManager.play(SaoSfx.ALERT)
-        if (!systemActions.launch3D(s)) showInfo("Dunia 3D gagal dibuka.")
+            .put("look", look3d(c.look))
+            .put("mounts", org.json.JSONArray().also { arr ->
+                c.ownedMounts.mapNotNull { com.aincrad.launcher.domain.model.Mounts.get(it) }.forEach { m ->
+                    arr.put(org.json.JSONObject().put("id", m.id).put("name", com.aincrad.launcher.ui.i18n.tr(m.name)).put("kind", m.kind.name)
+                        .put("speed", m.speedBonus.toDouble()).put("desc", com.aincrad.launcher.ui.i18n.tr(m.description)))
+                }
+            })
+            .put("mount", c.mount ?: "")
+            .put("pets", org.json.JSONArray().also { arr ->
+                c.pets.keys.mapNotNull { com.aincrad.launcher.domain.model.Pets.get(it) }.forEach { p ->
+                    arr.put(org.json.JSONObject().put("id", p.id).put("name", com.aincrad.launcher.ui.i18n.tr(p.name)).put("kind", p.kind.name)
+                        .put("desc", "${p.quality.name.lowercase().replaceFirstChar { it.uppercase() }} · ${p.buffStat.name} +${p.buff}"))
+                }
+            })
+            .put("pet", c.activePet ?: "")
+            .put("guide", org.json.JSONArray().also { arr ->
+                com.aincrad.launcher.ui.world.guideTopics3d(c, if (area.city) area else WorldArea.TOWN).forEach { (t, x) ->
+                    arr.put(org.json.JSONObject().put("t", t).put("x", x))
+                }
+            })
+            .put("portraitDir", systemActions.char3dDir("slot${characterRepo.currentSlot}").absolutePath)
+        return s
     }
 
     /** Terapkan hasil dunia 3D: EXP/Gold/drop tiap kill, lalu tujuan saat keluar (kota). */
@@ -1202,6 +1274,16 @@ class LauncherViewModel(
             if (k.has("state")) {
                 val st = k.optString("state", "")
                 if (st.isNotBlank()) viewModelScope.launch { characterRepo.setW3dState(st) }
+                return@forEach
+            }
+            if (k.has("mount")) {
+                val id = k.optString("mount", "").ifBlank { null }
+                viewModelScope.launch { characterRepo.setMount(id) }
+                return@forEach
+            }
+            if (k.has("pet")) {
+                val id = k.optString("pet", "").ifBlank { null }
+                viewModelScope.launch { characterRepo.setActivePet(id) }
                 return@forEach
             }
             k.optJSONObject("bag")?.let { b ->
@@ -1407,15 +1489,34 @@ class LauncherViewModel(
 
     /** Dari Character Status: buka Character Creation saja. */
     fun editAvatar() {
+        if (local.value.world?.stage == WorldStage.LOGIN) {
+            worldSlotEditLook(characterRepo.currentSlot)
+            return
+        }
         closeMenu()
         local.update { it.copy(isCharacterOpen = false, world = WorldState(stage = WorldStage.CREATE, createOnly = true)) }
     }
 
     override fun saveAvatar(look: AvatarLook, name: String) {
         val createOnly = local.value.world?.createOnly == true
+        val fromLogin = local.value.world?.fromLogin == true
+        val draft = local.value.world?.draftLook
         viewModelScope.launch {
             characterRepo.saveAvatar(look)
             if (name.isNotBlank()) characterRepo.setName(name)
+            // potret 3D akun: pakai hasil pratinjau bila tampilannya sama, selain itu dibuat ulang di dunia 3D
+            val slotDir = systemActions.char3dDir("slot${characterRepo.currentSlot}")
+            val prev = systemActions.char3dDir("preview")
+            runCatching {
+                slotDir.deleteRecursively()
+                if (draft == look && prev.exists()) prev.copyRecursively(slotDir, overwrite = true)
+            }
+            updateWorld { it.copy(draftLook = null, draftName = null) }
+            if (fromLogin) {
+                updateWorld { it.copy(stage = WorldStage.LOGIN, fromLogin = false) }
+                refreshSlots()
+                return@launch
+            }
             if (createOnly) {
                 closeWorld()
                 openCharacter()
@@ -1426,6 +1527,12 @@ class LauncherViewModel(
     }
 
     override fun cancelCreate() {
+        updateWorld { it.copy(draftLook = null, draftName = null) }
+        if (local.value.world?.fromLogin == true) {
+            updateWorld { it.copy(stage = WorldStage.LOGIN, fromLogin = false) }
+            refreshSlots()
+            return
+        }
         if (local.value.world?.createOnly == true) {
             closeWorld()
             openCharacter()

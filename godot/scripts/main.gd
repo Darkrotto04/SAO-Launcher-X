@@ -48,6 +48,7 @@ var exp_now := 0
 var exp_next := 100
 var quests: Array = []
 var party: Array = []
+var _portrait_done := false
 var allies: Array = []       # anggota party yang ikut bertarung (ally.gd), urutan sama dengan party
 var _inn_ctx := {"inn": 0, "name": ""}
 const InnScript = preload("res://scripts/inn.gd")
@@ -88,6 +89,10 @@ func _ready() -> void:
 	if Bridge.bake:
 		set_process(false)
 		add_child(load("res://scripts/bake.gd").new())
+		return
+	if bool(Bridge.session.get("preview", false)):
+		set_process(false)
+		add_child(load("res://scripts/preview.gd").new())
 		return
 	quality = clampi(int(Bridge.session.get("gfx", 1)), 0, 2)
 	quality = clampi(int(setting("gfx", quality)), 0, 2)
@@ -210,6 +215,10 @@ func load_area(id: String, from: String) -> void:
 		player.call("revive", at)
 	cam.call("snap", player.position, face)
 	_spawn_allies()
+	if pet_node == null and str(Bridge.session.get("pet", "")) != "" and pet_id == "":
+		summon_pet(str(Bridge.session["pet"]))
+	elif pet_node:
+		pet_node.position = player.position + Vector3(1.5, 0, -1.5)
 	_gate_cool = 1.5
 	gate_progress = 0.0
 	world.call("update_grass", player.position)
@@ -221,6 +230,16 @@ func load_area(id: String, from: String) -> void:
 		hud.banner(Areas.display_name(id), "Lv %d–%d" % [a["lv"][0], a["lv"][1]] + ("" if Bridge.lang == "en" else " · " + str(a["mood"])))
 	hud.loading = false
 	_loading = false
+	if not _portrait_done:
+		_portrait_done = true
+		_bake_portrait()
+	if travel_goal != "":
+		if travel_goal == area_id:
+			travel_goal = ""
+			hud.toast(Bridge.t("Sampai di tujuan"))
+		else:
+			await get_tree().create_timer(0.6).timeout
+			world_travel(travel_goal)
 
 ## Kota dikunjungi: buka kota berikutnya di rantai dan laporkan ke launcher.
 func _visit_city(id: String) -> void:
@@ -249,6 +268,74 @@ func _spawn_allies() -> void:
 		a.set("yaw", float(player.get("yaw")))
 		allies.append(a)
 
+# --- tunggangan & pet
+var riding_id := ""
+var pet_id := ""
+var pet_node: Node3D = null
+const BeastScript = preload("res://scripts/beast.gd")
+
+func _find_in(key: String, id: String) -> Dictionary:
+	var l = Bridge.session.get(key, [])
+	if l is Array:
+		for e in l:
+			if e is Dictionary and str(e.get("id", "")) == id:
+				return e
+	return {}
+
+func active_ride(tab: String) -> String:
+	return riding_id if tab == "mount" else pet_id
+
+func ride(id: String) -> void:
+	if id == "":
+		player.call("dismount")
+		riding_id = ""
+		return
+	var e := _find_in("mounts", id)
+	if e.is_empty():
+		return
+	if not _stack.is_empty():
+		hud.toast(Bridge.t("Tidak bisa menunggang di dalam bangunan"))
+		return
+	player.call("set_mount", str(e.get("kind", "HORSE")), float(e.get("speed", 0.2)))
+	riding_id = id
+	Bridge.report_event({"mount": id})
+	hud.feed("🐎 " + str(e.get("name", "")))
+
+func summon_pet(id: String) -> void:
+	if pet_node:
+		pet_node.queue_free()
+		pet_node = null
+	pet_id = id
+	Bridge.report_event({"pet": id})
+	if id == "":
+		return
+	var e := _find_in("pets", id)
+	if e.is_empty():
+		pet_id = ""
+		return
+	pet_node = BeastScript.new()
+	pet_node.call("build", str(e.get("kind", "SLIME")), 0.38)
+	add_child(pet_node)
+	pet_node.position = player.position + Vector3(1.5, 0, -1.5)
+	hud.feed("✦ " + str(e.get("name", "")))
+
+func _update_pet(delta: float) -> void:
+	if pet_node == null:
+		return
+	pet_node.visible = _stack.is_empty() or true
+	var py: float = float(player.get("yaw"))
+	var goal: Vector3 = player.position + Vector3(sin(py), 0, cos(py)) * -1.8 + Vector3(cos(py), 0, -sin(py)) * 1.3
+	var to := goal - pet_node.position
+	to.y = 0.0
+	var mv := to.length() > 0.4
+	if to.length() > 25.0:
+		pet_node.position = goal
+	elif mv:
+		pet_node.position += to * clampf(delta * 3.5, 0.0, 1.0)
+		pet_node.rotation.y = lerp_angle(pet_node.rotation.y, atan2(to.x, to.z), clampf(delta * 8.0, 0.0, 1.0))
+	pet_node.position.y = float(world.call("height_at", pet_node.position.x, pet_node.position.z))
+	pet_node.call("animate", delta, mv)
+
 ## Anggota party ke-i (atau null) untuk bingkai HUD.
 func ally_of(i: int) -> Node3D:
 	return allies[i] if i < allies.size() and is_instance_valid(allies[i]) else null
@@ -262,6 +349,139 @@ func _spawn(stats: Dictionary, pos: Vector3) -> void:
 # ---------------------------------------------------------------------------
 # API untuk pemain / monster / HUD
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Jalan otomatis (ketuk peta) & perjalanan antar area (peta dunia)
+# ---------------------------------------------------------------------------
+var nav_goal := Vector3.INF
+var travel_goal := ""
+
+## Rute di kota lewat graf jalan (A*), di field garis lurus.
+func plan_path(from: Vector3, to: Vector3) -> Array:
+	var tw = world.get("town") if world else null
+	if tw == null or (tw.graph_pts as Array).size() < 2:
+		return [to]
+	var pts: Array = tw.graph_pts
+	var adj: Array = tw.graph_adj
+	var f2 := Vector2(from.x, from.z)
+	var t2 := Vector2(to.x, to.z)
+	var a := -1
+	var b := -1
+	var da := 1e9
+	var db := 1e9
+	for i in pts.size():
+		var p: Vector2 = pts[i]
+		var d1 := p.distance_to(f2)
+		var d2 := p.distance_to(t2)
+		if d1 < da:
+			da = d1
+			a = i
+		if d2 < db:
+			db = d2
+			b = i
+	if a < 0 or b < 0 or f2.distance_to(t2) < da + db:
+		return [to]
+	# A*
+	var open := [a]
+	var came := {}
+	var g := {a: 0.0}
+	var fscore := {a: (pts[a] as Vector2).distance_to(pts[b])}
+	var closed := {}
+	var guard := 0
+	while not open.is_empty() and guard < 6000:
+		guard += 1
+		var cur: int = open[0]
+		for o in open:
+			if float(fscore.get(o, 1e9)) < float(fscore.get(cur, 1e9)):
+				cur = o
+		if cur == b:
+			break
+		open.erase(cur)
+		closed[cur] = true
+		for nb in adj[cur]:
+			if closed.has(nb):
+				continue
+			var ng: float = float(g[cur]) + (pts[cur] as Vector2).distance_to(pts[nb])
+			if ng < float(g.get(nb, 1e9)):
+				came[nb] = cur
+				g[nb] = ng
+				fscore[nb] = ng + (pts[nb] as Vector2).distance_to(pts[b])
+				if not open.has(nb):
+					open.append(nb)
+	if not came.has(b) and a != b:
+		return [to]
+	var chain := [b]
+	var k := b
+	while came.has(k):
+		k = came[k]
+		chain.push_front(k)
+	var out := []
+	var step := 0
+	for idx in chain:
+		step += 1
+		if step % 2 == 0 or idx == b:
+			var q: Vector2 = pts[idx]
+			out.append(Vector3(q.x, 0, q.y))
+	out.append(to)
+	return out
+
+## Ketuk peta: jalan ke titik dunia p.
+func walk_to(p: Vector3, silent := false) -> void:
+	if not player.get("alive") or (not silent and not world.call("walkable", p.x, p.z)):
+		if not silent:
+			hud.toast(Bridge.t("Tidak bisa ke sana"))
+		return
+	p.y = world.call("height_at", p.x, p.z)
+	nav_goal = p
+	player.call("walk_path", plan_path(player.position, p), func(): nav_goal = Vector3.INF)
+	fx.call("ring", p, Color(0.4, 0.9, 1.0), 2.2, 0.8)
+	if not silent:
+		hud.feed("➜ " + Bridge.t("Berjalan ke titik tujuan"))
+
+## Rute area (BFS) dari area sekarang ke id. Kosong bila tidak ada.
+func area_route(id: String) -> Array:
+	var prev := {area_id: ""}
+	var q := [area_id]
+	var locked: Array = Bridge.session.get("locked", [])
+	while not q.is_empty():
+		var cur: String = q.pop_front()
+		if cur == id:
+			break
+		for nb in Areas.neighbors(cur):
+			if prev.has(nb) or (nb in locked and nb != id):
+				continue
+			prev[nb] = cur
+			q.append(nb)
+	if not prev.has(id):
+		return []
+	var route := [id]
+	while str(prev[route[0]]) != "":
+		route.push_front(prev[route[0]])
+	return route
+
+## Peta dunia: berjalan ke area id lewat gerbang-gerbang (lanjut otomatis setelah tiap gerbang).
+func world_travel(id: String) -> void:
+	if id == area_id:
+		travel_goal = ""
+		hud.toast(Bridge.t("Kamu sudah di sini"))
+		return
+	var locked: Array = Bridge.session.get("locked", [])
+	if id in locked:
+		hud.toast(Bridge.t("Area ini masih terkunci"))
+		return
+	var route := area_route(id)
+	if route.size() < 2:
+		hud.toast(Bridge.t("Tidak ada jalan ke sana"))
+		return
+	var next: String = route[1]
+	for gt in world.get("gates"):
+		if str(gt["id"]) == next:
+			travel_goal = id
+			var gp: Vector3 = gt["pos"]
+			walk_to(gp, true)
+			hud.feed("➜ %s %s (%d %s)" % [Bridge.t("Menuju"), Areas.display_name(id), route.size() - 1, Bridge.t("gerbang")])
+			return
+	hud.toast(Bridge.t("Gerbang tidak ditemukan"))
 
 func in_safe_zone(p: Vector3) -> bool:
 	if world == null:
@@ -397,7 +617,18 @@ func preview_stats(g: Dictionary) -> Vector3i:
 			rh += float(it.get("rH", 0))
 	return Vector3i(maxi(1, int(ra * float(s.get("atkMul", 1.0)))), maxi(0, int(rd * float(s.get("defMul", 1.0)))), maxi(1, int(rh * float(s.get("hpMul", 1.0)))))
 
+## Potret karakter (tampilan + perlengkapan) untuk layar pilih akun launcher.
+var _pb_node: Node = null
+func _bake_portrait() -> void:
+	var dir := str(Bridge.session.get("portraitDir", ""))
+	if dir == "" or (_pb_node != null and is_instance_valid(_pb_node)):
+		return
+	_pb_node = load("res://scripts/portrait.gd").new()
+	add_child(_pb_node)
+	_pb_node.call("run", Bridge.session, dir)
+
 func _refresh_gear_look() -> void:
+	_bake_portrait.call_deferred()
 	var h := hidden_gear()
 	charview.call("set_hidden", h)
 	player.call("apply_hidden", h)
@@ -743,7 +974,9 @@ func on_button(b: String) -> void:
 			player.call("cast_slot", int(b.substr(1)) - 1)
 		"hp", "mp":
 			player.call("use_potion", b)
-		"status", "bag", "map", "quest", "questm", "skills", "left_x", "settings", "mall", "trade", "social", "event":
+		"jump":
+			player.call("jump")
+		"status", "bag", "map", "quest", "questm", "skills", "left_x", "settings", "mall", "trade", "social", "event", "ride", "team":
 			hud.call("toggle_panel", b)
 		"dodge":
 			player.call("dodge", hud.move, cam.get("yaw"))
@@ -785,6 +1018,9 @@ func _do_action() -> void:
 			# layanan NPC (toko, tempa, quest, kandang, guru kelas, master job) dibuka di atas dunia 3D;
 			# launcher menampilkan dialog NPC lalu kembali ke sini tanpa memuat ulang dunia.
 			var role := str(_interact_item.get("role", ""))
+			if role == "GUIDE" and Bridge.session.get("guide", []) is Array and not (Bridge.session.get("guide", []) as Array).is_empty():
+				open_guide(-1)
+				return
 			if role == "":
 				var ik := str(world.get("kind")) if world.get("is_interior") else ""
 				role = {"shop": "ALCHEMIST", "smith": "SMITH", "church": "QUEST", "hall": "QUEST"}.get(ik, "QUEST")
@@ -876,6 +1112,8 @@ func _do_action() -> void:
 func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> void:
 	if _loading:
 		return
+	if riding_id != "":
+		ride("")
 	_loading = true
 	hud.loading = true
 	hud.loading_text = Bridge.t("Masuk") + " " + Bridge.t(label) + "…"
@@ -944,13 +1182,32 @@ func _exit_interior() -> void:
 var _dialog_cb: Callable = Callable()
 var _dialog_opts: Array = []
 
-func open_dialog(title: String, text: String, opts: Array, cb: Callable) -> void:
+func open_dialog(title: String, text: String, opts: Array, cb: Callable, who := {}) -> void:
 	_dialog_opts = opts
 	_dialog_cb = cb
 	var labels := []
 	for o in opts:
 		labels.append(str(o[0]))
-	hud.call("show_dialog", title, text, labels)
+	if who.is_empty() and not _interact_item.is_empty():
+		who = {"name": Bridge.t(str(_interact_item.get("npc", _interact_item.get("label", title)))), "title": title,
+			"model": str(_interact_item.get("model", "")), "tint": _interact_item.get("tint", Color(1, 1, 1))}
+	hud.call("show_dialog", title, text, labels, who)
+
+## Pemandu Dunia langsung di dunia 3D: topik sebagai tombol, isi di kanan potret.
+func open_guide(topic: int) -> void:
+	var topics: Array = Bridge.session.get("guide", [])
+	var opts := []
+	for k in topics.size():
+		opts.append([("▸" if k == topic else "") + str(topics[k].get("t", "")), "t%d" % k])
+	opts.append([Bridge.t("Tutup"), ""])
+	var text := Bridge.t("Halo, %s! Ada yang ingin kamu ketahui tentang Aincrad?") % str(Bridge.session.get("name", ""))
+	if topic >= 0 and topic < topics.size():
+		text = str(topics[topic].get("x", ""))
+	open_dialog(Bridge.t("Pemandu Dunia"), text, opts, _guide_pick, {"name": "Yui", "title": Bridge.t("Pemandu Dunia"), "model": "Mage"})
+
+func _guide_pick(v: String) -> void:
+	if v.begins_with("t"):
+		open_guide(int(v.substr(1)))
 
 func dialog_choice(i: int) -> void:
 	hud.call("hide_dialog")
@@ -1044,6 +1301,7 @@ func _process(delta: float) -> void:
 		tw.player_pos = player.position
 	for m in monsters:
 		(m as Node3D).call("update", delta, player)
+	_update_pet(delta)
 	var inside := not _stack.is_empty()
 	for a in allies:
 		(a as Node3D).visible = not inside
@@ -1247,6 +1505,39 @@ func _smoke_step() -> void:
 			elif _smoke_f == 59:
 				_shot("HUD_bag_gear")
 				hud.call("toggle_panel", "bag")
+				ride("pony")
+				player.call("jump")
+				hud.call("toggle_panel", "map")
+			elif _smoke_f == 60:
+				_shot("HUD_wmap")
+				hud.set("panel", "lmap")
+			elif _smoke_f == 61:
+				_shot("HUD_lmap")
+				hud.set("panel", "")
+				walk_to(player.position + Vector3(12, 0, 6))
+				world_travel("LAKE")
+				hud.call("toggle_panel", "ride")
+			elif _smoke_f == 62:
+				_shot("HUD_ride")
+				hud.call("toggle_panel", "ride")
+				hud.call("toggle_panel", "team")
+			elif _smoke_f == 63:
+				_shot("HUD_team")
+				hud.call("toggle_panel", "team")
+				open_guide(1)
+			elif _smoke_f == 64:
+				_shot("HUD_guide")
+				dialog_choice(99)
+				hud.call("hide_dialog")
+				player.call("dodge", Vector2(1, 0), cam.get("yaw"))
+				player.call("dodge", Vector2(1, 0), cam.get("yaw"))
+				print("SMOKE ui3 ok ride=%s pet=%s goal=%s air=%s" % [riding_id, pet_id, travel_goal, str(player.get("airborne"))])
+				travel_goal = ""
+				player.set("nav_path", [])
+				ride("")
+				hud.set("left_tab", "chat")
+			elif _smoke_f == 65:
+				_shot("HUD_left_chat")
 		if Areas.is_city(area_id):
 			if _smoke_f == 51:
 				var tw3 = world.get("town")

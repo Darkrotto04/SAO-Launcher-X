@@ -52,6 +52,12 @@ class Sao3DActivity : FragmentActivity(), GodotHost {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // dunia 3D selalu landscape (juga setelah kembali dari layanan NPC 2D)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(World3dLink.EXTRA_SESSION)?.let { s ->

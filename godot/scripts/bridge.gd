@@ -5,7 +5,8 @@ extends Node
 var plugin: Object = null
 var session: Dictionary = {}
 var smoke := false
-var bake := false            # --bake: render potret 3D kelas untuk layar akun launcher lalu keluar
+var bake := false
+var _preview_test := false   # --preview: uji mode pratinjau di CI            # --bake: render potret 3D kelas untuk layar akun launcher lalu keluar
 var lang := "id"
 ## Status dunia 3D yang disimpan launcher per karakter (penginapan, villa, barang titipan).
 var state: Dictionary = {}
@@ -326,11 +327,62 @@ const EN := {
 	"tumbang · bangkit 20 dtk": "down · revives in 20 s",
 	"Dilepas": "Removed",
 	"Skill dilepas dari slot": "Skill removed from slot",
+	"PETA AREA": "AREA MAP",
+	"PETA DUNIA": "WORLD MAP",
+	"Ketuk peta untuk berjalan ke titik itu": "Tap the map to walk there",
+	"Ketuk area untuk berjalan ke sana lewat gerbang": "Tap an area to travel there through the gates",
+	"terkunci": "locked",
+	"KAMU": "YOU",
+	"TUNGGANGAN & PET": "MOUNTS & PETS",
+	"Tunggangan": "Mount",
+	"Pet": "Pet",
+	"Belum punya tunggangan · beli di Kandang kota": "No mount yet · buy one at a city stable",
+	"Belum punya pet": "No pet yet",
+	"AKTIF": "ACTIVE",
+	"TURUN": "DISMOUNT",
+	"NAIK": "RIDE",
+	"SIMPAN PET": "DISMISS PET",
+	"PANGGIL PET": "SUMMON PET",
+	"TIM": "TEAM",
+	"Party": "Party",
+	"Guild": "Guild",
+	"Ketua": "Leader",
+	"Sewa teman party di Kedai Petualang (Urbus) · maks 3": "Hire party members at the Adventurers' Tavern (Urbus) · max 3",
+	"Belum bergabung dengan guild": "Not in a guild yet",
+	"Guild (buat, cari, undang, obrolan guild) hadir bersama mode online.": "Guilds (create, search, invite, guild chat) arrive with online mode.",
+	"BUAT GUILD": "CREATE GUILD",
+	"CARI GUILD": "FIND GUILD",
+	"GUILD": "GUILD",
+	"Party kosong": "Party empty",
+	"Sewa teman di Kedai Petualang (Urbus)": "Hire allies at the Adventurers' Tavern (Urbus)",
+	"Guild hadir bersama mode online": "Guilds arrive with online mode",
+	"Belum ada pesan": "No messages yet",
+	"TUNGGANG": "RIDE",
+	"Tidak bisa ke sana": "Can't go there",
+	"Berjalan ke titik tujuan": "Walking to the destination",
+	"Kamu sudah di sini": "You are already here",
+	"Area ini masih terkunci": "This area is still locked",
+	"Tidak ada jalan ke sana": "No route there",
+	"gerbang": "gates",
+	"Gerbang tidak ditemukan": "Gate not found",
+	"Sampai di tujuan": "Arrived",
+	"Tidak bisa menunggang di dalam bangunan": "Can't ride indoors",
+	"Halo, %s! Ada yang ingin kamu ketahui tentang Aincrad?": "Hello, %s! Anything you want to know about Aincrad?",
+	"PRATINJAU 3D": "3D PREVIEW",
+	"Geser untuk memutar · cubit untuk zoom": "Drag to rotate · pinch to zoom",
+	"Santai": "Relaxed",
+	"Siaga": "Ready",
+	"Lari": "Run",
+	"Serang": "Attack",
+	"Sorak": "Cheer",
 }
 
 func _ready() -> void:
 	smoke = "--smoke" in OS.get_cmdline_user_args()
 	bake = "--bake" in OS.get_cmdline_user_args()
+	if "--preview" in OS.get_cmdline_user_args():
+		smoke = false
+		_preview_test = true
 	if Engine.has_singleton("SaoBridge"):
 		plugin = Engine.get_singleton("SaoBridge")
 		var raw: String = plugin.call("getSession")
@@ -353,6 +405,12 @@ func _ready() -> void:
 			"party": [{"id": "bram", "name": "Bram si Perisai", "role": "Penjaga", "kind": "TANK", "lv": 12, "hp": 460, "atk": 38, "def": 34},
 				{"id": "lysa", "name": "Lysa Cahaya", "role": "Penyembuh", "kind": "HEALER", "lv": 12, "hp": 290, "atk": 26, "def": 22},
 				{"id": "kai", "name": "Kai Panah", "role": "Pemanah", "kind": "RANGER", "lv": 12, "hp": 290, "atk": 50, "def": 22}],
+			"mounts": [{"id": "pony", "name": "Kuda Poni", "kind": "HORSE", "speed": 0.3, "desc": "Tunggangan pemula."}, {"id": "griffin", "name": "Griffin", "kind": "GRIFFIN", "speed": 0.6, "desc": "Bersayap."}],
+			"mount": "pony",
+			"pets": [{"id": "pixie", "name": "Pixie", "kind": "FAIRY", "desc": "Common · LUK +2"}, {"id": "fox", "name": "Kitsune", "kind": "FOX", "desc": "Rare · AGI +4"}],
+			"pet": "pixie",
+			"look": {"hair": "B3261E", "skin": "F1C27D", "eye": "2BB3A0", "outfit": "1E3A6B", "style": "SPIKY", "gender": "MALE", "race": "ELF"},
+			"guide": [{"t": "DUNIA SAO", "x": "Selamat datang di Aincrad."}, {"t": "KONTROL", "x": "Joystick kiri untuk berjalan, tombol kanan untuk menyerang. Ketuk HINDAR dua kali untuk roll."}, {"t": "QUEST", "x": "Ambil quest dari NPC bertanda."}],
 			"atk0": 62, "def0": 36, "hp0": 640, "atkMul": 0.62, "defMul": 0.38, "hpMul": 1.0,
 			"equipped": {"WEAPON": "iron_sword", "ARMOR": "chain_mail", "HEAD": "iron_helm", "SHIELD": "buckler"},
 			"hidden": [], "crit": 12,
@@ -371,6 +429,8 @@ func _ready() -> void:
 			"quests": [{"title": "Ujian Knight Rank 2: Latihan", "type": "KILL", "target": "treant", "prog": 3, "count": 15, "cat": "SPECIAL"},
 				{"title": "Babi Perusak Ladang", "type": "KILL", "target": "boar", "prog": 1, "count": 5, "cat": "SIDE"}],
 		}
+	if _preview_test:
+		session["preview"] = true
 	lang = str(session.get("lang", "id"))
 	var st = JSON.parse_string(str(session.get("w3d", "{}")))
 	if typeof(st) == TYPE_DICTIONARY:

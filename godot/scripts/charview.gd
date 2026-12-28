@@ -4,6 +4,7 @@ extends Node
 ## HUD menggambar teksturnya; dibuat saat jendela dibuka dan dibebaskan saat ditutup.
 
 const Chars = preload("res://scripts/chars.gd")
+const Look = preload("res://scripts/look.gd")
 const HELMS := ["Knight_Helmet", "Mage_Hat", "Barbarian_Hat", "Rogue_Hood"]
 const SHIELDS := ["Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "Barbarian_Round_Shield"]
 
@@ -76,6 +77,7 @@ func open(cls_data: Dictionary, cls: String, hidden: Array) -> void:
 		pivot.add_child(model)
 		if cls == "CLERIC":
 			Chars.tint(d["meshes"], Color(1.15, 1.1, 1.0))
+		Look.apply(model, Bridge.session.get("look", {}), cls)
 		Chars.play_any(anim, ["Idle", "Idle_B"])
 	set_hidden(hidden)
 
@@ -120,6 +122,7 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 			if on:
 				has_helm = true
 				_tint_node(c, look["HEAD"], 0.45, 0.0)
+	Look.set_helm(m, has_helm)
 	for n in SHIELDS:
 		if base_hide.has(n):
 			continue
@@ -155,6 +158,15 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 static func _tint_node(n: Node, rarity: String, k: float, glow: float) -> void:
 	var mi := n as MeshInstance3D
 	if mi == null or mi.mesh == null:
+		return
+	if mi.has_meta("look_mat"):
+		# bagian tubuh memakai shader tampilan: cukup ubah warna kalinya
+		var lb = mi.get_meta("look_base")
+		var bc: Color = (lb as StandardMaterial3D).albedo_color if lb is StandardMaterial3D else Color.WHITE
+		var rc: Color = RARITY_COL.get(rarity, Color.WHITE)
+		var sm: ShaderMaterial = mi.get_meta("look_mat")
+		sm.set_shader_parameter("tint", bc * (Color.WHITE if rarity == "" else Color.WHITE.lerp(rc, k)))
+		sm.set_shader_parameter("emit_e", 0.0)
 		return
 	if not mi.has_meta("orig_mats"):
 		var arr := []
