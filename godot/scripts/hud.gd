@@ -497,9 +497,9 @@ func _draw() -> void:
 	draw_arc(jk, 36, 0, TAU, 32, Color(1, 1, 1, 0.8), 2.0)
 	# --- klaster tempur (ikon bergambar)
 	var cls := str(p.get("cls"))
-	_draw_icon_button("attack", "atk_" + cls.to_lower(), 0.0, Bridge.t("SERANG"), 0)
+	_draw_icon_button("attack", "atk_" + cls.to_lower(), 0.0, "", 0)
 	var bn := str(p.get("basic_name"))
-	_draw_icon_button("skill", str(BASIC_ICON.get(cls, "crossed_swords")), float(p.get("skill_cd")) / 7.0, bn, int(ceil(float(p.get("skill_cd")))))
+	_draw_icon_button("skill", str(BASIC_ICON.get(cls, "crossed_swords")), float(p.get("skill_cd")) / 7.0, "", int(ceil(float(p.get("skill_cd")))))
 	var sl: Array = p.get("slots")
 	var scd: Array = p.get("slot_cd")
 	for i in 4:
@@ -511,10 +511,10 @@ func _draw() -> void:
 			if ic == "":
 				ic = str(EFF_ICON.get(str(d.get("eff", "")), "crossed_swords"))
 			var low_mp: bool = int(p.get("mp")) < int(d.get("mp", 0))
-			_draw_icon_button(id, ic, float(scd[i]) / cd_total, str(d.get("name", "")), int(ceil(float(scd[i]))), low_mp)
+			_draw_icon_button(id, ic, float(scd[i]) / cd_total, "", int(ceil(float(scd[i]))), low_mp)
 		else:
 			_draw_icon_button(id, "plus", 0.0, "", 0)
-	_draw_icon_button("dodge", "dodge", float(p.get("dodge_cd")) / 1.0, Bridge.t("HINDAR"), 0)
+	_draw_icon_button("dodge", "dodge", float(p.get("dodge_cd")) / 1.0, "", 0)
 	var pc: float = float(p.get("potion_cd")) / 3.0
 	_draw_icon_button("hp", "potion_hp", pc, "", 0, false, _bag_n("hp_potion"))
 	_draw_icon_button("mp", "potion_mp", pc, "", 0, false, _bag_n("mp_potion"))
