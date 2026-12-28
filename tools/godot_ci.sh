@@ -55,6 +55,10 @@ if command -v xvfb-run > /dev/null; then
   SAO_BAKE="" xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
     --resolution 1280x720 --quit-after 1500 -- --preview > preview.log 2>&1
   set -e
+  set +e
+  SAO_BAKE="" xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
+    --resolution 1280x720 --quit-after 1500 -- --creator >> preview.log 2>&1
+  set -e
   grep -E "PREVIEW OK|SCRIPT ERROR|Parse Error" preview.log | head -10 || true
   if grep -qE "SCRIPT ERROR|Parse Error" preview.log; then echo "::error::GDScript error di mode pratinjau"; grep -A3 -E "SCRIPT ERROR|Parse Error" preview.log | head -30; exit 1; fi
   if [ -n "${SAO_SHOTS:-}" ]; then

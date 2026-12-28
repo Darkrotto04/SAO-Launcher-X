@@ -7,6 +7,8 @@ const Chars = preload("res://scripts/chars.gd")
 const PortraitScript = preload("res://scripts/portrait.gd")
 
 var pivot: Node3D
+var model_root: Node3D
+var target_y := 0.95
 var cam: Camera3D
 var anim: AnimationPlayer
 var ui: Control
@@ -82,6 +84,7 @@ func _ready() -> void:
 	ps["hidden"] = hid
 	var d: Dictionary = PortraitScript.build_model(ps)
 	if d["root"]:
+		model_root = d["root"]
 		pivot.add_child(d["root"])
 		anim = d["anim"]
 		Chars.play_any(anim, ["Idle"])
@@ -94,7 +97,7 @@ func _ready() -> void:
 	layer.add_child(ui)
 	# potret untuk layar akun launcher
 	var dir := str(s.get("portraitDir", ""))
-	if dir != "":
+	if dir != "" and not bool(s.get("creator", false)):
 		var pb: Node = PortraitScript.new()
 		add_child(pb)
 		pb.call("run", s, dir)
@@ -107,11 +110,11 @@ func _process(delta: float) -> void:
 		var dir := OS.get_environment("SAO_SHOTS")
 		if dir != "":
 			var img := get_viewport().get_texture().get_image()
-			img.save_png(dir + "/PREVIEW.png")
+			img.save_png(dir + ("/CREATOR.png" if bool(Bridge.session.get("creator", false)) else "/PREVIEW.png"))
 		print("PREVIEW OK")
 		get_tree().quit()
 	pivot.rotation.y = yaw
-	var target := Vector3(0, 0.95, 0)
+	var target := Vector3(0, target_y, 0)
 	cam.position = target + Vector3(0, 0.25, dist)
 	cam.look_at(target)
 	ui.queue_redraw()

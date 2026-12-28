@@ -104,6 +104,14 @@ static func apply(m: Node3D, look: Dictionary, cls := "") -> void:
 				d.albedo_color = col(outfit, Color.WHITE).lightened(0.15)
 				mi2.set_meta("orig_mats", [d])
 				mi2.set_surface_override_material(0, d)
+	# tubuh wanita sedikit lebih ramping
+	var female := str(look.get("gender", "MALE")) == "FEMALE"
+	for ch in m.get_children():
+		if ch is Node3D and not ch.has_meta("base_scale"):
+			ch.set_meta("base_scale", (ch as Node3D).scale)
+		if ch is Node3D:
+			var bs: Vector3 = ch.get_meta("base_scale")
+			(ch as Node3D).scale = Vector3(bs.x * (0.92 if female else 1.0), bs.y, bs.z * (0.92 if female else 1.0))
 	_extras(m, look, hair, skin, cls)
 
 static func _skeleton(m: Node) -> Skeleton3D:

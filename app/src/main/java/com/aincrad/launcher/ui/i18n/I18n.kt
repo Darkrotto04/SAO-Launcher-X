@@ -2608,6 +2608,11 @@ object L {
         m["Ubah tampilan"] = "Change look"
         m["◈ PRATINJAU 3D"] = "◈ 3D PREVIEW"
         m["Model 3D berubah setelah pratinjau"] = "The 3D model updates after the preview"
+        m["Ubah tampilan 3D"] = "Change look (3D)"
+        m["Ubah tampilan 2D (chibi)"] = "Change look (2D chibi)"
+        m["◈ EDIT DI 3D"] = "◈ EDIT IN 3D"
+        m["Model 3D berubah setelah EDIT DI 3D"] = "The 3D model updates after EDIT IN 3D"
+        m["Tampilan karakter disimpan."] = "Character look saved."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

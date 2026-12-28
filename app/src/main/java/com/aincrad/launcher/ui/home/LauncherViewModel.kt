@@ -1095,24 +1095,84 @@ class LauncherViewModel(
             .put("style", l.hairStyle.name).put("gender", l.gender.name).put("race", l.race.name).put("hood", l.mageHood)
     }
 
-    /** Pratinjau 3D dari Change Look: model dengan tampilan yang sedang diedit (belum disimpan). */
+    /** Edit tampilan di 3D dari Change Look (draft ikut kembali ke layar ini). */
     override fun worldPreview3D(look: AvatarLook, name: String) {
         updateWorld { it.copy(draftLook = look, draftName = name) }
         val dir = systemActions.char3dDir("preview")
         dir.deleteRecursively()
-        val s = session3D(WorldArea.PLAINS)
+        launchCreator3d(uiState.value.character, look, name, dir, raceFree = !uiState.value.character.hasCreatedCharacter && local.value.world?.fromLogin != true)
+    }
+
+    /** Layar akun → TAMPILAN: editor tampilan 3D langsung untuk slot ini, disimpan dari dunia 3D. */
+    override fun worldSlotEditLook3d(slot: Int) {
+        viewModelScope.launch {
+            characterRepo.selectSlot(slot)
+            closeCharacter()
+            updateWorld { it.copy(activeSlot = slot, draftLook = null, draftName = null) }
+            val c = characterRepo.character.first()
+            look3dSlot = slot
+            launchCreator3d(c, c.look, c.name, systemActions.char3dDir("slot$slot"), raceFree = false)
+        }
+    }
+
+    /** Slot yang tampilannya sedang diedit di editor 3D dari layar akun (-1 = dari Change Look). */
+    private var look3dSlot = -1
+
+    private fun launchCreator3d(c: CharacterState, look: AvatarLook, name: String, dir: java.io.File, raceFree: Boolean) {
+        fun hexes(list: List<Long>) = org.json.JSONArray().also { a -> list.forEach { a.put(String.format("%06X", it and 0xFFFFFF)) } }
+        val P = com.aincrad.launcher.domain.model.AvatarPalette
+        val opts = org.json.JSONObject()
+            .put("hair", hexes(P.hair)).put("skin", hexes(P.skin)).put("eye", hexes(P.eyes)).put("outfit", hexes(P.outfit))
+            .put("styles", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.HairStyle.entries.forEach { h -> a.put(org.json.JSONObject().put("id", h.name).put("label", com.aincrad.launcher.ui.i18n.tr(h.label))) } })
+            .put("genders", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Gender.entries.forEach { g -> a.put(org.json.JSONObject().put("id", g.name).put("label", com.aincrad.launcher.ui.i18n.tr(g.label))) } })
+            .put("races", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Race.entries.forEach { r -> a.put(org.json.JSONObject().put("id", r.name).put("label", com.aincrad.launcher.ui.i18n.tr(r.label))) } })
+            .put("raceFree", raceFree)
+        val idx = org.json.JSONObject()
+            .put("hair", look.hairColor).put("skin", look.skinTone).put("eye", look.eyeColor).put("outfit", look.outfitColor)
+            .put("style", look.hairStyle.name).put("gender", look.gender.name).put("race", look.race.name).put("hood", look.mageHood)
+        val s = session3D(WorldArea.PLAINS, c)
             .put("preview", true)
+            .put("creator", true)
             .put("cls", look.charClass.name)
             .put("look", look3d(look))
+            .put("lookIdx", idx)
+            .put("creatorOpts", opts)
             .put("portraitDir", dir.absolutePath)
         if (name.isNotBlank()) s.put("name", name)
         soundManager.play(SaoSfx.MENU_OPEN)
         if (!systemActions.launch3D(s)) showInfo("Dunia 3D gagal dibuka.")
     }
 
+    /** Hasil editor tampilan 3D: {hair, skin, eye, outfit (indeks), style, gender, race, hood}. */
+    private fun applyLook3d(o: org.json.JSONObject) {
+        val world = local.value.world
+        val base = world?.draftLook ?: uiState.value.character.look
+        fun <E : Enum<E>> en(v: String, all: Array<E>, def: E) = all.firstOrNull { it.name == v } ?: def
+        val look = base.copy(
+            hairColor = o.optInt("hair", base.hairColor), skinTone = o.optInt("skin", base.skinTone),
+            eyeColor = o.optInt("eye", base.eyeColor), outfitColor = o.optInt("outfit", base.outfitColor),
+            hairStyle = en(o.optString("style", base.hairStyle.name), com.aincrad.launcher.domain.model.HairStyle.entries.toTypedArray(), base.hairStyle),
+            gender = en(o.optString("gender", base.gender.name), com.aincrad.launcher.domain.model.Gender.entries.toTypedArray(), base.gender),
+            race = en(o.optString("race", base.race.name), com.aincrad.launcher.domain.model.Race.entries.toTypedArray(), base.race),
+            mageHood = o.optBoolean("hood", base.mageHood),
+        )
+        if (world?.stage == WorldStage.CREATE && look3dSlot < 0) {
+            updateWorld { it.copy(draftLook = look) }
+            return
+        }
+        val slot = look3dSlot
+        look3dSlot = -1
+        viewModelScope.launch {
+            // ras hanya boleh berubah saat karakter baru dibuat
+            characterRepo.saveAvatar(look.copy(race = uiState.value.character.look.race.takeIf { uiState.value.character.hasCreatedCharacter } ?: look.race))
+            if (slot >= 0) refreshSlots()
+            showInfo("Tampilan karakter disimpan.")
+        }
+    }
 
-    private fun session3D(area: WorldArea): org.json.JSONObject {
-        val c = uiState.value.character
+
+    private fun session3D(area: WorldArea, cOverride: CharacterState? = null): org.json.JSONObject {
+        val c = cOverride ?: uiState.value.character
         val locked = org.json.JSONArray()
         WorldArea.entries.forEach { a ->
             val lock = !com.aincrad.launcher.ui.world.floorOpen(c, a.floor) ||
@@ -1274,6 +1334,10 @@ class LauncherViewModel(
             if (k.has("state")) {
                 val st = k.optString("state", "")
                 if (st.isNotBlank()) viewModelScope.launch { characterRepo.setW3dState(st) }
+                return@forEach
+            }
+            k.optJSONObject("look_set")?.let { o ->
+                applyLook3d(o)
                 return@forEach
             }
             if (k.has("mount")) {
@@ -1528,7 +1592,7 @@ class LauncherViewModel(
 
     override fun cancelCreate() {
         updateWorld { it.copy(draftLook = null, draftName = null) }
-        if (local.value.world?.fromLogin == true) {
+        if (local.value.world?.fromLogin == true || !uiState.value.character.hasCreatedCharacter) {
             updateWorld { it.copy(stage = WorldStage.LOGIN, fromLogin = false) }
             refreshSlots()
             return

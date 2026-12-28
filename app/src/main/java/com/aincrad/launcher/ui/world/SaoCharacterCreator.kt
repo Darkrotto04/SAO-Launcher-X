@@ -194,7 +194,7 @@ fun SaoCharacterCreator(
                     Text(if (isFirstTime) "BUAT KARAKTER" else "UBAH TAMPILAN", style = SaoTypography.chip, color = Color.White)
                     Text("${playerName.uppercase()} · ${look.race.label} · ${look.charClass.label}", style = SaoTypography.itemCaption, color = Color(0xFFFFE082), maxLines = 1)
                 }
-                if (!isFirstTime) {
+                run {
                     Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0x66000000))
@@ -207,7 +207,7 @@ fun SaoCharacterCreator(
             // Pratinjau 3D: buka model 3D dengan tampilan yang sedang diedit
             Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 64.dp, end = 10.dp), horizontalAlignment = Alignment.End) {
                 Text(
-                    "◈ PRATINJAU 3D",
+                    "◈ EDIT DI 3D",
                     style = SaoTypography.chip,
                     color = Color(0xFF0B1424),
                     modifier = Modifier.clip(ChipShape)
@@ -216,7 +216,7 @@ fun SaoCharacterCreator(
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
                 if (show3d && look != initial) {
-                    Text("Model 3D berubah setelah pratinjau", style = SaoTypography.itemCaption, color = Color.White,
+                    Text("Model 3D berubah setelah EDIT DI 3D", style = SaoTypography.itemCaption, color = Color.White,
                         modifier = Modifier.padding(top = 4.dp).clip(ChipShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp))
                 }
             }

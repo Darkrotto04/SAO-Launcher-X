@@ -6,7 +6,8 @@ var plugin: Object = null
 var session: Dictionary = {}
 var smoke := false
 var bake := false
-var _preview_test := false   # --preview: uji mode pratinjau di CI            # --bake: render potret 3D kelas untuk layar akun launcher lalu keluar
+var _preview_test := false   # --preview: uji mode pratinjau di CI
+var _creator_test := false            # --bake: render potret 3D kelas untuk layar akun launcher lalu keluar
 var lang := "id"
 ## Status dunia 3D yang disimpan launcher per karakter (penginapan, villa, barang titipan).
 var state: Dictionary = {}
@@ -375,14 +376,32 @@ const EN := {
 	"Lari": "Run",
 	"Serang": "Attack",
 	"Sorak": "Cheer",
+	"UBAH TAMPILAN 3D": "CHANGE LOOK 3D",
+	"TUBUH": "BODY",
+	"WAJAH": "FACE",
+	"RAMBUT": "HAIR",
+	"PAKAIAN": "OUTFIT",
+	"Gender": "Gender",
+	"Ras": "Race",
+	"Ras terkunci setelah karakter dibuat": "Race is locked after the character is created",
+	"Warna kulit": "Skin colour",
+	"Warna mata": "Eye colour",
+	"Gaya rambut": "Hair style",
+	"Warna rambut": "Hair colour",
+	"Warna pakaian (jubah)": "Outfit colour (cape)",
+	"Bentuk zirah, helm dan senjata mengikuti perlengkapan yang dipakai.": "Armour, helmet and weapon shapes follow the equipped gear.",
+	"BATAL": "CANCEL",
+	"MENYIMPAN…": "SAVING…",
+	"SIMPAN": "SAVE",
 }
 
 func _ready() -> void:
 	smoke = "--smoke" in OS.get_cmdline_user_args()
 	bake = "--bake" in OS.get_cmdline_user_args()
-	if "--preview" in OS.get_cmdline_user_args():
+	if "--preview" in OS.get_cmdline_user_args() or "--creator" in OS.get_cmdline_user_args():
 		smoke = false
 		_preview_test = true
+		_creator_test = "--creator" in OS.get_cmdline_user_args()
 	if Engine.has_singleton("SaoBridge"):
 		plugin = Engine.get_singleton("SaoBridge")
 		var raw: String = plugin.call("getSession")
@@ -431,6 +450,14 @@ func _ready() -> void:
 		}
 	if _preview_test:
 		session["preview"] = true
+	if _creator_test:
+		session["creator"] = true
+		session["lookIdx"] = {"hair": 4, "skin": 1, "eye": 1, "outfit": 2, "style": "TWIN_TAILS", "gender": "FEMALE", "race": "ELF"}
+		session["creatorOpts"] = {"hair": ["1C1C22", "5D3A1A", "E8C66A", "C9CED6", "B3261E", "2F6FD6", "F48FB1", "2E7D32"],
+			"skin": ["FFE3CF", "F1C27D", "C68642", "8D5524"], "eye": ["2E7BE0", "2BB3A0", "8D5524", "C2185B", "7E57C2", "F9A825"],
+			"outfit": ["22262E", "1E3A6B", "8E1B1B", "2E5E3A", "E8E8EC", "5B2A86", "B8860B", "00838F"],
+			"styles": [{"id": "SHORT", "label": "Pendek"}, {"id": "SPIKY", "label": "Jabrik"}, {"id": "SHOULDER", "label": "Sebahu"}, {"id": "MEDIUM", "label": "Sedang"}, {"id": "LONG", "label": "Panjang"}, {"id": "TWIN_TAILS", "label": "Twin-tail"}, {"id": "PONYTAIL", "label": "Kuncir"}],
+			"genders": [{"id": "MALE", "label": "Pria"}, {"id": "FEMALE", "label": "Wanita"}], "races": [], "raceFree": false}
 	lang = str(session.get("lang", "id"))
 	var st = JSON.parse_string(str(session.get("w3d", "{}")))
 	if typeof(st) == TYPE_DICTIONARY:

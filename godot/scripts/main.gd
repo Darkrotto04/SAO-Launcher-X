@@ -92,7 +92,7 @@ func _ready() -> void:
 		return
 	if bool(Bridge.session.get("preview", false)):
 		set_process(false)
-		add_child(load("res://scripts/preview.gd").new())
+		add_child(load("res://scripts/creator.gd" if bool(Bridge.session.get("creator", false)) else "res://scripts/preview.gd").new())
 		return
 	quality = clampi(int(Bridge.session.get("gfx", 1)), 0, 2)
 	quality = clampi(int(setting("gfx", quality)), 0, 2)
