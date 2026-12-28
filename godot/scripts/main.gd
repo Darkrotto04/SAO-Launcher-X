@@ -128,7 +128,17 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		# tombol kembali: tutup jendela/panel dulu, baru keluar dunia
+		if hud and str(hud.get("panel")) != "":
+			if str(hud.get("panel")) == "char":
+				hud.call("_close_window")
+			else:
+				hud.set("panel", "")
+			return
 		Bridge.exit_world("")
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		if Bridge.refresh_session():
+			_apply_refreshed()
 
 # ---------------------------------------------------------------------------
 # Muat area
@@ -654,11 +664,6 @@ func on_button(b: String) -> void:
 			_do_action()
 		"gfx":
 			set_quality((quality + 1) % 3)
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		if Bridge.refresh_session():
-			_apply_refreshed()
 
 ## Data dari launcher berubah (setelah layanan NPC): Gold, tas, skill, quest, party, status.
 func _apply_refreshed() -> void:
