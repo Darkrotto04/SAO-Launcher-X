@@ -204,6 +204,29 @@ const EN := {
 	"Potion habis": "Out of potions",
 	"Slot kosong · pasang skill di Status → Skill": "Empty slot · equip a skill in Status → Skill",
 	"Tidak ada target": "No target",
+	"Kantor Villa": "Villa Office",
+	"Masa sewa villa habis": "Villa rental has ended",
+	"Kamu masih menyewa villa di kota lain. Checkout dulu di sana.": "You are still renting a villa in another city. Check out there first.",
+	"Villa pribadi dengan kamar tidur, dapur, peti penyimpanan, dan taman.": "Private villa with bedroom, kitchen, storage chest and garden.",
+	"Villa kosong": "Free villas",
+	"Maaf, semua villa sudah dibooking hari ini. Coba lagi besok.": "Sorry, every villa is booked today. Try again tomorrow.",
+	"7 hari": "7 days",
+	"Terima kasih! Ini kunci": "Thank you! Here is the key for",
+	"Villa ada di bukit di belakang kantor; naiki tangga ke teras villa. Nomor tertulis di depan pintu.": "The villas are on the hill behind the office; take the stairs up to the villa terraces. The number is above the door.",
+	"Sewa villa diperpanjang": "Villa rental extended",
+	"Checkout villa selesai. Terima kasih!": "Villa checkout done. Thank you!",
+	"Barangmu dititipkan di kantor villa (maks. 7 hari).": "Your items are kept at the villa office (max. 7 days).",
+	"Terkunci · villa ini disewa tamu lain.": "Locked · another guest rents this villa.",
+	"Terkunci · sewa villa di Kantor Villa.": "Locked · rent a villa at the Villa Office.",
+	"Masa sewa villa habis. Bayar di Kantor Villa.": "Villa rental expired. Pay at the Villa Office.",
+	"Villa": "Villa",
+	"Keluar Villa": "Leave Villa",
+	"Berendam Air Hangat": "Warm Bath",
+	"Dapur · Masak": "Kitchen · Cook",
+	"Masakan rumahan: HP penuh, ATK +10% (30 menit)": "Home cooking: HP full, ATK +10% (30 min)",
+	"Air hangat menyegarkan: MP penuh": "Refreshing warm water: MP full",
+	"MASAK": "COOK",
+	"MANDI": "BATHE",
 }
 
 func _ready() -> void:
@@ -268,6 +291,8 @@ func bag_add(id: String, n: int) -> void:
 	report_event({"bag": {"id": id, "n": n}})
 
 func t(s: String) -> String:
+	if lang == "en" and not EN.has(s) and s.begins_with("Villa ") and s.substr(6).is_valid_int():
+		return s
 	if lang == "en" and not EN.has(s) and s.begins_with("Kamar ") and s.substr(6).is_valid_int():
 		return "Room " + s.substr(6)
 	if lang == "en" and EN.has(s):

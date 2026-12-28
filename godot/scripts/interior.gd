@@ -10,13 +10,13 @@ const FS := 0.7          # skala perabot KayKit ke dunia chibi
 
 const SIZES := {
 	"home": Vector2(12, 9), "house2": Vector2(14, 11), "inn": Vector2(26, 18), "bar": Vector2(18, 12),
-	"inn_upper": Vector2(26, 11), "inn_room": Vector2(8, 7), "bar_small": Vector2(12, 9),
+	"inn_upper": Vector2(26, 11), "inn_room": Vector2(8, 7), "bar_small": Vector2(12, 9), "villa": Vector2(20, 14),
 	"shop": Vector2(12, 9), "smith": Vector2(14, 10), "church": Vector2(16, 20), "hall": Vector2(16, 12),
 }
 const TITLES := {
 	"home": "Rumah Warga", "house2": "Rumah Besar", "inn": "Penginapan", "bar": "Bar & Kedai",
 	"shop": "Toko", "smith": "Pandai Besi", "church": "Katedral", "hall": "Balai Kota",
-	"inn_upper": "Penginapan · Lantai 2", "inn_room": "Kamar Penginapan", "bar_small": "Bar Kecil",
+	"inn_upper": "Penginapan · Lantai 2", "inn_room": "Kamar Penginapan", "bar_small": "Bar Kecil", "villa": "Villa",
 }
 
 var floor_base := 0          # nomor kamar pertama di lantai ini (inn: 1, inn_upper: 11)
@@ -68,6 +68,7 @@ func build(k: String, city_id: String, seed_v: int, q: int, room := 0) -> void:
 		"inn_upper": _furnish_inn_upper()
 		"inn_room": _furnish_inn_room()
 		"bar_small": _furnish_bar_small()
+		"villa": _furnish_villa()
 		"bar": _furnish_bar()
 		"shop": _furnish_shop()
 		"smith": _furnish_smith()
@@ -80,6 +81,8 @@ func build(k: String, city_id: String, seed_v: int, q: int, room := 0) -> void:
 		exit_label = "Turun ke Lantai 1"
 	elif kind == "inn_room":
 		exit_label = "Keluar Kamar"
+	elif kind == "villa":
+		exit_label = "Keluar Villa"
 	interacts.append({"pos": Vector3(0, 0, H * 0.5 - 0.5), "label": exit_label, "action": "exit"})
 	_minimap()
 
@@ -508,6 +511,49 @@ func _furnish_inn_room() -> void:
 	l.outline_size = 8
 	l.position = Vector3(0, 3.4, -H * 0.5 + 0.3)
 	add_child(l)
+
+## Villa sewaan: ruang tamu, dapur, kamar tidur, kamar mandi, peti pribadi.
+func _furnish_villa() -> void:
+	# sekat kamar tidur (kiri belakang) & kamar mandi (kanan belakang)
+	box(Vector3(-W * 0.5 + 7.0, 0, -H * 0.5 + 2.5), Vector3(0.25, 2.6, 5.0), Color(0.92, 0.88, 0.8))
+	block(Rect2(-W * 0.5 + 6.85, -H * 0.5, 0.3, 5.0))
+	box(Vector3(W * 0.5 - 5.0, 0, -H * 0.5 + 2.2), Vector3(0.25, 2.6, 4.4), Color(0.92, 0.88, 0.8))
+	block(Rect2(W * 0.5 - 5.15, -H * 0.5, 0.3, 4.4))
+	# kamar tidur
+	put("rug_rectangle_stripes_A", -W * 0.5 + 3.5, -H * 0.5 + 3.0, 0.0, 1.0)
+	put("bed_double_A", -W * 0.5 + 2.2, -H * 0.5 + 1.6, 0.0, 1.0, 1.2)
+	interacts.append({"pos": Vector3(-W * 0.5 + 2.4, 0, -H * 0.5 + 3.4), "label": "Tidur di Ranjang", "action": "sleep"})
+	put("cabinet_medium_decorated", -W * 0.5 + 5.6, -H * 0.5 + 0.6, 0.0, 1.0, 0.5)
+	put("lamp_standing", -W * 0.5 + 0.8, -H * 0.5 + 4.2, 0.0, 1.0, 0.2)
+	put("chest_gold", -W * 0.5 + 5.8, -H * 0.5 + 4.0, -PI * 0.5, 0.8, 0.6)
+	interacts.append({"pos": Vector3(-W * 0.5 + 5.0, 0, -H * 0.5 + 4.6), "label": "Peti Penyimpanan", "action": "storage"})
+	# kamar mandi
+	box(Vector3(W * 0.5 - 2.4, 0, -H * 0.5 + 1.4), Vector3(3.2, 0.6, 1.8), Color(0.95, 0.95, 0.97))
+	box(Vector3(W * 0.5 - 2.4, 0.45, -H * 0.5 + 1.4), Vector3(2.8, 0.2, 1.4), Color(0.45, 0.75, 0.95), 0.4)
+	block(Rect2(W * 0.5 - 4.0, -H * 0.5 + 0.5, 3.2, 1.8))
+	interacts.append({"pos": Vector3(W * 0.5 - 2.4, 0, -H * 0.5 + 3.0), "label": "Berendam Air Hangat", "action": "bath"})
+	# dapur (kanan depan)
+	box(Vector3(W * 0.5 - 0.6, 0, 1.0), Vector3(1.0, 0.85, 5.0), Color(0.5, 0.36, 0.24))
+	box(Vector3(W * 0.5 - 0.6, 0.85, 1.0), Vector3(1.1, 0.08, 5.1), Color(0.85, 0.82, 0.76))
+	block(Rect2(W * 0.5 - 1.2, -1.5, 1.2, 5.0))
+	put("bottle_A_green", W * 0.5 - 0.6, 0.0, 0.0, 1.0, 0.0, 0.93)
+	put("bottle_C_brown", W * 0.5 - 0.6, 1.6, 0.0, 1.0, 0.0, 0.93)
+	put("shelf_small_candles", W * 0.5 - 0.2, 3.0, -PI * 0.5, 1.0, 0.0, 1.5)
+	interacts.append({"pos": Vector3(W * 0.5 - 2.0, 0, 1.0), "label": "Dapur · Masak", "action": "cook"})
+	put("table_medium_long", W * 0.5 - 4.5, 1.0, PI * 0.5, 1.0, 0.8)
+	for k in 2:
+		put("chair_A_wood", W * 0.5 - 5.4, 0.2 + k * 1.6, PI * 0.5, 1.0, 0.3)
+		put("chair_A_wood", W * 0.5 - 3.6, 0.2 + k * 1.6, -PI * 0.5, 1.0, 0.3)
+	# ruang tamu
+	put("rug_oval_A", -2.0, 2.0, 0.0, 1.3)
+	put("couch_pillows", -2.0, 0.4, 0.0, 1.0, 0.8)
+	put("table_low", -2.0, 2.0, 0.0, 1.0, 0.4)
+	put("armchair_pillows", -4.6, 2.4, PI * 0.5, 1.0, 0.5)
+	put("shelf_B_large_decorated", -W * 0.5 + 0.4, 2.2, PI * 0.5, 1.0, 0.5)
+	put("pictureframe_large_A", 0.0, -H * 0.5 + 0.2, 0.0, 1.0, 0.0, 1.4)
+	fireplace(1.5, -H * 0.5 + 0.6)
+	for k in 3:
+		candle_light(-W * 0.5 + 3.0 + k * 7.0, 2.2, 0.5, 1.2)
 
 func _furnish_bar_small() -> void:
 	box(Vector3(-W * 0.5 + 3.2, 0, -H * 0.5 + 2.4), Vector3(5.0, 0.8, 0.8), Color(0.42, 0.27, 0.16))

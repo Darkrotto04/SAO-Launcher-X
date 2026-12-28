@@ -13,11 +13,21 @@ const Chars = preload("res://scripts/chars.gd")
 const Trees = preload("res://scripts/trees.gd")
 
 const CITY_DATA := {
-	"TOWN": {"W": 320.0, "H": 250.0, "hub": Vector2(0, 14)},
-	"FORTRESS": {"W": 320.0, "H": 270.0, "hub": Vector2(0, 20)},
-	"SYLVARIA": {"W": 320.0, "H": 270.0, "hub": Vector2(10, 18)},
-	"PORT": {"W": 340.0, "H": 270.0, "hub": Vector2(-10, 40)},
+	"TOWN": {"W": 520.0, "H": 250.0, "hub": Vector2(0, 14)},
+	"FORTRESS": {"W": 520.0, "H": 270.0, "hub": Vector2(0, 20)},
+	"SYLVARIA": {"W": 520.0, "H": 270.0, "hub": Vector2(10, 18)},
+	"PORT": {"W": 340.0, "H": 450.0, "hub": Vector2(-10, 40)},
 }
+
+## Bukit villa berkontur (3 teras + tangga) di luar tembok kota.
+## side "e": u ke timur mulai x0; side "n": u ke utara mulai z0. vc = pusat sepanjang tepi, ve = posisi jalan masuk.
+const HILL := {
+	"TOWN": {"side": "e", "o": 160.0, "D": 72.0, "L": 176.0, "vc": 0.0, "ve": 14.0},
+	"FORTRESS": {"side": "e", "o": 160.0, "D": 72.0, "L": 166.0, "vc": 12.0, "ve": 20.0},
+	"SYLVARIA": {"side": "e", "o": 160.0, "D": 72.0, "L": 176.0, "vc": 0.0, "ve": 12.0},
+	"PORT": {"side": "n", "o": -140.0, "D": 57.0, "L": 112.0, "vc": -4.0, "ve": -20.0},
+}
+const HILL_STEP := 3.2
 
 var w: Node3D                 # world.gd
 var id := "TOWN"
@@ -46,6 +56,9 @@ var player_pos := Vector3(99999, 0, 99999)
 var graph_pts: Array = []     # Vector2: titik jalan untuk warga
 var graph_adj: Array = []     # Array[int] tetangga tiap titik
 var _tree_xf := {}            # jenis pohon -> Array[[x, z, skala, rot]]
+var hill := {}
+var hill_rect := Rect2()
+var villa_spots: Array = []   # [Vector2 pusat, rot, nomor, u_strip]
 var reserved: Array = []      # Vector2: lahan bangunan khusus (Inn/Bar) yang tidak boleh diisi rumah biasa
 
 var _mats := {}
@@ -72,6 +85,7 @@ func _init(world: Node3D, city_id: String) -> void:
 		"SYLVARIA": reserved = [Vector2(60, 0), Vector2(40, 34), Vector2(-70, 30), Vector2(-15, 60)]
 		"PORT": reserved = [Vector2(-50, 30), Vector2(-95, 25), Vector2(-20, 90)]
 		_: reserved = [Vector2(26, 40), Vector2(70, -10)]
+	_layout_hill()
 
 # ===========================================================================
 # Tata letak (dipanggil sebelum terrain dibangun)
@@ -126,6 +140,7 @@ func _layout_sylvaria() -> void:
 	plazas = [[hub, 16.0], [Vector2(10, -42), 26.0]]
 	_street(Vector2(0, 100), hub, 6.0)
 	_street(hub, Vector2(10, -30), 6.0)
+	_street(Vector2(-W * 0.5 + 14.0, -30), Vector2(-125, -30), 5.0)
 	_street(Vector2(-125, -30), Vector2(-20, -30), 5.0)
 	_street(Vector2(-110, 12), Vector2(110, 12), 5.0)
 	_street(hub, Vector2(78, 62), 4.5)
@@ -142,6 +157,7 @@ func _layout_marisa() -> void:
 	sand_zone = Rect2(38, -100, 60, 235)
 	waters.append([Rect2(62, -200, 200, 400), -1.0])
 	plazas = [[hub, 18.0], [Vector2(-110, -10), 12.0]]
+	_street(Vector2(-40, H * 0.5 - 14.0), Vector2(-40, 122), 6.0)
 	_street(Vector2(-40, 122), Vector2(-40, 60), 6.0)
 	_street(Vector2(-40, 60), hub, 6.0)
 	_street(Vector2(-156, 0), Vector2(-65, 0), 6.0)
@@ -154,6 +170,67 @@ func _layout_marisa() -> void:
 	bridges = [[Rect2(55, 24, 75, 8), 0.6], [Rect2(95, 24, 8, 50), 0.6], [Rect2(122, 0, 8, 32), 0.6], [Rect2(55, 70, 50, 7), 0.6]]
 	walk_points = [Vector2(-40, 100), Vector2(-10, 40), Vector2(30, 30), Vector2(80, 28), Vector2(-110, 0), Vector2(-110, 60),
 		Vector2(0, -50), Vector2(40, -10), Vector2(-60, 60), Vector2(20, 60)]
+
+## Titik bukit (u menjauhi kota, v sepanjang tepi) ke koordinat dunia.
+func hp(u: float, v: float) -> Vector2:
+	if str(hill.get("side", "e")) == "n":
+		return Vector2(v, float(hill["o"]) - u)
+	return Vector2(float(hill["o"]) + u, v)
+
+func _hill_r(u0: float, u1: float, v0: float, v1: float) -> Rect2:
+	var a := hp(u0, v0)
+	var b := hp(u1, v1)
+	return Rect2(minf(a.x, b.x), minf(a.y, b.y), absf(b.x - a.x), absf(b.y - a.y))
+
+func _layout_hill() -> void:
+	hill = HILL.get(id, {})
+	if hill.is_empty():
+		return
+	var D: float = hill["D"]
+	var L: float = hill["L"]
+	var vc: float = hill["vc"]
+	var ve: float = hill["ve"]
+	var ds := D / 3.0
+	hill_rect = _hill_r(0.0, D, vc - L * 0.5, vc + L * 0.5)
+	# 3 teras bertingkat (tinggi menumpuk)
+	for i in 3:
+		terraces.append([_hill_r(i * ds, D, vc - L * 0.5, vc + L * 0.5), HILL_STEP])
+	# jalan masuk dari kota + jalan di tiap teras
+	if hill["side"] == "e":
+		if wall_rect.size.x > 0.0:
+			wall_gaps.append(["e", ve])
+		_street(Vector2(wall_rect.end.x - 8.0 if wall_rect.size.x > 0.0 else 100.0, ve), hp(1.0, ve), 7.0)
+	else:
+		_street(Vector2(ve, -50.0), hp(1.0, ve), 6.0)
+	for i in 3:
+		var us := i * ds + 3.2
+		_street(hp(us, vc - L * 0.5 + 6.0), hp(us, vc + L * 0.5 - 6.0), 5.0)
+		_street(hp(i * ds - 2.0, ve), hp(us, ve), 5.0)
+	# jalan jauh di ujung (tangga kedua)
+	var vf := vc + L * 0.5 - 12.0
+	for i in range(1, 3):
+		_street(hp(i * ds - 2.0, vf), hp(i * ds + 3.2, vf), 4.0)
+	# 10 kapling villa: 4 + 3 + 3
+	var per := [4, 3, 3]
+	var num := 1
+	for i in 3:
+		var cands := []
+		var v := vc - L * 0.5 + 14.0
+		while v <= vc + L * 0.5 - 14.0:
+			if absf(v - ve) >= 15.0 and absf(v - vf) >= 12.0:
+				cands.append(v)
+			v += 24.0
+		var n: int = per[i]
+		for k in n:
+			var idx := int(round(float(k) * float(cands.size() - 1) / float(maxi(n - 1, 1))))
+			var cv: float = cands[clampi(idx, 0, cands.size() - 1)]
+			var center := hp(i * ds + 11.0, cv)
+			var face := hp(i * ds, cv) - hp(i * ds + 1.0, cv)   # menghadap ke kota (turun)
+			villa_spots.append([center, atan2(face.x, face.y), num, i * ds])
+			reserved.append(center)
+			num += 1
+	walk_points.append(hp(4.0, ve))
+	walk_points.append(hp(ds + 4.0, vc))
 
 # ===========================================================================
 # Bentuk tanah & jalan
@@ -511,6 +588,8 @@ func _banner_color() -> Color:
 func terrace_edges(c: Color, stairs: Array) -> void:
 	for t in terraces:
 		var r: Rect2 = t[0]
+		if hill_rect.size.x > 0.0 and hill_rect.grow(0.5).encloses(r):
+			continue   # bukit villa punya dinding & tangga sendiri
 		var th: float = t[1]
 		# hanya tepi yang menghadap kota (bukan tepi peta)
 		var edges := []
@@ -1410,7 +1489,7 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 				near_water = true
 		if near_water or w.call("blocked_by_solid", p, 5.0):
 			continue
-		var taken := false
+		var taken := hill_rect.grow(8.0).has_point(p)
 		for rv in reserved:
 			if p.distance_to(rv) < 12.0:
 				taken = true
@@ -1442,6 +1521,7 @@ func build() -> void:
 		"SYLVARIA": _build_sylvaria()
 		"PORT": _build_marisa()
 		_: _build_dawnhold()
+	_build_hill()
 	_flush()
 	for k in _tree_xf:
 		var xfs := []
@@ -1458,6 +1538,116 @@ func build() -> void:
 		Trees.multi(w, k, xfs, int(w.get("quality")) >= 1)
 	_build_graph()
 	_spawn_villagers()
+
+## Dinding penahan bukit (sisi rendah) dengan celah tangga, kapling villa, dan Kantor Villa.
+func _build_hill() -> void:
+	if hill.is_empty():
+		return
+	var D: float = hill["D"]
+	var L: float = hill["L"]
+	var vc: float = hill["vc"]
+	var ve: float = hill["ve"]
+	var ds := D / 3.0
+	var vf := vc + L * 0.5 - 12.0
+	var stone: Color = (palette()["rock"] as Color).lightened(0.15)
+	for i in 3:
+		var u := i * ds
+		var gaps := [ve]
+		if i > 0:
+			gaps.append(vf)
+		gaps.sort()
+		var cur := vc - L * 0.5
+		for g in gaps:
+			_hill_wall(u, cur, float(g) - 5.5, stone, i)
+			_hill_stairs(u, float(g), stone)
+			cur = float(g) + 5.5
+		_hill_wall(u, cur, vc + L * 0.5, stone, i)
+	# dinding ujung bukit (tiap tingkat)
+	for i in 3:
+		for vend in [vc - L * 0.5, vc + L * 0.5]:
+			var a := hp(i * ds, vend)
+			var b := hp(D, vend)
+			var mid := (a + b) * 0.5
+			var out := hp((i + 0.5) * ds, vend + (-3.0 if vend < vc else 3.0))
+			var vertical := hill["side"] == "e"
+			var len := D - i * ds
+			var size := Vector3(len, HILL_STEP + 1.6, 1.4) if vertical else Vector3(1.4, HILL_STEP + 1.6, len)
+			box(Vector3(mid.x, gy(out.x, out.y) + i * HILL_STEP - 0.6, mid.y), size, stone.darkened(0.05 * i))
+			block(Rect2(mid.x - size.x * 0.5, mid.y - size.z * 0.5, size.x, size.z).grow(0.2))
+	# kapling villa
+	for sp in villa_spots:
+		var c: Vector2 = sp[0]
+		var rot: float = sp[1]
+		var n: int = sp[2]
+		var tint := [Color(1.05, 1.0, 0.95), Color(0.95, 1.0, 1.08), Color(1.08, 0.98, 0.9)][n % 3]
+		var door := big_house(c.x, c.y, rot, tint)
+		interact(door.x, door.y, "Villa %d" % n, "villa", "villa", false, {"villa": n})
+		var fwd := Vector2(sin(rot), cos(rot))
+		var side := Vector2(fwd.y, -fwd.x)
+		var y := gy(c.x, c.y)
+		# pagar tanaman di sisi & belakang kapling, kolam di taman belakang
+		for sgn in [-1.0, 1.0]:
+			var a := c + side * sgn * 11.0 + fwd * 4.0
+			var b := c + side * sgn * 11.0 - fwd * 12.0
+			var mid := (a + b) * 0.5
+			box(Vector3(mid.x, gy(mid.x, mid.y), mid.y), Vector3(0.8, 1.0, 16.0), Color(0.25, 0.5, 0.25), rot)
+		var back := c - fwd * 12.0
+		box(Vector3(back.x, gy(back.x, back.y), back.y), Vector3(22.0, 1.0, 0.8), Color(0.25, 0.5, 0.25), rot)
+		var pool := c - fwd * 8.6
+		box(Vector3(pool.x, y - 0.25, pool.y), Vector3(7.0, 0.35, 3.0), Color(0.85, 0.82, 0.75), rot)
+		box(Vector3(pool.x, y - 0.18, pool.y), Vector3(6.2, 0.35, 2.3), Color(0.25, 0.6, 0.85), rot, 0.4)
+		lamp(door.x + side.x * 2.2, door.y + side.y * 2.2, false)
+		var sign := Label3D.new()
+		sign.text = "VILLA %d" % n
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.font_size = 40
+		sign.pixel_size = 0.01
+		sign.outline_size = 8
+		sign.modulate = Color(1.0, 0.9, 0.6)
+		sign.position = Vector3(door.x, gy(door.x, door.y) + 3.4, door.y)
+		w.add_child(sign)
+	# Kantor Villa di kaki bukit, menghadap jalan masuk
+	var off := hp(-14.0, ve - 12.0) if hill["side"] == "e" else hp(-14.0, ve - 12.0)
+	var face := hp(-14.0, ve) - off
+	var odoor := big_house(off.x, off.y, atan2(face.x, face.y), Color(1.0, 0.95, 0.85))
+	interact(odoor.x, odoor.y, "Kantor Villa", "villa_desk", "", true)
+	# pohon taman di bukit
+	for k in 14:
+		var tu := rng.randf_range(2.0, D - 4.0)
+		var tv := rng.randf_range(vc - L * 0.5 + 4.0, vc + L * 0.5 - 4.0)
+		var tp := hp(tu, tv)
+		tree_at(_city_tree_kind(), tp.x, tp.y, rng.randf_range(0.8, 1.2))
+
+## Dinding penahan di tepi teras ke-i (u tetap) dari v0 ke v1, diukur dari sisi bawah.
+func _hill_wall(u: float, v0: float, v1: float, c: Color, level: int) -> void:
+	if v1 - v0 < 0.5:
+		return
+	var a := hp(u, v0)
+	var b := hp(u, v1)
+	var mid := (a + b) * 0.5
+	var low := hp(u - 2.5, (v0 + v1) * 0.5)
+	var base := gy(low.x, low.y) - 0.6
+	var vertical := hill["side"] == "e"
+	var size := Vector3(1.4, HILL_STEP + 1.6, v1 - v0) if vertical else Vector3(v1 - v0, HILL_STEP + 1.6, 1.4)
+	box(Vector3(mid.x, base, mid.y), size, c.darkened(0.05 * level))
+	var n := int((v1 - v0) / 3.0)
+	for k in n:
+		var p := hp(u + 0.4, v0 + (k + 0.5) * (v1 - v0) / n)
+		box(Vector3(p.x, gy(p.x, p.y), p.y), Vector3(0.6, 1.0, 0.6), c.lightened(0.1))
+	block(Rect2(mid.x - size.x * 0.5, mid.y - size.z * 0.5, size.x, size.z).grow(0.2))
+
+## Tangga lebar menaiki satu teras di posisi v.
+func _hill_stairs(u: float, v: float, c: Color) -> void:
+	var steps := 8
+	for k in steps:
+		var t := float(k) / (steps - 1)
+		var q := hp(u - 3.0 + t * 6.0, v)
+		var vertical := hill["side"] == "e"
+		var sz := Vector3(0.9, 0.5, 10.0) if vertical else Vector3(10.0, 0.5, 0.9)
+		box(Vector3(q.x, gy(q.x, q.y) - 0.35, q.y), sz, c.lightened(0.08))
+	for sgn in [-1.0, 1.0]:
+		var p := hp(u, v + sgn * 5.4)
+		box(Vector3(p.x, gy(p.x, p.y) - 0.4, p.y), Vector3(0.7, 1.6, 0.7), c.darkened(0.1))
 
 func _near_path(p: Vector2, margin: float) -> bool:
 	for lst in [streets, footpaths]:
@@ -1719,12 +1909,13 @@ func _build_sylvaria() -> void:
 	var r := wall_rect
 	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
 	_palisade(corners[0], corners[1])
-	_palisade(corners[1], corners[2])
+	_palisade(corners[1], Vector2(r.end.x, float(HILL["SYLVARIA"]["ve"]) - 7.0))
+	_palisade(Vector2(r.end.x, float(HILL["SYLVARIA"]["ve"]) + 7.0), corners[2])
 	_palisade(corners[3], Vector2(-7, r.end.y))
 	_palisade(Vector2(7, r.end.y), corners[2])
 	_palisade(corners[0], Vector2(r.position.x, -37))
 	_palisade(Vector2(r.position.x, -23), corners[3])
-	for g in [Vector3(0, r.end.y, 0), Vector3(r.position.x, -30, 1)]:
+	for g in [Vector3(0, r.end.y, 0), Vector3(r.position.x, -30, 1), Vector3(r.end.x, float(HILL["SYLVARIA"]["ve"]), 1)]:
 		var horizontal: bool = g.z == 0
 		for s in [-1.0, 1.0]:
 			var px: float = g.x + (8.0 * s if horizontal else 0.0)

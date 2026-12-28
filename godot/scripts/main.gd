@@ -307,6 +307,25 @@ func _do_action() -> void:
 				_enter_interior("inn_room", num, "Kamar", num)
 		"sleep":
 			_sleep()
+		"villa_desk":
+			inn.villa_desk(area_id)
+		"villa":
+			var vn := int(_interact_item.get("villa", 0))
+			var vwhy: String = inn.villa_door(area_id, vn)
+			if vwhy != "":
+				hud.toast(vwhy)
+			else:
+				_enter_interior("villa", 500 + vn, "Villa %d" % vn, vn)
+		"cook":
+			if _base_atk < 0:
+				_base_atk = int(player.get("atk"))
+			player.set("atk", int(_base_atk * 1.1))
+			food_until = _now() + 1800.0
+			player.set("hp", player.get("max_hp"))
+			hud.toast(Bridge.t("Masakan rumahan: HP penuh, ATK +10% (30 menit)"))
+		"bath":
+			player.set("mp", player.get("max_mp"))
+			hud.toast(Bridge.t("Air hangat menyegarkan: MP penuh"))
 		"storage":
 			if inn.storage_open():
 				open_storage()
@@ -385,7 +404,7 @@ func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> voi
 	cam.call("snap", player.position, PI)
 	cam.set("dist", 7.5 if kind != "inn_room" else 6.0)
 	cam.set("pitch", 0.8)
-	var title := Bridge.t(label) if kind in ["inn", "bar", "bar_small"] else Bridge.t(str(it.get("area")["name"]))
+	var title := Bridge.t(label) if kind in ["inn", "bar", "bar_small", "villa"] else Bridge.t(str(it.get("area")["name"]))
 	if kind == "inn_room":
 		title = Bridge.t("Kamar") + " %d" % room
 	hud.banner(title, Bridge.t(Areas.display_name(area_id)))
@@ -571,7 +590,7 @@ func _check_interact() -> void:
 			_interact_item = it
 			interact_label = str(it["label"])
 			_interact_action = str(it["action"])
-	interact_button = {"enter": "MASUK", "exit": "KELUAR", "desk": "BICARA", "room": "BUKA", "sleep": "TIDUR", "storage": "BUKA", "food_small": "PESAN", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
+	interact_button = {"enter": "MASUK", "exit": "KELUAR", "desk": "BICARA", "room": "BUKA", "sleep": "TIDUR", "villa_desk": "BICARA", "villa": "BUKA", "cook": "MASAK", "bath": "MANDI", "storage": "BUKA", "food_small": "PESAN", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
 		"bard": "DENGAR", "rumor": "DENGAR", "map": "TELEPORT", "city": "BUKA"}.get(_interact_action, "MASUK")
 
 func _check_gates(delta: float) -> void:
@@ -701,6 +720,18 @@ func _smoke_step() -> void:
 				_shot("%s_bar" % area_id)
 				print("SMOKE interior ok in %s" % area_id)
 				_exit_interior()
+				inn.villa_desk(area_id)
+				dialog_choice(0)
+				dialog_choice(0)
+				var vv: Dictionary = inn.villa()
+				print("SMOKE villa=%s" % str(vv.get("villa", "-")))
+				if not vv.is_empty():
+					_enter_interior("villa", 500, "Villa", int(vv["villa"]))
+			elif _smoke_f == 69:
+				_shot("%s_villa" % area_id)
+				_exit_interior()
+				inn.villa_desk(area_id)
+				dialog_choice(0)
 	elif _smoke_f == 70:
 		# pastikan jalur kill + laporan teruji
 		for m in monsters:
@@ -737,6 +768,18 @@ func _smoke_step() -> void:
 		cam.call("snap", player.position, PI * 0.5)
 	elif _smoke_f == 77 and area_id == "PORT":
 		_shot("PORT_pier")
+	elif _smoke_f == 79 and Areas.is_city(area_id):
+		var twh = world.get("town")
+		if twh != null and not (twh.hill as Dictionary).is_empty():
+			var hv: float = float(twh.hill["ve"])
+			var at: Vector2 = twh.hp(-24.0, hv - 30.0)
+			var look: Vector2 = twh.hp(30.0, float(twh.hill["vc"]))
+			player.call("place_at", Vector3(at.x, 0, at.y), atan2(look.x - at.x, look.y - at.y))
+			cam.call("snap", player.position, atan2(look.x - at.x, look.y - at.y) + PI)
+			cam.set("dist", 38.0)
+			cam.set("pitch", 0.55)
+	elif _smoke_f == 81 and Areas.is_city(area_id):
+		_shot("%s_hill" % area_id)
 	elif _smoke_f == 82:
 		_smoke_i += 1
 		_smoke_f = 0
