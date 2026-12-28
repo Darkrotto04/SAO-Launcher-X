@@ -574,6 +574,28 @@ func on_button(b: String) -> void:
 		"gfx":
 			set_quality((quality + 1) % 3)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		if Bridge.refresh_session():
+			_apply_refreshed()
+
+## Data dari launcher berubah (setelah layanan NPC): Gold, tas, skill, quest, party, status.
+func _apply_refreshed() -> void:
+	var s: Dictionary = Bridge.session
+	gold = int(s.get("gold", gold))
+	exp_now = int(s.get("exp", exp_now))
+	exp_next = maxi(1, int(s.get("expNext", exp_next)))
+	quests.clear()
+	for q in s.get("quests", []):
+		if q is Dictionary:
+			quests.append(q)
+	var pt = s.get("party", [])
+	if pt is Array:
+		party = pt
+	if player:
+		player.call("refresh_from", s)
+	hud.feed(Bridge.t("Data karakter diperbarui"))
+
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
@@ -582,8 +604,13 @@ func _do_action() -> void:
 		"map":
 			Bridge.exit_world("")
 		"city":
-			# layanan kota (toko, quest, pandai besi) ada di kota launcher
-			Bridge.exit_world(area_id)
+			# layanan NPC (toko, tempa, quest, kandang, guru kelas, master job) dibuka di atas dunia 3D;
+			# launcher menampilkan dialog NPC lalu kembali ke sini tanpa memuat ulang dunia.
+			var role := str(_interact_item.get("role", ""))
+			if role == "":
+				var ik := str(world.get("kind")) if world.get("is_interior") else ""
+				role = {"shop": "ALCHEMIST", "smith": "SMITH", "church": "QUEST", "hall": "QUEST"}.get(ik, "QUEST")
+			Bridge.open_service(area_id, role)
 		"enter":
 			var k: String = str(_interact_item.get("kind", "home"))
 			if k == "inn" and _interact_item.has("inn"):

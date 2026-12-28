@@ -52,6 +52,14 @@ class Sao3DActivity : FragmentActivity(), GodotHost {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(World3dLink.EXTRA_SESSION)?.let { s ->
+            session = s
+            bridge?.updateSession(s)
+        }
+    }
+
     private fun bridgeFor(godot: Godot): SaoBridgePlugin =
         bridge ?: SaoBridgePlugin(godot, this, session).also { bridge = it }
 

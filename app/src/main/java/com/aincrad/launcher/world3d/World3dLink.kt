@@ -16,13 +16,25 @@ import java.io.File
  */
 object World3dLink {
     const val EXTRA_SESSION = "sao3d_session"
+    /** Ke launcher: buka layanan NPC kota tanpa menutup dunia 3D ({"city","role"}). */
+    const val EXTRA_SERVICE = "sao3d_service"
     private const val PENDING = "world3d_pending.jsonl"
     private const val EXIT = "world3d_exit.json"
 
     fun launch(context: Context, session: JSONObject) {
+        // SINGLE_TOP: bila dunia 3D masih hidup (kembali dari layanan NPC), Activity yang sama
+        // menerima sesi baru lewat onNewIntent dan tidak memuat ulang dunia.
         val intent = Intent(context, Sao3DActivity::class.java)
             .putExtra(EXTRA_SESSION, session.toString())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        context.startActivity(intent)
+    }
+
+    /** Dari proses 3D: tampilkan launcher dengan dialog NPC (dunia 3D tetap hidup di belakang). */
+    fun openService(context: Context, json: String) {
+        val intent = Intent(context, com.aincrad.launcher.MainActivity::class.java)
+            .putExtra(EXTRA_SERVICE, json)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         context.startActivity(intent)
     }
 

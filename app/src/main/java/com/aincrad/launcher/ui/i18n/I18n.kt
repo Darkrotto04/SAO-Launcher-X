@@ -2600,6 +2600,7 @@ object L {
         m["Slot tidak valid."] = "Invalid slot."
         m["MAIN 3D (BETA)"] = "PLAY 3D (BETA)"
         m["Dunia 3D gagal dibuka."] = "3D world failed to open."
+        m["↩  KEMBALI KE DUNIA 3D"] = "↩  BACK TO THE 3D WORLD"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

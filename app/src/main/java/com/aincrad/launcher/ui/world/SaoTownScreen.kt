@@ -1229,6 +1229,11 @@ fun SaoTownScreen(
     onSavePoint: () -> Unit = {},
     onOpenPage: (Int) -> Unit = {},
     onToggleMount: () -> Unit = {},
+    /** Layanan NPC yang diminta dari dunia 3D: nama NpcRole atau "KEY:<kunci NPC>". */
+    service: String? = null,
+    onServiceShown: () -> Unit = {},
+    /** Tidak null = datang dari dunia 3D: tombol kembali ke 3D tampil. */
+    onBack3d: (() -> Unit)? = null,
 ) {
     val colors = SaoTheme.colors
     val density = LocalDensity.current
@@ -1270,6 +1275,27 @@ fun SaoTownScreen(
     var fullMap by remember { mutableStateOf(false) }
     var gatePrompt by remember { mutableStateOf<Gate?>(null) }
     val leave by androidx.compose.runtime.rememberUpdatedState(onLeaveCity)
+
+    // Layanan NPC dari dunia 3D: langsung berdiri di depan NPC itu dan buka dialog/tokonya
+    LaunchedEffect(service, walker) {
+        val sv = service ?: return@LaunchedEffect
+        if (sv.startsWith("KEY:")) {
+            val key = sv.removePrefix("KEY:")
+            layout.npcs.firstOrNull { it.npc.key == key }?.let { n -> walker.x = n.x; walker.y = n.y + 50f }
+            npcsFor(city).firstOrNull { it.key == key }?.let { active = it }
+        } else {
+            val role = NpcRole.entries.firstOrNull { it.name == sv } ?: NpcRole.QUEST
+            val n = layout.npcs.firstOrNull { it.npc.role == role }
+            if (n != null) { walker.x = n.x; walker.y = n.y + 50f }
+            when (role) {
+                NpcRole.SMITH -> openShopAt(ShopTab.EQUIPMENT)
+                NpcRole.ALCHEMIST -> openShopAt(ShopTab.ITEMS)
+                NpcRole.MERCHANT -> openShopAt(ShopTab.SELL)
+                else -> active = n?.npc ?: npcsFor(city).firstOrNull { it.role == role }
+            }
+        }
+        onServiceShown()
+    }
 
     // Navigasi quest otomatis: jalan ke gerbang atau ke NPC pemberi quest
     LaunchedEffect(nav, walker) {
@@ -1695,6 +1721,22 @@ fun SaoTownScreen(
                     }
                     TownButton("TETAP DI KOTA", Color.Gray) { onPlaySound(SaoSfx.CLICK); gatePrompt = null }
                 }
+            }
+        }
+
+        // Datang dari dunia 3D: kembali ke posisi semula di 3D (dunia tidak dimuat ulang)
+        if (onBack3d != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xCC1E88E5), Color(0xCC7E57C2))))
+                    .clickable { onPlaySound(SaoSfx.MENU_OPEN); onBack3d() }
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+            ) {
+                Text("↩  KEMBALI KE DUNIA 3D", style = SaoTypography.chip, color = Color.White)
             }
         }
 

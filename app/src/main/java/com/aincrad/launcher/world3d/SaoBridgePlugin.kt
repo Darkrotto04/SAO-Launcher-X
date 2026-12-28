@@ -16,13 +16,25 @@ import org.godotengine.godot.plugin.UsedByGodot
 class SaoBridgePlugin(
     godot: Godot,
     private val host: Sao3DActivity,
-    private val session: String,
+    initialSession: String,
 ) : GodotPlugin(godot) {
+
+    @Volatile private var session: String = initialSession
 
     override fun getPluginName() = "SaoBridge"
 
+    /** Sesi baru dari launcher (kembali dari layanan NPC). Godot membacanya lagi saat aktif. */
+    fun updateSession(s: String) {
+        session = s
+    }
+
     @UsedByGodot
     fun getSession(): String = session
+
+    @UsedByGodot
+    fun openService(json: String) {
+        World3dLink.openService(host.applicationContext, json)
+    }
 
     @UsedByGodot
     fun reportKill(json: String) {

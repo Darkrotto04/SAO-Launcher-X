@@ -276,6 +276,19 @@ const EN := {
 	"Target otomatis": "Auto target",
 	"Target manual: ketuk monster atau bidik skill": "Manual target: tap a monster or aim skills",
 	"Tidak ada target di titik bidik": "No target at the aim point",
+	"Guru Kelas": "Class Master",
+	"Pedagang · Jual Barang": "Merchant · Sell Items",
+	"Pemandu Dunia": "World Guide",
+	"Kandang · Tunggangan": "Stable · Mounts",
+	"Penjaga · Colosseum": "Guard · Colosseum",
+	"Master Swordsman · Garran": "Master Swordsman · Garran",
+	"Master Cleric · Maera": "Master Cleric · Maera",
+	"Master Assassin · Nyx": "Master Assassin · Nyx",
+	"Ksatria Hitam Zarek": "Black Knight Zarek",
+	"Master Archer · Lyrien": "Master Archer · Lyrien",
+	"Master Mage · Selwyn": "Master Mage · Selwyn",
+	"Master Knight · Helmar": "Master Knight · Helmar",
+	"Data karakter diperbarui": "Character data updated",
 }
 
 func _ready() -> void:
@@ -283,6 +296,7 @@ func _ready() -> void:
 	if Engine.has_singleton("SaoBridge"):
 		plugin = Engine.get_singleton("SaoBridge")
 		var raw: String = plugin.call("getSession")
+		_session_raw = raw
 		var parsed = JSON.parse_string(raw)
 		if typeof(parsed) == TYPE_DICTIONARY:
 			session = parsed
@@ -315,6 +329,39 @@ func _ready() -> void:
 			if id != "":
 				bag[id] = {"name": str(b.get("name", id)), "n": int(b.get("n", 0))}
 				names[id] = str(b.get("name", id))
+
+## Buka layanan NPC di launcher (dunia 3D tetap hidup di belakang).
+func open_service(city: String, role: String) -> void:
+	if plugin and not smoke:
+		plugin.call("openService", JSON.stringify({"city": city, "role": role}))
+	else:
+		print("SMOKE service %s %s" % [city, role])
+
+var _session_raw := ""
+
+## Ambil ulang sesi dari plugin (launcher mengirim sesi baru saat kembali). True bila berubah.
+func refresh_session() -> bool:
+	if plugin == null or smoke:
+		return false
+	var raw := str(plugin.call("getSession"))
+	if raw == _session_raw or raw == "":
+		return false
+	var s = JSON.parse_string(raw)
+	if typeof(s) != TYPE_DICTIONARY:
+		return false
+	_session_raw = raw
+	session = s
+	bag.clear()
+	for g in session.get("goods", []):
+		if g is Dictionary:
+			names[str(g.get("id", ""))] = str(g.get("name", ""))
+	for b in session.get("bag", []):
+		if b is Dictionary:
+			var id := str(b.get("id", ""))
+			if id != "":
+				bag[id] = {"name": str(b.get("name", id)), "n": int(b.get("n", 0))}
+				names[id] = str(b.get("name", id))
+	return true
 
 func save_state() -> void:
 	report_event({"state": JSON.stringify(state)})

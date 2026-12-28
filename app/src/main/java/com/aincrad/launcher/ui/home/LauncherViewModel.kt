@@ -989,6 +989,24 @@ class LauncherViewModel(
 
     override fun worldNavDone() = updateWorld { it.copy(nav = null) }
 
+    /** Dari dunia 3D: tampilkan kota 2D dengan dialog NPC layanan; dunia 3D tetap hidup di belakang. */
+    fun openService3d(city: String, role: String) {
+        val area = WorldArea.entries.firstOrNull { it.name == city } ?: return
+        if (local.value.world == null) {
+            local.update { it.copy(world = WorldState(stage = WorldStage.CITY, activeSlot = characterRepo.currentSlot)) }
+        }
+        enterCity(area)
+        updateWorld { it.copy(service3d = role.ifBlank { "QUEST" }, from3d = area, statusOpen = false) }
+    }
+
+    override fun worldServiceShown() = updateWorld { it.copy(service3d = null) }
+
+    override fun worldBack3d() {
+        val area = local.value.world?.from3d ?: return
+        updateWorld { it.copy(from3d = null, service3d = null) }
+        worldPlay3D(area)
+    }
+
     override fun worldBuyPet(id: String) {
         viewModelScope.launch {
             val err = characterRepo.buyPet(id)

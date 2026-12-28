@@ -465,6 +465,26 @@ static func _skill_col(d: Dictionary) -> Color:
 		h = h.substr(2)
 	return Color.html(h)
 
+## Sesi baru dari launcher (setelah layanan NPC): status, skill terpasang. Model tidak dimuat ulang.
+func refresh_from(s: Dictionary) -> void:
+	level = int(s.get("level", level))
+	var hr := float(hp) / float(maxi(max_hp, 1))
+	var mr := float(mp) / float(maxi(max_mp, 1))
+	max_hp = maxi(1, int(s.get("maxHp", max_hp)))
+	max_mp = maxi(1, int(s.get("maxMp", max_mp)))
+	hp = clampi(int(round(max_hp * hr)), 1, max_hp)
+	mp = clampi(int(round(max_mp * mr)), 0, max_mp)
+	atk = maxi(1, int(s.get("atk", atk)))
+	defense = maxi(0, int(s.get("def", defense)))
+	main.set("_base_atk", -1)
+	skill_pow = maxf(1.0, float(s.get("skillMul", skill_pow)))
+	basic_mul = maxf(1.0, float(s.get("basicMul", basic_mul)))
+	basic_name = str(s.get("basicName", basic_name))
+	var sk = s.get("skills", [])
+	if sk is Array:
+		for i in 4:
+			slots[i] = sk[i] if i < sk.size() and sk[i] is Dictionary else null
+
 func face_point(p: Vector3) -> void:
 	if Vector2(p.x - position.x, p.z - position.z).length() > 0.2:
 		yaw = atan2(p.x - position.x, p.z - position.z)

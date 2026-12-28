@@ -1536,8 +1536,75 @@ func build() -> void:
 			xfs.append(Transform3D(Basis(Vector3.UP, float(t[3])).scaled(Vector3.ONE * sc), Vector3(tx, gy(tx, tz) - 0.15, tz)))
 			solid(tx, tz, 0.55 * sc)
 		Trees.multi(w, k, xfs, int(w.get("quality")) >= 1)
+	_service_npcs()
 	_build_graph()
 	_spawn_villagers()
+
+## NPC layanan di sekitar alun-alun (sama dengan NPC kota 2D): Guru Kelas, Pedagang, Pemandu,
+## Penjaga Colosseum, Kandang, dan Master Job kota ini. BICARA/BUKA membuka layanannya di launcher.
+const SERVICE_NPCS := {
+	"TOWN": [["Knight", "Guru Kelas", "CLASS"], ["Rogue", "Pedagang · Jual Barang", "MERCHANT"], ["Mage", "Pemandu Dunia", "GUIDE"],
+		["Rogue_Hooded", "Kandang · Tunggangan", "STABLE"], ["Barbarian", "Master Swordsman · Garran", "KEY:master_swordsman"], ["Mage", "Master Cleric · Maera", "KEY:master_cleric"]],
+	"PORT": [["Knight", "Guru Kelas", "CLASS"], ["Rogue", "Pedagang · Jual Barang", "MERCHANT"], ["Mage", "Pemandu Dunia", "GUIDE"],
+		["Rogue_Hooded", "Kandang · Tunggangan", "STABLE"], ["Knight", "Penjaga · Colosseum", "GUARD"], ["Rogue_Hooded", "Master Assassin · Nyx", "KEY:master_assassin"],
+		["Knight", "Ksatria Hitam Zarek", "KEY:darkknight"]],
+	"SYLVARIA": [["Knight", "Guru Kelas", "CLASS"], ["Rogue", "Pedagang · Jual Barang", "MERCHANT"], ["Mage", "Pemandu Dunia", "GUIDE"],
+		["Rogue_Hooded", "Kandang · Tunggangan", "STABLE"], ["Knight", "Penjaga · Colosseum", "GUARD"], ["Rogue", "Master Archer · Lyrien", "KEY:master_archer"],
+		["Mage", "Master Mage · Selwyn", "KEY:master_mage"]],
+	"FORTRESS": [["Knight", "Guru Kelas", "CLASS"], ["Rogue", "Pedagang · Jual Barang", "MERCHANT"], ["Mage", "Pemandu Dunia", "GUIDE"],
+		["Knight", "Master Knight · Helmar", "KEY:master_knight"]],
+}
+
+func _service_npcs() -> void:
+	var list: Array = SERVICE_NPCS.get(id, [])
+	var placed: Array = []
+	var a := 0.4
+	for e in list:
+		var spot := Vector2.INF
+		for tries in 40:
+			var r := 15.0 + float(tries / 12) * 6.0
+			var p := hub + Vector2(cos(a), sin(a)) * r
+			a += 0.53
+			if w.call("in_water", p.x, p.y) or w.call("blocked_by_solid", p, 1.4) or not w.call("walkable", p.x, p.y):
+				continue
+			var near := false
+			for q in placed:
+				if (q as Vector2).distance_to(p) < 4.5:
+					near = true
+			if near:
+				continue
+			spot = p
+			break
+		if spot == Vector2.INF:
+			continue
+		placed.append(spot)
+		var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % str(e[0]), ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
+			"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
+			"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield"], 1.8)
+		var rot := atan2(hub.x - spot.x, hub.y - spot.y)
+		if d["root"]:
+			var root := Node3D.new()
+			root.add_child(d["root"])
+			root.position = Vector3(spot.x, gy(spot.x, spot.y), spot.y)
+			root.rotation.y = rot
+			w.add_child(root)
+			if id == "SYLVARIA":
+				Chars.tint(d["meshes"], Color(0.85, 1.12, 0.85))
+				_elf_ears(d["root"])
+			Chars.play_any(d["anim"], ["Idle", "Idle_B"])
+		solid(spot.x, spot.y, 0.6)
+		var lab := Label3D.new()
+		lab.text = Bridge.t(str(e[1]))
+		lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lab.fixed_size = true
+		lab.pixel_size = 0.0008
+		lab.font_size = 44
+		lab.outline_size = 12
+		lab.modulate = Color(1.0, 0.92, 0.6) if not str(e[2]).begins_with("KEY:") else Color(0.85, 0.7, 1.0)
+		lab.position = Vector3(spot.x, gy(spot.x, spot.y) + 2.4, spot.y)
+		w.add_child(lab)
+		var front := spot + Vector2(sin(rot), cos(rot)) * 1.7
+		interact(front.x, front.y, str(e[1]), "city", "", false, {"role": str(e[2])})
 
 ## Dinding penahan bukit (sisi rendah) dengan celah tangga, kapling villa, dan Kantor Villa.
 func _build_hill() -> void:
