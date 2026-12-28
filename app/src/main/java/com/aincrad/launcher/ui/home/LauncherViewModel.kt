@@ -60,6 +60,7 @@ import com.aincrad.launcher.domain.model.Mounts
 import com.aincrad.launcher.ui.world.field.FieldEngine
 import com.aincrad.launcher.ui.world.field.FieldEvents
 import com.aincrad.launcher.ui.world.field.startMoba
+import com.aincrad.launcher.ui.world.field.glyphName
 import com.aincrad.launcher.domain.model.QuestBook
 import com.aincrad.launcher.domain.model.RedeemKind
 import com.aincrad.launcher.domain.model.TopUpPack
@@ -1077,7 +1078,8 @@ class LauncherViewModel(
                             .put("mul", sk.multiplier.toDouble()).put("r", sk.radius.toDouble())
                             .put("cd", sk.cooldown.toDouble()).put("mp", sk.mpCost)
                             .put("self", sk.selfCentered).put("eff", sk.effect.name).put("ev", sk.effectValue.toDouble())
-                            .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description)),
+                            .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description))
+                            .put("icon", sk.glyphName()),
                     )
                 }
             })
@@ -1737,6 +1739,10 @@ class LauncherViewModel(
         soundManager.play(SaoSfx.ALERT)
         val before = com.aincrad.launcher.domain.model.LevelTier.of(result.newLevel - result.levelsGained)
         val after = com.aincrad.launcher.domain.model.LevelTier.of(result.newLevel)
+        if (after == com.aincrad.launcher.domain.model.LevelTier.GOD && !uiState.value.character.godTierUnlocked) {
+            fieldNotice("MAX LV ${result.newLevel}!  God Tier terbuka setelah semua misi utama Floor 7 selesai.")
+            return
+        }
         if (after != before) {
             fieldNotice(
                 if (after == com.aincrad.launcher.domain.model.LevelTier.GOD)

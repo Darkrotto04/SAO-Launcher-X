@@ -23,6 +23,9 @@ enum class SkillGlyph {
     SHIELD_BASH, HOLY_LIGHT, DASH,
 }
 
+/** Nama ikon (huruf kecil) untuk HUD 3D, sama dengan file godot/assets/icons/<nama>.png. */
+fun com.aincrad.launcher.domain.model.ScrollSkill.glyphName(): String = glyph().name.lowercase()
+
 /** Ikon untuk skill gulungan. */
 fun com.aincrad.launcher.domain.model.ScrollSkill.glyph(): SkillGlyph = when (this) {
     com.aincrad.launcher.domain.model.ScrollSkill.GALE_BLADE -> SkillGlyph.WIND_BLADE

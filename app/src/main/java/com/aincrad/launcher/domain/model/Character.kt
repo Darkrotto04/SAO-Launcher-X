@@ -457,10 +457,17 @@ data class CharacterState(
     val expFraction: Float get() = if (level >= MAX_LEVEL) 1f else (exp.toFloat() / expToNext.toFloat()).coerceIn(0f, 1f)
 
     /** Tingkat level di atas LV 100: Ascended, Mythic, God Tier (LV 200). */
-    val levelTier: LevelTier get() = LevelTier.of(level)
+    /** God Tier (job puncak) baru terbuka setelah semua misi utama Floor 7 selesai; sebelum itu LV 200 tetap Mythic. */
+    val godTierUnlocked: Boolean get() = LevelTier.F7_MAIN_DONE in 1..questIndex
 
-    /** Teks EXP untuk bar: "MAX · GOD TIER" di level maksimal. */
-    val expLabel: String get() = if (level >= MAX_LEVEL) "MAX · GOD TIER" else "$exp / $expToNext"
+    val levelTier: LevelTier get() = LevelTier.of(level).let { if (it == LevelTier.GOD && !godTierUnlocked) LevelTier.MYTHIC else it }
+
+    /** Teks EXP untuk bar di level maksimal. */
+    val expLabel: String get() = when {
+        level < MAX_LEVEL -> "$exp / $expToNext"
+        godTierUnlocked -> "MAX · GOD TIER"
+        else -> "MAX · God Tier: selesaikan misi utama F7"
+    }
 
     val equippedItems: List<ItemDef> get() = equipped.values.mapNotNull { ItemCatalog.get(it) }
 
@@ -561,6 +568,9 @@ enum class LevelTier(val label: String, val minLevel: Int, val power: Float, val
     GOD("God Tier", 200, 1.25f, 0xFFFFD54F);
 
     companion object {
+        /** Jumlah misi utama sampai akhir Floor 7. 0 = Floor 7 belum dibuat, God Tier belum bisa terbuka. */
+        const val F7_MAIN_DONE = 0
+
         fun of(level: Int): LevelTier = entries.last { level >= it.minLevel }
     }
 }

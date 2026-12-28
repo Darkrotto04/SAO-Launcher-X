@@ -45,18 +45,30 @@ func _ring(c: Vector2, deg: float) -> Vector2:
 	var a := deg_to_rad(deg)
 	return c + Vector2(cos(a), -sin(a)) * RING_R
 
-func _menu_y() -> float:
-	return 14.0 + _map_h() + 46.0
+const MAP_W := 206.0
+const MENU_IDS := ["status", "skills", "questm", "map", "gfx", "exit"]
+const MENU_ICON := {"status": "menu_status", "skills": "menu_skill", "questm": "menu_quest", "map": "menu_map", "gfx": "menu_gfx", "exit": "menu_exit"}
+const MENU_LABEL := {"status": "STATUS", "skills": "SKILL", "questm": "QUEST", "map": "PETA", "gfx": "GRAFIS", "exit": "KELUAR"}
+const BASIC_ICON := {"SWORDSMAN": "flurry", "KNIGHT": "shield_bash", "ASSASSIN": "daggers", "ARCHER": "arrow_rain", "MAGE": "meteor", "CLERIC": "holy_light"}
+const EFF_ICON := {"HEAL": "heal", "GUARD": "heal", "DEF_UP": "aegis", "TAUNT_DEF": "taunt", "ATK_UP": "rage", "BLESS": "rage", "DASH": "dash", "DASH_STUN": "dash", "POISON": "poison", "STUN": "shield_bash"}
+
+func _map_rect() -> Rect2:
+	return Rect2(_sz().x - MAP_W - 12.0, 10.0, MAP_W, _map_h())
 
 func _map_h() -> float:
 	var wd: Node3D = main.get("world") if main else null
 	if wd == null:
 		return 150.0
-	return minf(226.0 * float(wd.get("H")) / maxf(float(wd.get("W")), 1.0), 170.0)
+	return minf(MAP_W * float(wd.get("H")) / maxf(float(wd.get("W")), 1.0), 160.0)
 
 func _btn(id: String) -> Array:
 	var s := _sz()
 	var c := Vector2(s.x - 130, s.y - 130)
+	var mr := _map_rect()
+	var mi := MENU_IDS.find(id)
+	if mi >= 0:
+		# baris ikon menu di kiri minimap (kanan ke kiri)
+		return [Vector2(mr.position.x - 34.0 - (MENU_IDS.size() - 1 - mi) * 56.0, 38.0), 22.0]
 	match id:
 		"attack": return [c, 76.0]
 		"skill": return [_ring(c, 172.0), 48.0]
@@ -65,17 +77,26 @@ func _btn(id: String) -> Array:
 		"s3": return [_ring(c, 89.0), 42.0]
 		"s4": return [_ring(c, 62.0), 42.0]
 		"dodge": return [_ring(c, 200.0) + Vector2(-8, 0), 40.0]
-		"hp": return [Vector2(s.x - 372, s.y - 52), 30.0]
-		"mp": return [Vector2(s.x - 440, s.y - 52), 30.0]
+		"hp": return [Vector2(s.x - 352, s.y - 236), 28.0]
+		"mp": return [Vector2(s.x - 352, s.y - 166), 28.0]
+		"bag": return [Vector2(s.x - 42, mr.end.y + 44), 30.0]
 		"act": return [Vector2(s.x - 250, s.y - 380), 44.0]
-		"status": return [Vector2(s.x - 226, _menu_y()), 24.0]
-		"bag": return [Vector2(s.x - 170, _menu_y()), 24.0]
-		"map": return [Vector2(s.x - 114, _menu_y()), 24.0]
-		"gfx": return [Vector2(s.x - 58, _menu_y()), 24.0]
-		"exit": return [Vector2(s.x - 58, _menu_y() + 56), 24.0]
+		"tab_q": return [Vector2(30, _left_y0() + 22), 17.0]
+		"tab_p": return [Vector2(30, _left_y0() + 62), 17.0]
+		"tab_x": return [Vector2(30, _left_y0() + 100), 14.0]
 	return [Vector2(-999, -999), 0.0]
 
-const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "status", "bag", "map", "gfx", "exit", "act"]
+const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "bag", "status", "skills", "questm", "map", "gfx", "exit", "act", "tab_q", "tab_p", "tab_x"]
+
+var _icons := {}
+
+func _icon(n: String) -> Texture2D:
+	if _icons.has(n):
+		return _icons[n]
+	var path := "res://assets/icons/%s.png" % n
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_icons[n] = t
+	return t
 
 func _hit_button(p: Vector2) -> String:
 	for b in BUTTONS:
@@ -87,12 +108,22 @@ func _hit_button(p: Vector2) -> String:
 	return ""
 
 # panel kiri & panel besar
-var panel := ""            # "", "status", "bag", "map"
+var panel := ""            # "", "status", "bag", "map", "skills"
 var quest_open := true
+var left_tab := "quest"    # "quest" | "party"
 var _chat: Array = []      # log [text, warna, umur]
 
 func toggle_panel(id: String) -> void:
-	if id == "quest":
+	if id == "quest" or id == "questm":
+		quest_open = true if left_tab != "quest" else not quest_open
+		left_tab = "quest"
+		return
+	if id == "tab_q" or id == "tab_p":
+		var t := "quest" if id == "tab_q" else "party"
+		quest_open = true if left_tab != t else not quest_open
+		left_tab = t
+		return
+	if id == "tab_x":
 		quest_open = not quest_open
 		return
 	panel = "" if panel == id else id
@@ -284,11 +315,6 @@ func _press(idx: int, p: Vector2) -> void:
 	if _modal_press(p) or _panel_press(p):
 		queue_redraw()
 		return
-	if not (main.get("quests") as Array).is_empty():
-		var qr := _quest_rect(_sz())
-		if Rect2(qr.position, Vector2(qr.size.x, 26)).has_point(p):
-			quest_open = not quest_open
-			return
 	var b := _hit_button(p)
 	if b != "":
 		_touch[idx] = {"role": b, "pos": p}
@@ -405,14 +431,13 @@ func _draw() -> void:
 	if p == null:
 		return
 	_draw_player_frame(p, s)
-	_draw_party(s)
-	_draw_quests(s)
+	_draw_left(s)
 	_draw_chat(s)
 	# --- target (tengah atas)
 	var tg: Node3D = main.get("target")
 	if tg and is_instance_valid(tg) and tg.get("alive"):
-		var w := 420.0
-		var x := (s.x - w) * 0.5
+		var w := 360.0
+		var x := s.x * 0.5 - 260.0
 		var rk: int = tg.get("rank")
 		var col := Color(0.95, 0.25, 0.2) if rk == 0 else (Color(1.0, 0.5, 0.1) if rk == 2 else Color(0.8, 0.35, 1.0))
 		var tag := "" if rk == 0 else (Bridge.t("BOSS") + " · " if rk == 2 else Bridge.t("MINI BOSS") + " · ")
@@ -431,16 +456,17 @@ func _draw() -> void:
 			st += Bridge.t("RACUN")
 		if st != "":
 			_txt(Vector2(x, 42 + bars * 14 + 16), st, 15, Color(0.75, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, w)
-	# --- minimap + menu kecil
-	_draw_minimap(Rect2(s.x - 246, 14, 226, _map_h()))
-	_draw_button("status", Bridge.t("STATUS"), 0.0, Color(0.6, 0.9, 1.0), 10)
-	_draw_button("bag", Bridge.t("TAS"), 0.0, Color(1.0, 0.85, 0.5), 11)
-	_draw_button("map", Bridge.t("PETA"), 0.0, Color(0.6, 1.0, 0.7), 11)
+	# --- minimap + baris menu ikon + tas
+	var mr := _map_rect()
+	_draw_minimap(mr)
 	var q: int = main.get("quality")
-	var qn: String = [Bridge.t("Hemat"), Bridge.t("Seimbang"), Bridge.t("Tinggi")][clampi(q, 0, 2)]
-	_draw_button("gfx", qn, 0.0, Color(0.8, 0.85, 1.0), 9)
-	_draw_button("exit", Bridge.t("KELUAR"), 0.0, Color(1.0, 0.6, 0.6), 9)
-	_txt(Vector2(s.x - 246, _menu_y() + 44), "FPS %d" % Engine.get_frames_per_second(), 13, Color(1, 1, 1, 0.5))
+	for id in MENU_IDS:
+		var lab: String = Bridge.t(MENU_LABEL[id])
+		if id == "gfx":
+			lab = [Bridge.t("Hemat"), Bridge.t("Seimbang"), Bridge.t("Tinggi")][clampi(q, 0, 2)]
+		_draw_icon_button(id, MENU_ICON[id], 0.0, lab, 0)
+	_draw_icon_button("bag", "menu_bag", 0.0, Bridge.t("TAS"), 0)
+	_txt(Vector2(mr.position.x, mr.end.y + 92), "FPS %d" % Engine.get_frames_per_second(), 12, Color(1, 1, 1, 0.45))
 	# --- toast & banner
 	if _toast_t > 0.0:
 		var a := clampf(_toast_t * 2.0, 0.0, 1.0)
@@ -469,10 +495,11 @@ func _draw() -> void:
 	draw_arc(jo, JOY_R, 0, TAU, 48, Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.5), 2.0)
 	draw_circle(jk, 36, Color(0.75, 0.9, 1.0, 0.55))
 	draw_arc(jk, 36, 0, TAU, 32, Color(1, 1, 1, 0.8), 2.0)
-	# --- klaster tempur
-	_draw_button("attack", Bridge.t("SERANG"), 0.0, Color(1.0, 0.5, 0.35))
+	# --- klaster tempur (ikon bergambar)
+	var cls := str(p.get("cls"))
+	_draw_icon_button("attack", "atk_" + cls.to_lower(), 0.0, Bridge.t("SERANG"), 0)
 	var bn := str(p.get("basic_name"))
-	_draw_button("skill", bn if bn != "" else Bridge.t("SKILL"), float(p.get("skill_cd")) / 7.0, p.get("cdata")["col"], 11)
+	_draw_icon_button("skill", str(BASIC_ICON.get(cls, "crossed_swords")), float(p.get("skill_cd")) / 7.0, bn, int(ceil(float(p.get("skill_cd")))))
 	var sl: Array = p.get("slots")
 	var scd: Array = p.get("slot_cd")
 	for i in 4:
@@ -480,16 +507,17 @@ func _draw() -> void:
 		var id := "s%d" % (i + 1)
 		if d is Dictionary:
 			var cd_total := maxf(float(d.get("cd", 6.0)), 0.1)
-			_draw_button(id, str(d.get("name", "")), float(scd[i]) / cd_total, p.call("_skill_col", d), 10)
-			if float(scd[i]) > 0.0:
-				var bc: Vector2 = _btn(id)[0]
-				_txt(bc + Vector2(-30, -18), "%d" % int(ceil(float(scd[i]))), 16, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 60)
+			var ic := str(d.get("icon", ""))
+			if ic == "":
+				ic = str(EFF_ICON.get(str(d.get("eff", "")), "crossed_swords"))
+			var low_mp: bool = int(p.get("mp")) < int(d.get("mp", 0))
+			_draw_icon_button(id, ic, float(scd[i]) / cd_total, str(d.get("name", "")), int(ceil(float(scd[i]))), low_mp)
 		else:
-			_draw_button(id, "+", 0.0, Color(0.5, 0.55, 0.6), 18)
-	_draw_button("dodge", Bridge.t("HINDAR"), float(p.get("dodge_cd")) / 1.0, Color(0.7, 0.9, 1.0), 12)
+			_draw_icon_button(id, "plus", 0.0, "", 0)
+	_draw_icon_button("dodge", "dodge", float(p.get("dodge_cd")) / 1.0, Bridge.t("HINDAR"), 0)
 	var pc: float = float(p.get("potion_cd")) / 3.0
-	_draw_button("hp", "HP\n%d" % _bag_n("hp_potion"), pc, Color(1.0, 0.4, 0.4), 12)
-	_draw_button("mp", "MP\n%d" % _bag_n("mp_potion"), pc, Color(0.45, 0.6, 1.0), 12)
+	_draw_icon_button("hp", "potion_hp", pc, "", 0, false, _bag_n("hp_potion"))
+	_draw_icon_button("mp", "potion_mp", pc, "", 0, false, _bag_n("mp_potion"))
 	var il: String = main.get("interact_label")
 	if il != "":
 		_draw_button("act", Bridge.t(str(main.get("interact_button"))), 0.0, Color(0.45, 0.9, 1.0), 14)
@@ -522,6 +550,48 @@ func _draw_button(id: String, label: String, cd: float, col: Color, fsize := 20)
 	var y0 := c.y + fsize * 0.35 - (lines.size() - 1) * lh * 0.5
 	for li in lines.size():
 		_txt(Vector2(c.x - r, y0 + li * lh), lines[li], fsize, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
+
+## Tombol bulat bergambar: ikon, putaran cooldown + angka, label kecil di bawah, lencana jumlah.
+func _draw_icon_button(id: String, icon: String, cd: float, label: String, cd_num: int, dim := false, count := -1) -> void:
+	var d: Array = _btn(id)
+	var c: Vector2 = d[0]
+	var r: float = d[1]
+	var pressed := false
+	for k in _touch:
+		if _touch[k]["role"] == id:
+			pressed = true
+	var rr := r * (0.92 if pressed else 1.0)
+	var tex := _icon(icon)
+	draw_circle(c, rr + 3.0, Color(0, 0, 0, 0.35))
+	if tex:
+		draw_texture_rect(tex, Rect2(c - Vector2(rr, rr), Vector2(rr * 2.0, rr * 2.0)), false, Color(0.55, 0.55, 0.6, 1.0) if dim else Color(1, 1, 1, 1))
+	else:
+		draw_circle(c, rr, Color(0.1, 0.15, 0.25, 0.8))
+	if pressed:
+		draw_arc(c, rr + 1.0, 0, TAU, 48, Color(1, 1, 1, 0.9), 3.0)
+	if cd > 0.0:
+		var steps := 32
+		var pts := PackedVector2Array([c])
+		var a0 := -PI * 0.5
+		var a1 := a0 + TAU * clampf(cd, 0.0, 1.0)
+		for k in steps + 1:
+			var a := lerpf(a0, a1, float(k) / steps)
+			pts.append(c + Vector2(cos(a), sin(a)) * rr)
+		draw_colored_polygon(pts, Color(0, 0, 0, 0.6))
+		if cd_num > 0:
+			_txt(Vector2(c.x - rr, c.y + rr * 0.28), str(cd_num), int(rr * 0.75), Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, rr * 2.0)
+	if count >= 0:
+		var bc := c + Vector2(rr * 0.7, rr * 0.7)
+		draw_circle(bc, 12, Color(0.05, 0.07, 0.12, 0.95))
+		_txt(Vector2(bc.x - 14, bc.y + 5), str(count), 13, Color(1, 0.4, 0.4) if count == 0 else Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 28)
+	if label != "":
+		var fs := 11 if r < 30.0 else 12
+		var w := maxf(r * 2.6, 70.0)
+		var ly := c.y + rr + fs + 2.0
+		if id == "attack":
+			ly = c.y + rr + 16.0
+		_txt(Vector2(c.x - w * 0.5 + 1, ly + 1), label, fs, Color(0, 0, 0, 0.8), HORIZONTAL_ALIGNMENT_CENTER, w)
+		_txt(Vector2(c.x - w * 0.5, ly), label, fs, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, w)
 
 func _bag_n(id: String) -> int:
 	return int(Bridge.bag.get(id, {}).get("n", 0))
@@ -581,58 +651,70 @@ func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 func _left_y0() -> float:
 	return 150.0
 
-## Bingkai party (teman NPC yang disewa di launcher).
-func _draw_party(s: Vector2) -> void:
-	var pt: Array = main.get("party")
-	var y := _left_y0()
-	for i in mini(pt.size(), 3):
-		var m: Dictionary = pt[i]
-		draw_rect(Rect2(14, y, 220, 30), UI_BG)
-		_txt(Vector2(22, y + 13), "%s · %s" % [str(m.get("name", "")), Bridge.t(str(m.get("role", "")))], 13, Color(0.85, 0.95, 1.0))
-		_bar(Rect2(22, y + 18, 204, 7), 1.0, Color(0.35, 0.85, 0.45))
-		y += 34
+func _left_rect() -> Rect2:
+	var n := 0
+	if left_tab == "quest":
+		n = mini((main.get("quests") as Array).size(), 4)
+	else:
+		n = mini((main.get("party") as Array).size(), 3)
+	return Rect2(52, _left_y0(), 260, 28.0 + maxi(n, 1) * 36.0)
 
-func _quest_rect(s: Vector2) -> Rect2:
-	var pt: Array = main.get("party")
-	var y := _left_y0() + mini(pt.size(), 3) * 34 + 6
-	var qs: Array = main.get("quests")
-	var h := 26.0 + (mini(qs.size(), 4) * 34.0 if quest_open else 0.0)
-	return Rect2(14, y, 280, h)
-
-## Pelacak quest (dari launcher), bisa dilipat dengan ketuk judul.
-func _draw_quests(s: Vector2) -> void:
-	var qs: Array = main.get("quests")
-	if qs.is_empty():
-		return
-	var r := _quest_rect(s)
-	draw_rect(r, UI_BG)
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 24)), Color(0.12, 0.2, 0.32, 0.8))
-	_txt(r.position + Vector2(8, 17), "QUEST (%d)  %s" % [qs.size(), "▾" if quest_open else "▸"], 14, GOLD)
+## Panel kiri bertab (Quest / Party) seperti MMO: strip ikon di tepi, isi bisa dilipat.
+func _draw_left(s: Vector2) -> void:
+	var y0 := _left_y0()
+	draw_rect(Rect2(12, y0, 36, 116), Color(0.03, 0.05, 0.1, 0.6))
+	_draw_icon_button("tab_q", "menu_quest", 0.0, "", 0, left_tab != "quest")
+	_draw_icon_button("tab_p", "menu_party", 0.0, "", 0, left_tab != "party")
+	var xc: Vector2 = _btn("tab_x")[0]
+	_txt(Vector2(xc.x - 12, xc.y + 7), "‹" if quest_open else "›", 22, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 24)
 	if not quest_open:
 		return
-	for i in mini(qs.size(), 4):
-		var q: Dictionary = qs[i]
-		var y := r.position.y + 28 + i * 34
-		var cat := str(q.get("cat", "SIDE"))
-		var cc := GOLD if cat == "MAIN" else (Color(0.8, 0.55, 1.0) if cat == "SPECIAL" else Color(0.55, 0.8, 1.0))
-		var done := int(q.get("prog", 0)) >= int(q.get("count", 1))
-		_txt(Vector2(22, y + 12), str(q.get("title", "")), 13, cc)
-		_txt(Vector2(22, y + 28), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d" % [int(q.get("prog", 0)), int(q.get("count", 1))], 12, Color(0.7, 1.0, 0.7) if done else Color(1, 1, 1, 0.8))
+	var r := _left_rect()
+	draw_rect(r, UI_BG)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 24)), Color(0.12, 0.2, 0.32, 0.8))
+	if left_tab == "quest":
+		var qs: Array = main.get("quests")
+		_txt(r.position + Vector2(8, 17), "%s (%d)" % [Bridge.t("QUEST"), qs.size()], 14, GOLD)
+		if qs.is_empty():
+			_txt(r.position + Vector2(8, 46), Bridge.t("Tidak ada quest aktif"), 13, Color(1, 1, 1, 0.6))
+		for i in mini(qs.size(), 4):
+			var q: Dictionary = qs[i]
+			var y := r.position.y + 28 + i * 36
+			var cat := str(q.get("cat", "SIDE"))
+			var cc := GOLD if cat == "MAIN" else (Color(0.8, 0.55, 1.0) if cat == "SPECIAL" else Color(0.55, 0.8, 1.0))
+			var tag := "[U]" if cat == "MAIN" else ("[K]" if cat == "SPECIAL" else "[S]")
+			var done := int(q.get("prog", 0)) >= int(q.get("count", 1))
+			_txt(Vector2(r.position.x + 8, y + 13), tag + " " + str(q.get("title", "")), 13, cc)
+			_txt(Vector2(r.position.x + 18, y + 29), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d" % [int(q.get("prog", 0)), int(q.get("count", 1))], 12, Color(0.7, 1.0, 0.7) if done else Color(1, 1, 1, 0.8))
+	else:
+		var pt: Array = main.get("party")
+		_txt(r.position + Vector2(8, 17), "%s (%d/3)" % [Bridge.t("PARTY"), pt.size()], 14, GOLD)
+		if pt.is_empty():
+			_txt(r.position + Vector2(8, 46), Bridge.t("Belum ada teman party · sewa di Kedai Petualang"), 12, Color(1, 1, 1, 0.6))
+		for i in mini(pt.size(), 3):
+			var m: Dictionary = pt[i]
+			var y2 := r.position.y + 28 + i * 36
+			_txt(Vector2(r.position.x + 8, y2 + 13), "%d  %s · %s" % [int(m.get("lv", 1)), str(m.get("name", "")), Bridge.t(str(m.get("role", "")))], 13, Color(0.85, 0.95, 1.0))
+			_bar(Rect2(r.position.x + 8, y2 + 19, r.size.x - 16, 8), 1.0, Color(0.35, 0.85, 0.45))
 
-## Log sistem/obrolan (hadiah, drop, pesan NPC) di kiri, di atas joystick.
+## Kotak obrolan/sistem di tengah bawah (seperti MMO), memudar bila tidak ada pesan baru.
 func _draw_chat(s: Vector2) -> void:
-	if _chat.is_empty():
-		return
-	var qr := _quest_rect(s) if not (main.get("quests") as Array).is_empty() else Rect2(14, _left_y0(), 0, 0)
-	var top := maxf(qr.end.y + 8.0, s.y - 270.0 - _chat.size() * 20.0)
-	var h := _chat.size() * 20.0 + 8.0
-	var newest: float = float(_chat[_chat.size() - 1][2])
-	var a := clampf(1.0 - (newest - 8.0) / 4.0, 0.25, 1.0)
-	draw_rect(Rect2(14, top, 330, h), Color(0.02, 0.04, 0.08, 0.35 * a))
+	var w := minf(440.0, s.x * 0.34)
+	var x := s.x * 0.5 - w * 0.5 - 40.0
+	var h := 6 * 18.0 + 30.0
+	var top := s.y - h - 8.0
+	var newest: float = 99.0 if _chat.is_empty() else float(_chat[_chat.size() - 1][2])
+	var a := clampf(1.0 - (newest - 8.0) / 4.0, 0.35, 1.0)
+	draw_rect(Rect2(x, top, w, h), Color(0.02, 0.04, 0.08, 0.42 * a))
+	draw_rect(Rect2(x, top, w, 22), Color(0.1, 0.16, 0.26, 0.6 * a))
+	var tc := _icon("menu_chat")
+	if tc:
+		draw_texture_rect(tc, Rect2(x + 3, top + 1, 20, 20), false, Color(1, 1, 1, a))
+	_txt(Vector2(x + 28, top + 16), Bridge.t("Sistem") + "  ·  " + Bridge.t("Dunia"), 12, Color(GOLD.r, GOLD.g, GOLD.b, a))
 	for i in _chat.size():
 		var it: Array = _chat[i]
 		var c: Color = it[1]
-		_txt(Vector2(22, top + 18 + i * 20), str(it[0]), 13, Color(c.r, c.g, c.b, a))
+		_txt(Vector2(x + 8, top + 40 + i * 18), "[" + Bridge.t("Sistem") + "] " + str(it[0]), 12, Color(c.r, c.g, c.b, a))
 
 func _panel_rect(s: Vector2) -> Rect2:
 	var w := minf(900.0, s.x - 120.0)
@@ -698,6 +780,29 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 			var t := "%d. %s" % [i + 1, ("%s · CD %ds · MP %d" % [str(d.get("name", "")), int(d.get("cd", 0)), int(d.get("mp", 0))]) if d is Dictionary else Bridge.t("— kosong —")]
 			_txt(Vector2(x, y + 270 + i * 22), t, 14, Color(1, 1, 1, 0.85))
 		_txt(Vector2(x, r.end.y - 18), Bridge.t("Atur skill & stat di launcher: Status → Skill."), 13, Color(1, 1, 1, 0.55))
+	elif panel == "skills":
+		_txt(r.position + Vector2(20, 34), Bridge.t("SKILL"), 22, GOLD)
+		var sx := r.position.x + 24
+		var sy := r.position.y + 64
+		var entries: Array = [[str(BASIC_ICON.get(str(p.get("cls")), "crossed_swords")), str(p.get("basic_name")), Bridge.t("Skill dasar job · makin kuat tiap naik job") + " (×%.2f)" % float(p.get("basic_mul"))]]
+		var sl2: Array = p.get("slots")
+		for i in 4:
+			var d2 = sl2[i]
+			if d2 is Dictionary:
+				var ic2 := str(d2.get("icon", ""))
+				if ic2 == "":
+					ic2 = str(EFF_ICON.get(str(d2.get("eff", "")), "crossed_swords"))
+				entries.append([ic2, "%d. %s" % [i + 1, str(d2.get("name", ""))], "%s · CD %ds · MP %d" % [str(d2.get("desc", "")), int(d2.get("cd", 0)), int(d2.get("mp", 0))]])
+			else:
+				entries.append(["plus", "%d. %s" % [i + 1, Bridge.t("— kosong —")], Bridge.t("Pasang skill job di launcher: Status → Skill.")])
+		for i in entries.size():
+			var e: Array = entries[i]
+			var y := sy + i * 72
+			var t2 := _icon(str(e[0]))
+			if t2:
+				draw_texture_rect(t2, Rect2(sx, y, 56, 56), false)
+			_txt(Vector2(sx + 70, y + 22), str(e[1]), 18, Color(1, 1, 1))
+			draw_multiline_string(_font, Vector2(sx + 70, y + 44), str(e[2]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 130, 14, 2, Color(1, 1, 1, 0.7))
 	elif panel == "bag":
 		_txt(r.position + Vector2(20, 34), Bridge.t("TAS") + "  ·  Gold %d" % int(main.get("gold")), 22, GOLD)
 		var ids := _bag_ids()

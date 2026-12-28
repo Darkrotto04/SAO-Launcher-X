@@ -267,7 +267,7 @@ func on_button(b: String) -> void:
 			player.call("cast_slot", int(b.substr(1)) - 1)
 		"hp", "mp":
 			player.call("use_potion", b)
-		"status", "bag", "map", "quest":
+		"status", "bag", "map", "quest", "questm", "skills", "tab_q", "tab_p", "tab_x":
 			hud.call("toggle_panel", b)
 		"dodge":
 			player.call("dodge", hud.move, cam.get("yaw"))
@@ -678,6 +678,11 @@ func _smoke_step() -> void:
 			elif _smoke_f == 46:
 				_shot("HUD_bag")
 				hud.call("toggle_panel", "bag")
+				hud.call("toggle_panel", "skills")
+			elif _smoke_f == 47:
+				_shot("HUD_skills")
+				hud.call("toggle_panel", "skills")
+				hud.call("toggle_panel", "tab_p")
 				player.call("cast_slot", 0)
 		if _smoke_f == 50:
 			_shot("%s_b" % area_id)

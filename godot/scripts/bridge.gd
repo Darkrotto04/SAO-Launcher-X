@@ -227,6 +227,15 @@ const EN := {
 	"Air hangat menyegarkan: MP penuh": "Refreshing warm water: MP full",
 	"MASAK": "COOK",
 	"MANDI": "BATHE",
+	"QUEST": "QUEST",
+	"PARTY": "PARTY",
+	"GRAFIS": "GRAPHICS",
+	"Sistem": "System",
+	"Dunia": "World",
+	"Tidak ada quest aktif": "No active quests",
+	"Belum ada teman party · sewa di Kedai Petualang": "No party yet · hire at the Adventurers' Tavern",
+	"Skill dasar job · makin kuat tiap naik job": "Basic job skill · grows stronger with each job rank",
+	"Pasang skill job di launcher: Status → Skill.": "Equip job skills in the launcher: Status → Skill.",
 }
 
 func _ready() -> void:
