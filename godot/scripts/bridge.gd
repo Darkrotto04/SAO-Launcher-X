@@ -187,6 +187,23 @@ const EN := {
 	"Peti Penyimpanan": "Storage Chest",
 	"Tidur di Ranjang": "Sleep in Bed",
 	"TIDUR": "SLEEP",
+	"PINGSAN": "STUNNED",
+	"LAMBAT": "SLOWED",
+	"RACUN": "POISONED",
+	"STATUS": "STATUS",
+	"TAS": "BAG",
+	"PETA": "MAP",
+	"Makanan": "Food",
+	"Rested": "Rested",
+	"Quest selesai": "Quest complete",
+	"Selesai · lapor ke NPC": "Done · report to the NPC",
+	"SKILL TERPASANG": "EQUIPPED SKILLS",
+	"— kosong —": "— empty —",
+	"Atur skill & stat di launcher: Status → Skill.": "Set skills & stats in the launcher: Status → Skill.",
+	"PAKAI": "USE",
+	"Potion habis": "Out of potions",
+	"Slot kosong · pasang skill di Status → Skill": "Empty slot · equip a skill in Status → Skill",
+	"Tidak ada target": "No target",
 }
 
 func _ready() -> void:
@@ -201,7 +218,17 @@ func _ready() -> void:
 		session = {
 			"name": "Darkrotto", "cls": "KNIGHT", "level": 12, "maxHp": 340, "maxMp": 120,
 			"atk": 64, "def": 26, "area": "PLAINS", "gfx": 1, "lang": "id", "locked": [], "gold": 5000,
-			"bag": [{"id": "hp_potion", "name": "Potion HP", "n": 5}, {"id": "herb", "name": "Herba", "n": 12}, {"id": "copper_ore", "name": "Bijih Tembaga", "n": 7}],
+			"bag": [{"id": "hp_potion", "name": "HP Potion", "n": 5}, {"id": "mp_potion", "name": "MP Potion", "n": 3}, {"id": "herb", "name": "Herba", "n": 12}, {"id": "copper_ore", "name": "Bijih Tembaga", "n": 7}],
+			"exp": 420, "expNext": 4157, "rank": 2, "rankName": "Paladin", "basicName": "Shield Rush II", "basicMul": 1.25,
+			"stats": {"STR": 24, "AGI": 12, "VIT": 30, "INT": 8, "DEX": 14, "LUK": 6},
+			"skills": [
+				{"id": "KN_BASH", "name": "Shield Bash", "col": "FFA1887F", "mul": 1.7, "r": 0.0, "cd": 6.0, "mp": 10, "self": false, "eff": "STUN", "ev": 1.2},
+				{"id": "KN_WALL", "name": "Iron Wall", "col": "FFFFF59D", "mul": 0.0, "r": 0.0, "cd": 22.0, "mp": 18, "self": true, "eff": "DEF_UP", "ev": 0.4},
+				{"id": "KN_SMASH", "name": "Ground Smash", "col": "FFA1887F", "mul": 2.3, "r": 160.0, "cd": 8.0, "mp": 16, "self": true, "eff": "SLOW", "ev": 3.0},
+				null],
+			"party": [{"name": "Bram si Perisai", "role": "Penjaga", "lv": 12}, {"name": "Lysa Cahaya", "role": "Penyembuh", "lv": 12}],
+			"quests": [{"title": "Ujian Knight Rank 2: Latihan", "type": "KILL", "target": "treant", "prog": 3, "count": 15, "cat": "SPECIAL"},
+				{"title": "Babi Perusak Ladang", "type": "KILL", "target": "boar", "prog": 1, "count": 5, "cat": "SIDE"}],
 		}
 	lang = str(session.get("lang", "id"))
 	var st = JSON.parse_string(str(session.get("w3d", "{}")))

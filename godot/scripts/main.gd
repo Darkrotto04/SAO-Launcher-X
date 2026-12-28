@@ -44,6 +44,10 @@ var interact_button := "MASUK"
 var _interact_item: Dictionary = {}
 var _city_world: Node3D = null
 var _stack: Array = []
+var exp_now := 0
+var exp_next := 100
+var quests: Array = []
+var party: Array = []
 var _inn_ctx := {"inn": 0, "name": ""}
 const InnScript = preload("res://scripts/inn.gd")
 var inn
@@ -98,6 +102,16 @@ func _ready() -> void:
 	layer.add_child(hud)
 	gold = int(Bridge.session.get("gold", 0))
 	inn = InnScript.new(self)
+	exp_now = int(Bridge.session.get("exp", 0))
+	exp_next = maxi(1, int(Bridge.session.get("expNext", 100)))
+	var qs = Bridge.session.get("quests", [])
+	if qs is Array:
+		for q in qs:
+			if q is Dictionary:
+				quests.append(q)
+	var pt = Bridge.session.get("party", [])
+	if pt is Array:
+		party = pt
 	var start := str(Bridge.session.get("area", "PLAINS"))
 	if Bridge.smoke:
 		start = _smoke_order[0]
@@ -249,6 +263,12 @@ func on_button(b: String) -> void:
 			player.call("attack")
 		"skill":
 			player.call("skill")
+		"s1", "s2", "s3", "s4":
+			player.call("cast_slot", int(b.substr(1)) - 1)
+		"hp", "mp":
+			player.call("use_potion", b)
+		"status", "bag", "map", "quest":
+			hud.call("toggle_panel", b)
 		"dodge":
 			player.call("dodge", hud.move, cam.get("yaw"))
 		"exit":
@@ -465,6 +485,14 @@ func on_kill(m: Node3D) -> void:
 	Bridge.report_kill(rep)
 	_kills += 1
 	_smoke_kills += 1
+	gold += int(rep["col"])
+	exp_now += int(rep["exp"])
+	# progres quest buru (tampilan; launcher yang menyimpan)
+	for q in quests:
+		if str(q.get("type", "")) == "KILL" and str(q.get("target", "")) == str(rep["mob"]) and int(q["prog"]) < int(q["count"]):
+			q["prog"] = int(q["prog"]) + 1
+			if int(q["prog"]) >= int(q["count"]):
+				hud.feed("✔ " + Bridge.t("Quest selesai") + ": " + str(q.get("title", "")))
 	hud.feed("+%d EXP   +%d Gold" % [rep["exp"], rep["col"]])
 	if drop != "":
 		hud.feed("%s: %s" % [Bridge.t("Dapat"), drop.replace("u_", "").replace("_", " ").capitalize()])
@@ -617,6 +645,21 @@ func _smoke_step() -> void:
 			player.call("skill")
 		if _smoke_f == 40:
 			player.call("dodge", Vector2(0.5, -0.5), cam.get("yaw"))
+		if area_id == "PLAINS":
+			if _smoke_f == 41:
+				player.call("cast_slot", 2)
+				player.call("cast_slot", 1)
+				player.call("use_potion", "hp")
+				hud.feed("Smoke: skill slot ok")
+			elif _smoke_f == 44:
+				hud.call("toggle_panel", "status")
+			elif _smoke_f == 45:
+				_shot("HUD_status")
+				hud.call("toggle_panel", "bag")
+			elif _smoke_f == 46:
+				_shot("HUD_bag")
+				hud.call("toggle_panel", "bag")
+				player.call("cast_slot", 0)
 		if _smoke_f == 50:
 			_shot("%s_b" % area_id)
 		if Areas.is_city(area_id):

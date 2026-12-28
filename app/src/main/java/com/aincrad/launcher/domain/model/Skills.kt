@@ -44,12 +44,6 @@ enum class ScrollSkill(
     val effect: JobEffect = JobEffect.NONE,
     val effectValue: Float = 0f,
 ) {
-    val isJob: Boolean get() = cls != null
-
-    /** Skill job bisa dipasang bila class cocok (termasuk hybrid Dark Knight) dan rank sudah tercapai. */
-    fun jobUsable(c: CharacterState): Boolean =
-        cls != null && (c.charClass == cls || (c.isSecretClass && cls in c.hybrid)) && c.classRank >= rank
-
     GALE_BLADE("Gale Blade", Element.WIND, 3, 2_000, 1.8f, 0f, 4f, 10, "Tebasan angin jarak jauh ke satu musuh."),
     FIREBALL("Fireball", Element.FIRE, 6, 5_000, 2.2f, 100f, 5f, 14, "Bola api meledak dan membakar musuh di sekitar target."),
     FROST_NOVA("Frost Nova", Element.ICE, 10, 12_000, 1.6f, 180f, 8f, 18, "Ledakan es di sekeliling. Musuh membeku 2 detik.", selfCentered = true),
@@ -101,6 +95,12 @@ enum class ScrollSkill(
     CL_CROSS("Grand Cross", Element.HOLY, 80, 0, 4.2f, 200.0f, 14.0f, 34, "Salib agung di sekeliling; pulihkan 10% HP.", selfCentered = true, cls = CharClass.CLERIC, rank = 4, effect = JobEffect.HEAL, effectValue = 0.1f),
     CL_REVIVE("Resurrection Light", Element.HOLY, 80, 0, 0.0f, 0.0f, 40.0f, 40, "Pulihkan 60% HP dan DEF +30% selama 12 detik.", selfCentered = true, cls = CharClass.CLERIC, rank = 4, effect = JobEffect.GUARD, effectValue = 0.3f),
     ;
+
+    val isJob: Boolean get() = cls != null
+
+    /** Skill job bisa dipasang bila class cocok (termasuk hybrid Dark Knight) dan rank sudah tercapai. */
+    fun jobUsable(c: CharacterState): Boolean =
+        cls != null && (c.charClass == cls || (c.isSecretClass && cls in c.hybrid)) && c.classRank >= rank
 
     companion object {
         fun get(id: String?): ScrollSkill? = entries.firstOrNull { it.name == id }

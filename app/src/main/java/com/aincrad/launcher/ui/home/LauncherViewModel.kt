@@ -1059,6 +1059,39 @@ class LauncherViewModel(
             .put("lang", com.aincrad.launcher.ui.i18n.L.lang.code)
             .put("locked", locked)
             .put("skillMul", c.skillPower.toDouble())
+            .put("basicMul", com.aincrad.launcher.domain.model.ClassRanks.basicMul(c.classRank).toDouble())
+            .put("basicName", com.aincrad.launcher.ui.i18n.tr(c.basicSkillName))
+            .put("rank", c.classRank)
+            .put("rankName", com.aincrad.launcher.ui.i18n.tr(c.rankName))
+            .put("exp", c.exp)
+            .put("expNext", CharacterState.expForLevel(c.level))
+            .put("stats", org.json.JSONObject().also { o ->
+                com.aincrad.launcher.domain.model.StatType.entries.forEach { st -> o.put(st.name, c.totalOf(st)) }
+            })
+            .put("skills", org.json.JSONArray().also { arr ->
+                c.scrollSlots.forEach { sk ->
+                    if (sk == null) arr.put(org.json.JSONObject.NULL) else arr.put(
+                        org.json.JSONObject()
+                            .put("id", sk.name).put("name", sk.label)
+                            .put("col", String.format("%08X", sk.element.color.toInt()))
+                            .put("mul", sk.multiplier.toDouble()).put("r", sk.radius.toDouble())
+                            .put("cd", sk.cooldown.toDouble()).put("mp", sk.mpCost)
+                            .put("self", sk.selfCentered).put("eff", sk.effect.name).put("ev", sk.effectValue.toDouble())
+                            .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description)),
+                    )
+                }
+            })
+            .put("party", org.json.JSONArray().also { arr ->
+                c.activeCompanions().mapNotNull { com.aincrad.launcher.domain.model.Companions.get(it) }.forEach { d ->
+                    arr.put(org.json.JSONObject().put("name", d.name).put("role", com.aincrad.launcher.ui.i18n.tr(d.role.label)).put("lv", c.level))
+                }
+            })
+            .put("quests", org.json.JSONArray().also { arr ->
+                c.activeQuests.take(5).forEach { q ->
+                    arr.put(org.json.JSONObject().put("title", com.aincrad.launcher.ui.i18n.tr(q.def.title)).put("type", q.def.type.name)
+                        .put("target", q.def.targetId).put("prog", q.progress).put("count", q.def.count).put("cat", q.category.name))
+                }
+            })
             .put("w3d", c.w3dState.ifBlank { "{}" })
             .put("bag", org.json.JSONArray().also { arr ->
                 c.bag.forEach { (id, n) ->

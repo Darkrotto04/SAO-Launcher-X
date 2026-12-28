@@ -53,7 +53,17 @@ var max_hp := 100
 var mp := 50
 var max_mp := 50
 var skill_pow := 1.0
+var basic_mul := 1.0
+var basic_name := ""
 var _skill_t := 0.0
+var _basic_t := 0.0
+## 4 slot skill job/gulungan dari launcher (Dictionary atau null) + cooldown masing-masing
+var slots: Array = [null, null, null, null]
+var slot_cd: Array = [0.0, 0.0, 0.0, 0.0]
+## buff aktif: {name, col, t, total, atk, def}
+var buffs: Array = []
+var potion_cd := 0.0
+const POTION_CD := 3.0
 var atk := 20
 var defense := 5
 var alive := true
@@ -98,6 +108,12 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 	atk = maxi(1, int(s.get("atk", 20)))
 	# LV 150: skill ×1,5 · LV 200: skill ×2 (dari launcher)
 	skill_pow = maxf(1.0, float(s.get("skillMul", 1.0)))
+	basic_mul = maxf(1.0, float(s.get("basicMul", 1.0)))
+	basic_name = str(s.get("basicName", ""))
+	var sk = s.get("skills", [])
+	if sk is Array:
+		for i in mini(4, sk.size()):
+			slots[i] = sk[i] if sk[i] is Dictionary else null
 	defense = maxi(0, int(s.get("def", 5)))
 	var d := Chars.load_model("res://assets/chars/%s.glb" % cdata["model"], cdata["hide"], 1.8)
 	if d["root"]:
@@ -152,6 +168,17 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 	attack_cd -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	_skill_t = maxf(_skill_t - delta, 0.0)
+	potion_cd = maxf(potion_cd - delta, 0.0)
+	_basic_t = maxf(_basic_t - delta, 0.0)
+	for i in 4:
+		slot_cd[i] = maxf(float(slot_cd[i]) - delta, 0.0)
+	var bi := 0
+	while bi < buffs.size():
+		buffs[bi]["t"] = float(buffs[bi]["t"]) - delta
+		if float(buffs[bi]["t"]) <= 0.0:
+			buffs.remove_at(bi)
+		else:
+			bi += 1
 	dodge_cd = maxf(dodge_cd - delta, 0.0)
 	iframe = maxf(iframe - delta, 0.0)
 	busy = maxf(busy - delta, 0.0)
@@ -319,6 +346,7 @@ func skill() -> void:
 	mp -= SKILL_MP
 	skill_cd = SKILL_CD
 	_skill_t = 2.2
+	_basic_t = 2.2
 	busy = 0.8
 	var col: Color = cdata["col"]
 	Chars.play_any(anim, [cdata["skill"], cdata["combo"][0]], 0.06, 1.1, true)
@@ -388,6 +416,179 @@ func skill() -> void:
 					_deal(m, 1.4)
 			)
 
+# ---------------------------------------------------------------------------
+# Buff, potion, skill slot (skill job & gulungan)
+# ---------------------------------------------------------------------------
+
+func buff_sum(key: String) -> float:
+	var v := 0.0
+	for b in buffs:
+		v += float(b.get(key, 0.0))
+	return v
+
+func add_buff(bname: String, col: Color, dur: float, atk_up := 0.0, def_up := 0.0) -> void:
+	for b in buffs:
+		if b["name"] == bname:
+			b["t"] = dur
+			b["total"] = dur
+			return
+	buffs.append({"name": bname, "col": col, "t": dur, "total": dur, "atk": atk_up, "def": def_up})
+
+func heal(amount: int) -> void:
+	if amount <= 0 or not alive:
+		return
+	hp = mini(max_hp, hp + amount)
+	fx.call("number", position + Vector3(0, 2.2, 0), "+%d" % amount, 3)
+
+## Potion dari tas: "hp" memulihkan 40% HP, "mp" 50% MP. Return false bila habis/cooldown.
+func use_potion(kind: String) -> bool:
+	if not alive or potion_cd > 0.0:
+		return false
+	var id := "hp_potion" if kind == "hp" else "mp_potion"
+	if not Bridge.bag_remove(id, 1):
+		main.call("toast", Bridge.t("Potion habis"))
+		return false
+	potion_cd = POTION_CD
+	if kind == "hp":
+		heal(int(max_hp * 0.4))
+		fx.call("burst", position + Vector3(0, 1.0, 0), Color(1.0, 0.35, 0.35), 14, 2.5)
+	else:
+		var amt := int(max_mp * 0.5)
+		mp = mini(max_mp, mp + amt)
+		fx.call("number", position + Vector3(0, 2.2, 0), "+%d MP" % amt, 3)
+		fx.call("burst", position + Vector3(0, 1.0, 0), Color(0.4, 0.6, 1.0), 14, 2.5)
+	return true
+
+static func _skill_col(d: Dictionary) -> Color:
+	var h := str(d.get("col", "FF80DEEA"))
+	if h.length() == 8:
+		h = h.substr(2)
+	return Color.html(h)
+
+func cast_slot(i: int) -> void:
+	if i < 0 or i >= 4 or not alive or dodge_t > 0.0:
+		return
+	var d = slots[i]
+	if not (d is Dictionary):
+		main.call("toast", Bridge.t("Slot kosong · pasang skill di Status → Skill"))
+		return
+	if float(slot_cd[i]) > 0.0:
+		return
+	var cost := int(d.get("mp", 10))
+	if mp < cost:
+		main.call("toast", Bridge.t("MP tidak cukup"))
+		return
+	var mul := float(d.get("mul", 1.0))
+	var r_m := float(d.get("r", 0.0)) / 28.0
+	var is_self := bool(d.get("self", false))
+	var eff := str(d.get("eff", "NONE"))
+	var ev := float(d.get("ev", 0.0))
+	var col := _skill_col(d)
+	var nm := str(d.get("name", ""))
+	# skill pendukung tanpa damage
+	if mul <= 0.0:
+		mp -= cost
+		slot_cd[i] = float(d.get("cd", 10.0))
+		busy = 0.5
+		Chars.play_any(anim, ["Spellcast_Raise", "Cheer", cdata["skill"]], 0.06, 1.2, true)
+		fx.call("ring", position, col, 4.0, 0.6)
+		fx.call("burst", position + Vector3(0, 1.0, 0), col, 22, 3.0)
+		fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
+		_support(eff, ev, nm, col, [], 0)
+		return
+	var target: Node3D = null
+	var center := position
+	if not is_self:
+		target = main.call("pick_target", position, yaw, 20.0)
+		if target == null:
+			main.call("toast", Bridge.t("Tidak ada target"))
+			return
+		center = target.position
+		_face_target(target)
+	mp -= cost
+	slot_cd[i] = float(d.get("cd", 6.0))
+	_skill_t = 2.2
+	busy = 0.6
+	Chars.play_any(anim, [cdata["skill"], cdata["combo"][0]], 0.06, 1.2, true)
+	fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
+	if eff == "DASH" or eff == "DASH_STUN":
+		var dir := Vector3(center.x - position.x, 0, center.z - position.z)
+		var dist := dir.length()
+		if dist > 1.5:
+			var dest := position + dir.normalized() * (dist - 1.4)
+			if world.call("walkable", dest.x, dest.z):
+				fx.call("burst", position + Vector3(0, 1, 0), col, 16, 4.0)
+				position = dest
+				position.y = world.call("height_at", dest.x, dest.z)
+		iframe = 0.4
+	var ranged := not is_melee() and not is_self
+	var hit := func():
+		var list: Array = []
+		if r_m > 0.0:
+			list = main.call("monsters_near", center, r_m)
+		elif target and is_instance_valid(target) and target.get("alive"):
+			list = [target]
+		if r_m > 0.0:
+			fx.call("ring", center, col, r_m, 0.45)
+			fx.call("burst", center + Vector3(0, 0.8, 0), col, 26, r_m)
+		else:
+			fx.call("slash", center + Vector3(0, 1.0, 0), yaw, col, 2.4, 0.4)
+		var dealt := 0
+		for m in list:
+			var mn: Node3D = m
+			if not is_instance_valid(mn) or not mn.get("alive"):
+				continue
+			var before: int = int(mn.get("hp"))
+			_deal(mn, mul)
+			dealt += maxi(0, before - int(mn.get("hp")))
+		_support(eff, ev, nm, col, list, dealt)
+		if not list.is_empty():
+			main.call("hit_stop", 0.06)
+			if r_m > 4.0:
+				main.call("shake", 0.3)
+	if ranged:
+		var from := position + Vector3(0, 1.3, 0)
+		fx.call("shot", from, center + Vector3(0, 1.0, 0), cdata["shot"], hit)
+	elif r_m > 0.0 and not is_self:
+		center.y = world.call("height_at", center.x, center.z)
+		fx.call("telegraph", center, r_m, 0.35, hit)
+	else:
+		_later(0.25, hit)
+
+func _support(eff: String, ev: float, nm: String, col: Color, targets: Array, dealt: int) -> void:
+	match eff:
+		"STUN", "DASH_STUN":
+			for m in targets:
+				if is_instance_valid(m):
+					m.call("apply_status", "stun", ev)
+		"SLOW":
+			for m in targets:
+				if is_instance_valid(m):
+					m.call("apply_status", "slow", ev)
+		"POISON":
+			for m in targets:
+				if is_instance_valid(m):
+					m.call("apply_status", "poison", 5.0, maxi(1, int(atk * 0.3)))
+		"LIFESTEAL":
+			heal(int(dealt * ev))
+		"HEAL":
+			heal(int(max_hp * ev))
+		"ATK_UP":
+			add_buff(nm, col, 12.0, ev, 0.0)
+		"DEF_UP":
+			add_buff(nm, col, 12.0, 0.0, ev)
+		"BLESS":
+			add_buff(nm, col, 12.0, ev, ev)
+		"GUARD":
+			add_buff(nm, col, 12.0, 0.0, ev)
+			heal(int(max_hp * (0.6 if cls == "CLERIC" else 0.2)))
+		"TAUNT_DEF":
+			add_buff(nm, col, 10.0, 0.0, ev)
+			for m in targets:
+				if is_instance_valid(m):
+					m.set("engaged", true)
+					m.set("state", "chase")
+
 func dodge(stick: Vector2, cam_yaw: float) -> void:
 	if not alive or dodge_cd > 0.0:
 		return
@@ -411,9 +612,11 @@ func _deal(m: Node3D, mul: float, force_crit := false) -> void:
 		return
 	if _skill_t > 0.0:
 		mul *= skill_pow
+	if _basic_t > 0.0:
+		mul *= basic_mul
 	var crit := force_crit or randf() < float(cdata["crit"])
 	var mdef: int = int(m.get("defense"))
-	var dmg := maxi(1, int((atk * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if crit else 1.0)))
+	var dmg := maxi(1, int((atk * (1.0 + buff_sum("atk")) * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if crit else 1.0)))
 	var killed: bool = m.call("take_damage", dmg, crit, position)
 	fx.call("burst", m.position + Vector3(0, float(m.get("height")) * 0.6 + (2.2 if m.get("flying") else 0.0), 0), cdata["col"], 8, 4.0)
 	if killed:
@@ -428,6 +631,7 @@ func hurt(dmg: int, from: Vector3) -> void:
 	if iframe > 0.0:
 		fx.call("number", position + Vector3(0, 2.0, 0), "MISS", 4)
 		return
+	dmg = maxi(1, int(dmg / (1.0 + buff_sum("def"))))
 	hp -= dmg
 	since_hurt = 0.0
 	fx.call("number", position + Vector3(0, 2.0, 0), str(dmg), 2)

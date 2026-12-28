@@ -35,6 +35,12 @@ var flying := false
 var phase := 0.0
 var walk_amt := 0.0
 var engaged := false
+# status dari skill pemain
+var stun_t := 0.0
+var slow_t := 0.0
+var poison_t := 0.0
+var poison_dps := 0
+var _poison_tick := 0.0
 
 var world: Node3D
 var fx: Node3D
@@ -347,6 +353,21 @@ func update(delta: float, player: Node3D) -> void:
 	attack_cd -= delta
 	skill_cd -= delta
 	hurt_t = maxf(hurt_t - delta, 0.0)
+	slow_t = maxf(slow_t - delta, 0.0)
+	if poison_t > 0.0:
+		poison_t -= delta
+		_poison_tick -= delta
+		if _poison_tick <= 0.0:
+			_poison_tick = 1.0
+			if take_damage(maxi(1, poison_dps), false, position):
+				main.call("on_kill", self)
+				return
+	if stun_t > 0.0:
+		stun_t -= delta
+		windup = -1.0
+		position.y = world.call("height_at", position.x, position.z)
+		_animate(delta, false)
+		return
 	var p_alive: bool = player.get("alive")
 	var d := flat_dist(player.position)
 	var from_home := flat_dist(home)
@@ -373,7 +394,7 @@ func update(delta: float, player: Node3D) -> void:
 					windup = 0.38 if rank == 0 else 0.5
 					_play_attack()
 			else:
-				moving = _step_toward(player.position, speed * (1.3 if enraged else 1.0), delta)
+				moving = _step_toward(player.position, speed * (1.3 if enraged else 1.0) * (0.5 if slow_t > 0.0 else 1.0), delta)
 			if rank > 0 and skill_cd <= 0.0 and d < 16.0 and p_alive:
 				_cast_skill(player)
 		"return":
@@ -401,6 +422,25 @@ func update(delta: float, player: Node3D) -> void:
 	# nama hanya untuk monster dekat (boss lebih jauh) agar tidak bertumpuk
 	name_label.visible = d < (45.0 if rank > 0 else 22.0)
 	hp_mat.set_shader_parameter("fill", float(hp) / float(max_hp))
+
+## Efek status dari skill: "stun", "slow", "poison" (dps per detik selama dur).
+func apply_status(kind: String, dur: float, dps := 0) -> void:
+	if not alive:
+		return
+	match kind:
+		"stun":
+			# boss hanya terkena setengah durasi
+			stun_t = maxf(stun_t, dur * (0.5 if rank > 0 else 1.0))
+			fx.call("number", position + Vector3(0, height + 1.0, 0), Bridge.t("PINGSAN"), 4)
+		"slow":
+			slow_t = maxf(slow_t, dur)
+		"poison":
+			poison_t = maxf(poison_t, dur)
+			poison_dps = maxi(poison_dps, dps)
+			_poison_tick = minf(_poison_tick, 1.0)
+	engaged = true
+	if state == "idle":
+		state = "chase"
 
 func _roll_damage(mul: float) -> int:
 	var pdef: int = int(main.get("p_def"))
@@ -514,6 +554,9 @@ func _update_dead(delta: float) -> void:
 
 func _revive() -> void:
 	alive = true
+	stun_t = 0.0
+	slow_t = 0.0
+	poison_t = 0.0
 	hp = max_hp
 	state = "idle"
 	enraged = false
