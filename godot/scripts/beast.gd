@@ -145,9 +145,12 @@ func _try_real(k: String, size: float) -> bool:
 	var sc := h / maxf(aabb.size.y, 0.01)
 	holder.scale = Vector3.ONE * sc
 	holder.position.y = -aabb.position.y * sc
-	# arah hadap: badan terpanjang di sumbu Z (kepala ke +Z seperti makhluk prosedural)
-	if aabb.size.x > aabb.size.z * 1.2:
-		holder.rotation.y = -PI * 0.5
+	# arah hadap: putar agar tulang kepala ada di +Z (depan, seperti makhluk prosedural)
+	var head := _head_dir(inst, holder)
+	if head != Vector3.ZERO:
+		holder.rotation.y = -atan2(head.x, head.z)
+	elif aabb.size.x > aabb.size.z * 1.2:
+		holder.rotation.y = PI * 0.5
 	saddle = h * 0.68
 	if k == "OWL" or k == "PHOENIX":
 		hover = 1.3
@@ -171,6 +174,30 @@ func _try_real(k: String, size: float) -> bool:
 				an.loop_mode = Animation.LOOP_LINEAR
 		_real_play(["Idle", "idle", "Idle_2", "Eating"])
 	return true
+
+## Arah (x, z) dari pusat model ke tulang kepala, dalam ruang holder; nol bila tidak ada.
+func _head_dir(inst: Node, holder: Node3D) -> Vector3:
+	for sk in inst.find_children("*", "Skeleton3D", true, false):
+		var skel := sk as Skeleton3D
+		var hi := -1
+		for i in skel.get_bone_count():
+			var bn := skel.get_bone_name(i).to_lower()
+			if bn.find("head") >= 0:
+				hi = i
+				break
+		if hi < 0:
+			continue
+		var xf := Transform3D.IDENTITY
+		var cur: Node = skel
+		while cur != null and cur != holder:
+			if cur is Node3D:
+				xf = (cur as Node3D).transform * xf
+			cur = cur.get_parent()
+		var hp: Vector3 = xf * skel.get_bone_global_rest(hi).origin
+		var root: Vector3 = xf * skel.get_bone_global_rest(0).origin
+		var d := Vector3(hp.x - root.x, 0, hp.z - root.z)
+		return d if d.length() > 0.001 else Vector3.ZERO
+	return Vector3.ZERO
 
 func _real_play(names: Array) -> void:
 	if real_anim == null:
