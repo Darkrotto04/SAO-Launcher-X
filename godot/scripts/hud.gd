@@ -1442,7 +1442,9 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 				var orc := _opt_rect(s, row, k, opts.size())
 				var on: bool = str(cur) == str(opts[k][0])
 				_pill(orc, Bridge.t(str(opts[k][1])), on)
-		_txt(Vector2(r.position.x + 24, r.end.y - 20), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
+		_txt(Vector2(r.position.x + 24, r.end.y - 38), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
+		# kredit aset (wajib untuk CC BY)
+		_txt(Vector2(r.position.x + 24, r.end.y - 16), "Credits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0)", 11, Color(1, 1, 1, 0.45))
 	elif panel == "mall":
 		_txt(r.position + Vector2(20, 34), Bridge.t("MALL") + "  ·  Gold %d" % int(main.get("gold")), 22, GOLD)
 		var offers: Array = main.call("mall_offers")
