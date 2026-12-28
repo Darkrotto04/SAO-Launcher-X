@@ -1,0 +1,2 @@
+VFX by Rigmatik, rigmatik.com — licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Used in SAO Launcher X for weapon trails and hit sparks; materials are tinted per class/skill at runtime.

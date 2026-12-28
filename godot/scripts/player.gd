@@ -181,6 +181,117 @@ func place_at(p: Vector3, face_yaw: float) -> void:
 	chase = null
 	_pending.clear()
 
+# ---------------------------------------------------------------------------
+# Efek tebasan (Rigmatik Sword Slash VFX, CC BY 4.0, rigmatik.com): jejak di senjata + percikan saat kena
+# ---------------------------------------------------------------------------
+const VFX := "res://addons/rigmatik_sword_slash_vfx/"
+const WEAPON_HINTS := ["Sword", "Axe", "Staff", "Wand", "Knife", "Crossbow", "Mug"]
+## jejak tebasan dasar & warna per kelas
+const CLASS_TRAIL := {
+	"SWORDSMAN": ["sword_slash", Color(0.75, 0.9, 1.0)], "KNIGHT": ["sword_slash", Color(1.0, 0.88, 0.5)],
+	"ASSASSIN": ["neon_trail", Color(0.8, 0.5, 1.0)], "CLERIC": ["arcane_trail", Color(1.0, 0.95, 0.7)],
+	"MAGE": ["arcane_trail", Color(0.6, 0.7, 1.0)], "ARCHER": ["sword_slash", Color(0.7, 1.0, 0.8)],
+}
+var _weapon: Node3D = null
+var _weapon_tip := Vector3.ZERO
+var _trails := {}           # varian → node efek (sekali dibuat per senjata)
+var _sparks: Array = []     # percikan aktif (maks 6)
+
+func _find_weapon() -> Node3D:
+	if _weapon and is_instance_valid(_weapon) and _weapon.is_visible_in_tree():
+		return _weapon
+	_weapon = null
+	_trails.clear()
+	if model == null:
+		return null
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		for h in WEAPON_HINTS:
+			if str(mi.name).find(h) >= 0 and not str(mi.name).ends_with("_Offhand"):
+				var bb := mi.mesh.get_aabb()
+				# ujung senjata = ujung sumbu terpanjang
+				var ax := 1
+				if bb.size.x > bb.size[ax]:
+					ax = 0
+				if bb.size.z > bb.size[ax]:
+					ax = 2
+				var tip := bb.get_center()
+				tip[ax] = bb.end[ax] if absf(bb.end[ax]) > absf(bb.position[ax]) else bb.position[ax]
+				_weapon = mi
+				_weapon_tip = tip
+				return mi
+	return null
+
+## Jejak tebasan di senjata: variant = sword_slash / fire_trail / ice_trail / neon_trail / arcane_trail / blood_slash.
+func slash_trail(variant: String, tint: Color, gain := 1.0) -> void:
+	if not is_melee():
+		return
+	var w := _find_weapon()
+	if w == null:
+		return
+	var node: Node3D = _trails.get(variant, null)
+	if node == null or not is_instance_valid(node):
+		var sc = load(VFX + variant + "/" + variant + ".tscn")
+		if sc == null:
+			return
+		node = sc.instantiate()
+		node.set("autoplay", false)
+		w.add_child(node)
+		var obje := node.get_node_or_null("Obje") as Node3D
+		if obje:
+			obje.position = Vector3.ZERO
+			var uc := obje.get_node_or_null("Uc") as Node3D
+			if uc:
+				uc.position = _weapon_tip
+		_trails[variant] = node
+	if node.has_method("set_look") and node.get_meta("tint", Color(0, 0, 0, 0)) != tint:
+		node.call("set_look", tint, gain, 1.0)
+		node.set_meta("tint", tint)
+	node.call("play")
+
+## Percikan saat serangan mengenai sasaran.
+func hit_spark(at: Vector3, tint: Color) -> void:
+	for sp in _sparks.duplicate():
+		if not is_instance_valid(sp):
+			_sparks.erase(sp)
+	if _sparks.size() >= 6:
+		return
+	var sc = load(VFX + "spark/spark.tscn")
+	if sc == null:
+		return
+	var n: Node3D = sc.instantiate()
+	n.set("autoplay", false)
+	get_parent().add_child(n)
+	n.global_position = at
+	if n.has_method("set_look"):
+		n.call("set_look", tint, 1.2, 1.0)
+	n.call("play")
+	_sparks.append(n)
+	get_tree().create_timer(1.5).timeout.connect(func():
+		if is_instance_valid(n):
+			n.queue_free())
+
+## Varian jejak dari warna skill (merah = api, biru = es, ungu = arcane, hijau/cyan = neon, merah tua = darah).
+static func trail_for(col: Color) -> String:
+	if col.s < 0.25:
+		return "sword_slash"
+	var h := col.h * 360.0
+	if h < 20.0 or h >= 340.0:
+		return "blood_slash" if col.v < 0.6 else "fire_trail"
+	if h < 60.0:
+		return "fire_trail"
+	if h < 170.0:
+		return "neon_trail"
+	if h < 250.0:
+		return "ice_trail"
+	return "arcane_trail"
+
+func _class_trail(gain := 1.0) -> void:
+	var ct: Array = CLASS_TRAIL.get(cls, ["sword_slash", Color(0.8, 0.9, 1.0)])
+	slash_trail(str(ct[0]), ct[1], gain)
+
 func is_melee() -> bool:
 	return str(cdata["shot"]) == ""
 
@@ -375,6 +486,7 @@ func attack() -> void:
 	busy = float(cdata["period"]) * 0.7
 	var names: Array = cdata["combo"]
 	Chars.play_any(anim, [names[step], names[0]], 0.06, 1.35, true)
+	_class_trail(1.0 if step < 2 else 1.6)
 	var mul := 1.0 if step < 2 else 1.5
 	var col: Color = cdata["col"]
 	if is_melee():
@@ -422,6 +534,7 @@ func skill() -> void:
 	busy = 0.8
 	var col: Color = cdata["col"]
 	Chars.play_any(anim, [cdata["skill"], cdata["combo"][0]], 0.06, 1.1, true)
+	slash_trail(trail_for(col), col, 1.8)
 	match str(cdata["skill_kind"]):
 		"spin":
 			_later(0.3, func():
@@ -630,6 +743,7 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 	_skill_t = 2.2
 	busy = 0.6
 	Chars.play_any(anim, [cdata["skill"], cdata["combo"][0]], 0.06, 1.2, true)
+	slash_trail(trail_for(col), col, 1.8)
 	fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
 	if eff == "DASH" or eff == "DASH_STUN":
 		var dir := Vector3(center.x - position.x, 0, center.z - position.z)
@@ -813,7 +927,9 @@ func _deal(m: Node3D, mul: float, force_crit := false) -> void:
 	var mdef: int = int(m.get("defense"))
 	var dmg := maxi(1, int((atk * (1.0 + buff_sum("atk")) * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if crit else 1.0)))
 	var killed: bool = m.call("take_damage", dmg, crit, position)
-	fx.call("burst", m.position + Vector3(0, float(m.get("height")) * 0.6 + (2.2 if m.get("flying") else 0.0), 0), cdata["col"], 8, 4.0)
+	var hp_at: Vector3 = m.position + Vector3(0, float(m.get("height")) * 0.6 + (2.2 if m.get("flying") else 0.0), 0)
+	fx.call("burst", hp_at, cdata["col"], 8, 4.0)
+	hit_spark(hp_at, Color(1.0, 0.85, 0.35) if crit else (cdata["col"] as Color).lightened(0.3))
 	if killed:
 		main.call("on_kill", m)
 

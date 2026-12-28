@@ -90,6 +90,87 @@ func _wing(side: float, span: float, mat: Material, at: Vector3) -> void:
 	_part(pv, _box(Vector3(span * 0.6, 0.05, span * 0.35)), mat, Vector3(side * span * 0.9, 0, -span * 0.12), Vector3(0, side * 0.3, 0))
 	wings.append([pv, side])
 
+## Model hewan asli (Quaternius CC0, diunduh saat build ke assets/animals/<nama>.fbx): [nama file, tinggi m].
+const REAL := {"HORSE": ["horse", 1.75], "PONY": ["horse", 1.45], "UNICORN": ["horse", 1.75], "PEGASUS": ["horse", 1.8],
+	"GRIFFIN": ["horse", 1.8], "WOLF": ["wolf", 1.1], "FOX": ["fox", 0.75]}
+const REAL_ALT := {"fox": ["dog", "wolf"], "wolf": ["dog"]}
+var real_anim: AnimationPlayer = null
+var _real_cur := ""
+
+func _real_path(name: String) -> String:
+	var p := "res://assets/animals/%s.fbx" % name
+	return p if ResourceLoader.exists(p) else ""
+
+## Pakai model asli bila ada; tinggi diskalakan, sayap/tanduk tambahan untuk pegasus/griffin/unicorn.
+func _try_real(k: String, size: float) -> bool:
+	if not REAL.has(k):
+		return false
+	var name: String = REAL[k][0]
+	var path := _real_path(name)
+	if path == "":
+		for alt in REAL_ALT.get(name, []):
+			path = _real_path(alt)
+			if path != "":
+				break
+	if path == "":
+		return false
+	var ps = load(path)
+	if not (ps is PackedScene):
+		return false
+	var inst: Node3D = (ps as PackedScene).instantiate()
+	var holder := Node3D.new()
+	body.add_child(holder)
+	holder.add_child(inst)
+	var aabb := AABB()
+	var first := true
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var xf := Transform3D.IDENTITY
+		var cur: Node = mi
+		while cur != null and cur != holder:
+			if cur is Node3D:
+				xf = (cur as Node3D).transform * xf
+			cur = cur.get_parent()
+		var bb: AABB = xf * mi.get_aabb()
+		aabb = bb if first else aabb.merge(bb)
+		first = false
+	var h: float = float(REAL[k][1])
+	var sc := h / maxf(aabb.size.y, 0.01)
+	holder.scale = Vector3.ONE * sc
+	holder.position.y = -aabb.position.y * sc
+	# arah hadap: badan terpanjang di sumbu Z (kepala ke +Z seperti makhluk prosedural)
+	if aabb.size.x > aabb.size.z * 1.2:
+		holder.rotation.y = -PI * 0.5
+	saddle = h * 0.68
+	if k == "UNICORN" or k == "PEGASUS":
+		for n in inst.find_children("*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).material_overlay = _m(Color(1, 1, 1, 0.35))
+	if k == "UNICORN":
+		_part(body, _cone(0.05, 0.45), _m(Color(1.0, 0.85, 0.4), 0.8), Vector3(0, h * 0.98, h * 0.55), Vector3(0.7, 0, 0))
+	if k == "PEGASUS" or k == "GRIFFIN":
+		var wm := _m(Color(0.97, 0.97, 1.0) if k == "PEGASUS" else Color(0.85, 0.65, 0.35))
+		_wing(-1.0, 1.1, wm, Vector3(0, h * 0.72, 0.1))
+		_wing(1.0, 1.1, wm, Vector3(0, h * 0.72, 0.1))
+	real_anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if real_anim:
+		for a in real_anim.get_animation_list():
+			var an := real_anim.get_animation(a)
+			if an:
+				an.loop_mode = Animation.LOOP_LINEAR
+		_real_play(["Idle", "idle", "Idle_2", "Eating"])
+	return true
+
+func _real_play(names: Array) -> void:
+	if real_anim == null:
+		return
+	for want in names:
+		for a in real_anim.get_animation_list():
+			if str(a).to_lower().ends_with(str(want).to_lower()):
+				if _real_cur != str(a):
+					real_anim.play(a, 0.2)
+					_real_cur = str(a)
+				return
+
 ## size: skala keseluruhan (tunggangan 1.0, pet ~0.35).
 func build(k: String, size := 1.0) -> void:
 	kind = k
@@ -97,6 +178,8 @@ func build(k: String, size := 1.0) -> void:
 	add_child(body)
 	body.scale = Vector3.ONE * size
 	_size = size
+	if _try_real(k, size):
+		return
 	var cs: Array = COLORS.get(k, COLORS["HORSE"])
 	var c0: Color = cs[0]
 	var c1: Color = cs[1]
@@ -179,6 +262,12 @@ func build(k: String, size := 1.0) -> void:
 		_part(body, _box(Vector3(0.7, 0.12, 0.6)), _m(Color(0.45, 0.18, 0.12)), Vector3(0, hgt + 0.8, 0.05))
 
 func animate(delta: float, is_moving: bool, fast := 1.0) -> void:
+	if real_anim:
+		if is_moving:
+			_real_play(["Gallop", "Run", "Walk"] if fast > 1.2 else ["Walk", "Run"])
+		else:
+			_real_play(["Idle", "Idle_2", "Eating"])
+		real_anim.speed_scale = clampf(fast, 0.8, 1.6)
 	_t += delta * (9.0 * fast if is_moving else 2.0)
 	moving = lerpf(moving, 1.0 if is_moving else 0.0, clampf(delta * 6.0, 0.0, 1.0))
 	for lg in legs:

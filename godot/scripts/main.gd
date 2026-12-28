@@ -1423,7 +1423,8 @@ func _smoke_step() -> void:
 			player.call("place_at", best.position + off, atan2(-off.x, -off.z))
 			cam.call("snap", player.position, player.get("yaw"))
 	elif _smoke_f > 14 and _smoke_f < 70:
-		player.call("attack")
+		if riding_id == "":
+			player.call("attack")
 		if _smoke_f == 30:
 			player.call("skill")
 		if _smoke_f == 40:
@@ -1538,6 +1539,12 @@ func _smoke_step() -> void:
 				hud.set("left_tab", "chat")
 			elif _smoke_f == 65:
 				_shot("HUD_left_chat")
+				ride("pony")
+				summon_pet("fox")
+				hud.set("left_min", true)
+			elif _smoke_f == 67:
+				_shot("PLAINS_mount")
+				print("SMOKE animals horse=%s wolf=%s fox=%s" % [ResourceLoader.exists("res://assets/animals/horse.fbx"), ResourceLoader.exists("res://assets/animals/wolf.fbx"), ResourceLoader.exists("res://assets/animals/fox.fbx")])
 		if Areas.is_city(area_id):
 			if _smoke_f == 51:
 				var tw3 = world.get("town")

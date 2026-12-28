@@ -1,0 +1,648 @@
+[gd_scene load_steps=71 format=3]
+
+[ext_resource type="Shader" path="res://addons/rigmatik_sword_slash_vfx/blood_slash/kilic_izi.gdshader" id="1_kilic_izigdshader"]
+[ext_resource type="Script" path="res://addons/rigmatik_sword_slash_vfx/blood_slash/af_trail.gd" id="2_af_trailgd"]
+[ext_resource type="Shader" path="res://addons/rigmatik_sword_slash_vfx/blood_slash/af_particle_mix.gdshader" id="3_af_particle_mixgdshader"]
+[ext_resource type="Texture2D" path="res://addons/rigmatik_sword_slash_vfx/blood_slash/blood_slash_animforge_flipbook_blood_splash_bright.png" id="4_blood_slash_animforge_flipbook_blood_splash_brightpng"]
+[ext_resource type="Texture2D" path="res://addons/rigmatik_sword_slash_vfx/blood_slash/blood_slash_animforge_flipbook_blood_droplets.png" id="5_blood_slash_animforge_flipbook_blood_dropletspng"]
+[ext_resource type="Texture2D" path="res://addons/rigmatik_sword_slash_vfx/blood_slash/blood_slash_animforge_flipbook_mist_variants.png" id="6_blood_slash_animforge_flipbook_mist_variantspng"]
+[ext_resource type="Texture2D" path="res://addons/rigmatik_sword_slash_vfx/blood_slash/blood_slash_animforge_flipbook_blood_splash_dark.png" id="7_blood_slash_animforge_flipbook_blood_splash_darkpng"]
+[ext_resource type="Script" path="res://addons/rigmatik_sword_slash_vfx/blood_slash/af_effect.gd" id="8_af_effectgd"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1"]
+render_priority = 0
+shader = ExtResource("1_kilic_izigdshader")
+shader_parameter/layer = 0.0
+shader_parameter/color = Color(0.2902, 0.02353, 0.03137, 1)
+shader_parameter/mid_color = Color(0.78431, 0.08627, 0.11765, 1)
+shader_parameter/tip_color = Color(1, 0.41569, 0.2902, 1)
+shader_parameter/intensity = 1.1
+shader_parameter/noise_scale = 1.2
+shader_parameter/flow = 2.2
+shader_parameter/erosion = 0.35
+shader_parameter/streak = 0.8
+shader_parameter/rim_glow = 0.85
+shader_parameter/ground_y = -100000.0
+
+[sub_resource type="Curve" id="Curve_2"]
+_data = [Vector2(0, 0.53846), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_3"]
+curve = SubResource("Curve_2")
+
+[sub_resource type="Gradient" id="Gradient_4"]
+offsets = PackedFloat32Array(0, 0.12, 0.55, 1)
+colors = PackedColorArray(1.4, 1.4, 1.4, 0, 1.37804, 1.36706, 1.36706, 1, 1.30667, 1.25725, 1.25725, 1, 1.2298, 1.14196, 1.14196, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_5"]
+gradient = SubResource("Gradient_4")
+
+[sub_resource type="Gradient" id="Gradient_6"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 0.7, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_7"]
+gradient = SubResource("Gradient_6")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_8"]
+emission_shape = 3
+emission_box_extents = Vector3(0.3, 0, 0)
+direction = Vector3(0, 0.25, 1)
+spread = 30
+initial_velocity_min = 0.35
+initial_velocity_max = 1.05
+lifetime_randomness = 0.35
+scale_min = 0.6
+scale_max = 1.0
+color_initial_ramp = SubResource("GradientTexture1D_7")
+gravity = Vector3(0, -2, 0)
+scale_curve = SubResource("CurveTexture_3")
+color_ramp = SubResource("GradientTexture1D_5")
+angle_min = -180
+angle_max = 180
+angular_velocity_min = 0
+angular_velocity_max = 0
+anim_speed_min = 1
+anim_speed_max = 1
+anim_offset_max = 1
+damping_min = 1.75
+damping_max = 1.75
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_9"]
+render_priority = 0
+shader = ExtResource("3_af_particle_mixgdshader")
+shader_parameter/sprite = 2
+shader_parameter/turn = 1.0
+shader_parameter/use_tex = 1.0
+shader_parameter/tex = ExtResource("4_blood_slash_animforge_flipbook_blood_splash_brightpng")
+shader_parameter/grid = Vector2(4, 4)
+
+[sub_resource type="QuadMesh" id="QuadMesh_10"]
+material = SubResource("ShaderMaterial_9")
+size = Vector2(0.26, 0.26)
+
+[sub_resource type="Curve" id="Curve_11"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.66667), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_12"]
+curve = SubResource("Curve_11")
+
+[sub_resource type="Gradient" id="Gradient_13"]
+offsets = PackedFloat32Array(0, 0.12, 0.55, 1)
+colors = PackedColorArray(1.5, 1.5, 1.5, 0, 1.44706, 1.41765, 1.41765, 1, 1.24706, 1.11765, 1.11765, 1, 1.03529, 0.8, 0.8, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_14"]
+gradient = SubResource("Gradient_13")
+
+[sub_resource type="Gradient" id="Gradient_15"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 0.75, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_16"]
+gradient = SubResource("Gradient_15")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_17"]
+emission_shape = 3
+emission_box_extents = Vector3(0.3, 0, 0)
+direction = Vector3(0, 0.2, 1)
+spread = 25
+initial_velocity_min = 0.56
+initial_velocity_max = 2.24
+lifetime_randomness = 0.4
+scale_min = 0.5
+scale_max = 1.0
+color_initial_ramp = SubResource("GradientTexture1D_16")
+gravity = Vector3(0, -6, 0)
+scale_curve = SubResource("CurveTexture_12")
+color_ramp = SubResource("GradientTexture1D_14")
+particle_flag_align_y = true
+anim_speed_min = 0.0375
+anim_speed_max = 0.0375
+anim_offset_max = 1
+damping_min = 1.68
+damping_max = 1.68
+collision_mode = 1
+collision_bounce = 0
+collision_friction = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_18"]
+render_priority = 0
+shader = ExtResource("3_af_particle_mixgdshader")
+shader_parameter/sprite = 2
+shader_parameter/face = 1
+shader_parameter/use_tex = 1.0
+shader_parameter/tex = ExtResource("5_blood_slash_animforge_flipbook_blood_dropletspng")
+shader_parameter/grid = Vector2(4, 4)
+
+[sub_resource type="QuadMesh" id="QuadMesh_19"]
+material = SubResource("ShaderMaterial_18")
+size = Vector2(0.09, 0.1152)
+
+[sub_resource type="Curve" id="Curve_20"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.75), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_21"]
+curve = SubResource("Curve_20")
+
+[sub_resource type="Gradient" id="Gradient_22"]
+offsets = PackedFloat32Array(0, 0.12, 0.55, 1)
+colors = PackedColorArray(1.31765, 1.17647, 1.17647, 0, 1.27059, 1.12353, 1.12353, 1, 1.11176, 0.94118, 0.94118, 1, 0.94118, 0.75294, 0.75294, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_23"]
+gradient = SubResource("Gradient_22")
+
+[sub_resource type="Gradient" id="Gradient_24"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 0.8, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_25"]
+gradient = SubResource("Gradient_24")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_26"]
+emission_shape = 3
+emission_box_extents = Vector3(0.3, 0, 0)
+direction = Vector3(0, 0.2, 1)
+spread = 25
+initial_velocity_min = 0.72
+initial_velocity_max = 2.88
+lifetime_randomness = 0.4
+scale_min = 0.5
+scale_max = 1.0
+color_initial_ramp = SubResource("GradientTexture1D_25")
+gravity = Vector3(0, -9.8, 0)
+scale_curve = SubResource("CurveTexture_21")
+color_ramp = SubResource("GradientTexture1D_23")
+particle_flag_align_y = true
+anim_speed_min = 0.05
+anim_speed_max = 0.05
+anim_offset_max = 1
+damping_min = 2.16
+damping_max = 2.16
+collision_mode = 1
+collision_bounce = 0
+collision_friction = 1
+sub_emitter_mode = 3
+sub_emitter_amount_at_collision = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_27"]
+render_priority = 0
+shader = ExtResource("3_af_particle_mixgdshader")
+shader_parameter/sprite = 2
+shader_parameter/face = 1
+shader_parameter/use_tex = 1.0
+shader_parameter/tex = ExtResource("5_blood_slash_animforge_flipbook_blood_dropletspng")
+shader_parameter/grid = Vector2(4, 4)
+
+[sub_resource type="QuadMesh" id="QuadMesh_28"]
+material = SubResource("ShaderMaterial_27")
+size = Vector2(0.032, 0.0464)
+
+[sub_resource type="Curve" id="Curve_29"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.76923), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_30"]
+curve = SubResource("Curve_29")
+
+[sub_resource type="Gradient" id="Gradient_31"]
+offsets = PackedFloat32Array(0, 0.12, 0.55, 1)
+colors = PackedColorArray(1.31765, 1.17647, 1.17647, 0, 1.27059, 1.12353, 1.12353, 1, 1.11176, 0.94118, 0.94118, 1, 0.94118, 0.75294, 0.75294, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_32"]
+gradient = SubResource("Gradient_31")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_33"]
+emission_shape = 3
+emission_box_extents = Vector3(0.3, 0, 0)
+direction = Vector3(0, 0.2, 1)
+spread = 25
+initial_velocity_min = 0.6
+initial_velocity_max = 2.4
+lifetime_randomness = 0.4
+scale_min = 0.6
+scale_max = 1.0
+gravity = Vector3(0, -9.8, 0)
+scale_curve = SubResource("CurveTexture_30")
+color_ramp = SubResource("GradientTexture1D_32")
+particle_flag_align_y = true
+anim_speed_min = 0.05
+anim_speed_max = 0.05
+anim_offset_max = 1
+damping_min = 1.8
+damping_max = 1.8
+collision_mode = 1
+collision_bounce = 0
+collision_friction = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_34"]
+render_priority = 0
+shader = ExtResource("3_af_particle_mixgdshader")
+shader_parameter/sprite = 2
+shader_parameter/face = 1
+shader_parameter/use_tex = 1.0
+shader_parameter/tex = ExtResource("5_blood_slash_animforge_flipbook_blood_dropletspng")
+shader_parameter/grid = Vector2(4, 4)
+
+[sub_resource type="QuadMesh" id="QuadMesh_35"]
+material = SubResource("ShaderMaterial_34")
+size = Vector2(0.065, 0.077)
+
+[sub_resource type="Curve" id="Curve_36"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.66667), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_37"]
+curve = SubResource("Curve_36")
+
+[sub_resource type="Gradient" id="Gradient_38"]
+offsets = PackedFloat32Array(0, 0.12, 0.55, 1)
+colors = PackedColorArray(0.45882, 0.06118, 0.09176, 0, 0.42824, 0.05608, 0.08667, 1, 0.32627, 0.04078, 0.06118, 1, 0.21412, 0.02549, 0.04078, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_39"]
+gradient = SubResource("Gradient_38")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_40"]
+emission_shape = 3
+emission_box_extents = Vector3(0.3, 0, 0)
+direction = Vector3(0, 0.15, 1)
+spread = 18
+initial_velocity_min = 0.66
+initial_velocity_max = 3.74
+lifetime_randomness = 0.4
+scale_min = 0.5
+scale_max = 1.0
+gravity = Vector3(0, -9.8, 0)
+scale_curve = SubResource("CurveTexture_37")
+color_ramp = SubResource("GradientTexture1D_39")
+particle_flag_align_y = true
+damping_min = 6.6
+damping_max = 6.6
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_41"]
+render_priority = 0
+shader = ExtResource("3_af_particle_mixgdshader")
+shader_parameter/sprite = 2
+shader_parameter/face = 1
+
+[sub_resource type="QuadMesh" id="QuadMesh_42"]
+material = SubResource("ShaderMaterial_41")
+size = Vector2(0.018, 0.0268)
+
+[sub_resource type="Curve" id="Curve_43"]
+_data = [Vector2(0, 0.4375), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_44"]
+curve = SubResource("Curve_43")
+
+[sub_resource type="Gradient" id="Gradient_45"]
+offsets = PackedFloat32Array(0, 0.15, 1)
+colors = PackedColorArray(0.41569, 0.22745, 0.24314, 0, 0.38824, 0.21961, 0.23137, 0.34, 0.22745, 0.16471, 0.17255, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_46"]
+gradient = SubResource("Gradient_45")
+
+[sub_resource type="Gradient" id="Gradient_47"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 0.7, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_48"]
+gradient = SubResource("Gradient_47")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_49"]
+emission_shape = 3
+emission_box_extents = Vector3(0.3, 0, 0)
+direction = Vector3(0, 0.3, 1)
+spread = 40
+initial_velocity_min = 0.25
+initial_velocity_max = 0.75
+lifetime_randomness = 0.3
+scale_min = 0.6
+scale_max = 1.0
+color_initial_ramp = SubResource("GradientTexture1D_48")
+gravity = Vector3(0, 0.1, 0)
+scale_curve = SubResource("CurveTexture_44")
+color_ramp = SubResource("GradientTexture1D_46")
+angle_min = -180
+angle_max = 180
+angular_velocity_min = 0
+angular_velocity_max = 0
+anim_speed_min = 0.08125
+anim_speed_max = 0.08125
+anim_offset_max = 1
+damping_min = 1.25
+damping_max = 1.25
+turbulence_enabled = true
+turbulence_noise_strength = 1
+turbulence_noise_scale = 1
+turbulence_noise_speed = Vector3(1, 1, 1)
+turbulence_influence_min = 0.1
+turbulence_influence_max = 0.1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_50"]
+render_priority = 0
+shader = ExtResource("3_af_particle_mixgdshader")
+shader_parameter/sprite = 2
+shader_parameter/turn = 1.0
+shader_parameter/use_tex = 1.0
+shader_parameter/tex = ExtResource("6_blood_slash_animforge_flipbook_mist_variantspng")
+shader_parameter/grid = Vector2(4, 4)
+
+[sub_resource type="QuadMesh" id="QuadMesh_51"]
+material = SubResource("ShaderMaterial_50")
+size = Vector2(0.8, 0.8)
+
+[sub_resource type="Curve" id="Curve_52"]
+_data = [Vector2(0, 0.63636), 0.0, 0.0, 0, 0, Vector2(0.3, 0.90909), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_53"]
+curve = SubResource("Curve_52")
+
+[sub_resource type="Gradient" id="Gradient_54"]
+offsets = PackedFloat32Array(0, 0.12, 0.55, 1)
+colors = PackedColorArray(1, 1, 1, 0, 0.96863, 0.95686, 0.95686, 1, 0.86275, 0.79608, 0.79608, 1, 0.75294, 0.62745, 0.62745, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_55"]
+gradient = SubResource("Gradient_54")
+
+[sub_resource type="Gradient" id="Gradient_56"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 0.55, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_57"]
+gradient = SubResource("Gradient_56")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_58"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.0
+emission_ring_radius = 1
+emission_ring_inner_radius = 0
+direction = Vector3(0, 1, 0)
+spread = 35
+initial_velocity_min = 0
+initial_velocity_max = 0
+lifetime_randomness = 0.2
+scale_min = 0.45
+scale_max = 1.0
+color_initial_ramp = SubResource("GradientTexture1D_57")
+gravity = Vector3(0, 0, 0)
+scale_curve = SubResource("CurveTexture_53")
+color_ramp = SubResource("GradientTexture1D_55")
+angle_min = -180
+angle_max = 180
+angular_velocity_min = 0
+angular_velocity_max = 0
+anim_speed_min = 0.075
+anim_speed_max = 0.075
+anim_offset_max = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_59"]
+render_priority = 0
+shader = ExtResource("3_af_particle_mixgdshader")
+shader_parameter/sprite = 2
+shader_parameter/face = 2
+shader_parameter/turn = 1.0
+shader_parameter/use_tex = 1.0
+shader_parameter/tex = ExtResource("7_blood_slash_animforge_flipbook_blood_splash_darkpng")
+shader_parameter/grid = Vector2(4, 4)
+
+[sub_resource type="QuadMesh" id="QuadMesh_60"]
+material = SubResource("ShaderMaterial_59")
+size = Vector2(0.143, 0.143)
+
+[sub_resource type="Animation" id="Animation_61"]
+resource_name = "effect"
+length = 1.4
+loop_mode = 0
+step = 0.03333
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Obje/Kesik izi:emitting")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.43333, 1.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, false]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Obje/Liquid splashes:emitting")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 1.23333, 1.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, false]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Obje/Liquid strands:emitting")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 1.23333, 1.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, false]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Obje/Drops:emitting")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 1.23333, 1.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, false]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Obje/Large droplets:emitting")
+tracks/4/interp = 0
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 1.23333, 1.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, false]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Obje/Mikro sprey:emitting")
+tracks/5/interp = 0
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 1.23333, 1.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, false]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Obje/Kan sisi:emitting")
+tracks/6/interp = 0
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 1.23333, 1.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, false]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_62"]
+_data = {
+&"effect": SubResource("Animation_61")
+}
+
+[node name="BloodSlash" type="Node3D"]
+script = ExtResource("8_af_effectgd")
+playback = "once"
+sustain_start = 0
+sustain_end = 0
+outro_start = -1
+
+[node name="Obje" type="Node3D" parent="."]
+metadata/blade_length = 0.72
+
+[node name="Uc" type="Node3D" parent="Obje"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+
+[node name="Kesik izi" type="MeshInstance3D" parent="Obje"]
+script = ExtResource("2_af_trailgd")
+material_override = SubResource("ShaderMaterial_1")
+tip_path = NodePath("../Uc")
+length = 0.3
+width = 1.0
+reach = 1.45
+look_layers = 3
+look = {
+"tile_mode": 0.0,
+"uv_tile": 1.0,
+"ramp_on": 0.0,
+"alpha_on": 1.0,
+"width_on": 0.0,
+"end_mode": 0.0,
+"life_color": [[1,1,1],[1,1,1],[1,1,1],[1,1,1],[1,1,1],[1,1,1],[1,1,1],[1,1,1]],
+"life_alpha": [0.5,0.4286,0.3571,0.2857,0.2143,0.1429,0.0714,0],
+"life_width": [1,1,1,1,1,1,1,1]
+}
+
+[node name="Liquid splashes" type="GPUParticles3D" parent="Obje"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.36, 0)
+emitting = false
+amount = 1
+lifetime = 0.55
+one_shot = false
+explosiveness = 0
+randomness = 0.5
+local_coords = false
+process_material = SubResource("ParticleProcessMaterial_8")
+draw_pass_1 = SubResource("QuadMesh_10")
+
+[node name="Liquid strands" type="GPUParticles3D" parent="Obje"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.36, 0)
+emitting = false
+amount = 1
+lifetime = 0.6
+one_shot = false
+explosiveness = 0
+randomness = 0.5
+local_coords = false
+process_material = SubResource("ParticleProcessMaterial_17")
+draw_pass_1 = SubResource("QuadMesh_19")
+
+[node name="Liquid strands_zemin" type="GPUParticlesCollisionBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+size = Vector3(100, 1, 100)
+
+[node name="Drops" type="GPUParticles3D" parent="Obje"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.36, 0)
+emitting = false
+amount = 1
+lifetime = 0.8
+one_shot = false
+explosiveness = 0
+randomness = 0.5
+local_coords = false
+sub_emitter = NodePath("../../Zemin lekesi")
+process_material = SubResource("ParticleProcessMaterial_26")
+draw_pass_1 = SubResource("QuadMesh_28")
+
+[node name="Drops_zemin" type="GPUParticlesCollisionBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+size = Vector3(100, 1, 100)
+
+[node name="Large droplets" type="GPUParticles3D" parent="Obje"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.36, 0)
+emitting = false
+amount = 1
+lifetime = 0.8
+one_shot = false
+explosiveness = 0
+randomness = 0.5
+local_coords = false
+process_material = SubResource("ParticleProcessMaterial_33")
+draw_pass_1 = SubResource("QuadMesh_35")
+
+[node name="Large droplets_zemin" type="GPUParticlesCollisionBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+size = Vector3(100, 1, 100)
+
+[node name="Mikro sprey" type="GPUParticles3D" parent="Obje"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.36, 0)
+emitting = false
+amount = 1
+lifetime = 0.45
+one_shot = false
+explosiveness = 0
+randomness = 0.5
+local_coords = false
+process_material = SubResource("ParticleProcessMaterial_40")
+draw_pass_1 = SubResource("QuadMesh_42")
+
+[node name="Kan sisi" type="GPUParticles3D" parent="Obje"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.36, 0)
+emitting = false
+amount = 1
+lifetime = 1.3
+one_shot = false
+explosiveness = 0
+randomness = 0.5
+local_coords = false
+process_material = SubResource("ParticleProcessMaterial_49")
+draw_pass_1 = SubResource("QuadMesh_51")
+
+[node name="Zemin lekesi" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+emitting = false
+amount = 24
+lifetime = 1.2
+one_shot = false
+explosiveness = 0
+randomness = 0.5
+local_coords = false
+process_material = SubResource("ParticleProcessMaterial_58")
+draw_pass_1 = SubResource("QuadMesh_60")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_62")
+}
+
+[connection signal="animation_finished" from="AnimationPlayer" to="." method="_on_animation_finished"]
