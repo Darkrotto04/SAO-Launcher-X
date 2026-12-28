@@ -504,6 +504,14 @@ data class CharacterState(
             return if (race == Race.DEMON) (boosted * 1.1f).toInt() else boosted.toInt()
         }
 
+    /** Dunia 3D: pengali linier ATK/DEF/HP. ATK = (dasar tanpa perlengkapan + Σ kontribusi item) × pengali. */
+    val atkMul: Float
+        get() = ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (if (race == Race.DEMON) 1.1f else 1f)
+    val defMul: Float
+        get() = (if (race == Race.DWARF) 1.1f else 1f) * (if (hasClass(CharClass.KNIGHT)) 1.15f else 1f) * (if (branch == ClassBranch.GUARDIAN) 1.2f else 1f) *
+            ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power
+    val hpMul: Float get() = levelTier.power
+
     val defense: Int
         get() {
             var raw = (totalOf(StatType.VIT) + totalOf(StatType.AGI) / 2 + equippedItems.sumOf { it.defense }).toFloat()

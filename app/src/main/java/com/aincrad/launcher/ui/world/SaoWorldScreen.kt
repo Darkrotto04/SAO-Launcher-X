@@ -416,15 +416,41 @@ private fun LoginStage(
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text("SAO WORLD", style = SaoTypography.hudClock, color = colors.accent)
-            Text("PILIH AKUN · 1 slot = 1 karakter", style = SaoTypography.hudDate, color = Color.White.copy(alpha = 0.7f))
-            Spacer(Modifier.height(14.dp))
-            // Kartu akun + tombol kanan: lingkaran rata atas kartu, tombol kembali rata bawah kartu
-            Row(Modifier.fillMaxWidth().height(200.dp)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight()) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("SAO WORLD", style = SaoTypography.hudClock, color = colors.accent)
+                Spacer(Modifier.width(12.dp))
+                Text("PILIH AKUN · 1 slot = 1 karakter", style = SaoTypography.hudDate, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 6.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            // Model 3D akun terpilih (kiri) + kartu akun + tombol kanan
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+            Box(
+                Modifier.width(210.dp).fillMaxHeight().clip(CardShape)
+                    .background(Brush.verticalGradient(listOf(colors.accent.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.25f))))
+                    .border(1.dp, colors.accent.copy(alpha = 0.5f), CardShape),
+            ) {
+                if (chosen != null) {
+                    Char3dModel(
+                        chosen.look.charClass,
+                        Modifier.fillMaxSize().padding(top = 6.dp, bottom = 54.dp),
+                        autoRotate = true,
+                        glow = colors.accent,
+                        fallback = { SaoAvatarPortrait(chosen.look, 120.dp, accent = colors.accent) },
+                    )
+                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.35f)).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(chosen.name.ifBlank { "Pemain ${selected + 1}" }.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
+                        Text("LV ${chosen.level} · " + chosen.className.ifBlank { chosen.look.charClass.label }, style = SaoTypography.itemCaption, color = colors.accent, maxLines = 1)
+                    }
+                    Text("⟲ geser untuk memutar", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp))
+                } else {
+                    Text("AKUN KOSONG", style = SaoTypography.chip, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.Center))
+                }
+            }
+            Spacer(Modifier.width(10.dp))
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (i in 0 until 3) {
                     val slot = state.slots.getOrNull(i)
@@ -433,7 +459,7 @@ private fun LoginStage(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(200.dp)
+                                .fillMaxHeight()
                                 .clip(CardShape)
                                 .background(if (sel) colors.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f))
                                 .border(if (sel) 2.dp else 1.dp, if (sel) colors.accent else Color.White.copy(alpha = 0.25f), CardShape)
@@ -462,12 +488,17 @@ private fun LoginStage(
                                 Text("Ketuk untuk membuat karakter", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f), textAlign = TextAlign.Center)
                                 Spacer(Modifier.weight(1f))
                             } else {
-                                SaoAvatarPortrait(slot.look, 64.dp, accent = colors.accent)
-                                Spacer(Modifier.height(4.dp))
+                                Char3dModel(
+                                    slot.look.charClass,
+                                    Modifier.fillMaxWidth().weight(1f),
+                                    startAngle = 1,
+                                    glow = if (sel) colors.accent else Color.White.copy(alpha = 0.5f),
+                                    fallback = { SaoAvatarPortrait(slot.look, 64.dp, accent = colors.accent) },
+                                )
                                 Text(slot.name.ifBlank { "Pemain ${i + 1}" }.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
                                 Text("LV ${slot.level}", style = SaoTypography.itemTitle, color = colors.accent)
                                 Text(slot.className.ifBlank { slot.look.charClass.label } + " · " + slot.look.race.label, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
-                                Spacer(Modifier.weight(1f))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     if (sel) "LINK START ›" else "PILIH",
                                     style = SaoTypography.chip,

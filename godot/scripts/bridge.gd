@@ -5,6 +5,7 @@ extends Node
 var plugin: Object = null
 var session: Dictionary = {}
 var smoke := false
+var bake := false            # --bake: render potret 3D kelas untuk layar akun launcher lalu keluar
 var lang := "id"
 ## Status dunia 3D yang disimpan launcher per karakter (penginapan, villa, barang titipan).
 var state: Dictionary = {}
@@ -260,6 +261,13 @@ const EN := {
 	"Tidak ada barang yang bisa dijual.": "Nothing to sell.",
 	"Harga jual": "Sell price",
 	"JUAL 1": "SELL 1",
+	"JUAL SEMUA": "SELL ALL",
+	"Jumlah": "Amount",
+	"Konsumsi": "Consumables",
+	"Bahan": "Materials",
+	"Perlengkapan": "Gear",
+	"Semua": "All",
+	"Jeda pakai 3 detik.": "3 s cooldown.",
 	"SEMUA": "ALL",
 	"EVENT · Hadiah Login Harian": "EVENT · Daily Login Rewards",
 	"Hari": "Day",
@@ -309,17 +317,20 @@ const EN := {
 	"Gulungan": "Scroll",
 	"Terbuka di Rank": "Unlocks at Rank",
 	"Rekrut di Kedai Petualang (Urbus)": "Hire at the Adventurers' Tavern (Urbus)",
-	"Ikut bertarung di dunia 2D · di 3D segera": "Fights in the 2D world · 3D soon",
+	"Ikut bertarung di dunia 2D & 3D": "Fights in the 2D & 3D world",
 	"Disembunyikan": "Hidden",
 	"Ditampilkan": "Shown",
 	"Tidak bisa dipakai job/level ini": "Not usable for this job/level",
 	"Dipakai": "Equipped",
+	"PROVOKASI": "TAUNT",
+	"tumbang · bangkit 20 dtk": "down · revives in 20 s",
 	"Dilepas": "Removed",
 	"Skill dilepas dari slot": "Skill removed from slot",
 }
 
 func _ready() -> void:
 	smoke = "--smoke" in OS.get_cmdline_user_args()
+	bake = "--bake" in OS.get_cmdline_user_args()
 	if Engine.has_singleton("SaoBridge"):
 		plugin = Engine.get_singleton("SaoBridge")
 		var raw: String = plugin.call("getSession")
@@ -339,15 +350,18 @@ func _ready() -> void:
 				{"id": "KN_WALL", "name": "Iron Wall", "col": "FFFFF59D", "mul": 0.0, "r": 0.0, "cd": 22.0, "mp": 18, "self": true, "eff": "DEF_UP", "ev": 0.4},
 				{"id": "KN_SMASH", "name": "Ground Smash", "col": "FFA1887F", "mul": 2.3, "r": 160.0, "cd": 8.0, "mp": 16, "self": true, "eff": "SLOW", "ev": 3.0},
 				null],
-			"party": [{"name": "Bram si Perisai", "role": "Penjaga", "lv": 12}, {"name": "Lysa Cahaya", "role": "Penyembuh", "lv": 12}],
+			"party": [{"id": "bram", "name": "Bram si Perisai", "role": "Penjaga", "kind": "TANK", "lv": 12, "hp": 460, "atk": 38, "def": 34},
+				{"id": "lysa", "name": "Lysa Cahaya", "role": "Penyembuh", "kind": "HEALER", "lv": 12, "hp": 290, "atk": 26, "def": 22},
+				{"id": "kai", "name": "Kai Panah", "role": "Pemanah", "kind": "RANGER", "lv": 12, "hp": 290, "atk": 50, "def": 22}],
+			"atk0": 62, "def0": 36, "hp0": 640, "atkMul": 0.62, "defMul": 0.38, "hpMul": 1.0,
 			"equipped": {"WEAPON": "iron_sword", "ARMOR": "chain_mail", "HEAD": "iron_helm", "SHIELD": "buckler"},
 			"hidden": [], "crit": 12,
-			"gear": [{"id": "iron_sword", "name": "Pedang Besi", "slot": "WEAPON", "rarity": "RARE", "lv": 10, "atk": 18, "def": 0, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340},
-				{"id": "flame_blade", "name": "Pedang Api", "slot": "WEAPON", "rarity": "EPIC", "lv": 12, "atk": 30, "def": 0, "usable": true, "pAtk": 80, "pDef": 26, "pHp": 340},
-				{"id": "great_axe", "name": "Kapak Raksasa", "slot": "WEAPON", "rarity": "LEGENDARY", "lv": 25, "atk": 55, "def": 0, "usable": false, "pAtk": 110, "pDef": 26, "pHp": 340},
-				{"id": "chain_mail", "name": "Zirah Rantai", "slot": "ARMOR", "rarity": "RARE", "lv": 8, "atk": 0, "def": 14, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340},
-				{"id": "iron_helm", "name": "Helm Besi", "slot": "HEAD", "rarity": "COMMON", "lv": 5, "atk": 0, "def": 5, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340},
-				{"id": "buckler", "name": "Perisai Bundar", "slot": "SHIELD", "rarity": "COMMON", "lv": 1, "atk": 0, "def": 6, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340}],
+			"gear": [{"id": "iron_sword", "name": "Pedang Besi", "slot": "WEAPON", "rarity": "RARE", "lv": 10, "atk": 18, "def": 0, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340, "rA": 18, "rD": 0, "rH": 0},
+				{"id": "flame_blade", "name": "Pedang Api", "slot": "WEAPON", "rarity": "EPIC", "lv": 12, "atk": 30, "def": 0, "usable": true, "pAtk": 80, "pDef": 26, "pHp": 340, "rA": 30, "rD": 0, "rH": 0},
+				{"id": "great_axe", "name": "Kapak Raksasa", "slot": "WEAPON", "rarity": "LEGENDARY", "lv": 25, "atk": 55, "def": 0, "usable": false, "pAtk": 110, "pDef": 26, "pHp": 340, "rA": 55, "rD": 0, "rH": 0},
+				{"id": "chain_mail", "name": "Zirah Rantai", "slot": "ARMOR", "rarity": "RARE", "lv": 8, "atk": 0, "def": 14, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340, "rA": 0, "rD": 14, "rH": 0},
+				{"id": "iron_helm", "name": "Helm Besi", "slot": "HEAD", "rarity": "COMMON", "lv": 5, "atk": 0, "def": 5, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340, "rA": 0, "rD": 5, "rH": 0},
+				{"id": "buckler", "name": "Perisai Bundar", "slot": "SHIELD", "rarity": "COMMON", "lv": 1, "atk": 0, "def": 6, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340, "rA": 0, "rD": 6, "rH": 0}],
 			"skillPool": [
 				{"id": "KN_BASH", "name": "Shield Bash", "rank": 1, "job": true, "open": true, "col": "FFA1887F", "mul": 1.7, "r": 0.0, "cd": 6.0, "mp": 10, "self": false, "eff": "STUN", "ev": 1.2, "desc": "Hantaman perisai.", "icon": "shield_bash"},
 				{"id": "KN_WALL", "name": "Iron Wall", "rank": 2, "job": true, "open": true, "col": "FFFFF59D", "mul": 0.0, "r": 0.0, "cd": 22.0, "mp": 18, "self": true, "eff": "DEF_UP", "ev": 0.4, "desc": "DEF +40%.", "icon": "aegis"},

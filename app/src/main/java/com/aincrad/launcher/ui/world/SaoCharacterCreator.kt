@@ -86,7 +86,7 @@ import com.aincrad.launcher.ui.theme.SaoTypography
 
 private val ChipShape = RoundedCornerShape(50)
 private val BoxShape = RoundedCornerShape(6.dp)
-private val GlassShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+private val SideGlassShape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
 private val CardShape = RoundedCornerShape(14.dp)
 
 private enum class CreatorTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
@@ -128,6 +128,8 @@ fun SaoCharacterCreator(
     var zoomTarget by remember { mutableFloatStateOf(1f) }
     var autoRotate by remember { mutableStateOf(false) }
     var pose by remember { mutableStateOf(StagePose.IDLE) }
+    // Model 3D (dunia 3D) untuk identitas/senjata; chibi 2D untuk wajah/rambut/pakaian
+    var show3d by remember { mutableStateOf(tab == CreatorTab.IDENTITY || tab == CreatorTab.WEAPON) }
     val zoom by animateFloatAsState(zoomTarget, tween(260), label = "zoom")
     LaunchedEffect(autoRotate) {
         while (autoRotate) {
@@ -142,12 +144,12 @@ fun SaoCharacterCreator(
     fun focusFace() { zoomTarget = 2.5f }
     fun focusBody() { zoomTarget = 1f }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF0B1424))) {
-        // ================= Panggung 3D (55%) =================
+    Row(Modifier.fillMaxSize().background(Color(0xFF0B1424))) {
+        // ================= Panggung (kiri 45%, landscape) =================
         Box(
             modifier = Modifier
-                .weight(0.55f)
-                .fillMaxWidth()
+                .weight(0.45f)
+                .fillMaxHeight()
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoomChange, _ ->
                         autoRotate = false
@@ -157,14 +159,27 @@ fun SaoCharacterCreator(
                 },
         ) {
             ForestStage(Modifier.fillMaxSize())
-            SaoAvatarStage(
-                look,
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 34.dp).fillMaxHeight(0.84f).aspectRatio(AVATAR_ASPECT, matchHeightConstraintsFirst = true),
-                accent = colors.accent,
-                yaw = yaw,
-                zoom = zoom,
-                pose = pose,
-            )
+            val chibi: @Composable () -> Unit = {
+                SaoAvatarStage(
+                    look,
+                    Modifier.padding(bottom = 34.dp).fillMaxHeight(0.84f).aspectRatio(AVATAR_ASPECT, matchHeightConstraintsFirst = true),
+                    accent = colors.accent,
+                    yaw = yaw,
+                    zoom = zoom,
+                    pose = pose,
+                )
+            }
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                if (show3d) {
+                    Char3dModel(
+                        look.charClass,
+                        Modifier.padding(bottom = 40.dp, top = 56.dp).fillMaxHeight().fillMaxWidth(0.62f),
+                        autoRotate = autoRotate,
+                        glow = colors.accent,
+                        fallback = chibi,
+                    )
+                } else chibi()
+            }
             // Judul & tutup
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x66000000)).padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -194,6 +209,7 @@ fun SaoCharacterCreator(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                StageChip(if (show3d) "3D" else "CHIBI", show3d) { onPlaySound(SaoSfx.CLICK); show3d = !show3d }
                 RoundIcon(Icons.AutoMirrored.Filled.RotateLeft) { autoRotate = false; yaw -= 0.5f }
                 StageChip("Tubuh", zoomTarget < 1.5f) { onPlaySound(SaoSfx.CLICK); focusBody() }
                 StageChip(if (autoRotate) "Berputar" else "360°", autoRotate) { autoRotate = !autoRotate }
@@ -201,20 +217,17 @@ fun SaoCharacterCreator(
                 RoundIcon(Icons.AutoMirrored.Filled.RotateRight) { autoRotate = false; yaw += 0.5f }
             }
         }
-        // ================= Panel kaca (45%) =================
+        // ================= Panel kaca (kanan 55%) =================
         Column(
             Modifier
-                .weight(0.45f)
-                .fillMaxWidth()
-                .offset(y = (-18).dp)
-                .clip(GlassShape)
+                .weight(0.55f)
+                .fillMaxHeight()
+                .clip(SideGlassShape)
                 .background(Brush.verticalGradient(listOf(Color(0xD91B2A44), Color(0xF20B1424))))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.05f))), GlassShape)
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.05f))), SideGlassShape)
                 .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(ChipShape).background(Color.White.copy(alpha = 0.35f)))
-            Spacer(Modifier.height(8.dp))
             // Tab ikon
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 CreatorTab.entries.forEach { t ->
@@ -225,6 +238,7 @@ fun SaoCharacterCreator(
                             .clickable {
                                 onPlaySound(SaoSfx.CLICK); tab = t
                                 if (t == CreatorTab.FACE || t == CreatorTab.HAIR) focusFace() else focusBody()
+                                show3d = t == CreatorTab.IDENTITY || t == CreatorTab.WEAPON
                                 pose = if (t == CreatorTab.WEAPON) StagePose.GUARD else StagePose.IDLE
                             }
                             .padding(vertical = 6.dp),

@@ -610,6 +610,92 @@ def ring(d, c, sil):
     d.polygon([(C - 60, C - 110), (C, C - 210), (C + 60, C - 110), (C, C - 50)], fill=c if c else rgba("#7fd8ff"))
 
 
+# ---- bahan (TAS)
+
+def herb(d, c, sil):
+    col = c if c else rgba("#5cc060")
+    d.line([(C, C + 200), (C, C - 60)], fill=c if c else rgba("#3a7a30"), width=20)
+    for (ang, y, s) in [(-40, C - 40, 1.0), (40, C + 20, 0.9), (-35, C + 90, 0.8), (0, C - 140, 0.85)]:
+        leaf = [(C, y), (C - 70 * s, y - 60 * s), (C - 150 * s, y - 40 * s), (C - 90 * s, y + 20 * s)]
+        d.polygon(rot(leaf, ang, C, y), fill=col)
+        d.polygon(rot([(2 * C - x, yy) for (x, yy) in leaf], -ang, C, y), fill=col)
+
+
+def ore(d, c, sil):
+    col = c if c else rgba("#8a6a50")
+    d.polygon([(C - 190, C + 120), (C - 140, C - 60), (C - 30, C - 150), (C + 120, C - 110), (C + 200, C + 40), (C + 130, C + 170), (C - 90, C + 180)], fill=col)
+    if not sil:
+        for (x, y, r) in [(-60, -40, 42), (60, 20, 34), (-10, 90, 30), (110, -60, 26)]:
+            d.ellipse([C + x - r, C + y - r, C + x + r, C + y + r], fill=rgba("#e08a4a"))
+            d.ellipse([C + x - r / 2, C + y - r / 2, C + x, C + y], fill=rgba("#ffd0a0"))
+
+
+def gem(d, c, sil):
+    col = c if c else rgba("#7fd8ff")
+    d.polygon([(C - 170, C - 60), (C - 90, C - 170), (C + 90, C - 170), (C + 170, C - 60), (C, C + 200)], fill=col)
+    if not sil:
+        d.polygon([(C - 90, C - 170), (C - 40, C - 60), (C + 40, C - 60), (C + 90, C - 170)], fill=rgba("#c8f0ff"))
+        d.line([(C - 170, C - 60), (C + 170, C - 60)], fill=rgba("#4aa0d8"), width=8)
+        d.polygon([(C - 40, C - 60), (C + 40, C - 60), (C, C + 200)], fill=rgba("#a8e4ff"))
+
+
+def pelt(d, c, sil):
+    col = c if c else rgba("#a8784a")
+    d.polygon([(C - 120, C - 170), (C + 120, C - 170), (C + 200, C - 60), (C + 140, C + 40), (C + 170, C + 180), (C, C + 130), (C - 170, C + 180), (C - 140, C + 40), (C - 200, C - 60)], fill=col)
+    if not sil:
+        for k in range(5):
+            d.line([(C - 80 + k * 40, C - 120), (C - 90 + k * 40, C + 60)], fill=rgba("#7a5030"), width=8)
+
+
+def fang(d, c, sil):
+    col = c if c else rgba("#f2ead8")
+    d.polygon([(C - 110, C - 170), (C + 60, C - 150), (C + 40, C - 40), (C - 10, C + 210), (C - 70, C - 40)], fill=col)
+    d.polygon([(C + 80, C - 120), (C + 190, C - 100), (C + 170, C - 20), (C + 130, C + 130), (C + 100, C - 20)], fill=col)
+    if not sil:
+        d.line([(C - 70, C - 130), (C - 20, C + 120)], fill=rgba("#c8b898"), width=8)
+
+
+def blob(d, c, sil):
+    col = c if c else rgba("#6ad0ff", 230)
+    d.chord([C - 190, C - 160, C + 190, C + 240], 180, 360, fill=col)
+    d.rectangle([C - 190, C + 40, C + 190, C + 160], fill=col)
+    d.ellipse([C - 190, C + 100, C + 190, C + 200], fill=col)
+    if not sil:
+        d.ellipse([C - 110, C - 80, C - 40, C - 10], fill=rgba("#ffffff", 220))
+        d.ellipse([C - 70, C + 20, C - 30, C + 60], fill=rgba("#1a3a5a"))
+        d.ellipse([C + 30, C + 20, C + 70, C + 60], fill=rgba("#1a3a5a"))
+
+
+def badge_icon(d, c, sil):
+    col = c if c else rgba("#e0b84a")
+    d.ellipse([C - 150, C - 150, C + 150, C + 150], fill=col)
+    d.polygon([(C - 90, C + 110), (C - 140, C + 230), (C - 70, C + 200), (C - 30, C + 240), (C - 20, C + 130)], fill=c if c else rgba("#c04040"))
+    d.polygon([(C + 90, C + 110), (C + 140, C + 230), (C + 70, C + 200), (C + 30, C + 240), (C + 20, C + 130)], fill=c if c else rgba("#c04040"))
+    if not sil:
+        d.ellipse([C - 100, C - 100, C + 100, C + 100], fill=rgba("#a8781a"))
+        star = [(C + 80 * math.cos(math.radians(-90 + k * 36)) * (1 if k % 2 == 0 else 0.45), C + 80 * math.sin(math.radians(-90 + k * 36)) * (1 if k % 2 == 0 else 0.45)) for k in range(10)]
+        d.polygon(star, fill=rgba("#ffe08a"))
+
+
+def crown(d, c, sil):
+    col = c if c else rgba("#f2c443")
+    d.polygon([(C - 190, C - 120), (C - 100, C), (C, C - 170), (C + 100, C), (C + 190, C - 120), (C + 160, C + 130), (C - 160, C + 130)], fill=col)
+    if not sil:
+        d.rectangle([C - 160, C + 90, C + 160, C + 130], fill=rgba("#c8941a"))
+        for x in (-90, 0, 90):
+            d.ellipse([C + x - 22, C + 88, C + x + 22, C + 132], fill=rgba("#d04040"))
+
+
+def twig(d, c, sil):
+    col = c if c else rgba("#8a6a40")
+    d.line([(C - 170, C + 170), (C + 150, C - 150)], fill=col, width=40)
+    d.line([(C - 20, C + 20), (C - 130, C - 110)], fill=col, width=26)
+    d.line([(C + 60, C - 60), (C + 170, C - 10)], fill=col, width=22)
+    if not sil:
+        for (x, y) in [(-150, -130), (170, -20), (150, -170)]:
+            d.ellipse([C + x - 40, C + y - 30, C + x + 40, C + y + 30], fill=rgba("#6ac060"))
+
+
 GLYPHS = {
     # name: (fn, badge colour, glow)
     "crossed_swords": (crossed_swords, "#3b4f6e", "#cfe6ff"),
@@ -677,6 +763,17 @@ MENU = {
     "slot_boots": (boots, "#3a2a1a", "#ffd8a0"),
     "slot_ring": (ring, "#3a3014", "#ffe08a"),
     "slot_shield": (lambda d, c, s: shield(d, c, s), "#2f4f7a", "#bfe0ff"),
+    "slot_weapon": (lambda d, c, s: sword(d, c, s, ang=-45), "#3b4f6e", "#cfe6ff"),
+    "item_herb": (herb, "#1e3a1e", "#c0ffb0"),
+    "item_ore": (ore, "#3a2a1a", "#ffd0a0"),
+    "item_gem": (gem, "#1a2e48", "#c8f0ff"),
+    "item_pelt": (pelt, "#3a2a18", "#ffe0b0"),
+    "item_fang": (fang, "#2e2a24", "#fff4e0"),
+    "item_jelly": (blob, "#14304a", "#b0e8ff"),
+    "item_badge": (badge_icon, "#3a2a10", "#ffe08a"),
+    "item_crown": (crown, "#3a2a10", "#ffe08a"),
+    "item_twig": (twig, "#2a2a14", "#e0ffb0"),
+    "item_misc": (bag, "#3a3024", "#ffe0b0"),
 }
 
 # Ikon tanpa lencana (hanya gambar + glow) untuk tombol kaca transparan di klaster tempur.

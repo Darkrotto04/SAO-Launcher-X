@@ -39,4 +39,19 @@ if [ -n "${SAO_SHOTS:-}" ]; then
   grep -E "SMOKE|SHADER ERROR|SCRIPT ERROR|ERROR" shots.log | head -60 || true
   ls -la "$SAO_SHOTS" || true
 fi
+# Potret 3D kelas (16 sudut, WebP) untuk layar akun/pembuatan karakter di launcher.
+# Butuh layar virtual (xvfb); tanpa itu launcher memakai avatar 2D.
+if command -v xvfb-run > /dev/null; then
+  BAKE_DIR="$PWD/app/src/main/assets/char3d"
+  rm -rf "$BAKE_DIR"; mkdir -p "$BAKE_DIR"
+  set +e
+  SAO_BAKE="$BAKE_DIR" xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
+    --resolution 640x480 --quit-after 6000 -- --bake > bake.log 2>&1
+  set -e
+  grep -E "BAKE|SCRIPT ERROR|Parse Error" bake.log | head -20 || true
+  ls "$BAKE_DIR" | wc -l
+  if [ -n "${SAO_SHOTS:-}" ]; then
+    mkdir -p "$SAO_SHOTS/bake"; cp "$BAKE_DIR"/*_0.webp "$BAKE_DIR"/*_4.webp "$SAO_SHOTS/bake/" 2>/dev/null || true
+  fi
+fi
 python3 tools/stage_godot.py

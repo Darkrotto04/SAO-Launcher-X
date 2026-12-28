@@ -46,6 +46,7 @@ import com.aincrad.launcher.domain.model.PlayerHudState
 import com.aincrad.launcher.domain.model.QuickSkill
 import com.aincrad.launcher.domain.model.QuickSkillState
 import com.aincrad.launcher.domain.model.StatType
+import kotlin.math.roundToInt
 import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.canUse
 import com.aincrad.launcher.ui.components.SaoDialogType
@@ -1106,14 +1107,26 @@ class LauncherViewModel(
             .put("equipped", org.json.JSONObject().also { o -> c.equipped.forEach { (k, v) -> o.put(k.name, v) } })
             .put("hidden", org.json.JSONArray().also { a -> c.hiddenGear.forEach { a.put(it.name) } })
             .put("crit", ((0.05f + (if (c.charClass == CharClass.ASSASSIN) 0.10f else if (c.charClass == CharClass.ARCHER) 0.05f else 0f) + c.totalOf(StatType.DEX) * 0.01f).coerceAtMost(0.5f) * 100).toInt())
+            .also { o ->
+                // Rumus status untuk dunia 3D (dasar tanpa perlengkapan; kontribusi item ada di gear rA/rD/rH)
+                val bare = c.copy(equipped = emptyMap())
+                o.put("atk0", bare.totalOf(StatType.STR) * 2 + bare.totalOf(StatType.DEX))
+                    .put("def0", bare.totalOf(StatType.VIT) + bare.totalOf(StatType.AGI) / 2.0)
+                    .put("hp0", 100 + CharacterState.levelGrowth(bare.level) * 20 + bare.totalOf(StatType.VIT) * 10)
+                    .put("atkMul", c.atkMul.toDouble()).put("defMul", c.defMul.toDouble()).put("hpMul", c.hpMul.toDouble())
+            }
             .put("gear", org.json.JSONArray().also { arr ->
-                // Semua perlengkapan milik pemain + pratinjau ATK/DEF/HP bila dipakai (dihitung launcher)
-                c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(120).forEach { it ->
+                // Semua perlengkapan milik pemain (yang dipakai lebih dulu) + pratinjau ATK/DEF/HP bila dipakai (dihitung launcher)
+                val worn = c.equipped.values.toSet()
+                c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(140).forEach { it ->
                     val usable = c.canUse(it) && c.level >= it.requiredLevel
                     val pv = c.copy(equipped = c.equipped + (it.slot to it.id))
                     arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.name)).put("slot", it.slot.name)
                         .put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
-                        .put("usable", usable).put("pAtk", pv.attack).put("pDef", pv.defense).put("pHp", pv.maxHp))
+                        .put("usable", usable).put("pAtk", pv.attack).put("pDef", pv.defense).put("pHp", pv.maxHp)
+                        .put("rA", it.attack + (it.bonus[StatType.STR] ?: 0) * 2 + (it.bonus[StatType.DEX] ?: 0))
+                        .put("rD", it.defense + (it.bonus[StatType.VIT] ?: 0) + (it.bonus[StatType.AGI] ?: 0) / 2.0)
+                        .put("rH", (it.bonus[StatType.VIT] ?: 0) * 10))
                 }
             })
             .put("skillPool", org.json.JSONArray().also { arr ->
@@ -1136,8 +1149,26 @@ class LauncherViewModel(
                 }
             })
             .put("party", org.json.JSONArray().also { arr ->
+                // Anggota party NPC ikut bertarung di dunia 3D (status sama seperti di field 2D)
                 c.activeCompanions().mapNotNull { com.aincrad.launcher.domain.model.Companions.get(it) }.forEach { d ->
-                    arr.put(org.json.JSONObject().put("name", d.name).put("role", com.aincrad.launcher.ui.i18n.tr(d.role.label)).put("lv", c.level))
+                    val kind = when (d.role) {
+                        com.aincrad.launcher.domain.model.CompanionRole.TANK -> com.aincrad.launcher.ui.world.field.AllyKind.TANK
+                        com.aincrad.launcher.domain.model.CompanionRole.HEALER -> com.aincrad.launcher.ui.world.field.AllyKind.HEALER
+                        com.aincrad.launcher.domain.model.CompanionRole.RANGER -> com.aincrad.launcher.ui.world.field.AllyKind.RANGER
+                        com.aincrad.launcher.domain.model.CompanionRole.CASTER -> com.aincrad.launcher.ui.world.field.AllyKind.CASTER
+                        com.aincrad.launcher.domain.model.CompanionRole.FIGHTER -> com.aincrad.launcher.ui.world.field.AllyKind.FIGHTER
+                    }
+                    val (gAtk, gHp, gDef) = com.aincrad.launcher.domain.model.Companions.gearBonus(c.gearOf(d.id))
+                    val power = c.attack + when (c.charClass) {
+                        CharClass.MAGE -> c.totalOf(StatType.INT) * 2
+                        CharClass.CLERIC -> c.totalOf(StatType.INT)
+                        else -> 0
+                    }
+                    arr.put(org.json.JSONObject().put("id", d.id).put("name", d.name).put("role", com.aincrad.launcher.ui.i18n.tr(d.role.label))
+                        .put("kind", d.role.name).put("lv", c.level)
+                        .put("hp", (c.maxHp * kind.hpMul * (1f + gHp)).roundToInt().coerceAtLeast(80))
+                        .put("atk", (power * kind.atkMul * 0.9f * (1f + gAtk)).roundToInt().coerceAtLeast(5))
+                        .put("def", (c.defense * (if (kind == com.aincrad.launcher.ui.world.field.AllyKind.TANK) 1.3f else 0.85f) * (1f + gDef)).roundToInt()))
                 }
             })
             .put("quests", org.json.JSONArray().also { arr ->

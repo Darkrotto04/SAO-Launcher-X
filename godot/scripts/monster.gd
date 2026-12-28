@@ -35,6 +35,7 @@ var flying := false
 var phase := 0.0
 var walk_amt := 0.0
 var engaged := false
+var foe: Node3D = null       # teman party yang sedang diincar (taunt / memukul monster ini)
 # status dari skill pemain
 var stun_t := 0.0
 var slow_t := 0.0
@@ -368,6 +369,15 @@ func update(delta: float, player: Node3D) -> void:
 		position.y = world.call("height_at", position.x, position.z)
 		_animate(delta, false)
 		return
+	# incar teman party bila ia memancing/memukul dan masih dekat; selain itu pemain
+	if foe != null and (not is_instance_valid(foe) or not bool(foe.get("alive")) or flat_dist(foe.position) > 16.0):
+		foe = null
+	var real_player: Node3D = player
+	if foe != null and state != "return":
+		player = foe
+		if state == "idle":
+			state = "chase"
+			engaged = true
 	var p_alive: bool = player.get("alive")
 	var d := flat_dist(player.position)
 	var from_home := flat_dist(home)
@@ -418,6 +428,9 @@ func update(delta: float, player: Node3D) -> void:
 	position.y = world.call("height_at", position.x, position.z)
 	rotation.y = yaw
 	_animate(delta, moving)
+	if player != real_player:
+		player = real_player
+		d = flat_dist(player.position)
 	hp_bar.visible = (engaged or hp < max_hp) and d < 40.0
 	# nama hanya untuk monster dekat (boss lebih jauh) agar tidak bertumpuk
 	name_label.visible = d < (45.0 if rank > 0 else 22.0)

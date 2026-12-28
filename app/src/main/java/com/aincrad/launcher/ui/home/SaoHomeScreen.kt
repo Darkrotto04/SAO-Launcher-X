@@ -192,9 +192,8 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
     var hiveEditing by remember { mutableStateOf(false) }
     val worldOpen = state.world != null
     ImmersiveBars(hideNavBar = state.hideNavBar || worldOpen, hideStatusBar = state.hideStatusBar || worldOpen)
-    // Change Look (stage CREATE) memakai tata letak potret; dunia lainnya landscape
-    val creating = state.world?.stage == com.aincrad.launcher.ui.world.WorldStage.CREATE
-    WorldOrientation(landscape = worldOpen && !creating, rotation = if (creating) 2 else state.homeStyle.rotation)
+    // Sejak layar login SAO World semua tahap (termasuk Change Look) tetap landscape
+    WorldOrientation(landscape = worldOpen, rotation = state.homeStyle.rotation)
 
     LaunchedEffect(state.isMenuOpen) {
         if (!state.isMenuOpen) {

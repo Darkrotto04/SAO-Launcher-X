@@ -48,9 +48,11 @@ var exp_now := 0
 var exp_next := 100
 var quests: Array = []
 var party: Array = []
+var allies: Array = []       # anggota party yang ikut bertarung (ally.gd), urutan sama dengan party
 var _inn_ctx := {"inn": 0, "name": ""}
 const InnScript = preload("res://scripts/inn.gd")
 const CharViewScript = preload("res://scripts/charview.gd")
+const AllyScript = preload("res://scripts/ally.gd")
 var charview: Node
 var inn
 var _door_pos := Vector3.ZERO
@@ -83,6 +85,10 @@ var _smoke_kills := 0
 
 func _ready() -> void:
 	get_tree().root.get_window().title = "SAO Launcher X · Aincrad 3D"
+	if Bridge.bake:
+		set_process(false)
+		add_child(load("res://scripts/bake.gd").new())
+		return
 	quality = clampi(int(Bridge.session.get("gfx", 1)), 0, 2)
 	quality = clampi(int(setting("gfx", quality)), 0, 2)
 	Engine.max_fps = 60 if quality > 0 else 45
@@ -203,6 +209,7 @@ func load_area(id: String, from: String) -> void:
 	if not player.get("alive"):
 		player.call("revive", at)
 	cam.call("snap", player.position, face)
+	_spawn_allies()
 	_gate_cool = 1.5
 	gate_progress = 0.0
 	world.call("update_grass", player.position)
@@ -223,6 +230,28 @@ func _visit_city(id: String) -> void:
 	if i >= 0 and i + 1 < CITY_CHAIN.size():
 		locked.erase(CITY_CHAIN[i + 1])
 	Bridge.session["locked"] = locked
+
+## Buat ulang anggota party di samping pemain (dipanggil saat memuat area / data party berubah).
+func _spawn_allies() -> void:
+	for a in allies:
+		if is_instance_valid(a):
+			(a as Node).queue_free()
+	allies.clear()
+	for i in mini(party.size(), 3):
+		var d = party[i]
+		if not (d is Dictionary) or not d.has("hp"):
+			continue
+		var a: Node3D = AllyScript.new()
+		add_child(a)
+		a.call("setup", d, i, self, fx)
+		a.position = a.call("_follow_point", player)
+		a.position.y = float(world.call("height_at", a.position.x, a.position.z))
+		a.set("yaw", float(player.get("yaw")))
+		allies.append(a)
+
+## Anggota party ke-i (atau null) untuk bingkai HUD.
+func ally_of(i: int) -> Node3D:
+	return allies[i] if i < allies.size() and is_instance_valid(allies[i]) else null
 
 func _spawn(stats: Dictionary, pos: Vector3) -> void:
 	var m: Node3D = MonsterScript.new()
@@ -307,20 +336,58 @@ func equip_item(id: String) -> void:
 	eq[str(g["slot"])] = id
 	Bridge.session["equipped"] = eq
 	Bridge.report_event({"equip": id})
-	# status baru dihitung launcher untuk perlengkapan ini (pratinjau)
-	var hr := float(player.get("hp")) / float(maxi(int(player.get("max_hp")), 1))
-	player.set("atk", int(g.get("pAtk", player.get("atk"))))
-	player.set("defense", int(g.get("pDef", player.get("defense"))))
-	player.set("max_hp", maxi(1, int(g.get("pHp", player.get("max_hp")))))
-	player.set("hp", clampi(int(round(float(player.get("max_hp")) * hr)), 1, int(player.get("max_hp"))))
+	if not recalc_gear_stats():
+		# sesi lama tanpa rumus: pakai pratinjau launcher
+		var hr := float(player.get("hp")) / float(maxi(int(player.get("max_hp")), 1))
+		player.set("atk", int(g.get("pAtk", player.get("atk"))))
+		player.set("defense", int(g.get("pDef", player.get("defense"))))
+		player.set("max_hp", maxi(1, int(g.get("pHp", player.get("max_hp")))))
+		player.set("hp", clampi(int(round(float(player.get("max_hp")) * hr)), 1, int(player.get("max_hp"))))
 	_base_atk = -1
+	_refresh_gear_look()
 	hud.feed("⚔ " + Bridge.t("Dipakai") + ": " + str(g.get("name", "")))
+
+## Hitung ulang ATK/DEF/HP dari rumus launcher (nilai dasar tanpa perlengkapan + kontribusi tiap item) × pengali.
+## Jadi berapa kali pun ganti perlengkapan, angkanya sama dengan yang dihitung launcher.
+func recalc_gear_stats() -> bool:
+	var s: Dictionary = Bridge.session
+	if not s.has("atk0") or not s.has("atkMul"):
+		return false
+	var by_id := {}
+	for it in s.get("gear", []):
+		if it is Dictionary:
+			by_id[str(it.get("id", ""))] = it
+	var ra := float(s.get("atk0", 0))
+	var rd := float(s.get("def0", 0))
+	var rh := float(s.get("hp0", 100))
+	var eq = s.get("equipped", {})
+	if eq is Dictionary:
+		for slot in eq.keys():
+			var g = by_id.get(str(eq[slot]), null)
+			if g is Dictionary:
+				ra += float(g.get("rA", 0))
+				rd += float(g.get("rD", 0))
+				rh += float(g.get("rH", 0))
+	var hr := float(player.get("hp")) / float(maxi(int(player.get("max_hp")), 1))
+	player.set("atk", maxi(1, int(ra * float(s.get("atkMul", 1.0)))))
+	player.set("defense", maxi(0, int(rd * float(s.get("defMul", 1.0)))))
+	player.set("max_hp", maxi(1, int(rh * float(s.get("hpMul", 1.0)))))
+	player.set("hp", clampi(int(round(float(player.get("max_hp")) * hr)), 1, int(player.get("max_hp"))))
+	return true
+
+func _refresh_gear_look() -> void:
+	var h := hidden_gear()
+	charview.call("set_hidden", h)
+	player.call("apply_hidden", h)
 
 func unequip_slot(slot: String) -> void:
 	var eq = Bridge.session.get("equipped", {})
 	if eq is Dictionary and eq.has(slot):
 		eq.erase(slot)
 		Bridge.report_event({"unequip": slot})
+		recalc_gear_stats()
+		_base_atk = -1
+		_refresh_gear_look()
 		hud.feed(Bridge.t("Dilepas") + ": " + Bridge.t({"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}.get(slot, slot)))
 
 ## Pasang skill [id] ke slot i (id kosong = lepas). Slot lain yang memakai skill sama ditukar.
@@ -677,7 +744,10 @@ func _apply_refreshed() -> void:
 			quests.append(q)
 	var pt = s.get("party", [])
 	if pt is Array:
+		var changed := JSON.stringify(pt) != JSON.stringify(party)
 		party = pt
+		if changed and world != null and _stack.is_empty():
+			_spawn_allies()
 	if player:
 		player.call("refresh_from", s)
 	hud.feed(Bridge.t("Data karakter diperbarui"))
@@ -839,6 +909,9 @@ func _exit_interior() -> void:
 	player.call("place_at", top["pos"], float(top["face"]))
 	cam.call("snap", player.position, float(top["face"]))
 	var inside := not _stack.is_empty()
+	if not inside:
+		for a in allies:
+			(a as Node3D).position = a.call("_follow_point", player)
 	cam.set("dist", 7.5 if inside else CAM_DIST[clampi(int(setting("cam", 1)), 0, 2)])
 	cam.set("pitch", 0.8 if inside else 0.42)
 
@@ -949,6 +1022,11 @@ func _process(delta: float) -> void:
 		tw.player_pos = player.position
 	for m in monsters:
 		(m as Node3D).call("update", delta, player)
+	var inside := not _stack.is_empty()
+	for a in allies:
+		(a as Node3D).visible = not inside
+		if not inside:
+			(a as Node3D).call("update", delta, player, monsters)
 	# revive
 	if not player.get("alive"):
 		revive_t -= delta
@@ -1137,6 +1215,16 @@ func _smoke_step() -> void:
 				_shot("HUD_party")
 				hud.call("toggle_panel", "party")
 				print("SMOKE window ok slot4=%s" % str((player.get("slots") as Array)[3] is Dictionary))
+				var alive_n := 0
+				for a in allies:
+					if bool(a.get("alive")):
+						alive_n += 1
+				print("SMOKE gear atk=%d def=%d allies=%d/%d" % [int(player.get("atk")), int(player.get("defense")), alive_n, allies.size()])
+				hud.set("bag_tab", "gear")
+				hud.call("toggle_panel", "bag")
+			elif _smoke_f == 59:
+				_shot("HUD_bag_gear")
+				hud.call("toggle_panel", "bag")
 		if Areas.is_city(area_id):
 			if _smoke_f == 51:
 				var tw3 = world.get("town")

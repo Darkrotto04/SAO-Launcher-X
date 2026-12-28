@@ -79,21 +79,104 @@ func open(cls_data: Dictionary, cls: String, hidden: Array) -> void:
 		Chars.play_any(anim, ["Idle", "Idle_B"])
 	set_hidden(hidden)
 
-## Tampilan helm/perisai mengikuti pilihan sembunyikan (status tetap berlaku).
+## Tampilan helm/perisai/jubah/warna mengikuti perlengkapan yang dipakai dan pilihan sembunyikan.
 func set_hidden(hidden: Array) -> void:
 	apply_hidden(model, _hide_base, hidden)
 
-## Dipakai juga oleh pemain: hanya aksesori yang memang dipakai kelas (tidak ada di daftar hide bawaan).
+## Dipakai juga oleh pemain. Perlengkapan dibaca dari sesi (Bridge.session equipped + gear).
 static func apply_hidden(m: Node3D, base_hide: Array, hidden: Array) -> void:
+	apply_gear(m, base_hide, gear_look(Bridge.session), hidden)
+
+const RARITY_COL := {"COMMON": Color(0.85, 0.88, 0.9), "RARE": Color(0.4, 0.75, 1.0), "EPIC": Color(0.75, 0.45, 1.0), "LEGENDARY": Color(1.0, 0.7, 0.2), "MYTH": Color(1.0, 0.35, 0.35), "GOD": Color(1.0, 0.95, 0.5)}
+const RARITY_RANK := {"COMMON": 0, "RARE": 1, "EPIC": 2, "LEGENDARY": 3, "MYTH": 4, "GOD": 5}
+const BODY_PARTS := ["_Body", "_ArmLeft", "_ArmRight", "_LegLeft", "_LegRight"]
+const WEAPON_HINTS := ["Sword", "Axe", "Staff", "Wand", "Crossbow", "Knife", "Spellbook"]
+
+## {slot: rarity} untuk perlengkapan yang sedang dipakai.
+static func gear_look(s: Dictionary) -> Dictionary:
+	var out := {}
+	var eq = s.get("equipped", {})
+	if not (eq is Dictionary):
+		return out
+	var rar := {}
+	for it in s.get("gear", []):
+		if it is Dictionary:
+			rar[str(it.get("id", ""))] = str(it.get("rarity", "COMMON"))
+	for slot in eq.keys():
+		out[str(slot)] = str(rar.get(str(eq[slot]), "COMMON"))
+	return out
+
+## Helm tampil hanya bila slot HEAD terisi, perisai bila SHIELD terisi, jubah bila ARMOR terisi.
+## Zirah/helm diberi warna kelangkaan; senjata Rare ke atas bercahaya.
+static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Array) -> void:
 	if m == null:
 		return
-	for n in HELMS + SHIELDS:
+	var has_helm := false
+	for n in HELMS:
+		var c := m.find_child(n, true, false)
+		if c is Node3D:
+			var on := look.has("HEAD") and not hidden.has("HEAD") and not has_helm
+			(c as Node3D).visible = on
+			if on:
+				has_helm = true
+				_tint_node(c, look["HEAD"], 0.45, 0.0)
+	for n in SHIELDS:
 		if base_hide.has(n):
 			continue
 		var c := m.find_child(n, true, false)
 		if c is Node3D:
-			var key := "HEAD" if HELMS.has(n) else "SHIELD"
-			(c as Node3D).visible = not hidden.has(key)
+			var on := look.has("SHIELD") and not hidden.has("SHIELD")
+			(c as Node3D).visible = on
+			if on:
+				_tint_node(c, look["SHIELD"], 0.35, 0.0)
+	for node in m.find_children("*", "MeshInstance3D", true, false):
+		var nm := str(node.name)
+		if nm.ends_with("_Cape"):
+			(node as Node3D).visible = look.has("ARMOR")
+			if look.has("ARMOR"):
+				_tint_node(node, look["ARMOR"], 0.55, 0.0)
+			continue
+		var body := false
+		for p in BODY_PARTS:
+			if nm.ends_with(p):
+				body = true
+		if body:
+			_tint_node(node, look.get("ARMOR", ""), 0.3, 0.0)
+			continue
+		if base_hide.has(nm) or HELMS.has(nm) or SHIELDS.has(nm):
+			continue
+		for h in WEAPON_HINTS:
+			if nm.find(h) >= 0:
+				var r := int(RARITY_RANK.get(str(look.get("WEAPON", "")), -1))
+				_tint_node(node, look.get("WEAPON", ""), 0.25, 0.0 if r < 1 else 0.25 + r * 0.18)
+				break
+
+## Warnai ulang dari material asli (disimpan di meta) supaya bisa diterapkan berkali-kali.
+static func _tint_node(n: Node, rarity: String, k: float, glow: float) -> void:
+	var mi := n as MeshInstance3D
+	if mi == null or mi.mesh == null:
+		return
+	if not mi.has_meta("orig_mats"):
+		var arr := []
+		for i in mi.mesh.get_surface_count():
+			arr.append(mi.get_active_material(i))
+		mi.set_meta("orig_mats", arr)
+	var orig: Array = mi.get_meta("orig_mats")
+	var col: Color = RARITY_COL.get(rarity, Color.WHITE)
+	for i in mini(orig.size(), mi.mesh.get_surface_count()):
+		var base = orig[i]
+		if not (base is StandardMaterial3D):
+			continue
+		if rarity == "" or (rarity == "COMMON" and glow <= 0.0):
+			mi.set_surface_override_material(i, base)
+			continue
+		var d: StandardMaterial3D = (base as StandardMaterial3D).duplicate()
+		d.albedo_color = d.albedo_color * Color.WHITE.lerp(col, k)
+		if glow > 0.0:
+			d.emission_enabled = true
+			d.emission = col
+			d.emission_energy_multiplier = glow
+		mi.set_surface_override_material(i, d)
 
 func rotate_by(dx: float) -> void:
 	yaw += dx * 0.012
