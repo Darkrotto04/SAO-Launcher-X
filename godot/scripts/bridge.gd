@@ -236,6 +236,46 @@ const EN := {
 	"Belum ada teman party · sewa di Kedai Petualang": "No party yet · hire at the Adventurers' Tavern",
 	"Skill dasar job · makin kuat tiap naik job": "Basic job skill · grows stronger with each job rank",
 	"Pasang skill job di launcher: Status → Skill.": "Equip job skills in the launcher: Status → Skill.",
+	"SETELAN": "SETTINGS",
+	"MALL": "MALL",
+	"DAGANG": "TRADE",
+	"SOSIAL": "SOCIAL",
+	"EVENT": "EVENT",
+	"UTAMA": "MAIN",
+	"SAMPINGAN": "SIDE",
+	"TERSEMBUNYI": "HIDDEN",
+	"OBROLAN": "CHAT",
+	"Target": "Target",
+	"Otomatis": "Auto",
+	"Manual": "Manual",
+	"Jarak kamera": "Camera distance",
+	"Dekat": "Near",
+	"Sedang": "Medium",
+	"Jauh": "Far",
+	"Getar": "Vibration",
+	"Nyala": "On",
+	"Mati": "Off",
+	"Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik.": "Manual target: tap a monster to lock it, or hold and drag a skill button to aim.",
+	"DAGANG · jual barang ke pedagang": "TRADE · sell items to the merchant",
+	"Tidak ada barang yang bisa dijual.": "Nothing to sell.",
+	"Harga jual": "Sell price",
+	"JUAL 1": "SELL 1",
+	"SEMUA": "ALL",
+	"EVENT · Hadiah Login Harian": "EVENT · Daily Login Rewards",
+	"Hari": "Day",
+	"KLAIM HADIAH": "CLAIM REWARD",
+	"Sudah diklaim hari ini": "Already claimed today",
+	"Hadiah hari": "Day reward",
+	"Guild: —   ·   Teman: —": "Guild: —   ·   Friends: —",
+	"Guild, teman & chat dunia butuh mode online (segera).": "Guild, friends & world chat need online mode (coming).",
+	"Memulihkan 40% HP.": "Restores 40% HP.",
+	"Memulihkan 50% MP.": "Restores 50% MP.",
+	"Hemat 10%.": "Save 10%.",
+	"Paket Petualang": "Adventurer Pack",
+	"25 HP Potion + 25 MP Potion · hemat 20%.": "25 HP Potion + 25 MP Potion · save 20%.",
+	"Target otomatis": "Auto target",
+	"Target manual: ketuk monster atau bidik skill": "Manual target: tap a monster or aim skills",
+	"Tidak ada target di titik bidik": "No target at the aim point",
 }
 
 func _ready() -> void:
@@ -266,6 +306,9 @@ func _ready() -> void:
 	var st = JSON.parse_string(str(session.get("w3d", "{}")))
 	if typeof(st) == TYPE_DICTIONARY:
 		state = st
+	for g in session.get("goods", []):
+		if g is Dictionary:
+			names[str(g.get("id", ""))] = str(g.get("name", ""))
 	for b in session.get("bag", []):
 		if b is Dictionary:
 			var id := str(b.get("id", ""))
@@ -328,5 +371,8 @@ func exit_world(goto: String = "") -> void:
 		get_tree().quit()
 
 func vibrate(ms: int) -> void:
+	var st = state.get("settings")
+	if st is Dictionary and st.get("vibrate", true) == false:
+		return
 	if plugin and not smoke:
 		plugin.call("vibrate", ms)

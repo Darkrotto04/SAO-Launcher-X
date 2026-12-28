@@ -1083,6 +1083,12 @@ class LauncherViewModel(
                     )
                 }
             })
+            .put("goods", org.json.JSONArray().also { arr ->
+                com.aincrad.launcher.domain.model.BagItems.goods.forEach { g ->
+                    arr.put(org.json.JSONObject().put("id", g.id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name))
+                        .put("kind", g.kind.name).put("buy", g.buyPrice).put("sell", g.sellPrice).put("desc", com.aincrad.launcher.ui.i18n.tr(g.description)))
+                }
+            })
             .put("party", org.json.JSONArray().also { arr ->
                 c.activeCompanions().mapNotNull { com.aincrad.launcher.domain.model.Companions.get(it) }.forEach { d ->
                     arr.put(org.json.JSONObject().put("name", d.name).put("role", com.aincrad.launcher.ui.i18n.tr(d.role.label)).put("lv", c.level))
@@ -1125,6 +1131,11 @@ class LauncherViewModel(
                 val id = b.optString("id", "")
                 val n = b.optInt("n", 0)
                 if (id.isNotBlank() && n != 0) viewModelScope.launch { characterRepo.adjustBag(id, n) }
+                return@forEach
+            }
+            if (k.has("gold")) {
+                val g = k.optLong("gold", 0L)
+                if (g > 0) viewModelScope.launch { characterRepo.addCol(g) }
                 return@forEach
             }
             if (k.has("spend")) {

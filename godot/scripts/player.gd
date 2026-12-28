@@ -465,7 +465,13 @@ static func _skill_col(d: Dictionary) -> Color:
 		h = h.substr(2)
 	return Color.html(h)
 
-func cast_slot(i: int) -> void:
+func face_point(p: Vector3) -> void:
+	if Vector2(p.x - position.x, p.z - position.z).length() > 0.2:
+		yaw = atan2(p.x - position.x, p.z - position.z)
+		rotation.y = yaw
+
+## aim = titik bidikan di tanah (Vector3.INF = tanpa bidik: target otomatis/terkunci).
+func cast_slot(i: int, aim := Vector3.INF) -> void:
 	if i < 0 or i >= 4 or not alive or dodge_t > 0.0:
 		return
 	var d = slots[i]
@@ -498,7 +504,23 @@ func cast_slot(i: int) -> void:
 		return
 	var target: Node3D = null
 	var center := position
-	if not is_self:
+	if not is_self and aim != Vector3.INF:
+		# bidik manual: area meledak di titik bidik; target tunggal = monster terdekat dari titik itu
+		center = aim
+		var near: Array = main.call("monsters_near", aim, maxf(r_m, 2.5))
+		var bd := INF
+		for m in near:
+			var dd: float = (m as Node3D).position.distance_to(aim)
+			if dd < bd:
+				bd = dd
+				target = m
+		if target == null and r_m <= 0.0:
+			main.call("toast", Bridge.t("Tidak ada target di titik bidik"))
+			return
+		if target and r_m <= 0.0:
+			center = target.position
+		face_point(center)
+	elif not is_self:
 		target = main.call("pick_target", position, yaw, 20.0)
 		if target == null:
 			main.call("toast", Bridge.t("Tidak ada target"))

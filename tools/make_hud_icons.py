@@ -531,6 +531,51 @@ def runner(d, c, sil):
         d.line([(C - 220, C - 120 + k * 60), (C - 120, C - 120 + k * 60)], fill=col, width=12)
 
 
+def gift(d, c, sil):
+    col = c if c else rgba("#e04a6a")
+    d.rectangle([C - 170, C - 40, C + 170, C + 190], fill=col)
+    d.rectangle([C - 190, C - 110, C + 190, C - 30], fill=c if c else rgba("#f0607e"))
+    if not sil:
+        d.rectangle([C - 26, C - 110, C + 26, C + 190], fill=rgba("#ffd24a"))
+        d.rectangle([C - 190, C - 82, C + 190, C - 58], fill=rgba("#ffd24a"))
+    lc = c if c else rgba("#ffd24a")
+    d.ellipse([C - 130, C - 210, C - 10, C - 110], outline=lc, width=24)
+    d.ellipse([C + 10, C - 210, C + 130, C - 110], outline=lc, width=24)
+
+
+def coins(d, c, sil):
+    for k, (x, y) in enumerate([(-80, 80), (60, 110), (-10, 0), (90, -40), (-90, -60)]):
+        col = c if c else rgba("#f2c443")
+        d.ellipse([C + x - 80, C + y - 50, C + x + 80, C + y + 50], fill=col)
+        if not sil:
+            d.ellipse([C + x - 60, C + y - 36, C + x + 60, C + y + 30], fill=rgba("#ffdf6a"))
+            d.text((C + x - 8, C + y - 14), "G", fill=rgba("#a8781a"))
+
+
+def scales(d, c, sil):
+    col = c if c else rgba("#e8d08a")
+    d.rectangle([C - 12, C - 170, C + 12, C + 160], fill=col)
+    d.rectangle([C - 110, C + 150, C + 110, C + 190], fill=col)
+    d.rectangle([C - 190, C - 140, C + 190, C - 112], fill=col)
+    for sx in (-150, 150):
+        d.line([(C + sx, C - 120), (C + sx - 60, C + 30)], fill=col, width=8)
+        d.line([(C + sx, C - 120), (C + sx + 60, C + 30)], fill=col, width=8)
+        d.chord([C + sx - 80, C - 20, C + sx + 80, C + 90], 0, 180, fill=col)
+    d.ellipse([C - 30, C - 200, C + 30, C - 140], fill=col)
+
+
+def bubbles(d, c, sil):
+    col1 = c if c else rgba("#a8d0ff")
+    col2 = c if c else rgba("#e8f2ff")
+    d.rounded_rectangle([C - 200, C - 170, C + 60, C + 20], 50, fill=col1)
+    d.polygon([(C - 150, C + 10), (C - 180, C + 90), (C - 90, C + 15)], fill=col1)
+    d.rounded_rectangle([C - 60, C - 50, C + 200, C + 140], 50, fill=col2)
+    d.polygon([(C + 120, C + 130), (C + 170, C + 210), (C + 60, C + 135)], fill=col2)
+    if not sil:
+        for k in range(3):
+            d.ellipse([C - 10 + k * 60, C + 30, C + 22 + k * 60, C + 62], fill=rgba("#4a6a90"))
+
+
 GLYPHS = {
     # name: (fn, badge colour, glow)
     "crossed_swords": (crossed_swords, "#3b4f6e", "#cfe6ff"),
@@ -589,17 +634,30 @@ MENU = {
     "potion_mp": (lambda d, c, s: potion(d, c, s, "#3a6ae0"), "#141e3a", "#90b0ff"),
     "dodge": (runner, "#1e4a60", "#d0f6ff"),
     "plus": (plus, "#1c2430", "#cfd8e2"),
+    "menu_mall": (coins, "#4a3a14", "#ffe08a"),
+    "menu_trade": (scales, "#3a3420", "#ffeab0"),
+    "menu_social": (bubbles, "#203a58", "#d8ecff"),
+    "menu_event": (gift, "#4a1a2a", "#ffb0c8"),
 }
+
+# Ikon tanpa lencana (hanya gambar + glow) untuk tombol kaca transparan di klaster tempur.
+GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "dodge", "plus"]
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for table in (GLYPHS, WEAPONS, MENU):
-        for name, (fn, base, glow) in table.items():
-            img = compose(base, fn, glow)
-            img = img.resize((128, 128), Image.LANCZOS)
-            img.save(os.path.join(OUT, name + ".png"))
-    print("icons:", len(GLYPHS) + len(WEAPONS) + len(MENU))
+    allt = {**GLYPHS, **WEAPONS, **MENU}
+    for name, (fn, base, glow) in allt.items():
+        img = compose(base, fn, glow)
+        img.resize((128, 128), Image.LANCZOS).save(os.path.join(OUT, name + ".png"))
+    for name in GLYPH_ONLY:
+        fn, base, glow = allt[name]
+        # gambar dikecilkan sedikit agar muat di dalam lingkaran kaca
+        img = compose(base, fn, glow, round_bg=False)
+        small = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        small.alpha_composite(img.resize((int(S * 0.82), int(S * 0.82)), Image.LANCZOS), (int(S * 0.09), int(S * 0.09)))
+        small.resize((128, 128), Image.LANCZOS).save(os.path.join(OUT, name + "_g.png"))
+    print("icons:", len(allt) + len(GLYPH_ONLY))
 
 
 if __name__ == "__main__":

@@ -82,6 +82,7 @@ var _smoke_kills := 0
 func _ready() -> void:
 	get_tree().root.get_window().title = "SAO Launcher X · Aincrad 3D"
 	quality = clampi(int(Bridge.session.get("gfx", 1)), 0, 2)
+	quality = clampi(int(setting("gfx", quality)), 0, 2)
 	Engine.max_fps = 60 if quality > 0 else 45
 	fx = FxScript.new()
 	fx.name = "Fx"
@@ -95,6 +96,7 @@ func _ready() -> void:
 	cam = CamScript.new()
 	cam.name = "CamRig"
 	add_child(cam)
+	cam.set("dist", CAM_DIST[clampi(int(setting("cam", 1)), 0, 2)])
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = HudScript.new()
@@ -226,7 +228,299 @@ func in_safe_zone(p: Vector3) -> bool:
 	return Vector2(p.x - hub.x, p.z - hub.z).length() < SAFE_R
 
 ## Monster hidup terbaik untuk diserang: dekat & di depan pemain.
+# ---------------------------------------------------------------------------
+# Setelan (disimpan di Bridge.state["settings"])
+# ---------------------------------------------------------------------------
+
+func setting(key: String, def):
+	var st = Bridge.state.get("settings")
+	if st is Dictionary and st.has(key):
+		return st[key]
+	return def
+
+func set_setting(key: String, v) -> void:
+	var st = Bridge.state.get("settings")
+	if not (st is Dictionary):
+		st = {}
+		Bridge.state["settings"] = st
+	st[key] = v
+	Bridge.save_state()
+
+func set_quality(q: int) -> void:
+	if q == quality:
+		return
+	quality = clampi(q, 0, 2)
+	Engine.max_fps = 60 if quality > 0 else 45
+	hud.toast("%s: %s" % [Bridge.t("Grafis"), [Bridge.t("Hemat"), Bridge.t("Seimbang"), Bridge.t("Tinggi")][quality]])
+	set_setting("gfx", quality)
+	load_area(area_id, "")
+
+func setting_value(key: String):
+	match key:
+		"gfx": return quality
+		"auto_target": return auto_target()
+		"cam": return int(setting("cam", 1))
+		"vibrate": return bool(setting("vibrate", true))
+	return null
+
+const CAM_DIST := [6.5, 9.0, 12.5]
+
+func apply_setting(key: String, v) -> void:
+	match key:
+		"gfx":
+			set_quality(int(v))
+		"cam":
+			set_setting("cam", int(v))
+			if _stack.is_empty():
+				cam.set("dist", CAM_DIST[clampi(int(v), 0, 2)])
+		"auto_target":
+			set_setting("auto_target", bool(v))
+			if bool(v):
+				target_lock = null
+			hud.toast(Bridge.t("Target otomatis") if bool(v) else Bridge.t("Target manual: ketuk monster atau bidik skill"))
+		_:
+			set_setting(key, v)
+
+# ---------------------------------------------------------------------------
+# Mall, Dagang, Event harian (Gold & tas tersambung ke launcher lewat event)
+# ---------------------------------------------------------------------------
+
+func _good(id: String) -> Dictionary:
+	for g in Bridge.session.get("goods", []):
+		if g is Dictionary and str(g.get("id", "")) == id:
+			return g
+	return {}
+
+func mall_offers() -> Array:
+	var hp := int(_good("hp_potion").get("buy", 10))
+	var mpp := int(_good("mp_potion").get("buy", 12))
+	return [
+		{"id": "hp_potion", "n": 1, "price": hp, "name": Bridge.item_name("hp_potion") + " ×1", "desc": Bridge.t("Memulihkan 40% HP."), "icon": "potion_hp"},
+		{"id": "hp_potion", "n": 10, "price": hp * 9, "name": Bridge.item_name("hp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_hp"},
+		{"id": "mp_potion", "n": 1, "price": mpp, "name": Bridge.item_name("mp_potion") + " ×1", "desc": Bridge.t("Memulihkan 50% MP."), "icon": "potion_mp"},
+		{"id": "mp_potion", "n": 10, "price": mpp * 9, "name": Bridge.item_name("mp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_mp"},
+		{"id": "pack", "n": 1, "price": int((hp + mpp) * 25 * 0.8), "name": Bridge.t("Paket Petualang"), "desc": Bridge.t("25 HP Potion + 25 MP Potion · hemat 20%."), "icon": "menu_bag"},
+	]
+
+func mall_buy(i: int) -> void:
+	var offers := mall_offers()
+	if i < 0 or i >= offers.size():
+		return
+	var o: Dictionary = offers[i]
+	var price := int(o["price"])
+	if gold < price:
+		hud.toast(Bridge.t("Gold tidak cukup") + " (%d Gold)" % price)
+		return
+	gold -= price
+	Bridge.report_event({"spend": price})
+	if o["id"] == "pack":
+		Bridge.bag_add("hp_potion", 25)
+		Bridge.bag_add("mp_potion", 25)
+	else:
+		Bridge.bag_add(str(o["id"]), int(o["n"]))
+	hud.feed("🛒 " + str(o["name"]) + "  -%d G" % price)
+
+func sell_price(id: String) -> int:
+	var g := _good(id)
+	if g.is_empty():
+		return 0
+	var sp := int(g.get("sell", 0))
+	if str(g.get("kind", "")) == "POTION":
+		sp = maxi(1, int(int(g.get("buy", sp)) / 2))
+	return sp
+
+func sellable_ids() -> Array:
+	var out := []
+	var ks: Array = Bridge.bag.keys()
+	ks.sort()
+	for id in ks:
+		if sell_price(str(id)) > 0 and int(Bridge.bag[id]["n"]) > 0:
+			out.append(str(id))
+	return out.slice(0, 10)
+
+func sell_item(id: String, n: int) -> void:
+	n = mini(n, int(Bridge.bag.get(id, {}).get("n", 0)))
+	if n <= 0:
+		return
+	var v := sell_price(id) * n
+	if not Bridge.bag_remove(id, n):
+		return
+	gold += v
+	Bridge.report_event({"gold": v})
+	hud.feed("💰 %s ×%d  +%d G" % [Bridge.item_name(id), n, v])
+
+const EVENT_REWARDS := [["menu_mall", 500, "", 0], ["potion_hp", 0, "hp_potion", 3], ["menu_mall", 1000, "", 0], ["potion_mp", 0, "mp_potion", 3],
+	["menu_mall", 2000, "", 0], ["menu_bag", 0, "both", 5], ["menu_event", 5000, "", 0]]
+
+func event_reward(i: int) -> Array:
+	var r: Array = EVENT_REWARDS[i]
+	var txt := ""
+	if int(r[1]) > 0:
+		txt = "%d Gold" % int(r[1])
+	elif str(r[2]) == "both":
+		txt = "%d HP + %d MP" % [int(r[3]), int(r[3])]
+	else:
+		txt = "%s ×%d" % [Bridge.item_name(str(r[2])), int(r[3])]
+	return [r[0], txt]
+
+func event_state() -> Dictionary:
+	var e = Bridge.state.get("event")
+	if not (e is Dictionary):
+		e = {"last": -1, "streak": 0}
+	var today := int(Time.get_unix_time_from_system() / 86400.0)
+	var streak := int(e.get("streak", 0))
+	var last := int(e.get("last", -1))
+	var can := today != last
+	if can and (last != today - 1 or streak >= 7):
+		streak = 0   # terputus atau siklus 7 hari selesai: mulai dari hari 1
+	return {"streak": streak, "can": can, "next": streak, "today": today}
+
+func event_claim() -> void:
+	var st := event_state()
+	if not bool(st["can"]):
+		return
+	var i := int(st["next"])
+	var r: Array = EVENT_REWARDS[i]
+	if int(r[1]) > 0:
+		gold += int(r[1])
+		Bridge.report_event({"gold": int(r[1])})
+	elif str(r[2]) == "both":
+		Bridge.bag_add("hp_potion", int(r[3]))
+		Bridge.bag_add("mp_potion", int(r[3]))
+	else:
+		Bridge.bag_add(str(r[2]), int(r[3]))
+	Bridge.state["event"] = {"last": int(st["today"]), "streak": i + 1}
+	Bridge.save_state()
+	hud.feed("🎁 %s %d: %s" % [Bridge.t("Hadiah hari"), i + 1, str(event_reward(i)[1])])
+
+# ---------------------------------------------------------------------------
+# Target: otomatis (terdekat di sekeliling) atau manual (ketuk monster / arah hadap)
+# ---------------------------------------------------------------------------
+
+var target_lock: Node3D = null
+var _aim_mark: MeshInstance3D
+var _aim_range: MeshInstance3D
+
+func auto_target() -> bool:
+	return bool(setting("auto_target", true))
+
+## Ketuk layar: pilih monster terdekat dari titik sentuh (dalam 90 px).
+func select_at_screen(p: Vector2) -> void:
+	var cam3d := get_viewport().get_camera_3d()
+	if cam3d == null:
+		return
+	var best: Node3D = null
+	var bd := 90.0
+	for m in monsters:
+		var mn: Node3D = m
+		if not mn.get("alive"):
+			continue
+		var wp := mn.position + Vector3(0, float(mn.get("height")) * 0.5, 0)
+		if cam3d.is_position_behind(wp):
+			continue
+		var d := cam3d.unproject_position(wp).distance_to(p)
+		if d < bd:
+			bd = d
+			best = mn
+	if best:
+		target_lock = best
+		target = best
+		hud.feed("🎯 " + str(best.get("stats").get("name", "")))
+
+func _aim_world(id: String, drag: Vector2) -> Vector3:
+	var cam3d := get_viewport().get_camera_3d()
+	var fwd := Vector3(0, 0, -1)
+	var right := Vector3(1, 0, 0)
+	if cam3d:
+		fwd = -cam3d.global_transform.basis.z
+		right = cam3d.global_transform.basis.x
+	fwd.y = 0
+	right.y = 0
+	fwd = fwd.normalized()
+	right = right.normalized()
+	var dir := (right * drag.x - fwd * drag.y).normalized()
+	var rng := _aim_range_of(id)
+	var dist := clampf((drag.length() - 28.0) / 120.0, 0.0, 1.0) * rng
+	var p := player.position + dir * dist
+	p.y = world.call("height_at", p.x, p.z)
+	return p
+
+func _aim_range_of(id: String) -> float:
+	if id == "skill":
+		return 12.0
+	var d = (player.get("slots") as Array)[int(id.substr(1)) - 1]
+	if d is Dictionary and bool(d.get("self", false)):
+		return 0.0
+	return 16.0
+
+func _aim_radius_of(id: String) -> float:
+	if id == "skill":
+		return 3.0
+	var d = (player.get("slots") as Array)[int(id.substr(1)) - 1]
+	if d is Dictionary:
+		return maxf(float(d.get("r", 0.0)) / 28.0, 1.2)
+	return 1.5
+
+func _ensure_aim_nodes() -> void:
+	if _aim_mark:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.75, 0.25, 0.35)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.0
+	disc.bottom_radius = 1.0
+	disc.height = 0.05
+	_aim_mark = MeshInstance3D.new()
+	_aim_mark.mesh = disc
+	_aim_mark.material_override = mat
+	add_child(_aim_mark)
+	var mat2 := mat.duplicate() as StandardMaterial3D
+	mat2.albedo_color = Color(0.5, 0.85, 1.0, 0.12)
+	_aim_range = MeshInstance3D.new()
+	_aim_range.mesh = disc
+	_aim_range.material_override = mat2
+	add_child(_aim_range)
+	_aim_mark.visible = false
+	_aim_range.visible = false
+
+func aim_update(id: String, drag: Vector2) -> void:
+	_ensure_aim_nodes()
+	var p := _aim_world(id, drag)
+	var r := _aim_radius_of(id)
+	_aim_mark.position = p + Vector3(0, 0.15, 0)
+	_aim_mark.scale = Vector3(r, 1, r)
+	_aim_mark.visible = true
+	var rng := _aim_range_of(id)
+	_aim_range.position = player.position + Vector3(0, 0.1, 0)
+	_aim_range.scale = Vector3(maxf(rng, 0.5), 1, maxf(rng, 0.5))
+	_aim_range.visible = rng > 0.0
+
+func aim_hide() -> void:
+	if _aim_mark:
+		_aim_mark.visible = false
+		_aim_range.visible = false
+
+func cast_aimed(id: String, drag: Vector2) -> void:
+	if _loading:
+		return
+	var p := _aim_world(id, drag)
+	if id == "skill":
+		player.call("face_point", p)
+		player.call("skill")
+	else:
+		player.call("cast_slot", int(id.substr(1)) - 1, p)
+
 func pick_target(from: Vector3, face_yaw: float, rng: float) -> Node3D:
+	if target_lock and is_instance_valid(target_lock) and target_lock.get("alive"):
+		if Vector2(target_lock.position.x - from.x, target_lock.position.z - from.z).length() - float(target_lock.get("radius")) <= rng:
+			return target_lock
+	else:
+		target_lock = null
+	var auto := auto_target()
 	var best: Node3D = null
 	var best_score := INF
 	var fwd := Vector2(sin(face_yaw), cos(face_yaw))
@@ -239,7 +533,9 @@ func pick_target(from: Vector3, face_yaw: float, rng: float) -> Node3D:
 		if d > rng:
 			continue
 		var facing := fwd.dot(v.normalized()) if v.length() > 0.01 else 1.0
-		var score := d - facing * 3.0
+		if not auto and facing < 0.35:
+			continue   # manual: hanya yang ada di depan
+		var score := d if auto else d - facing * 3.0
 		if target == mn:
 			score -= 2.5
 		if score < best_score:
@@ -267,7 +563,7 @@ func on_button(b: String) -> void:
 			player.call("cast_slot", int(b.substr(1)) - 1)
 		"hp", "mp":
 			player.call("use_potion", b)
-		"status", "bag", "map", "quest", "questm", "skills", "tab_q", "tab_p", "tab_x":
+		"status", "bag", "map", "quest", "questm", "skills", "left_x", "settings", "mall", "trade", "social", "event":
 			hud.call("toggle_panel", b)
 		"dodge":
 			player.call("dodge", hud.move, cam.get("yaw"))
@@ -276,10 +572,7 @@ func on_button(b: String) -> void:
 		"act":
 			_do_action()
 		"gfx":
-			quality = (quality + 1) % 3
-			Engine.max_fps = 60 if quality > 0 else 45
-			hud.toast("%s: %s" % [Bridge.t("Grafis"), [Bridge.t("Hemat"), Bridge.t("Seimbang"), Bridge.t("Tinggi")][quality]])
-			load_area(area_id, "")
+			set_quality((quality + 1) % 3)
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -433,7 +726,7 @@ func _exit_interior() -> void:
 	player.call("place_at", top["pos"], float(top["face"]))
 	cam.call("snap", player.position, float(top["face"]))
 	var inside := not _stack.is_empty()
-	cam.set("dist", 7.5 if inside else 9.0)
+	cam.set("dist", 7.5 if inside else CAM_DIST[clampi(int(setting("cam", 1)), 0, 2)])
 	cam.set("pitch", 0.8 if inside else 0.42)
 
 # ---------------------------------------------------------------------------
@@ -682,9 +975,33 @@ func _smoke_step() -> void:
 			elif _smoke_f == 47:
 				_shot("HUD_skills")
 				hud.call("toggle_panel", "skills")
-				hud.call("toggle_panel", "tab_p")
-				player.call("cast_slot", 0)
+				hud.call("toggle_panel", "settings")
+			elif _smoke_f == 48:
+				_shot("HUD_settings")
+				apply_setting("auto_target", false)
+				hud.call("toggle_panel", "settings")
+				hud.call("toggle_panel", "mall")
+				mall_buy(0)
+			elif _smoke_f == 49:
+				_shot("HUD_mall")
+				hud.call("toggle_panel", "mall")
+				hud.call("toggle_panel", "event")
+				event_claim()
+				sell_item("herb", 2)
+				aim_update("s1", Vector2(-60, -120))
+				cast_aimed("s3", Vector2(-40, -140))
+				var mpos: Vector3 = (monsters[0] as Node3D).position if not monsters.is_empty() else player.position
+				var cam3d := get_viewport().get_camera_3d()
+				if cam3d:
+					select_at_screen(cam3d.unproject_position(mpos))
+				print("SMOKE hud2 ok lock=%s" % str(target_lock != null))
 		if _smoke_f == 50:
+			if area_id == "PLAINS":
+				_shot("HUD_event")
+				hud.call("toggle_panel", "event")
+				apply_setting("auto_target", true)
+		if _smoke_f == 51:
+			aim_hide()
 			_shot("%s_b" % area_id)
 		if Areas.is_city(area_id):
 			if _smoke_f == 51:
