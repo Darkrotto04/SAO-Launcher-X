@@ -1229,7 +1229,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
     }
 
     /** Pengali skill: rank kelas, Archmage +20%. */
-    private fun skillMul(): Float = (1f + 0.15f * (character.classRank - 1)) * (if (character.hasBranch(ClassBranch.ARCHMAGE)) 1.2f else 1f)
+    private fun skillMul(): Float = character.skillPower * (1f + 0.15f * (character.classRank - 1)) * (if (character.hasBranch(ClassBranch.ARCHMAGE)) 1.2f else 1f)
 
     private fun healMul(): Float = when {
         character.hasBranch(ClassBranch.SAINT) -> 1.3f

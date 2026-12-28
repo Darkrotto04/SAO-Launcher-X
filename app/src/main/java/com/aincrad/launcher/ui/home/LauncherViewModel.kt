@@ -273,6 +273,10 @@ class LauncherViewModel(
                 if (err != null) showInfo(err) else { soundManager.play(SaoSfx.CLICK); showInfo("${com.aincrad.launcher.domain.model.Companions.GEAR_SLOTS[slot]} ${compName(id)} naik tingkat.") }
             }
         }
+        // LV 101+ sebelum aturan kenaikan 2×: tambah stat point yang kurang (sekali per karakter)
+        viewModelScope.launch {
+            characterRepo.character.collect { c -> if (c.level > CharacterState.DOUBLE_GROWTH_LEVEL) characterRepo.migrateDoubleGrowth() }
+        }
         // Party lama (sebelum sistem kontrak) dapat kontrak sewa 24 jam
         viewModelScope.launch {
             characterRepo.character.collect { c ->
@@ -835,7 +839,7 @@ class LauncherViewModel(
         showDialog(
             type = SaoDialogType.MESSAGE,
             title = "Level Up",
-            message = "Selamat! Kamu naik ke LV ${result.newLevel}.\n+${result.levelsGained * CharacterState.POINTS_PER_LEVEL} stat points.\n\nBuka Character Status untuk membagi poin.",
+            message = "Selamat! Kamu naik ke LV ${result.newLevel}.\n+${result.points} stat points.\n\nBuka Character Status untuk membagi poin.",
             action = DialogAction.Dismiss,
             showCancel = false,
         )
@@ -1054,6 +1058,7 @@ class LauncherViewModel(
             .put("gfx", uiState.value.organizer.gfxQuality)
             .put("lang", com.aincrad.launcher.ui.i18n.L.lang.code)
             .put("locked", locked)
+            .put("skillMul", c.skillPower.toDouble())
             .put("w3d", c.w3dState.ifBlank { "{}" })
             .put("bag", org.json.JSONArray().also { arr ->
                 c.bag.forEach { (id, n) ->
@@ -1708,7 +1713,7 @@ class LauncherViewModel(
             )
             return
         }
-        fieldNotice("LEVEL UP!  LV ${result.newLevel}  ·  +${result.levelsGained * CharacterState.POINTS_PER_LEVEL} stat points")
+        fieldNotice("LEVEL UP!  LV ${result.newLevel}  ·  +${result.points} stat points")
     }
 
     fun fieldKill(monster: MonsterDef, dropItemId: String?) {

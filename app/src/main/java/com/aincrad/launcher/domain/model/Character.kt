@@ -499,11 +499,18 @@ data class CharacterState(
             return raw.toInt()
         }
 
-    val maxHp: Int get() = ((100 + (level - 1) * 20 + totalOf(StatType.VIT) * 10) * levelTier.power).toInt()
+    val maxHp: Int get() = ((100 + levelGrowth(level) * 20 + totalOf(StatType.VIT) * 10) * levelTier.power).toInt()
+
+    /** Pengali kekuatan skill dari level: LV 150 ×1,5, LV 200 ×2. */
+    val skillPower: Float get() = when {
+        level >= 200 -> 2f
+        level >= 150 -> 1.5f
+        else -> 1f
+    }
 
     val maxMp: Int
         get() {
-            var raw = (30 + (level - 1) * 5 + totalOf(StatType.INT) * 6).toFloat()
+            var raw = (30 + levelGrowth(level) * 5 + totalOf(StatType.INT) * 6).toFloat()
             if (race == Race.ELF) raw *= 1.15f
             if (hasClass(CharClass.MAGE)) raw *= 1.2f
             return (raw * levelTier.power).toInt()
@@ -514,6 +521,19 @@ data class CharacterState(
     companion object {
         const val MAX_LEVEL = 200
         const val POINTS_PER_LEVEL = 3
+
+        /** Mulai LV 100 (tier Ascended) setiap kenaikan level memberi 2× lipat (HP, MP, stat point). */
+        const val DOUBLE_GROWTH_LEVEL = 100
+
+        /** Jumlah "kenaikan level" untuk rumus HP/MP: level di atas 100 dihitung 2×. */
+        fun levelGrowth(level: Int): Int =
+            (level.coerceAtMost(DOUBLE_GROWTH_LEVEL) - 1) + 2 * (level - DOUBLE_GROWTH_LEVEL).coerceAtLeast(0)
+
+        /** Stat point saat naik ke [newLevel]. */
+        fun pointsFor(newLevel: Int): Int = if (newLevel > DOUBLE_GROWTH_LEVEL) POINTS_PER_LEVEL * 2 else POINTS_PER_LEVEL
+
+        /** Total stat point dari naik level sampai [level]. */
+        fun pointsUpTo(level: Int): Int = (2..level).sumOf { pointsFor(it) }
 
         /**
          * EXP yang dibutuhkan untuk naik dari [level] ke level berikutnya.

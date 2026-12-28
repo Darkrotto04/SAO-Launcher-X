@@ -52,6 +52,8 @@ var hp := 100
 var max_hp := 100
 var mp := 50
 var max_mp := 50
+var skill_pow := 1.0
+var _skill_t := 0.0
 var atk := 20
 var defense := 5
 var alive := true
@@ -94,6 +96,8 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 	hp = clampi(int(s.get("hp", max_hp)), 1, max_hp)
 	mp = max_mp
 	atk = maxi(1, int(s.get("atk", 20)))
+	# LV 150: skill ×1,5 · LV 200: skill ×2 (dari launcher)
+	skill_pow = maxf(1.0, float(s.get("skillMul", 1.0)))
 	defense = maxi(0, int(s.get("def", 5)))
 	var d := Chars.load_model("res://assets/chars/%s.glb" % cdata["model"], cdata["hide"], 1.8)
 	if d["root"]:
@@ -147,6 +151,7 @@ func is_melee() -> bool:
 func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 	attack_cd -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
+	_skill_t = maxf(_skill_t - delta, 0.0)
 	dodge_cd = maxf(dodge_cd - delta, 0.0)
 	iframe = maxf(iframe - delta, 0.0)
 	busy = maxf(busy - delta, 0.0)
@@ -313,6 +318,7 @@ func skill() -> void:
 		return
 	mp -= SKILL_MP
 	skill_cd = SKILL_CD
+	_skill_t = 2.2
 	busy = 0.8
 	var col: Color = cdata["col"]
 	Chars.play_any(anim, [cdata["skill"], cdata["combo"][0]], 0.06, 1.1, true)
@@ -403,6 +409,8 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 func _deal(m: Node3D, mul: float, force_crit := false) -> void:
 	if m == null or not is_instance_valid(m) or not m.get("alive"):
 		return
+	if _skill_t > 0.0:
+		mul *= skill_pow
 	var crit := force_crit or randf() < float(cdata["crit"])
 	var mdef: int = int(m.get("defense"))
 	var dmg := maxi(1, int((atk * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if crit else 1.0)))

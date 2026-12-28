@@ -64,7 +64,7 @@ private val Context.slotStore: DataStore<Preferences> by preferencesDataStore(na
 data class SlotSummary(val slot: Int, val name: String, val level: Int, val look: AvatarLook, val gold: Long = 0, val className: String = "")
 
 /** Hasil penambahan EXP: berapa level yang naik. */
-data class ExpResult(val levelsGained: Int, val newLevel: Int)
+data class ExpResult(val levelsGained: Int, val newLevel: Int, val points: Int = levelsGained * CharacterState.POINTS_PER_LEVEL)
 
 /** Hasil progres quest. completed != null bila quest baru saja selesai. */
 data class QuestUpdate(
@@ -458,6 +458,19 @@ class CharacterRepository(context: Context) {
     private fun ownedSet(prefs: Preferences) = prefs[KEY_COMP_OWNED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
 
     /** Party lama (sebelum ada kontrak) dapat kontrak sewa 24 jam sekali. */
+    /** Karakter LV 101+ dari sebelum aturan 2×: tambahkan stat point yang kurang (sekali). */
+    suspend fun migrateDoubleGrowth() {
+        store.edit { prefs ->
+            if (prefs[KEY_GROWTH2] == true) return@edit
+            val lv = prefs[KEY_LEVEL] ?: 1
+            if (lv > CharacterState.DOUBLE_GROWTH_LEVEL) {
+                val extra = CharacterState.POINTS_PER_LEVEL * (lv - CharacterState.DOUBLE_GROWTH_LEVEL)
+                prefs[KEY_POINTS] = (prefs[KEY_POINTS] ?: 0) + extra
+            }
+            prefs[KEY_GROWTH2] = true
+        }
+    }
+
     suspend fun migrateLegacyCompanions(now: Long) {
         store.edit { prefs ->
             val until = decodeLongMap(prefs[KEY_COMP_UNTIL]).toMutableMap()
@@ -1053,18 +1066,21 @@ class CharacterRepository(context: Context) {
         val gain = if (prefs[KEY_RACE] == Race.HUMAN.name || prefs[KEY_RACE] == null) (amount * 1.1).toLong() else amount
         var exp = (prefs[KEY_EXP] ?: 0L) + gain.coerceAtLeast(0L)
         var gained = 0
+        var points = 0
         while (level < CharacterState.MAX_LEVEL && exp >= CharacterState.expForLevel(level)) {
             exp -= CharacterState.expForLevel(level)
             level++
             gained++
+            points += CharacterState.pointsFor(level)
         }
         if (level >= CharacterState.MAX_LEVEL) exp = 0
         prefs[KEY_LEVEL] = level
         prefs[KEY_EXP] = exp
         if (gained > 0) {
-            prefs[KEY_POINTS] = (prefs[KEY_POINTS] ?: 0) + gained * CharacterState.POINTS_PER_LEVEL
+            prefs[KEY_POINTS] = (prefs[KEY_POINTS] ?: 0) + points
         }
-        return ExpResult(gained, level)
+        if (level > CharacterState.DOUBLE_GROWTH_LEVEL) prefs[KEY_GROWTH2] = true
+        return ExpResult(gained, level, points)
     }
 
     private fun decode(prefs: Preferences): CharacterState {
@@ -1249,6 +1265,7 @@ class CharacterRepository(context: Context) {
         val KEY_COMP_GEAR = stringPreferencesKey("companion_gear")
         val KEY_SAVE_POINT = stringPreferencesKey("save_point")
         val KEY_W3D = stringPreferencesKey("w3d_state")
+        val KEY_GROWTH2 = booleanPreferencesKey("growth_x2")
         val KEY_ROYAL_UNTIL = longPreferencesKey("bless_royal_until")
         val KEY_ROYAL_DAY = longPreferencesKey("bless_royal_day")
         val KEY_TEMPLE_UNTIL = longPreferencesKey("bless_temple_until")
