@@ -34,6 +34,13 @@ func _m(c: Color, emit := 0.0) -> StandardMaterial3D:
 		m.emission_energy_multiplier = emit
 	return m
 
+## lapisan warna tembus pandang di atas model asli
+func _ov(c: Color, emit := 0.0) -> StandardMaterial3D:
+	var m := _m(c, emit)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
 func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -92,7 +99,7 @@ func _wing(side: float, span: float, mat: Material, at: Vector3) -> void:
 
 ## Model hewan asli (Quaternius CC0, diunduh saat build ke assets/animals/<nama>.fbx): [nama file, tinggi m].
 const REAL := {"HORSE": ["horse", 1.75], "PONY": ["horse", 1.45], "UNICORN": ["horse", 1.75], "PEGASUS": ["horse", 1.8],
-	"GRIFFIN": ["horse", 1.8], "WOLF": ["wolf", 1.1], "FOX": ["fox", 0.75]}
+	"GRIFFIN": ["horse", 1.8], "WOLF": ["wolf", 1.1], "FOX": ["fox", 0.75], "OWL": ["eagle", 0.8], "PHOENIX": ["eagle", 0.9]}
 const REAL_ALT := {"fox": ["dog", "wolf"], "wolf": ["dog"]}
 var real_anim: AnimationPlayer = null
 var _real_cur := ""
@@ -142,9 +149,14 @@ func _try_real(k: String, size: float) -> bool:
 	if aabb.size.x > aabb.size.z * 1.2:
 		holder.rotation.y = -PI * 0.5
 	saddle = h * 0.68
+	if k == "OWL" or k == "PHOENIX":
+		hover = 1.3
+		if k == "PHOENIX":
+			for n in inst.find_children("*", "MeshInstance3D", true, false):
+				(n as MeshInstance3D).material_overlay = _ov(Color(1.0, 0.45, 0.1, 0.45), 1.0)
 	if k == "UNICORN" or k == "PEGASUS":
 		for n in inst.find_children("*", "MeshInstance3D", true, false):
-			(n as MeshInstance3D).material_overlay = _m(Color(1, 1, 1, 0.35))
+			(n as MeshInstance3D).material_overlay = _ov(Color(1, 1, 1, 0.35))
 	if k == "UNICORN":
 		_part(body, _cone(0.05, 0.45), _m(Color(1.0, 0.85, 0.4), 0.8), Vector3(0, h * 0.98, h * 0.55), Vector3(0.7, 0, 0))
 	if k == "PEGASUS" or k == "GRIFFIN":
