@@ -74,7 +74,13 @@ func _ready() -> void:
 	add_child(cam)
 	pivot = Node3D.new()
 	add_child(pivot)
-	var d: Dictionary = PortraitScript.build_model(s)
+	# pratinjau tampilan: helm disembunyikan agar rambut & wajah terlihat
+	var ps: Dictionary = s.duplicate()
+	var hid: Array = (s.get("hidden", []) as Array).duplicate() if s.get("hidden", []) is Array else []
+	if not hid.has("HEAD"):
+		hid.append("HEAD")
+	ps["hidden"] = hid
+	var d: Dictionary = PortraitScript.build_model(ps)
 	if d["root"]:
 		pivot.add_child(d["root"])
 		anim = d["anim"]
