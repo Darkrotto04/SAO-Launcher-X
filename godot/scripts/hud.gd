@@ -1020,7 +1020,7 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 		draw_texture_rect(big, Rect2(d.position.x + 14, d.position.y + 14, 84, 84), false)
 	_txt(d.position + Vector2(108, 40), str(sel["name"]), 18, rc2, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
 	var kind := str(sel["kind"])
-	var kl := {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan"}.get(kind, kind)
+	var kl: String = {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan"}.get(kind, kind)
 	var sub := Bridge.t(kl)
 	if kind == "GEAR":
 		sub += " · " + Bridge.t({"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}.get(str(sel["slot"]), str(sel["slot"])))
