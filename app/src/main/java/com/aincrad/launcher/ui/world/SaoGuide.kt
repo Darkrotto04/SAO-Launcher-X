@@ -196,7 +196,7 @@ internal fun ClassMasterContent(character: CharacterState, onAdvance: () -> Unit
         Text(view.summary, style = SaoTypography.itemCaption, color = Color.White)
         Text("Pasif: ${view.passive}", style = SaoTypography.itemCaption, color = Color(0xFFB2FF59))
         Text("Skill cabang: ${view.skillName} — ${view.skillDescription} (MP ${view.skillMp}, CD ${view.skillCooldown.toInt()} dtk)", style = SaoTypography.itemCaption, color = Color(0xFFFFE082))
-        Text("Rank 3: skill cabang cooldown -25% & lebih kuat · Rank 4: ${character.charClass.skillName} bangkit 1.5x.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+        Text("Rank 3: skill cabang cooldown -25% & lebih kuat · Skill dasar ${character.charClass.skillName} berkembang tiap rank (×1,25 / ×1,55 / ×1,9). Tiap rank membuka 2 skill job baru.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
     }
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -222,7 +222,8 @@ internal fun ClassMasterContent(character: CharacterState, onAdvance: () -> Unit
         }
         if (req != null) {
             val needBranch = character.classRank == 1 && character.chosenBranch == null
-            val ok = !needBranch && character.level >= req.first && character.col >= req.second
+            val trialOk = com.aincrad.launcher.domain.model.JobTrials.passed(character, next)
+            val ok = !needBranch && trialOk && character.level >= req.first && character.col >= req.second
             val nextName = (character.chosenBranch ?: character.branch)?.names?.getOrNull(next - 2) ?: ClassRanks.name(character.charClass, next)
             Box(
                 Modifier
@@ -237,6 +238,7 @@ internal fun ClassMasterContent(character: CharacterState, onAdvance: () -> Unit
                 Text(
                     when {
                         needBranch -> "PILIH CABANG DULU"
+                        !trialOk -> "UJIAN RANK $next BELUM SELESAI"
                         ok -> "NAIK KELAS → ${nextName.uppercase()}"
                         else -> "LV ${req.first} · ${formatAmount(req.second)} GOLD"
                     },
@@ -244,6 +246,13 @@ internal fun ClassMasterContent(character: CharacterState, onAdvance: () -> Unit
                 )
             }
         }
+    }
+    if (req != null && !com.aincrad.launcher.domain.model.JobTrials.passed(character, next)) {
+        val m = com.aincrad.launcher.domain.model.JobTrials.master(character.charClass)
+        Text(
+            "Naik ke Rank $next butuh ujian dari ${m.name} (${m.title}) di ${WorldArea.entries.firstOrNull { it.name == m.city }?.label ?: m.city}. Level saja tidak cukup.",
+            style = SaoTypography.itemCaption, color = Color(0xFFFFAB91),
+        )
     }
     if (req == null) Text("Kau telah mencapai puncak: ${character.className}. Legenda Aincrad menyebut namamu.", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
 }
@@ -261,7 +270,7 @@ data class SecretActions(
 /** Daftar gulungan skill di Guru Kelas: beli/pelajari & pasang ke tombol SKILL 2. */
 @Composable
 internal fun ScrollShop(character: CharacterState, actions: SecretActions) {
-    val list = com.aincrad.launcher.domain.model.ScrollSkill.entries.filter { !it.secret || it.name in character.learnedScrolls }
+    val list = com.aincrad.launcher.domain.model.ScrollSkill.entries.filter { !it.isJob && (!it.secret || it.name in character.learnedScrolls) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         list.forEach { sk ->
             val learned = sk.name in character.learnedScrolls

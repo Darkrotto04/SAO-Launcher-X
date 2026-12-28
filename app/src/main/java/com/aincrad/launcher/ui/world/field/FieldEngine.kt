@@ -15,6 +15,8 @@ import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.domain.model.Element
 import com.aincrad.launcher.domain.model.ScrollSkill
+import com.aincrad.launcher.domain.model.JobEffect
+import com.aincrad.launcher.domain.model.ClassRanks
 import com.aincrad.launcher.domain.model.Pets
 import com.aincrad.launcher.domain.model.element
 import kotlin.math.atan2
@@ -1715,6 +1717,13 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             CharClass.MAGE in hyb -> def.radius * 1.5f
             else -> def.radius
         }
+        // Skill job pendukung (buff/heal tanpa damage)
+        if (def.isJob && def.multiplier <= 0f) {
+            floats += FloatText(def.label, px, py - 130f, Color(def.element.color), false)
+            effects += Effect(EffectType.SHADOW, px, py - 30f, Color(def.element.color), 120f, 0.6f)
+            jobEffect(def, emptyList(), 0)
+            return true
+        }
         if (def.selfCentered) {
             center = Offset(px, py)
             targets = monsters.filter { it.alive && dist(it.x, it.y, px, py) < radius }
@@ -1742,8 +1751,17 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         elementFx(def.element, center.x, center.y - 30f, if (radius > 0f) radius else 80f, atan2(center.y - py, center.x - px))
         val power = character.attack + character.totalOf(StatType.INT) * 2
         val allCrit = dk && CharClass.ASSASSIN in hyb
+        if (def.isJob && (def.effect == JobEffect.DASH || def.effect == JobEffect.DASH_STUN)) {
+            // menerjang ke depan target
+            val d = dist(center.x, center.y, px, py).coerceAtLeast(1f)
+            val stop = (d - 70f).coerceAtLeast(0f)
+            px += (center.x - px) / d * stop; py += (center.y - py) / d * stop
+            effects += Effect(EffectType.SLASH, px, py - 40f, Color(def.element.color), 90f, 0.3f, atan2(center.y - py, center.x - px))
+        }
+        var dealt = 0
         targets.forEach { m ->
             val dmg = (rollDamage(power, m.def.defense) * def.multiplier * skillMul() * (if (allCrit) 2f else 1f)).roundToInt()
+            dealt += dmg
             damageMonster(m, dmg, allCrit)
             if (dk && CharClass.MAGE in hyb) poison(m, 3f, dmg / 8)
             if (def.element == Element.ICE) m.attackCd = max(m.attackCd, 2f)
@@ -1751,6 +1769,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             aggro(m)
         }
         if (def == ScrollSkill.HOLY_LANCE) healPlayer((maxHp * 0.10f).roundToInt(), big = true)
+        if (def.isJob) jobEffect(def, targets, dealt)
         if (dk) {
             floats += FloatText("KOMBO: " + character.hybrid.joinToString(" + ") { it.label }, px, py - 170f, Color(0xFFB388FF), true)
             if (CharClass.SWORDSMAN in hyb) later(0.4f) {
@@ -1763,6 +1782,31 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             if (CharClass.CLERIC in hyb) healPlayer((maxHp * 0.2f).roundToInt(), big = true)
         }
         return true
+    }
+
+    /** Efek tambahan skill job (setelah damage). */
+    private fun jobEffect(def: ScrollSkill, targets: List<FieldMonster>, dealt: Int) {
+        val v = def.effectValue
+        val col = Color(def.element.color)
+        when (def.effect) {
+            JobEffect.NONE, JobEffect.DASH -> Unit
+            JobEffect.STUN, JobEffect.DASH_STUN -> targets.forEach { stun(it, v) }
+            JobEffect.POISON -> targets.forEach { poison(it, 5f, (rollDamage(character.attack, it.def.defense) * def.multiplier / 6f).roundToInt().coerceAtLeast(1)) }
+            JobEffect.SLOW -> targets.forEach { it.slowT = max(it.slowT, v) }
+            JobEffect.LIFESTEAL -> if (dealt > 0) healPlayer((dealt * v).roundToInt().coerceAtLeast(1), big = false)
+            JobEffect.HEAL -> healPlayer((maxHp * v).roundToInt(), big = true)
+            JobEffect.ATK_UP -> addBuff(TimedBuff(def.label, col, 12f, atk = v))
+            JobEffect.DEF_UP -> addBuff(TimedBuff(def.label, col, 12f, def = v))
+            JobEffect.BLESS -> addBuff(TimedBuff(def.label, col, 12f, atk = v, def = v))
+            JobEffect.GUARD -> {
+                addBuff(TimedBuff(def.label, col, 12f, def = v))
+                healPlayer((maxHp * (if (def.cls == CharClass.CLERIC) 0.6f else 0.2f)).roundToInt(), big = true)
+            }
+            JobEffect.TAUNT_DEF -> {
+                targets.forEach { aggro(it) }
+                addBuff(TimedBuff(def.label, col, 10f, def = v))
+            }
+        }
     }
 
     // ---------------- Input ----------------
@@ -2654,12 +2698,12 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         t ?: return
         facingLeft = t.x < px
         faceToward(t.x, t.y)
-        val base = (rollDamage(character.attack, t.def.defense) * skillMul() * (if (character.classRank >= 4) 1.3f else 1f)).roundToInt()
+        val base = (rollDamage(character.attack, t.def.defense) * skillMul() * ClassRanks.basicMul(character.classRank)).roundToInt()
         val dmg = when (cls) {
             CharClass.SWORDSMAN -> (base * 2.4f).roundToInt()
             CharClass.KNIGHT -> (base * 1.8f).roundToInt()
             CharClass.ASSASSIN -> (base * 2.6f).roundToInt()
-            CharClass.MAGE -> max(1, ((character.totalOf(StatType.INT) * 4 * (0.9f + rnd.nextFloat() * 0.2f) - t.def.defense * 0.25f) * skillMul() * (if (character.classRank >= 4) 1.3f else 1f)).roundToInt())
+            CharClass.MAGE -> max(1, ((character.totalOf(StatType.INT) * 4 * (0.9f + rnd.nextFloat() * 0.2f) - t.def.defense * 0.25f) * skillMul() * ClassRanks.basicMul(character.classRank)).roundToInt())
             CharClass.ARCHER -> (rollDamage(character.attack, 0) * 2.2f).roundToInt()
             CharClass.CLERIC -> 0
         }

@@ -641,7 +641,7 @@ private fun SkillList(character: CharacterState) {
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (sk == SkillUnlock.CLASS) character.charClass.skillName else sk.label, style = SaoTypography.chip, color = if (unlocked) Color.White else Label.copy(alpha = 0.6f))
+                    Text(if (sk == SkillUnlock.CLASS) character.basicSkillName else sk.label, style = SaoTypography.chip, color = if (unlocked) Color.White else Label.copy(alpha = 0.6f))
                     Text(
                         if (sk == SkillUnlock.CLASS) character.charClass.skillDescription else sk.description,
                         style = SaoTypography.itemCaption.copy(fontSize = 10.sp),
@@ -805,6 +805,32 @@ private fun SkillSlotsPanel(character: CharacterState, onSet: (Int, String?) -> 
                     if (sk != null) Text("CD ${sk.cooldown.toInt()}s · MP ${sk.mpCost}", style = SaoTypography.itemCaption.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.7f))
                     if (sk != null) Text("LEPAS", style = SaoTypography.chip.copy(fontSize = 10.sp), color = Color.White,
                         modifier = Modifier.padding(top = 3.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x55E53935)).clickable { onSet(i, null) }.padding(horizontal = 8.dp, vertical = 2.dp))
+                }
+            }
+        }
+        Text("SKILL JOB ${character.charClass.label.uppercase()} · ketuk untuk pasang di SLOT ${sel + 1}", style = SaoTypography.chip, color = Color(0xFFFFD54F), modifier = Modifier.padding(top = 4.dp))
+        Text("Skill dasar: ${character.basicSkillName} (×${"%.2f".format(com.aincrad.launcher.domain.model.ClassRanks.basicMul(character.classRank))}, makin kuat tiap naik job)", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.75f))
+        character.jobSkills.groupBy { it.rank }.toSortedMap().forEach { (rank, list) ->
+            val open = character.classRank >= rank
+            Text("RANK $rank" + if (open) "" else " · TERKUNCI (naik job dulu)", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = if (open) Color(0xFF80DEEA) else Color(0xFFFF8A80))
+            list.forEach { sk ->
+                val at = slots.indexOf(sk)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (at >= 0) Color(0x22FFD54F) else Color(0x22203A55))
+                        .clickable(enabled = open) { onSet(sel, sk.name) }.padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(Color(sk.element.color).copy(alpha = if (open) 1f else 0.3f)))
+                    Spacer(Modifier.width(6.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("${sk.label} · ${sk.element.label}", style = SaoTypography.chip, color = Color.White.copy(alpha = if (open) 1f else 0.45f))
+                        Text("${sk.description} · CD ${sk.cooldown.toInt()}s · MP ${sk.mpCost}", style = SaoTypography.itemCaption.copy(fontSize = 10.sp), color = Color.White.copy(alpha = if (open) 0.7f else 0.35f))
+                    }
+                    Text(
+                        when { !open -> "🔒"; at >= 0 -> "SLOT ${at + 1}"; else -> "PASANG" },
+                        style = SaoTypography.chip.copy(fontSize = 10.sp), color = if (at >= 0) Color(0xFFFFD54F) else Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (at >= 0 || !open) Color.Transparent else Color(0x552B6CA6)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
                 }
             }
         }

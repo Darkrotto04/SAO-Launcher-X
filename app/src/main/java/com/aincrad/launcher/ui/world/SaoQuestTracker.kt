@@ -286,7 +286,9 @@ data class QuestActions(
 /** Isi dialog NPC quest sampingan: daftar quest milik NPC ini dengan status & tombol. */
 @Composable
 internal fun SideQuestContent(key: String, character: CharacterState, actions: QuestActions) {
-    val list = SideQuests.of(key)
+    // Master job hanya menguji class-nya sendiri
+    val master = com.aincrad.launcher.domain.model.JobTrials.masterByKey(key)
+    val list = if (master != null && master.cls != character.charClass) emptyList() else SideQuests.of(key)
     val activeCount = character.activeQuests.size
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         list.forEach { q ->

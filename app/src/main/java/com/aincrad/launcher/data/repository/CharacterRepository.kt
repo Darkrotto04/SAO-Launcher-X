@@ -883,7 +883,8 @@ class CharacterRepository(context: Context) {
         store.edit { prefs ->
             val s = slotsOf(prefs)
             if (id == null) { s[slot] = "" } else {
-                if (prefs[KEY_SCROLLS]?.split(",")?.contains(id) != true) return@edit
+                val job = com.aincrad.launcher.domain.model.ScrollSkill.get(id)?.isJob == true
+                if (!job && prefs[KEY_SCROLLS]?.split(",")?.contains(id) != true) return@edit
                 val other = s.indexOf(id)
                 if (other >= 0 && other != slot) s[other] = s[slot]
                 s[slot] = id
@@ -961,6 +962,8 @@ class CharacterRepository(context: Context) {
                 req == null -> error = "Kamu sudah mencapai tingkat kelas tertinggi."
                 rank == 1 && prefs[KEY_CLASS_BRANCH].isNullOrEmpty() -> error = "Pilih cabang job dulu."
                 level < req.first -> error = "Butuh LV ${req.first} untuk naik kelas."
+                com.aincrad.launcher.domain.model.JobTrials.finalId(classOf(prefs), rank + 1) !in sideDoneOf(prefs) ->
+                    error = "Selesaikan ujian Rank ${rank + 1} dari ${com.aincrad.launcher.domain.model.JobTrials.master(classOf(prefs)).name} dulu."
                 gold < req.second -> error = "Gold tidak cukup (butuh ${formatAmount(req.second)})."
                 else -> {
                     prefs[KEY_COL] = gold - req.second
@@ -1156,6 +1159,9 @@ class CharacterRepository(context: Context) {
 
     private fun encodeBag(bag: Map<String, Int>): String =
         bag.entries.joinToString("|") { "${it.key}=${it.value}" }
+
+    private fun sideDoneOf(prefs: Preferences): Set<String> =
+        prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
 
     private fun classOf(prefs: Preferences): CharClass =
         CharClass.entries.firstOrNull { it.name == prefs[KEY_CLASS] } ?: CharClass.SWORDSMAN

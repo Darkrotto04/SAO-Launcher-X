@@ -180,7 +180,13 @@ private fun sideGivers(city: WorldArea): List<CityNpc> =
             NpcRole.SIDE, g.name,
             if (g.key == com.aincrad.launcher.domain.model.SideQuests.DARK_KNIGHT) AvatarLook(
                 Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 0, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG,
-            ) else AvatarLook(
+            ) else com.aincrad.launcher.domain.model.JobTrials.masterByKey(g.key)?.let { m ->
+                AvatarLook(
+                    if (m.city == "SYLVARIA") Race.ELF else Race.HUMAN, m.cls,
+                    if (m.cls == CharClass.CLERIC || m.cls == CharClass.ASSASSIN) Gender.FEMALE else Gender.MALE,
+                    hairColor = (m.level + 3) % 8, outfitColor = (m.level / 3) % 8, skinTone = m.level % 3, hairStyle = HairStyle.LONG,
+                )
+            } ?: AvatarLook(
                 if (i % 2 == 0) Race.HUMAN else Race.BEASTKIN, if (i % 2 == 0) CharClass.ARCHER else CharClass.SWORDSMAN,
                 if (g.name.length % 2 == 0) Gender.FEMALE else Gender.MALE,
                 hairColor = (g.name.length + i) % 8, outfitColor = (g.name.length * 3) % 8, skinTone = i % 4,
@@ -583,6 +589,11 @@ internal fun NpcDialog(
             NpcRole.SIDE -> {
                 SideQuestContent(npc.key, character, quests)
                 if (npc.key == com.aincrad.launcher.domain.model.SideQuests.DARK_KNIGHT) DarkKnightTrial(character, secret)
+                com.aincrad.launcher.domain.model.JobTrials.masterByKey(npc.key)?.let { m ->
+                    Spacer(Modifier.height(6.dp))
+                    if (m.cls == character.charClass) ClassMasterContent(character, onAdvanceClass, secret.onChooseBranch)
+                    else DialogText("${m.name}: \"Aku hanya melatih ${m.cls.label}. Carilah master ${character.charClass.label}: ${com.aincrad.launcher.domain.model.JobTrials.master(character.charClass).name}.\"")
+                }
             }
             NpcRole.QUEST -> {
                 val q = character.currentQuest

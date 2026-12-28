@@ -32,6 +32,28 @@ fun com.aincrad.launcher.domain.model.ScrollSkill.glyph(): SkillGlyph = when (th
     com.aincrad.launcher.domain.model.ScrollSkill.THUNDER_STRIKE -> SkillGlyph.LIGHTNING
     com.aincrad.launcher.domain.model.ScrollSkill.HOLY_LANCE -> SkillGlyph.HOLY_LANCE
     com.aincrad.launcher.domain.model.ScrollSkill.BLACK_ROSE -> SkillGlyph.DARK_ROSE
+    else -> when (effect) {
+        com.aincrad.launcher.domain.model.JobEffect.HEAL, com.aincrad.launcher.domain.model.JobEffect.GUARD -> SkillGlyph.HEAL
+        com.aincrad.launcher.domain.model.JobEffect.DEF_UP, com.aincrad.launcher.domain.model.JobEffect.TAUNT_DEF -> SkillGlyph.AEGIS
+        com.aincrad.launcher.domain.model.JobEffect.ATK_UP, com.aincrad.launcher.domain.model.JobEffect.BLESS -> SkillGlyph.RAGE
+        com.aincrad.launcher.domain.model.JobEffect.DASH, com.aincrad.launcher.domain.model.JobEffect.DASH_STUN -> SkillGlyph.DASH
+        com.aincrad.launcher.domain.model.JobEffect.POISON -> SkillGlyph.POISON
+        com.aincrad.launcher.domain.model.JobEffect.STUN -> SkillGlyph.SHIELD_BASH
+        else -> when (cls) {
+            com.aincrad.launcher.domain.model.CharClass.ARCHER -> if (radius > 0f) SkillGlyph.ARROW_RAIN else SkillGlyph.ARROW
+            com.aincrad.launcher.domain.model.CharClass.ASSASSIN -> SkillGlyph.DAGGERS
+            com.aincrad.launcher.domain.model.CharClass.SWORDSMAN -> if (radius > 0f) SkillGlyph.SPIN else SkillGlyph.SWORD
+            else -> when (element) {
+                com.aincrad.launcher.domain.model.Element.FIRE -> if (radius > 150f) SkillGlyph.METEOR else SkillGlyph.FIREBALL
+                com.aincrad.launcher.domain.model.Element.ICE -> SkillGlyph.SNOWFLAKE
+                com.aincrad.launcher.domain.model.Element.LIGHTNING -> SkillGlyph.LIGHTNING
+                com.aincrad.launcher.domain.model.Element.EARTH -> SkillGlyph.STONE_SPIKE
+                com.aincrad.launcher.domain.model.Element.HOLY -> SkillGlyph.HOLY_LIGHT
+                com.aincrad.launcher.domain.model.Element.SHADOW -> SkillGlyph.DARK_ROSE
+                com.aincrad.launcher.domain.model.Element.WIND -> SkillGlyph.WIND_BLADE
+            }
+        }
+    }
 }
 
 /** Ikon untuk skill cabang job. */

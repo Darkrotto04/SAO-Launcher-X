@@ -147,7 +147,7 @@ object SideQuests {
         QuestGiver("camp_ruins", "Arkeolog Sefa", "RUINS", "Kemah Arkeolog"),
         QuestGiver("camp_hive", "Peternak Lebah Bo", "HIVE", "Kemah Peternak"),
         QuestGiver("camp_lair", "Prajurit Hask", "LAIR", "Pos Prajurit"),
-    )
+    ) + JobTrials.masters.map { QuestGiver(it.key, it.name, it.city, "${it.title} · LV ${it.level}") }
 
     /** Kunci NPC pemberi Special Story (Secret Job). */
     const val DARK_KNIGHT = "darkknight"
@@ -258,7 +258,7 @@ object SideQuests {
             QuestType.KILL, "wolf", 12, 2200, 2500, giver = DARK_KNIGHT, minLevel = 20, category = QuestCategory.SPECIAL, requires = "sp_dk1"),
         QuestDef("sp_dk3", "Raja Bawah Tanah", "Turun ke Labirin Kobold dan kalahkan Kobold Overlord. Hanya yang menaklukkan kegelapan layak memikulnya.",
             QuestType.KILL, "chief", 1, 4000, 5000, giver = DARK_KNIGHT, minLevel = 25, category = QuestCategory.SPECIAL, requires = "sp_dk2"),
-    )
+    ) + JobTrials.quests
 
     fun get(id: String): QuestDef? = all.firstOrNull { it.id == id }
     fun of(giver: String): List<QuestDef> = all.filter { it.giver == giver }

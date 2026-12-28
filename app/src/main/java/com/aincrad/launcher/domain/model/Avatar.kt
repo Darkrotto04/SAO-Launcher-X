@@ -172,6 +172,9 @@ object ClassRanks {
     fun statBonus(rank: Int): Int = (rank - 1).coerceAtLeast(0) * 2
     fun powerMultiplier(rank: Int): Float = 1f + 0.08f * (rank - 1).coerceAtLeast(0)
 
+    /** Skill dasar class berkembang tiap rank: ×1 / ×1,25 / ×1,55 / ×1,9 (radius ikut melebar). */
+    fun basicMul(rank: Int): Float = when (rank) { 1 -> 1f; 2 -> 1.25f; 3 -> 1.55f; else -> 1.9f }
+
     fun perk(c: CharClass, rank: Int): String = when (rank) {
         2 -> "Cabang job & skill cabang terbuka, atribut +2, ATK/DEF +8%, ${c.skillName} +15%"
         3 -> "Skill cabang menguat (cooldown -25%, efek lebih besar), atribut +4, ATK/DEF +16%"
