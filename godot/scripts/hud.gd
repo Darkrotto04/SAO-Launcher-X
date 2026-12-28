@@ -1273,7 +1273,7 @@ func _draw_tab_char(s: Vector2, p: Node3D) -> void:
 	_txt(Vector2(x0, r.position.y + 154), "EXP %d / %d  (%.1f%%)" % [int(main.get("exp_now")), int(main.get("exp_next")), ef * 100.0], 12, Color(1, 1, 1, 0.7))
 	# radar 6 status
 	var st = Bridge.session.get("stats", {})
-	var rc2 := Vector2(x0 + 110, r.position.y + 270)
+	var rc2 := Vector2(x0 + 110, r.position.y + 300)
 	var rad := minf(95.0, (r.size.y - 300) * 0.5)
 	var mx := 10.0
 	if st is Dictionary:
@@ -1369,7 +1369,7 @@ func _skill_card(s: Vector2, i: int) -> Rect2:
 	var r := _win_rect(s)
 	var cols := 4
 	var cw := (r.size.x - 40.0 - (cols - 1) * 10.0) / cols
-	return Rect2(r.position.x + 20 + (i % cols) * (cw + 10.0), r.position.y + 190 + (i / cols) * 64.0, cw, 56)
+	return Rect2(r.position.x + 20 + (i % cols) * (cw + 10.0), r.position.y + 226 + (i / cols) * 64.0, cw, 56)
 
 func _slot_circle(s: Vector2, i: int) -> Vector2:
 	var r := _win_rect(s)
@@ -1404,7 +1404,7 @@ func _draw_tab_skill(s: Vector2, p: Node3D) -> void:
 		else:
 			_glass_at(c, 40, "plus_g", Color(0.6, 0.65, 0.7), _sel_skill != "")
 			_txt(Vector2(c.x - 64, c.y + 60), "%s %d" % [Bridge.t("Slot"), i + 1], 12, Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 128)
-	_txt(Vector2(r.position.x + 20, r.position.y + 182), Bridge.t("SKILL JOB & GULUNGAN · ketuk skill lalu ketuk slot untuk memasang; ketuk slot terisi untuk melepas."), 12, Color(1, 1, 1, 0.6))
+	_txt(Vector2(r.position.x + 20, r.position.y + 214), Bridge.t("SKILL JOB & GULUNGAN · ketuk skill lalu ketuk slot untuk memasang; ketuk slot terisi untuk melepas."), 12, Color(1, 1, 1, 0.6))
 	var pool := _pool()
 	for i in pool.size():
 		var d2: Dictionary = pool[i]
