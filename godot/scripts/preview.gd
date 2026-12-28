@@ -9,6 +9,7 @@ const PortraitScript = preload("res://scripts/portrait.gd")
 var pivot: Node3D
 var model_root: Node3D
 var target_y := 0.95
+var cam_shift := 0.0       # >0 = model tampak di kiri layar (panel di kanan)
 var cam: Camera3D
 var anim: AnimationPlayer
 var ui: Control
@@ -114,7 +115,7 @@ func _process(delta: float) -> void:
 		print("PREVIEW OK")
 		get_tree().quit()
 	pivot.rotation.y = yaw
-	var target := Vector3(0, target_y, 0)
+	var target := Vector3(dist * cam_shift, target_y, 0)
 	cam.position = target + Vector3(0, 0.25, dist)
 	cam.look_at(target)
 	ui.queue_redraw()

@@ -16,6 +16,7 @@ func _ready() -> void:
 	super._ready()
 	opts = Bridge.session.get("creatorOpts", {})
 	idx = (Bridge.session.get("lookIdx", {}) as Dictionary).duplicate()
+	cam_shift = 0.3
 	_apply()
 	_set_tab("hair")
 
@@ -37,8 +38,8 @@ func _set_tab(t: String) -> void:
 	tab = t
 	# wajah & rambut: kamera mendekat ke kepala
 	if t == "face" or t == "hair":
-		dist = 2.8
-		target_y = 1.35
+		dist = 3.6
+		target_y = 1.3
 	else:
 		dist = 5.2
 		target_y = 0.95
