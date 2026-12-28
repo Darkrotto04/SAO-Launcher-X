@@ -420,6 +420,15 @@ class CharacterRepository(context: Context) {
 
     private fun encodePetEquip(m: Map<String, List<String>>) = m.entries.filter { it.value.isNotEmpty() }.joinToString(";") { "${it.key}:${it.value.joinToString(",")}" }
 
+    /** Sembunyikan / tampilkan tampilan satu slot perlengkapan (status tetap berlaku). */
+    suspend fun setGearHidden(slot: EquipSlot, hidden: Boolean) {
+        store.edit { prefs ->
+            val cur = prefs[KEY_HIDE_GEAR]?.split(",")?.filter { it.isNotBlank() }?.toMutableSet() ?: mutableSetOf()
+            if (hidden) cur += slot.name else cur -= slot.name
+            prefs[KEY_HIDE_GEAR] = cur.joinToString(",")
+        }
+    }
+
     /** Simpan status dunia 3D (JSON dari Godot) untuk karakter ini. */
     suspend fun setW3dState(json: String) {
         store.edit { prefs -> prefs[KEY_W3D] = json.take(64_000) }
@@ -1135,6 +1144,7 @@ class CharacterRepository(context: Context) {
             companions = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() && com.aincrad.launcher.domain.model.Companions.get(it) != null }.orEmpty(),
             savePoint = prefs[KEY_SAVE_POINT] ?: "",
             w3dState = prefs[KEY_W3D] ?: "",
+            hiddenGear = prefs[KEY_HIDE_GEAR]?.split(",")?.mapNotNull { n -> EquipSlot.entries.firstOrNull { it.name == n } }?.toSet() ?: emptySet(),
             companionUntil = decodeLongMap(prefs[KEY_COMP_UNTIL]),
             ownedCompanions = prefs[KEY_COMP_OWNED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             companionGear = decodeGear(prefs[KEY_COMP_GEAR]),
@@ -1272,6 +1282,7 @@ class CharacterRepository(context: Context) {
         val KEY_SAVE_POINT = stringPreferencesKey("save_point")
         val KEY_W3D = stringPreferencesKey("w3d_state")
         val KEY_GROWTH2 = booleanPreferencesKey("growth_x2")
+        val KEY_HIDE_GEAR = stringPreferencesKey("hide_gear")
         val KEY_ROYAL_UNTIL = longPreferencesKey("bless_royal_until")
         val KEY_ROYAL_DAY = longPreferencesKey("bless_royal_day")
         val KEY_TEMPLE_UNTIL = longPreferencesKey("bless_temple_until")

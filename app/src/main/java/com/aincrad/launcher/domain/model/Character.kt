@@ -343,6 +343,8 @@ data class CharacterState(
     val visitedCities: Set<String> = emptySet(),
     /** Save point terakhir (nama WorldArea kota/area field); login kembali muncul di altarnya. */
     val savePoint: String = "",
+    /** Slot perlengkapan yang tampilannya disembunyikan (mis. helm), statusnya tetap berlaku. */
+    val hiddenGear: Set<EquipSlot> = emptySet(),
     /** Status dunia 3D (JSON milik Godot: penginapan, villa, barang titipan). */
     val w3dState: String = "",
     /** Equipment terpasang: id pet → id gear (maks 1 per slot). */
@@ -479,11 +481,11 @@ data class CharacterState(
         return look.copy(
             armor = armor?.armorKind() ?: ArmorKind.NONE,
             armorTier = armor?.rarity?.ordinal ?: 0,
-            helm = helm?.helmKind() ?: HelmKind.NONE,
+            helm = if (EquipSlot.HEAD in hiddenGear) HelmKind.NONE else helm?.helmKind() ?: HelmKind.NONE,
             helmTier = helm?.rarity?.ordinal ?: 0,
             bootsTier = boots?.rarity?.ordinal ?: -1,
             dualWield = charClass == CharClass.SWORDSMAN && branch == ClassBranch.BLADEMASTER,
-            shieldOn = ItemCatalog.get(equipped[EquipSlot.SHIELD] ?: "")?.let { it.offhandKind() == OffhandKind.SHIELD } == true,
+            shieldOn = EquipSlot.SHIELD !in hiddenGear && ItemCatalog.get(equipped[EquipSlot.SHIELD] ?: "")?.let { it.offhandKind() == OffhandKind.SHIELD } == true,
         )
     }
 

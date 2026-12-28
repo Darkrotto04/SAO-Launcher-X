@@ -576,6 +576,40 @@ def bubbles(d, c, sil):
             d.ellipse([C - 10 + k * 60, C + 30, C + 22 + k * 60, C + 62], fill=rgba("#4a6a90"))
 
 
+def helm(d, c, sil):
+    col = c if c else rgba("#b8c4d0")
+    d.chord([C - 150, C - 190, C + 150, C + 110], 180, 360, fill=col)
+    d.rectangle([C - 150, C - 40, C + 150, C + 120], fill=col)
+    if not sil:
+        d.rectangle([C - 110, C + 10, C + 110, C + 40], fill=rgba("#2a3440"))
+        d.rectangle([C - 14, C + 10, C + 14, C + 120], fill=rgba("#2a3440"))
+        d.rectangle([C - 10, C - 200, C + 10, C - 40], fill=rgba("#e0b84a"))
+    d.polygon([(C - 20, C - 190), (C, C - 240), (C + 20, C - 190)], fill=c if c else rgba("#d84a4a"))
+
+
+def chest(d, c, sil):
+    col = c if c else rgba("#9aa8b8")
+    pts = [(C - 190, C - 150), (C - 70, C - 190), (C, C - 150), (C + 70, C - 190), (C + 190, C - 150), (C + 150, C - 20), (C + 120, C + 190), (C - 120, C + 190), (C - 150, C - 20)]
+    d.polygon(pts, fill=col)
+    if not sil:
+        d.line([(C, C - 150), (C, C + 190)], fill=rgba("#6a7888"), width=10)
+        d.arc([C - 120, C - 120, C + 120, C + 60], 20, 160, fill=rgba("#e0b84a"), width=10)
+
+
+def boots(d, c, sil):
+    col = c if c else rgba("#8a5a30")
+    for x in (-70, 80):
+        d.polygon([(C + x - 60, C - 170), (C + x + 20, C - 170), (C + x + 20, C + 90), (C + x + 100, C + 120), (C + x + 100, C + 180), (C + x - 60, C + 180)], fill=col)
+        if not sil:
+            d.rectangle([C + x - 60, C - 170, C + x + 20, C - 130], fill=rgba("#c08a4a"))
+
+
+def ring(d, c, sil):
+    col = c if c else rgba("#f2c443")
+    d.ellipse([C - 150, C - 80, C + 150, C + 200], outline=col, width=40)
+    d.polygon([(C - 60, C - 110), (C, C - 210), (C + 60, C - 110), (C, C - 50)], fill=c if c else rgba("#7fd8ff"))
+
+
 GLYPHS = {
     # name: (fn, badge colour, glow)
     "crossed_swords": (crossed_swords, "#3b4f6e", "#cfe6ff"),
@@ -638,10 +672,15 @@ MENU = {
     "menu_trade": (scales, "#3a3420", "#ffeab0"),
     "menu_social": (bubbles, "#203a58", "#d8ecff"),
     "menu_event": (gift, "#4a1a2a", "#ffb0c8"),
+    "slot_head": (helm, "#2a3440", "#e0e8f0"),
+    "slot_armor": (chest, "#2a3440", "#e0e8f0"),
+    "slot_boots": (boots, "#3a2a1a", "#ffd8a0"),
+    "slot_ring": (ring, "#3a3014", "#ffe08a"),
+    "slot_shield": (lambda d, c, s: shield(d, c, s), "#2f4f7a", "#bfe0ff"),
 }
 
 # Ikon tanpa lencana (hanya gambar + glow) untuk tombol kaca transparan di klaster tempur.
-GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "dodge", "plus"]
+GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "dodge", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"]
 
 
 def main():

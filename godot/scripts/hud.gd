@@ -141,12 +141,31 @@ func _hit_button(p: Vector2) -> String:
 var panel := ""            # "", "status", "bag", "map", "skills", "settings", "mall", "trade", "social", "event"
 var quest_open := true
 var _aim := {}             # touch index -> {"id", "start", "vec"}
+var win_tab := "char"      # jendela karakter: "char" | "skill" | "party"
+var _pick_slot := ""       # slot perlengkapan yang sedang dipilih (daftar ganti)
+var _sel_skill := ""       # skill di daftar yang dipilih untuk dipasang
+var _view_drag := -1
 var _chat: Array = []      # log [text, warna, umur]
 
 func toggle_panel(id: String) -> void:
 	if id == "quest" or id == "questm" or id == "left_x":
 		quest_open = not quest_open
 		return
+	if id == "status" or id == "skills" or id == "party":
+		var tab: String = {"status": "char", "skills": "skill", "party": "party"}[id]
+		if panel == "char" and win_tab == tab:
+			_close_window()
+		else:
+			panel = "char"
+			win_tab = tab
+			_pick_slot = ""
+			_sel_skill = ""
+			_open_view()
+		move = Vector2.ZERO
+		attack_held = false
+		return
+	if panel == "char":
+		_close_window()
 	panel = "" if panel == id else id
 	move = Vector2.ZERO
 	attack_held = false
@@ -389,12 +408,22 @@ func _release(idx: int) -> void:
 	queue_redraw()
 
 func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
+	if panel == "char" and win_tab == "char" and _view_rect(_sz()).has_point(p):
+		var cv0: Node = main.get("charview")
+		if cv0:
+			cv0.call("rotate_by", rel.x)
+		return
 	if not _dlg.is_empty() or _stor or panel != "":
 		return
 	if not _touch.has(idx):
 		return
 	var role: String = _touch[idx]["role"]
 	_touch[idx]["pos"] = p
+	if panel == "char" and win_tab == "char" and _view_rect(_sz()).has_point(p):
+		var cv: Node = main.get("charview")
+		if cv:
+			cv.call("rotate_by", rel.x)
+		return
 	if _aim.has(idx):
 		var v: Vector2 = p - (_aim[idx]["start"] as Vector2)
 		_aim[idx]["vec"] = v
@@ -843,6 +872,9 @@ func _bag_cell(s: Vector2, i: int) -> Rect2:
 func _draw_panel(s: Vector2, p: Node3D) -> void:
 	if panel == "":
 		return
+	if panel == "char":
+		_draw_window(s, p)
+		return
 	if panel == "map":
 		var mr := Rect2(s.x * 0.18, 40, s.x * 0.64, s.y - 80)
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.35))
@@ -1056,6 +1088,9 @@ func _panel_press(p: Vector2) -> bool:
 	if panel == "":
 		return false
 	var s := _sz()
+	if panel == "char":
+		_window_press(s, p)
+		return true
 	if _panel_close(s).has_point(p):
 		panel = ""
 		return true
@@ -1101,6 +1136,382 @@ func _panel_press(p: Vector2) -> bool:
 					main.get("player").call("use_potion", "mp")
 				return true
 	return true
+
+# ===========================================================================
+# Jendela KARAKTER (gaya MMO): tab Karakter (perlengkapan + status), Skill, Party
+# ===========================================================================
+
+const SLOT_ORDER_L := ["HEAD", "ARMOR", "BOOTS"]
+const SLOT_ORDER_R := ["WEAPON", "SHIELD", "ACCESSORY"]
+const SLOT_NAME := {"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}
+const SLOT_ICON := {"HEAD": "slot_head_g", "ARMOR": "slot_armor_g", "BOOTS": "slot_boots_g", "SHIELD": "slot_shield_g", "ACCESSORY": "slot_ring_g"}
+const RARITY_COL := {"COMMON": Color(0.85, 0.88, 0.9), "RARE": Color(0.4, 0.75, 1.0), "EPIC": Color(0.75, 0.45, 1.0), "LEGENDARY": Color(1.0, 0.7, 0.2), "MYTH": Color(1.0, 0.35, 0.35), "GOD": Color(1.0, 0.95, 0.5)}
+const TABS := [["char", "KARAKTER"], ["skill", "SKILL"], ["party", "PARTY"]]
+const STAT_KEYS := ["STR", "AGI", "VIT", "INT", "DEX", "LUK"]
+
+func _win_rect(s: Vector2) -> Rect2:
+	return Rect2(30, 24, s.x - 60, s.y - 48)
+
+func _tab_rect(s: Vector2, i: int) -> Rect2:
+	var r := _win_rect(s)
+	return Rect2(r.position.x + 18 + i * 132, r.position.y + 10, 124, 38)
+
+func _win_close(s: Vector2) -> Rect2:
+	var r := _win_rect(s)
+	return Rect2(r.end.x - 58, r.position.y + 8, 46, 42)
+
+func _view_rect(s: Vector2) -> Rect2:
+	var r := _win_rect(s)
+	return Rect2(r.position.x + 140, r.position.y + 62, 300, r.size.y - 80)
+
+func _slot_rect(s: Vector2, slot: String) -> Rect2:
+	var r := _win_rect(s)
+	var li := SLOT_ORDER_L.find(slot)
+	var ri := SLOT_ORDER_R.find(slot)
+	var h := minf(100.0, (r.size.y - 110) / 3.0 - 26.0)
+	if li >= 0:
+		return Rect2(r.position.x + 26, r.position.y + 76 + li * (h + 30), h, h)
+	return Rect2(r.position.x + 456, r.position.y + 76 + ri * (h + 30), h, h)
+
+func _eye_rect(s: Vector2, slot: String) -> Rect2:
+	var sr := _slot_rect(s, slot)
+	return Rect2(sr.end.x - 26, sr.position.y - 8, 32, 26)
+
+func _info_x(s: Vector2) -> float:
+	return _win_rect(s).position.x + 590
+
+func _open_view() -> void:
+	var p: Node3D = main.get("player")
+	var cv: Node = main.get("charview")
+	if p and cv:
+		cv.call("open", p.get("cdata"), str(p.get("cls")), main.call("hidden_gear"))
+
+func _close_window() -> void:
+	panel = ""
+	_pick_slot = ""
+	_sel_skill = ""
+	var cv: Node = main.get("charview")
+	if cv:
+		cv.call("close")
+
+func _glass_box(r: Rect2, col: Color, on := false) -> void:
+	for k in 6:
+		var t := float(k) / 5.0
+		draw_rect(r.grow(-t * r.size.x * 0.18), Color(col.r * 0.2 + 0.03, col.g * 0.2 + 0.05, col.b * 0.22 + 0.09, lerpf(0.55, 0.12, t)))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.4)), Color(1, 1, 1, 0.05))
+	draw_rect(r, Color(col.r, col.g, col.b, 0.95 if on else 0.6), false, 2.0 if on else 1.4)
+
+func _draw_window(s: Vector2, p: Node3D) -> void:
+	var r := _win_rect(s)
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.45))
+	# latar kaca bergradasi
+	for k in 8:
+		var t := float(k) / 7.0
+		draw_rect(Rect2(r.position.x, r.position.y + r.size.y * t * 0.875, r.size.x, r.size.y / 8.0 + 1.0), Color(0.03 + 0.03 * t, 0.06 + 0.03 * t, 0.12 + 0.05 * t, 0.9))
+	draw_rect(r, Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.6), false, 2.0)
+	draw_line(r.position + Vector2(0, 56), Vector2(r.end.x, r.position.y + 56), Color(GOLD.r, GOLD.g, GOLD.b, 0.5), 1.5)
+	for i in TABS.size():
+		_pill(_tab_rect(s, i), Bridge.t(str(TABS[i][1])), win_tab == TABS[i][0])
+	var cl := _win_close(s)
+	draw_rect(cl, Color(0.45, 0.15, 0.15, 0.9))
+	_txt(Vector2(cl.position.x, cl.position.y + 30), "✕", 22, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, cl.size.x)
+	match win_tab:
+		"char": _draw_tab_char(s, p)
+		"skill": _draw_tab_skill(s, p)
+		"party": _draw_tab_party(s, p)
+
+func _gear_def(id: String) -> Dictionary:
+	for g in Bridge.session.get("gear", []):
+		if g is Dictionary and str(g.get("id", "")) == id:
+			return g
+	return {}
+
+func _draw_tab_char(s: Vector2, p: Node3D) -> void:
+	var r := _win_rect(s)
+	var vr := _view_rect(s)
+	# lingkaran cahaya di belakang model
+	for k in 10:
+		var t := float(k) / 9.0
+		draw_circle(vr.get_center() + Vector2(0, 40), vr.size.x * 0.5 * (1.0 - t * 0.7), Color(0.25, 0.5, 0.9, 0.05))
+	var cv: Node = main.get("charview")
+	var tex: Texture2D = cv.call("texture") if cv else null
+	if tex:
+		var h := vr.size.y
+		var w := h * 512.0 / 640.0
+		draw_texture_rect(tex, Rect2(vr.get_center().x - w * 0.5, vr.position.y, w, h), false)
+	_txt(Vector2(vr.position.x, vr.end.y - 4), Bridge.t("geser untuk memutar"), 11, Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, vr.size.x)
+	var eq = Bridge.session.get("equipped", {})
+	var hidden: Array = main.call("hidden_gear")
+	for slot in SLOT_ORDER_L + SLOT_ORDER_R:
+		var sr := _slot_rect(s, slot)
+		var gid := str(eq.get(slot, "")) if eq is Dictionary else ""
+		var g := _gear_def(gid)
+		var rc: Color = RARITY_COL.get(str(g.get("rarity", "COMMON")), Color(0.6, 0.7, 0.8)) if not g.is_empty() else Color(0.45, 0.55, 0.65)
+		_glass_box(sr, rc, _pick_slot == slot)
+		var icn := ("atk_" + str(p.get("cls")).to_lower() + "_g") if slot == "WEAPON" else str(SLOT_ICON.get(slot, "plus_g"))
+		var it := _icon(icn)
+		if it:
+			draw_texture_rect(it, sr.grow(-sr.size.x * 0.14), false, Color(1, 1, 1, 0.95) if not g.is_empty() else Color(1, 1, 1, 0.25))
+		var nm := str(g.get("name", "")) if not g.is_empty() else Bridge.t(str(SLOT_NAME[slot]))
+		_txt(Vector2(sr.position.x - 20, sr.end.y + 16), nm, 12, rc if not g.is_empty() else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x + 40)
+		if slot == "HEAD" or slot == "SHIELD":
+			var er := _eye_rect(s, slot)
+			var hid := hidden.has(slot)
+			draw_rect(er, Color(0.05, 0.08, 0.14, 0.9))
+			draw_rect(er, Color(1, 1, 1, 0.4), false, 1.0)
+			_txt(Vector2(er.position.x, er.position.y + 19), "◌" if hid else "◉", 16, Color(1, 0.5, 0.5) if hid else Color(0.6, 1.0, 0.7), HORIZONTAL_ALIGNMENT_CENTER, er.size.x)
+	# --- info kanan
+	var x0 := _info_x(s)
+	var w := r.end.x - x0 - 20
+	if _pick_slot != "":
+		_draw_picker(s, p, Rect2(x0, r.position.y + 70, w, r.size.y - 90))
+		return
+	_txt(Vector2(x0, r.position.y + 92), str(p.get("display")), 24, Color(1, 1, 1))
+	_txt(Vector2(x0, r.position.y + 118), "Lv %d  ·  %s" % [int(p.get("level")), str(Bridge.session.get("rankName", p.get("cls")))], 15, Color(0.7, 0.9, 1.0))
+	var ef := clampf(float(main.get("exp_now")) / float(maxi(int(main.get("exp_next")), 1)), 0.0, 1.0)
+	_bar(Rect2(x0, r.position.y + 128, w, 10), ef, GOLD)
+	_txt(Vector2(x0, r.position.y + 154), "EXP %d / %d  (%.1f%%)" % [int(main.get("exp_now")), int(main.get("exp_next")), ef * 100.0], 12, Color(1, 1, 1, 0.7))
+	# radar 6 status
+	var st = Bridge.session.get("stats", {})
+	var rc2 := Vector2(x0 + 110, r.position.y + 270)
+	var rad := minf(95.0, (r.size.y - 300) * 0.5)
+	var mx := 10.0
+	if st is Dictionary:
+		for k in STAT_KEYS:
+			mx = maxf(mx, float(st.get(k, 0)))
+	for ring in [1.0, 0.66, 0.33]:
+		var pts := PackedVector2Array()
+		for i in 7:
+			var a := -PI * 0.5 + TAU * float(i % 6) / 6.0
+			pts.append(rc2 + Vector2(cos(a), sin(a)) * rad * ring)
+		draw_polyline(pts, Color(1, 1, 1, 0.18), 1.0)
+	var poly := PackedVector2Array()
+	for i in 6:
+		var a2 := -PI * 0.5 + TAU * float(i) / 6.0
+		var v := float(st.get(STAT_KEYS[i], 0)) / mx if st is Dictionary else 0.0
+		poly.append(rc2 + Vector2(cos(a2), sin(a2)) * rad * clampf(v, 0.05, 1.0))
+		_txt(rc2 + Vector2(cos(a2), sin(a2)) * (rad + 18) + Vector2(-26, 5), "%s %d" % [STAT_KEYS[i], int(st.get(STAT_KEYS[i], 0)) if st is Dictionary else 0], 12, Color(0.85, 0.95, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 52)
+	draw_colored_polygon(poly, Color(0.35, 0.75, 1.0, 0.35))
+	poly.append(poly[0])
+	draw_polyline(poly, Color(0.55, 0.9, 1.0, 0.9), 2.0)
+	# angka utama
+	var sx := x0 + 250
+	var rows := [
+		["ATK", "%d" % int(int(p.get("atk")) * (1.0 + float(p.call("buff_sum", "atk")))), Color(1.0, 0.6, 0.45)],
+		["DEF", "%d" % int(int(p.get("defense")) * (1.0 + float(p.call("buff_sum", "def")))), Color(0.6, 0.8, 1.0)],
+		["HP", "%d / %d" % [int(p.get("hp")), int(p.get("max_hp"))], Color(0.5, 1.0, 0.55)],
+		["MP", "%d / %d" % [int(p.get("mp")), int(p.get("max_mp"))], Color(0.5, 0.7, 1.0)],
+		["CRIT", "%d%%" % int(Bridge.session.get("crit", 5)), Color(1.0, 0.85, 0.4)],
+		["GOLD", "%d" % int(main.get("gold")), GOLD],
+	]
+	for i in rows.size():
+		var y := r.position.y + 196 + i * 40
+		if sx + 150 > r.end.x:
+			sx = x0
+			y = r.position.y + 390 + i * 26
+		draw_rect(Rect2(sx, y - 20, minf(200.0, r.end.x - sx - 20), 32), Color(0.06, 0.1, 0.18, 0.6))
+		draw_rect(Rect2(sx, y - 20, 3, 32), rows[i][2])
+		_txt(Vector2(sx + 10, y + 2), str(rows[i][0]), 13, Color(1, 1, 1, 0.65))
+		_txt(Vector2(sx + 60, y + 2), str(rows[i][1]), 16, Color(1, 1, 1))
+	_txt(Vector2(x0, r.end.y - 16), Bridge.t("Ketuk slot untuk ganti perlengkapan · ◉/◌ tampilkan/sembunyikan helm & perisai."), 12, Color(1, 1, 1, 0.5))
+
+func _picker_items() -> Array:
+	var out := []
+	for g in Bridge.session.get("gear", []):
+		if g is Dictionary and str(g.get("slot", "")) == _pick_slot:
+			out.append(g)
+	return out.slice(0, 7)
+
+func _picker_row(area: Rect2, i: int) -> Rect2:
+	return Rect2(area.position.x, area.position.y + 48 + i * 56, area.size.x, 50)
+
+func _draw_picker(s: Vector2, p: Node3D, area: Rect2) -> void:
+	_txt(area.position + Vector2(0, 22), Bridge.t("GANTI") + " " + Bridge.t(str(SLOT_NAME[_pick_slot])).to_upper(), 18, GOLD)
+	var lepas := Rect2(area.end.x - 230, area.position.y, 110, 34)
+	var tutup := Rect2(area.end.x - 112, area.position.y, 110, 34)
+	_pill(lepas, Bridge.t("LEPAS"), false)
+	_pill(tutup, Bridge.t("KEMBALI"), false)
+	var eq = Bridge.session.get("equipped", {})
+	var cur := str(eq.get(_pick_slot, "")) if eq is Dictionary else ""
+	var items := _picker_items()
+	if items.is_empty():
+		_txt(area.position + Vector2(0, 80), Bridge.t("Belum punya perlengkapan untuk slot ini."), 14, Color(1, 1, 1, 0.6))
+	for i in items.size():
+		var g: Dictionary = items[i]
+		var rr := _picker_row(area, i)
+		var rc: Color = RARITY_COL.get(str(g.get("rarity", "COMMON")), Color(1, 1, 1))
+		var on := str(g["id"]) == cur
+		_glass_box(rr, rc, on)
+		var ok := bool(g.get("usable", true))
+		_txt(rr.position + Vector2(12, 22), str(g.get("name", "")), 15, rc if ok else Color(0.6, 0.6, 0.6))
+		var stat := "Lv%d" % int(g.get("lv", 1))
+		if int(g.get("atk", 0)) > 0:
+			stat += "  ATK %d" % int(g["atk"])
+		if int(g.get("def", 0)) > 0:
+			stat += "  DEF %d" % int(g["def"])
+		_txt(rr.position + Vector2(12, 42), stat, 12, Color(1, 1, 1, 0.65))
+		if on:
+			_txt(Vector2(rr.end.x - 120, rr.position.y + 32), Bridge.t("DIPAKAI"), 14, Color(0.6, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 110)
+		elif not ok:
+			_txt(Vector2(rr.end.x - 150, rr.position.y + 32), Bridge.t("TIDAK BISA"), 13, Color(1, 0.5, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 140)
+		else:
+			var da := int(g.get("pAtk", 0)) - int(p.get("atk"))
+			var dd := int(g.get("pDef", 0)) - int(p.get("defense"))
+			var dtxt := ""
+			if da != 0:
+				dtxt += "ATK %s%d " % ["+" if da > 0 else "", da]
+			if dd != 0:
+				dtxt += "DEF %s%d" % ["+" if dd > 0 else "", dd]
+			_txt(Vector2(rr.end.x - 330, rr.position.y + 32), dtxt, 13, Color(0.6, 1.0, 0.6) if da + dd >= 0 else Color(1, 0.55, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 200)
+			_pill(Rect2(rr.end.x - 116, rr.position.y + 8, 104, 34), Bridge.t("PAKAI"), true)
+
+func _skill_card(s: Vector2, i: int) -> Rect2:
+	var r := _win_rect(s)
+	var cols := 4
+	var cw := (r.size.x - 40.0 - (cols - 1) * 10.0) / cols
+	return Rect2(r.position.x + 20 + (i % cols) * (cw + 10.0), r.position.y + 190 + (i / cols) * 64.0, cw, 56)
+
+func _slot_circle(s: Vector2, i: int) -> Vector2:
+	var r := _win_rect(s)
+	return Vector2(r.position.x + 200 + i * 130, r.position.y + 118)
+
+func _pool() -> Array:
+	var pool: Array = Bridge.session.get("skillPool", [])
+	return pool.slice(0, 24)
+
+func _pool_def(id: String) -> Dictionary:
+	for d in Bridge.session.get("skillPool", []):
+		if d is Dictionary and str(d.get("id", "")) == id:
+			return d
+	return {}
+
+func _draw_tab_skill(s: Vector2, p: Node3D) -> void:
+	var r := _win_rect(s)
+	# skill dasar + 4 slot
+	var bc := Vector2(r.position.x + 70, r.position.y + 118)
+	_glass_at(bc, 42, str(BASIC_ICON.get(str(p.get("cls")), "crossed_swords")) + "_g", p.get("cdata")["col"], false)
+	_txt(Vector2(bc.x - 70, bc.y + 62), str(p.get("basic_name")), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 140)
+	var sl: Array = p.get("slots")
+	for i in 4:
+		var c := _slot_circle(s, i)
+		var d = sl[i]
+		if d is Dictionary:
+			var ic := str(d.get("icon", ""))
+			if ic == "":
+				ic = str(EFF_ICON.get(str(d.get("eff", "")), "crossed_swords"))
+			_glass_at(c, 40, ic + "_g", p.call("_skill_col", d), _sel_skill != "")
+			_txt(Vector2(c.x - 64, c.y + 60), str(d.get("name", "")), 12, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 128)
+		else:
+			_glass_at(c, 40, "plus_g", Color(0.6, 0.65, 0.7), _sel_skill != "")
+			_txt(Vector2(c.x - 64, c.y + 60), "%s %d" % [Bridge.t("Slot"), i + 1], 12, Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 128)
+	_txt(Vector2(r.position.x + 20, r.position.y + 182), Bridge.t("SKILL JOB & GULUNGAN · ketuk skill lalu ketuk slot untuk memasang; ketuk slot terisi untuk melepas."), 12, Color(1, 1, 1, 0.6))
+	var pool := _pool()
+	for i in pool.size():
+		var d2: Dictionary = pool[i]
+		var cr := _skill_card(s, i)
+		if cr.end.y > r.end.y - 50:
+			break
+		var open := bool(d2.get("open", true))
+		var col: Color = p.call("_skill_col", d2)
+		_glass_box(cr, col, _sel_skill == str(d2["id"]))
+		var ic2 := str(d2.get("icon", "crossed_swords")) + "_g"
+		var t2 := _icon(ic2)
+		if t2:
+			draw_texture_rect(t2, Rect2(cr.position + Vector2(6, 4), Vector2(48, 48)), false, Color(1, 1, 1) if open else Color(0.45, 0.45, 0.5, 0.7))
+		_txt(cr.position + Vector2(60, 22), str(d2.get("name", "")), 14, Color(1, 1, 1) if open else Color(0.6, 0.6, 0.65))
+		var sub := ("Rank %d" % int(d2.get("rank", 1))) if bool(d2.get("job", false)) else Bridge.t("Gulungan")
+		sub += "  ·  CD %ds · MP %d" % [int(d2.get("cd", 0)), int(d2.get("mp", 0))]
+		if not open:
+			sub = "🔒 " + Bridge.t("Terbuka di Rank") + " %d" % int(d2.get("rank", 1))
+		_txt(cr.position + Vector2(60, 42), sub, 11, Color(1, 1, 1, 0.6))
+	if _sel_skill != "":
+		var sd := _pool_def(_sel_skill)
+		draw_rect(Rect2(r.position.x + 20, r.end.y - 46, r.size.x - 40, 36), Color(0.08, 0.12, 0.2, 0.9))
+		_txt(Vector2(r.position.x + 30, r.end.y - 22), "%s: %s" % [str(sd.get("name", "")), str(sd.get("desc", ""))], 13, GOLD)
+
+func _glass_at(c: Vector2, rr: float, icon: String, col: Color, glow: bool) -> void:
+	for k in 10:
+		var t := float(k) / 9.0
+		draw_circle(c + Vector2(0, -rr * 0.12 * t), rr * (1.0 - t * 0.85), Color(col.r * 0.18 + 0.02, col.g * 0.18 + 0.04, col.b * 0.2 + 0.08, lerpf(0.5, 0.12, t)))
+	draw_arc(c, rr, 0, TAU, 48, Color(GOLD.r, GOLD.g, GOLD.b, 0.95) if glow else Color(col.r, col.g, col.b, 0.7), 2.5 if glow else 1.6, true)
+	var tex := _icon(icon)
+	if tex:
+		draw_texture_rect(tex, Rect2(c - Vector2(rr * 0.78, rr * 0.78), Vector2(rr * 1.56, rr * 1.56)), false)
+
+func _party_card(s: Vector2, i: int) -> Rect2:
+	var r := _win_rect(s)
+	var cw := (r.size.x - 40.0 - 2 * 14.0) / 3.0
+	return Rect2(r.position.x + 20 + i * (cw + 14.0), r.position.y + 76, cw, r.size.y - 100)
+
+func _draw_tab_party(s: Vector2, p: Node3D) -> void:
+	var pt: Array = main.get("party")
+	for i in 3:
+		var cr := _party_card(s, i)
+		if i >= pt.size():
+			_glass_box(cr, Color(0.5, 0.6, 0.7))
+			_txt(Vector2(cr.position.x, cr.get_center().y - 10), "+", 46, Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+			_txt(Vector2(cr.position.x, cr.get_center().y + 30), Bridge.t("Rekrut di Kedai Petualang (Urbus)"), 13, Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+			continue
+		var m: Dictionary = pt[i]
+		var role := str(m.get("role", ""))
+		var col := Color(0.55, 0.85, 1.0)
+		_glass_box(cr, col, true)
+		var ri := _icon("menu_party")
+		if ri:
+			draw_texture_rect(ri, Rect2(cr.get_center().x - 60, cr.position.y + 24, 120, 120), false)
+		_txt(Vector2(cr.position.x, cr.position.y + 176), str(m.get("name", "")), 20, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+		_txt(Vector2(cr.position.x, cr.position.y + 202), "Lv %d · %s" % [int(m.get("lv", 1)), Bridge.t(role)], 14, Color(0.75, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+		_bar(Rect2(cr.position.x + 20, cr.position.y + 222, cr.size.x - 40, 12), 1.0, Color(0.35, 0.85, 0.45), "HP")
+		_txt(Vector2(cr.position.x + 16, cr.end.y - 20), Bridge.t("Ikut bertarung di dunia 2D · di 3D segera"), 11, Color(1, 1, 1, 0.5))
+
+func _window_press(s: Vector2, p: Vector2) -> void:
+	if _win_close(s).has_point(p):
+		_close_window()
+		return
+	for i in TABS.size():
+		if _tab_rect(s, i).has_point(p):
+			win_tab = TABS[i][0]
+			_pick_slot = ""
+			_sel_skill = ""
+			return
+	if win_tab == "char":
+		for slot in ["HEAD", "SHIELD"]:
+			if _eye_rect(s, slot).has_point(p):
+				main.call("toggle_hide", slot)
+				return
+		for slot in SLOT_ORDER_L + SLOT_ORDER_R:
+			if _slot_rect(s, slot).has_point(p):
+				_pick_slot = "" if _pick_slot == slot else slot
+				return
+		if _pick_slot != "":
+			var r := _win_rect(s)
+			var area := Rect2(_info_x(s), r.position.y + 70, r.end.x - _info_x(s) - 20, r.size.y - 90)
+			if Rect2(area.end.x - 230, area.position.y, 110, 34).has_point(p):
+				main.call("unequip_slot", _pick_slot)
+				return
+			if Rect2(area.end.x - 112, area.position.y, 110, 34).has_point(p):
+				_pick_slot = ""
+				return
+			var items := _picker_items()
+			for i in items.size():
+				if Rect2(_picker_row(area, i).end.x - 116, _picker_row(area, i).position.y + 8, 104, 34).has_point(p):
+					main.call("equip_item", str(items[i]["id"]))
+					return
+	elif win_tab == "skill":
+		for i in 4:
+			if _slot_circle(s, i).distance_to(p) < 44:
+				main.call("assign_slot", i, _sel_skill)
+				_sel_skill = ""
+				return
+		var pool := _pool()
+		for i in pool.size():
+			if _skill_card(s, i).has_point(p):
+				var d2: Dictionary = pool[i]
+				if bool(d2.get("open", true)):
+					_sel_skill = "" if _sel_skill == str(d2["id"]) else str(d2["id"])
+				else:
+					toast(Bridge.t("Terbuka di Rank") + " %d" % int(d2.get("rank", 1)))
+				return
 
 func _draw_minimap(r0: Rect2) -> void:
 	var wd: Node3D = main.get("world")

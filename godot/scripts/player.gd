@@ -3,6 +3,7 @@ extends Node3D
 ## skill job, dodge dengan i-frame, proyektil untuk job jarak jauh, regen di luar pertempuran.
 
 const Chars = preload("res://scripts/chars.gd")
+const CharView = preload("res://scripts/charview.gd")
 
 ## model, sembunyikan, jarak, jeda serangan, kombo animasi, skill, warna, proyektil, kritikal
 const CLASSES := {
@@ -132,6 +133,9 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 		cap.position.y = 0.9
 		model.add_child(cap)
 	add_child(model)
+	var hid = s.get("hidden", [])
+	if hid is Array:
+		apply_hidden(hid)
 	# lingkaran target di kaki
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -484,6 +488,10 @@ func refresh_from(s: Dictionary) -> void:
 	if sk is Array:
 		for i in 4:
 			slots[i] = sk[i] if i < sk.size() and sk[i] is Dictionary else null
+
+## Sembunyikan helm/perisai pada model pemain (hanya tampilan).
+func apply_hidden(hidden: Array) -> void:
+	CharView.apply_hidden(model, cdata["hide"], hidden)
 
 func face_point(p: Vector3) -> void:
 	if Vector2(p.x - position.x, p.z - position.z).length() > 0.2:

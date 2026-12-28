@@ -50,6 +50,8 @@ var quests: Array = []
 var party: Array = []
 var _inn_ctx := {"inn": 0, "name": ""}
 const InnScript = preload("res://scripts/inn.gd")
+const CharViewScript = preload("res://scripts/charview.gd")
+var charview: Node
 var inn
 var _door_pos := Vector3.ZERO
 var _door_face := 0.0
@@ -104,6 +106,9 @@ func _ready() -> void:
 	layer.add_child(hud)
 	gold = int(Bridge.session.get("gold", 0))
 	inn = InnScript.new(self)
+	charview = CharViewScript.new()
+	charview.name = "CharView"
+	add_child(charview)
 	exp_now = int(Bridge.session.get("exp", 0))
 	exp_next = maxi(1, int(Bridge.session.get("expNext", 100)))
 	var qs = Bridge.session.get("quests", [])
@@ -255,6 +260,82 @@ func set_quality(q: int) -> void:
 	set_setting("gfx", quality)
 	load_area(area_id, "")
 
+# ---------------------------------------------------------------------------
+# Jendela karakter: perlengkapan, sembunyikan helm/perisai, slot skill (tersambung ke launcher)
+# ---------------------------------------------------------------------------
+
+func hidden_gear() -> Array:
+	var h = Bridge.session.get("hidden", [])
+	return h if h is Array else []
+
+func toggle_hide(slot: String) -> void:
+	var h := hidden_gear()
+	var on := not h.has(slot)
+	if on:
+		h.append(slot)
+	else:
+		h.erase(slot)
+	Bridge.session["hidden"] = h
+	Bridge.report_event({"hide": {"slot": slot, "on": on}})
+	charview.call("set_hidden", h)
+	player.call("apply_hidden", h)
+	hud.toast((Bridge.t("Disembunyikan") if on else Bridge.t("Ditampilkan")) + ": " + Bridge.t({"HEAD": "Helm", "SHIELD": "Tangan Kiri"}.get(slot, slot)))
+
+func equip_item(id: String) -> void:
+	var g := {}
+	for it in Bridge.session.get("gear", []):
+		if it is Dictionary and str(it.get("id", "")) == id:
+			g = it
+	if g.is_empty():
+		return
+	if not bool(g.get("usable", true)):
+		hud.toast(Bridge.t("Tidak bisa dipakai job/level ini"))
+		return
+	var eq = Bridge.session.get("equipped", {})
+	if not (eq is Dictionary):
+		eq = {}
+	eq[str(g["slot"])] = id
+	Bridge.session["equipped"] = eq
+	Bridge.report_event({"equip": id})
+	# status baru dihitung launcher untuk perlengkapan ini (pratinjau)
+	var hr := float(player.get("hp")) / float(maxi(int(player.get("max_hp")), 1))
+	player.set("atk", int(g.get("pAtk", player.get("atk"))))
+	player.set("defense", int(g.get("pDef", player.get("defense"))))
+	player.set("max_hp", maxi(1, int(g.get("pHp", player.get("max_hp")))))
+	player.set("hp", clampi(int(round(float(player.get("max_hp")) * hr)), 1, int(player.get("max_hp"))))
+	_base_atk = -1
+	hud.feed("⚔ " + Bridge.t("Dipakai") + ": " + str(g.get("name", "")))
+
+func unequip_slot(slot: String) -> void:
+	var eq = Bridge.session.get("equipped", {})
+	if eq is Dictionary and eq.has(slot):
+		eq.erase(slot)
+		Bridge.report_event({"unequip": slot})
+		hud.feed(Bridge.t("Dilepas") + ": " + Bridge.t({"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}.get(slot, slot)))
+
+## Pasang skill [id] ke slot i (id kosong = lepas). Slot lain yang memakai skill sama ditukar.
+func assign_slot(i: int, id: String) -> void:
+	var slots: Array = player.get("slots")
+	if id == "":
+		if slots[i] is Dictionary:
+			slots[i] = null
+			Bridge.report_event({"slot": {"i": i, "id": ""}})
+			hud.toast(Bridge.t("Skill dilepas dari slot") + " %d" % (i + 1))
+		return
+	var d := {}
+	for it in Bridge.session.get("skillPool", []):
+		if it is Dictionary and str(it.get("id", "")) == id:
+			d = it.duplicate()
+	if d.is_empty():
+		return
+	for k in 4:
+		if k != i and slots[k] is Dictionary and str(slots[k].get("id", "")) == id:
+			slots[k] = slots[i]
+	slots[i] = d
+	(player.get("slot_cd") as Array)[i] = 0.0
+	Bridge.report_event({"slot": {"i": i, "id": id}})
+	hud.feed("✦ %s → Slot %d" % [str(d.get("name", "")), i + 1])
+
 func setting_value(key: String):
 	match key:
 		"gfx": return quality
@@ -299,7 +380,7 @@ func mall_offers() -> Array:
 		{"id": "hp_potion", "n": 10, "price": hp * 9, "name": Bridge.item_name("hp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_hp"},
 		{"id": "mp_potion", "n": 1, "price": mpp, "name": Bridge.item_name("mp_potion") + " ×1", "desc": Bridge.t("Memulihkan 50% MP."), "icon": "potion_mp"},
 		{"id": "mp_potion", "n": 10, "price": mpp * 9, "name": Bridge.item_name("mp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_mp"},
-		{"id": "pack", "n": 1, "price": int((hp + mpp) * 25 * 0.8), "name": Bridge.t("Paket Petualang"), "desc": Bridge.t("25 HP Potion + 25 MP Potion · hemat 20%."), "icon": "menu_bag"},
+		{"id": "pack", "n": 1, "price": int((hp + mpp) * 25 * 0.8), "name": Bridge.t("Paket Petualang"), "desc": Bridge.t("25 HP + 25 MP · hemat 20%."), "icon": "menu_bag"},
 	]
 
 func mall_buy(i: int) -> void:
@@ -340,7 +421,7 @@ func sellable_ids() -> Array:
 
 func sell_item(id: String, n: int) -> void:
 	n = mini(n, int(Bridge.bag.get(id, {}).get("n", 0)))
-	if n <= 0:
+	if n <= 0 or sell_price(id) <= 0:
 		return
 	var v := sell_price(id) * n
 	if not Bridge.bag_remove(id, n):
@@ -1030,6 +1111,27 @@ func _smoke_step() -> void:
 		if _smoke_f == 51:
 			aim_hide()
 			_shot("%s_b" % area_id)
+		if area_id == "PLAINS":
+			if _smoke_f == 53:
+				hud.call("toggle_panel", "status")
+			elif _smoke_f == 55:
+				_shot("HUD_char")
+				hud.set("_pick_slot", "WEAPON")
+				equip_item("flame_blade")
+				toggle_hide("HEAD")
+			elif _smoke_f == 56:
+				_shot("HUD_equip")
+				hud.set("_pick_slot", "")
+				hud.call("toggle_panel", "skills")
+				hud.set("_sel_skill", "FIREBALL")
+			elif _smoke_f == 57:
+				_shot("HUD_skilltab")
+				assign_slot(3, "FIREBALL")
+				hud.call("toggle_panel", "party")
+			elif _smoke_f == 58:
+				_shot("HUD_party")
+				hud.call("toggle_panel", "party")
+				print("SMOKE window ok slot4=%s" % str((player.get("slots") as Array)[3] is Dictionary))
 		if Areas.is_city(area_id):
 			if _smoke_f == 51:
 				var tw3 = world.get("town")

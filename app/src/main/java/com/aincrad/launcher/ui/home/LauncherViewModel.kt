@@ -46,6 +46,8 @@ import com.aincrad.launcher.domain.model.PlayerHudState
 import com.aincrad.launcher.domain.model.QuickSkill
 import com.aincrad.launcher.domain.model.QuickSkillState
 import com.aincrad.launcher.domain.model.StatType
+import com.aincrad.launcher.domain.model.CharClass
+import com.aincrad.launcher.domain.model.canUse
 import com.aincrad.launcher.ui.components.SaoDialogType
 import com.aincrad.launcher.ui.components.SaoMenuCategory
 import com.aincrad.launcher.ui.theme.SaoThemeId
@@ -1101,6 +1103,32 @@ class LauncherViewModel(
                     )
                 }
             })
+            .put("equipped", org.json.JSONObject().also { o -> c.equipped.forEach { (k, v) -> o.put(k.name, v) } })
+            .put("hidden", org.json.JSONArray().also { a -> c.hiddenGear.forEach { a.put(it.name) } })
+            .put("crit", ((0.05f + (if (c.charClass == CharClass.ASSASSIN) 0.10f else if (c.charClass == CharClass.ARCHER) 0.05f else 0f) + c.totalOf(StatType.DEX) * 0.01f).coerceAtMost(0.5f) * 100).toInt())
+            .put("gear", org.json.JSONArray().also { arr ->
+                // Semua perlengkapan milik pemain + pratinjau ATK/DEF/HP bila dipakai (dihitung launcher)
+                c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(120).forEach { it ->
+                    val usable = c.canUse(it) && c.level >= it.requiredLevel
+                    val pv = c.copy(equipped = c.equipped + (it.slot to it.id))
+                    arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.name)).put("slot", it.slot.name)
+                        .put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
+                        .put("usable", usable).put("pAtk", pv.attack).put("pDef", pv.defense).put("pHp", pv.maxHp))
+                }
+            })
+            .put("skillPool", org.json.JSONArray().also { arr ->
+                // skill job (terkunci pun ikut, untuk tampilan) + gulungan yang sudah dipelajari
+                (c.jobSkills + com.aincrad.launcher.domain.model.ScrollSkill.entries.filter { !it.isJob && it.name in c.learnedScrolls }).forEach { sk ->
+                    arr.put(org.json.JSONObject()
+                        .put("id", sk.name).put("name", sk.label).put("rank", sk.rank).put("job", sk.isJob)
+                        .put("open", if (sk.isJob) sk.jobUsable(c) else true)
+                        .put("col", String.format("%08X", sk.element.color.toInt()))
+                        .put("mul", sk.multiplier.toDouble()).put("r", sk.radius.toDouble())
+                        .put("cd", sk.cooldown.toDouble()).put("mp", sk.mpCost)
+                        .put("self", sk.selfCentered).put("eff", sk.effect.name).put("ev", sk.effectValue.toDouble())
+                        .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description)).put("icon", sk.glyphName()))
+                }
+            })
             .put("goods", org.json.JSONArray().also { arr ->
                 com.aincrad.launcher.domain.model.BagItems.goods.forEach { g ->
                     arr.put(org.json.JSONObject().put("id", g.id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name))
@@ -1149,6 +1177,26 @@ class LauncherViewModel(
                 val id = b.optString("id", "")
                 val n = b.optInt("n", 0)
                 if (id.isNotBlank() && n != 0) viewModelScope.launch { characterRepo.adjustBag(id, n) }
+                return@forEach
+            }
+            k.optString("equip", "").takeIf { it.isNotBlank() }?.let { id ->
+                viewModelScope.launch { characterRepo.equip(id) }
+                return@forEach
+            }
+            k.optString("unequip", "").takeIf { it.isNotBlank() }?.let { s ->
+                EquipSlot.entries.firstOrNull { it.name == s }?.let { sl -> viewModelScope.launch { characterRepo.unequip(sl) } }
+                return@forEach
+            }
+            k.optJSONObject("hide")?.let { h ->
+                EquipSlot.entries.firstOrNull { it.name == h.optString("slot") }?.let { sl ->
+                    viewModelScope.launch { characterRepo.setGearHidden(sl, h.optBoolean("on")) }
+                }
+                return@forEach
+            }
+            k.optJSONObject("slot")?.let { sl ->
+                val i = sl.optInt("i", -1)
+                val id = sl.optString("id", "")
+                if (i in 0..3) viewModelScope.launch { characterRepo.setScrollSlot(i, id.ifBlank { null }) }
                 return@forEach
             }
             if (k.has("gold")) {
