@@ -1572,8 +1572,9 @@ func _draw_picker(s: Vector2, p: Node3D, area: Rect2) -> void:
 		elif not ok:
 			_txt(Vector2(rr.end.x - 150, rr.position.y + 32), Bridge.t("TIDAK BISA"), 13, Color(1, 0.5, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 140)
 		else:
-			var da := int(g.get("pAtk", 0)) - int(p.get("atk"))
-			var dd := int(g.get("pDef", 0)) - int(p.get("defense"))
+			var pv: Vector3i = main.call("preview_stats", g)
+			var da := pv.x - int(p.get("atk"))
+			var dd := pv.y - int(p.get("defense"))
 			var dtxt := ""
 			if da != 0:
 				dtxt += "ATK %s%d " % ["+" if da > 0 else "", da]

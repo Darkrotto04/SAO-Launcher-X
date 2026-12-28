@@ -375,6 +375,28 @@ func recalc_gear_stats() -> bool:
 	player.set("hp", clampi(int(round(float(player.get("max_hp")) * hr)), 1, int(player.get("max_hp"))))
 	return true
 
+## Status (ATK, DEF, HP maks) bila item g dipakai menggantikan slotnya, dengan rumus yang sama.
+func preview_stats(g: Dictionary) -> Vector3i:
+	var s: Dictionary = Bridge.session
+	if not s.has("atk0") or not s.has("atkMul"):
+		return Vector3i(int(g.get("pAtk", 0)), int(g.get("pDef", 0)), int(g.get("pHp", 0)))
+	var eq: Dictionary = (s.get("equipped", {}) as Dictionary).duplicate()
+	eq[str(g.get("slot", ""))] = str(g.get("id", ""))
+	var by_id := {}
+	for it in s.get("gear", []):
+		if it is Dictionary:
+			by_id[str(it.get("id", ""))] = it
+	var ra := float(s.get("atk0", 0))
+	var rd := float(s.get("def0", 0))
+	var rh := float(s.get("hp0", 100))
+	for slot in eq.keys():
+		var it = by_id.get(str(eq[slot]), null)
+		if it is Dictionary:
+			ra += float(it.get("rA", 0))
+			rd += float(it.get("rD", 0))
+			rh += float(it.get("rH", 0))
+	return Vector3i(maxi(1, int(ra * float(s.get("atkMul", 1.0)))), maxi(0, int(rd * float(s.get("defMul", 1.0)))), maxi(1, int(rh * float(s.get("hpMul", 1.0)))))
+
 func _refresh_gear_look() -> void:
 	var h := hidden_gear()
 	charview.call("set_hidden", h)

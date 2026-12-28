@@ -7,7 +7,7 @@ const Chars = preload("res://scripts/chars.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const CharView = preload("res://scripts/charview.gd")
 const ANGLES := 16
-const SIZE := Vector2i(340, 440)
+const SIZE := Vector2i(420, 460)
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -21,7 +21,7 @@ func _run() -> void:
 	vp.size = SIZE
 	vp.transparent_bg = true
 	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	vp.msaa_3d = Viewport.MSAA_2X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 	var env := WorldEnvironment.new()
@@ -44,7 +44,7 @@ func _run() -> void:
 	vp.add_child(rim)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
-	cam.position = Vector3(0, 1.0, 4.9)
+	cam.position = Vector3(0, 1.0, 5.3)
 	cam.look_at(Vector3(0, 0.92, 0))
 	vp.add_child(cam)
 	var pivot := Node3D.new()
@@ -73,7 +73,8 @@ func _run() -> void:
 		for i in ANGLES:
 			pivot.rotation.y = TAU * float(i) / float(ANGLES)
 			await RenderingServer.frame_post_draw
-			await RenderingServer.frame_post_draw
+			if i == 0:
+				await RenderingServer.frame_post_draw
 			var img := vp.get_texture().get_image()
 			var path := "%s/%s_%d.webp" % [out, str(cls).to_lower(), i]
 			var err := img.save_webp(path, true, 0.85)
