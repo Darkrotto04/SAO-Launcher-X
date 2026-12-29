@@ -53,6 +53,6 @@ class Sao3DBakeActivity : Sao3DActivity() {
     }
 
     private companion object {
-        const val TIMEOUT_MS = 45_000L
+        const val TIMEOUT_MS = 90_000L
     }
 }

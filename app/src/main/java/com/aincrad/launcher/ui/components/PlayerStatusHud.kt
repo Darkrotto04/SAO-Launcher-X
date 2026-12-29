@@ -136,15 +136,14 @@ fun PlayerStatusHud(
                 Modifier
                     .fillMaxHeight()
                     .aspectRatio(1f)
-                    .onSizeChanged { avatarPx = it.height }
-                    .clip(CircleShape)
-                    .background(colors.hudBarTrack)
-                    .border(2.5.dp, hpColor, CircleShape),
+                    .onSizeChanged { avatarPx = it.height },
                 contentAlignment = Alignment.Center,
             ) {
                 if (avatarPx > 0) {
-                    val d = with(density) { avatarPx.toDp() } - 4.dp
-                    com.aincrad.launcher.ui.world.OwnHead(d) { SaoAvatarPortrait(state.avatar, d, accent = colors.accent) }
+                    val d = with(density) { avatarPx.toDp() }
+                    com.aincrad.launcher.ui.world.OwnHeadBadge(d, ring = hpColor, track = colors.hudBarTrack) {
+                        SaoAvatarPortrait(state.avatar, d - 4.dp, accent = colors.accent)
+                    }
                 }
             }
             Spacer(Modifier.width(10.dp))

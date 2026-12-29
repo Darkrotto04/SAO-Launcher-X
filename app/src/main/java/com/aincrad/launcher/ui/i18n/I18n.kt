@@ -2671,6 +2671,8 @@ object L {
         m["Panji yang Direbut"] = "The Stolen Banner"
         m["Memperbarui model karakter…"] = "Updating character model…"
         m["SUDAH OPTIMAL"] = "ALREADY OPTIMAL"
+        m["Geser: putar · cubit: zoom"] = "Drag: rotate · pinch: zoom"
+        m["Tampilan 3D"] = "3D look"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

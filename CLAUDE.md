@@ -179,6 +179,11 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.169 (2026-12-29): **Status window with a full-height 3D character, new HUD face, 3D editor everywhere.**
+  - `SaoCharacterDialog` is full screen: `Char3dStage` (drag = rotate, pinch = zoom up to 3x, double tap = face/body) on the left, glass panel with the data on the right; portrait and landscape layouts (`wide`).
+  - Portraits (`portrait.gd` / `Char3dFrames` VERSION 3): extra `hd_<i>.webp` (1400x1600) for the stage, `head.webp` is an orthographic head + neck (`HEAD_SPAN`, `HEAD_BELOW` must match the Kotlin constants). Compression runs in WorkerThreadPool.
+  - HUD face: `OwnHeadBadge` (large face, hair leaves the ring at the top and sides, neck clipped by the ring). The HUD layer uses `CompositingStrategy.ModulateAlpha` so the hair is not cut while fading.
+  - Change Look always opens the 3D editor (`editLook3d`); the 2D chibi editor is gone. `SaoCharacterCreator` only creates new characters (identity, class, weapon) and sends face/hair/outfit to the 3D editor.
 - v1.0.168 (2026-12-29): **Roll, pinch zoom, ledges, mount rework, three maps (3D).**
   - Fixed: `load_area` called `player.setup` on every area change (a freed world compares equal to null), stacking a second static player model that hid the roll and stood under mounts. Setup now runs only while `player.model` is null; the smoke test prints `player models=1`.
   - Pinch: `hud._try_pinch` turns two nearly simultaneous nearby touches into a zoom even inside the joystick zone; `cam.dist` is the requested distance (2.6-28), `_d` the smoothed one. Smoke test `_smoke_pinch`.

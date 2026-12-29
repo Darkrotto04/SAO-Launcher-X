@@ -85,7 +85,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -136,7 +137,7 @@ fun SaoCharacterDialog(
     if (!visible) return
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         CharacterContent(
             character = character,
@@ -255,7 +256,6 @@ fun CharacterContent(
     onRename: ((String) -> Unit)? = null,
 ) {
     val colors = SaoTheme.colors
-    val config = LocalConfiguration.current
     var renaming by remember { mutableStateOf(false) }
     if (renaming && onRename != null) {
         var nm by remember { mutableStateOf(playerName) }
@@ -282,112 +282,101 @@ fun CharacterContent(
         appear.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 380f))
     }
 
-    val bg = if (colors.isDark) Color(0xFF0E1218) else Color(0xFFF3F5F8)
-    val card = if (colors.isDark) Color(0xFF161C25) else Color.White
-    Column(
-        modifier = Modifier
-            .width((config.screenWidthDp * 0.94f).coerceAtMost(520f).dp)
-            .heightIn(max = (config.screenHeightDp * 0.9f).dp)
-            .graphicsLayer {
-                val p = appear.value
-                alpha = p.coerceIn(0f, 1f)
-                translationY = (1f - p) * 60f
-                scaleX = 0.95f + 0.05f * p
-                scaleY = 0.95f + 0.05f * p
-            }
-            .shadow(16.dp, RoundedCornerShape(20.dp))
-            .clip(RoundedCornerShape(20.dp))
-            .background(bg),
+    val card = if (colors.isDark) Color(0xB3161C25) else Color(0xE6FFFFFF)
+    val glass = if (colors.isDark) Color(0xB30E1218) else Color(0xCCF3F5F8)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }
+            .background(Brush.verticalGradient(listOf(lerp(colors.accent, Color(0xFF0B1424), 0.45f), Color(0xFF0B1424)))),
     ) {
-        // ----- Kartu pahlawan -----
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.95f), lerp(colors.accent, Color(0xFF0B1424), 0.65f)))),
+        val wide = maxWidth > maxHeight
+        // ----- Karakter setinggi layar di kiri: geser = putar, cubit = zoom -----
+        com.aincrad.launcher.ui.world.Char3dStage(
+            character.charClass, Modifier.fillMaxSize(), centerX = if (wide) 0.23f else 0.245f, glow = Color.White,
+            fallback = { SaoAvatar(character.displayLook, Modifier.fillMaxHeight(0.6f), accent = colors.accent) },
+        )
+        Column(
+            Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 10.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 14.dp)) {
-                Box(
-                    Modifier
-                        .size(width = 92.dp, height = 150.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .clickable(onClick = onEditAvatar),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    com.aincrad.launcher.ui.world.Char3dModel(
-                        character.charClass, Modifier.fillMaxSize(), glow = Color.White, own = com.aincrad.launcher.ui.world.Char3dFrames.active,
-                        fallback = { SaoAvatar(character.displayLook, Modifier.size(width = 72.dp, height = 144.dp), accent = colors.accent) },
-                    )
-                    Icon(Icons.Filled.Edit, contentDescription = "Ubah avatar", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp))
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(playerName, style = SaoTypography.panelTitle.copy(letterSpacing = 1.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (onRename != null) Icon(
-                            Icons.Filled.Edit, contentDescription = "Ganti nama pemain", tint = colors.accent,
-                            modifier = Modifier.padding(start = 4.dp).size(28.dp).clip(CircleShape).clickable { renaming = true }.padding(5.dp),
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Icon(
-                            Icons.Filled.Close, contentDescription = "Tutup", tint = Color.White,
-                            modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClose).padding(6.dp),
-                        )
-                    }
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Pill("Level ${character.level}", Color.White, Color.Black.copy(alpha = 0.25f))
-                        if (character.levelTier != com.aincrad.launcher.domain.model.LevelTier.NORMAL) {
-                            Pill(character.levelTier.label, Color.Black, Color(character.levelTier.color))
-                        }
-                        Pill(character.race.label, Color.White, Color.White.copy(alpha = 0.18f))
-                        Pill(character.className, Color.White, Color.White.copy(alpha = 0.18f))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row {
-                        Text("Pengalaman", style = SaoTypography.itemCaption.copy(letterSpacing = 0.5.sp), color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
-                        Text("${(character.expFraction * 100).toInt()}%", style = SaoTypography.chip, color = Color.White)
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    ProgressTrack(character.expFraction, Color.White, Color.Black.copy(alpha = 0.25f), 8.dp)
-                    Text(character.expLabel, style = SaoTypography.itemCaption.copy(letterSpacing = 0.5.sp), color = Color.White.copy(alpha = 0.7f))
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Currency(Icons.Filled.MonetizationOn, Color(0xFFFFD54F), formatAmount(character.col))
-                        Currency(Icons.Filled.Diamond, Color(0xFF80DEEA), formatAmount(character.diamond))
-                    }
-                }
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(colors.accent).clickable(onClick = onEditAvatar).padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Edit, contentDescription = null, tint = colors.textOnAccent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Ubah tampilan", style = SaoTypography.chip.copy(letterSpacing = 0.3.sp), color = colors.textOnAccent, maxLines = 1)
             }
+            Text("Geser: putar · cubit: zoom", style = SaoTypography.itemCaption.copy(letterSpacing = 0.2.sp, fontSize = 10.sp), color = Color.White.copy(alpha = 0.7f), maxLines = 1)
         }
 
+        // ----- Data & statistik di kanan -----
         Column(
             modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .width(if (wide) maxWidth * 0.54f else maxWidth * 0.53f)
+                .fillMaxHeight()
+                .graphicsLayer { translationX = (1f - appear.value) * 80f }
+                .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                .background(glass)
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(12.dp),
+                .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Aksi cepat
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickAction(
-                    icon = Icons.Filled.CardGiftcard,
-                    title = if (character.dailyBonusClaimedToday) "Bonus diklaim" else "Bonus harian",
-                    subtitle = "+50 EXP · +100 Gold",
-                    highlight = !character.dailyBonusClaimedToday,
-                    enabled = !character.dailyBonusClaimedToday,
-                    card = card,
-                    modifier = Modifier.weight(1f),
-                    onClick = onClaimDaily,
-                )
-                QuickAction(
-                    icon = Icons.Filled.Edit,
-                    title = "Ubah karakter",
-                    subtitle = "Ras, class, rambut",
-                    highlight = false,
-                    enabled = true,
-                    card = card,
-                    modifier = Modifier.weight(1f),
-                    onClick = onEditAvatar,
-                )
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.9f), lerp(colors.accent, Color(0xFF0B1424), 0.65f))))
+                    .padding(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(playerName, style = SaoTypography.panelTitle.copy(letterSpacing = 0.5.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (onRename != null) Icon(
+                        Icons.Filled.Edit, contentDescription = "Ganti nama pemain", tint = Color.White,
+                        modifier = Modifier.padding(start = 2.dp).size(28.dp).clip(CircleShape).clickable { renaming = true }.padding(6.dp),
+                    )
+                    Spacer(Modifier.weight(0.01f))
+                    Icon(
+                        Icons.Filled.Close, contentDescription = "Tutup", tint = Color.White,
+                        modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.25f)).clickable(onClick = onClose).padding(7.dp),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Pill("Level ${character.level}", Color.White, Color.Black.copy(alpha = 0.25f))
+                    if (character.levelTier != com.aincrad.launcher.domain.model.LevelTier.NORMAL) {
+                        Pill(character.levelTier.label, Color.Black, Color(character.levelTier.color))
+                    }
+                    Pill(character.race.label, Color.White, Color.White.copy(alpha = 0.18f))
+                    Pill(character.className, Color.White, Color.White.copy(alpha = 0.18f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row {
+                    Text("Pengalaman", style = SaoTypography.itemCaption.copy(letterSpacing = 0.5.sp), color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
+                    Text("${(character.expFraction * 100).toInt()}%", style = SaoTypography.chip, color = Color.White)
+                }
+                Spacer(Modifier.height(3.dp))
+                ProgressTrack(character.expFraction, Color.White, Color.Black.copy(alpha = 0.25f), 8.dp)
+                Text(character.expLabel, style = SaoTypography.itemCaption.copy(letterSpacing = 0.5.sp), color = Color.White.copy(alpha = 0.7f))
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Currency(Icons.Filled.MonetizationOn, Color(0xFFFFD54F), formatAmount(character.col))
+                    Currency(Icons.Filled.Diamond, Color(0xFF80DEEA), formatAmount(character.diamond))
+                }
             }
+            // Aksi cepat
+            QuickAction(
+                icon = Icons.Filled.CardGiftcard,
+                title = if (character.dailyBonusClaimedToday) "Bonus diklaim" else "Bonus harian",
+                subtitle = "+50 EXP · +100 Gold",
+                highlight = !character.dailyBonusClaimedToday,
+                enabled = !character.dailyBonusClaimedToday,
+                card = card,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onClaimDaily,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Detail karakter", style = SaoTypography.chip.copy(letterSpacing = 0.5.sp), color = colors.textSecondary, modifier = Modifier.weight(1f))
                 val allOpen = expanded.size == StatusSection.entries.size
@@ -405,7 +394,7 @@ fun CharacterContent(
             // ----- Atribut -----
             Section(
                 StatusSection.ATTR, StatusSection.ATTR.name in expanded, card, { toggle(StatusSection.ATTR) },
-                trailing = if (character.statPoints > 0) "${character.statPoints} poin tersedia" else null,
+                trailing = if (character.statPoints > 0) (if (wide) "${character.statPoints} poin tersedia" else "+${character.statPoints}") else null,
             ) {
                 StatType.entries.forEach { stat ->
                     AttributeRow(
@@ -433,7 +422,7 @@ fun CharacterContent(
                     Triple(Icons.Filled.GpsFixed, "Kritikal", "$crit%"),
                     Triple(Icons.Filled.Speed, "Kecepatan", "$speed%"),
                 )
-                items.chunked(2).forEach { row ->
+                items.chunked(if (wide) 2 else 1).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { (ic, label, value) -> CombatTile(ic, label, value, Modifier.weight(1f)) }
                     }
@@ -442,7 +431,7 @@ fun CharacterContent(
 
             // ----- Perlengkapan -----
             Section(StatusSection.GEAR, StatusSection.GEAR.name in expanded, card, { toggle(StatusSection.GEAR) }) {
-                GearInventoryGrid(character, onEquip, onUnequip, onOptimize)
+                GearInventoryGrid(character, onEquip, onUnequip, onOptimize, cols = if (wide) 6 else 4)
             }
 
             // ----- Buff -----

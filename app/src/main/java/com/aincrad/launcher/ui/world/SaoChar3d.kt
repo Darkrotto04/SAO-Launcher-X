@@ -3,6 +3,32 @@ package com.aincrad.launcher.ui.world
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -48,7 +74,7 @@ import kotlinx.coroutines.withContext
 object Char3dFrames {
     const val ANGLES = 16
     /** Versi model/bingkai potret; naikkan bersama VERSION di godot/scripts/portrait.gd agar potret lama dibuat ulang. */
-    private const val VERSION = "2"
+    private const val VERSION = "3"
     private val cache = LruCache<String, ImageBitmap>(20)
 
     /** Folder potret karakter aktif ("slot0"..), untuk HUD dan jendela status. */
@@ -91,7 +117,10 @@ object Char3dFrames {
 
     fun ownFrame(dir: java.io.File, i: Int): ImageBitmap? = decode(java.io.File(dir, "${Math.floorMod(i, ANGLES)}.webp"))
 
-    /** Wajah dari dekat (untuk potret bulat). */
+    /** Potret besar (tinggi 1600 px) untuk panggung status; dimuat satu per satu. */
+    fun ownHd(dir: java.io.File, i: Int): ImageBitmap? = decode(java.io.File(dir, "hd_${Math.floorMod(i, ANGLES)}.webp"))
+
+    /** Kepala + leher (untuk potret bulat). */
     fun ownHead(dir: java.io.File): ImageBitmap? = decode(java.io.File(dir, "head.webp"))
 
     private fun decode(f: java.io.File): ImageBitmap? = runCatching {
@@ -99,18 +128,180 @@ object Char3dFrames {
     }.getOrNull()
 }
 
-/** Potret bulat wajah karakter sendiri dari model 3D; [fallback] dipakai selama potretnya belum ada. */
+// Bingkai head.webp dalam meter (HEAD_SPAN & HEAD_BELOW di godot/scripts/portrait.gd)
+private const val HEAD_SPAN = 0.50f
+private const val HEAD_BELOW = 0.19f
+
 @Composable
-fun OwnHead(size: Dp, modifier: Modifier = Modifier, own: String? = Char3dFrames.active, fallback: @Composable () -> Unit) {
+private fun rememberOwnHead(own: String?): ImageBitmap? {
     val ctx = LocalContext.current
     val dir = remember(own, Char3dFrames.tick) { Char3dFrames.ownDir(ctx, own) }
     val stamp = remember(dir, Char3dFrames.tick) { Char3dFrames.stamp(dir) }
     val head by produceState<ImageBitmap?>(null, dir, stamp) {
         value = dir?.let { withContext(Dispatchers.IO) { Char3dFrames.ownHead(it) } }
     }
-    val h = head
-    if (h != null) Image(h, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.size(size).clip(CircleShape))
+    return head
+}
+
+/** Gambar kepala: lingkaran bergaris tengah [circleM] meter, tepi bawahnya [belowM] meter di bawah tulang kepala. */
+private fun DrawScope.drawHead(head: ImageBitmap, circleM: Float, belowM: Float) {
+    val d = size.minDimension
+    val h = d * HEAD_SPAN / circleM
+    val w = h * head.width / head.height
+    val bottom = d + d * (HEAD_BELOW - belowM) / circleM
+    drawImage(
+        head,
+        dstOffset = IntOffset(((size.width - w) / 2f).roundToInt(), (bottom - h).roundToInt()),
+        dstSize = IntSize(w.roundToInt(), h.roundToInt()),
+        filterQuality = FilterQuality.High,
+    )
+}
+
+/** Potret bulat wajah karakter sendiri dari model 3D; [fallback] dipakai selama potretnya belum ada. */
+@Composable
+fun OwnHead(size: Dp, modifier: Modifier = Modifier, own: String? = Char3dFrames.active, fallback: @Composable () -> Unit) {
+    val h = rememberOwnHead(own)
+    if (h != null) Canvas(modifier.size(size).clip(CircleShape)) { drawHead(h, circleM = 0.33f, belowM = 0.155f) }
     else fallback()
+}
+
+/**
+ * Lencana wajah HUD: wajah besar di dalam cincin, rambut keluar di atas dan samping lingkaran,
+ * sedangkan leher tetap terpotong tepi bawah lingkaran.
+ */
+@Composable
+fun OwnHeadBadge(size: Dp, ring: Color, track: Color, own: String? = Char3dFrames.active, fallback: @Composable () -> Unit) {
+    val head = rememberOwnHead(own)
+    if (head == null) {
+        Box(Modifier.size(size).clip(CircleShape).background(track).border(2.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) { fallback() }
+        return
+    }
+    Canvas(Modifier.size(size)) {
+        val d = this.size.minDimension
+        val line = 2.5.dp.toPx()
+        val inset = line / 2f
+        val arcSize = Size(d - line, d - line)
+        drawCircle(track)
+        drawCircle(ring, radius = d / 2f - inset, style = Stroke(line))
+        val circle = Path().apply { addOval(Rect(line, line, d - line, d - line)) }
+        val area = Rect(-d, -d, d * 2f, d)
+        // rambut di luar lingkaran: utuh di atas, memudar di bawah garis tengah
+        drawIntoCanvas { it.saveLayer(area, Paint()) }
+        clipPath(circle, ClipOp.Difference) { drawHead(head, circleM = 0.30f, belowM = 0.17f) }
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = d * 0.45f, endY = d * 0.64f),
+            topLeft = area.topLeft, size = area.size, blendMode = BlendMode.DstIn,
+        )
+        drawIntoCanvas { it.restore() }
+        clipPath(circle) { drawHead(head, circleM = 0.30f, belowM = 0.17f) }
+        // cincin bawah di depan leher
+        drawArc(ring, 25f, 130f, false, Offset(inset, inset), arcSize, style = Stroke(line))
+    }
+}
+
+/**
+ * Panggung karakter setinggi layar untuk jendela status: geser = putar, cubit = zoom,
+ * ketuk dua kali = wajah / seluruh badan. [centerX] = letak badan (bagian lebar layar).
+ */
+@Composable
+fun Char3dStage(
+    cls: CharClass,
+    modifier: Modifier = Modifier,
+    own: String? = Char3dFrames.active,
+    centerX: Float = 0.3f,
+    glow: Color = Color(0xFF7FD8FF),
+    fallback: @Composable () -> Unit = {},
+) {
+    val ctx = LocalContext.current
+    val ownDir = remember(own, Char3dFrames.tick) { Char3dFrames.ownDir(ctx, own) }
+    val stamp = remember(ownDir, Char3dFrames.tick) { Char3dFrames.stamp(ownDir) }
+    if (ownDir == null && !remember { Char3dFrames.available(ctx) }) {
+        Box(modifier, contentAlignment = Alignment.Center) { fallback() }
+        return
+    }
+    val small by produceState<List<ImageBitmap?>?>(null, cls, own, stamp) {
+        value = withContext(Dispatchers.IO) {
+            (0 until Char3dFrames.ANGLES).map { if (ownDir != null) Char3dFrames.ownFrame(ownDir, it) else Char3dFrames.frame(ctx, cls, it) }
+        }
+    }
+    var angle by remember { mutableFloatStateOf(1f) }
+    val index = Math.floorMod(Math.round(angle), Char3dFrames.ANGLES)
+    // gambar besar menyusul setelah putaran berhenti sebentar
+    val hd by produceState<Pair<Int, ImageBitmap>?>(null, ownDir, stamp, index) {
+        if (ownDir == null) return@produceState
+        delay(90)
+        withContext(Dispatchers.IO) { Char3dFrames.ownHd(ownDir, index) }?.let { value = index to it }
+    }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var shift by remember { mutableStateOf(Offset.Zero) }
+    val scope = rememberCoroutineScope()
+
+    fun baseHeight(h: Float) = h * 1.06f
+    fun anchor(w: Float, h: Float) = Offset(w * centerX, h * 0.985f - baseHeight(h) / 2f)
+    fun clampShift(s: Offset, z: Float, h: Float): Offset {
+        val room = baseHeight(h) * (z - 1f) / 2f
+        return Offset(s.x.coerceIn(-room * 0.5f, room * 0.5f), s.y.coerceIn(-room, room))
+    }
+    fun toggleFace(h: Float) {
+        val z0 = zoom
+        val s0 = shift
+        val z1 = if (zoom > 1.4f) 1f else 2.5f
+        val s1 = if (z1 == 1f) Offset.Zero else {
+            // kepala (30% di atas pusat gambar) dibawa ke sepertiga atas layar
+            clampShift(Offset(0f, h * 0.36f - anchor(0f, h).y + 0.30f * baseHeight(h) * z1), z1, h)
+        }
+        scope.launch {
+            animate(0f, 1f, animationSpec = tween(260)) { t, _ ->
+                zoom = z0 + (z1 - z0) * t
+                shift = s0 + (s1 - s0) * t
+            }
+        }
+    }
+
+    Canvas(
+        modifier
+            .clipToBounds()
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { toggleFace(size.height.toFloat()) }) }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val e = awaitPointerEvent()
+                        val pan = e.calculatePan()
+                        val h = size.height.toFloat()
+                        if (e.changes.count { it.pressed } >= 2) {
+                            val z = (zoom * e.calculateZoom()).coerceIn(1f, 3f)
+                            val c = e.calculateCentroid(useCurrent = false) - anchor(size.width.toFloat(), h)
+                            shift = clampShift(c - (c - shift) * (z / zoom) + pan, z, h)
+                            zoom = z
+                        } else {
+                            angle -= pan.x / 18.dp.toPx()
+                            shift = clampShift(shift + Offset(0f, pan.y), zoom, h)
+                        }
+                        if (pan != Offset.Zero) e.changes.forEach { it.consume() }
+                    } while (e.changes.any { it.pressed })
+                }
+            },
+    ) {
+        val img = hd?.takeIf { it.first == index }?.second ?: small?.getOrNull(index)
+        val bh = baseHeight(size.height) * zoom
+        val mid = anchor(size.width, size.height) + shift
+        // alas kristal bercahaya di bawah kaki
+        val ow = bh * 0.40f
+        val oh = bh * 0.055f
+        val oc = Offset(mid.x, mid.y + bh * 0.467f)
+        drawOval(Brush.radialGradient(listOf(glow.copy(alpha = 0.55f), glow.copy(alpha = 0f)), center = oc, radius = ow * 0.6f), oc - Offset(ow / 2f, oh / 2f), Size(ow, oh))
+        drawOval(glow.copy(alpha = 0.6f), oc - Offset(ow * 0.38f, oh * 0.32f), Size(ow * 0.76f, oh * 0.64f), style = Stroke(width = 2.dp.toPx()))
+        if (img != null) {
+            val bw = bh * img.width / img.height
+            drawImage(
+                img,
+                dstOffset = IntOffset((mid.x - bw / 2f).roundToInt(), (mid.y - bh / 2f).roundToInt()),
+                dstSize = IntSize(bw.roundToInt(), bh.roundToInt()),
+                filterQuality = FilterQuality.High,
+            )
+        }
+    }
 }
 
 @Composable

@@ -176,6 +176,8 @@ fun GearInventoryGrid(
     onEquip: (String) -> Unit,
     onUnequip: (EquipSlot) -> Unit,
     onOptimize: () -> Unit,
+    /** Jumlah kolom tas; di bawah 6 slot terpasang dibagi dua baris. */
+    cols: Int = 6,
 ) {
     val colors = SaoTheme.colors
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -190,12 +192,16 @@ fun GearInventoryGrid(
     Spacer(Modifier.height(8.dp))
     Text("TERPASANG", style = SaoTypography.itemCaption, color = colors.textSecondary)
     Spacer(Modifier.height(4.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        EquipSlot.entries.forEach { slot ->
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                GearCell(equippedItems[slot], selectedSlot == slot && selectedId == null, slot.displayName().take(6), Modifier.fillMaxWidth()) {
-                    selectedSlot = slot
-                    selectedId = null
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        EquipSlot.entries.chunked(if (cols < 6) 3 else 6).forEach { part ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                part.forEach { slot ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        GearCell(equippedItems[slot], selectedSlot == slot && selectedId == null, slot.displayName().take(6), Modifier.fillMaxWidth()) {
+                            selectedSlot = slot
+                            selectedId = null
+                        }
+                    }
                 }
             }
         }
@@ -203,7 +209,6 @@ fun GearInventoryGrid(
     Spacer(Modifier.height(8.dp))
     Text("TAS · ${bag.size} item", style = SaoTypography.itemCaption, color = colors.textSecondary)
     Spacer(Modifier.height(4.dp))
-    val cols = 6
     val rows = maxOf(2, (bag.size + cols - 1) / cols)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (r in 0 until rows) {

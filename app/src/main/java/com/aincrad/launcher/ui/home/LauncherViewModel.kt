@@ -811,7 +811,7 @@ class LauncherViewModel(
 
     fun openCharacter() {
         local.update { it.copy(isCharacterOpen = true) }
-        refreshPortraits(gearToo = false)
+        refreshPortraits(gearToo = true)
     }
 
     private var portraitTries = 0
@@ -926,15 +926,6 @@ class LauncherViewModel(
             characterRepo.selectSlot(slot)
             updateWorld { it.copy(activeSlot = slot) }
             openCharacter()
-        }
-    }
-
-    /** Layar akun: ubah tampilan (rambut, kulit, mata, ...) karakter slot ini. */
-    override fun worldSlotEditLook(slot: Int) {
-        viewModelScope.launch {
-            characterRepo.selectSlot(slot)
-            closeCharacter()
-            updateWorld { it.copy(activeSlot = slot, stage = WorldStage.CREATE, createOnly = false, fromLogin = true, draftLook = null, draftName = null) }
         }
     }
 
@@ -1150,6 +1141,7 @@ class LauncherViewModel(
     /** Edit tampilan di 3D dari Change Look (draft ikut kembali ke layar ini). */
     override fun worldPreview3D(look: AvatarLook, name: String) {
         updateWorld { it.copy(draftLook = look, draftName = name) }
+        look3dSlot = -1
         val dir = systemActions.char3dDir("preview")
         dir.deleteRecursively()
         launchCreator3d(uiState.value.character, look, name, dir, raceFree = !uiState.value.character.hasCreatedCharacter && local.value.world?.fromLogin != true)
@@ -1640,14 +1632,24 @@ class LauncherViewModel(
         fieldNotice("Titik simpan diperbarui: ${com.aincrad.launcher.ui.world.field.FieldRegions.of(area)?.name ?: area.label}")
     }
 
-    /** Dari Character Status: buka Character Creation saja. */
+    /** Dari Character Status: langsung ke editor tampilan 3D (jendela status tetap terbuka di belakang). */
     fun editAvatar() {
-        if (local.value.world?.stage == WorldStage.LOGIN) {
-            worldSlotEditLook(characterRepo.currentSlot)
+        if (uiState.value.character.hasCreatedCharacter) {
+            editLook3d()
             return
         }
         closeMenu()
         local.update { it.copy(isCharacterOpen = false, world = WorldState(stage = WorldStage.CREATE, createOnly = true)) }
+    }
+
+    /** Editor tampilan 3D untuk karakter aktif; hasilnya disimpan lewat applyLook3d. */
+    private fun editLook3d() {
+        viewModelScope.launch {
+            val slot = characterRepo.currentSlot
+            val c = characterRepo.character.first()
+            look3dSlot = slot
+            launchCreator3d(c, c.look, c.name, systemActions.char3dDir("slot$slot"), raceFree = false)
+        }
     }
 
     override fun saveAvatar(look: AvatarLook, name: String) {
@@ -1968,7 +1970,7 @@ class LauncherViewModel(
 
     override fun worldUnequip(slot: EquipSlot) = unequip(slot)
 
-    override fun worldEditAvatar() = updateWorld { it.copy(stage = WorldStage.CREATE, createOnly = false, statusOpen = false) }
+    override fun worldEditAvatar() = editLook3d()
 
     override fun worldClaimQuest() {
         viewModelScope.launch {

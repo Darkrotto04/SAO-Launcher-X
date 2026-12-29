@@ -9,8 +9,14 @@ const CharView = preload("res://scripts/charview.gd")
 const Vroid = preload("res://scripts/vroid.gd")
 const ANGLES := 16
 ## Naikkan bersama Char3dFrames.VERSION (SaoChar3d.kt) bila model/bingkai berubah: potret lama dibuat ulang.
-const VERSION := "2"
-const SIZE := Vector2i(560, 640)
+const VERSION := "3"
+const SIZE := Vector2i(1400, 1600)   # hd_<i>.webp: jendela status setinggi layar, bisa di-zoom
+const SMALL := Vector2i(560, 640)    # <i>.webp: kartu akun dan jendela kecil
+## head.webp: kepala + leher. Tinggi gambar (m) dan letak dagu dipakai OwnHead (SaoChar3d.kt) untuk
+## menaruh wajah di lingkaran dengan rambut keluar di atasnya; ubah keduanya bersama.
+const HEAD_SIZE := Vector2i(640, 640)
+const HEAD_SPAN := 0.50
+const HEAD_BELOW := 0.19   # tepi bawah gambar di bawah tulang kepala (m)
 
 ## Kamera seluruh badan: kaki sampai ujung topi mengisi tinggi gambar.
 static func frame_body(cam: Camera3D) -> void:
@@ -82,28 +88,42 @@ func run(s: Dictionary, dir: String) -> void:
 	# pose tangan & rambut perlu beberapa frame untuk tenang
 	for i in 14:
 		await RenderingServer.frame_post_draw
+	var jobs := []
 	for i in ANGLES:
 		pivot.rotation.y = TAU * float(i) / float(ANGLES)
 		await RenderingServer.frame_post_draw
 		if i == 0:
 			await RenderingServer.frame_post_draw
-		vp.get_texture().get_image().save_webp("%s/%d.webp" % [dir, i], true, 0.85)
+		# kompresi di utas lain supaya permainan tidak tersendat
+		jobs.append(WorkerThreadPool.add_task(_save_body.bind(vp.get_texture().get_image(), dir, i)))
+		if not Bridge.session.has("portraits"):
+			await get_tree().process_frame
 	# wajah dari dekat untuk potret bulat (tanpa helm)
 	var v := Vroid.of(d["root"])
 	if v:
 		var cd: Dictionary = PlayerScript.CLASSES[d["cls"]]
 		CharView.apply_gear(d["root"], cd["hide"], CharView.gear_look(s), ["HEAD", "PAULDRON"])
-		pivot.rotation.y = 0.3
-		vp.size = Vector2i(320, 320)
-		var hy := float(v.call("head_height")) + 0.11
-		cam.fov = 20.0
-		cam.look_at_from_position(Vector3(0, hy + 0.02, 1.32), Vector3(0, hy - 0.01, 0))
+		pivot.rotation.y = 0.22
+		vp.size = HEAD_SIZE
+		var hy := float(v.call("head_height"))
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = HEAD_SPAN
+		cam.look_at_from_position(Vector3(0, hy + HEAD_SPAN * 0.5 - HEAD_BELOW, 2.0), Vector3(0, hy + HEAD_SPAN * 0.5 - HEAD_BELOW, 0))
 		for i in 3:
 			await RenderingServer.frame_post_draw
-		vp.get_texture().get_image().save_webp(dir + "/head.webp", true, 0.9)
+		vp.get_texture().get_image().save_webp(dir + "/head.webp", true, 0.92)
+	for j in jobs:
+		while not WorkerThreadPool.is_task_completed(j):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(j)
 	DirAccess.remove_absolute(dir + "/dirty")
 	var f := FileAccess.open(dir + "/ver.txt", FileAccess.WRITE)
 	if f:
 		f.store_string(VERSION)
 		f.close()
 	queue_free()
+
+static func _save_body(im: Image, dir: String, i: int) -> void:
+	im.save_webp("%s/hd_%d.webp" % [dir, i], true, 0.86)
+	im.resize(SMALL.x, SMALL.y, Image.INTERPOLATE_LANCZOS)
+	im.save_webp("%s/%d.webp" % [dir, i], true, 0.85)

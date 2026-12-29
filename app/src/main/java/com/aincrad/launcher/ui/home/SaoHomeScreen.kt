@@ -287,7 +287,11 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = EdgePadding, top = 12.dp, end = EdgePadding)) {
             PlayerStatusHud(
                 state = state.hud,
-                modifier = Modifier.graphicsLayer { alpha = hudAlpha },
+                modifier = Modifier.graphicsLayer {
+                    alpha = hudAlpha
+                    // rambut potret keluar dari batas HUD: jangan terpotong saat memudar
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                },
                 onClick = { viewModel.openCharacter() },
             )
 

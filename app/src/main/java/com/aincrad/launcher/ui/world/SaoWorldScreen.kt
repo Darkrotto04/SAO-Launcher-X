@@ -144,7 +144,6 @@ private val CardShape = RoundedCornerShape(6.dp)
 /** Semua aksi SAO World; diimplementasikan oleh LauncherViewModel. */
 interface WorldActions {
     fun worldSlotStatus(slot: Int) {}
-    fun worldSlotEditLook(slot: Int) {}
     fun worldSlotEditLook3d(slot: Int) {}
     fun worldPreview3D(look: AvatarLook, name: String) {}
     fun worldLinkStart()
@@ -249,7 +248,7 @@ fun SaoWorldScreen(
             when (stage) {
                 WorldStage.LOGIN -> LoginPager(sound, actions::closeWorld) {
                     LoginStage(state, actions::worldSelectSlot, actions::worldDeleteSlot, actions::worldRenameSlot, actions::closeWorld, sound,
-                        onStatus = actions::worldSlotStatus, onEditLook = actions::worldSlotEditLook3d, onEditLook2d = actions::worldSlotEditLook)
+                        onStatus = actions::worldSlotStatus, onEditLook = actions::worldSlotEditLook3d)
                 }
                 WorldStage.LINKING -> LinkStartStage(actions::worldLinked, sound)
                 WorldStage.CREATE -> SaoCharacterCreator(
@@ -420,7 +419,6 @@ private fun LoginStage(
     onPlaySound: (SaoSfx) -> Unit,
     onStatus: (Int) -> Unit = {},
     onEditLook: (Int) -> Unit = {},
-    onEditLook2d: (Int) -> Unit = {},
 ) {
     val colors = SaoTheme.colors
     var selected by remember(state.activeSlot) { mutableStateOf(state.activeSlot) }
@@ -552,7 +550,6 @@ private fun LoginStage(
                                 androidx.compose.material3.DropdownMenu(expanded = menuFor == i, onDismissRequest = { menuFor = null }) {
                                     androidx.compose.material3.DropdownMenuItem(text = { Text("Status karakter") }, onClick = { menuFor = null; onStatus(i) })
                                     androidx.compose.material3.DropdownMenuItem(text = { Text("Ubah tampilan 3D") }, onClick = { menuFor = null; onEditLook(i) })
-                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Ubah tampilan 2D (chibi)") }, onClick = { menuFor = null; onEditLook2d(i) })
                                     androidx.compose.material3.DropdownMenuItem(text = { Text("Lihat akun") }, onClick = { menuFor = null; dialog = "view" to i })
                                     androidx.compose.material3.DropdownMenuItem(text = { Text("Ganti nama") }, onClick = { menuFor = null; dialog = "rename" to i })
                                     androidx.compose.material3.DropdownMenuItem(text = { Text("Hapus karakter…", color = Color(0xFFE53935)) }, onClick = { menuFor = null; dialog = "delete" to i })

@@ -90,8 +90,7 @@ private val SideGlassShape = RoundedCornerShape(topStart = 22.dp, bottomStart = 
 private val CardShape = RoundedCornerShape(14.dp)
 
 private enum class CreatorTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    IDENTITY("Identitas", Icons.Filled.Badge), FACE("Wajah", Icons.Filled.Face), HAIR("Rambut", Icons.Filled.ContentCut),
-    OUTFIT("Pakaian", com.aincrad.launcher.ui.components.OutfitIcon), WEAPON("Senjata", Icons.Filled.Gavel),
+    IDENTITY("Identitas", Icons.Filled.Badge), LOOK("Tampilan 3D", Icons.Filled.Face), WEAPON("Senjata", Icons.Filled.Gavel),
 }
 
 /** Nama senjata bawaan class (bentuk senjata mengikuti class). */
@@ -105,11 +104,9 @@ private fun CharClass.weaponName(): String = when (this) {
 }
 
 /**
- * Change Look / Buat Karakter, tata letak POTRET:
- *  - atas ±55%: panggung hutan (langit cerah, god rays, partikel cahaya, tunggul kayu) dengan avatar 3D;
- *    geser = putar 360°, cubit = zoom seluruh tubuh ↔ wajah, tombol preset pose & ekspresi;
- *  - bawah ±45%: panel kaca membulat dengan tab ikon dan grid pilihan bergambar.
- * Ras, class & gender hanya bisa dipilih saat membuat karakter baru.
+ * Buat Karakter (landscape): model 3D di kiri, identitas dan senjata di kanan.
+ * Wajah, rambut, dan pakaian diedit pada model 3D itu sendiri ([onPreview3D], godot/scripts/creator.gd);
+ * karakter yang sudah ada langsung memakai editor 3D itu tanpa layar ini.
  */
 @Composable
 fun SaoCharacterCreator(
@@ -126,67 +123,37 @@ fun SaoCharacterCreator(
     val colors = SaoTheme.colors
     var look by remember(initial) { mutableStateOf(initial) }
     var name by remember { mutableStateOf(playerName) }
-    var tab by remember { mutableStateOf(if (isFirstTime) CreatorTab.IDENTITY else CreatorTab.FACE) }
-    var yaw by remember { mutableFloatStateOf(0.35f) }
-    var zoomTarget by remember { mutableFloatStateOf(1f) }
+    var tab by remember { mutableStateOf(CreatorTab.IDENTITY) }
     var autoRotate by remember { mutableStateOf(false) }
-    var pose by remember { mutableStateOf(StagePose.IDLE) }
-    // Model 3D (dunia 3D) untuk identitas/senjata; chibi 2D untuk wajah/rambut/pakaian
-    var show3d by remember { mutableStateOf(tab == CreatorTab.IDENTITY || tab == CreatorTab.WEAPON) }
-    val zoom by animateFloatAsState(zoomTarget, tween(260), label = "zoom")
-    LaunchedEffect(autoRotate) {
-        while (autoRotate) {
-            withFrameNanos { }
-            yaw += 0.02f
-        }
-    }
     fun update(transform: (AvatarLook) -> AvatarLook) {
         onPlaySound(SaoSfx.CLICK)
         look = transform(look)
     }
-    fun focusFace() { zoomTarget = 2.5f }
-    fun focusBody() { zoomTarget = 1f }
+    fun open3d() { onPlaySound(SaoSfx.MENU_OPEN); onPreview3D(look, name.trim()) }
 
     Row(Modifier.fillMaxSize().background(Color(0xFF0B1424))) {
         // ================= Panggung (kiri 45%, landscape) =================
         Box(
             modifier = Modifier
                 .weight(0.45f)
-                .fillMaxHeight()
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoomChange, _ ->
-                        autoRotate = false
-                        yaw += pan.x / size.width * 6f
-                        zoomTarget = (zoomTarget * zoomChange).coerceIn(1f, 2.8f)
-                    }
-                },
+                .fillMaxHeight(),
         ) {
             ForestStage(Modifier.fillMaxSize())
-            val chibi: @Composable () -> Unit = {
-                SaoAvatarStage(
-                    look,
-                    Modifier.padding(bottom = 34.dp).fillMaxHeight(0.84f).aspectRatio(AVATAR_ASPECT, matchHeightConstraintsFirst = true),
-                    accent = colors.accent,
-                    yaw = yaw,
-                    zoom = zoom,
-                    pose = pose,
-                )
-            }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                if (show3d) {
-                    Char3dModel(
-                        look.charClass,
-                        Modifier.padding(bottom = 40.dp, top = 56.dp).fillMaxHeight().fillMaxWidth(0.62f),
-                        autoRotate = autoRotate,
-                        glow = colors.accent,
-                        own = when {
-                            previewReady && look == initial -> "preview"
-                            !isFirstTime && look == initial -> slotDir
-                            else -> null
-                        },
-                        fallback = chibi,
-                    )
-                } else chibi()
+                Char3dModel(
+                    look.charClass,
+                    Modifier.padding(bottom = 40.dp, top = 56.dp).fillMaxHeight().fillMaxWidth(0.9f),
+                    autoRotate = autoRotate,
+                    glow = colors.accent,
+                    own = when {
+                        previewReady && look == initial -> "preview"
+                        !isFirstTime && look == initial -> slotDir
+                        else -> null
+                    },
+                    fallback = {
+                        SaoAvatar(look, Modifier.padding(bottom = 34.dp).fillMaxHeight(0.84f).aspectRatio(AVATAR_ASPECT, matchHeightConstraintsFirst = true), accent = colors.accent)
+                    },
+                )
             }
             // Judul & tutup
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -212,33 +179,16 @@ fun SaoCharacterCreator(
                     color = Color(0xFF0B1424),
                     modifier = Modifier.clip(ChipShape)
                         .background(Brush.horizontalGradient(listOf(colors.accent, Color(0xFFFFD54F))))
-                        .clickable { onPlaySound(SaoSfx.MENU_OPEN); onPreview3D(look, name.trim()) }
+                        .clickable { open3d() }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
-                if (show3d && look != initial) {
+                if (look != initial) {
                     Text("Model 3D berubah setelah EDIT DI 3D", style = SaoTypography.itemCaption, color = Color.White,
                         modifier = Modifier.padding(top = 4.dp).clip(ChipShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp))
                 }
             }
-            // Preset pose (kiri) & ekspresi (kanan)
-            Column(Modifier.align(Alignment.CenterStart).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                StagePose.entries.forEach { p -> StageChip(p.label, pose == p) { onPlaySound(SaoSfx.CLICK); pose = p } }
-            }
-            Column(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
-                Expression.entries.forEach { e -> StageChip(e.label, look.expression == e) { focusFace(); update { it.copy(expression = e) } } }
-            }
-            // Kontrol kamera bawah
-            Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StageChip(if (show3d) "3D" else "CHIBI", show3d) { onPlaySound(SaoSfx.CLICK); show3d = !show3d }
-                RoundIcon(Icons.AutoMirrored.Filled.RotateLeft) { autoRotate = false; yaw -= 0.5f }
-                StageChip("Tubuh", zoomTarget < 1.5f) { onPlaySound(SaoSfx.CLICK); focusBody() }
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)) {
                 StageChip(if (autoRotate) "Berputar" else "360°", autoRotate) { autoRotate = !autoRotate }
-                StageChip("Wajah", zoomTarget >= 1.5f) { onPlaySound(SaoSfx.CLICK); focusFace() }
-                RoundIcon(Icons.AutoMirrored.Filled.RotateRight) { autoRotate = false; yaw += 0.5f }
             }
         }
         // ================= Panel kaca (kanan 55%) =================
@@ -260,10 +210,7 @@ fun SaoCharacterCreator(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                             .background(if (sel) colors.accent.copy(alpha = 0.22f) else Color.Transparent)
                             .clickable {
-                                onPlaySound(SaoSfx.CLICK); tab = t
-                                if (t == CreatorTab.FACE || t == CreatorTab.HAIR) focusFace() else focusBody()
-                                show3d = t == CreatorTab.IDENTITY || t == CreatorTab.WEAPON
-                                pose = if (t == CreatorTab.WEAPON) StagePose.GUARD else StagePose.IDLE
+                                if (t == CreatorTab.LOOK) open3d() else { onPlaySound(SaoSfx.CLICK); tab = t }
                             }
                             .padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -297,61 +244,31 @@ fun SaoCharacterCreator(
                             style = SaoTypography.itemCaption, color = Color(0xFFFFD54F), modifier = Modifier.padding(top = 4.dp),
                         )
                         Section("Gender")
-                        PreviewGrid(Gender.entries, look.gender, { it.label }, { look.copy(gender = it) }, colors.accent, face = false, enabled = isFirstTime) { g -> update { it.copy(gender = g) } }
+                        ChipRow(Gender.entries, look.gender, { it.label }, enabled = isFirstTime) { g -> update { it.copy(gender = g) } }
                         Section("Ras")
-                        PreviewGrid(Race.entries, look.race, { it.label }, { look.copy(race = it) }, colors.accent, face = false, enabled = isFirstTime) { r -> update { it.copy(race = r) } }
+                        ChipRow(Race.entries, look.race, { it.label }, enabled = isFirstTime) { r -> update { it.copy(race = r) } }
                         Text(look.race.description + "  ·  " + look.race.passive, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
                         BonusLine("Bonus ras", look.race.bonus)
                         Section("Class")
-                        PreviewGrid(CharClass.entries, look.charClass, { it.label }, { look.copy(charClass = it) }, colors.accent, face = false, enabled = isFirstTime) { c -> update { it.copy(charClass = c) } }
+                        ClassGrid(look.charClass, colors.accent, enabled = isFirstTime) { c -> update { it.copy(charClass = c) } }
                         Text(look.charClass.description, style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
                         BonusLine("Bonus class", look.charClass.bonus)
                         Text("Skill: ${look.charClass.skillName} — ${look.charClass.skillDescription}", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.8f))
                     }
-                    CreatorTab.FACE -> {
-                        Section("Bentuk kepala")
-                        PreviewGrid(FaceShape.entries, look.faceShape, { it.label }, { look.copy(faceShape = it) }, colors.accent, face = true) { v -> focusFace(); update { it.copy(faceShape = v) } }
-                        Section("Bentuk mata")
-                        PreviewGrid(EyeStyle.entries, look.eyeStyle, { it.label }, { look.copy(eyeStyle = it) }, colors.accent, face = true) { v -> focusFace(); update { it.copy(eyeStyle = v) } }
-                        Section("Warna mata")
-                        ColorRow(AvatarPalette.eyes, look.eyeColor) { i -> focusFace(); update { it.copy(eyeColor = i) } }
-                        Section("Ekspresi")
-                        PreviewGrid(Expression.entries, look.expression, { it.label }, { look.copy(expression = it) }, colors.accent, face = true) { v -> focusFace(); update { it.copy(expression = v) } }
-                        Section("Warna kulit")
-                        ColorRow(AvatarPalette.skin, look.skinTone) { i -> update { it.copy(skinTone = i) } }
-                    }
-                    CreatorTab.HAIR -> {
-                        Section("Gaya rambut")
-                        PreviewGrid(HairStyle.entries, look.hairStyle, { it.label }, { look.copy(hairStyle = it) }, colors.accent, face = true) { st -> focusFace(); update { it.copy(hairStyle = st) } }
-                        Section("Warna rambut")
-                        ColorRow(AvatarPalette.hair, look.hairColor) { i -> update { it.copy(hairColor = i) } }
-                    }
-                    CreatorTab.OUTFIT -> {
-                        Section("Warna pakaian")
-                        PreviewGrid(AvatarPalette.outfit.indices.toList(), look.outfitColor, { "Warna ${it + 1}" }, { look.copy(outfitColor = it) }, colors.accent, face = false) { i -> focusBody(); update { it.copy(outfitColor = i) } }
-                        if (look.charClass == CharClass.MAGE) {
-                            Section("Penutup kepala Mage")
-                            PreviewGrid(listOf(false, true), look.mageHood, { if (it) "Jubah bertudung" else "Topi penyihir" }, { look.copy(mageHood = it) }, colors.accent, face = true) { v -> focusFace(); update { it.copy(mageHood = v) } }
-                        }
-                        Text("Bentuk pakaian mengikuti class. Equipment baru bisa dipasang dari Status.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 8.dp))
-                    }
+                    CreatorTab.LOOK -> Unit
                     CreatorTab.WEAPON -> {
                         Section("Senjata class")
                         Row(
                             Modifier.fillMaxWidth().clip(CardShape).background(Color.White.copy(alpha = 0.07f)).border(1.dp, colors.accent.copy(alpha = 0.5f), CardShape).padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SaoAvatar(look, Modifier.height(110.dp).aspectRatio(AVATAR_ASPECT), accent = colors.accent, animated = false, yaw = 0.6f)
+                            Char3dModel(look.charClass, Modifier.height(130.dp).width(110.dp), startAngle = 2, glow = colors.accent)
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(look.charClass.weaponName(), style = SaoTypography.chip, color = Color.White)
                                 Text("${look.charClass.label} · Skill: ${look.charClass.skillName}", style = SaoTypography.itemCaption, color = colors.accent)
                                 Text("Bentuk senjata mengikuti class. Senjata hasil drop/beli dipasang dari Status → Equipment.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.65f))
                             }
-                        }
-                        Section("Pose pratinjau")
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(StagePose.GUARD, StagePose.ATTACK, StagePose.RUN).forEach { p -> StageChip(p.label, pose == p) { onPlaySound(SaoSfx.CLICK); pose = p } }
                         }
                     }
                 }
@@ -444,67 +361,32 @@ private fun StageChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** Grid pilihan bergambar: tiap kartu menampilkan pratinjau avatar (wajah atau seluruh tubuh). */
+/** Pilihan class dengan potret model 3D-nya. */
 @Composable
-private fun <T> PreviewGrid(
-    items: List<T>, selected: T, label: (T) -> String, preview: (T) -> AvatarLook, accent: Color,
-    face: Boolean, enabled: Boolean = true, onSelect: (T) -> Unit,
-) {
-    val cols = if (face) 4 else 3
+private fun ClassGrid(selected: CharClass, accent: Color, enabled: Boolean, onSelect: (CharClass) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(cols).forEach { row ->
+        CharClass.entries.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { item ->
-                    val sel = item == selected
+                row.forEach { c ->
+                    val sel = c == selected
+                    val img = remember(c) { Char3dFrames.frame(ctx, c, 1) }
                     Column(
                         Modifier.weight(1f).clip(CardShape)
                             .background(if (sel) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f))
                             .border(if (sel) 2.dp else 1.dp, if (sel) accent else Color.White.copy(alpha = 0.15f), CardShape)
-                            .clickable(enabled = enabled || sel) { if (enabled) onSelect(item) }
+                            .clickable(enabled = enabled) { onSelect(c) }
                             .padding(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Box(Modifier.fillMaxWidth().height(if (face) 64.dp else 96.dp).clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Color(0x334FC3F7), Color(0x11000000)))), contentAlignment = Alignment.BottomCenter) {
-                            SaoAvatar(
-                                preview(item),
-                                Modifier.fillMaxHeight(if (face) 1f else 0.98f).aspectRatio(AVATAR_ASPECT, matchHeightConstraintsFirst = true),
-                                accent = accent, animated = false, yaw = 0.3f, zoom = if (face) 2.4f else 1f,
-                            )
-                        }
-                        Text(label(item), style = SaoTypography.itemCaption, color = if (sel) accent else Color.White, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                        if (img != null) androidx.compose.foundation.Image(img, contentDescription = c.label, modifier = Modifier.height(110.dp))
+                        Text(c.label, style = SaoTypography.itemCaption, color = if (sel) accent else Color.White, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
-                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
-}
-
-@Composable
-private fun ViewChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = SaoTheme.colors
-    Text(
-        label,
-        style = SaoTypography.itemCaption,
-        color = if (selected) colors.textOnAccent else Color.White,
-        modifier = Modifier
-            .clip(ChipShape)
-            .background(if (selected) colors.accent else Color(0x99000000))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
-}
-
-@Composable
-private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(Color(0x99000000))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
 }
 
 @Composable
@@ -546,24 +428,6 @@ private fun <T> ChipRow(items: List<T>, selected: T, label: (T) -> String, enabl
             ) {
                 Text(label(item).uppercase(), style = SaoTypography.chip, color = if (isSel) colors.textOnAccent else Color.White)
             }
-        }
-    }
-}
-
-@Composable
-private fun ColorRow(palette: List<Long>, selected: Int, onSelect: (Int) -> Unit) {
-    val colors = SaoTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        palette.forEachIndexed { i, argb ->
-            val isSel = i == selected
-            Box(
-                modifier = Modifier
-                    .size(if (isSel) 34.dp else 30.dp)
-                    .clip(CircleShape)
-                    .background(Color(argb))
-                    .border(if (isSel) 3.dp else 1.dp, if (isSel) colors.accent else Color.White.copy(alpha = 0.5f), CircleShape)
-                    .clickable { onSelect(i) },
-            )
         }
     }
 }
