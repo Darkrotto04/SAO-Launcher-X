@@ -2794,6 +2794,9 @@ object L {
         m["Jenggot penuh"] = "Full beard"
         m["Jenggot panjang"] = "Long beard"
         m["Brewok tipis"] = "Stubble"
+        m["Selamat datang di Aincrad!"] = "Welcome to Aincrad!"
+        m["Kapasitas tas sudah maksimal."] = "The bag is already at its largest size."
+        m["Tas penuh. Jual, buang, atau perluas tas dulu."] = "Bag full. Sell, discard or expand it first."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

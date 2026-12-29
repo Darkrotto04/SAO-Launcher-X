@@ -1325,24 +1325,22 @@ class LauncherViewModel(
                 updateWorld { it.copy(stage = WorldStage.CREATE, banner = banner) }
                 return@launch
             }
-            // Login kembali: muncul di altar save point terakhir (kota atau area field)
-            val sp = characterRepo.character.first().savePoint
-            val area = WorldArea.entries.firstOrNull { it.name == sp }
-            val region = area?.let { com.aincrad.launcher.ui.world.field.FieldRegions.of(it) }?.takeIf { area != WorldArea.ARENA }
-            when {
-                area != null && area.city -> {
-                    com.aincrad.launcher.ui.world.requestAltarSpawn(area)
-                    enterCity(area)
-                    updateWorld { it.copy(banner = banner) }
-                }
-                area != null && region != null -> {
-                    fieldEngine().loadAtAltar(region)
-                    lastField = area
-                    updateWorld { it.copy(stage = WorldStage.FIELD, banner = null, fieldArea = area, location = area, statusOpen = false) }
-                    fieldNotice(banner + "\nKembali ke save point: ${region.name}")
-                }
-                else -> updateWorld { it.copy(stage = WorldStage.MAP, banner = banner) }
-            }
+            // Login langsung ke dunia 3D, di save point terakhir (kota awal bila belum ada)
+            val c = characterRepo.character.first()
+            val sp = WorldArea.entries.firstOrNull { it.name == c.savePoint && it != WorldArea.ARENA }
+            enter3D(sp?.takeIf { com.aincrad.launcher.ui.world.floorOpen(c, it.floor) } ?: WorldArea.TOWN, c, banner)
+        }
+    }
+
+    /** Buka dunia 3D; layar akun menunggu di belakangnya saat pemain keluar. Bila gagal: peta dunia. */
+    private fun enter3D(area: WorldArea, c: CharacterState, notice: String) {
+        val s = session3D(area, c).put("notice", com.aincrad.launcher.ui.i18n.tr(notice))
+        soundManager.play(SaoSfx.ALERT)
+        if (systemActions.launch3D(s)) {
+            updateWorld { it.copy(stage = WorldStage.LOGIN, banner = null, statusOpen = false) }
+        } else {
+            showInfo("Dunia 3D gagal dibuka.")
+            updateWorld { it.copy(stage = WorldStage.MAP, banner = notice) }
         }
     }
 
@@ -1403,7 +1401,7 @@ class LauncherViewModel(
                 closeWorld()
                 openCharacter()
             } else {
-                updateWorld { it.copy(stage = WorldStage.MAP) }
+                enter3D(WorldArea.TOWN, characterRepo.character.first(), "Selamat datang di Aincrad!")
             }
         }
     }

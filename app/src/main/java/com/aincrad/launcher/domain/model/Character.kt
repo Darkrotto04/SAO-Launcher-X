@@ -295,6 +295,16 @@ fun ItemDef.helmKind(): HelmKind {
 }
 
 @Immutable
+/** Kapasitas tas: perlengkapan yang tidak dipakai + tumpukan barang masing-masing memakai 1 slot. */
+object BagRules {
+    const val BASE = 100
+    const val STEP = 20
+    const val MAX_UP = 15
+    fun cap(up: Int) = BASE + up.coerceIn(0, MAX_UP) * STEP
+    /** Harga perluasan berikutnya (Gold); 0 = sudah maksimal. */
+    fun cost(up: Int): Long = if (up >= MAX_UP) 0L else 20_000L * (up + 1) * (up + 1)
+}
+
 data class CharacterState(
     val name: String = "Player",
     val level: Int = 1,
@@ -344,6 +354,8 @@ data class CharacterState(
     val visitedCities: Set<String> = emptySet(),
     /** Save point terakhir (nama WorldArea kota/area field); login kembali muncul di altarnya. */
     val savePoint: String = "",
+    /** Berapa kali tas diperluas (lihat [BagRules]). */
+    val bagUp: Int = 0,
     /** Slot perlengkapan yang tampilannya disembunyikan (mis. helm), statusnya tetap berlaku. */
     val hiddenGear: Set<EquipSlot> = emptySet(),
     /** Bagian zirah 3D yang disembunyikan di luar slot perlengkapan (PAULDRON, GLOVES, CAPE). */

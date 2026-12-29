@@ -182,7 +182,7 @@ internal object NpcScripts {
         val op = pick.substringBefore(":").ifBlank { "root" }
         val arg = pick.substringAfter(":", "")
         val r = when {
-            op == "bye" -> Reply(close = true)
+            op == "bye" || npc == "SYNC" -> Reply(close = true)
             npc == "elder" -> elder(repo, op)
             npc.startsWith("ROLE:") -> role(repo, NpcRole.entries.firstOrNull { it.name == npc.removePrefix("ROLE:") } ?: NpcRole.GUIDE, city, op, arg, input)
             else -> giver(repo, npc, op, arg)
@@ -429,13 +429,13 @@ internal object NpcScripts {
                     Opt(tr(it.name), "item:${it.id}", (if (it.id in c.ownedItems) ln("Dimiliki", "Owned") else price(it)) + " · LV ${it.requiredLevel} · " + stats(it) + if (c.canUse(it)) "" else " · " + tr(it.jobLabel()), col = it.rarity.hex())
                 } + back())
             }
-            "sell", "sellok" -> return sellGear(repo, op, arg)
+            "bulk" -> return Reply(close = true, cmd = JSONObject().put("sell", true))
         }
         val c = repo.now()
         return Reply(
             ln("Hei ${c.name}! Butuh pedang yang lebih tajam? Tier ${city.tiers.first}-${city.tiers.last} tersedia di sini.", "Hey ${c.name}! Need a sharper blade? Tier ${city.tiers.first}-${city.tiers.last} in stock.") + "\nGold ${g(c.col)}",
             EquipSlot.entries.map { Opt(ln("Beli ", "Buy ") + tr(it.label), "buy:${it.name}", c.equipped[it]?.let { id -> ln("Dipakai: ", "Wearing: ") + tr(ItemCatalog.get(id)?.name ?: "-") } ?: ln("Slot kosong", "Empty slot"), col = BLUE) } +
-                Opt(ln("Jual perlengkapan", "Sell equipment"), "sell", col = AMBER), toast,
+                Opt(ln("Jual perlengkapan", "Sell equipment"), "bulk", ln("Pilih banyak sekaligus, ada filter kualitas", "Pick many at once, with a quality filter"), col = AMBER), toast,
         )
     }
 
@@ -449,18 +449,6 @@ internal object NpcScripts {
         else if (!worn) o += Opt(ln("Pakai", "Equip"), "wear:${i.id}", on = c.canUse(i) && c.level >= i.requiredLevel, col = GREEN)
         o += back(from)
         return Reply(text, o, toast)
-    }
-
-    private suspend fun sellGear(repo: CharacterRepository, op: String, arg: String): Reply {
-        var toast = ""
-        if (op == "sellok") toast = repo.sellEquipment(arg)?.let { ln("Terjual: +${g(it)} Gold", "Sold: +${g(it)} Gold") } ?: ln("Tidak bisa dijual.", "Cannot be sold.")
-        else if (arg.isNotBlank()) ItemCatalog.get(arg)?.let { i ->
-            return Reply("${tr(i.name)} · ${i.rarity.label}\n${stats(i)}", listOf(Opt(ln("Jual", "Sell"), "sellok:$arg", "+${g(i.sellPrice)} Gold", col = AMBER), back("sell")))
-        }
-        val c = repo.now()
-        val l = c.ownedItems.distinct().filter { it !in c.equipped.values }.mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.rarity.ordinal }, { it.requiredLevel })).take(80)
-        return Reply(if (l.isEmpty()) ln("Tidak ada perlengkapan yang bisa dijual.", "Nothing to sell.") else ln("Mau jual yang mana? Yang sedang dipakai tidak ditampilkan.", "Which one? Worn gear is not listed."),
-            l.map { Opt(tr(it.name), "sell:${it.id}", "+${g(it.sellPrice)} Gold · ${stats(it)}", col = it.rarity.hex()) } + back(), toast)
     }
 
     private suspend fun goodsShop(repo: CharacterRepository, op: String, arg: String): Reply {
@@ -484,7 +472,7 @@ internal object NpcScripts {
     private suspend fun merchant(repo: CharacterRepository, op: String, arg: String, input: String): Reply {
         var toast = ""
         when (op) {
-            "sell", "sellok" -> return sellGear(repo, op, arg)
+            "bulk" -> return Reply(close = true, cmd = JSONObject().put("sell", true))
             "matok" -> { val (id, n) = arg.split("*"); toast = repo.sellGood(id, n.toInt())?.let { "+${g(it)} Gold" } ?: ln("Stok kurang.", "Not enough stock.") }
             "premok" -> toast = repo.buyEquipment(arg, true)?.let { tr(it) } ?: (ln("Dibeli: ", "Bought: ") + tr(ItemCatalog.get(arg)?.name ?: ""))
             "dia" -> toast = if (repo.exchangeDiamond(arg.toLong())) "+${g(arg.toLong() * 1000)} Gold" else ln("Diamond tidak cukup.", "Not enough Diamond.")
@@ -504,7 +492,7 @@ internal object NpcScripts {
         } + back(), toast)
         if (op == "change" || op == "dia") return Reply("1 Diamond = ${g(1000)} Gold\nDiamond ${g(c.diamond)} · Gold ${g(c.col)}", listOf(1L, 10L, 100L, 1000L).map { Opt(ln("Tukar $it Diamond", "Exchange $it Diamond"), "dia:$it", "+${g(it * 1000)} Gold", on = c.diamond >= it, col = AMBER) } + back(), toast)
         return Reply(ln("Wah, ${c.name}! Mau jual hasil buruan atau lihat barang langka?", "Ah, ${c.name}! Selling your haul, or after something rare?"), listOf(
-            Opt(ln("Jual bahan & barang tas", "Sell materials & bag items"), "mats", col = AMBER), Opt(ln("Jual perlengkapan", "Sell equipment"), "sell", col = AMBER),
+            Opt(ln("Jual bahan & barang tas", "Sell materials & bag items"), "mats", col = AMBER), Opt(ln("Jual perlengkapan", "Sell equipment"), "bulk", ln("Pilih banyak sekaligus, ada filter kualitas", "Pick many at once, with a quality filter"), col = AMBER),
             Opt(ln("Barang premium", "Premium goods"), "prem", "Diamond ${g(c.diamond)}", col = BLUE), Opt(ln("Tukar Diamond ke Gold", "Exchange Diamond for Gold"), "change", col = BLUE),
             Opt(ln("Tukar kode kupon", "Redeem a coupon code"), "code", col = VIOLET),
         ), toast)

@@ -49,6 +49,9 @@ object World3dSync {
                     k.has("petSkill") -> k.getJSONObject("petSkill").let { repo.setPetSkill(it.optString("pet"), it.optInt("i", -1), it.optString("id")) }
                     k.has("pet") -> repo.setActivePet(k.optString("pet").ifBlank { null })
                     k.has("bag") -> k.getJSONObject("bag").let { repo.adjustBag(it.optString("id"), it.optInt("n", 0)) }
+                    k.has("bagUp") -> repo.upgradeBag()
+                    k.has("trash") -> repo.discardEquipment(k.getJSONArray("trash").let { a -> List(a.length()) { a.getString(it) } })
+                    k.has("sellGear") -> k.getJSONArray("sellGear").let { a -> for (i in 0 until a.length()) repo.sellEquipment(a.getString(i)) }
                     k.has("equip") -> repo.equip(k.getString("equip"))
                     k.has("unequip") -> EquipSlot.entries.firstOrNull { it.name == k.getString("unequip") }?.let { repo.unequip(it) }
                     k.has("hide") -> k.getJSONObject("hide").let { repo.setPartHidden(it.optString("slot"), it.optBoolean("on")) }
@@ -71,7 +74,7 @@ object World3dSync {
                         val lv = repo.addExp((e * repo.character.first().blessingExpMul()).toLong())
                         if (lv.levelsGained > 0) level = ExpResult((level?.levelsGained ?: 0) + lv.levelsGained, lv.newLevel, (level?.points ?: 0) + lv.points)
                         ItemCatalog.get(k.optString("drop"))?.let { item ->
-                            if (!repo.grantItem(item.id)) repo.addCol(item.sellPrice) // sudah dimiliki: otomatis dijual
+                            if (!repo.grantItem(item.id)) repo.addCol(item.sellPrice) // sudah dimiliki atau tas penuh: otomatis dijual
                         }
                         BagItems.monsterMaterial[base.id]?.let { (id, chance) -> if (kotlin.random.Random.nextFloat() < chance) repo.changeBag(id, 1) }
                         notices += ready(repo.reportQuestAction(QuestType.KILL, base.id))

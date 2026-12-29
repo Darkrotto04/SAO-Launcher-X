@@ -1504,7 +1504,7 @@ func _draw_left(s: Vector2) -> void:
 			"party":
 				if pt.is_empty():
 					_txt(Vector2(x + 10, y + 30), Bridge.t("Party kosong"), 15, Color(1, 1, 1, 0.75))
-					_txt(Vector2(x + 10, y + 52), Bridge.t("Sewa teman di Kedai Petualang (Urbus)"), 12, Color(1, 1, 1, 0.5))
+					_txt(Vector2(x + 10, y + 52), Bridge.t("Sewa teman di kedai kota"), 12, Color(1, 1, 1, 0.5))
 				for i in mini(pt.size(), 3):
 					var m: Dictionary = pt[i]
 					var ry := y + 4 + i * 38
@@ -1685,6 +1685,55 @@ const MAT_ICONS := [["herb", "item_herb"], ["ore", "item_ore"], ["hide", "item_p
 var bag_tab := "all"
 var bag_sel := ""
 var bag_page := 0
+var bag_pick := false            # mode pilih banyak
+var bag_marks := {}              # id terpilih
+var bag_ask := {}                # konfirmasi: {text, act}
+const BAG_FILTERS := [["COMMON", "Common"], ["RARE", "Rare"], ["EPIC", "Epic"], ["LEGENDARY", "Legendary"], ["MYTH", "Myth"], ["GOD", "God"], ["", "Bahan"]]
+
+## Dibuka dari pandai besi / saudagar: langsung mode pilih di tab perlengkapan.
+func open_bag_sell() -> void:
+	panel = "bag"
+	bag_tab = "gear"
+	bag_page = 0
+	bag_marks.clear()
+	bag_ask = {}
+	bag_pick = true
+
+func _bag_cap_rect(s: Vector2) -> Rect2:
+	var r := _panel_rect(s)
+	return Rect2(r.position.x + 340, r.position.y + 12, 150, 34)
+
+func _bag_pick_rect(s: Vector2) -> Rect2:
+	var r := _panel_rect(s)
+	return Rect2(r.position.x + 500, r.position.y + 12, minf(210, r.size.x - 570), 34)
+
+func _bag_filter_rect(s: Vector2, i: int) -> Rect2:
+	var d := _bag_detail(s)
+	var w := (d.size.x - 38) * 0.5
+	return Rect2(d.position.x + 14 + (i % 2) * (w + 10), d.position.y + 44 + (i / 2) * 44, w, 38)
+
+func _bag_picked(list: Array) -> Array:
+	return list.filter(func(e): return bag_marks.has(str(e["id"])) and not bool(e.get("worn", false)))
+
+## Kelompok kualitas dipilih semua (atau dilepas bila semuanya sudah terpilih).
+func _bag_toggle_filter(rar: String) -> void:
+	var keep_tab := bag_tab
+	if rar != "" and bag_tab in ["use", "mat"]:
+		bag_tab = "gear"
+	var hit := _bag_entries().filter(func(e): return not bool(e.get("worn", false)) and (str(e["rarity"]) == rar if rar != "" else str(e["kind"]) == "MATERIAL"))
+	if hit.is_empty() and rar == "" and keep_tab == "gear":
+		bag_tab = "mat"
+		hit = _bag_entries().filter(func(e): return str(e["kind"]) == "MATERIAL")
+	var all: bool = not hit.is_empty() and hit.all(func(e): return bag_marks.has(str(e["id"])))
+	for e in hit:
+		if all:
+			bag_marks.erase(str(e["id"]))
+		else:
+			bag_marks[str(e["id"])] = true
+
+func _bag_confirm_rect(s: Vector2, k: int) -> Rect2:
+	var c := _panel_rect(s).get_center()
+	return Rect2(c.x + (-190.0 if k == 0 else 10.0), c.y + 34, 180, 46)
 
 const CONSUM := ["POTION", "ETHER", "ELIXIR", "TONIC"]
 
@@ -1729,7 +1778,7 @@ func _bag_entries() -> Array:
 			out.append({"id": gid, "name": str(it.get("name", gid)), "n": 1, "kind": "GEAR", "slot": str(it.get("slot", "")),
 				"icon": _bag_icon(gid, "GEAR", str(it.get("slot", ""))), "rarity": str(it.get("rarity", "COMMON")),
 				"worn": worn.has(gid), "usable": bool(it.get("usable", true)), "lv": int(it.get("lv", 1)),
-				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": 0, "desc": ""})
+				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": int(it.get("sell", 0)), "desc": ""})
 	return out
 
 func _bag_grid(s: Vector2) -> Rect2:
@@ -1785,6 +1834,14 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 	if coin:
 		draw_texture_rect(coin, Rect2(r.position.x + 110, r.position.y + 14, 28, 28), false)
 	_txt(r.position + Vector2(142, 36), _fmt_num(int(main.get("gold"))) + " G", 18, Color(1, 0.9, 0.55))
+	var used := int(main.call("bag_used"))
+	var cap := int(main.call("bag_cap"))
+	var cr := _bag_cap_rect(s)
+	draw_rect(cr, Color(0.08, 0.13, 0.22, 0.95))
+	draw_rect(Rect2(cr.position, Vector2(cr.size.x * clampf(float(used) / float(maxi(cap, 1)), 0.0, 1.0), cr.size.y)), Color(0.75, 0.22, 0.2, 0.55) if used >= cap else Color(0.25, 0.55, 0.85, 0.45))
+	draw_rect(cr, Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.6), false, 1.2)
+	_txt(cr.position + Vector2(0, 24), "%d/%d  ＋" % [used, cap] if int(Bridge.session.get("bagUpCost", 0)) > 0 else "%d/%d" % [used, cap], 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+	_pill(_bag_pick_rect(s), Bridge.t("PILIH BANYAK"), bag_pick)
 	for i in BAG_TABS.size():
 		_pill(_bag_tab_rect(s, i), Bridge.t(str(BAG_TABS[i][1])), bag_tab == str(BAG_TABS[i][0]))
 	var sel := _bag_selected(list)
@@ -1815,7 +1872,11 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 		if bool(e.get("worn", false)):
 			draw_rect(Rect2(cell.position + Vector2(4, 4), Vector2(20, 18)), Color(0.85, 0.62, 0.18, 0.95))
 			_txt(cell.position + Vector2(4, 18), "E", 13, Color(0.1, 0.06, 0.0), HORIZONTAL_ALIGNMENT_CENTER, 20)
-		var on := str(e["id"]) == bag_sel
+		if bag_pick and bag_marks.has(str(e["id"])) and not bool(e.get("worn", false)):
+			draw_rect(cell, Color(0.2, 0.75, 0.4, 0.28))
+			draw_circle(cell.position + Vector2(cell.size.x - 14, 14), 10, Color(0.2, 0.8, 0.4))
+			draw_polyline(PackedVector2Array([cell.position + Vector2(cell.size.x - 19, 14), cell.position + Vector2(cell.size.x - 15, 18), cell.position + Vector2(cell.size.x - 9, 10)]), Color.WHITE, 2.5, true)
+		var on := str(e["id"]) == bag_sel and not bag_pick
 		draw_rect(cell, GOLD if on else Color(rc.r, rc.g, rc.b, 0.45), false, 2.5 if on else 1.2)
 	if list.is_empty():
 		_txt(g.position + Vector2(0, g.size.y * 0.5), Bridge.t("(tas kosong)"), 16, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER, g.size.x)
@@ -1827,7 +1888,12 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 	var d := _bag_detail(s)
 	draw_rect(d, Color(0.05, 0.09, 0.16, 0.9))
 	draw_rect(d, Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.4), false, 1.2)
+	if bag_pick:
+		_draw_bag_pick(s, d, list)
+		_draw_bag_ask(s)
+		return
 	if sel.is_empty():
+		_draw_bag_ask(s)
 		return
 	var rc2: Color = RARITY_COL.get(str(sel["rarity"]), Color(0.9, 0.95, 1.0))
 	var big := _icon(str(sel["icon"]))
@@ -1863,11 +1929,99 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 		_pill(_bag_btn(s, 0), Bridge.t("PAKAI"), true)
 	elif kind == "GEAR":
 		_pill(_bag_btn(s, 0), Bridge.t("LEPAS") if bool(sel["worn"]) else Bridge.t("PAKAI"), bool(sel["usable"]) or bool(sel["worn"]))
-	if int(sel["sell"]) > 0:
-		_pill(_bag_btn(s, 1), Bridge.t("JUAL 1"), true)
-		_pill(_bag_btn(s, 2), Bridge.t("JUAL SEMUA"), true)
+	if kind == "GEAR":
+		if not bool(sel["worn"]):
+			_pill(_bag_btn(s, 1), Bridge.t("JUAL"), bool(main.call("in_city")))
+			_pill(_bag_btn(s, 2), Bridge.t("BUANG"), false)
+	else:
+		if int(sel["sell"]) > 0:
+			_pill(_bag_btn(s, 1), Bridge.t("JUAL 1"), true)
+			_pill(_bag_btn(s, 2), Bridge.t("JUAL SEMUA"), true)
+		_pill(_bag_trash_rect(s), Bridge.t("BUANG"), false)
+	_draw_bag_ask(s)
+
+func _bag_trash_rect(s: Vector2) -> Rect2:
+	var d := _bag_detail(s)
+	return Rect2(d.end.x - 114, d.position.y + 96, 100, 36)
+
+## Panel kanan pada mode pilih banyak: filter kualitas, jumlah, total harga, JUAL / BUANG.
+func _draw_bag_pick(s: Vector2, d: Rect2, list: Array) -> void:
+	_txt(d.position + Vector2(14, 30), Bridge.t("Pilih cepat menurut kualitas"), 15, GOLD, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28)
+	for i in BAG_FILTERS.size():
+		var rar := str(BAG_FILTERS[i][0])
+		var fr := _bag_filter_rect(s, i)
+		var c: Color = RARITY_COL.get(rar, Color(0.62, 0.75, 0.6))
+		draw_rect(fr, Color(c.r, c.g, c.b, 0.20))
+		draw_rect(fr, Color(c.r, c.g, c.b, 0.9), false, 1.5)
+		_txt(fr.position + Vector2(0, 26), Bridge.t(str(BAG_FILTERS[i][1])), 15, c.lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, fr.size.x)
+	var pk := _bag_picked(list)
+	var v := 0
+	for e in pk:
+		v += int(e["sell"]) * int(e["n"])
+	var y := d.position.y + 44 + 4 * 44 + 24
+	_txt(Vector2(d.position.x + 14, y), Bridge.t("Terpilih") + ": %d" % pk.size(), 18, Color.WHITE)
+	_txt(Vector2(d.position.x + 14, y + 28), Bridge.t("Harga jual") + ": " + _fmt_num(v) + " G", 16, Color(1, 0.9, 0.55), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28)
+	if not bool(main.call("in_city")):
+		_txt(Vector2(d.position.x + 14, y + 54), Bridge.t("Menjual hanya bisa di kota"), 14, Color(1, 0.6, 0.5), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28)
+	_pill(_bag_btn(s, 0), Bridge.t("JUAL YANG DIPILIH"), not pk.is_empty() and v > 0 and bool(main.call("in_city")))
+	_pill(_bag_btn(s, 1), Bridge.t("BUANG"), false)
+	_pill(_bag_btn(s, 2), Bridge.t("BATAL PILIH"), false)
+
+func _draw_bag_ask(s: Vector2) -> void:
+	if bag_ask.is_empty():
+		return
+	var pr := _panel_rect(s)
+	draw_rect(pr, Color(0, 0, 0, 0.6))
+	var c := pr.get_center()
+	var box := Rect2(c.x - 230, c.y - 90, 460, 186)
+	draw_rect(box, Color(0.06, 0.10, 0.18, 0.99))
+	draw_rect(box, GOLD, false, 2.0)
+	draw_multiline_string(_font, box.position + Vector2(18, 38), str(bag_ask["text"]), HORIZONTAL_ALIGNMENT_CENTER, box.size.x - 36, _fs(15), 3, Color.WHITE)
+	_pill(_bag_confirm_rect(s, 0), Bridge.t("YA"), true)
+	_pill(_bag_confirm_rect(s, 1), Bridge.t("BATAL"), false)
+
+## Minta konfirmasi lalu jual / buang.
+func _bag_request(list: Array, sell: bool) -> void:
+	if list.is_empty():
+		return
+	if sell and not bool(main.call("in_city")):
+		toast(Bridge.t("Menjual hanya bisa di kota"))
+		return
+	var v := 0
+	var top := 0
+	for e in list:
+		v += int(e["sell"]) * int(e["n"])
+		if str(e["rarity"]) in ["LEGENDARY", "MYTH", "GOD"]:
+			top += 1
+	var t: String = (Bridge.t("Jual") + " %d " + Bridge.t("barang") + "?  +%s G") % [list.size(), _fmt_num(v)] if sell else (Bridge.t("Buang") + " %d " + Bridge.t("barang") + "? " + Bridge.t("Tidak bisa dikembalikan.")) % list.size()
+	if list.size() == 1:
+		t = str(list[0]["name"]) + "\n" + t
+	if top > 0:
+		t += "\n⚠ " + Bridge.t("Termasuk Legendary ke atas") + ": %d" % top
+	bag_ask = {"text": t, "do": func():
+		main.call("bag_remove_many", list, sell)
+		bag_marks.clear()}
 
 func _bag_press(s: Vector2, p: Vector2) -> void:
+	if not bag_ask.is_empty():
+		var act: Callable = bag_ask["do"]
+		if _bag_confirm_rect(s, 0).has_point(p):
+			bag_ask = {}
+			act.call()
+		elif _bag_confirm_rect(s, 1).has_point(p):
+			bag_ask = {}
+		return
+	if _bag_cap_rect(s).has_point(p):
+		var cost := int(Bridge.session.get("bagUpCost", 0))
+		if cost <= 0:
+			toast(Bridge.t("Kapasitas tas sudah maksimal"))
+		else:
+			bag_ask = {"text": "%s +%d slot?\n%s G" % [Bridge.t("Perluas tas"), int(Bridge.session.get("bagStep", 20)), _fmt_num(cost)], "do": func(): main.call("bag_upgrade")}
+		return
+	if _bag_pick_rect(s).has_point(p):
+		bag_pick = not bag_pick
+		bag_marks.clear()
+		return
 	for i in BAG_TABS.size():
 		if _bag_tab_rect(s, i).has_point(p):
 			bag_tab = str(BAG_TABS[i][0])
@@ -1886,15 +2040,45 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 		var idx := bag_page * per + k
 		if idx < list.size() and _bag_cell(s, k).has_point(p):
 			var e: Dictionary = list[idx]
+			if bag_pick:
+				if bool(e.get("worn", false)):
+					toast(Bridge.t("Sedang dipakai"))
+				elif bag_marks.has(str(e["id"])):
+					bag_marks.erase(str(e["id"]))
+				else:
+					bag_marks[str(e["id"])] = true
+				return
 			# ketuk dua kali item yang sama = pakai (potion)
 			if str(e["id"]) == bag_sel and str(e["kind"]) in CONSUM:
 				main.get("player").call("use_item", str(e["id"]))
 			bag_sel = str(e["id"])
 			return
+	if bag_pick:
+		for i in BAG_FILTERS.size():
+			if _bag_filter_rect(s, i).has_point(p):
+				_bag_toggle_filter(str(BAG_FILTERS[i][0]))
+				return
+		if _bag_btn(s, 0).has_point(p):
+			_bag_request(_bag_picked(list).filter(func(e): return int(e["sell"]) > 0), true)
+		elif _bag_btn(s, 1).has_point(p):
+			_bag_request(_bag_picked(list), false)
+		elif _bag_btn(s, 2).has_point(p):
+			bag_marks.clear()
+		return
 	var sel := _bag_selected(list)
 	if sel.is_empty():
 		return
 	var kind := str(sel["kind"])
+	if kind == "GEAR" and not bool(sel["worn"]):
+		if _bag_btn(s, 1).has_point(p):
+			_bag_request([sel], true)
+			return
+		if _bag_btn(s, 2).has_point(p):
+			_bag_request([sel], false)
+			return
+	if kind != "GEAR" and _bag_trash_rect(s).has_point(p):
+		_bag_request([sel], false)
+		return
 	if _bag_btn(s, 0).has_point(p):
 		if kind in CONSUM:
 			main.get("player").call("use_item", str(sel["id"]))
@@ -1904,7 +2088,7 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 			else:
 				main.call("equip_item", str(sel["id"]))
 		return
-	if int(sel["sell"]) > 0:
+	if int(sel["sell"]) > 0 and kind != "GEAR":
 		if _bag_btn(s, 1).has_point(p):
 			main.call("sell_item", str(sel["id"]), 1)
 		elif _bag_btn(s, 2).has_point(p):
@@ -2318,7 +2502,7 @@ func _draw_team(s: Vector2, r: Rect2) -> void:
 			_bar(Rect2(rr.end.x - 280, rr.position.y + 26, 260, 10), hr, Color(0.35, 0.85, 0.45))
 			y += 70
 		if pt.is_empty():
-			_txt(Vector2(r.position.x + 20, y + 24), Bridge.t("Sewa teman party di Kedai Petualang (Urbus) · maks 3"), 15, Color(1, 1, 1, 0.65))
+			_txt(Vector2(r.position.x + 20, y + 24), Bridge.t("Sewa teman party di Kedai Petualang · maks 3"), 15, Color(1, 1, 1, 0.65))
 	else:
 		_txt(Vector2(r.position.x + 20, y + 10), Bridge.t("Belum bergabung dengan guild"), 20, Color(1, 1, 1, 0.85))
 		_txt(Vector2(r.position.x + 20, y + 40), Bridge.t("Guild (buat, cari, undang, obrolan guild) hadir bersama mode online."), 15, Color(1, 1, 1, 0.6))
@@ -2952,7 +3136,7 @@ func _draw_tab_party(s: Vector2, p: Node3D) -> void:
 		if i >= pt.size():
 			_glass_box(cr, Color(0.5, 0.6, 0.7))
 			_txt(Vector2(cr.position.x, cr.get_center().y - 10), "+", 46, Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
-			_txt(Vector2(cr.position.x, cr.get_center().y + 30), Bridge.t("Rekrut di Kedai Petualang (Urbus)"), 13, Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+			_txt(Vector2(cr.position.x, cr.get_center().y + 30), Bridge.t("Rekrut di Kedai Petualang"), 13, Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
 			continue
 		var m: Dictionary = pt[i]
 		var role := str(m.get("role", ""))

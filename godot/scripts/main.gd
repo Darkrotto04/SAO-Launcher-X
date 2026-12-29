@@ -147,6 +147,10 @@ func _ready() -> void:
 	if not Areas.is_field(start) and not Areas.is_city(start):
 		start = "PLAINS"
 	load_area(start, "")
+	var note := str(Bridge.session.get("notice", ""))
+	if note != "":
+		hud.toast(note)
+		hud.feed(note)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -1017,6 +1021,9 @@ func mall_buy(i: int) -> void:
 		return
 	var o: Dictionary = offers[i]
 	var price := int(o["price"])
+	if o["id"] != "pack" and int(Bridge.bag.get(str(o["id"]), {}).get("n", 0)) <= 0 and bag_used() >= bag_cap():
+		hud.toast(Bridge.t("Tas penuh"))
+		return
 	if gold < price:
 		hud.toast(Bridge.t("Gold tidak cukup") + " (%d Gold)" % price)
 		return
@@ -1574,6 +1581,8 @@ func _run_cmd(c: Dictionary) -> void:
 	if c.has("heal"):
 		player.set("hp", player.get("max_hp"))
 		player.set("mp", player.get("max_mp"))
+	if c.has("sell"):
+		hud.call("open_bag_sell")
 	if c.has("map"):
 		hud.call("toggle_panel", "fmap")
 	if c.has("warp"):
@@ -1770,10 +1779,84 @@ func on_kill(m: Node3D) -> void:
 	quest_progress("KILL", str(rep["mob"]))
 	hud.feed("+%d EXP   +%d Gold" % [rep["exp"], rep["col"]])
 	if drop != "":
+		if not _owns_gear(drop) and bag_used() >= bag_cap():
+			hud.feed(Bridge.t("Tas penuh: drop dijual otomatis"))
+		_sync_t = 1.5
 		hud.feed("%s: %s" % [Bridge.t("Dapat"), drop.replace("u_", "").replace("_", " ").capitalize()])
 	fx.call("number", m.position + Vector3(0, float(m.get("height")) + 1.0, 0), "+%d EXP" % rep["exp"], 4)
 	if target == m:
 		target = null
+
+## Slot tas terpakai: perlengkapan yang tidak dipakai + tumpukan barang.
+func bag_used() -> int:
+	var worn: Array = (Bridge.session.get("equipped", {}) as Dictionary).values()
+	var n := 0
+	for it in Bridge.session.get("gear", []):
+		if it is Dictionary and not worn.has(str(it.get("id", ""))):
+			n += 1
+	for id in Bridge.bag:
+		if int(Bridge.bag[id].get("n", 0)) > 0:
+			n += 1
+	return n
+
+func bag_cap() -> int:
+	return int(Bridge.session.get("bagCap", 100))
+
+func _owns_gear(id: String) -> bool:
+	for it in Bridge.session.get("gear", []):
+		if it is Dictionary and str(it.get("id", "")) == id:
+			return true
+	return false
+
+func bag_upgrade() -> void:
+	var cost := int(Bridge.session.get("bagUpCost", 0))
+	if cost <= 0 or gold < cost:
+		hud.toast(Bridge.t("Gold tidak cukup") if cost > 0 else Bridge.t("Kapasitas tas sudah maksimal"))
+		return
+	gold -= cost
+	var step := int(Bridge.session.get("bagStep", 20))
+	var cap := bag_cap() + step
+	Bridge.session["bagCap"] = cap
+	# harga berikutnya mengikuti BagRules.cost (Kotlin): 20.000 × tingkat²
+	var up := (cap - 100) / step
+	Bridge.session["bagUpCost"] = 0 if up >= 15 else 20000 * (up + 1) * (up + 1)
+	Bridge.report_event({"bagUp": 1})
+	hud.toast(Bridge.t("Kapasitas tas") + ": %d" % cap)
+
+func in_city() -> bool:
+	return Areas.is_city(area_id)
+
+## Buang atau jual sekumpulan isi tas. list = [{id, kind, n, sell}].
+func bag_remove_many(list: Array, sell: bool) -> void:
+	var ids := []
+	var v := 0
+	var count := 0
+	for e in list:
+		if str(e["kind"]) == "GEAR":
+			ids.append(str(e["id"]))
+			v += int(e["sell"])
+			count += 1
+		elif not sell or int(e["sell"]) > 0:
+			if Bridge.bag_remove(str(e["id"]), int(e["n"])):
+				v += int(e["sell"]) * int(e["n"])
+				if sell:
+					Bridge.report_event({"gold": int(e["sell"]) * int(e["n"])})
+				count += 1
+	if not ids.is_empty():
+		Bridge.report_event({"sellGear" if sell else "trash": ids})
+		var keep := []
+		for it in Bridge.session.get("gear", []):
+			if it is Dictionary and not ids.has(str(it.get("id", ""))):
+				keep.append(it)
+		Bridge.session["gear"] = keep
+	if sell:
+		gold += v
+		hud.feed("💰 %s: %d  +%d G" % [Bridge.t("Terjual"), count, v])
+		hud.toast("%s: %d  ·  +%d G" % [Bridge.t("Terjual"), count, v])
+	else:
+		hud.toast("%s: %d" % [Bridge.t("Dibuang"), count])
+
+var _sync_t := 0.0
 
 func on_player_dead() -> void:
 	revive_t = REVIVE_TIME
@@ -1792,6 +1875,15 @@ func _process(delta: float) -> void:
 		_smoke_step()
 	var stick: Vector2 = hud.move
 	_collect_bodies()
+	if _sync_t > 0.0:
+		# drop baru: ambil ulang isi tas dari launcher begitu layanan senggang
+		_sync_t -= delta
+		if _sync_t <= 0.0:
+			if Bridge.service_busy or hud.call("dialog_open"):
+				_sync_t = 1.0
+			else:
+				_svc_quiet = true
+				Bridge.service({"npc": "SYNC", "pick": "", "input": "", "area": area_id})
 	if hud.attack_held:
 		player.call("attack")
 	elif auto_on:

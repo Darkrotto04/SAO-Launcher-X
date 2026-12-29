@@ -90,12 +90,12 @@ object World3dSession {
             .put("gear", org.json.JSONArray().also { arr ->
                 // Semua perlengkapan milik pemain (yang dipakai lebih dulu) + pratinjau ATK/DEF/HP bila dipakai (dihitung launcher)
                 val worn = c.equipped.values.toSet()
-                c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(140).forEach { it ->
+                c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(500).forEach { it ->
                     val usable = c.canUse(it) && c.level >= it.requiredLevel
                     val pv = c.copy(equipped = c.equipped + (it.slot to it.id))
                     arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.name)).put("slot", it.slot.name)
                         .put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
-                        .put("usable", usable).put("pAtk", pv.attack).put("pDef", pv.defense).put("pHp", pv.maxHp)
+                        .put("sell", it.sellPrice).put("usable", usable).put("pAtk", pv.attack).put("pDef", pv.defense).put("pHp", pv.maxHp)
                         .put("rA", it.attack + (it.bonus[StatType.STR] ?: 0) * 2 + (it.bonus[StatType.DEX] ?: 0))
                         .put("rD", it.defense + (it.bonus[StatType.VIT] ?: 0) + (it.bonus[StatType.AGI] ?: 0) / 2.0)
                         .put("rH", (it.bonus[StatType.VIT] ?: 0) * 10))
@@ -154,6 +154,9 @@ object World3dSession {
                     if (n > 0) arr.put(org.json.JSONObject().put("id", id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name)).put("n", n))
                 }
             })
+            .put("bagCap", com.aincrad.launcher.domain.model.BagRules.cap(c.bagUp))
+            .put("bagStep", com.aincrad.launcher.domain.model.BagRules.STEP)
+            .put("bagUpCost", com.aincrad.launcher.domain.model.BagRules.cost(c.bagUp))
             .put("look", look3d(c.look))
             .put("mounts", org.json.JSONArray().also { arr ->
                 com.aincrad.launcher.domain.model.Mounts.all.filter { it.id in c.ownedMounts }.forEach { m ->

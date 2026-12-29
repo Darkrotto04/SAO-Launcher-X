@@ -151,12 +151,47 @@ class CharacterRepository(context: Context) {
         store.edit { it[KEY_COL] = ((it[KEY_COL] ?: 0L) + amount).coerceAtLeast(0L) }
     }
 
+    /** Masih ada slot kosong di tas? */
+    private fun bagRoom(prefs: Preferences): Boolean {
+        val worn = decodeEquipped(prefs).values.toSet()
+        val used = decodeOwned(prefs).distinct().count { it !in worn } + decodeBag(prefs).count { it.value > 0 }
+        return used < com.aincrad.launcher.domain.model.BagRules.cap(prefs[KEY_BAG_UP] ?: 0)
+    }
+
+    /** Perluas tas satu tingkat. @return pesan error, atau null bila berhasil. */
+    suspend fun upgradeBag(): String? {
+        var error: String? = null
+        store.edit { prefs ->
+            val up = prefs[KEY_BAG_UP] ?: 0
+            val cost = com.aincrad.launcher.domain.model.BagRules.cost(up)
+            val bal = prefs[KEY_COL] ?: 0L
+            when {
+                cost <= 0L -> error = "Kapasitas tas sudah maksimal."
+                bal < cost -> error = "Gold tidak cukup."
+                else -> {
+                    prefs[KEY_COL] = bal - cost
+                    prefs[KEY_BAG_UP] = up + 1
+                }
+            }
+        }
+        return error
+    }
+
+    /** Buang perlengkapan (tidak bisa dikembalikan). Yang sedang dipakai diabaikan. */
+    suspend fun discardEquipment(ids: Collection<String>) {
+        store.edit { prefs ->
+            val gone = ids.toSet() - decodeEquipped(prefs).values.toSet()
+            prefs[KEY_OWNED] = decodeOwned(prefs).filter { it !in gone }.joinToString(",")
+        }
+    }
+
+    /** @return true bila item masuk tas; false bila sudah dimiliki atau tas penuh (pemanggil menjualnya). */
     suspend fun grantItem(itemId: String): Boolean {
         if (ItemCatalog.get(itemId) == null) return false
         var added = false
         store.edit { prefs ->
             val owned = decodeOwned(prefs)
-            if (itemId !in owned) {
+            if (itemId !in owned && bagRoom(prefs)) {
                 prefs[KEY_OWNED] = (owned + itemId).joinToString(",")
                 added = true
             }
@@ -221,6 +256,10 @@ class CharacterRepository(context: Context) {
                 error = "Kamu sudah memiliki ${item.name}."
                 return@edit
             }
+            if (!bagRoom(prefs)) {
+                error = BAG_FULL
+                return@edit
+            }
             if (withDiamond) {
                 val bal = prefs[KEY_DIAMOND] ?: 0L
                 if (item.diamondPrice <= 0 || bal < item.diamondPrice) {
@@ -267,8 +306,12 @@ class CharacterRepository(context: Context) {
                 error = "Gold tidak cukup."
                 return@edit
             }
-            prefs[KEY_COL] = bal - cost
             val bag = decodeBag(prefs).toMutableMap()
+            if ((bag[goodId] ?: 0) <= 0 && !bagRoom(prefs)) {
+                error = BAG_FULL
+                return@edit
+            }
+            prefs[KEY_COL] = bal - cost
             bag[goodId] = (bag[goodId] ?: 0) + qty
             prefs[KEY_BAG] = encodeBag(bag)
         }
@@ -334,6 +377,7 @@ class CharacterRepository(context: Context) {
         store.edit { prefs ->
             val bag = decodeBag(prefs).toMutableMap()
             val next = (bag[itemId] ?: 0) + delta
+            if (delta > 0 && (bag[itemId] ?: 0) <= 0 && !bagRoom(prefs)) return@edit // tas penuh
             if (next >= 0) {
                 if (next == 0) bag.remove(itemId) else bag[itemId] = next
                 prefs[KEY_BAG] = encodeBag(bag)
@@ -1186,6 +1230,7 @@ class CharacterRepository(context: Context) {
             visitedCities = prefs[KEY_VISITED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             companions = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() && com.aincrad.launcher.domain.model.Companions.get(it) != null }.orEmpty(),
             savePoint = prefs[KEY_SAVE_POINT] ?: "",
+            bagUp = prefs[KEY_BAG_UP] ?: 0,
             w3dState = prefs[KEY_W3D] ?: "",
             hiddenParts = prefs[KEY_HIDE_GEAR]?.split(",")?.filter { it in HIDE_PARTS }?.toSet() ?: emptySet(),
             hiddenGear = prefs[KEY_HIDE_GEAR]?.split(",")?.mapNotNull { n -> EquipSlot.entries.firstOrNull { it.name == n } }?.toSet() ?: emptySet(),
@@ -1294,6 +1339,8 @@ class CharacterRepository(context: Context) {
         val KEY_SKIN = intPreferencesKey("skin_tone")
         val KEY_HAIRSTYLE = stringPreferencesKey("hair_style")
         val KEY_BAG = stringPreferencesKey("bag")
+        val KEY_BAG_UP = intPreferencesKey("bag_up")
+        const val BAG_FULL = "Tas penuh. Jual, buang, atau perluas tas dulu."
         val KEY_DIAMOND = longPreferencesKey("diamond")
         val KEY_REDEEMED = stringPreferencesKey("redeemed_codes")
         const val DIAMOND_TO_GOLD = 1_000L
