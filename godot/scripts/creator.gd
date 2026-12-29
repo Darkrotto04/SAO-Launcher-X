@@ -98,7 +98,7 @@ func _draw_ui() -> void:
 			y = _swatches(pr, y, "skin")
 		"hair":
 			y = _section(pr, y, Bridge.t("Gaya rambut"))
-			y = _chips(pr, y, opts.get("styles", []), "style")
+			y = _chips(pr, y, _styles(), "style")
 			y = _section(pr, y + 8, Bridge.t("Warna rambut"))
 			y = _swatches(pr, y, "hair")
 		"outfit":
@@ -124,6 +124,12 @@ func _section(pr: Rect2, y: float, title: String) -> float:
 	ui.draw_rect(Rect2(pr.position.x + 18, y + 4, 4, 22), Color(0.45, 0.8, 1.0))
 	ui.draw_string(_font(), Vector2(pr.position.x + 30, y + 22), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.85, 0.92, 1.0))
 	return y + 36
+
+func _styles() -> Array:
+	var all: Array = opts.get("styles", [])
+	if str(idx.get("gender", "MALE")) == "FEMALE":
+		return all
+	return all.filter(func(e): return str(e.get("id", "")) != "TWIN_TAILS")
 
 func _chips(pr: Rect2, y: float, list: Array, key: String, cols := 3) -> float:
 	var w := (pr.size.x - 30 - (cols - 1) * 8) / cols
@@ -175,6 +181,12 @@ func _tap(action: String, v) -> void:
 			_apply()
 		"style", "gender", "race", "eyeStyle", "expression", "face", "body", "tallness", "beard":
 			idx[action] = str(v)
+			if action == "gender":
+				# kumis/jenggot hanya laki-laki, gaya kuncir dua hanya perempuan
+				if str(v) == "FEMALE":
+					idx["beard"] = "NONE"
+				elif str(idx.get("style", "")) == "TWIN_TAILS":
+					idx["style"] = "PONYTAIL"
 			_apply()
 			_set_tab(tab)
 

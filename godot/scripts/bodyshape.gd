@@ -106,7 +106,7 @@ static func reshape(key: String, mesh: ArrayMesh, sk: Skeleton3D, type: String, 
 # Kumis & jenggot: potongan kulit wajah di sekitar mulut, dirapatkan jaringnya lalu ditebalkan
 # ---------------------------------------------------------------------------
 
-const BEARDS := ["NONE", "MUSTACHE", "GOATEE", "FULL", "LONG"]
+const BEARDS := ["NONE", "MUSTACHE", "GOATEE", "STUBBLE", "FULL", "LONG"]
 
 static func beard(key: String, face: MeshInstance3D, head: Transform3D, kind: String, shape: Dictionary, names: Dictionary) -> ArrayMesh:
 	var id := "beard|%s|%s|%s" % [key, kind, shape]
@@ -164,8 +164,14 @@ static func beard(key: String, face: MeshInstance3D, head: Transform3D, kind: St
 				chin = minf(chin, t[i].y)
 	var put := func(p: Vector3, n: Vector3) -> void:
 		var e: float = maxf(inside.call(p), 0.0)
-		var full := 0.0045 if kind == "MUSTACHE" else 0.0065
-		var q := p + n * (0.0012 + minf(e * 0.9, full))
+		var full: float = {"MUSTACHE": 0.0034, "GOATEE": 0.0040, "STUBBLE": 0.0}.get(kind, 0.0055)
+		var q := p + n * (0.0009 + minf(e * 0.6, full))
+		# UV: helai rambut memancar dari bawah hidung ke dagu dan rahang; UV2.x = jarak ke tepi (mm) untuk ujung helai
+		if p.y - lip.y > -0.004 and absf(p.x) < 0.036:
+			st.set_uv(Vector2((p.y - lip.y) * 26.0 + absf(p.x) * 7.0, 0.35 + absf(p.x) * 9.0))
+		else:
+			st.set_uv(Vector2(atan2(p.x, p.z - lip.z + 0.075) * 1.9, 0.30 + clampf((lip.y + 0.03 - p.y) * 6.0, 0.0, 0.6)))
+		st.set_uv2(Vector2(float(inside.call(p)) * 1000.0, 0.0))
 		if kind in ["LONG", "GOATEE"]:
 			# ujung dagu ditarik ke bawah menjadi runcing
 			var low := smoothstep(lip.y - 0.018, chin, p.y) * smoothstep(0.050, 0.0, absf(p.x)) * smoothstep(lip.z - 0.075, lip.z - 0.02, p.z)
@@ -196,7 +202,7 @@ static func beard(key: String, face: MeshInstance3D, head: Transform3D, kind: St
 			for q in [[t[0], m01, m20, t[3], n01, n20], [m01, t[1], m12, n01, t[4], n12], [m20, m12, t[2], n20, n12, t[5]], [m01, m12, m20, n01, n12, n20]]:
 				stack.append([q, it[1] + 1])
 			continue
-		if e0 + e1 + e2 < 0.0:
+		if maxf(e0, maxf(e1, e2)) < 0.0:
 			continue
 		for i in 3:
 			put.call(t[i], t[3 + i])

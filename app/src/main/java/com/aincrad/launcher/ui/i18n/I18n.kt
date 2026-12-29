@@ -2793,6 +2793,7 @@ object L {
         m["Janggut tipis"] = "Goatee"
         m["Jenggot penuh"] = "Full beard"
         m["Jenggot panjang"] = "Long beard"
+        m["Brewok tipis"] = "Stubble"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

@@ -105,7 +105,7 @@ enum class BodyType(val label: String) { SLIM("Langsing"), IDEAL("Ideal"), MUSCU
 
 enum class BodyHeight(val label: String) { SHORT("Pendek"), MEDIUM("Sedang"), TALL("Tinggi") }
 
-enum class Beard(val label: String) { NONE("Tanpa"), MUSTACHE("Kumis"), GOATEE("Janggut tipis"), FULL("Jenggot penuh"), LONG("Jenggot panjang") }
+enum class Beard(val label: String) { NONE("Tanpa"), MUSTACHE("Kumis"), GOATEE("Janggut tipis"), STUBBLE("Brewok tipis"), FULL("Jenggot penuh"), LONG("Jenggot panjang") }
 
 /** Palet warna yang bisa dipilih (ARGB). */
 object AvatarPalette {

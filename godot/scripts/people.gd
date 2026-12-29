@@ -48,7 +48,7 @@ static func look_for(name: String, over := {}) -> Dictionary:
 			"eye": EYES[r.randi() % EYES.size()], "outfit": CLOTHS[r.randi() % CLOTHS.size()], "skin": SKINS[r.randi() % SKINS.size()],
 			"eyeStyle": ["ROUND", "SHARP", "SLEEPY", "ROUND"][r.randi() % 4], "face": ["ROUND", "OVAL", "SLIM"][r.randi() % 3],
 			"expression": ["SMILE", "NEUTRAL", "SMILE", "GRIN"][r.randi() % 4], "tall": r.randf_range(0.92, 1.08), "body": BODIES[r.randi() % BODIES.size()],
-			"beard": "NONE" if female or r.randf() < 0.45 else ["MUSTACHE", "GOATEE", "FULL", "LONG"][r.randi() % 4]}
+			"beard": "NONE" if female or r.randf() < 0.45 else ["MUSTACHE", "GOATEE", "STUBBLE", "STUBBLE", "FULL", "LONG"][r.randi() % 6]}
 	for k in over:
 		lk[k] = over[k]
 	return lk

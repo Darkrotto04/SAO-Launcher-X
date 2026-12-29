@@ -615,7 +615,7 @@ func _ready() -> void:
 			"genders": [{"id": "MALE", "label": "Pria"}, {"id": "FEMALE", "label": "Wanita"}], "races": [], "raceFree": false,
 			"bodies": [{"id": "SLIM", "label": "Langsing"}, {"id": "IDEAL", "label": "Ideal"}, {"id": "MUSCULAR", "label": "Kekar"}, {"id": "CHUBBY", "label": "Agak gemuk"}, {"id": "FAT", "label": "Gemuk"}],
 			"heights": [{"id": "SHORT", "label": "Pendek"}, {"id": "MEDIUM", "label": "Sedang"}, {"id": "TALL", "label": "Tinggi"}],
-			"beards": [{"id": "NONE", "label": "Tanpa"}, {"id": "MUSTACHE", "label": "Kumis"}, {"id": "GOATEE", "label": "Janggut tipis"}, {"id": "FULL", "label": "Jenggot penuh"}, {"id": "LONG", "label": "Jenggot panjang"}]}
+			"beards": [{"id": "NONE", "label": "Tanpa"}, {"id": "MUSTACHE", "label": "Kumis"}, {"id": "GOATEE", "label": "Janggut tipis"}, {"id": "STUBBLE", "label": "Brewok tipis"}, {"id": "FULL", "label": "Jenggot penuh"}, {"id": "LONG", "label": "Jenggot panjang"}]}
 	lang = str(session.get("lang", "id"))
 	var st = JSON.parse_string(str(session.get("w3d", "{}")))
 	if typeof(st) == TYPE_DICTIONARY:

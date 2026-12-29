@@ -505,7 +505,19 @@ def main():
 
     short, short_img = hair("short", fumi)
     medium, medium_img = hair("medium", hm)
-    hair("shoulder", shibu)
+    # jepit rambut (3 potong kecil di pelipis) dipisah: hanya tampil pada perempuan
+    def is_clip(q):
+        lo, hi = q["pos"].min(0), q["pos"].max(0)
+        return len(q["pos"]) < 80 and lo[0] > 0.05 and lo[1] > 0.09 and hi[1] < 0.16 and (hi - lo).max() < 0.04
+
+    clip = hair_prims(shibu, is_clip)
+    ps = hair_prims(shibu, lambda q: not is_clip(q))
+    img = shrink(gray(shibu.image(ps[0][1])), 512)
+    parts = [("Hair", cat([p for p, _ in ps]), img, True)]
+    if clip:
+        parts.append(("HairClip", cat([p for p, _ in clip]), shrink(gray(shibu.image(clip[0][1])), 128), True))
+    static_glb(dst + "/hair_shoulder.glb", "Hair", parts)
+    print("clip", len(clip))
     hair("long", shino)
     hair("twin_tails", hf, lambda q: not is_ear(q))
     ears = hair_prims(hf, is_ear)

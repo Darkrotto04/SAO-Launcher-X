@@ -95,6 +95,22 @@ void light() {
 	DIFFUSE_LIGHT += k * ATTENUATION * LIGHT_COLOR / PI;
 }
 """
+const BEARD_FN := """
+float hs(float x) { return fract(sin(x * 127.1) * 43758.5); }
+float strand(vec2 u, float n) {
+	float x = u.x * n + sin(u.y * 9.0 + floor(u.x * n) * 1.7) * 0.22;
+	float i = floor(x);
+	float f = abs(fract(x) - 0.5) * 2.0;
+	return (0.35 + 0.65 * hs(i)) * (1.0 - f * f);
+}
+"""
+const BEARD_ALPHA := """
+	float st = max(strand(UV, 34.0), strand(UV + vec2(0.37, 0.0), 57.0) * 0.9);
+	ALBEDO *= 0.72 + 0.45 * st;
+	float e = UV2.x;
+	float a0 = smoothstep(0.0, fade, e + (st - 0.62) * fade * 0.9);
+	ALPHA = dense * a0 * mix(0.55 + 0.45 * st, 1.0, smoothstep(fade * 0.6, fade * 1.6, e) * step(0.6, dense));
+"""
 const CAPE_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
@@ -329,8 +345,12 @@ static func _shader(kind: String) -> Shader:
 		match kind:
 			"cape":
 				s.code = CAPE_SHADER
+			"hide":
+				s.code = "shader_type spatial;\nrender_mode unshaded, shadows_disabled;\nvoid vertex() { VERTEX = vec3(0.0); }\nvoid fragment() { discard; }"
 			"blend":
 				s.code = SHADER % [", depth_draw_never, shadows_disabled", "ALPHA = a.a;"]
+			"beard":
+				s.code = (SHADER % [", depth_draw_always, shadows_disabled", BEARD_ALPHA]).replace("uniform float helm = 0.0;", "uniform float helm = 0.0;\nuniform float dense = 0.9;\nuniform float fade = 4.0;" + BEARD_FN)
 			"cut":
 				s.code = SHADER % ["", "ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = 0.45;"]
 			_:
@@ -471,9 +491,11 @@ func _make_beard(kind: String, hair: Color) -> void:
 	for k in ["SAO_FaceRound", "SAO_FaceSlim"]:
 		if _base_shape.has(k):
 			sh[k] = _base_shape[k]
-	var m := _mat(null, "solid", 0, Color.WHITE, 0.3)
-	m.set_shader_parameter("mode", 3)
-	m.set_shader_parameter("paint", hair.darkened(0.08))
+	# tekstur helai dan warna sama dengan rambut kepala; tepinya menipis seperti ujung bulu
+	var m := _mat(null, "beard", 1, hair.darkened(0.45) if kind == "STUBBLE" else hair, 0.2)
+	m.set_shader_parameter("albedo_tex", load(DIR + "hair_shoulder_Hair.png"))
+	m.set_shader_parameter("dense", {"STUBBLE": 0.50, "MUSTACHE": 0.90, "GOATEE": 0.88}.get(kind, 0.94))
+	m.set_shader_parameter("fade", {"STUBBLE": 9.0, "MUSTACHE": 2.2, "GOATEE": 3.0}.get(kind, 5.0))
 	var mi := MeshInstance3D.new()
 	mi.name = "Sao_Beard"
 	mi.mesh = BodyShape.beard(_built, face, sk.get_bone_global_rest(sk.find_bone("J_Bip_C_Head")), kind, sh, _shape)
@@ -580,6 +602,9 @@ func _make_cape() -> void:
 	at.add_child(cape)
 
 func _make_hair(style: String, hair: Color, race: String) -> void:
+	var female := str(look.get("gender", "MALE")) == "FEMALE"
+	if not female and style == "TWIN_TAILS":
+		style = "PONYTAIL"        # gaya dan aksesori khusus perempuan
 	for c in head_at.get_children():
 		head_at.remove_child(c)
 		c.free()
@@ -598,6 +623,11 @@ func _make_hair(style: String, hair: Color, race: String) -> void:
 			for i in (mi as MeshInstance3D).mesh.get_surface_count():
 				var base := (mi as MeshInstance3D).mesh.surface_get_material(i)
 				if str(base.resource_name) == "Tie":
+					continue
+				if str(base.resource_name) == "HairClip" and not female:
+					var none := _mat(base, "blend", 0, Color.WHITE)
+					none.shader = _shader("hide")
+					(mi as MeshInstance3D).set_surface_override_material(i, none)
 					continue
 				var m := _mat(base, "cut", 1, hair, 0.15)
 				m.set_shader_parameter("sway", 1.0)
