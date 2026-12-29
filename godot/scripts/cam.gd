@@ -59,7 +59,7 @@ func _place(world: Node3D) -> void:
 	var p := look + off
 	if world:
 		# jangan masuk ke dalam rumah: berhenti di depan dinding
-		p = look.lerp(p, _wall_t(look, p))
+		p = look.lerp(p, _wall_t(world, look, p))
 		# jangan masuk ke dalam bukit: periksa beberapa titik di sepanjang garis pandang
 		for k in 4:
 			var t := 0.25 + k * 0.25
@@ -80,7 +80,7 @@ var _houses_of := 0
 var _open := 1.0
 
 ## Bagian garis pandang (0-1) yang bebas dari bangunan (lingkaran rintangan besar, tinggi 9 m).
-func _wall_t(a: Vector3, b: Vector3) -> float:
+func _wall_t(world: Node, a: Vector3, b: Vector3) -> float:
 	var list: Array = world.get("solid_circles")
 	if list.size() != _houses_n or world.get_instance_id() != _houses_of:
 		_houses_n = list.size()
