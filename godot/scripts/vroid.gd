@@ -459,6 +459,8 @@ func apply_look(lk: Dictionary) -> void:
 	_make_beard(str(lk.get("beard", "NONE")) if not female else "NONE", hair)
 	_push_shapes(0.0)
 	_retarget()
+	if not _gear_args.is_empty() and not _armor_sig.ends_with("|" + body_type):
+		callv("set_gear", _gear_args)      # zirah dipotong ulang mengikuti badan baru
 
 var body_type := "IDEAL"
 var hip_add := 0.0          # tambahan lebar pinggul untuk sabuk zirah
@@ -675,7 +677,9 @@ func show_cape(on: bool) -> void:
 ## Zirah yang dipakai: look {slot: kelangkaan}, hidden = bagian yang disembunyikan pemain.
 var _armor := {}
 var _armor_sig := ""
+var _gear_args: Array = []
 func set_gear(gl: Dictionary, hidden: Array, style := "") -> void:
+	_gear_args = [gl, hidden, style]
 	var sig := "%s|%s|%s|%s" % [gl, _built, style, body_type]
 	if sig != _armor_sig:
 		_armor_sig = sig

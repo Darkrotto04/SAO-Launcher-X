@@ -220,7 +220,8 @@ build and release, and the rules the owner has set.
 - HUD: `_fs()` scales text (setting "Ukuran tulisan"); hub icons in two rows left of the minimap, QUEST/MAP/BAG/AUTO under it; area and floor maps are
   transparent (`_map_a`), the World Map is not.
 - `bodyshape.gd`: body types SLIM/IDEAL/MUSCULAR/CHUBBY/FAT move the vertices of the `Body` mesh with one position-based field, so skin, clothes and the
-  armour shells (cut from the result) stay aligned; `tallness` SHORT/MEDIUM/TALL; beards (`beard` MUSTACHE/GOATEE/FULL/LONG) are cut from the face mesh.
+  armour shells (cut from the result) stay aligned; `tallness` SHORT/MEDIUM/TALL; beards (`beard` MUSTACHE/GOATEE/STUBBLE/FULL/LONG) are cut from the face mesh and use the head
+  hair texture with thinning strand edges (shader kind `beard`). Owner rule: beards are for men only; TWIN_TAILS and the hair clip (`HairClip`) for women only.
   Kotlin: `BodyType`, `BodyHeight`, `Beard` in `AvatarLook` (keys `body_type`, `body_height`, `beard`); editor tab BADAN in `creator.gd`; random for NPCs in `people.gd`.
 
 ## Last released

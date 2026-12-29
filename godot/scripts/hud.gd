@@ -896,11 +896,12 @@ func _draw() -> void:
 	var p: Node3D = main.get("player")
 	if p == null:
 		return
-	draw_set_transform(Vector2(-3, -3), 0.0, Vector2(1.2, 1.2))
-	_raw_text = true
-	_draw_player_frame(p, s)
-	_raw_text = false
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if not panel in MAP_PANELS:
+		draw_set_transform(Vector2(-3, -3), 0.0, Vector2(1.2, 1.2))
+		_raw_text = true
+		_draw_player_frame(p, s)
+		_raw_text = false
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if panel in MAP_PANELS:
 		# peta besar: HUD lain disembunyikan supaya peta dan dunia di belakangnya terbaca
 		_draw_panel(s, p)
