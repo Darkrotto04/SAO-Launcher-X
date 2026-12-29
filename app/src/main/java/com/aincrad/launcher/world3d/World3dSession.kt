@@ -62,7 +62,7 @@ object World3dSession {
                 com.aincrad.launcher.domain.model.StatType.entries.forEach { st -> o.put(st.name, c.totalOf(st)) }
             })
             .put("skills", org.json.JSONArray().also { arr ->
-                c.scrollSlots.forEach { sk ->
+                c.skillSlots.forEach { sk ->
                     if (sk == null) arr.put(org.json.JSONObject.NULL) else arr.put(
                         org.json.JSONObject()
                             .put("id", sk.name).put("name", sk.label)

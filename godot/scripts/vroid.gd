@@ -9,6 +9,7 @@ extends Node3D
 const Chars = preload("res://scripts/chars.gd")
 const Look = preload("res://scripts/look.gd")
 const Armor = preload("res://scripts/armor.gd")
+const Weapons = preload("res://scripts/weapons.gd")
 const DIR := "res://assets/vroid/"
 const DROP := ["_Head", "_Body", "_ArmLeft", "_ArmRight", "_LegLeft", "_LegRight", "_Cape", "_Helmet", "_Hood", "_Head_Hooded", "Barbarian_Hat"]
 const HEIGHT := {"MALE": 1.78, "FEMALE": 1.66}
@@ -231,9 +232,53 @@ func _attach(root: Node3D, ap: AnimationPlayer, cls_name: String) -> void:
 					t.origin *= 0.5
 				(c as Node3D).transform = t
 				if c is MeshInstance3D:
-					_slim_handle(c)
+					if Weapons.FORMS.has(str(c.name)):
+						_arms.append(c)
+						_forge(c, "", "COMMON")
+					else:
+						_slim_handle(c)
 	_src_hips = src.find_bone("hips")
 	_slot_bone = [src.find_bone("handslot.r"), src.find_bone("handslot.l")]
+
+## Senjata yang dipakai: mesh KayKit diganti model Weapons (bentuk dari id barang, logam dari kelangkaan).
+var _arms: Array = []
+var _bow: Node3D = null
+const ARM_UNIT := 0.53     # skala slot tangan terhadap meter
+
+func _forge(mi: MeshInstance3D, id: String, rarity: String) -> void:
+	var nm := str(mi.name)
+	var key := id + "|" + rarity
+	if mi.get_meta("forge", "") == key:
+		return
+	var form := Weapons.form_of(nm, id)
+	var mesh := Weapons.baked(form, Weapons.theme_of(id, rarity) if id != "" else "STEEL", float(Weapons.FORMS[nm][1]) / ARM_UNIT)
+	if mesh == null:
+		_slim_handle(mi)
+		return
+	mi.set_meta("forge", key)
+	mi.remove_meta("orig_mats") if mi.has_meta("orig_mats") else null
+	for i in mi.get_surface_override_material_count():
+		mi.set_surface_override_material(i, null)
+	mi.mesh = mesh
+	if nm == "2H_Crossbow":
+		# busur dipegang tangan kiri, tegak menghadap ke depan (diatur di _retarget)
+		if mi.get_parent() != slot_l:
+			mi.get_parent().remove_child(mi)
+			slot_l.add_child(mi)
+		mi.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+		_bow = mi
+	elif nm.contains("Shield"):
+		mi.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.10 / ARM_UNIT))
+	else:
+		mi.transform = Transform3D.IDENTITY
+
+## Dipanggil saat perlengkapan berubah: {"WEAPON": [id, kelangkaan], "SHIELD": [...]}.
+func set_arms(eq: Dictionary) -> void:
+	for a in _arms:
+		if not is_instance_valid(a):
+			continue
+		var e: Array = eq.get("SHIELD" if str(a.name).contains("Shield") else "WEAPON", ["", "COMMON"])
+		_forge(a, str(e[0]), str(e[1]))
 
 ## Gagang senjata KayKit dibuat untuk tangan kartun: terlalu tebal, dan gagang pedang besar terlalu pendek untuk
 ## dua tangan. Vertex gagang dirampingkan; gagang pedang besar dipanjangkan ke atas (animasi KayKit menaruh
@@ -245,7 +290,7 @@ const HANDLE := {
 	"2H_Staff": [0.60, 0.12, -9.0, 0.68, 0.0], "1H_Wand": [0.25, 0.09, -9.0, 0.70, 0.0], "Knife": [0.06, 0.08, -9.0, 0.70, 0.0], "Knife_Offhand": [0.06, 0.08, -9.0, 0.70, 0.0],
 }
 ## letak tangan kiri di gagang (ruang senjata)
-const LEFT_GRIP := {"2H_Sword": 0.38, "2H_Axe": 0.36, "2H_Staff": 0.40}
+const LEFT_GRIP := {"2H_Sword": 0.27, "2H_Axe": 0.40, "2H_Staff": 0.40}
 static var _slim := {}
 
 func _slim_handle(mi: MeshInstance3D) -> void:
@@ -708,6 +753,19 @@ func _retarget() -> void:
 		var palm := hand * Vector3((-0.075 if i == 0 else 0.075), -0.026, 0.004)
 		var b := src.get_bone_global_pose(_slot_bone[i]).basis.orthonormalized()
 		slot.transform = Transform3D(b.scaled(Vector3.ONE * src_scale * (0.70 if i == 0 else 0.74) * _grip), palm * _scale)
+	var held_l: Node3D = null
+	for c in slot_l.get_children():
+		if (c as Node3D).visible and (c == _bow or str(c.name).contains("Shield")):
+			held_l = c
+	if held_l and tuck < 0.3:
+		# perisai & busur: tegak, menghadap ke depan-luar mengikuti dada (bukan putaran telapak)
+		var ks := slot_l.scale.x
+		var ch := sk.get_bone_global_pose(sk.find_bone("J_Bip_C_UpperChest")).basis.orthonormalized()
+		var want := ch * Vector3(0.0 if held_l == _bow else 0.55, 0, 1.0)
+		want.y = 0.0
+		var arm := sk.get_bone_global_pose(_hand[1]).origin - sk.get_bone_global_pose(sk.get_bone_parent(_hand[1])).origin
+		var upv := (Vector3.UP + Vector3(0, 0, 0.0 if held_l == _bow else clampf(arm.normalized().z * 0.25, -0.2, 0.3))).normalized()
+		slot_l.basis = Basis.looking_at(-want.normalized(), upv).scaled(Vector3.ONE * ks)
 	slot_r.scale = slot_r.scale * maxf(1.0 - tuck * 1.6, 0.01)      # senjata tidak menyapu tanah saat berguling
 	slot_l.scale = slot_l.scale * maxf(1.0 - tuck * 1.6, 0.01)
 	if cape:

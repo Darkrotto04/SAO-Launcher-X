@@ -416,9 +416,12 @@ data class CharacterState(
 
     val secondSkillDef: ScrollSkill? get() = scrollSlots.firstOrNull()
     /** 4 slot skill gulungan (null = kosong). Disimpan "A,B,C,D" di [secondSkill]. */
-    val scrollSlots: List<ScrollSkill?> get() {
+    val scrollSlots: List<ScrollSkill?> get() = skillSlots.take(4)
+
+    /** Semua slot skill dunia 3D: [SKILL_GROUPS] kelompok berisi 4 slot; kelompok pertama = [scrollSlots]. */
+    val skillSlots: List<ScrollSkill?> get() {
         val ids = secondSkill.orEmpty().split(",")
-        return List(4) { i -> ScrollSkill.get(ids.getOrNull(i))?.takeIf { if (it.isJob) it.jobUsable(this) else it.name in learnedScrolls } }
+        return List(SKILL_SLOTS) { i -> ScrollSkill.get(ids.getOrNull(i))?.takeIf { if (it.isJob) it.jobUsable(this) else it.name in learnedScrolls } }
     }
 
     /** Skill job class ini (semua rank; yang terkunci tetap terdaftar). */
@@ -559,6 +562,8 @@ data class CharacterState(
 
     companion object {
         const val MAX_LEVEL = 200
+        const val SKILL_GROUPS = 6
+        const val SKILL_SLOTS = SKILL_GROUPS * 4
         /** Nama akun Game Master dan pengali statistiknya. */
         const val GM_NAME = "Darkrotto"
         const val GM_POWER = 3

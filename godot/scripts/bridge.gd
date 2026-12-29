@@ -16,6 +16,12 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Kelompok": "Group",
+	"KELOMPOK": "GROUP",
+	"SLOT": "SLOT",
+	"dipanggil": "summoned",
+	"KEMBALIKAN KE TAS": "RETURN TO BAG",
+	"PANGGIL": "SUMMON",
 	"Tawon Baja": "Steel Hornet",
 	"Slime Madu": "Honey Slime",
 	"Alpha Serigala": "Alpha Wolf",

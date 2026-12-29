@@ -53,7 +53,7 @@ object World3dSync {
                     k.has("unequip") -> EquipSlot.entries.firstOrNull { it.name == k.getString("unequip") }?.let { repo.unequip(it) }
                     k.has("hide") -> k.getJSONObject("hide").let { repo.setPartHidden(it.optString("slot"), it.optBoolean("on")) }
                     k.has("slot") -> k.getJSONObject("slot").let { sl ->
-                        if (sl.optInt("i", -1) in 0..3) repo.setScrollSlot(sl.getInt("i"), sl.optString("id").ifBlank { null })
+                        repo.setScrollSlot(sl.optInt("i", -1), sl.optString("id").ifBlank { null })
                     }
                     k.has("gold") -> k.optLong("gold").takeIf { it > 0 }?.let { repo.addCol(it) }
                     k.has("spend") -> k.optLong("spend").takeIf { it > 0 }?.let { repo.addCol(-it) }

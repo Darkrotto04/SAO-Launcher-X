@@ -920,12 +920,12 @@ class CharacterRepository(context: Context) {
 
     private fun slotsOf(prefs: Preferences): MutableList<String> {
         val raw = prefs[KEY_SECOND].orEmpty().split(",")
-        return MutableList(4) { raw.getOrNull(it).orEmpty() }
+        return MutableList(CharacterState.SKILL_SLOTS) { raw.getOrNull(it).orEmpty() }
     }
 
-    /** Pasang (id) atau lepas (null) skill gulungan di slot 0..3; bila sudah di slot lain, ditukar. */
+    /** Pasang (id) atau lepas (null) skill di slot 0..23 (kelompok × 4 + slot); bila sudah di slot lain, ditukar. */
     suspend fun setScrollSlot(slot: Int, id: String?) {
-        if (slot !in 0..3) return
+        if (slot !in 0 until CharacterState.SKILL_SLOTS) return
         store.edit { prefs ->
             val s = slotsOf(prefs)
             if (id == null) { s[slot] = "" } else {

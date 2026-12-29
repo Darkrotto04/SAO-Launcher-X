@@ -103,3 +103,151 @@ static func make(n: String, theme: String, scale := 1.0, node_name := "") -> Nod
 	root.set_meta("length", box.size.y * k)
 	inst.free()
 	return root
+
+# ---------------------------------------------------------------- mesh siap pakai untuk rig pemain
+
+static var _baked := {}
+
+## ArrayMesh dengan bilah searah +Y dan genggaman di titik asal, panjang `length` satuan. Bahan sesuai tema.
+static func baked(n: String, theme: String, length: float) -> ArrayMesh:
+	var k := "%s|%s|%.3f" % [n, theme, length]
+	if _baked.has(k):
+		return _baked[k]
+	var out := ArrayMesh.new()
+	if n.begins_with("Staff") or n.begins_with("Scepter"):
+		out = _staff(n, theme, length)
+	else:
+		var node := make(n, theme, 1.0)
+		if node == null:
+			return null
+		var mi: MeshInstance3D = node.get_child(0)
+		var f := length / maxf(float(node.get_meta("length")), 0.01)
+		var xf := Transform3D(Basis().scaled(Vector3.ONE * f), Vector3.ZERO) * mi.transform
+		for i in mi.mesh.get_surface_count():
+			var st := SurfaceTool.new()
+			st.append_from(mi.mesh, i, xf)
+			st.commit(out)
+			out.surface_set_material(out.get_surface_count() - 1, mi.get_surface_override_material(i))
+		node.free()
+	_baked[k] = out
+	return out
+
+static func _cyl(r0: float, r1: float, h: float, seg := 10) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.bottom_radius = r0
+	c.top_radius = r1
+	c.height = h
+	c.radial_segments = seg
+	c.rings = 1
+	return c
+
+static func _tor(r: float, t: float) -> TorusMesh:
+	var m := TorusMesh.new()
+	m.inner_radius = r - t
+	m.outer_radius = r + t
+	m.rings = 28
+	m.ring_segments = 8
+	return m
+
+## Tongkat & tongkat suci buatan sendiri: gagang berulir, cincin logam, kepala berkristal. Varian 0-2.
+static func _staff(n: String, theme: String, length: float) -> ArrayMesh:
+	var v := int(n.right(1)) if n.right(1).is_valid_int() else 0
+	var sc := n.begins_with("Scepter")
+	var parts := {"grip": [], "trim": [], "blade": [], "edge": []}
+	var up := Basis.IDENTITY
+	var face := Basis(Vector3(1, 0, 0), PI * 0.5)     # cincin menghadap ke depan
+	# ukuran dasar: tongkat 1,75 · tongkat suci 0,95; genggaman di y = 0
+	var lo := -0.62 if not sc else -0.16
+	var hi := 0.86 if not sc else 0.52
+	parts["grip"].append([_cyl(0.017, 0.021, hi - lo), Transform3D(up, Vector3(0, (hi + lo) * 0.5, 0))])
+	parts["trim"].append([_cyl(0.004, 0.026, 0.09), Transform3D(up, Vector3(0, lo - 0.03, 0))])
+	for y in [lo + 0.05, -0.10, 0.10, hi - 0.12, hi]:
+		parts["trim"].append([_tor(0.023, 0.006), Transform3D(up, Vector3(0, y, 0))])
+	for i in 7:
+		parts["trim"].append([_tor(0.0215, 0.0025), Transform3D(Basis(Vector3(1, 0, 0), 0.35), Vector3(0, -0.075 + i * 0.025, 0))])
+	parts["blade"].append([_cyl(0.022, 0.045, 0.10), Transform3D(up, Vector3(0, hi + 0.05, 0))])
+	var hy := hi + (0.24 if not sc else 0.19)
+	var g := SphereMesh.new()
+	g.radius = 0.052 if not sc else 0.040
+	g.height = 0.19 if v != 1 else 0.11
+	g.radial_segments = 6
+	g.rings = 2 if v != 1 else 6
+	parts["edge"].append([g, Transform3D(up, Vector3(0, hy, 0))])
+	match v:
+		0:  # bulan sabit: cincin terbuka + dua taji
+			parts["blade"].append([_tor(0.135 if not sc else 0.10, 0.012), Transform3D(face, Vector3(0, hy, 0))])
+			parts["trim"].append([_tor(0.105 if not sc else 0.078, 0.005), Transform3D(face, Vector3(0, hy, 0))])
+			for s in [-1.0, 1.0]:
+				parts["blade"].append([_cyl(0.016, 0.0, 0.17), Transform3D(Basis(Vector3(0, 0, 1), -s * 0.55), Vector3(s * (0.15 if not sc else 0.11), hy + 0.10, 0))])
+			parts["blade"].append([_cyl(0.014, 0.0, 0.15), Transform3D(up, Vector3(0, hy + (0.21 if not sc else 0.17), 0))])
+		1:  # cakar naga menggenggam bola
+			for i in 4:
+				var a := i * TAU / 4.0 + 0.4
+				var d := Vector3(cos(a), 0, sin(a))
+				var ax := d.cross(Vector3.UP).normalized()
+				parts["blade"].append([_cyl(0.015, 0.010, 0.14), Transform3D(Basis(ax, -0.55), Vector3(0, hy - 0.09, 0) + d * 0.055)])
+				parts["blade"].append([_cyl(0.010, 0.0, 0.15), Transform3D(Basis(ax, 0.40), Vector3(0, hy + 0.035, 0) + d * 0.066)])
+		_:  # sayap cahaya + lingkaran halo
+			parts["trim"].append([_tor(0.085, 0.005), Transform3D(Basis(Vector3(1, 0, 0), 0.25), Vector3(0, hy + 0.12, 0))])
+			for s in [-1.0, 1.0]:
+				for i in 4:
+					var ln := 0.24 - i * 0.045
+					var ang := 0.35 + i * 0.36
+					var dir := Vector3(s * sin(ang), cos(ang), 0)
+					parts["blade"].append([_cyl(0.017, 0.0, ln, 6), Transform3D(Basis(Vector3(0, 0, 1), -s * ang).scaled_local(Vector3(1, 1, 0.45)), Vector3(s * 0.045, hy - 0.05, 0) + dir * ln * 0.5)])
+	var k := length / ((hy + 0.3) - lo)
+	var out := ArrayMesh.new()
+	for p in parts:
+		if parts[p].is_empty():
+			continue
+		var st := SurfaceTool.new()
+		for e in parts[p]:
+			var t: Transform3D = e[1]
+			st.append_from(e[0], 0, Transform3D(Basis().scaled(Vector3.ONE * k), Vector3.ZERO) * t)
+		st.commit(out)
+		out.surface_set_material(out.get_surface_count() - 1, mat(theme, p) if p != "edge" else _gem(theme))
+	return out
+
+static func _gem(theme: String) -> StandardMaterial3D:
+	var k := theme + "gem"
+	if not _mats.has(k):
+		var t: Array = THEME.get(theme, THEME["STEEL"])
+		var g := Color.html(t[4])
+		var c := Color(g.r, g.g, g.b) if g.a > 0.0 else Color(0.35, 0.75, 1.0)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c.lightened(0.25)
+		m.roughness = 0.08
+		m.metallic_specular = 0.9
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = 1.6
+		_mats[k] = m
+	return _mats[k]
+
+## Bentuk senjata per jenis node rig KayKit: nama node → [varian, panjang (m)]
+const FORMS := {
+	"1H_Sword": [["Sword", "Sword_2", "Sword_3", "ShortSword", "Sword_Golden", "Katana"], 1.02], "1H_Sword_Offhand": [["Sword_2", "Sword", "Sword_3"], 1.0],
+	"2H_Sword": [["Claymore", "Sword_Big", "Sword_Big2"], 1.62], "1H_Axe": [["Axe", "Axe_Small", "Hammer_Small"], 0.95], "1H_Axe_Offhand": [["Axe_Small", "Axe"], 0.8],
+	"2H_Axe": [["Axe_Double", "Hammer_Double", "Scythe"], 1.42], "Knife": [["Dagger", "Dagger_2"], 0.52], "Knife_Offhand": [["Dagger", "Dagger_2"], 0.52],
+	"2H_Staff": [["Staff0", "Staff1", "Staff2"], 1.72], "1H_Wand": [["Scepter0", "Scepter2", "Scepter1"], 0.92], "2H_Crossbow": [["Bow_Golden", "Bow_Wooden", "Bow_Evil", "Bow_Wooden2"], 1.35],
+	"Round_Shield": [["Shield_Heater", "Shield_Heater_2", "Shield_Celtic_Golden", "Shield_Round", "Shield_Round_2"], 0.82],
+	"Barbarian_Round_Shield": [["Shield_Round_2", "Shield_Round"], 0.78], "Badge_Shield": [["Shield_Heater"], 0.8], "Rectangle_Shield": [["Shield_Heater_2"], 0.85], "Spike_Shield": [["Shield_Round"], 0.8],
+}
+const RARITY_THEME := {"COMMON": "IRON", "RARE": "STEEL", "EPIC": "SHADOW", "LEGENDARY": "GOLD", "MYTH": "BLOOD", "GOD": "HOLY"}
+const WORDS := [["frost", "FROST"], ["ice", "FROST"], ["mirror", "FROST"], ["tide", "FROST"], ["ghost", "FROST"], ["shadow", "SHADOW"], ["dark", "SHADOW"], ["night", "SHADOW"], ["whisper", "SHADOW"],
+	["ember", "BLOOD"], ["fire", "BLOOD"], ["flame", "BLOOD"], ["blood", "BLOOD"], ["overlord", "BLOOD"], ["bronze", "BRONZE"], ["copper", "BRONZE"], ["foreman", "BRONZE"],
+	["gold", "GOLD"], ["queen", "HONEY"], ["honey", "HONEY"], ["holy", "HOLY"], ["light", "HOLY"], ["moss", "MOSS"], ["eldroot", "MOSS"], ["wood", "MOSS"], ["steel", "STEEL"]]
+
+static func theme_of(id: String, rarity: String) -> String:
+	for w in WORDS:
+		if id.contains(w[0]):
+			return w[1]
+	return RARITY_THEME.get(rarity, "STEEL")
+
+## Bentuk dari id barang: kata di id menentukan (katana, claymore, ...), selain itu tetap acak per id.
+static func form_of(node: String, id: String) -> String:
+	var l: Array = FORMS[node][0]
+	for w in [["katana", "Katana"], ["claymore", "Claymore"], ["great", "Sword_Big"], ["scythe", "Scythe"], ["hammer", "Hammer_Double"], ["mace", "Hammer_Small"]]:
+		if id.contains(w[0]) and w[1] in l:
+			return w[1]
+	return l[absi(id.hash()) % l.size()] if id != "" else l[0]

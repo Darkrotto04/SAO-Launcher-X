@@ -236,6 +236,8 @@ func load_area(id: String, from: String) -> void:
 		summon_pet(str(Bridge.session["pet"]))
 	elif pet_node:
 		pet_node.position = player.position + Vector3(1.5, 0, -1.5)
+	if mount_out:
+		call_mount(mount_out_id, player.position + Vector3(3.0, 0, -1.0))
 	_gate_cool = 1.5
 	gate_progress = 0.0
 	world.call("update_grass", player.position)
@@ -304,11 +306,45 @@ func _find_in(key: String, id: String) -> Dictionary:
 func active_ride(tab: String) -> String:
 	return riding_id if tab == "mount" else pet_id
 
+## Tunggangan yang dipanggil keluar tetapi belum dinaiki: berdiri dan mengikuti pemain (mount_pet.gd).
+var mount_out: Node3D = null
+var mount_out_id := ""
+const MountOutScript = preload("res://scripts/mount_out.gd")
+
+func call_mount(id: String, at := Vector3.INF) -> void:
+	if mount_out:
+		mount_out.queue_free()
+		mount_out = null
+	mount_out_id = ""
+	var e := _find_in("mounts", id)
+	if e.is_empty():
+		return
+	mount_out = MountOutScript.new()
+	mount_out.call("setup", str(e.get("kind", "HORSE")), str(e.get("name", "")))
+	add_child(mount_out)
+	mount_out_id = id
+	var side := Vector3(cos(float(player.get("yaw"))), 0, -sin(float(player.get("yaw")))) * 3.0
+	mount_out.position = at if at != Vector3.INF else player.position + side
+	mount_out.position.y = float(world.call("height_at", mount_out.position.x, mount_out.position.z))
+	mount_out.rotation.y = float(player.get("yaw"))
+	if at == Vector3.INF:
+		fx.call("burst", mount_out.position + Vector3(0, 1.2, 0), Color(1.0, 0.9, 0.6), 22, 4.0)
+		hud.feed("🐎 " + str(e.get("name", "")) + " · " + Bridge.t("dipanggil"))
+		Bridge.report_event({"mount": id})
+
+## Pemain turun (tombol, skill, atau serangan): tunggangan tetap berdiri di tempatnya.
+func on_dismount(at: Vector3) -> void:
+	if riding_id != "" and _stack.is_empty() and not _loading:
+		var id := riding_id
+		riding_id = ""
+		call_mount(id, at)
+
 func ride(id: String) -> void:
 	if id == "":
 		player.call("dismount")
 		riding_id = ""
 		return
+	call_mount("")
 	var e := _find_in("mounts", id)
 	if e.is_empty():
 		return
@@ -697,12 +733,18 @@ func unequip_slot(slot: String) -> void:
 		hud.feed(Bridge.t("Dilepas") + ": " + Bridge.t({"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}.get(slot, slot)))
 
 ## Pasang skill [id] ke slot i (id kosong = lepas). Slot lain yang memakai skill sama ditukar.
+## Pasang skill di slot i kelompok aktif (id "" = lepas). Satu skill hanya boleh di satu slot: bila sudah
+## terpasang di slot atau kelompok lain, isinya bertukar tempat.
 func assign_slot(i: int, id: String) -> void:
-	var slots: Array = player.get("slots")
+	var all: Array = player.get("all_slots")
+	var at := int(player.get("group")) * 4 + i
+	if at >= all.size():
+		return
 	if id == "":
-		if slots[i] is Dictionary:
-			slots[i] = null
-			Bridge.report_event({"slot": {"i": i, "id": ""}})
+		if all[at] is Dictionary:
+			all[at] = null
+			player.call("_view_slots")
+			Bridge.report_event({"slot": {"i": at, "id": ""}})
 			hud.toast(Bridge.t("Skill dilepas dari slot") + " %d" % (i + 1))
 		return
 	var d := {}
@@ -711,17 +753,13 @@ func assign_slot(i: int, id: String) -> void:
 			d = it.duplicate()
 	if d.is_empty():
 		return
-	# jeda skill ikut slotnya: ganti skill di tengah pertarungan tidak menghapus cooldown
-	var cds: Array = player.get("slot_cd")
-	for k in 4:
-		if k != i and slots[k] is Dictionary and str(slots[k].get("id", "")) == id:
-			slots[k] = slots[i]
-			var c0 = cds[k]
-			cds[k] = cds[i]
-			cds[i] = c0
-	slots[i] = d
-	Bridge.report_event({"slot": {"i": i, "id": id}})
-	hud.feed("✦ %s → Slot %d" % [str(d.get("name", "")), i + 1])
+	for k in all.size():
+		if k != at and all[k] is Dictionary and str(all[k].get("id", "")) == id:
+			all[k] = all[at]
+	all[at] = d
+	player.call("_view_slots")
+	Bridge.report_event({"slot": {"i": at, "id": id}})
+	hud.feed("✦ %s → %s %d · Slot %d" % [str(d.get("name", "")), Bridge.t("Kelompok"), int(player.get("group")) + 1, i + 1])
 
 func setting_value(key: String):
 	match key:
@@ -1108,6 +1146,8 @@ func _do_action() -> void:
 		"npc":
 			# semua percakapan NPC (quest, toko, tempa, kandang, guru kelas, bank, ...) berjalan di sini
 			talk_npc(str(_interact_item.get("nid", "")), _interact_item)
+		"ride":
+			ride(mount_out_id)
 		"gather":
 			npcs.gather(_interact_item["g"])
 		"find":
@@ -1587,6 +1627,10 @@ func _process(delta: float) -> void:
 	for m in monsters:
 		(m as Node3D).call("update", delta, player)
 	_update_pet(delta)
+	if mount_out:
+		mount_out.visible = _stack.is_empty()
+		if _stack.is_empty():
+			mount_out.call("update", delta, player, world)
 	var inside := not _stack.is_empty()
 	for a in allies:
 		(a as Node3D).visible = not inside
@@ -1636,9 +1680,13 @@ func _check_interact() -> void:
 		list = world.get("interacts")
 	else:
 		list = npcs.interacts
-	if list.is_empty() or not player.get("alive") or player.get("flying"):
+	if not player.get("alive") or player.get("flying"):
 		return
 	var best := 3.2 if t == null else 4.5
+	if mount_out and _stack.is_empty() and mount_out.position.distance_to(player.position) < 3.6 and player.get("mount_node") == null:
+		_interact_item = {"action": "ride"}
+		_interact_action = "ride"
+		interact_label = str(mount_out.get("title"))
 	for it in list:
 		var ip: Vector3 = it["pos"]
 		var d := Vector2(ip.x - player.position.x, ip.z - player.position.z).length()
@@ -1650,7 +1698,7 @@ func _check_interact() -> void:
 				interact_label += " · " + str(it["ent"]["title"]) if not it["ent"]["board"] else ""
 			_interact_action = str(it["action"])
 	interact_button = {"enter": "MASUK", "exit": "KELUAR", "desk": "BICARA", "room": "BUKA", "sleep": "TIDUR", "villa_desk": "BICARA", "villa": "BUKA", "cook": "MASAK", "bath": "MANDI", "storage": "BUKA", "food_small": "PESAN", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
-		"bard": "DENGAR", "rumor": "DENGAR", "npc": "BICARA", "gather": "AMBIL", "find": "PERIKSA"}.get(_interact_action, "MASUK")
+		"bard": "DENGAR", "rumor": "DENGAR", "npc": "BICARA", "ride": "NAIK", "gather": "AMBIL", "find": "PERIKSA"}.get(_interact_action, "MASUK")
 
 func _check_gates(delta: float) -> void:
 	if player.get("flying"):
@@ -1793,6 +1841,12 @@ func _smoke_npc() -> void:
 			if it["action"] == "gather":
 				npcs.gather(it["g"])
 				break
+		player.call("set_group", 1)
+		assign_slot(0, "KN_BASH")
+		print("SMOKE groups=%d moved=%s" % [int(player.call("groups")), str((player.get("all_slots") as Array)[0] == null or str((player.get("all_slots") as Array)[0].get("id", "")) != "KN_BASH")])
+		player.call("set_group", 0)
+		call_mount("griffin")
+		print("SMOKE mount out=%s" % mount_out_id)
 		print("SMOKE field npcs=%d nodes=%d pillars=%d" % [npcs.entries.size(), npcs.nodes.size(), npcs.pillars.size()])
 		hud.set("panel", "")
 		for m in monsters:
@@ -1851,7 +1905,7 @@ func _smoke_step() -> void:
 			if _smoke_f == 41:
 				player.call("cast_slot", 2)
 				player.call("cast_slot", 1)
-				player.call("use_potion", "hp")
+				player.call("use_item", "hp_potion")
 				hud.feed("Smoke: skill slot ok")
 			elif _smoke_f == 44:
 				hud.call("toggle_panel", "status")

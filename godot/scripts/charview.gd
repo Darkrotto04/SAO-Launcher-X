@@ -102,6 +102,7 @@ static func gear_look(s: Dictionary) -> Dictionary:
 			rar[str(it.get("id", ""))] = str(it.get("rarity", "COMMON"))
 	for slot in eq.keys():
 		out[str(slot)] = str(rar.get(str(eq[slot]), "COMMON"))
+		out["id:" + str(slot)] = str(eq[slot])
 	return out
 
 ## Helm tampil hanya bila slot HEAD terisi, perisai bila SHIELD terisi, jubah bila ARMOR terisi.
@@ -113,6 +114,7 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 		var ar: Color = RARITY_COL.get(str(look.get("ARMOR", "COMMON")), Color.WHITE)
 		(m.get_meta("vroid") as Node).call("set_armor", Color.WHITE.lerp(ar, 0.25 if look.has("ARMOR") else 0.0))
 		(m.get_meta("vroid") as Node).call("set_gear", look, hidden)
+		(m.get_meta("vroid") as Node).call("set_arms", {"WEAPON": [look.get("id:WEAPON", ""), look.get("WEAPON", "COMMON")], "SHIELD": [look.get("id:SHIELD", ""), look.get("SHIELD", "COMMON")]})
 	var has_helm := false
 	for n in HELMS:
 		var c := m.find_child(n, true, false)
@@ -133,7 +135,7 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 			var on := look.has("SHIELD") and not hidden.has("SHIELD")
 			(c as Node3D).visible = on
 			if on:
-				_tint_node(c, look["SHIELD"], 0.35, 0.0)
+				_tint_node(c, look["SHIELD"], 0.15, 0.0)
 	for node in m.find_children("*", "MeshInstance3D", true, false):
 		var nm := str(node.name)
 		if nm.ends_with("_Cape"):
@@ -153,7 +155,7 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 		for h in WEAPON_HINTS:
 			if nm.find(h) >= 0:
 				var r := int(RARITY_RANK.get(str(look.get("WEAPON", "")), -1))
-				_tint_node(node, look.get("WEAPON", ""), 0.25, 0.0 if r < 1 else 0.25 + r * 0.18)
+				_tint_node(node, look.get("WEAPON", ""), 0.12, 0.0 if r < 1 else 0.03 + r * 0.03)
 				break
 
 ## Warnai ulang dari material asli (disimpan di meta) supaya bisa diterapkan berkali-kali.

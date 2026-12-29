@@ -60,6 +60,12 @@ var basic_name := ""
 var _skill_t := 0.0
 var _basic_t := 0.0
 ## 4 slot skill job/gulungan dari launcher (Dictionary atau null) + cooldown masing-masing
+## Skill terpasang dibagi dalam kelompok berisi 4 slot; `slots`/`slot_cd` = kelompok yang sedang aktif.
+## Cooldown disimpan per skill, jadi berpindah kelompok tidak menghapusnya.
+const MAX_GROUPS := 6
+var all_slots: Array = []
+var group := 0
+var skill_cds := {}
 var slots: Array = [null, null, null, null]
 var slot_cd: Array = [0.0, 0.0, 0.0, 0.0]
 ## buff aktif: {name, col, t, total, atk, def}
@@ -144,8 +150,7 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 	basic_name = str(s.get("basicName", ""))
 	var sk = s.get("skills", [])
 	if sk is Array:
-		for i in mini(4, sk.size()):
-			slots[i] = sk[i] if sk[i] is Dictionary else null
+		load_slots(sk)
 	defense = maxi(0, int(s.get("def", 5)))
 	var d: Dictionary = Vroid.build(cdata, cls, s.get("look", {}))
 	if d["root"]:
@@ -318,8 +323,11 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 	_skill_t = maxf(_skill_t - delta, 0.0)
 	potion_cd = maxf(potion_cd - delta, 0.0)
 	_basic_t = maxf(_basic_t - delta, 0.0)
-	for i in 4:
-		slot_cd[i] = maxf(float(slot_cd[i]) - delta, 0.0)
+	for k in skill_cds.keys():
+		skill_cds[k] = float(skill_cds[k]) - delta
+		if skill_cds[k] <= 0.0:
+			skill_cds.erase(k)
+	_view_slots()
 	var bi := 0
 	while bi < buffs.size():
 		buffs[bi]["t"] = float(buffs[bi]["t"]) - delta
@@ -887,8 +895,7 @@ func refresh_from(s: Dictionary) -> void:
 	basic_name = str(s.get("basicName", basic_name))
 	var sk = s.get("skills", [])
 	if sk is Array:
-		for i in 4:
-			slots[i] = sk[i] if i < sk.size() and sk[i] is Dictionary else null
+		load_slots(sk)
 
 ## Sembunyikan helm/perisai pada model pemain (hanya tampilan).
 func apply_hidden(hidden: Array) -> void:
@@ -898,6 +905,33 @@ func face_point(p: Vector3) -> void:
 	if Vector2(p.x - position.x, p.z - position.z).length() > 0.2:
 		yaw = atan2(p.x - position.x, p.z - position.z)
 		rotation.y = yaw
+
+func load_slots(sk: Array) -> void:
+	all_slots.resize(MAX_GROUPS * 4)
+	for i in all_slots.size():
+		all_slots[i] = sk[i] if i < sk.size() and sk[i] is Dictionary else null
+	_view_slots()
+
+func _view_slots() -> void:
+	for i in 4:
+		var d = all_slots[group * 4 + i] if group * 4 + i < all_slots.size() else null
+		slots[i] = d
+		slot_cd[i] = float(skill_cds.get(str(d.get("id", "")), 0.0)) if d is Dictionary else 0.0
+
+func _start_cd(d: Dictionary, def: float) -> void:
+	skill_cds[str(d.get("id", ""))] = float(d.get("cd", def))
+
+## Jumlah kelompok mengikuti banyaknya skill yang sudah terbuka (4 per kelompok).
+func groups() -> int:
+	var n := 0
+	for d in Bridge.session.get("skillPool", []):
+		if d is Dictionary and bool(d.get("open", true)):
+			n += 1
+	return clampi(int(ceil(n / 4.0)), 1, MAX_GROUPS)
+
+func set_group(g: int) -> void:
+	group = clampi(g, 0, groups() - 1)
+	_view_slots()
 
 ## aim = titik bidikan di tanah (Vector3.INF = tanpa bidik: target otomatis/terkunci).
 func cast_slot(i: int, aim := Vector3.INF) -> void:
@@ -930,7 +964,7 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 	# skill pendukung tanpa damage
 	if mul <= 0.0:
 		mp -= cost
-		slot_cd[i] = float(d.get("cd", 10.0))
+		_start_cd(d, 10.0)
 		busy = 0.5
 		Chars.play_any(anim, ["Spellcast_Raise", "Cheer", cdata["skill"]], 0.06, 1.2, true)
 		fx.call("ring", position, col, 4.0, 0.6)
@@ -964,7 +998,7 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 		center = target.position
 		_face_target(target)
 	mp -= cost
-	slot_cd[i] = float(d.get("cd", 6.0))
+	_start_cd(d, 6.0)
 	_skill_t = 2.2
 	busy = 0.6
 	Chars.play_any(anim, [cdata["skill"], cdata["combo"][0]], 0.06, 1.2, true)
@@ -1137,6 +1171,7 @@ func dismount() -> void:
 			var c := _free_spot()
 			position = Vector3(c.x, world.call("height_at", c.x, c.y), c.y)
 		stop_fly()
+		main.call("on_dismount", position)
 		mount_node.queue_free()
 		_show_weapons(true)
 	mount_node = null

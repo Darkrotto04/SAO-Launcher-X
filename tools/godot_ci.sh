@@ -10,6 +10,7 @@ bash tools/fetch_vroid.sh || echo "::warning::model VRoid tidak tersedia, memaka
 # ikon HUD bergambar (dibuat dari kode, tidak di-commit karena assets/ di-ignore)
 python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
 python3 tools/make_hud_icons.py
+python3 tools/make_skill_art.py
 GD="${RUNNER_TEMP:-/tmp}/godot"
 if [ ! -x "$GD/godot" ]; then
   mkdir -p "$GD"

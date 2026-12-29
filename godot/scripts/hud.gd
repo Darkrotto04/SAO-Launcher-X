@@ -102,6 +102,10 @@ func _layout() -> void:
 	if arc_ids.size() > 4:
 		_lay[arc_ids[4]] = [c + Vector2(22.0, -250.0), 36.0]
 	var pl: Node3D = main.get("player") if main else null
+	# kelompok skill: lencana angka di tepi kanan, kelompok 1 paling bawah
+	if pl:
+		for g in int(pl.call("groups")):
+			_lay["g%d" % (g + 1)] = [Vector2(s.x - 27.0, c.y - 96.0 - g * 42.0), 17.0]
 	if pl and bool(pl.call("can_fly")):
 		_lay["fly"] = [c + Vector2(-216.0, -128.0), 38.0]
 		if pl.get("flying"):
@@ -134,7 +138,7 @@ func _btn(id: String) -> Array:
 	return _lay.get(id, [Vector2(-999, -999), 0.0])
 
 const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "event", "mall", "trade", "social", "settings", "exit",
-	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "act", "left_x"]
+	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "act", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
 
 var _icons := {}
 
@@ -635,6 +639,13 @@ func _press(idx: int, p: Vector2) -> void:
 			_aim[idx] = {"id": b, "start": _btn(b)[0], "vec": Vector2.ZERO, "at": Time.get_ticks_msec()}
 			queue_redraw()
 			return
+		if b.length() == 2 and b[0] == "g":
+			main.get("player").call("set_group", int(b[1]) - 1)
+			_group_t = 1.0
+			_touch.erase(idx)
+			Bridge.vibrate(12)
+			queue_redraw()
+			return
 		if b == "hp" or b == "mp":
 			# ketuk = pakai, tahan = pilih barang untuk tombol ini
 			_touch[idx]["at"] = Time.get_ticks_msec()
@@ -817,6 +828,11 @@ func _process(delta: float) -> void:
 			Bridge.vibrate(25)
 			main.call("pick_potion", pb)
 			break
+	_group_t = maxf(_group_t - delta * 3.0, 0.0)
+	for k in _ready_t.keys():
+		_ready_t[k] = float(_ready_t[k]) - delta
+		if _ready_t[k] <= 0.0:
+			_ready_t.erase(k)
 	_fade = maxf(_fade - delta * 0.4, 0.0)
 	for c in _chat:
 		c[2] = float(c[2]) + delta
@@ -832,7 +848,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _txt(p: Vector2, t: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	draw_string_outline(_font, p, t, align, width, size, 6, Color(0, 0, 0, 0.75))
+	# teks gelap (di atas pil emas) tanpa garis tepi supaya tetap terbaca
+	if col.get_luminance() > 0.25:
+		draw_string_outline(_font, p, t, align, width, size, 6, Color(0, 0, 0, 0.75 * col.a))
 	draw_string(_font, p, t, align, width, size, col)
 
 func _bar(r: Rect2, frac: float, col: Color, label := "") -> void:
@@ -886,7 +904,7 @@ func _draw() -> void:
 	var mr := _map_rect()
 	_draw_minimap(mr)
 	for id in MENU_ROW1 + MENU_ROW2:
-		_draw_icon_button(id, MENU_ICON[id], 0.0, Bridge.t(MENU_LABEL[id]), 0)
+		_draw_tile(id, Bridge.t(MENU_LABEL[id]))
 	_txt(Vector2(mr.position.x, mr.end.y + 52), "FPS %d" % Engine.get_frames_per_second(), 12, Color(1, 1, 1, 0.45))
 	# --- toast & banner
 	if _toast_t > 0.0:
@@ -923,8 +941,8 @@ func _draw() -> void:
 	draw_line(br.position, br.position + Vector2(br.size.x, 0), Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.35), 1.5)
 	# --- klaster tempur: lingkaran kaca transparan bergradasi + gambar
 	var cls := str(p.get("cls"))
-	_draw_glass("attack", "atk_" + cls.to_lower() + "_g", 0.0, 0, Color(1.0, 0.55, 0.35))
-	_draw_glass("skill", str(BASIC_ICON.get(cls, "crossed_swords")) + "_g", float(p.get("skill_cd")) / 7.0, int(ceil(float(p.get("skill_cd")))), p.get("cdata")["col"])
+	_draw_art("attack", "atk_" + cls.to_lower() + "_s", 0.0, 0, p.get("cdata")["col"])
+	_draw_art("skill", str(BASIC_ICON.get(cls, "crossed_swords")) + "_s", float(p.get("skill_cd")) / 7.0, int(ceil(float(p.get("skill_cd")))), p.get("cdata")["col"])
 	var sl: Array = p.get("slots")
 	var scd: Array = p.get("slot_cd")
 	for i in 4:
@@ -936,17 +954,17 @@ func _draw() -> void:
 			if ic == "":
 				ic = str(EFF_ICON.get(str(d.get("eff", "")), "crossed_swords"))
 			var low_mp: bool = int(p.get("mp")) < int(d.get("mp", 0))
-			_draw_glass(id, ic + "_g", float(scd[i]) / cd_total, int(ceil(float(scd[i]))), p.call("_skill_col", d), low_mp)
+			_draw_art(id, _skill_art(d), float(scd[i]) / cd_total, int(ceil(float(scd[i]))), p.call("_skill_col", d), low_mp)
 		else:
 			_draw_glass(id, "plus_g", 0.0, 0, Color(0.6, 0.65, 0.7))
 	if p.get("flying"):
-		_draw_glass("jump", "fly_up_g", 0.0, 0, Color(0.7, 1.0, 0.8))
-		_draw_glass("dodge", "fly_down_g", 0.0, 0, Color(0.6, 0.9, 1.0))
+		_draw_glass("jump", "act_up", 0.0, 0, Color(0.7, 1.0, 0.8))
+		_draw_glass("dodge", "act_down", 0.0, 0, Color(0.6, 0.9, 1.0))
 	else:
-		_draw_glass("dodge", "dodge_g", float(p.get("dodge_cd")) / 1.0, 0, Color(0.6, 0.9, 1.0))
-		_draw_glass("jump", "jump_g", 0.0, 0, Color(0.7, 1.0, 0.8))
+		_draw_glass("dodge", "act_dodge", float(p.get("dodge_cd")) / 1.0, 0, Color(0.6, 0.9, 1.0))
+		_draw_glass("jump", "act_jump", 0.0, 0, Color(0.7, 1.0, 0.8))
 	if p.call("can_fly"):
-		_draw_glass("fly", "fly_g", 0.0, 0, Color(1.0, 0.85, 0.45))
+		_draw_glass("fly", "act_fly", 0.0, 0, Color(1.0, 0.85, 0.45))
 		var fb: Array = _btn("fly")
 		var fr := clampf(float(p.get("fly_t")) / maxf(float(p.get("fly_max")), 1.0), 0.0, 1.0)
 		draw_arc(fb[0], float(fb[1]) + 5.0, -PI * 0.5, -PI * 0.5 + TAU * fr, 48, Color(0.45, 1.0, 0.6) if fr > 0.25 else Color(1.0, 0.45, 0.35), 4.0)
@@ -959,6 +977,16 @@ func _draw() -> void:
 		var pid: String = main.call("potion_of", pb)
 		var pg: Dictionary = main.call("_good", pid)
 		_draw_glass(pb, _bag_icon(pid, str(pg.get("kind", "POTION" if pb == "hp" else "ETHER"))) + "_g", pc, 0, Color.html("#" + str(pg.get("col", "FF6666" if pb == "hp" else "7399FF"))), false, _bag_n(pid))
+	# lencana kelompok skill
+	var ng := int(p.call("groups"))
+	if ng > 1:
+		for g in ng:
+			var gb: Array = _btn("g%d" % (g + 1))
+			var on := g == int(p.get("group"))
+			var gr: float = float(gb[1]) + (3.0 + 5.0 * maxf(_group_t, 0.0) if on else 0.0)
+			draw_circle(gb[0], gr, Color(0.95, 0.72, 0.22, 0.95) if on else Color(0.04, 0.08, 0.16, 0.62))
+			draw_arc(gb[0], gr, 0, TAU, 32, Color(1, 0.92, 0.6) if on else Color(0.6, 0.85, 1.0, 0.55), 1.6, true)
+			_txt((gb[0] as Vector2) + Vector2(-20, 6), str(g + 1), 17, Color(0.12, 0.07, 0.0) if on else Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 40)
 	# indikator bidik di tombol yang sedang ditarik
 	for k in _aim:
 		var a: Dictionary = _aim[k]
@@ -1048,6 +1076,88 @@ func _draw_glass(id: String, icon: String, cd: float, cd_num: int, col: Color, d
 		var bc := c + Vector2(rr * 0.72, rr * 0.62)
 		draw_circle(bc, 11, Color(0.03, 0.05, 0.1, 0.85))
 		_txt(Vector2(bc.x - 16, bc.y + 5), str(count), 12, Color(1, 0.4, 0.4) if count == 0 else Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 32)
+
+## Nama gambar ilustrasi skill: gambar khusus skill itu bila ada, selain itu gambar jenisnya.
+func _skill_art(d: Dictionary) -> String:
+	var own := "sk_" + str(d.get("id", ""))
+	if _icon(own):
+		return own
+	var ic := str(d.get("icon", ""))
+	if ic == "":
+		ic = str(EFF_ICON.get(str(d.get("eff", "")), "crossed_swords"))
+	return ic + "_s" if _icon(ic + "_s") else ic
+
+var _ready_t := {}         # tombol → sisa kilau "siap" setelah cooldown habis
+var _was_cd := {}
+var _group_t := 0.0
+
+## Tombol skill: ilustrasi penuh, pendar berwarna yang berdenyut, kilau saat cooldown selesai, kilat saat ditekan.
+func _draw_art(id: String, art: String, cd: float, cd_num: int, col: Color, dim := false) -> void:
+	var b: Array = _btn(id)
+	var c: Vector2 = b[0]
+	var r: float = b[1]
+	if r <= 0.0:
+		return
+	var pressed := false
+	for k in _touch:
+		if _touch[k]["role"] == id:
+			pressed = true
+	if _was_cd.get(id, 0.0) > 0.0 and cd <= 0.0:
+		_ready_t[id] = 0.5
+	_was_cd[id] = cd
+	var now := Time.get_ticks_msec() / 1000.0
+	var rr := r * (0.92 if pressed else 1.0)
+	var ready := cd <= 0.0 and not dim
+	if ready:
+		var pulse := 0.5 + 0.5 * sin(now * 2.6 + c.x * 0.01)
+		for k in 3:
+			draw_arc(c, rr + 2.0 + k * 2.2, 0, TAU, 48, Color(col.r, col.g, col.b, (0.34 - k * 0.10) * (0.55 + 0.45 * pulse)), 2.4, true)
+	draw_circle(c, rr + 1.5, Color(0, 0, 0, 0.45))
+	var tex := _icon(art)
+	if tex:
+		draw_texture_rect(tex, Rect2(c - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, Color(0.42, 0.42, 0.5) if dim else (Color(0.62, 0.62, 0.68) if cd > 0.0 else Color(1, 1, 1)))
+	if ready:
+		# kilau berputar di tepi
+		var a := now * 1.7 + c.y * 0.02
+		draw_arc(c, rr - 1.0, a, a + 0.9, 16, Color(1, 1, 1, 0.75), 2.2, true)
+		draw_arc(c, rr - 1.0, a + PI, a + PI + 0.5, 12, Color(col.r, col.g, col.b, 0.8), 2.0, true)
+	if pressed:
+		draw_circle(c, rr, Color(1, 1, 1, 0.25))
+		draw_arc(c, rr + 5.0, 0, TAU, 48, Color(1, 1, 1, 0.8), 2.0, true)
+	if cd > 0.0:
+		var pts := PackedVector2Array([c])
+		for k in 37:
+			var aa := -PI * 0.5 + TAU * clampf(cd, 0.0, 1.0) * k / 36.0
+			pts.append(c + Vector2(cos(aa), sin(aa)) * rr)
+		draw_colored_polygon(pts, Color(0, 0, 0, 0.52))
+		var e := -PI * 0.5 + TAU * clampf(cd, 0.0, 1.0)
+		draw_line(c, c + Vector2(cos(e), sin(e)) * rr, Color(1, 1, 1, 0.6), 1.5, true)
+		if cd_num > 0:
+			_txt(Vector2(c.x - rr, c.y + rr * 0.28), str(cd_num), int(rr * 0.72), Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, rr * 2.0)
+	var rt: float = _ready_t.get(id, 0.0)
+	if rt > 0.0:
+		draw_arc(c, rr + (0.5 - rt) * 46.0, 0, TAU, 48, Color(1, 1, 1, rt * 1.6), 3.0, true)
+
+## Ubin menu: kotak kaca bersudut bulat, ikon dua warna, garis aksen, label kecil.
+const TILE_COL := {"event": "ff6a9a", "mall": "ffb63a", "trade": "7fe06a", "social": "4fd0e8", "settings": "a8b8d0", "exit": "ff6a5a",
+	"status": "5ac8ff", "skills": "b48cff", "questm": "ffc84a", "map": "4fe0a0", "bag": "ffa04a", "ride": "ff9c6a", "team": "5ab4ff"}
+
+func _draw_tile(id: String, label: String) -> void:
+	var b: Array = _btn(id)
+	var c: Vector2 = b[0]
+	var col := Color.html("#" + str(TILE_COL.get(id, "5ac8ff")))
+	var on := panel == id or (id == "questm" and panel == "quest") or (id == "map" and panel in MAP_PANELS)
+	for k in _touch:
+		if _touch[k]["role"] == id:
+			on = true
+	var h := 21.0 if on else 20.0
+	var r := Rect2(c - Vector2(h, h), Vector2(h, h) * 2.0)
+	_round(self, r, Color(col.r * 0.42, col.g * 0.42, col.b * 0.48, 0.92) if on else Color(0.05, 0.09, 0.17, 0.62), Color(col.r, col.g, col.b, 0.95 if on else 0.42), 12, 1)
+	_round(self, Rect2(r.position.x + 11, r.end.y - 3.5, r.size.x - 22, 2.5), Color(col.r, col.g, col.b, 0.95), Color(0, 0, 0, 0), 1)
+	var tex := _icon("hm_" + id)
+	if tex:
+		draw_texture_rect(tex, Rect2(c - Vector2(14.5, 16), Vector2(29, 29)), false)
+	_txt(Vector2(c.x - 34, r.end.y + 12), label, 10, Color(1, 1, 1, 0.92), HORIZONTAL_ALIGNMENT_CENTER, 68)
 
 ## Tombol bulat bergambar: ikon, putaran cooldown + angka, label kecil di bawah, lencana jumlah.
 func _draw_icon_button(id: String, icon: String, cd: float, label: String, cd_num: int, dim := false, count := -1) -> void:
@@ -1199,6 +1309,14 @@ func _slot_pick_press(p: Vector2) -> bool:
 			return true
 	return true
 
+## Nomor slot (1 = kelompok 1 slot 1, 5 = kelompok 2 slot 1, ...) tempat skill terpasang; 0 = belum.
+func _slot_of(p: Node3D, id: String) -> int:
+	var all: Array = p.get("all_slots")
+	for k in all.size():
+		if all[k] is Dictionary and str(all[k].get("id", "")) == id:
+			return k + 1
+	return 0
+
 func _draw_slot_pick(s: Vector2, p: Node3D) -> void:
 	if _slot_pick < 0:
 		return
@@ -1209,7 +1327,8 @@ func _draw_slot_pick(s: Vector2, p: Node3D) -> void:
 	draw_arc(b[0], float(b[1]) + 6.0 + sin(Time.get_ticks_msec() / 160.0) * 2.0, 0, TAU, 40, GOLD, 3.0)
 	draw_rect(r, Color(0.03, 0.06, 0.12, 0.88))
 	draw_rect(r, UI_LINE, false, 1.8)
-	_txt(r.position + Vector2(14, 32), "%s %d" % [Bridge.t("PILIH SKILL · SLOT"), _slot_pick + 1], 18, GOLD)
+	var gi := int(p.get("group"))
+	_txt(r.position + Vector2(14, 32), "%s %d · %s %d" % [Bridge.t("KELOMPOK"), gi + 1, Bridge.t("SLOT"), _slot_pick + 1], 18, GOLD)
 	_txt(r.position + Vector2(14, 60), Bridge.t("Lain kali: tahan tombol skill untuk menggantinya."), 12, Color(1, 1, 1, 0.65))
 	_draw_x(_pick_btn(s, 0))
 	if sl[_slot_pick] is Dictionary:
@@ -1220,16 +1339,13 @@ func _draw_slot_pick(s: Vector2, p: Node3D) -> void:
 	for i in l.size():
 		var d: Dictionary = l[i]
 		var cr := _pick_card(s, i)
-		var used := 0
-		for k in 4:
-			if sl[k] is Dictionary and str(sl[k].get("id", "")) == str(d["id"]):
-				used = k + 1
-		_glass_box(cr, p.call("_skill_col", d), used == _slot_pick + 1)
-		var t := _icon(str(d.get("icon", "crossed_swords")) + "_g")
+		var used := _slot_of(p, str(d["id"]))
+		_glass_box(cr, p.call("_skill_col", d), used == gi * 4 + _slot_pick + 1)
+		var t := _icon(_skill_art(d))
 		if t:
 			draw_texture_rect(t, Rect2(cr.position + Vector2(4, 3), Vector2(40, 40)), false)
 		_txt(cr.position + Vector2(48, 19), str(d.get("name", "")), 12, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_LEFT, 116)
-		_txt(cr.position + Vector2(48, 36), ("CD %ds · MP %d" % [int(d.get("cd", 0)), int(d.get("mp", 0))]) + ((" · S%d" % used) if used > 0 else ""), 10, GOLD if used > 0 else Color(1, 1, 1, 0.6))
+		_txt(cr.position + Vector2(48, 36), ("CD %ds · MP %d" % [int(d.get("cd", 0)), int(d.get("mp", 0))]) + ((" · %d-%d" % [(used - 1) / 4 + 1, (used - 1) % 4 + 1]) if used > 0 else ""), 10, GOLD if used > 0 else Color(1, 1, 1, 0.6))
 
 func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 	var hp: int = p.get("hp")
@@ -1513,8 +1629,9 @@ func _section(p: Vector2, w: float, title: String, col: Color) -> void:
 	_txt(p + Vector2(10, 15), title, 13, col)
 
 func _panel_rect(s: Vector2) -> Rect2:
-	var w := minf(900.0, s.x - 120.0)
-	var h := minf(560.0, s.y - 80.0)
+	var big := panel == "ride"
+	var w := minf(1230.0 if big else 900.0, s.x - (60.0 if big else 120.0))
+	var h := minf(672.0 if big else 560.0, s.y - (36.0 if big else 80.0))
 	return Rect2((s.x - w) * 0.5, (s.y - h) * 0.5, w, h)
 
 func _panel_close(s: Vector2) -> Rect2:
@@ -1774,12 +1891,13 @@ func _ride_list() -> Array:
 
 func _ride_cell(s: Vector2, i: int) -> Rect2:
 	var r := _panel_rect(s)
-	var ch := minf(100.0, (r.size.y - 170.0) / 4.0 - 6.0)
+	var ch := minf(108.0, (r.size.y - 222.0) / 4.0 - 6.0)
 	return Rect2(r.position.x + 18 + (i % 3) * 98, r.position.y + 102 + (i / 3) * (ch + 6), 94, ch)
 
-func _ride_btn(s: Vector2) -> Rect2:
+## Tombol aksi: 0 = panggil / kembalikan ke tas, 1 = naik / turun (hanya tunggangan).
+func _ride_btn(s: Vector2, k := 0) -> Rect2:
 	var r := _panel_rect(s)
-	return Rect2(r.position.x + 18, r.end.y - 56, 290, 42)
+	return Rect2(r.position.x + 18, r.end.y - (108.0 if ride_tab == "mount" and k == 0 else 56.0), 290, 44)
 
 ## Panel rincian di kanan daftar.
 func _ride_info(s: Vector2) -> Rect2:
@@ -1791,18 +1909,22 @@ const PET_TYPE := {"ATTACK": "Serangan", "AREA": "Area", "STUN": "Pusing", "SLOW
 var pet_pick := ""         # slot perlengkapan pet yang daftar gantinya terbuka
 var pet_slot := 0          # slot skill pet yang sedang diisi
 
+## Ukuran gambar besar pet; isi panel lain bergeser mengikutinya.
+func _pet_pic(q: Rect2) -> Vector2:
+	return Vector2(clampf(q.size.x * 0.40, 184.0, 340.0), clampf(q.size.y - 238.0, 178.0, 306.0))
+
 func _pet_gear_rect(s: Vector2, i: int) -> Rect2:
 	var q := _ride_info(s)
-	return Rect2(q.position.x + 196 + i * ((q.size.x - 196) / 3.0), q.position.y + 116, (q.size.x - 196) / 3.0 - 6, 62)
+	return Rect2(q.position.x + _pet_pic(q).x + 12 + i * ((q.size.x - _pet_pic(q).x - 12) / 3.0), q.position.y + 116, (q.size.x - _pet_pic(q).x - 12) / 3.0 - 6, 62)
 
 func _pet_slot_rect(s: Vector2, i: int) -> Rect2:
 	var q := _ride_info(s)
-	return Rect2(q.position.x + i * (q.size.x * 0.5), q.position.y + 214, q.size.x * 0.5 - 6, 46)
+	return Rect2(q.position.x + i * (q.size.x * 0.5), q.position.y + _pet_pic(q).y + 36, q.size.x * 0.5 - 6, 46)
 
 func _pet_card(s: Vector2, i: int) -> Rect2:
 	var q := _ride_info(s)
-	var h := minf(56.0, (q.size.y - 290.0) / 2.0 - 5.0)
-	return Rect2(q.position.x + (i % 2) * (q.size.x * 0.5), q.position.y + 286 + (i / 2) * (h + 5), q.size.x * 0.5 - 6, h)
+	var h := minf(56.0, (q.size.y - _pet_pic(q).y - 112.0) / 2.0 - 5.0)
+	return Rect2(q.position.x + (i % 2) * (q.size.x * 0.5), q.position.y + _pet_pic(q).y + 108 + (i / 2) * (h + 5), q.size.x * 0.5 - 6, h)
 
 # --- gambar mini & pratinjau makhluk (SubViewport)
 var _thumbs := {}
@@ -1880,7 +2002,7 @@ func _beast_preview(kind: String, pet: bool) -> Texture2D:
 	var key := "%s%s" % [kind, pet]
 	if _bvp_key != key:
 		_close_beast()
-		_bvp = _beast_view(kind, pet, 360)
+		_bvp = _beast_view(kind, pet, 640)
 		_bvp_beast = _bvp.get_node("Beast")
 		_bvp_key = key
 	return _bvp.get_texture()
@@ -1919,18 +2041,18 @@ func _draw_ride(s: Vector2, r: Rect2) -> void:
 		if ic:
 			draw_texture_rect(ic, Rect2(cell.position + Vector2((cell.size.x - iz) * 0.5, 2), Vector2(iz, iz)), false)
 		_txt(Vector2(cell.position.x, cell.end.y - 7), str(e.get("name", "")), 11, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, cell.size.x)
-		if str(e.get("id", "")) == active:
+		if str(e.get("id", "")) == active or (ride_tab == "mount" and str(e.get("id", "")) == str(main.get("mount_out_id"))):
 			draw_rect(Rect2(cell.position + Vector2(3, 3), Vector2(42, 15)), Color(0.35, 0.85, 0.45, 0.95))
 			_txt(cell.position + Vector2(3, 15), Bridge.t("AKTIF"), 10, Color(0.02, 0.1, 0.04), HORIZONTAL_ALIGNMENT_CENTER, 42)
 	if sel.is_empty():
 		return
 	var is_on := str(sel.get("id", "")) == active
-	var label := ""
 	if ride_tab == "mount":
-		label = Bridge.t("TURUN") if is_on else Bridge.t("NAIK")
+		var out: bool = str(main.get("mount_out_id")) == str(sel.get("id", ""))
+		_pill(_ride_btn(s, 0), Bridge.t("KEMBALIKAN KE TAS") if out or is_on else Bridge.t("PANGGIL"), not (out or is_on))
+		_pill(_ride_btn(s, 1), Bridge.t("TURUN") if is_on else Bridge.t("NAIK"), true)
 	else:
-		label = Bridge.t("SIMPAN PET") if is_on else Bridge.t("PANGGIL PET")
-	_pill(_ride_btn(s), label, true)
+		_pill(_ride_btn(s), Bridge.t("KEMBALIKAN KE TAS") if is_on else Bridge.t("PANGGIL PET"), true)
 	var q := _ride_info(s)
 	draw_rect(q.grow(8), Color(0.04, 0.07, 0.13, 0.75))
 	draw_rect(q.grow(8), Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.35), false, 1.2)
@@ -1956,12 +2078,13 @@ func _draw_pet(s: Vector2, q: Rect2, d: Dictionary, tex: Texture2D) -> void:
 	var Pet = load("res://scripts/pet.gd")
 	var qc := Color.html(str(d.get("qcol", "B0BEC5")))
 	# pratinjau + status
-	var pr := Rect2(q.position, Vector2(184, 178))
+	var pic := _pet_pic(q)
+	var pr := Rect2(q.position, pic)
 	draw_rect(pr, Color(qc.r * 0.25, qc.g * 0.25, qc.b * 0.3, 0.55))
 	draw_rect(pr, Color(qc.r, qc.g, qc.b, 0.7), false, 1.5)
-	draw_texture_rect(tex, Rect2(pr.position + Vector2(3, 0), Vector2(178, 178)), false)
-	var x := q.position.x + 196
-	var w := q.size.x - 196
+	draw_texture_rect(tex, Rect2(pr.position + (pic - Vector2.ONE * minf(pic.x, pic.y)) * 0.5, Vector2.ONE * minf(pic.x, pic.y)), false)
+	var x := q.position.x + pic.x + 12
+	var w := q.size.x - pic.x - 12
 	_txt(Vector2(x, q.position.y + 20), str(d.get("name", "")), 20, Color(1, 1, 1))
 	_txt(Vector2(x, q.position.y + 40), "%s  ·  %s %d/%d" % [str(d.get("quality", "")), Bridge.t("Evolusi"), int(d.get("stage", 1)), int(d.get("stages", 3))], 13, qc)
 	var nx := maxi(int(d.get("expNext", 1)), 1)
@@ -1991,14 +2114,14 @@ func _draw_pet(s: Vector2, q: Rect2, d: Dictionary, tex: Texture2D) -> void:
 		_draw_pet_pick(s, q, d)
 		return
 	# skill terpasang
-	_txt(Vector2(q.position.x, q.position.y + 205), Bridge.t("SKILL PET · ketuk slot, lalu ketuk skill"), 12, GOLD)
+	_txt(Vector2(q.position.x, q.position.y + pic.y + 27), Bridge.t("SKILL PET · ketuk slot, lalu ketuk skill"), 12, GOLD)
 	var sl: Array = d.get("slots", [])
 	for i in 2:
 		var sr := _pet_slot_rect(s, i)
 		var k: Dictionary = Pet.skill(d, str(sl[i]) if i < sl.size() else "")
 		var c := Color.html(str(k.get("col", "8090A0")))
 		_glass_box(sr, c, pet_slot == i)
-		var ic := _icon(str(k.get("icon", "plus")) + "_g")
+		var ic := _icon(_skill_art(k)) if not k.is_empty() else _icon("plus_g")
 		if ic:
 			draw_texture_rect(ic, Rect2(sr.position + Vector2(6, 5), Vector2(36, 36)), false)
 		_txt(sr.position + Vector2(50, 20), str(k.get("name", Bridge.t("Slot kosong"))), 14, Color(1, 1, 1))
@@ -2014,7 +2137,7 @@ func _draw_pet(s: Vector2, q: Rect2, d: Dictionary, tex: Texture2D) -> void:
 		var used := sl.has(str(k2.get("id", "")))
 		draw_rect(cr, Color(0.07, 0.11, 0.19, 0.95))
 		draw_rect(cr, GOLD if used else Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.45 if open else 0.2), false, 1.6)
-		var ic2 := _icon(str(k2.get("icon", "plus")))
+		var ic2 := _icon(_skill_art(k2))
 		if ic2:
 			draw_texture_rect(ic2, Rect2(cr.position + Vector2(5, (cr.size.y - 38) * 0.5), Vector2(38, 38)), false, Color(1, 1, 1, 1.0 if open else 0.3))
 		_txt(cr.position + Vector2(50, 17), str(k2.get("name", "")), 13, Color(1, 1, 1, 1.0 if open else 0.5))
@@ -2040,13 +2163,13 @@ func _pet_pick_list() -> Array:
 
 func _pet_pick_rect(s: Vector2, i: int) -> Rect2:
 	var q := _ride_info(s)
-	return Rect2(q.position.x, q.position.y + 220 + i * 52, q.size.x, 47)
+	return Rect2(q.position.x, q.position.y + _pet_pic(q).y + 42 + i * 52, q.size.x, 47)
 
 func _draw_pet_pick(s: Vector2, q: Rect2, d: Dictionary) -> void:
-	_txt(Vector2(q.position.x, q.position.y + 208), Bridge.t("Pilih perlengkapan pet · ketuk untuk pasang / lepas"), 12, GOLD)
+	_txt(Vector2(q.position.x, q.position.y + _pet_pic(q).y + 30), Bridge.t("Pilih perlengkapan pet · ketuk untuk pasang / lepas"), 12, GOLD)
 	var list := _pet_pick_list()
 	if list.is_empty():
-		_txt(Vector2(q.position.x, q.position.y + 246), Bridge.t("Belum punya. Beli perlengkapan pet di Kandang kota."), 14, Color(1, 1, 1, 0.65))
+		_txt(Vector2(q.position.x, q.position.y + _pet_pic(q).y + 68), Bridge.t("Belum punya. Beli perlengkapan pet di Kandang kota."), 14, Color(1, 1, 1, 0.65))
 		return
 	for i in mini(list.size(), 4):
 		var rr := _pet_pick_rect(s, i)
@@ -2102,14 +2225,27 @@ func _ride_press(s: Vector2, p: Vector2) -> void:
 			ride_sel = str(list[i].get("id", ""))
 			pet_pick = ""
 			return
-	if _ride_btn(s).has_point(p) and ride_sel != "":
+	if ride_sel != "":
 		var active := str(main.call("active_ride", ride_tab))
 		if ride_tab == "mount":
-			main.call("ride", "" if active == ride_sel else ride_sel)
-			panel = ""
-		else:
+			if _ride_btn(s, 0).has_point(p):
+				if active == ride_sel:
+					main.call("ride", "")
+					main.call("call_mount", "")
+				else:
+					main.call("call_mount", "" if str(main.get("mount_out_id")) == ride_sel else ride_sel)
+					panel = "" if str(main.get("mount_out_id")) != "" else panel
+				return
+			if _ride_btn(s, 1).has_point(p):
+				if active == ride_sel:
+					main.get("player").call("dismount")
+				else:
+					main.call("ride", ride_sel)
+				panel = ""
+				return
+		elif _ride_btn(s).has_point(p):
 			main.call("summon_pet", "" if active == ride_sel else ride_sel)
-		return
+			return
 	if ride_tab == "pet":
 		for e in list:
 			if str(e.get("id", "")) == ride_sel:
@@ -2190,8 +2326,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		return
 	var r := _panel_rect(s)
 	draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.35))
-	draw_rect(r, Color(0.04, 0.07, 0.13, 0.95))
-	draw_rect(r, UI_LINE, false, 2.0)
+	_round(self, r, Color(0.035, 0.065, 0.125, 0.96), Color(0.6, 0.85, 1.0, 0.7), 16, 2)
 	var cl := _panel_close(s)
 	_draw_x(cl)
 	if panel == "status":
@@ -2380,9 +2515,9 @@ func _card(r: Rect2, glow := false) -> void:
 	draw_rect(r, Color(GOLD.r, GOLD.g, GOLD.b, 0.9) if glow else Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.35), false, 2.0 if glow else 1.2)
 
 func _pill(r: Rect2, label: String, on: bool) -> void:
-	draw_rect(r, Color(0.85, 0.62, 0.18, 0.9) if on else Color(0.12, 0.17, 0.25, 0.85))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.45)), Color(1, 1, 1, 0.12))
-	draw_rect(r, Color(1, 1, 1, 0.35), false, 1.0)
+	var rad := int(minf(12.0, r.size.y * 0.32))
+	_round(self, r, Color(0.96, 0.74, 0.26, 0.96) if on else Color(0.10, 0.16, 0.26, 0.88), Color(1.0, 0.92, 0.65, 0.9) if on else Color(0.6, 0.85, 1.0, 0.35), rad)
+	_round(self, Rect2(r.position + Vector2(2, 2), Vector2(r.size.x - 4, r.size.y * 0.42)), Color(1, 1, 1, 0.20 if on else 0.05), Color(0, 0, 0, 0), maxi(rad - 2, 2))
 	_txt(Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 6), label, 15, Color(0.1, 0.06, 0.0) if on else Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 func _panel_press(p: Vector2) -> bool:
@@ -2705,21 +2840,22 @@ func _pool_def(id: String) -> Dictionary:
 			return d
 	return {}
 
+func _group_pill(s: Vector2, g: int) -> Rect2:
+	var c := _slot_circle(s, 3)
+	return Rect2(c.x + 86.0 + (g % 3) * 58.0, c.y - 32.0 + (g / 3) * 44.0, 50, 36)
+
 func _draw_tab_skill(s: Vector2, p: Node3D) -> void:
 	var r := _win_rect(s)
 	# skill dasar + 4 slot
 	var bc := Vector2(r.position.x + 70, r.position.y + 118)
-	_glass_at(bc, 42, str(BASIC_ICON.get(str(p.get("cls")), "crossed_swords")) + "_g", p.get("cdata")["col"], false)
+	_glass_at(bc, 42, str(BASIC_ICON.get(str(p.get("cls")), "crossed_swords")) + "_s", p.get("cdata")["col"], false)
 	_txt(Vector2(bc.x - 70, bc.y + 62), str(p.get("basic_name")), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 140)
 	var sl: Array = p.get("slots")
 	for i in 4:
 		var c := _slot_circle(s, i)
 		var d = sl[i]
 		if d is Dictionary:
-			var ic := str(d.get("icon", ""))
-			if ic == "":
-				ic = str(EFF_ICON.get(str(d.get("eff", "")), "crossed_swords"))
-			_glass_at(c, 40, ic + "_g", p.call("_skill_col", d), _sel_skill != "")
+			_glass_at(c, 40, _skill_art(d), p.call("_skill_col", d), _sel_skill != "")
 			_txt(Vector2(c.x - 64, c.y + 60), str(d.get("name", "")), 12, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 128)
 		else:
 			_glass_at(c, 40, "plus_g", Color(0.6, 0.65, 0.7), _sel_skill != "")
@@ -2734,8 +2870,7 @@ func _draw_tab_skill(s: Vector2, p: Node3D) -> void:
 		var open := bool(d2.get("open", true))
 		var col: Color = p.call("_skill_col", d2)
 		_glass_box(cr, col, _sel_skill == str(d2["id"]))
-		var ic2 := str(d2.get("icon", "crossed_swords")) + "_g"
-		var t2 := _icon(ic2)
+		var t2 := _icon(_skill_art(d2))
 		if t2:
 			draw_texture_rect(t2, Rect2(cr.position + Vector2(6, 4), Vector2(48, 48)), false, Color(1, 1, 1) if open else Color(0.45, 0.45, 0.5, 0.7))
 		_txt(cr.position + Vector2(60, 22), str(d2.get("name", "")), 14, Color(1, 1, 1) if open else Color(0.6, 0.6, 0.65))
@@ -2744,6 +2879,14 @@ func _draw_tab_skill(s: Vector2, p: Node3D) -> void:
 		if not open:
 			sub = "🔒 " + Bridge.t("Terbuka di Rank") + " %d" % int(d2.get("rank", 1))
 		_txt(cr.position + Vector2(60, 42), sub, 11, Color(1, 1, 1, 0.6))
+		var us := _slot_of(p, str(d2["id"]))
+		if us > 0:
+			_round(self, Rect2(cr.end.x - 40, cr.position.y + 6, 34, 18), Color(0.95, 0.72, 0.22, 0.95), Color(0, 0, 0, 0), 7)
+			_txt(Vector2(cr.end.x - 40, cr.position.y + 20), "%d-%d" % [(us - 1) / 4 + 1, (us - 1) % 4 + 1], 12, Color(0.12, 0.07, 0.0), HORIZONTAL_ALIGNMENT_CENTER, 34)
+	# pemilih kelompok
+	for g in int(p.call("groups")):
+		_pill(_group_pill(s, g), str(g + 1), g == int(p.get("group")))
+	_txt(Vector2(_group_pill(s, 0).position.x, _group_pill(s, 0).position.y - 10), Bridge.t("KELOMPOK"), 12, GOLD)
 	if _sel_skill != "":
 		var sd := _pool_def(_sel_skill)
 		draw_rect(Rect2(r.position.x + 20, r.end.y - 46, r.size.x - 40, 36), Color(0.08, 0.12, 0.2, 0.9))
@@ -2818,6 +2961,10 @@ func _window_press(s: Vector2, p: Vector2) -> void:
 					main.call("equip_item", str(items[i]["id"]))
 					return
 	elif win_tab == "skill":
+		for g in int(main.get("player").call("groups")):
+			if _group_pill(s, g).has_point(p):
+				main.get("player").call("set_group", g)
+				return
 		for i in 4:
 			if _slot_circle(s, i).distance_to(p) < 44:
 				main.call("assign_slot", i, _sel_skill)
