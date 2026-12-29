@@ -58,6 +58,8 @@ func _place(world: Node3D) -> void:
 	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * (_d + far)
 	var p := look + off
 	if world:
+		# jangan masuk ke dalam rumah: berhenti di depan dinding
+		p = look.lerp(p, _wall_t(look, p))
 		# jangan masuk ke dalam bukit: periksa beberapa titik di sepanjang garis pandang
 		for k in 4:
 			var t := 0.25 + k * 0.25
@@ -71,6 +73,40 @@ func _place(world: Node3D) -> void:
 	cam.global_position = p
 	if p.distance_to(look) > 0.01:
 		cam.look_at(look, Vector3.UP)
+
+var _houses: Array = []
+var _houses_n := -1
+var _houses_of := 0
+var _open := 1.0
+
+## Bagian garis pandang (0-1) yang bebas dari bangunan (lingkaran rintangan besar, tinggi 9 m).
+func _wall_t(a: Vector3, b: Vector3) -> float:
+	var list: Array = world.get("solid_circles")
+	if list.size() != _houses_n or world.get_instance_id() != _houses_of:
+		_houses_n = list.size()
+		_houses_of = world.get_instance_id()
+		_houses = list.filter(func(c): return float(c[1]) >= 2.8 and float(c[1]) <= 6.0)
+	var a2 := Vector2(a.x, a.z)
+	var d := Vector2(b.x, b.z) - a2
+	var dd := d.length_squared()
+	var best := 1.0
+	if dd > 0.01:
+		for c in _houses:
+			var o: Vector2 = a2 - (c[0] as Vector2)
+			var r: float = float(c[1]) + 0.3
+			var cc := o.length_squared() - r * r
+			if cc <= 0.0:
+				continue   # pemain menempel di bangunan
+			var bb := o.dot(d)
+			var disc := bb * bb - dd * cc
+			if bb >= 0.0 or disc <= 0.0:
+				continue
+			var t := (-bb - sqrt(disc)) / dd
+			if t < best and lerpf(a.y, b.y, t) < float(world.call("height_at", c[0].x, c[0].y)) + 9.0:
+				best = t
+	# mendekat seketika, menjauh perlahan
+	_open = best if best < _open else lerpf(_open, best, 0.08)
+	return maxf(_open, 0.12)
 
 ## Arah depan kamera di bidang datar, untuk gerak relatif kamera.
 func move_yaw() -> float:

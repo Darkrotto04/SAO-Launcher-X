@@ -1,5 +1,7 @@
 .godot/
 assets/
 *.import
+!textures/*.import
+!nature/*.png.import
 creatures/*.jpg
 scripts/*.uid

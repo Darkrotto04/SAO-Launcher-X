@@ -5,6 +5,7 @@ extends Node3D
 const Areas = preload("res://scripts/areas.gd")
 const TownScript = preload("res://scripts/town.gd")
 const Trees = preload("res://scripts/trees.gd")
+const Surf = preload("res://scripts/surf.gd")
 const RES := 2.0
 const KS := 7.5        # skala aset KayKit (1 unit heksa ≈ 7.5 m)
 const GRASS_CHUNK := 16.0
@@ -37,12 +38,16 @@ var _detail := FastNoiseLite.new()
 var _grass_mesh: ArrayMesh
 var _flower_meshes: Array = []
 var _grass_mat: ShaderMaterial
+var _grass_far_mesh: ArrayMesh
+var _grass_todo: Array = []
+var _ground_mat: ShaderMaterial
 var _flower_mat: ShaderMaterial
 var _grass_chunks := {}
 var _grass_center := Vector2i(99999, 99999)
 var _scene_cache := {}
 var env_node: WorldEnvironment
 var sun: DirectionalLight3D
+var kit_tint := Color(1, 1, 1)   # warna untuk bangunan berikutnya (diatur town.model)
 var terrain_body: StaticBody3D
 
 # ---------------------------------------------------------------------------
@@ -58,6 +63,7 @@ func build(id: String, q: int) -> void:
 	else:
 		area = Areas.AREAS[id]
 	quality = q
+	Surf.detail = q >= 1
 	rng.seed = hash(id)
 	for c in get_children():
 		c.queue_free()
@@ -98,11 +104,13 @@ func build(id: String, q: int) -> void:
 		_build_dungeon()
 	elif town:
 		_build_town_water()
+		if id == "PORT":
+			_build_open_sea()
 		_build_backdrop()
 	else:
 		_build_backdrop()
-		_scatter_nature()
 		_build_landmarks()
+		_scatter_nature()
 	_build_gates()
 	finalize_solids()
 	if town == null:
@@ -230,7 +238,8 @@ func _raw_height(x: float, z: float, biome: String, amp: float) -> float:
 		h += north * 14.0
 	# gunung di tepi peta (dinding alami)
 	var edge: float = min(min(x + W * 0.5, W * 0.5 - x), min(z + H * 0.5, H * 0.5 - z))
-	h += pow(1.0 - smoothstep(0.0, 34.0, edge), 2.0) * 26.0
+	var rough := clampf(_noise.get_noise_2d(x * 2.6 + 90.0, z * 2.6) + 0.5, 0.0, 1.0)
+	h += pow(1.0 - smoothstep(0.0, 26.0 + rough * 16.0, edge), 1.6) * (13.0 + rough * 17.0)
 	return h
 
 func height_at(x: float, z: float) -> float:
@@ -412,6 +421,7 @@ func _build_environment() -> void:
 	sky_mat.ground_bottom_color = (pal["hor"] as Color).darkened(0.5)
 	sky_mat.sun_angle_max = 30.0
 	sky_mat.sky_curve = 0.12
+	sky_mat.energy_multiplier = 1.4
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
@@ -419,26 +429,28 @@ func _build_environment() -> void:
 	env.background_color = pal["top"]
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if area["biome"] != "dungeon" else Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.35, 0.3, 0.28)
-	env.ambient_light_energy = 0.9 if area["biome"] != "dungeon" else 0.5
+	env.ambient_light_color = Color(0.55, 0.52, 0.56)
+	env.ambient_light_energy = 0.7 if area["biome"] != "dungeon" else 1.1
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.95
+	env.tonemap_exposure = 0.62 if area["biome"] != "dungeon" else 1.25
+	env.tonemap_white = 2.2
 	env.glow_enabled = quality >= 1
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.08
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.1
 	env.fog_enabled = true
 	env.fog_light_color = pal["fog"]
-	env.fog_density = pal["fogd"]
+	env.fog_density = pal["fogd"] * (0.55 if area["biome"] != "dungeon" else 1.0)
 	env.fog_sky_affect = 0.35
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.06
+	env.adjustment_contrast = 1.06
 	env_node = WorldEnvironment.new()
 	env_node.environment = env
 	add_child(env_node)
 	sun = DirectionalLight3D.new()
 	sun.light_color = pal["sun"]
-	sun.light_energy = 1.05 if area["biome"] != "dungeon" else 0.25
+	sun.light_energy = 1.5 if area["biome"] != "dungeon" else 0.25
 	sun.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
 	sun.shadow_enabled = quality >= 1
 	sun.directional_shadow_max_distance = 70.0 if quality >= 2 else 45.0
@@ -488,10 +500,6 @@ func _build_terrain_mesh() -> void:
 				s = clamp((h - 13.0) / 6.0, 0.0, 1.0)
 			elif area["biome"] == "highland" or area["biome"] == "hive":
 				s = 0.0
-			# tepi gunung paling luar sedikit bersalju di semua area
-			var edge: float = min(min(x + W * 0.5, W * 0.5 - x), min(z + H * 0.5, H * 0.5 - z))
-			if area["biome"] != "dungeon" and edge < 10.0 and h > 20.0:
-				s = max(s, 0.6)
 			# pasir hanya di tepi kolam / danau
 			var sand := 0.0
 			if town:
@@ -514,22 +522,8 @@ func _build_terrain_mesh() -> void:
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sh := Shader.new()
-	sh.code = TERRAIN_SHADER
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
-	mat.set_shader_parameter("grass_a", pal["ga"])
-	mat.set_shader_parameter("grass_b", pal["gb"])
-	mat.set_shader_parameter("dirt", pal["dirt"])
-	mat.set_shader_parameter("rock", pal["rock"])
-	mat.set_shader_parameter("sand", pal["sand"])
-	mat.set_shader_parameter("snow", Color(0.94, 0.96, 1.0))
-	mat.set_shader_parameter("water_level", water_level)
-	mat.set_shader_parameter("noise_tex", _noise_texture(0.02, 7))
-	mat.set_shader_parameter("dungeon", 1.0 if area["biome"] == "dungeon" else 0.0)
-	mat.set_shader_parameter("paved_on", 1.0 if town else 0.0)
-	if town:
-		mat.set_shader_parameter("cobble", town.cobble())
+	var mat := _terrain_material(pal)
+	_ground_mat = mat
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -548,57 +542,124 @@ func _build_terrain_mesh() -> void:
 	terrain_body.add_child(cs)
 	add_child(terrain_body)
 
+## Rumput palet dibuat sedikit lebih gelap dan kalem supaya terasa alami.
+func _natural(c: Color) -> Color:
+	var g := c.get_luminance()
+	return Color(lerpf(c.r, g, 0.12) * 0.8, lerpf(c.g, g, 0.12) * 0.8, lerpf(c.b, g, 0.12) * 0.72)
+
+func _terrain_material(pal: Dictionary) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = TERRAIN_SHADER.replace("//DEFS", ("#define BUMP\n" if quality >= 1 else "") + ("#define DUNGEON\n" if area["biome"] == "dungeon" else ""))
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("grass_a", _natural(pal["ga"]))
+	mat.set_shader_parameter("grass_b", _natural(pal["gb"]))
+	mat.set_shader_parameter("dirt", pal["dirt"])
+	mat.set_shader_parameter("rock", pal["rock"])
+	mat.set_shader_parameter("sand", pal["sand"])
+	mat.set_shader_parameter("snow", Color(0.86, 0.89, 0.95))
+	mat.set_shader_parameter("noise_tex", _noise_texture(0.02, 7))
+	mat.set_shader_parameter("paved_on", 1.0 if town else 0.0)
+	var ground: String = "forest" if area["biome"] in ["forest", "ruins", "lair"] or area_id == "SYLVARIA" else "grass"
+	mat.set_shader_parameter("grass_t", Surf.tex(ground + "_c"))
+	mat.set_shader_parameter("dirt_t", Surf.tex("dirt_c"))
+	mat.set_shader_parameter("rock_t", Surf.tex("rock_c"))
+	mat.set_shader_parameter("sand_t", Surf.tex("sand_c"))
+	var pave: String = "flag" if area["biome"] == "dungeon" else "cobble"
+	mat.set_shader_parameter("pave_t", Surf.tex(pave + "_c"))
+	mat.set_shader_parameter("pave_n", Surf.tex(pave + "_n"))
+	mat.set_shader_parameter("rock_n", Surf.tex("rock_n"))
+	mat.set_shader_parameter("dirt_n", Surf.tex("dirt_n"))
+	if town:
+		var cb: Color = town.cobble()
+		mat.set_shader_parameter("cobble", Color(cb.r * 0.68, cb.g * 0.68, cb.b * 0.68))
+	return mat
+
 const TERRAIN_SHADER := """
 shader_type spatial;
+//DEFS
 uniform vec3 grass_a : source_color;
 uniform vec3 grass_b : source_color;
 uniform vec3 dirt : source_color;
 uniform vec3 rock : source_color;
 uniform vec3 sand : source_color;
 uniform vec3 snow : source_color;
-uniform float water_level;
-uniform float dungeon;
 uniform float paved_on = 0.0;
-uniform vec3 cobble : source_color = vec3(0.75, 0.72, 0.66);
+uniform vec3 cobble : source_color = vec3(0.6, 0.58, 0.52);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D grass_t : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D dirt_t : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D rock_t : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D sand_t : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D pave_t : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D pave_n : repeat_enable, filter_linear_mipmap;
+uniform sampler2D rock_n : repeat_enable, filter_linear_mipmap;
+uniform sampler2D dirt_n : repeat_enable, filter_linear_mipmap;
 varying vec3 wpos;
 varying vec3 wnorm;
+vec3 tx(sampler2D t, vec2 uv) {
+	vec3 c = texture(t, uv).rgb / 0.6;
+	return c * c;
+}
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
-	float n1 = texture(noise_tex, wpos.xz * 0.012).r;
-	float n2 = texture(noise_tex, wpos.xz * 0.11).r;
-	float n3 = texture(noise_tex, wpos.xz * 0.9).r;
-	vec3 g = mix(grass_a, grass_b, smoothstep(0.35, 0.68, n1));
-	g *= 0.82 + 0.36 * n3;
-	float slope = 1.0 - wnorm.y;
-	vec3 col = g;
-	float pm = COLOR.r + (n2 - 0.5) * 0.5;
-	vec3 path_col = dirt * (0.8 + 0.4 * n3);
+	vec2 p = wpos.xz;
+	vec3 n = normalize(wnorm);
+	vec3 bump = vec3(0.0);
+#ifdef DUNGEON
+	float n2 = texture(noise_tex, p * 0.03).r;
+	vec3 col = vec3(0.46, 0.43, 0.40) * tx(pave_t, p / 4.2) * (0.6 + 0.7 * n2);
+	float wet = smoothstep(0.52, 0.66, n2);
+	ROUGHNESS = mix(0.9, 0.35, wet);
+	SPECULAR = 0.4;
+#ifdef BUMP
+	vec3 pn = texture(pave_n, p / 4.2).xyz * 2.0 - 1.0;
+	bump = vec3(pn.x, 0.0, pn.y);
+#endif
+#else
+	float n1 = texture(noise_tex, p * 0.006).r;
+	float n2 = texture(noise_tex, p * 0.05).r;
+	vec3 g = mix(grass_a, grass_b, smoothstep(0.3, 0.7, n1 * 0.6 + n2 * 0.4));
+	// dua skala tekstur supaya pengulangan tidak terlihat dari jauh
+	vec2 far_uv = vec2(p.x * 0.83 + p.y * 0.55, p.y * 0.83 - p.x * 0.55) / 19.0;
+	vec3 gt = tx(grass_t, p / 3.4) * 0.6 + tx(grass_t, far_uv) * 0.4;
+	vec3 col = g * gt * (0.72 + 0.5 * n2);
+	vec3 dt = tx(dirt_t, p / 3.0);
+	// tanah gundul di sela rumput
+	col = mix(col, dirt * 0.62 * dt, smoothstep(0.64, 0.8, n2 + (gt.g - 1.0) * 0.12) * 0.55 * (1.0 - paved_on * 0.6));
+	float slope = 1.0 - n.y;
+	float pave = 0.0;
 	if (paved_on > 0.5) {
-		vec2 cp = wpos.xz * 0.8;
-		cp.x += step(1.0, mod(floor(cp.y), 2.0)) * 0.5;
-		vec2 cell = floor(cp);
-		vec2 f = fract(cp);
-		float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-		float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-		path_col = cobble * (0.8 + 0.3 * rnd) * mix(0.55, 1.0, smoothstep(0.02, 0.1, e)) * (0.9 + 0.2 * n2);
-		pm = COLOR.r;
+		pave = smoothstep(0.35, 0.6, COLOR.r + (gt.g - 1.0) * 0.12);
+		vec3 pc = cobble * tx(pave_t, p / 3.2) * (0.72 + 0.5 * n2);
+		pc = mix(pc, g * 0.7, smoothstep(0.68, 0.82, n2) * 0.35);
+		col = mix(col, pc, pave);
+	} else {
+		pave = smoothstep(0.25, 0.6, COLOR.r + (n2 - 0.5) * 0.5);
+		col = mix(col, dirt * 0.78 * dt * (0.75 + 0.45 * n2), pave);
 	}
-	col = mix(col, path_col, smoothstep(0.25, 0.6, pm));
-	col = mix(col, rock * (0.7 + 0.5 * n2), smoothstep(0.22, 0.42, slope + (n2 - 0.5) * 0.18));
-	col = mix(col, sand * (0.9 + 0.2 * n3), clamp(COLOR.b + (n2 - 0.5) * 0.4, 0.0, 1.0));
-	col = mix(col, snow * (0.92 + 0.1 * n3), smoothstep(0.35, 0.6, COLOR.g + (n2 - 0.5) * 0.3));
-	if (dungeon > 0.5) {
-		vec2 tile = fract(wpos.xz / 3.0);
-		float grout = step(0.94, max(tile.x, tile.y));
-		col = mix(vec3(0.46, 0.43, 0.40) * (0.75 + 0.4 * n2), vec3(0.18, 0.16, 0.15), grout);
-	}
-	ALBEDO = col;
+	float rk = smoothstep(0.2, 0.36, slope + (n2 - 0.5) * 0.16) * (1.0 - pave * paved_on);
+	vec2 ruv = (slope < 0.3 ? p : (abs(n.x) > abs(n.z) ? wpos.zy : wpos.xy)) / 7.0;
+	vec3 rc = rock * 0.8 * tx(rock_t, ruv) * (0.7 + 0.55 * n2);
+	col = mix(col, rc, rk);
+	float sd = clamp(COLOR.b * 1.2 + (n2 - 0.5) * 0.4, 0.0, 1.0) * (1.0 - pave * paved_on);
+	col = mix(col, sand * 0.82 * tx(sand_t, p / 4.0), sd);
+	float sn = smoothstep(0.35, 0.6, COLOR.g + (n2 - 0.5) * 0.4) * smoothstep(0.62, 0.35, slope);
+	col = mix(col, snow * (0.9 + 0.15 * n2), sn);
 	ROUGHNESS = 0.93;
-	SPECULAR = 0.18;
+	SPECULAR = 0.2;
+#ifdef BUMP
+	vec3 rn = texture(rock_n, ruv).xyz * 2.0 - 1.0;
+	vec3 dn = paved_on > 0.5 ? texture(pave_n, p / 3.2).xyz * 2.0 - 1.0 : texture(dirt_n, p / 3.0).xyz * 2.0 - 1.0;
+	bump = vec3(dn.x, 0.0, dn.y) * pave * (1.0 - rk) + vec3(rn.x, rn.y * 0.4, rn.y) * rk;
+	bump *= 1.0 - sn * 0.7;
+#endif
+#endif
+	ALBEDO = col;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + bump * 0.9), 0.0)).xyz);
 }
 """
 
@@ -609,8 +670,8 @@ void fragment() {
 const WATER_SHADER := """
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_opaque;
-uniform vec3 deep : source_color = vec3(0.05, 0.25, 0.42);
-uniform vec3 shallow : source_color = vec3(0.25, 0.62, 0.72);
+uniform vec3 deep : source_color = vec3(0.03, 0.15, 0.22);
+uniform vec3 shallow : source_color = vec3(0.12, 0.36, 0.40);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 varying vec3 wpos;
 void vertex() {
@@ -621,7 +682,10 @@ void fragment() {
 	vec2 uv1 = wpos.xz * 0.05 + vec2(TIME * 0.02, TIME * 0.013);
 	vec2 uv2 = wpos.xz * 0.08 - vec2(TIME * 0.017, -TIME * 0.021);
 	float n = texture(noise_tex, uv1).r * 0.5 + texture(noise_tex, uv2).r * 0.5;
-	vec3 nrm = normalize(vec3((n - 0.5) * 0.6, 1.0, (texture(noise_tex, uv2 + 0.3).r - 0.5) * 0.6));
+	float e = 0.006;
+	float nx = texture(noise_tex, uv1 + vec2(e, 0.0)).r * 0.5 + texture(noise_tex, uv2 + vec2(e, 0.0)).r * 0.5;
+	float nz = texture(noise_tex, uv1 + vec2(0.0, e)).r * 0.5 + texture(noise_tex, uv2 + vec2(0.0, e)).r * 0.5;
+	vec3 nrm = normalize(vec3((n - nx) * 5.0, 1.0, (n - nz) * 5.0));
 	NORMAL = (VIEW_MATRIX * vec4(nrm, 0.0)).xyz;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = mix(deep, shallow, n * 0.6);
@@ -629,7 +693,7 @@ void fragment() {
 	METALLIC = 0.0;
 	ROUGHNESS = 0.04;
 	SPECULAR = 0.9;
-	EMISSION = vec3(1.0) * smoothstep(0.72, 0.8, n) * 0.25;
+	EMISSION = vec3(1.0) * smoothstep(0.74, 0.82, n) * 0.12;
 }
 """
 
@@ -651,6 +715,30 @@ func _build_town_water() -> void:
 		mi.position = Vector3(r.get_center().x, float(wr[1]), r.get_center().y)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+
+## Laut lepas di luar peta Pelabuhan Marisa.
+func _build_open_sea() -> void:
+	var level := -999.0
+	var best := 0.0
+	for wr in town.waters:
+		if (wr[0] as Rect2).get_area() > best:
+			best = (wr[0] as Rect2).get_area()
+			level = float(wr[1])
+	if best <= 0.0:
+		return
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(700.0, H + 700.0)
+	var sh := Shader.new()
+	sh.code = WATER_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("noise_tex", _noise_texture(0.03, 11))
+	pm.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	mi.position = Vector3(W * 0.5 + 350.0 - 2.0, level - 0.12, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 func _build_water() -> void:
 	if pond.is_empty():
@@ -735,6 +823,8 @@ func place(path: String, x: float, z: float, scale_v: float, rot_y: float = 0.0,
 	n.position = Vector3(x, height_at(x, z) - sink, z)
 	n.rotation.y = rot_y
 	n.scale = Vector3.ONE * scale_v
+	if path.begins_with(B):
+		Surf.apply_kit(n, kit_tint)
 	add_child(n)
 	if solid_r > 0.0:
 		add_solid([Vector2(x, z), solid_r])
@@ -795,33 +885,40 @@ func _scatter_nature() -> void:
 		placed += 1
 	for k in by_kind:
 		Trees.multi(self, k, by_kind[k], quality >= 1)
-	# Batu
-	var rocks := {}
-	for r in ["rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "rock_single_E"]:
-		rocks[r] = []
-	var rc := 70 if area["biome"] in ["highland", "hive", "lair", "ruins"] else 34
+	# Semak di tepi hutan
+	var bushes := []
+	for i in int(170 * clampf(density, 0.3, 1.3)):
+		var x := rng.randf_range(-W * 0.5 + 16.0, W * 0.5 - 16.0)
+		var z := rng.randf_range(-H * 0.5 + 16.0, H * 0.5 - 16.0)
+		if forest.get_noise_2d(x * 0.35, z * 0.35) < -0.15 or not _free_spot(x, z, 1.0):
+			continue
+		bushes.append(_xf(x, z, rng.randf_range(0.7, 1.5), rng.randf() * TAU, 0.1))
+	Trees.multi(self, "bush", bushes, false)
+	# Batu besar, sering bergerombol
+	var rocks := {"rock_a": [], "rock_b": [], "rock_c": [], "rock_s": []}
+	var big := ["rock_a", "rock_b", "rock_c"]
+	var rc := 80 if area["biome"] in ["highland", "hive", "lair", "ruins"] else 40
 	for i in rc:
 		var x := rng.randf_range(-W * 0.5 + 16.0, W * 0.5 - 16.0)
 		var z := rng.randf_range(-H * 0.5 + 16.0, H * 0.5 - 16.0)
-		if not _free_spot(x, z, 1.5):
+		if not _free_spot(x, z, 2.5):
 			continue
-		var key: String = rocks.keys()[rng.randi() % rocks.size()]
-		var s := rng.randf_range(8.0, 22.0)
-		rocks[key].append(_xf(x, z, s, rng.randf() * TAU, 0.1))
-		if s > 14.0:
-			add_solid([Vector2(x, z), s * 0.12])
-	for k in rocks.keys():
-		_multi(N + k + ".gltf", rocks[k])
-	# Bukit kecil berpohon
-	var hills := []
-	for i in 10:
-		var x := rng.randf_range(-W * 0.5 + 40.0, W * 0.5 - 40.0)
-		var z := rng.randf_range(-H * 0.5 + 40.0, H * 0.5 - 40.0)
-		if _free_spot(x, z, 8.0):
-			hills.append(_xf(x, z, rng.randf_range(9.0, 14.0), rng.randf() * TAU, 0.6))
-			add_solid([Vector2(x, z), 6.0])
-	_multi(N + "hills_A_trees.gltf", hills.slice(0, hills.size() / 2))
-	_multi(N + "hills_B_trees.gltf", hills.slice(hills.size() / 2))
+		var s := rng.randf_range(0.8, 2.6)
+		rocks[big[rng.randi() % 3]].append(_xf(x, z, s, rng.randf() * TAU, 0.25 * s))
+		add_solid([Vector2(x, z), s * 0.85])
+		for k in rng.randi_range(1, 4):
+			var a := rng.randf() * TAU
+			var d := s + rng.randf_range(0.2, 1.6)
+			var q := Vector2(x + cos(a) * d, z + sin(a) * d)
+			if path_at(q.x, q.y) < 0.3:
+				rocks["rock_s"].append(_xf(q.x, q.y, rng.randf_range(0.2, 0.55), rng.randf() * TAU, 0.05))
+	_place_rocks(rocks)
+
+func _place_rocks(rocks: Dictionary) -> void:
+	var rk: Color = _palette()["rock"]
+	var moss := 0.15 if area["biome"] in ["highland", "hive"] else (0.9 if area["biome"] == "forest" else 0.55)
+	for k in rocks:
+		Trees.rocks(self, k, rocks[k], Color(rk.r * 1.1, rk.g * 1.1, rk.b * 1.1), moss, quality >= 1)
 
 ## Jenis pohon sesuai bioma (acak berbobot).
 func _tree_kind() -> String:
@@ -930,67 +1027,161 @@ func push_dynamic(p: Vector2, radius: float) -> Vector2:
 			out = vp + (out - vp) / d * minr
 	return out
 
+## Pegunungan di luar peta: jaring kasar bersambung dari tepi peta dengan punggung gunung bersalju,
+## hutan cemara di lereng bawah, dan kubah awan yang bergerak.
 func _build_backdrop() -> void:
-	var mountains := ["mountain_A_grass_trees", "mountain_B_grass_trees", "mountain_C_grass_trees", "mountain_A_grass", "mountain_B"]
-	var lists := {}
-	for m in mountains:
-		lists[m] = []
-	var per := 13
-	for side in 4:
-		if area_id == "PORT" and side == 3:
-			continue
-		for i in per:
-			var t := (i + rng.randf_range(0.1, 0.9)) / per
-			var x := 0.0
-			var z := 0.0
-			var off := rng.randf_range(14.0, 46.0)
-			if side == 0:
-				x = -W * 0.5 + t * W
-				z = -H * 0.5 - off
-			elif side == 1:
-				x = -W * 0.5 + t * W
-				z = H * 0.5 + off
-			elif side == 2:
-				x = -W * 0.5 - off
-				z = -H * 0.5 + t * H
-			else:
-				x = W * 0.5 + off
-				z = -H * 0.5 + t * H
-			var m: String = mountains[rng.randi() % mountains.size()]
-			var s := rng.randf_range(28.0, 48.0)
-			lists[m].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), Vector3(x, 4.0, z)))
-	for m in mountains:
-		_multi(N + m + ".gltf", lists[m], false)
-	# Awan melayang
-	var clouds := []
-	for i in 16:
-		var s := rng.randf_range(18.0, 34.0)
-		clouds.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * 0.6, s)), Vector3(rng.randf_range(-W, W), rng.randf_range(70.0, 110.0), rng.randf_range(-H, H))))
-	var cl := Node3D.new()
-	cl.name = "Clouds"
-	add_child(cl)
-	for part in _mesh_parts(N + "cloud_big.gltf"):
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = part[0]
-		mm.instance_count = clouds.size()
-		for i in clouds.size():
-			mm.set_instance_transform(i, clouds[i] * part[1])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cl.add_child(mmi)
+	var step := 12.0
+	var reach := 264.0
+	var x0 := -W * 0.5 - reach
+	var z0 := -H * 0.5 - reach
+	var cx := int((W + reach * 2.0) / step) + 1
+	var cz := int((H + reach * 2.0) / step) + 1
+	var ridge := FastNoiseLite.new()
+	ridge.seed = hash(area_id) & 0xfff
+	ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridge.fractal_octaves = 4
+	ridge.frequency = 0.0055
+	var tall := 1.0
+	match area["biome"]:
+		"meadow", "lake": tall = 0.75
+		"highland", "lair": tall = 1.3
+	var hs := PackedFloat32Array()
+	hs.resize(cx * cz)
+	var sea := area_id == "PORT"
+	for iz in cz:
+		for ix in cx:
+			var x := x0 + ix * step
+			var z := z0 + iz * step
+			var qx := clampf(x, -W * 0.5 + 1.0, W * 0.5 - 1.0)
+			var qz := clampf(z, -H * 0.5 + 1.0, H * 0.5 - 1.0)
+			var d := Vector2(x - qx, z - qz).length()
+			var h := height_at(qx, qz) - (1.2 if d < 0.5 else 0.0)
+			if d > 0.5:
+				var s := smoothstep(0.0, 130.0, d)
+				var m := (12.0 + (ridge.get_noise_2d(x, z) * 0.5 + 0.5) * 78.0 * smoothstep(30.0, 200.0, d)) * tall
+				h = lerpf(h, m, s)
+			if sea and x > W * 0.5 - 60.0:
+				h = minf(h, lerpf(h, -8.0, clampf((x - W * 0.5 + 60.0) / 50.0, 0.0, 1.0)))
+			hs[iz * cx + ix] = h
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var remap := {}
+	var pines := []
+	var snow_h := 34.0 if area["biome"] == "lair" else 58.0
+	var add := func(ix: int, iz: int) -> int:
+		var k := iz * cx + ix
+		if not remap.has(k):
+			var h := hs[k]
+			var hl := hs[k - 1] if ix > 0 else h
+			var hr := hs[k + 1] if ix < cx - 1 else h
+			var hd := hs[k - cx] if iz > 0 else h
+			var hu := hs[k + cx] if iz < cz - 1 else h
+			st.set_normal(Vector3(hl - hr, 2.0 * step, hd - hu).normalized())
+			st.set_color(Color(0, clampf((h - snow_h) / 26.0, 0.0, 1.0), 0))
+			st.add_vertex(Vector3(x0 + ix * step, h, z0 + iz * step))
+			remap[k] = remap.size()
+		return remap[k]
+	for iz in cz - 1:
+		for ix in cx - 1:
+			var x := x0 + ix * step
+			var z := z0 + iz * step
+			if x >= -W * 0.5 and x + step <= W * 0.5 and z >= -H * 0.5 and z + step <= H * 0.5:
+				continue
+			var a: int = add.call(ix, iz)
+			var b: int = add.call(ix + 1, iz)
+			var c: int = add.call(ix, iz + 1)
+			var d: int = add.call(ix + 1, iz + 1)
+			for v in [a, b, c, b, d, c]:
+				st.add_index(v)
+			var h := hs[iz * cx + ix]
+			var out := maxf(absf(x) - W * 0.5, absf(z) - H * 0.5)
+			if h > 2.0 and h < 46.0 and out > 4.0 and out < 170.0 and rng.randf() < 0.34:
+				for j in 2:
+					var fx := rng.randf()
+					var fz := rng.randf()
+					var hy := lerpf(lerpf(h, hs[iz * cx + ix + 1], fx), lerpf(hs[(iz + 1) * cx + ix], hs[(iz + 1) * cx + ix + 1], fx), fz)
+					var s := rng.randf_range(1.2, 2.2)
+					pines.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(x + fx * step, hy - 0.8, z + fz * step)))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.name = "Mountains"
+	mi.material_override = _ground_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	Trees.far_only(self, "pine" if area["biome"] != "hive" else "autumn", pines)
+	_build_clouds()
+
+const CLOUD_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform vec3 lit : source_color = vec3(1.0);
+uniform vec3 shade : source_color = vec3(0.6, 0.66, 0.76);
+uniform float cover = 0.5;
+varying vec3 dir;
+void vertex() {
+	dir = normalize(VERTEX);
+}
+float fbm(vec2 p) {
+	return texture(noise_tex, p).r * 0.62 + texture(noise_tex, p * 3.1 + 0.37).r * 0.26 + texture(noise_tex, p * 8.7 + 0.11).r * 0.12;
+}
+void fragment() {
+	vec3 d = normalize(dir);
+	vec2 uv = d.xz / (d.y + 0.16) * 0.085 + vec2(TIME * 0.0009, TIME * 0.0004);
+	float n = fbm(uv);
+	float a = smoothstep(cover, cover + 0.17, n);
+	float toward = fbm(uv + vec2(0.012, -0.016));
+	float light = clamp(0.62 + (n - toward) * 5.0 - (n - cover) * 0.9, 0.0, 1.0);
+	ALBEDO = mix(shade, lit, light) * 1.7;
+	ALPHA = a * smoothstep(0.03, 0.2, d.y) * 0.93;
+}
+"""
+
+func _build_clouds() -> void:
+	var pal := _palette()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 1.0
+	sm.is_hemisphere = true
+	sm.radial_segments = 24
+	sm.rings = 8
+	var sh := Shader.new()
+	sh.code = CLOUD_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.render_priority = -10
+	mat.set_shader_parameter("noise_tex", _noise_texture(0.012, 21))
+	mat.set_shader_parameter("lit", Color(1, 1, 1).lerp(pal["sun"], 0.5))
+	mat.set_shader_parameter("shade", (pal["top"] as Color).lerp(pal["hor"], 0.65).darkened(0.12))
+	mat.set_shader_parameter("cover", 0.44 if area["biome"] in ["ruins", "lair", "forest"] or area_id == "FORTRESS" else 0.52)
+	sm.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = sm
+	mi.name = "Clouds"
+	mi.scale = Vector3.ONE * 700.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 func _process(delta: float) -> void:
 	if town:
 		town.update(delta)
-	var cl := get_node_or_null("Clouds")
-	if cl:
-		cl.position.x = fmod(cl.position.x + delta * 1.5 + W, W * 2.0) - W
+	var cl := get_node_or_null("Clouds") as Node3D
+	var cam := get_viewport().get_camera_3d()
+	if cl and cam:
+		cl.global_position = cam.global_position - Vector3(0, 40.0, 0)
 
 # ---------------------------------------------------------------------------
 # Landmark per area
 # ---------------------------------------------------------------------------
+
+## Rumah bertekstur di area liar, memakai pembuat rumah kota.
+func _cottages(style: String, list: Array) -> void:
+	var t: RefCounted = TownScript.new(self, style)
+	t.call("_units")
+	for q in list:
+		t.call("big_house", q[0], q[1], q[2], Color(1, 1, 1), q[3])
+	t.call("_flush")
 
 func _zone_pos(i: int) -> Vector3:
 	var z: Array = area["zones"][i]
@@ -998,7 +1189,10 @@ func _zone_pos(i: int) -> Vector3:
 	var zz: float = (z[2] - 0.5) * H
 	return Vector3(x, height_at(x, zz), zz)
 
-func _toon(c: Color, rough := 0.85) -> StandardMaterial3D:
+func _toon(c: Color, rough := 0.85) -> Material:
+	var kind := Surf.guess("box", c)
+	if kind != "":
+		return Surf.mat(kind, c)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = rough
@@ -1024,8 +1218,10 @@ func _build_landmarks() -> void:
 			var c: Vector2 = pond["c"] if not pond.is_empty() else Vector2(h.x + 60.0, h.z - 40.0)
 			place(B + "building_watermill_blue.gltf", c.x - pond.get("rx", 30.0) - 6.0, c.y, KS * 1.4, PI * 0.5, 7.0)
 			place(B + "building_windmill_blue.gltf", h.x - 55.0, h.z - 35.0, KS * 1.6, 0.4, 7.0)
+			var homes := []
 			for i in 4:
-				place(B + ("building_home_A_blue.gltf" if i % 2 == 0 else "building_home_B_blue.gltf"), h.x + 38.0 + i * 13.0, h.z + 22.0 + (i % 2) * 10.0, KS, rng.randf() * TAU, 4.5)
+				homes.append([h.x + 38.0 + i * 14.0, h.z + 24.0 + (i % 2) * 12.0, PI + rng.randf_range(-0.5, 0.5), [4, 5, 0, 4][i]])
+			_cottages("TOWN", homes)
 			place(B + "building_grain.gltf", h.x + 40.0, h.z - 18.0, KS, 0.0, 4.0)
 			place(B + "building_well_blue.gltf", h.x + 8.0, h.z + 10.0, KS * 0.8, 0.0, 1.8)
 			for i in 6:
@@ -1041,7 +1237,7 @@ func _build_landmarks() -> void:
 			for i in 5:
 				_prim(CylinderMesh.new(), dock_mat, Vector3(c.x - 22.4, water_level - 0.5, dz - i * 6.0), Vector3.ZERO, Vector3(0.4, 3.0, 0.4))
 			place(B + "building_tavern_blue.gltf", c.x - 26.0, dz + 14.0, KS * 1.2, PI, 6.0)
-			place(B + "building_home_A_blue.gltf", c.x - 6.0, dz + 18.0, KS, PI, 4.5)
+			_cottages("PORT", [[c.x - 6.0, dz + 18.0, PI, 5], [c.x + 8.0, dz + 22.0, PI - 0.3, 4]])
 			place(B + "building_tower_A_blue.gltf", c.x + pond["rx"] * 0.9, c.y - pond["rz"] * 0.9, KS * 1.3, 0.0, 4.0)
 		"highland":
 			var z := _zone_pos(2)
@@ -1055,7 +1251,8 @@ func _build_landmarks() -> void:
 				_prim(BoxMesh.new(), rail, Vector3(rx, height_at(rx, rz) + 0.1, rz), Vector3(0, 0.5, 0), Vector3(3.0, 0.15, 0.4))
 			for i in 8:
 				var a := i * TAU / 8.0
-				place(N + "rock_single_D.gltf", z.x + cos(a) * 24.0, z.z + sin(a) * 18.0, 30.0, a, 2.5)
+				_place_rocks({["rock_a", "rock_b", "rock_c"][i % 3]: [_xf(z.x + cos(a) * 24.0, z.z + sin(a) * 18.0, 3.0, a, 0.6)]})
+				add_solid([Vector2(z.x + cos(a) * 24.0, z.z + sin(a) * 18.0), 2.6])
 		"ruins":
 			# Pilar runtuh, kuil hancur, kristal ungu
 			var stone := _toon(Color(0.78, 0.76, 0.82))
@@ -1089,8 +1286,9 @@ func _build_landmarks() -> void:
 				_prim(pm, crystal, Vector3(x, height_at(x, zz) + pm.size.y * 0.45, zz), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)))
 		"forest":
 			# Pohon Tua raksasa di tengah hutan
-			place(N + "tree_single_B.gltf", h.x + 22.0, h.z - 18.0, 46.0, 0.6, 6.0)
-			place(N + "tree_single_A.gltf", h.x - 26.0, h.z + 14.0, 30.0, 1.3, 4.0)
+			Trees.multi(self, "giant", [_xf(h.x + 22.0, h.z - 18.0, 4.2, 0.6, 0.5), _xf(h.x - 26.0, h.z + 14.0, 2.8, 1.3, 0.4)], quality >= 1)
+			add_solid([Vector2(h.x + 22.0, h.z - 18.0), 4.4])
+			add_solid([Vector2(h.x - 26.0, h.z + 14.0), 2.9])
 			var shroom_cap := _toon(Color(0.85, 0.2, 0.18))
 			var shroom_stem := _toon(Color(0.95, 0.92, 0.84))
 			for i in 40:
@@ -1212,12 +1410,7 @@ func _build_dungeon() -> void:
 			if y == 0: open[_edge_key(Vector2i(x, 0), Vector2i(x, 1))] = true
 	# pintu ruang boss di tengah
 	open[_edge_key(Vector2i(cells / 2, 1), Vector2i(cells / 2, 2))] = true
-	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.62, 0.56, 0.48)
-	wall_mat.albedo_texture = _noise_texture(0.06, 3)
-	wall_mat.uv1_triplanar = true
-	wall_mat.uv1_scale = Vector3(0.15, 0.15, 0.15)
-	wall_mat.roughness = 0.95
+	var wall_mat := Surf.mat("fieldstone", Color(0.66, 0.60, 0.53))
 	var wh := 9.0
 	var th := 2.0
 	var boxes := []
@@ -1424,10 +1617,12 @@ void vertex() {
 }
 void fragment() {
 	float var_ = fract(sin(dot(floor(wp.xz * 0.5), vec2(12.9898, 78.233))) * 43758.5453);
-	vec3 c = mix(base_col * 0.55, tip_col * (0.85 + 0.3 * var_), vh);
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	vec3 tip = mix(tip_col, tip_col * vec3(1.35, 1.12, 0.7), step(0.8, fract(UV.x * 7.3 + var_)));
+	vec3 c = mix(base_col * 0.42, tip * (0.8 + 0.4 * fract(UV.x * 3.7 + var_)), vh);
 	ALBEDO = c;
 	ROUGHNESS = 0.9;
-	BACKLIGHT = vec3(0.25, 0.35, 0.1) * vh;
+	BACKLIGHT = c * 0.5 * vh;
 }
 """
 
@@ -1457,16 +1652,42 @@ func _blade_clump() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := RandomNumberGenerator.new()
 	r.seed = 99
+	for i in (9 if quality >= 2 else 6):
+		var a := r.randf() * TAU
+		var off := Vector3(r.randf_range(-0.34, 0.34), 0, r.randf_range(-0.34, 0.34))
+		var w := r.randf_range(0.022, 0.042)
+		var h := r.randf_range(0.28, 0.72)
+		var side := Vector3(cos(a), 0, sin(a)) * w
+		var lean := Vector3(-sin(a), 0, cos(a)) * r.randf_range(0.08, 0.34)
+		# helai melengkung: dua ruas
+		var mid := off + Vector3(0, h * 0.55, 0) + lean * 0.3
+		var tip := off + Vector3(0, h, 0) + lean
+		var u := r.randf()
+		st.set_uv(Vector2(u, 0)); st.add_vertex(off - side)
+		st.set_uv(Vector2(u, 0)); st.add_vertex(off + side)
+		st.set_uv(Vector2(u, 0.55)); st.add_vertex(mid - side * 0.75)
+		st.set_uv(Vector2(u, 0)); st.add_vertex(off + side)
+		st.set_uv(Vector2(u, 0.55)); st.add_vertex(mid + side * 0.75)
+		st.set_uv(Vector2(u, 0.55)); st.add_vertex(mid - side * 0.75)
+		st.set_uv(Vector2(u, 0.55)); st.add_vertex(mid - side * 0.75)
+		st.set_uv(Vector2(u, 0.55)); st.add_vertex(mid + side * 0.75)
+		st.set_uv(Vector2(u, 1)); st.add_vertex(tip)
+	return st.commit()
+
+func _far_clump() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 98
 	for i in 5:
 		var a := r.randf() * TAU
-		var off := Vector3(r.randf_range(-0.25, 0.25), 0, r.randf_range(-0.25, 0.25))
-		var w := r.randf_range(0.05, 0.09)
-		var h := r.randf_range(0.45, 0.9)
-		var side := Vector3(cos(a), 0, sin(a)) * w
-		var lean := Vector3(-sin(a), 0, cos(a)) * r.randf_range(0.05, 0.18)
-		st.set_uv(Vector2(0, 0)); st.add_vertex(off - side)
-		st.set_uv(Vector2(1, 0)); st.add_vertex(off + side)
-		st.set_uv(Vector2(0.5, 1)); st.add_vertex(off + Vector3(0, h, 0) + lean)
+		var off := Vector3(r.randf_range(-0.34, 0.34), 0, r.randf_range(-0.34, 0.34))
+		var side := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.045, 0.07)
+		var lean := Vector3(-sin(a), 0, cos(a)) * r.randf_range(0.08, 0.3)
+		var u := r.randf()
+		st.set_uv(Vector2(u, 0)); st.add_vertex(off - side)
+		st.set_uv(Vector2(u, 0)); st.add_vertex(off + side)
+		st.set_uv(Vector2(u, 1)); st.add_vertex(off + Vector3(0, r.randf_range(0.32, 0.66), 0) + lean)
 	return st.commit()
 
 func _flower_mesh() -> ArrayMesh:
@@ -1495,9 +1716,12 @@ func _make_grass_resources() -> void:
 	sh.code = GRASS_SHADER
 	_grass_mat = ShaderMaterial.new()
 	_grass_mat.shader = sh
-	_grass_mat.set_shader_parameter("base_col", pal["ga"])
-	_grass_mat.set_shader_parameter("tip_col", (pal["gb"] as Color).lightened(0.15))
+	_grass_mat.set_shader_parameter("base_col", _natural(pal["ga"]))
+	_grass_mat.set_shader_parameter("tip_col", _natural(pal["gb"]).lightened(0.08))
 	_grass_mesh.surface_set_material(0, _grass_mat)
+	_grass_far_mesh = _far_clump()
+	_grass_far_mesh.surface_set_material(0, _grass_mat)
+	_grass_todo.clear()
 	_flower_meshes.clear()
 	var fsh := Shader.new()
 	fsh.code = FLOWER_SHADER
@@ -1513,21 +1737,41 @@ func update_grass(p: Vector3) -> void:
 	if _grass_mesh == null:
 		return
 	var c := Vector2i(int(floor(p.x / GRASS_CHUNK)), int(floor(p.z / GRASS_CHUNK)))
-	if c == _grass_center:
-		return
-	_grass_center = c
-	var want := {}
-	for dz in range(-GRASS_RADIUS, GRASS_RADIUS + 1):
-		for dx in range(-GRASS_RADIUS, GRASS_RADIUS + 1):
-			want[c + Vector2i(dx, dz)] = true
-	for k in _grass_chunks.keys():
-		if not want.has(k):
-			for n in _grass_chunks[k]:
-				(n as Node).queue_free()
-			_grass_chunks.erase(k)
-	for k in want.keys():
-		if not _grass_chunks.has(k):
-			_grass_chunks[k] = _build_grass_chunk(k)
+	var first := _grass_chunks.is_empty()
+	if c != _grass_center:
+		_grass_center = c
+		var rad := GRASS_RADIUS + (1 if quality >= 2 else 0)
+		_grass_todo.clear()
+		var want := {}
+		for dz in range(-rad, rad + 1):
+			for dx in range(-rad, rad + 1):
+				want[c + Vector2i(dx, dz)] = true
+		for k in _grass_chunks.keys():
+			if not want.has(k):
+				for n in _grass_chunks[k]:
+					(n as Node).queue_free()
+				_grass_chunks.erase(k)
+			else:
+				_grass_lod(k)
+		for k in want.keys():
+			if not _grass_chunks.has(k):
+				_grass_todo.append(k)
+		_grass_todo.sort_custom(func(a, b): return (a - c).length_squared() < (b - c).length_squared())
+	# satu petak per frame supaya tidak tersendat saat berjalan
+	var budget := _grass_todo.size() if first else 1
+	while budget > 0 and not _grass_todo.is_empty():
+		var k: Vector2i = _grass_todo.pop_front()
+		_grass_chunks[k] = _build_grass_chunk(k)
+		_grass_lod(k)
+		budget -= 1
+
+## Petak dekat memakai rumpun rapat, petak jauh rumpun ringan.
+func _grass_lod(k: Vector2i) -> void:
+	var near := absi(k.x - _grass_center.x) <= 1 and absi(k.y - _grass_center.y) <= 1
+	var mmi := _grass_chunks[k][0] as MultiMeshInstance3D
+	var m := _grass_mesh if near else _grass_far_mesh
+	if mmi.multimesh.mesh != m:
+		mmi.multimesh.mesh = m
 
 func _build_grass_chunk(k: Vector2i) -> Array:
 	var r := RandomNumberGenerator.new()
@@ -1564,7 +1808,7 @@ func _build_grass_chunk(k: Vector2i) -> Array:
 				for j in 3:
 					var fx := x + r.randf_range(-0.5, 0.5)
 					var fz := z + r.randf_range(-0.5, 0.5)
-					fls[ci].append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.8, 1.3)), Vector3(fx, height_at(fx, fz), fz)))
+					fls[ci].append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.5, 0.85)), Vector3(fx, height_at(fx, fz), fz)))
 	var nodes := []
 	nodes.append(_mm_node(_grass_mesh, xfs))
 	for ci in 4:

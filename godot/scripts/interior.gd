@@ -6,6 +6,7 @@ extends Node3D
 
 const Chars = preload("res://scripts/chars.gd")
 const People = preload("res://scripts/people.gd")
+const Surf = preload("res://scripts/surf.gd")
 const I := "res://assets/interior/"
 const FS := 0.7          # skala perabot KayKit ke dunia chibi
 
@@ -55,6 +56,7 @@ func build(k: String, city_id: String, seed_v: int, q: int, room := 0) -> void:
 	kind = k if SIZES.has(k) else "home"
 	city = city_id
 	quality = q
+	Surf.detail = q >= 1
 	rng.seed = seed_v
 	var sz: Vector2 = SIZES[kind]
 	W = sz.x
@@ -175,7 +177,10 @@ func box(pos: Vector3, size: Vector3, c: Color, emit := 0.0, rot := 0.0) -> Mesh
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
-	bm.material = _mat(c, 0.85, emit)
+	var sk := Surf.guess("box", c) if emit <= 0.0 else ""
+	if sk == "wood" and (size.y > maxf(size.x, size.z) or size.z > size.x * 1.5):
+		sk = "woodv"
+	bm.material = Surf.mat(sk, c) if sk != "" else _mat(c, 0.85, emit)
 	mi.mesh = bm
 	mi.position = pos + Vector3(0, size.y * 0.5, 0)
 	mi.rotation.y = rot
@@ -200,6 +205,8 @@ func _environment() -> void:
 	env.ambient_light_color = Color(0.85, 0.75, 0.62)
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.72
+	env.tonemap_white = 2.0
 	env.glow_enabled = quality >= 1
 	env.glow_intensity = 0.6
 	var sun := DirectionalLight3D.new()
@@ -226,15 +233,12 @@ func _room() -> void:
 	if kind == "church":
 		hgt = 9.0
 	# lantai papan / batu
-	if kind == "church" or kind == "smith" or city == "FORTRESS":
-		for ix in int(W / 1.5):
-			for iz in int(H / 1.5):
-				var shade := 0.85 + 0.15 * float((ix + iz) % 2)
-				box(Vector3(-W * 0.5 + 0.75 + ix * 1.5, -0.2, -H * 0.5 + 0.75 + iz * 1.5), Vector3(1.45, 0.2, 1.45), Color(0.62, 0.6, 0.58) * shade)
+	if kind in ["church", "smith", "arena"] or city == "FORTRESS":
+		var fl := box(Vector3(0, -0.2, 0), Vector3(W + 0.8, 0.2, H + 0.8), Color(0.55, 0.53, 0.5))
+		(fl.mesh as BoxMesh).material = Surf.mat("ashlar" if kind == "church" else "flag", Color(0.62, 0.6, 0.57))
 	else:
-		var n := int(W / 0.6)
-		for i in n:
-			box(Vector3(-W * 0.5 + 0.3 + i * 0.6, -0.2, 0), Vector3(0.58, 0.2, H), floor_c * (0.88 + 0.12 * float(i % 3) / 2.0))
+		var fw := box(Vector3(0, -0.2, 0), Vector3(W + 0.8, 0.2, H + 0.8), floor_c)
+		(fw.mesh as BoxMesh).material = Surf.mat("woodv", floor_c.darkened(0.12))
 	# dinding belakang & samping (tinggi), depan rendah (cutaway) dengan celah pintu
 	box(Vector3(0, 0, -H * 0.5 - 0.2), Vector3(W + 0.8, hgt, 0.4), wall)
 	box(Vector3(-W * 0.5 - 0.2, 0, 0), Vector3(0.4, hgt, H), wall)

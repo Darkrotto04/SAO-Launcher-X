@@ -34,7 +34,15 @@ def main() -> int:
                 continue  # sumber aset: diganti hasil impor
             out = os.path.join(DST, rel)
             os.makedirs(os.path.dirname(out), exist_ok=True)
-            shutil.copy2(os.path.join(base, f), out)
+            if f.endswith(".s3tc.ctex"):
+                continue  # format GPU desktop; ponsel memakai .etc2.ctex
+            if f.endswith(".import"):
+                with open(os.path.join(base, f), encoding="utf-8") as src:
+                    lines = [ln for ln in src if not ln.startswith("path.s3tc=")]
+                with open(out, "w", encoding="utf-8") as dst:
+                    dst.writelines(lines)
+            else:
+                shutil.copy2(os.path.join(base, f), out)
             total += os.path.getsize(out)
             count += 1
     print(f"staged {count} files, {total / 1e6:.1f} MB -> {DST}")

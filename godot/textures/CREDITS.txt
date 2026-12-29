@@ -1,0 +1,4 @@
+Surface textures in this folder come from Poly Haven (https://polyhaven.com), licence CC0 1.0.
+They were resized and colour-normalised by tools/make_env_textures.py (source list inside).
+Nature models and textures (godot/nature) come from the Stylized Nature MegaKit by Quaternius
+(https://quaternius.com), licence CC0 1.0, processed by tools/make_nature.py.

@@ -190,7 +190,23 @@ build and release, and the rules the owner has set.
 - Mounts are first summoned (`mount_out.gd`), then ridden with NAIK; pets are summoned or returned to the bag.
 - Weapons: `weapons.gd` maps item ids to the meshes in `godot/weapons` (Quaternius, CC0); metal colour by rarity. HUD art: `tools/make_skill_art.py`.
 
+## Environment look (since v1.0.172)
+
+- `godot/scripts/surf.gd` (`Surf`): textured materials without UVs (world-space mapping, rows always level) for boxes, prisms, cones and cylinders;
+  `guess()` picks stone/wood/plaster/roof from shape and palette colour, `town.skin` forces one ("plain" = none, "glass"). `Surf.apply_kit` adds
+  brick/wood/slate detail to the remaining KayKit buildings from their palette colour; `Surf.rock` = triplanar boulders with moss.
+- Textures: `godot/textures` (Poly Haven, CC0), made by `tools/make_env_textures.py` (colours normalised so palette colours can multiply them).
+  The `.import` files there and in `godot/nature` are committed on purpose (mipmaps + VRAM compression); `stage_godot.py` drops the desktop format.
+- Nature: `tools/make_nature.py` generates `godot/nature/nature.glb` and the leaf textures (trees with a light `_far` version, palm, cypress, World Tree, bushes, boulders).
+  `trees.gd` draws them in 32 m cells with visibility ranges.
+- `world.gd`: textured terrain shader, mountain ring outside the map (`_build_backdrop`), cloud dome, open sea at Port Marisa, grass in two detail levels built one chunk per frame.
+- `town.big_house`: variants 0-3 (two floors) and 4-5 (cottages) replace the KayKit homes; fields use them through `world._cottages`.
+- Box rotation: use `Basis(UP, rot) * Basis().scaled(size)`; `Basis(...).scaled()` scales in the parent space and skews rotated boxes.
+- The camera stops in front of houses (`cam._wall_t`).
+
 ## Last released
+
+- v1.0.172 (2026-12-30): **Realistic environment and buildings.** See the section above.
 
 - v1.0.171 (2026-12-29): **NPC talk fully in 3D, quest marks, monster bosses, new weapons, skill groups, summon.** See the section above. Mini bosses are 3.3-4.2 m, final bosses 5.6-6.6 m, with armour, weapons and own colours (`boss_rig.gd`, meshes in `godot/monsters` + `CREDITS.txt`).
 

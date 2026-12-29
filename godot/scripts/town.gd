@@ -12,6 +12,7 @@ const KS := 7.5
 const Chars = preload("res://scripts/chars.gd")
 const People = preload("res://scripts/people.gd")
 const Trees = preload("res://scripts/trees.gd")
+const Surf = preload("res://scripts/surf.gd")
 
 const CITY_DATA := {
 	"TOWN": {"W": 520.0, "H": 250.0, "hub": Vector2(0, 14)},
@@ -335,6 +336,23 @@ func cobble() -> Color:
 # Bantuan membangun
 # ===========================================================================
 
+## Bahan untuk benda berikutnya ("" = ditebak dari warna, "plain" = polos).
+var skin := ""
+
+func _skinned(shape: String, c: Color, emit: float, size: Vector3) -> String:
+	if emit > 0.0:
+		return ""
+	var k := skin if skin != "" else Surf.guess(shape, c)
+	if k == "plain":
+		return ""
+	if k == "tile" and skin == "" and id == "SYLVARIA":
+		return "shingle"
+	if k == "wood" and size.y > maxf(size.x, size.z):
+		return "woodv"
+	if skin == "" and shape == "box" and maxf(size.x, maxf(size.y, size.z)) < 0.9 and k != "wood":
+		return ""
+	return k
+
 func _mat(c: Color, rough := 0.85, emit := 0.0, metal := 0.0) -> StandardMaterial3D:
 	var key := "%s|%s|%s|%s" % [c, rough, emit, metal]
 	if _mats.has(key):
@@ -401,22 +419,17 @@ func _units() -> void:
 
 ## Kotak berwarna (pusat bawah di pos), dibatch per warna.
 func box(pos: Vector3, size: Vector3, c: Color, rot := 0.0, emit := 0.0) -> void:
-	var key := "box%s%s" % [c, emit]
-	if not _batches.has(key):
-		var m := _unit_box.duplicate() as BoxMesh
-		m.material = _mat(c, 0.85, emit)
-		_batch(key, m, Transform3D(Basis(Vector3.UP, rot).scaled(size), pos + Vector3(0, size.y * 0.5, 0)))
-	else:
-		_batch(key, _batches[key]["mesh"], Transform3D(Basis(Vector3.UP, rot).scaled(size), pos + Vector3(0, size.y * 0.5, 0)))
+	_prim_batch("box", _unit_box, c, Transform3D(Basis(Vector3.UP, rot) * Basis().scaled(size), pos + Vector3(0, size.y * 0.5, 0)), emit)
 
 func _prim_batch(kind: String, unit: Mesh, c: Color, xf: Transform3D, emit := 0.0) -> void:
-	var key := "%s%s%s" % [kind, c, emit]
+	var sk := _skinned(kind, c, emit, xf.basis.get_scale())
+	var key := "%s%s%s%s" % [kind, c, emit, sk]
 	var mesh: Mesh
 	if _batches.has(key):
 		mesh = _batches[key]["mesh"]
 	else:
 		mesh = unit.duplicate()
-		(mesh as PrimitiveMesh).material = _mat(c, 0.8, emit)
+		(mesh as PrimitiveMesh).material = _mat(c, 0.08, 0.0, 0.35) if sk == "glass" else Surf.mat(sk, c, kind in ["cyl", "cone"]) if sk != "" else _mat(c, 0.85, emit)
 	_batch(key, mesh, xf)
 
 func cyl(pos: Vector3, r: float, h: float, c: Color, emit := 0.0) -> void:
@@ -430,7 +443,9 @@ func sph(pos: Vector3, r: Vector3, c: Color, emit := 0.0) -> void:
 
 ## Model KayKit di tanah, dengan warna opsional (dikalikan).
 func model(path: String, x: float, z: float, s: float, rot := 0.0, solid := -1.0, tint := Color(1, 1, 1), y_off := 0.0) -> Node3D:
+	w.set("kit_tint", tint)
 	var n: Node3D = w.call("place", path, x, z, s, rot, solid, -y_off)
+	w.set("kit_tint", Color(1, 1, 1))
 	if solid >= 4.0 and path.begins_with(B):
 		_footpath_to(Vector2(x, z))
 	if n and tint != Color(1, 1, 1):
@@ -719,8 +734,15 @@ func stall(x: float, z: float, rot: float, awning: Color) -> void:
 
 func lamp(x: float, z: float, light := false) -> void:
 	var y := gy(x, z)
-	cyl(Vector3(x, y, z), 0.09, 3.6, Color(0.15, 0.15, 0.17))
-	box(Vector3(x, y + 3.6, z), Vector3(0.45, 0.55, 0.45), Color(1.0, 0.85, 0.5), 0.0, 2.2)
+	var iron := Color(0.13, 0.13, 0.15)
+	cyl(Vector3(x, y - 0.2, z), 0.2, 0.55, iron)
+	cyl(Vector3(x, y, z), 0.075, 3.5, iron)
+	cyl(Vector3(x, y + 2.9, z), 0.11, 0.12, iron)
+	box(Vector3(x, y + 3.45, z), Vector3(0.42, 0.08, 0.42), iron)
+	box(Vector3(x, y + 3.53, z), Vector3(0.28, 0.46, 0.28), Color(1.0, 0.82, 0.5), 0.0, 1.6)
+	for k in 4:
+		box(Vector3(x + (0.16 if k % 2 == 0 else -0.16), y + 3.53, z + (0.16 if k < 2 else -0.16)), Vector3(0.05, 0.46, 0.05), iron)
+	cone(Vector3(x, y + 3.98, z), 0.34, 0.34, iron)
 	if light:
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.8, 0.5)
@@ -736,32 +758,13 @@ func banner(x: float, z: float, c: Color, hgt := 6.0) -> void:
 	box(Vector3(x + 0.6, y + hgt - 2.75, z), Vector3(1.15, 0.2, 0.08), Color(0.95, 0.8, 0.3))
 
 func cypress(x: float, z: float, s := 1.0) -> void:
-	if paved(x, z) > 0.02 or _near_path(Vector2(x, z), 1.5):
-		return
-	var y := gy(x, z)
-	cyl(Vector3(x, y, z), 0.18 * s, 1.2 * s, Color(0.35, 0.24, 0.14))
-	sph(Vector3(x, y + 3.6 * s, z), Vector3(1.1, 3.4, 1.1) * s, Color(0.16, 0.36, 0.16))
-	solid(x, z, 0.6 * s)
+	tree_at("cypress", x, z, s)
 
 func cherry(x: float, z: float, s := 1.0) -> void:
 	tree_at("cherry", x, z, 0.85 * s)
 
 func palm(x: float, z: float, s := 1.0) -> void:
-	if paved(x, z) > 0.02 or _near_path(Vector2(x, z), 1.5):
-		return
-	var y := gy(x, z)
-	var lean := rng.randf() * TAU
-	var d := Vector3(cos(lean), 0, sin(lean)) * 0.35
-	var top := Vector3(x, y, z)
-	for i in 6:
-		var p := Vector3(x, y, z) + d * float(i) * s + Vector3(0, i * 1.1 * s, 0)
-		cyl(p, (0.28 - i * 0.025) * s, 1.2 * s, Color(0.55, 0.42, 0.28))
-		top = p + Vector3(0, 1.2 * s, 0)
-	for k in 7:
-		var a := k * TAU / 7.0
-		var leaf := Transform3D(Basis(Vector3.UP, -a).rotated(Vector3(cos(a + PI * 0.5), 0, sin(a + PI * 0.5)), 0.35).scaled(Vector3(3.6, 0.12, 0.8) * s), top + Vector3(cos(a), -0.2, sin(a)) * 1.6 * s)
-		_prim_batch("leaf", _unit_box, Color(0.22, 0.55, 0.2), leaf)
-	solid(x, z, 0.5 * s)
+	tree_at("palm", x, z, s)
 
 ## Pohon prosedural (lihat trees.gd); dikumpulkan lalu digambar sekaligus di akhir build().
 func tree_at(kind: String, x: float, z: float, sc: float) -> void:
@@ -1381,134 +1384,286 @@ void fragment() {
 		mist.position = Vector3(x, bottom + 0.5, z + 1.5)
 		w.add_child(mist)
 
-var _unit_pyr: CylinderMesh = null
 var _unit_prism: PrismMesh
 
 func _roof_color() -> Color:
 	match id:
 		"FORTRESS": return Color(0.25, 0.27, 0.32)
-		"SYLVARIA": return Color(0.32, 0.5, 0.25)
-		"PORT": return Color(0.78, 0.38, 0.25)
-	return Color(0.22, 0.45, 0.58)
+		"SYLVARIA": return Color(0.36, 0.40, 0.24)
+		"PORT": return Color(0.66, 0.34, 0.23)
+	return Color(0.24, 0.38, 0.48)
 
 func _base_color() -> Color:
 	match id:
 		"FORTRESS": return Color(0.45, 0.44, 0.45)
-		"SYLVARIA": return Color(0.5, 0.38, 0.25)
+		"SYLVARIA": return Color(0.60, 0.56, 0.47)
 		"PORT": return Color(0.92, 0.9, 0.84)
 	return Color(0.86, 0.82, 0.74)
 
-## Rumah besar 2 lantai prosedural: lantai bawah batu, lantai atas kayu-plester menjorok,
-## balok kayu gelap, atap pelana, cerobong, jendela bercahaya, pintu dan pot bunga.
-## Depan rumah = arah +Z lokal (diputar rot). Mengembalikan posisi depan pintu.
-func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant := -1) -> Vector2:
+## Jendela berbingkai kayu dengan kaca gelap, palang, ambang, dan daun jendela (opsional).
+## p = tengah bawah jendela di permukaan dinding; o = arah keluar dinding.
+func window(p: Vector3, o: Vector3, ww: float, hh: float, rot: float, frame: Color, shutter := Color(0, 0, 0, 0)) -> void:
+	var r := Vector3(o.z, 0, -o.x)
+	box(p - Vector3(0, 0.08, 0) + o * 0.02, Vector3(ww + 0.24, hh + 0.16, 0.12), frame, rot)
+	skin = "glass"
+	box(p + o * 0.07, Vector3(ww, hh, 0.06), Color(0.30, 0.36, 0.42), rot)
+	skin = "plain"
+	box(p + o * 0.1, Vector3(0.07, hh, 0.05), frame, rot)
+	box(p + Vector3(0, hh * 0.52, 0) + o * 0.1, Vector3(ww, 0.07, 0.05), frame, rot)
+	skin = ""
+	box(p - Vector3(0, 0.2, 0) + o * 0.14, Vector3(ww + 0.4, 0.12, 0.28), frame.lightened(0.08), rot)
+	if shutter.a > 0.0:
+		skin = "woodv"
+		for s in [-1.0, 1.0]:
+			box(p + r * s * (ww * 0.5 + 0.12 + ww * 0.24) + o * 0.05, Vector3(ww * 0.48, hh + 0.05, 0.08), shutter, rot)
+		skin = ""
+
+## Atap pelana: dinding segitiga + dua bidang genteng yang menjorok, papan tepi, dan bubungan.
+## Bubungan sejajar sumbu X lokal b.
+func gable(c: Vector3, b: Basis, length: float, depth: float, h: float, wall_c: Color, roof: Color, trim: Color, over := 0.7) -> void:
 	if _unit_prism == null:
 		_unit_prism = PrismMesh.new()
+	var keep := skin
+	skin = "plaster" if wall_c.v > 0.6 else "fieldstone"
+	_prim_batch("prism", _unit_prism, wall_c, Transform3D(b * Basis(Vector3.UP, PI * 0.5).scaled(Vector3(length, h, depth)), c + Vector3(0, h * 0.5, 0)))
+	var ang := atan2(h, depth * 0.5)
+	var run := Vector2(depth * 0.5, h).length() + over
+	var kind := Surf.guess("prism", roof)
+	if id == "SYLVARIA":
+		kind = "shingle"
+	for s in [-1.0, 1.0]:
+		var tilt := Basis(Vector3.RIGHT, ang * s)
+		var mid := Vector3(0, h - sin(ang) * run * 0.5 + 0.1, s * cos(ang) * run * 0.5)
+		skin = kind
+		_prim_batch("box", _unit_box, roof, Transform3D(b * tilt * Basis().scaled(Vector3(length + over * 1.6, 0.2, run)), c + b * mid))
+		skin = "wood"
+		for e in [-1.0, 1.0]:
+			_prim_batch("box", _unit_box, trim, Transform3D(b * tilt * Basis().scaled(Vector3(0.14, 0.34, run + 0.04)), c + b * (mid + Vector3(e * (length * 0.5 + over * 0.8), -0.02, 0))))
+	skin = "plain"
+	_prim_batch("box", _unit_box, roof.darkened(0.25), Transform3D(b * Basis().scaled(Vector3(length + over * 1.6, 0.22, 0.34)), c + Vector3(0, h + 0.17, 0)))
+	skin = keep
+
+var _pyr: ArrayMesh
+
+## Atap limas bersisi empat (alas di c).
+func _pyramid(c: Vector3, b: Basis, size: Vector3, roof: Color) -> void:
+	if _pyr == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var p := [Vector3(-0.5, 0, -0.5), Vector3(0.5, 0, -0.5), Vector3(0.5, 0, 0.5), Vector3(-0.5, 0, 0.5)]
+		for k in 4:
+			var q0: Vector3 = p[k]
+			var q1: Vector3 = p[(k + 1) % 4]
+			st.set_normal(-(q1 - q0).cross(Vector3(0, 1, 0) - q0).normalized())
+			for v in [q0, q1, Vector3(0, 1, 0)]:
+				st.add_vertex(v)
+		_pyr = st.commit()
+	var kind: String = "shingle" if id == "SYLVARIA" else Surf.guess("pyr", roof)
+	var key := "pyr%s" % roof
+	if not _batches.has(key):
+		var m: ArrayMesh = _pyr.duplicate()
+		m.surface_set_material(0, Surf.mat(kind, roof))
+		_batch(key, m, Transform3D(b * Basis().scaled(size), c))
+	else:
+		_batch(key, _batches[key]["mesh"], Transform3D(b * Basis().scaled(size), c))
+
+func chimney(p: Vector3, h: float, c: Color, rot: float) -> void:
+	skin = "brick"
+	box(p, Vector3(0.85, h, 0.85), c, rot)
+	box(p + Vector3(0, h, 0), Vector3(1.1, 0.22, 1.1), c.darkened(0.1), rot)
+	skin = "plain"
+	cyl(p + Vector3(0, h + 0.2, 0), 0.16, 0.45, Color(0.42, 0.24, 0.17))
+	skin = ""
+
+## Rumah prosedural bertekstur. variant 0-3 = rumah besar 2 lantai, 4-5 = pondok 1 lantai (-1 = acak
+## rumah besar). Depan rumah = arah +Z lokal (diputar rot). Mengembalikan posisi depan pintu.
+func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant := -1) -> Vector2:
 	if variant < 0:
 		variant = rng.randi() % 4
+	tint = tint.lerp(Color(1, 1, 1), 0.6)
 	var y := gy(x, z) - 0.3
 	var b := Basis(Vector3.UP, rot)
+	var o := b * Vector3(0, 0, 1)
 	var L := func(lx: float, ly: float, lz: float) -> Vector3:
 		return Vector3(x, y, z) + b * Vector3(lx, ly, lz)
 	var base_c := _base_color() * tint
-	var roof := _roof_color()
-	var beam := Color(0.35, 0.22, 0.14)
-	var glass := Color(1.0, 0.85, 0.5)
+	base_c = base_c.darkened([0.0, 0.08][rng.randi() % 2])
+	var roof := _roof_color().darkened([0.0, 0.12, 0.24][rng.randi() % 3])
+	var beam: Color = [Color(0.30, 0.20, 0.13), Color(0.24, 0.17, 0.12), Color(0.36, 0.26, 0.17)][rng.randi() % 3]
+	var pl_list := [Color(0.90, 0.86, 0.76), Color(0.88, 0.78, 0.62), Color(0.82, 0.82, 0.78), Color(0.86, 0.72, 0.60)]
+	if id == "FORTRESS":
+		pl_list = [Color(0.62, 0.60, 0.57), Color(0.68, 0.62, 0.54)]
+	var plaster: Color = (pl_list[rng.randi() % pl_list.size()] as Color) * tint
+	var shut: Color = [Color(0.22, 0.34, 0.30), Color(0.42, 0.18, 0.15), Color(0.24, 0.30, 0.42), Color(0.36, 0.26, 0.17)][rng.randi() % 4]
+	var stone_skin: String = "fieldstone" if id in ["FORTRESS", "SYLVARIA"] else "sandstone"
 	var bw := rng.randf_range(8.0, 10.0)
 	var d := rng.randf_range(6.5, 7.5)
-	var flowers := [Color(0.95, 0.4, 0.5), Color(1.0, 0.85, 0.3), Color(0.6, 0.5, 1.0)]
+	if variant >= 4:
+		bw = rng.randf_range(6.6, 8.2)
+		d = rng.randf_range(5.6, 6.4)
+	var flowers := [Color(0.85, 0.3, 0.4), Color(0.95, 0.75, 0.25), Color(0.55, 0.45, 0.85)]
+	var back := -o
+	var side := b * Vector3(1, 0, 0)
+	var body := func(ly: float, sx: float, h: float, sz: float, c: Color, sk: String) -> void:
+		skin = sk
+		box(L.call(0, ly, 0), Vector3(sx, h, sz), c, rot)
+		skin = ""
 	match variant:
 		0:
-			# Rumah kayu-plester: lantai atas menjorok, balok gelap, atap pelana
-			var plaster := Color(0.95, 0.92, 0.85) * tint
-			box(L.call(0, 0, 0), Vector3(bw, 3.4, d), base_c, rot)
-			box(L.call(0, 3.4, 0), Vector3(bw + 0.8, 0.3, d + 0.8), beam, rot)
-			box(L.call(0, 3.7, 0), Vector3(bw + 0.6, 3.0, d + 0.6), plaster, rot)
-			for i in 5:
-				var lx := -bw * 0.5 - 0.3 + i * (bw + 0.6) / 4.0
-				box(L.call(lx, 3.7, d * 0.5 + 0.32), Vector3(0.25, 3.0, 0.1), beam, rot)
-				box(L.call(lx, 3.7, -d * 0.5 - 0.32), Vector3(0.25, 3.0, 0.1), beam, rot)
-			box(L.call(0, 5.1, d * 0.5 + 0.33), Vector3(bw + 0.6, 0.2, 0.1), beam, rot)
-			_prim_batch("prism", _unit_prism, roof, Transform3D(b * Basis(Vector3.UP, PI * 0.5).scaled(Vector3(bw + 1.4, 3.2, d + 1.6)), L.call(0, 8.3, 0)))
-			box(L.call(bw * 0.28, 7.0, -d * 0.15), Vector3(0.9, 3.0, 0.9), base_c.darkened(0.15), rot)
+			# rumah kayu-plester: lantai atas menjorok dengan rangka balok
+			body.call(0.0, bw, 3.4, d, base_c, stone_skin)
+			body.call(3.4, bw + 0.8, 0.32, d + 0.8, beam, "wood")
+			body.call(3.7, bw + 0.6, 3.0, d + 0.6, plaster, "plaster")
+			for f in [1.0, -1.0]:
+				var fz: float = f * (d * 0.5 + 0.33)
+				for i in 5:
+					box(L.call(-bw * 0.5 - 0.2 + i * (bw + 0.4) / 4.0, 3.7, fz), Vector3(0.26, 3.0, 0.14), beam, rot)
+				for ly in [5.15, 6.45]:
+					box(L.call(0, ly, fz), Vector3(bw + 0.6, 0.22, 0.13), beam, rot)
+				# balok silang
+				for i in [0, 3]:
+					var cx: float = -bw * 0.5 - 0.2 + (i + 0.5) * (bw + 0.4) / 4.0
+					skin = "wood"
+					_prim_batch("box", _unit_box, beam, Transform3D(b * Basis(Vector3(0, 0, 1), (0.62 if i == 0 else -0.62)) * Basis().scaled(Vector3(2.4, 0.2, 0.12)), L.call(cx, 4.5, fz)))
+					skin = ""
+			for f in [-1.0, 1.0]:
+				for i in 4:
+					box(L.call(f * (bw * 0.5 + 0.33), 3.7, -d * 0.5 - 0.2 + i * (d + 0.4) / 3.0), Vector3(0.14, 3.0, 0.26), beam, rot)
+			gable(L.call(0, 6.7, 0), b, bw + 0.6, d + 0.6, 3.4, plaster, roof, beam)
+			chimney(L.call(bw * 0.28, 7.4, -d * 0.18), 3.4, Color(0.55, 0.36, 0.28), rot)
 			for i in 3:
-				var lx := -bw * 0.32 + i * bw * 0.32
-				box(L.call(lx, 4.4, d * 0.5 + 0.36), Vector3(1.0, 1.2, 0.05), glass, rot, 1.4)
-				box(L.call(lx, 4.25, d * 0.5 + 0.5), Vector3(1.2, 0.25, 0.3), Color(0.45, 0.3, 0.18), rot)
-				sph(L.call(lx, 4.55, d * 0.5 + 0.5), Vector3(0.5, 0.25, 0.18), flowers[i])
+				var lx := -bw * 0.31 + i * bw * 0.31
+				window(L.call(lx, 5.35 - 0.95, d * 0.5 + 0.3), o, 0.95, 1.15, rot, beam)
+				skin = "wood"
+				box(L.call(lx, 3.95, d * 0.5 + 0.62), Vector3(1.3, 0.26, 0.32), beam.lightened(0.1), rot)
+				skin = ""
+				sph(L.call(lx, 4.28, d * 0.5 + 0.62), Vector3(0.58, 0.2, 0.2), Color(0.16, 0.30, 0.12))
+				for q in 3:
+					sph(L.call(lx - 0.35 + q * 0.35, 4.44, d * 0.5 + 0.68), Vector3(0.1, 0.1, 0.1), flowers[(i + q) % 3])
 		1:
-			# Rumah batu dengan atap limas (4 sisi), balkon kayu di lantai atas
-			var stone := base_c.darkened(0.12)
-			var wall2 := Color(0.93, 0.88, 0.78) * tint
-			box(L.call(0, 0, 0), Vector3(bw, 3.3, d), stone, rot)
-			box(L.call(0, 3.3, 0), Vector3(bw, 3.0, d), wall2, rot)
+			# rumah batu atap limas dengan balkon kayu
+			body.call(0.0, bw, 3.3, d, base_c.darkened(0.08), stone_skin)
+			body.call(3.3, bw + 0.2, 0.3, d + 0.2, base_c.lightened(0.05), "marble")
+			body.call(3.6, bw - 0.1, 2.8, d - 0.1, plaster, "plaster")
+			skin = "ashlar"
 			for k in 4:
-				box(L.call((-1.0 if k % 2 == 0 else 1.0) * bw * 0.5, 0, (-1.0 if k < 2 else 1.0) * d * 0.5), Vector3(0.6, 6.4, 0.6), stone.darkened(0.15), rot)
-			if _unit_pyr == null:
-				_unit_pyr = CylinderMesh.new()
-				_unit_pyr.radial_segments = 4
-				_unit_pyr.rings = 1
-				_unit_pyr.top_radius = 0.001
-				_unit_pyr.bottom_radius = 0.5
-			_prim_batch("pyr", _unit_pyr, roof.darkened(0.05), Transform3D(b * Basis(Vector3.UP, PI * 0.25).scaled(Vector3((bw + 1.2) * 1.42, 3.4, (d + 1.2) * 1.42)), L.call(0, 6.3 + 1.7, 0)))
-			# balkon
-			box(L.call(0, 3.3, d * 0.5 + 0.7), Vector3(bw * 0.6, 0.2, 1.4), beam, rot)
-			for i in 7:
-				box(L.call(-bw * 0.3 + i * bw * 0.1, 3.5, d * 0.5 + 1.35), Vector3(0.1, 0.9, 0.1), beam, rot)
-			box(L.call(0, 4.4, d * 0.5 + 1.35), Vector3(bw * 0.6, 0.12, 0.14), beam, rot)
-			box(L.call(0, 3.5, d * 0.5 + 0.02), Vector3(1.3, 2.2, 0.06), Color(0.45, 0.3, 0.2), rot)
-			for i in 2:
-				box(L.call((-1.0 if i == 0 else 1.0) * bw * 0.32, 4.0, d * 0.5 + 0.02), Vector3(1.0, 1.3, 0.05), glass, rot, 1.3)
-			box(L.call(-bw * 0.3, 6.0, 0), Vector3(0.8, 3.2, 0.8), stone, rot)
+				for q in 8:
+					box(L.call((-1.0 if k % 2 == 0 else 1.0) * (bw * 0.5 - 0.1), q * 0.8, (-1.0 if k < 2 else 1.0) * (d * 0.5 - 0.1)), Vector3(0.75 if q % 2 == 0 else 0.55, 0.74, 0.55 if q % 2 == 0 else 0.75), base_c.darkened(0.02), rot)
+			skin = ""
+			body.call(6.35, bw + 0.9, 0.25, d + 0.9, beam, "wood")
+			_pyramid(L.call(0, 6.55, 0), b, Vector3(bw + 1.5, 3.6, d + 1.5), roof)
+			box(L.call(0, 3.3, d * 0.5 + 0.75), Vector3(bw * 0.62, 0.22, 1.5), beam, rot)
+			for i in 9:
+				box(L.call(-bw * 0.3 + i * bw * 0.075, 3.5, d * 0.5 + 1.42), Vector3(0.09, 0.95, 0.09), beam, rot)
+			box(L.call(0, 4.42, d * 0.5 + 1.42), Vector3(bw * 0.62, 0.12, 0.16), beam, rot)
+			for s in [-1.0, 1.0]:
+				skin = "wood"
+				_prim_batch("box", _unit_box, beam, Transform3D(b * Basis(Vector3(1, 0, 0), 0.8) * Basis().scaled(Vector3(0.2, 1.8, 0.2)), L.call(s * bw * 0.26, 2.75, d * 0.5 + 0.6)))
+				skin = ""
+				window(L.call(s * bw * 0.33, 4.15, d * 0.5 - 0.05), o, 1.0, 1.4, rot, beam, shut)
+			skin = "woodv"
+			box(L.call(0, 3.55, d * 0.5), Vector3(1.3, 2.3, 0.1), shut, rot)
+			skin = ""
+			chimney(L.call(-bw * 0.3, 6.2, 0), 3.6, base_c.darkened(0.15), rot)
 		2:
-			# Rumah menara: badan 2 lantai + menara bundar di sudut dengan atap kerucut
-			var wall3 := base_c.lightened(0.08)
-			box(L.call(0, 0, 0), Vector3(bw, 6.2, d), wall3, rot)
-			box(L.call(0, 3.1, 0), Vector3(bw + 0.3, 0.25, d + 0.3), beam, rot)
-			_prim_batch("prism", _unit_prism, roof, Transform3D(b * Basis(Vector3.UP, PI * 0.5).scaled(Vector3(bw + 1.0, 2.6, d + 1.0)), L.call(0, 6.2 + 1.3, 0)))
+			# rumah menara: badan 2 lantai + menara bundar beratap kerucut
+			body.call(0.0, bw, 6.2, d, base_c, stone_skin)
+			body.call(3.1, bw + 0.24, 0.28, d + 0.24, base_c.lightened(0.1), "marble")
+			gable(L.call(0, 6.2, 0), b, bw, d, 3.0, base_c, roof, beam)
 			var tc: Vector3 = L.call(-bw * 0.5, 0, d * 0.5)
-			cyl(tc, 2.0, 8.6, wall3.darkened(0.06))
-			cone(tc + Vector3(0, 8.6, 0), 2.5, 4.0, roof.darkened(0.1))
-			sph(tc + Vector3(0, 12.8, 0), Vector3(0.25, 0.25, 0.25), Color(1.0, 0.85, 0.3), 0.6)
+			skin = stone_skin
+			cyl(tc, 2.0, 8.8, base_c.darkened(0.04))
+			skin = "marble"
+			cyl(tc + Vector3(0, 3.1, 0), 2.1, 0.28, base_c.lightened(0.1))
+			cyl(tc + Vector3(0, 8.6, 0), 2.25, 0.35, base_c.lightened(0.1))
+			skin = ""
+			cone(tc + Vector3(0, 8.9, 0), 2.7, 4.4, roof.darkened(0.08))
+			sph(tc + Vector3(0, 13.4, 0), Vector3(0.18, 0.18, 0.18), Color(0.85, 0.65, 0.25))
 			for k in 3:
-				var a2 := rot + PI * 0.25 + k * 0.9
-				box(tc + Vector3(sin(a2) * 2.02, 2.6 + k * 2.2, cos(a2) * 2.02), Vector3(0.7, 1.0, 0.05), glass, a2, 1.4)
+				var a2 := rot + PI * 0.25 - 0.9 + k * 0.9
+				var od := Vector3(sin(a2), 0, cos(a2))
+				window(tc + od * 1.98 + Vector3(0, 2.0 + k * 2.1, 0), od, 0.7, 1.1, a2, beam)
 			for i in 2:
-				var lx := bw * 0.05 + i * bw * 0.3
-				box(L.call(lx, 4.0, d * 0.5 + 0.02), Vector3(1.0, 1.3, 0.05), glass, rot, 1.3)
-				box(L.call(lx, 1.2, d * 0.5 + 0.02), Vector3(1.0, 1.2, 0.05), glass, rot, 1.2)
-		_:
-			# Rumah bata kota: dinding bata, atap mansard bertingkat, jendela loteng, dua cerobong
-			var brick := Color(0.66, 0.36, 0.27) * tint
+				var lx := bw * 0.08 + i * bw * 0.28
+				window(L.call(lx, 4.0, d * 0.5), o, 1.0, 1.35, rot, beam, shut)
+			chimney(L.call(bw * 0.3, 6.6, -d * 0.2), 3.4, base_c.darkened(0.15), rot)
+		3:
+			# rumah bata kota: garis batu, atap curam, jendela loteng, dua cerobong
+			var brick := Color(0.60, 0.41, 0.33) * tint
 			if id == "FORTRESS":
-				brick = Color(0.42, 0.4, 0.42) * tint
+				brick = Color(0.44, 0.40, 0.40) * tint
 			elif id == "SYLVARIA":
-				brick = Color(0.55, 0.42, 0.3) * tint
-			box(L.call(0, 0, 0), Vector3(bw, 6.0, d), brick, rot)
-			for k in 3:
-				box(L.call(0, 1.9 + k * 2.0, d * 0.5 + 0.03), Vector3(bw + 0.05, 0.12, 0.04), brick.lightened(0.2), rot)
-			box(L.call(0, 6.0, 0), Vector3(bw + 0.4, 0.3, d + 0.4), Color(0.85, 0.82, 0.75), rot)
-			box(L.call(0, 6.3, 0), Vector3(bw - 0.6, 1.8, d - 0.6), roof.darkened(0.15), rot)
-			_prim_batch("prism", _unit_prism, roof, Transform3D(b * Basis(Vector3.UP, PI * 0.5).scaled(Vector3(bw - 0.6, 1.6, d - 0.6)), L.call(0, 8.1 + 0.8, 0)))
+				brick = Color(0.52, 0.41, 0.3) * tint
+			body.call(0.0, bw + 0.2, 0.9, d + 0.2, base_c.darkened(0.1), "ashlar")
+			body.call(0.9, bw, 5.1, d, brick, "brick")
+			body.call(3.2, bw + 0.16, 0.24, d + 0.16, base_c, "marble")
+			body.call(5.9, bw + 0.5, 0.32, d + 0.5, base_c, "marble")
+			gable(L.call(0, 6.2, 0), b, bw, d, 3.9, brick, roof, base_c, 0.45)
 			for i in 3:
-				var lx := -bw * 0.3 + i * bw * 0.3
-				box(L.call(lx, 6.5, d * 0.5 - 0.2), Vector3(1.0, 1.0, 0.5), Color(0.9, 0.88, 0.8), rot)
-				box(L.call(lx, 6.6, d * 0.5 + 0.06), Vector3(0.7, 0.7, 0.05), glass, rot, 1.4)
-				box(L.call(lx, 3.7, d * 0.5 + 0.02), Vector3(1.0, 1.4, 0.05), glass, rot, 1.3)
-				box(L.call(lx, 3.55, d * 0.5 + 0.12), Vector3(1.3, 0.15, 0.25), Color(0.9, 0.88, 0.8), rot)
-			box(L.call(-bw * 0.42, 6.0, 0), Vector3(0.8, 3.8, 0.9), brick.darkened(0.15), rot)
-			box(L.call(bw * 0.42, 6.0, 0), Vector3(0.8, 3.8, 0.9), brick.darkened(0.15), rot)
-	# pintu, kanopi, anak tangga, jendela bawah (semua varian)
-	if variant != 1:
-		for i in 2:
-			var lx2 := (-1.0 if i == 0 else 1.0) * bw * 0.3
-			if variant == 2 and i == 0:
-				continue
-			box(L.call(lx2, 1.2, d * 0.5 + 0.02), Vector3(1.1, 1.2, 0.05), glass, rot, 1.2)
-	box(L.call(0, 0.3, d * 0.5 + 0.03), Vector3(1.4, 2.4, 0.08), Color(0.4, 0.25, 0.14), rot)
-	if variant != 1:
-		box(L.call(0, 2.7, d * 0.5 + 0.35), Vector3(2.0, 0.15, 0.7), roof.darkened(0.1), rot)
-	box(L.call(0, 0.25, d * 0.5 + 0.6), Vector3(1.8, 0.25, 1.0), base_c.darkened(0.1), rot)
+				var lx := -bw * 0.31 + i * bw * 0.31
+				window(L.call(lx, 3.85, d * 0.5), o, 0.95, 1.5, rot, base_c.lightened(0.1), shut)
+				if i != 1:
+					# jendela loteng
+					skin = "plaster"
+					box(L.call(lx, 7.0, d * 0.5 - 1.3), Vector3(1.5, 1.5, 1.7), plaster, rot)
+					skin = ""
+					window(L.call(lx, 7.25, d * 0.5 - 0.46), o, 0.75, 0.95, rot, base_c.lightened(0.1))
+					gable(L.call(lx, 8.5, d * 0.5 - 1.3), b * Basis(Vector3.UP, PI * 0.5), 1.7, 1.5, 0.75, plaster, roof, base_c, 0.25)
+			for s in [-1.0, 1.0]:
+				chimney(L.call(s * bw * 0.4, 7.0, 0), 4.2, brick.darkened(0.12), rot)
+		4:
+			# pondok batu: dinding batu lapang, atap curam, beranda kecil
+			body.call(0.0, bw, 3.2, d, base_c.darkened(0.06), "fieldstone")
+			body.call(3.1, bw + 0.3, 0.2, d + 0.3, beam, "wood")
+			gable(L.call(0, 3.3, 0), b, bw, d, 3.5, plaster, roof, beam, 0.8)
+			chimney(L.call(-bw * 0.36, 3.6, -d * 0.1), 4.4, base_c.darkened(0.18), rot)
+			gable(L.call(0, 2.85, d * 0.5 + 0.8), b * Basis(Vector3.UP, PI * 0.5), 1.7, 2.4, 1.1, plaster, roof, beam, 0.25)
+			for s in [-1.0, 1.0]:
+				box(L.call(s * 1.05, 0.2, d * 0.5 + 1.5), Vector3(0.2, 2.7, 0.2), beam, rot)
+		_:
+			# pondok kayu-plester dengan rangka balok dan kap kayu bakar
+			body.call(0.0, bw + 0.1, 0.9, d + 0.1, base_c.darkened(0.1), "fieldstone")
+			body.call(0.9, bw, 2.5, d, plaster, "plaster")
+			for f in [1.0, -1.0]:
+				for i in 5:
+					box(L.call(-bw * 0.5 + 0.1 + i * (bw - 0.2) / 4.0, 0.9, f * (d * 0.5 + 0.03)), Vector3(0.22, 2.5, 0.12), beam, rot)
+				box(L.call(0, 3.2, f * (d * 0.5 + 0.03)), Vector3(bw, 0.24, 0.14), beam, rot)
+				for i in 3:
+					box(L.call(f * (bw * 0.5 + 0.03), 0.9, -d * 0.5 + 0.1 + i * (d - 0.2) / 2.0), Vector3(0.12, 2.5, 0.22), beam, rot)
+			gable(L.call(0, 3.4, 0), b, bw, d, 3.0, plaster, roof, beam, 0.8)
+			chimney(L.call(bw * 0.3, 4.2, -d * 0.2), 3.3, Color(0.52, 0.36, 0.29), rot)
+			for q in 9:
+				skin = "plain"
+				_prim_batch("cyl", _unit_cyl, Color(0.42, 0.30, 0.2), Transform3D(b * Basis(Vector3(1, 0, 0), PI * 0.5) * Basis().scaled(Vector3(0.28, 1.0, 0.28)), L.call(bw * 0.5 + 0.7 + (q % 3) * 0.29, 0.5 + (q / 3) * 0.27, -d * 0.2)))
+				skin = ""
+	# lantai bawah (semua varian): pintu berbingkai, kanopi, anak tangga, jendela, lentera
+	for s in [-1.0, 1.0]:
+		if not (variant == 2 and s < 0.0):
+			window(L.call(s * bw * 0.31, 1.25, d * 0.5), o, 1.05, 1.2, rot, beam, shut)
+		window(L.call(s * bw * 0.25, 1.35, -d * 0.5), back, 0.95, 1.1, rot + PI, beam)
+		if variant != 2 or s > 0.0:
+			window(L.call(s * bw * 0.5, 1.35, 0), side * s, 0.95, 1.1, rot + PI * 0.5 * s, beam)
+			if variant < 4:
+				window(L.call(s * (bw * 0.5 + (0.3 if variant == 0 else 0.0)), 4.3, 0), side * s, 0.95, 1.2, rot + PI * 0.5 * s, beam)
+	skin = "wood"
+	box(L.call(0, 0.3, d * 0.5 + 0.02), Vector3(1.75, 2.62, 0.16), beam, rot)
+	skin = "woodv"
+	box(L.call(0, 0.3, d * 0.5 + 0.08), Vector3(1.35, 2.4, 0.12), Color(0.42, 0.28, 0.17), rot)
+	skin = "plain"
+	for ly in [0.75, 2.05]:
+		box(L.call(-0.2, ly, d * 0.5 + 0.15), Vector3(0.9, 0.09, 0.03), Color(0.12, 0.12, 0.13), rot)
+	sph(L.call(0.5, 1.35, d * 0.5 + 0.18), Vector3(0.07, 0.07, 0.07), Color(0.75, 0.58, 0.25))
+	skin = ""
+	if variant != 1 and variant != 4:
+		var tilt := Transform3D(b * Basis(Vector3.RIGHT, 0.45) * Basis().scaled(Vector3(2.3, 0.14, 1.25)), L.call(0, 3.0, d * 0.5 + 0.55))
+		skin = Surf.guess("prism", roof)
+		_prim_batch("box", _unit_box, roof, tilt)
+		skin = ""
+	box(L.call(1.25, 2.2, d * 0.5 + 0.28), Vector3(0.24, 0.36, 0.24), Color(1.0, 0.8, 0.45), rot, 1.2)
+	skin = "ashlar"
+	box(L.call(0, 0.0, d * 0.5 + 0.75), Vector3(2.2, 0.42, 1.5), base_c.darkened(0.12), rot)
+	box(L.call(0, 0.0, d * 0.5 + 1.2), Vector3(2.6, 0.24, 1.6), base_c.darkened(0.12), rot)
+	skin = ""
 	solid(x, z, maxf(bw, d) * 0.5)
 	if variant == 2:
 		var tc2: Vector3 = L.call(-bw * 0.5, 0, d * 0.5)
@@ -1517,18 +1672,16 @@ func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant :
 	_footpath_to(Vector2(front.x, front.z) + (Vector2(front.x, front.z) - Vector2(x, z)).normalized() * 1.0)
 	return Vector2(front.x, front.z)
 
-## Bangunan rumah KayKit berderet di sepanjang garis.
+## Rumah berderet di sepanjang garis.
 func houses(points: Array, tint := Color(1, 1, 1), s := KS) -> void:
 	for p in points:
 		var q: Vector3 = p   # x, z, rot
-		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
 		if rng.randf() < 0.4:
 			var door := big_house(q.x, q.y, q.z, tint)
 			interact(door.x, door.y, "Rumah Besar", "enter", "house2", false)
 		else:
-			model(path, q.x, q.y, s * rng.randf_range(0.95, 1.15), q.z, 4.5, tint)
-			var dd := Vector2(sin(q.z), cos(q.z)) * 4.2
-			interact(q.x + dd.x, q.y + dd.y, "Rumah", "enter", "home", false)
+			var dd := big_house(q.x, q.y, q.z, tint, 4 + rng.randi() % 2)
+			interact(dd.x, dd.y, "Rumah", "enter", "home", false)
 		_footpath_to(Vector2(q.x, q.y))
 
 ## Jalan setapak dari jalan terdekat ke depan rumah.
@@ -1586,14 +1739,13 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 		if taken:
 			continue
 		var rot := atan2(-side.x, -side.y)
-		var path: String = B + ["building_home_A_blue.gltf", "building_home_B_blue.gltf"][rng.randi() % 2]
 		if rng.randf() < 0.45:
 			var door := big_house(p.x, p.y, rot, tint)
 			interact(door.x, door.y, "Rumah Besar", "enter", "house2", false)
 			footpaths.append([a.lerp(b, t) + side * (hw - 0.3), p - side * 3.6, 1.1])
 		else:
-			model(path, p.x, p.y, s * rng.randf_range(0.9, 1.15), rot, 4.5, tint)
-			interact(p.x - side.x * 4.0, p.y - side.y * 4.0, "Rumah", "enter", "home", false)
+			var dd := big_house(p.x, p.y, rot, tint, 4 + rng.randi() % 2)
+			interact(dd.x, dd.y, "Rumah", "enter", "home", false)
 			footpaths.append([a.lerp(b, t) + side * (hw - 0.3), p - side * 2.6, 1.0])
 		placed += 1
 		if placed % 3 == 0:
@@ -2026,18 +2178,7 @@ func _build_sylvaria() -> void:
 	var tx := 10.0
 	var tz := -48.0
 	var ty := gy(tx, tz)
-	var bark := Color(0.38, 0.26, 0.17)
-	for i in 6:
-		cyl(Vector3(tx, ty + i * 7.0 - 1.0, tz), 7.5 - i * 0.7, 7.2, bark.lightened(i * 0.02))
-	for k in 9:
-		var a := k * TAU / 9.0
-		var xf := Transform3D(Basis(Vector3.UP, -a).rotated(Vector3(-sin(a), 0, cos(a)), 0.9).scaled(Vector3(3.0, 16.0, 3.0)), Vector3(tx + cos(a) * 8.5, ty + 2.0, tz + sin(a) * 8.5))
-		_prim_batch("cyl", _unit_cyl, bark, xf)
-	var leaf := Color(0.3, 0.58, 0.2)
-	for k in 9:
-		var a := k * TAU / 9.0
-		sph(Vector3(tx + cos(a) * 20.0, ty + 44.0 + rng.randf_range(-4, 4), tz + sin(a) * 18.0), Vector3(22, 14, 22), leaf.lerp(Color(0.45, 0.68, 0.25), rng.randf()))
-	sph(Vector3(tx, ty + 52.0, tz), Vector3(36, 20, 34), leaf.lightened(0.05))
+	Trees.multi(w, "giant", [Transform3D(Basis(Vector3.UP, 0.7).scaled(Vector3.ONE * 7.6), Vector3(tx, ty - 0.6, tz))], int(w.get("quality")) >= 1)
 	for k in 6:
 		var a := k * TAU / 6.0 + 0.3
 		box(Vector3(tx + cos(a) * 9.0, ty + 14.0 + k * 2.0, tz + sin(a) * 9.0), Vector3(5.0, 0.4, 5.0), wood, -a)
