@@ -2,3 +2,4 @@
 assets/
 *.import
 creatures/*.jpg
+scripts/*.uid
