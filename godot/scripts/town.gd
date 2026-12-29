@@ -274,7 +274,12 @@ func height(x: float, z: float) -> float:
 		edge = minf(minf(x + W * 0.5, z + H * 0.5), H * 0.5 - z)
 		if x > 60.0:
 			edge = 99.0
-	h += pow(1.0 - smoothstep(0.0, 26.0, edge), 2.0) * 24.0
+	var mount := pow(1.0 - smoothstep(0.0, 26.0, edge), 2.0) * 24.0
+	if mount > 0.0:
+		# lereng gunung dibuka di sekitar gerbang supaya lingkarannya bisa diinjak
+		for g in gate_pos:
+			mount *= smoothstep(6.0, 15.0, p.distance_to(gate_pos[g]))
+	h += mount
 	return h
 
 func _seg_paved(p: Vector2, list: Array, best: float) -> float:
