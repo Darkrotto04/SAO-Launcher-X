@@ -117,7 +117,6 @@ fun Rarity.color(): Color = when (this) {
  * Jendela Character Status ala SAO: figur + slot equipment, level/EXP/Col,
  * 6 stat dengan alokasi poin, dan pemilihan equipment.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SaoCharacterDialog(
     visible: Boolean,
@@ -239,6 +238,7 @@ private enum class StatusSection(val title: String, val icon: ImageVector) {
     BUFF("Buff Aktif", Icons.Filled.Star),
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun CharacterContent(
     character: CharacterState,

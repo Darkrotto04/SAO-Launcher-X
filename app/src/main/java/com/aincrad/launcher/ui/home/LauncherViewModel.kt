@@ -825,7 +825,7 @@ class LauncherViewModel(
         val frames = com.aincrad.launcher.ui.world.Char3dFrames
         viewModelScope.launch {
             val list = org.json.JSONArray()
-            for (i in 0 until CharacterRepository.SLOT_COUNT) {
+            for (i in characterRepo.slotSummaries().indices) {
                 val dir = systemActions.char3dDir("slot$i")
                 if (frames.isCurrent(dir) && !(gearToo && frames.isDirty(dir))) continue
                 val c = characterRepo.characterIn(i) ?: continue
