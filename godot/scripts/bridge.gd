@@ -387,6 +387,9 @@ const EN := {
 	"Warna kulit": "Skin colour",
 	"Warna mata": "Eye colour",
 	"Gaya rambut": "Hair style",
+	"Bentuk mata": "Eye shape",
+	"Ekspresi": "Expression",
+	"Bentuk wajah": "Face shape",
 	"Warna rambut": "Hair colour",
 	"Warna pakaian (jubah)": "Outfit colour (cape)",
 	"Bentuk zirah, helm dan senjata mengikuti perlengkapan yang dipakai.": "Armour, helmet and weapon shapes follow the equipped gear.",
@@ -452,8 +455,12 @@ func _ready() -> void:
 		session["preview"] = true
 	if _creator_test:
 		session["creator"] = true
-		session["lookIdx"] = {"hair": 4, "skin": 1, "eye": 1, "outfit": 2, "style": "TWIN_TAILS", "gender": "FEMALE", "race": "ELF"}
-		session["creatorOpts"] = {"hair": ["1C1C22", "5D3A1A", "E8C66A", "C9CED6", "B3261E", "2F6FD6", "F48FB1", "2E7D32"],
+		session["lookIdx"] = {"hair": 4, "skin": 1, "eye": 1, "outfit": 2, "style": "TWIN_TAILS", "gender": "FEMALE", "race": "ELF", "eyeStyle": "CAT", "expression": "SMILE", "face": "SLIM"}
+		session["creatorOpts"] = {
+			"eyeStyles": [{"id": "ROUND", "label": "Bulat"}, {"id": "SHARP", "label": "Tajam"}, {"id": "SLEEPY", "label": "Sayu"}, {"id": "CAT", "label": "Kucing"}],
+			"expressions": [{"id": "SMILE", "label": "Senyum"}, {"id": "NEUTRAL", "label": "Datar"}, {"id": "GRIN", "label": "Ceria"}, {"id": "ANGRY", "label": "Garang"}, {"id": "SAD", "label": "Sedih"}],
+			"faces": [{"id": "ROUND", "label": "Bulat"}, {"id": "OVAL", "label": "Oval"}, {"id": "SLIM", "label": "Tirus"}],
+			"hair": ["1C1C22", "5D3A1A", "E8C66A", "C9CED6", "B3261E", "2F6FD6", "F48FB1", "2E7D32"],
 			"skin": ["FFE3CF", "F1C27D", "C68642", "8D5524"], "eye": ["2E7BE0", "2BB3A0", "8D5524", "C2185B", "7E57C2", "F9A825"],
 			"outfit": ["22262E", "1E3A6B", "8E1B1B", "2E5E3A", "E8E8EC", "5B2A86", "B8860B", "00838F"],
 			"styles": [{"id": "SHORT", "label": "Pendek"}, {"id": "SPIKY", "label": "Jabrik"}, {"id": "SHOULDER", "label": "Sebahu"}, {"id": "MEDIUM", "label": "Sedang"}, {"id": "LONG", "label": "Panjang"}, {"id": "TWIN_TAILS", "label": "Twin-tail"}, {"id": "PONYTAIL", "label": "Kuncir"}],

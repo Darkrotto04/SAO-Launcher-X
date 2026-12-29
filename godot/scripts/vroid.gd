@@ -1,0 +1,645 @@
+extends Node3D
+## Karakter pemain bergaya anime (model contoh VRoid, CC0) di atas rig KayKit.
+## Model KayKit tetap memutar animasi tetapi badannya dilepas; tiap frame posenya disalin ke
+## rangka VRoid (kedua rig T-pose, rotasi istirahat VRoid nol → putaran global bisa dipindah langsung).
+## Senjata/perisai KayKit dipindah ke genggaman tangan VRoid dengan nama node yang sama, jadi
+## jejak tebasan, warna kelangkaan, dan sembunyikan perlengkapan tetap bekerja.
+## Aset dibuat tools/make_vroid.py. Bila tidak ada, dipakai tampilan KayKit lama.
+
+const Chars = preload("res://scripts/chars.gd")
+const Look = preload("res://scripts/look.gd")
+const DIR := "res://assets/vroid/"
+const DROP := ["_Head", "_Body", "_ArmLeft", "_ArmRight", "_LegLeft", "_LegRight", "_Cape", "_Helmet", "_Hood", "_Head_Hooded", "Barbarian_Hat"]
+const HEIGHT := {"MALE": 1.78, "FEMALE": 1.66}
+const RACE_H := {"DWARF": 0.84, "ELF": 1.03, "BEASTKIN": 0.98}
+
+## [tulang VRoid, tulang KayKit A, tulang KayKit B, campuran A→B]
+const MAP := [
+	["J_Bip_C_Hips", "hips", "hips", 0.0], ["J_Bip_C_Spine", "spine", "spine", 0.0], ["J_Bip_C_Chest", "spine", "chest", 0.5],
+	["J_Bip_C_UpperChest", "chest", "chest", 0.0], ["J_Bip_C_Neck", "chest", "head", 0.5], ["J_Bip_C_Head", "head", "head", 0.0],
+	["J_Bip_L_Shoulder", "chest", "upperarm.l", 0.12], ["J_Bip_L_UpperArm", "upperarm.l", "upperarm.l", 0.0],
+	["J_Bip_L_LowerArm", "lowerarm.l", "lowerarm.l", 0.0], ["J_Bip_L_Hand", "hand.l", "hand.l", 0.0],
+	["J_Bip_R_Shoulder", "chest", "upperarm.r", 0.12], ["J_Bip_R_UpperArm", "upperarm.r", "upperarm.r", 0.0],
+	["J_Bip_R_LowerArm", "lowerarm.r", "lowerarm.r", 0.0], ["J_Bip_R_Hand", "hand.r", "hand.r", 0.0],
+	["J_Bip_L_UpperLeg", "upperleg.l", "upperleg.l", 0.0], ["J_Bip_L_LowerLeg", "lowerleg.l", "lowerleg.l", 0.0],
+	["J_Bip_L_Foot", "foot.l", "foot.l", 0.0], ["J_Bip_L_ToeBase", "toes.l", "toes.l", 0.0],
+	["J_Bip_R_UpperLeg", "upperleg.r", "upperleg.r", 0.0], ["J_Bip_R_LowerLeg", "lowerleg.r", "lowerleg.r", 0.0],
+	["J_Bip_R_Foot", "foot.r", "foot.r", 0.0], ["J_Bip_R_ToeBase", "toes.r", "toes.r", 0.0],
+]
+
+const EYES := {
+	"ROUND": {"SAO_EyeBig": 0.55}, "SHARP": {"SAO_EyeTilt": 0.65, "EYE_Angry": 0.3, "EYE_Close": 0.10},
+	"SLEEPY": {"SAO_EyeTilt": -0.55, "EYE_Close": 0.30}, "CAT": {"SAO_EyeTilt": 1.0, "SAO_EyeBig": 0.45},
+}
+const EXPR := {
+	"NEUTRAL": {}, "SMILE": {"MTH_Up": 0.7, "MTH_Fun": 0.35, "BRW_Fun": 0.3}, "GRIN": {"MTH_Joy": 0.75, "BRW_Joy": 0.6},
+	"ANGRY": {"BRW_Angry": 1.0, "EYE_Angry": 0.4, "MTH_Down": 0.6}, "SAD": {"BRW_Sorrow": 1.0, "EYE_Sorrow": 0.5, "MTH_Sorrow": 0.7},
+}
+const FACES := {"ROUND": {"SAO_FaceRound": 0.8}, "OVAL": {}, "SLIM": {"SAO_FaceSlim": 1.0}}
+## Ekspresi sesaat mengikuti animasi.
+const MOOD := {
+	"attack": {"BRW_Angry": 0.9, "EYE_Angry": 0.35, "MTH_Angry": 0.6}, "hit": {"BRW_Sorrow": 0.8, "EYE_Close": 0.45, "MTH_Sorrow": 0.8},
+	"cheer": {"EYE_Joy": 0.9, "BRW_Joy": 0.8, "MTH_Joy": 0.9}, "down": {"EYE_Close": 1.0, "BRW_Sorrow": 0.6},
+}
+
+## mode: 0 biasa · 1 rambut/iris (abu-abu × warna) · 2 rompi berwarna, kemeja tetap terang · 3 kain terang diwarnai penuh
+const SHADER := """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled%s;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform vec3 tint = vec3(1.0);
+uniform vec3 paint : source_color = vec3(1.0);
+uniform vec3 gear : source_color = vec3(1.0);
+uniform int mode = 0;
+uniform float flat_light = 0.0;
+uniform float sway = 0.0;
+uniform float lean = 0.0;
+void vertex() {
+	if (sway > 0.0) {
+		float t = clamp((0.02 - VERTEX.y) / 0.36, 0.0, 1.3);
+		VERTEX.z -= sway * t * t * (lean * 0.22 + 0.012 * sin(TIME * 2.3 + VERTEX.x * 9.0));
+		VERTEX.x += sway * t * t * 0.010 * sin(TIME * 1.7 + VERTEX.y * 6.0);
+	}
+}
+void fragment() {
+	vec4 a = texture(albedo_tex, UV);
+	float l = dot(a.rgb, vec3(0.299, 0.587, 0.114));
+	vec3 c = a.rgb;
+	if (mode == 1) {
+		c = mix(paint * 0.30, min(paint * 0.98 + vec3(0.015), vec3(1.0)), smoothstep(0.02, 0.85, l));
+		c += vec3(0.10) * smoothstep(0.80, 1.0, l);
+	} else if (mode == 2) {
+		c = mix(paint * gear * (0.62 + l * 2.0), c * mix(vec3(1.0), gear, 0.35), smoothstep(0.24, 0.48, l));
+	} else if (mode == 3) {
+		c = paint * gear * (0.12 + l * 1.05);
+	}
+	ALBEDO = c * tint * 0.94;
+	ROUGHNESS = 1.0;
+	%s
+}
+void light() {
+	float n = dot(NORMAL, LIGHT);
+	float k = mix(0.03 + 0.30 * smoothstep(-0.12, 0.18, n), 0.25, flat_light);
+	DIFFUSE_LIGHT += k * ATTENUATION * LIGHT_COLOR / PI;
+}
+"""
+const CAPE_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float emit_e = 0.0;
+uniform float lean = 0.0;
+void vertex() {
+	float t = UV.y;
+	VERTEX.z -= t * t * (lean * 0.55 + 0.02 * sin(TIME * 2.6 + UV.x * 5.0)) ;
+	VERTEX.y += t * t * lean * 0.16;
+	VERTEX.x += t * 0.012 * sin(TIME * 2.1 + t * 5.0);
+}
+void fragment() {
+	vec3 c = tint.rgb;
+	float fold = 0.86 + 0.14 * sin(UV.x * 34.0);
+	float trim = step(0.972, UV.y) + step(UV.x, 0.018) + step(0.982, UV.x);
+	c = FRONT_FACING ? c * fold : c * 0.45;
+	ALBEDO = mix(c, vec3(0.62, 0.44, 0.16), clamp(trim, 0.0, 1.0) * 0.85);
+	ROUGHNESS = 1.0;
+}
+void light() {
+	DIFFUSE_LIGHT += (0.04 + 0.32 * smoothstep(-0.15, 0.25, dot(NORMAL, LIGHT))) * ATTENUATION * LIGHT_COLOR / PI;
+}
+"""
+
+static var _sh := {}
+
+var cls := ""
+var look: Dictionary = {}
+var src: Skeleton3D
+var src_scale := 1.0
+var anim: AnimationPlayer
+var avatar: Node3D
+var sk: Skeleton3D
+var face: MeshInstance3D
+var head_at: BoneAttachment3D
+var slot_r: Node3D
+var slot_l: Node3D
+var cape: MeshInstance3D
+var _scale := 1.0
+var _pairs: Array = []
+var _parent: PackedInt32Array = []
+var _rot: Array = []
+var _hips := -1
+var _src_hips := -1
+var _feet: Array = []        # [tulang VRoid, y istirahat, tulang KayKit, y istirahat]
+var _hand := [-1, -1]
+var _slot_bone := [-1, -1]
+var _hip_y := -1.0
+var _sway: Array = []
+var _gear_mats: Array = []
+var _shape := {}
+var _base_shape := {}
+var _now := {}
+var _blink := 2.0
+var _lean := 0.0
+var _last := Vector3.INF
+var _built := ""
+var hat: Node3D = null
+## NPC/boss: pose dihitung lebih jarang bila jauh dari kamera.
+var npc := false
+var _skip := 0
+var _acc := 0.0
+var _calm := 1.0
+var _cape_on := true
+var _grip := 1.0
+
+static func available() -> bool:
+	return ResourceLoader.exists(DIR + "body_m.glb") and ResourceLoader.exists(DIR + "body_f.glb")
+
+## Pengganti Chars.load_model untuk karakter pemain: kembaliannya sama {"root","anim","meshes"}.
+static func build(cdata: Dictionary, cls_name: String, lk: Dictionary, height := 1.8) -> Dictionary:
+	var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % str(cdata["model"]), cdata["hide"], height)
+	if d["root"] == null:
+		return d
+	if not available():
+		if cls_name == "CLERIC":
+			Chars.tint(d["meshes"], Color(1.15, 1.1, 1.0))
+		Look.apply(d["root"], lk, cls_name)
+		return d
+	var root: Node3D = d["root"]
+	var rig: Node3D = load("res://scripts/vroid.gd").new()
+	rig.name = "VroidRig"
+	root.add_child(rig)
+	root.set_meta("vroid", rig)
+	rig.call("_attach", root, d["anim"], cls_name)
+	d["meshes"] = []        # badan KayKit sudah dilepas; warna diatur lewat tampilan
+	rig.call("apply_look", lk)
+	return d
+
+static func of(m) -> Node3D:
+	if m is Node3D and is_instance_valid(m) and (m as Node3D).has_meta("vroid"):
+		return (m as Node3D).get_meta("vroid")
+	return null
+
+func _attach(root: Node3D, ap: AnimationPlayer, cls_name: String) -> void:
+	process_priority = 50        # setelah AnimationPlayer
+	cls = cls_name
+	anim = ap
+	for n in root.find_children("*", "Skeleton3D", true, false):
+		src = n
+		break
+	src_scale = (root.get_child(0) as Node3D).scale.x
+	slot_r = Node3D.new()
+	slot_r.name = "SlotR"
+	slot_l = Node3D.new()
+	slot_l.name = "SlotL"
+	add_child(slot_r)
+	add_child(slot_l)
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var nm := str(n.name)
+		var drop := false
+		for p in DROP:
+			if nm.ends_with(p):
+				drop = true
+		if drop:
+			n.get_parent().remove_child(n)
+			n.free()
+	for n in root.find_children("*_Hat", "MeshInstance3D", true, false):
+		hat = n
+		hat.get_parent().remove_child(hat)
+		hat.owner = null
+	for n in root.find_children("*", "BoneAttachment3D", true, false):
+		var b := str((n as BoneAttachment3D).bone_name)
+		var to: Node3D = slot_r if b == "handslot.r" else slot_l if b == "handslot.l" else null
+		if to == null:
+			continue
+		for c in n.get_children():
+			if c is Node3D:
+				var t := (c as Node3D).transform
+				n.remove_child(c)
+				c.owner = null
+				to.add_child(c)
+				if str(c.name).begins_with("Spellbook"):
+					t.basis = t.basis.scaled(Vector3.ONE * 0.62)
+					t.origin *= 0.5
+				(c as Node3D).transform = t
+	_src_hips = src.find_bone("hips")
+	_slot_bone = [src.find_bone("handslot.r"), src.find_bone("handslot.l")]
+
+static func _shader(kind: String) -> Shader:
+	if not _sh.has(kind):
+		var s := Shader.new()
+		match kind:
+			"cape":
+				s.code = CAPE_SHADER
+			"blend":
+				s.code = SHADER % [", depth_draw_never, shadows_disabled", "ALPHA = a.a;"]
+			"cut":
+				s.code = SHADER % ["", "ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = 0.45;"]
+			_:
+				s.code = SHADER % ["", ""]
+		_sh[kind] = s
+	return _sh[kind]
+
+func _mat(base: Material, kind: String, mode: int, paint: Color, flat_l := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader(kind)
+	if base is BaseMaterial3D:
+		m.set_shader_parameter("albedo_tex", (base as BaseMaterial3D).albedo_texture)
+	m.set_shader_parameter("mode", mode)
+	m.set_shader_parameter("paint", paint)
+	m.set_shader_parameter("flat_light", flat_l)
+	if kind == "blend":
+		m.render_priority = 1
+	return m
+
+func _spawn(file: String) -> Node3D:
+	if not ResourceLoader.exists(DIR + file):
+		return null
+	return (load(DIR + file) as PackedScene).instantiate()
+
+## Pasang/ubah tampilan. Aman dipanggil berulang (editor 3D); badan dibuat ulang hanya bila perlu.
+func apply_look(lk: Dictionary) -> void:
+	look = lk
+	var female := str(lk.get("gender", "MALE")) == "FEMALE"
+	var robe := cls in ["MAGE", "CLERIC"]
+	var body := "body_%s%s.glb" % ["f" if female else "m", "_robe" if robe else ""]
+	var race := str(lk.get("race", "HUMAN"))
+	if body != _built:
+		_make_avatar(body)
+	var tall: float = float(HEIGHT["FEMALE" if female else "MALE"]) * float(RACE_H.get(race, 1.0)) * float(lk.get("tall", 1.0))
+	if lk.has("height"):
+		tall = float(lk["height"])
+	var rest_head := sk.get_bone_global_rest(sk.find_bone("J_Bip_C_Head")).origin.y
+	_scale = tall / (rest_head + 0.22)
+	avatar.scale = Vector3.ONE * _scale
+	_hip_y = -1.0
+	# senjata mengikuti tinggi tubuh (boss memakai skala model asal)
+	_grip = clampf(tall / 1.75, 0.85, 1.05) if not lk.has("height") else 1.0
+	var skin := Look.col(lk.get("skin", ""), Color(1, 0.89, 0.81)).srgb_to_linear()
+	var ref := Color(1.0, 0.89, 0.81).srgb_to_linear()
+	# pangkat < 1: kulit gelap tetap hangat, bayangan tekstur tidak menjadi hitam
+	var skin_t := Vector3(pow(skin.r / ref.r, 0.55), pow(skin.g / ref.g, 0.55), pow(skin.b / ref.b, 0.55))
+	var hair := Look.col(lk.get("hair", ""), Color(0.11, 0.11, 0.13))
+	var eye := Look.col(lk.get("eye", ""), Color(0.18, 0.48, 0.88))
+	var outfit := Look.col(lk.get("outfit", ""), Color(0.13, 0.15, 0.18))
+	_gear_mats.clear()
+	for mi in avatar.find_children("*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).mesh.get_surface_count():
+			var base := (mi as MeshInstance3D).mesh.surface_get_material(i)
+			if base == null:
+				continue
+			var m: ShaderMaterial = null
+			match str(base.resource_name):
+				"FaceSkin":
+					m = _mat(base, "solid", 0, Color.WHITE, 0.75)
+					m.set_shader_parameter("tint", skin_t)
+				"BodySkin":
+					m = _mat(base, "solid", 0, Color.WHITE, 0.35)
+					m.set_shader_parameter("tint", skin_t)
+				"Mouth", "White":
+					m = _mat(base, "solid", 0, Color.WHITE, 1.0)
+				"Iris":
+					m = _mat(base, "cut", 1, eye, 1.0)
+				"Highlight":
+					m = _mat(base, "blend", 0, Color.WHITE, 1.0)
+					m.render_priority = 2
+				"Brow":
+					m = _mat(base, "blend", 0, Color.WHITE, 1.0)
+					var hb := hair.darkened(0.45).srgb_to_linear()
+					m.set_shader_parameter("tint", Vector3(hb.r, hb.g, hb.b))
+				"Lash", "Line":
+					m = _mat(base, "blend", 0, Color.WHITE, 1.0)
+					m.set_shader_parameter("tint", Vector3(0.020, 0.008, 0.010))
+				"Tops":
+					m = _mat(base, "cut", 3 if robe else 2, outfit.lightened(0.06))
+					_gear_mats.append(m)
+				"Bottoms":
+					m = _mat(base, "cut", 0, Color.WHITE)
+				"Shoes":
+					m = _mat(base, "cut", 0, Color.WHITE)
+				"HairBack":
+					m = _mat(base, "cut", 1, hair)
+			if m:
+				(mi as MeshInstance3D).set_surface_override_material(i, m)
+	_make_hair(str(lk.get("style", "SHORT")), hair, race)
+	_race_parts(race, female, hair, skin_t)
+	if cape:
+		var bm := StandardMaterial3D.new()
+		bm.albedo_color = outfit.lightened(0.10)
+		cape.set_meta("look_base", bm)
+		(cape.get_meta("look_mat") as ShaderMaterial).set_shader_parameter("tint", bm.albedo_color)
+	_base_shape.clear()
+	for part in [EYES.get(str(lk.get("eyeStyle", "ROUND")), {}), EXPR.get(str(lk.get("expression", "NEUTRAL")), {}), FACES.get(str(lk.get("face", "OVAL")), {})]:
+		for k in part:
+			_base_shape[k] = float(_base_shape.get(k, 0.0)) + float(part[k])
+	_now = _base_shape.duplicate()
+	_push_shapes(0.0)
+	_retarget()
+
+func _make_avatar(body: String) -> void:
+	if avatar:
+		if hat and hat.get_parent():
+			hat.get_parent().remove_child(hat)
+		remove_child(avatar)
+		avatar.free()
+	_built = body
+	avatar = _spawn(body)
+	if avatar == null:
+		avatar = _spawn("body_m.glb")
+	add_child(avatar)
+	for n in avatar.find_children("*", "Skeleton3D", true, false):
+		sk = n
+	_shape.clear()
+	for n in avatar.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.extra_cull_margin = 1.0
+		if mi.mesh.get_blend_shape_count() > 0:
+			face = mi
+			for i in mi.mesh.get_blend_shape_count():
+				_shape[str((mi.mesh as ArrayMesh).get_blend_shape_name(i))] = i
+	_pairs.clear()
+	_parent.clear()
+	_rot.clear()
+	for m in MAP:
+		var b := sk.find_bone(m[0])
+		var a := src.find_bone(m[1])
+		var c := src.find_bone(m[2])
+		_pairs.append([b, a, src.get_bone_global_rest(a).basis.get_rotation_quaternion().inverse(),
+			c, src.get_bone_global_rest(c).basis.get_rotation_quaternion().inverse(), float(m[3])])
+		var p := -1
+		for k in _pairs.size() - 1:
+			if _pairs[k][0] == sk.get_bone_parent(b):
+				p = k
+		_parent.append(p)
+		_rot.append(Quaternion.IDENTITY)
+	_hips = sk.find_bone("J_Bip_C_Hips")
+	_hand = [sk.find_bone("J_Bip_R_Hand"), sk.find_bone("J_Bip_L_Hand")]
+	_feet.clear()
+	for f in [["J_Bip_L_Foot", "foot.l"], ["J_Bip_R_Foot", "foot.r"], ["J_Bip_L_ToeBase", "toes.l"], ["J_Bip_R_ToeBase", "toes.r"]]:
+		var vb := sk.find_bone(f[0])
+		var sb := src.find_bone(f[1])
+		_feet.append([vb, sk.get_bone_global_rest(vb).origin.y, sb, src.get_bone_global_rest(sb).origin.y])
+	if hat:
+		# topi penyihir: diperkecil dari kepala besar KayKit ke ukuran kepala VRoid
+		var ha := BoneAttachment3D.new()
+		ha.name = "HatAt"
+		ha.bone_name = "J_Bip_C_Head"
+		sk.add_child(ha)
+		ha.add_child(hat)
+		hat.transform = Transform3D(Basis(Vector3(1, 0, 0), -0.16).scaled(Vector3.ONE * 0.27), Vector3(0, 0.215, -0.022))
+	head_at = BoneAttachment3D.new()
+	head_at.name = "HeadAt"
+	head_at.bone_name = "J_Bip_C_Head"
+	sk.add_child(head_at)
+	_make_cape()
+
+func _make_cape() -> void:
+	var at := BoneAttachment3D.new()
+	at.name = "CapeAt"
+	at.bone_name = "J_Bip_C_UpperChest"
+	sk.add_child(at)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx := 12
+	var ny := 14
+	var chest := sk.get_bone_global_rest(sk.find_bone("J_Bip_C_UpperChest")).origin.y
+	var top := sk.get_bone_global_rest(sk.find_bone("J_Bip_L_UpperArm")).origin.y - chest + 0.045
+	var shoulder := absf(sk.get_bone_global_rest(sk.find_bone("J_Bip_L_UpperArm")).origin.x) * 0.98
+	var ln := chest + top - 0.24
+	for j in ny + 1:
+		for i in nx + 1:
+			var u := float(i) / nx
+			var t := float(j) / ny
+			var a := (u - 0.5) * 2.0
+			var half := lerpf(shoulder, shoulder + 0.13, pow(t, 0.8))
+			var z := -0.105 - 0.045 * sin(minf(t * 3.0, 1.0) * PI * 0.5) - 0.09 * t + absf(a) * absf(a) * lerpf(0.10, 0.10, t)
+			st.set_uv(Vector2(u, t))
+			st.add_vertex(Vector3(a * half, top - t * ln - a * a * 0.035 * (1.0 - t), z + 0.012 * sin(u * 34.0) * t))
+	for j in ny:
+		for i in nx:
+			var k := j * (nx + 1) + i
+			for q in [k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2]:
+				st.add_index(q)
+	st.generate_normals()
+	cape = MeshInstance3D.new()
+	cape.name = "Sao_Cape"
+	cape.mesh = st.commit()
+	cape.extra_cull_margin = 1.0
+	var m := ShaderMaterial.new()
+	m.shader = _shader("cape")
+	cape.material_override = m
+	cape.set_meta("look_mat", m)
+	cape.set_meta("look_base", StandardMaterial3D.new())
+	cape.visible = _cape_on
+	at.add_child(cape)
+
+func _make_hair(style: String, hair: Color, race: String) -> void:
+	for c in head_at.get_children():
+		head_at.remove_child(c)
+		c.free()
+	_sway.clear()
+	var files := ["hair_%s.glb" % style.to_lower()]
+	if race == "BEASTKIN":
+		files.append("ears_cat.glb")
+	for f in files:
+		var h := _spawn(f)
+		if h == null:
+			h = _spawn("hair_short.glb")
+		if h == null:
+			continue
+		head_at.add_child(h)
+		for mi in h.find_children("*", "MeshInstance3D", true, false):
+			for i in (mi as MeshInstance3D).mesh.get_surface_count():
+				var base := (mi as MeshInstance3D).mesh.surface_get_material(i)
+				if str(base.resource_name) == "Tie":
+					continue
+				var m := _mat(base, "cut", 1, hair, 0.15)
+				m.set_shader_parameter("sway", 1.0)
+				_sway.append(m)
+				(mi as MeshInstance3D).set_surface_override_material(i, m)
+
+func _piece(mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> void:
+	Look._piece(head_at, mesh, mat, pos, rot, scl)
+
+func _race_parts(race: String, female: bool, hair: Color, skin_t: Vector3) -> void:
+	match race:
+		"ELF":
+			var sm := _mat(null, "solid", 0, Color.WHITE, 0.4)
+			sm.set_shader_parameter("tint", Vector3(skin_t.x * 0.93, skin_t.y * 0.74, skin_t.z * 0.64))
+			for sd in [-1.0, 1.0]:
+				_piece(Look._cone(0.027, 0.115), sm, Vector3(sd * 0.138, 0.072, -0.030), Vector3(-0.45, 0, -sd * 0.98), Vector3(1, 1, 0.42))
+		"DEMON":
+			var hm := Look._mat(Color(0.16, 0.10, 0.12), 0.4)
+			for sd in [-1.0, 1.0]:
+				_piece(Look._cone(0.022, 0.10), hm, Vector3(sd * 0.062, 0.250, 0.055), Vector3(0.25, 0, -sd * 0.50))
+				_piece(Look._cone(0.015, 0.08), hm, Vector3(sd * 0.093, 0.305, 0.052), Vector3(-0.45, 0, -sd * 0.12))
+		"DWARF":
+			if not female:
+				var bm := _mat(null, "solid", 0, Color.WHITE, 0.3)
+				var hl := hair.srgb_to_linear()
+				bm.set_shader_parameter("tint", Vector3(hl.r, hl.g, hl.b) * 0.85)
+				for k in 5:
+					var a := (k - 2) * 0.5
+					_piece(Look._cone(0.026, 0.13 - absf(a) * 0.035), bm, Vector3(sin(a) * 0.056, -0.098 + absf(a) * 0.034, 0.018 + cos(a) * 0.062), Vector3(PI + 0.10, 0, a * 0.30))
+		"ANGEL":
+			var halo := TorusMesh.new()
+			halo.inner_radius = 0.085
+			halo.outer_radius = 0.102
+			_piece(halo, Look._mat(Color(1.0, 0.9, 0.5), 0.3, 2.0), Vector3(0, 0.315, -0.01), Vector3(-0.15, 0, 0))
+
+func head_height() -> float:
+	return (sk.get_bone_global_rest(sk.find_bone("J_Bip_C_Head")).origin.y + 0.01) * _scale
+
+func show_cape(on: bool) -> void:
+	_cape_on = on
+	if cape:
+		cape.visible = on
+
+## Warna kelangkaan zirah pada baju ("" = tanpa zirah).
+func set_armor(col: Color) -> void:
+	for m in _gear_mats:
+		(m as ShaderMaterial).set_shader_parameter("gear", col)
+
+# ---------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if sk == null or src == null or not is_visible_in_tree():
+		return
+	if npc:
+		_acc += delta
+		var cam := get_viewport().get_camera_3d()
+		var every := 1
+		if cam:
+			var to := global_position - cam.global_position
+			var dd := to.length()
+			every = 1 if dd < 14.0 else 2 if dd < 26.0 else 4 if dd < 45.0 else 8
+			if dd > 6.0 and to.dot(-cam.global_basis.z) < 0.0:
+				every = 12       # di belakang kamera
+		_skip += 1
+		if _skip < every:
+			return
+		_skip = 0
+		delta = _acc
+		_acc = 0.0
+	_retarget()
+	# rambut & jubah tertinggal saat bergerak
+	var p := global_position
+	if _last != Vector3.INF and delta > 0.0:
+		var v := (p - _last) / delta
+		if v.length() < 40.0:
+			var fwd := clampf(v.dot(global_basis.z.normalized()) / 7.0, -0.35, 1.25)
+			_lean = lerpf(_lean, fwd, minf(delta * 6.0, 1.0))
+	_last = p
+	for m in _sway:
+		(m as ShaderMaterial).set_shader_parameter("lean", _lean)
+	if cape:
+		(cape.get_meta("look_mat") as ShaderMaterial).set_shader_parameter("lean", _lean)
+	_push_shapes(delta)
+
+func _retarget() -> void:
+	var now := str(anim.current_animation) if anim else ""
+	var calm := 0.0 if now.contains("Attack") or now.contains("Shoot") or now.contains("Spell") or now.contains("Cheer") or now.contains("Block") or now.begins_with("2H") else 1.0
+	_calm = calm if _hip_y < 0.0 else lerpf(_calm, calm, 0.18)
+	_hip_y = 1.0
+	calm = _calm
+	var grip_r := _holding(slot_r)
+	var grip_l := _holding(slot_l)
+	for i in _pairs.size():
+		var pr: Array = _pairs[i]
+		var q: Quaternion = src.get_bone_global_pose(pr[1]).basis.get_rotation_quaternion() * (pr[2] as Quaternion)
+		if float(pr[5]) > 0.0:
+			q = q.slerp(src.get_bone_global_pose(pr[3]).basis.get_rotation_quaternion() * (pr[4] as Quaternion), float(pr[5]))
+		if i in ARMS:
+			q = _relax(i, q, calm)
+		_rot[i] = q
+		var pq: Quaternion = _rot[_parent[i]] if _parent[i] >= 0 else Quaternion.IDENTITY
+		sk.set_bone_pose_rotation(pr[0], (pq.inverse() * q).normalized())
+	# pinggul: telapak kaki dijaga setinggi telapak model asal
+	var rest := sk.get_bone_rest(_hips).origin
+	sk.set_bone_pose_position(_hips, rest)
+	var sh := src.get_bone_global_pose(_src_hips).origin
+	var sr := src.get_bone_global_rest(_src_hips).origin
+	var fs := INF
+	var fv := INF
+	for f in _feet:
+		fv = minf(fv, (sk.get_bone_global_pose(f[0]).origin.y - float(f[1])) * _scale)
+		fs = minf(fs, (src.get_bone_global_pose(f[2]).origin.y - float(f[3])) * src_scale)
+	var y := rest.y * _scale + fs - fv
+	var cur := str(anim.current_animation) if anim else ""
+	if cur.begins_with("Sit_Chair"):
+		y = sh.y * src_scale + 0.07
+	elif cur.begins_with("Death") or cur.begins_with("Lie"):
+		y = lerpf(0.13, rest.y * _scale, clampf(sh.y / sr.y, 0.0, 1.0)) if sh.y < sr.y else y
+	y = maxf(y, 0.12)
+	var flat := Vector3(sh.x - sr.x, 0, sh.z - sr.z) * src_scale * 1.25
+	sk.set_bone_pose_position(_hips, Vector3(flat.x / _scale + rest.x, y / _scale, flat.z / _scale + rest.z))
+	_fingers(0, 1.15 if grip_r else 0.32)
+	_fingers(1, 1.15 if grip_l else 0.32)
+	# genggaman: arah senjata persis seperti animasi asal, letak di telapak VRoid
+	for i in 2:
+		var slot: Node3D = slot_r if i == 0 else slot_l
+		var hand := sk.get_bone_global_pose(_hand[i])
+		var palm := hand * Vector3((-0.075 if i == 0 else 0.075), -0.026, 0.004)
+		var b := src.get_bone_global_pose(_slot_bone[i]).basis.orthonormalized()
+		slot.transform = Transform3D(b.scaled(Vector3.ONE * src_scale * (0.70 if i == 0 else 0.74) * _grip), palm * _scale)
+
+## Lengan KayKit mengangkang karena badannya gemuk: dirapatkan saat santai, pergelangan diluruskan.
+const ARMS := [7, 8, 9, 11, 12, 13]
+func _relax(i: int, q: Quaternion, calm: float) -> Quaternion:
+	var left := i < 10
+	var d := 1.0 if left else -1.0
+	if i == 9 or i == 13:
+		return (_rot[i - 1] as Quaternion).slerp(q, lerpf(0.85, 0.45, calm))
+	var dir := q * Vector3(d, 0, 0)
+	var hang := clampf((-dir.y - 0.25) / 0.5, 0.0, 1.0) * calm
+	return Quaternion(Vector3(0, 0, 1), -d * hang * (0.26 if i == 7 or i == 11 else 0.34)) * q
+
+func _holding(slot: Node3D) -> bool:
+	for c in slot.get_children():
+		if c is Node3D and (c as Node3D).visible:
+			return true
+	return false
+
+func _fingers(side: int, curl: float) -> void:
+	var s := "R" if side == 0 else "L"
+	var d := 1.0 if side == 0 else -1.0
+	for f in ["Index", "Middle", "Ring", "Little"]:
+		for k in 3:
+			var b := sk.find_bone("J_Bip_%s_%s%d" % [s, f, k + 1])
+			if b >= 0:
+				sk.set_bone_pose_rotation(b, Quaternion(Vector3(0, 0, 1), d * curl * (1.0 if k < 2 else 0.8)))
+	var t := sk.find_bone("J_Bip_%s_Thumb2" % s)
+	if t >= 0:
+		sk.set_bone_pose_rotation(t, Quaternion(Vector3(0, 1, 0), -d * curl * 0.45))
+
+func _push_shapes(delta: float) -> void:
+	if face == null:
+		return
+	var want := _base_shape.duplicate()
+	var cur := str(anim.current_animation) if anim and anim.is_playing() else (str(anim.assigned_animation) if anim else "")
+	var mood := ""
+	if cur.contains("Attack") or cur.contains("Shoot") or cur.contains("Spellcast"):
+		mood = "attack"
+	elif cur.begins_with("Hit"):
+		mood = "hit"
+	elif cur.begins_with("Cheer"):
+		mood = "cheer"
+	elif cur.begins_with("Death"):
+		mood = "down"
+	if mood != "":
+		for k in EXPR.get(str(look.get("expression", "NEUTRAL")), {}):
+			if str(k).begins_with("MTH") or str(k).begins_with("BRW"):
+				want.erase(k)
+		for k in MOOD[mood]:
+			want[k] = float(want.get(k, 0.0)) + float(MOOD[mood][k])
+	_blink -= delta
+	if _blink < 0.0:
+		var t := -_blink / 0.16
+		if t >= 1.0:
+			_blink = randf_range(2.2, 5.0)
+		else:
+			want["EYE_Close"] = maxf(float(want.get("EYE_Close", 0.0)), sin(t * PI))
+	for k in _shape:
+		var goal := clampf(float(want.get(k, 0.0)), -1.0, 1.0)
+		var v := goal if delta <= 0.0 or k == "EYE_Close" else lerpf(float(_now.get(k, 0.0)), goal, minf(delta * 12.0, 1.0))
+		if absf(v - face.get_blend_shape_value(_shape[k])) > 0.002:
+			face.set_blend_shape_value(_shape[k], v)
+		_now[k] = v

@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 	pivot.rotation.y = yaw
 	var target := Vector3(dist * cam_shift, target_y, 0)
-	cam.position = target + Vector3(0, 0.25, dist)
+	cam.position = target + Vector3(0, minf(0.25, dist * 0.06), dist)
 	cam.look_at(target)
 	ui.queue_redraw()
 
@@ -165,7 +165,7 @@ func _input(ev: InputEvent) -> void:
 			var other: Vector2 = _touch[keys[0] if keys[0] != g.index else keys[1]]
 			var before := (_touch[g.index] as Vector2).distance_to(other)
 			var after := g.position.distance_to(other)
-			dist = clampf(dist * (before / maxf(after, 1.0)), 2.2, 8.0)
+			dist = clampf(dist * (before / maxf(after, 1.0)), 0.8, 8.0)
 		else:
 			yaw += g.relative.x * 0.01
 		_touch[g.index] = g.position

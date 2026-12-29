@@ -6,7 +6,7 @@ extends Node
 const Chars = preload("res://scripts/chars.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const CharView = preload("res://scripts/charview.gd")
-const Look = preload("res://scripts/look.gd")
+const Vroid = preload("res://scripts/vroid.gd")
 const ANGLES := 16
 
 ## Model lengkap kelas + tampilan + perlengkapan dari sesi (dipakai juga oleh mode pratinjau).
@@ -15,12 +15,9 @@ static func build_model(s: Dictionary) -> Dictionary:
 	if not PlayerScript.CLASSES.has(cls):
 		cls = "KNIGHT"
 	var cd: Dictionary = PlayerScript.CLASSES[cls]
-	var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % str(cd["model"]), cd["hide"], 1.8)
+	var d: Dictionary = Vroid.build(cd, cls, s.get("look", {}))
 	if d["root"] == null:
 		return d
-	if cls == "CLERIC":
-		Chars.tint(d["meshes"], Color(1.15, 1.1, 1.0))
-	Look.apply(d["root"], s.get("look", {}), cls)
 	var hid = s.get("hidden", [])
 	CharView.apply_gear(d["root"], cd["hide"], CharView.gear_look(s), hid if hid is Array else [])
 	d["cls"] = cls
@@ -58,8 +55,9 @@ func run(s: Dictionary, dir: String) -> void:
 	vp.add_child(rim)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
-	cam.position = Vector3(0, 1.0, 5.3)
-	cam.look_at(Vector3(0, 0.92, 0))
+	# model anime lebih ramping: kamera lebih dekat agar mengisi bingkai
+	var far := 4.5 if Vroid.available() else 5.3
+	cam.look_at_from_position(Vector3(0, 1.0, far), Vector3(0, 0.96, 0))
 	vp.add_child(cam)
 	var pivot := Node3D.new()
 	vp.add_child(pivot)

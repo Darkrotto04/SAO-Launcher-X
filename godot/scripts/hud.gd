@@ -234,7 +234,7 @@ func show_dialog(title: String, text: String, opts: Array, who := {}) -> void:
 	var model := str(who.get("model", ""))
 	if model == "":
 		model = ["Knight", "Mage", "Rogue", "Barbarian", "Rogue_Hooded"][absi(str(who.get("name", title)).hash()) % 5]
-	_open_portrait(model, who.get("tint", Color(1, 1, 1)))
+	_open_portrait(model, who.get("tint", Color(1, 1, 1)), str(who.get("who", who.get("name", title))), bool(who.get("elf", false)))
 
 func hide_dialog() -> void:
 	_dlg = {}
@@ -244,11 +244,11 @@ func hide_dialog() -> void:
 var _pvp: SubViewport = null
 var _pvp_model := ""
 
-func _open_portrait(model: String, tint) -> void:
-	if _pvp != null and _pvp_model == model:
+func _open_portrait(model: String, tint, who := "", elf := false) -> void:
+	if _pvp != null and _pvp_model == model + who:
 		return
 	_close_portrait()
-	_pvp_model = model
+	_pvp_model = model + who
 	_pvp = SubViewport.new()
 	_pvp.size = Vector2i(256, 256)
 	_pvp.transparent_bg = true
@@ -274,11 +274,16 @@ func _open_portrait(model: String, tint) -> void:
 	cam.look_at(Vector3(0, 1.32, 0))
 	_pvp.add_child(cam)
 	var Chars = load("res://scripts/chars.gd")
-	var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % model, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
+	var d: Dictionary = load("res://scripts/people.gd").load_person(who, model, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
 		"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
-		"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Mug"], 1.8)
+		"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Mug"], 1.8, {"race": "ELF"} if elf else {})
 	if d["root"]:
 		var root: Node3D = d["root"]
+		if root.has_meta("vroid"):
+			# kepala model anime lebih kecil dan lebih tinggi: kamera mendekat ke wajah
+			var hy: float = (root.get_meta("vroid") as Node).call("head_height")
+			cam.position = Vector3(0, hy + 0.04, 1.15)
+			cam.look_at_from_position(cam.position, Vector3(0, hy, 0))
 		root.rotation.y = 0.35
 		_pvp.add_child(root)
 		if tint is Color and tint != Color(1, 1, 1):

@@ -6,6 +6,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 bash tools/fetch_3d_assets.sh
 bash tools/fetch_animals.sh || true
+# karakter anime (VRoid CC0); bila gagal game memakai model KayKit
+bash tools/fetch_vroid.sh || echo "::warning::model VRoid tidak tersedia, memakai KayKit"
 # ikon HUD bergambar (dibuat dari kode, tidak di-commit karena assets/ di-ignore)
 python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
 python3 tools/make_hud_icons.py

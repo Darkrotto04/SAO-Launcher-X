@@ -50,6 +50,9 @@ static func col(s, fallback: Color) -> Color:
 static func apply(m: Node3D, look: Dictionary, cls := "") -> void:
 	if m == null or look.is_empty():
 		return
+	if m.has_meta("vroid"):
+		(m.get_meta("vroid") as Node).call("apply_look", look)
+		return
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = SHADER

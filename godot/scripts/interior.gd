@@ -5,6 +5,7 @@ extends Node3D
 ## Perabot: KayKit Furniture Bits + Dungeon Remastered (CC0), diskalakan ke proporsi chibi.
 
 const Chars = preload("res://scripts/chars.gd")
+const People = preload("res://scripts/people.gd")
 const I := "res://assets/interior/"
 const FS := 0.7          # skala perabot KayKit ke dunia chibi
 
@@ -316,9 +317,9 @@ func put(model_name: String, x: float, z: float, rot := 0.0, s := 1.0, solid := 
 	return n
 
 func npc(model: String, x: float, z: float, rot: float, label: String, action: String, tint := Color(1, 1, 1), lift := 0.0) -> void:
-	var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % model, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
+	var d: Dictionary = People.load_person(label, model, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
 		"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
-		"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Knight_Helmet", "Mage_Hat", "Knight_Cape", "Mage_Cape", "Rogue_Cape", "Barbarian_Cape"], 1.75)
+		"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Knight_Helmet", "Mage_Hat", "Knight_Cape", "Mage_Cape", "Rogue_Cape", "Barbarian_Cape", "Mug"], 1.75)
 	if d["root"] == null:
 		return
 	var root := Node3D.new()
@@ -330,7 +331,7 @@ func npc(model: String, x: float, z: float, rot: float, label: String, action: S
 		Chars.tint(d["meshes"], tint)
 	Chars.play_any(d["anim"], ["Idle", "Idle_B"])
 	npcs.append(root)
-	interacts.append({"pos": Vector3(root.position.x, 0, root.position.z) + Vector3(sin(rot), 0, cos(rot)) * 1.6, "label": label, "action": action})
+	interacts.append({"pos": Vector3(root.position.x, 0, root.position.z) + Vector3(sin(rot), 0, cos(rot)) * 1.6, "label": label, "action": action, "who": label, "model": model})
 	var l := Label3D.new()
 	l.text = Bridge.t(label)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED

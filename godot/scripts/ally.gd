@@ -3,6 +3,8 @@ extends Node3D
 ## Penjaga memancing serangan (taunt), Penyembuh memulihkan pemain dan teman, mati lalu bangkit 20 dtk.
 
 const Chars = preload("res://scripts/chars.gd")
+const Vroid = preload("res://scripts/vroid.gd")
+const People = preload("res://scripts/people.gd")
 
 ## Peran → model KayKit, jangkauan, jeda serang, warna.
 const ROLES := {
@@ -56,7 +58,14 @@ func setup(d: Dictionary, idx: int, m: Node, f: Node) -> void:
 	hp = max_hp
 	atk = maxi(1, int(d.get("atk", 20)))
 	defense = maxi(0, int(d.get("def", 5)))
-	var md: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % str(role["model"]), role["hide"], 1.75)
+	var lk = d.get("look", {})
+	if not (lk is Dictionary) or (lk as Dictionary).is_empty():
+		lk = People.look_for(display)
+	var md: Dictionary
+	if Vroid.available():
+		md = Vroid.build({"model": role["model"], "hide": role["hide"] + (["Mage_Hat"] if kind == "HEALER" else [])}, "MAGE" if str(role["model"]) == "Mage" else kind, lk, 1.8)
+	else:
+		md = Chars.load_model("res://assets/chars/%s.glb" % str(role["model"]), role["hide"], 1.75)
 	if md["root"]:
 		model = md["root"]
 		anim = md["anim"]

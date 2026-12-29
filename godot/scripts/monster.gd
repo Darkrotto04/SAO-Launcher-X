@@ -4,6 +4,7 @@ extends Node3D
 ## AI: diam/berkeliaran → kejar → serang (ayunan) → kembali ke wilayah; boss memakai skill area bertelegraf.
 
 const Chars = preload("res://scripts/chars.gd")
+const People = preload("res://scripts/people.gd")
 
 var stats: Dictionary = {}
 var mob := "boar"
@@ -167,6 +168,17 @@ func _cone(r: float, h: float) -> CylinderMesh:
 func _build_body(size: float) -> void:
 	model_root = Node3D.new()
 	body.add_child(model_root)
+	# boss memakai model anime; monster biasa tetap model lama
+	var bname := str(stats.get("name", ""))
+	if rank > 0 and People.has_boss(bname):
+		height = clampf(height, 2.5, 3.0) if rank == 1 else clampf(height, 4.2, 4.8)
+		flying = false
+		var bd: Dictionary = People.load_boss(bname, height)
+		if bd["root"]:
+			model_root.add_child(bd["root"])
+			anim = bd["anim"]
+			Chars.play_any(anim, ["Idle", "Idle_B"])
+			return
 	if mob == "kobold" or mob == "chief":
 		var path := "res://assets/enemies/Skeleton_Rogue.glb" if mob == "kobold" and rank == 0 else "res://assets/enemies/Skeleton_Warrior.glb"
 		var d := Chars.load_model(path, [], height)
@@ -644,4 +656,4 @@ func _animate(delta: float, moving: bool) -> void:
 
 func _hurt_flash() -> void:
 	var k := 1.0 + hurt_t * 2.5
-	model_root.scale = model_root.scale.lerp(Vector3.ONE * k, 0.5) if mob != "slime" else model_root.scale
+	model_root.scale = model_root.scale.lerp(Vector3.ONE * k, 0.5) if mob != "slime" or anim else model_root.scale

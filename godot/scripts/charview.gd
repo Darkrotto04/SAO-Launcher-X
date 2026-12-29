@@ -70,14 +70,11 @@ func open(cls_data: Dictionary, cls: String, hidden: Array) -> void:
 	base.material_override = bm
 	base.position.y = -0.04
 	vp.add_child(base)
-	var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % str(cls_data["model"]), cls_data["hide"], 1.8)
+	var d: Dictionary = load("res://scripts/vroid.gd").build(cls_data, cls, Bridge.session.get("look", {}))
 	if d["root"]:
 		model = d["root"]
 		anim = d["anim"]
 		pivot.add_child(model)
-		if cls == "CLERIC":
-			Chars.tint(d["meshes"], Color(1.15, 1.1, 1.0))
-		Look.apply(model, Bridge.session.get("look", {}), cls)
 		Chars.play_any(anim, ["Idle", "Idle_B"])
 	set_hidden(hidden)
 
@@ -113,6 +110,9 @@ static func gear_look(s: Dictionary) -> Dictionary:
 static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Array) -> void:
 	if m == null:
 		return
+	if m.has_meta("vroid"):
+		var ar: Color = RARITY_COL.get(str(look.get("ARMOR", "COMMON")), Color.WHITE)
+		(m.get_meta("vroid") as Node).call("set_armor", Color.WHITE.lerp(ar, 0.45 if look.has("ARMOR") else 0.0))
 	var has_helm := false
 	for n in HELMS:
 		var c := m.find_child(n, true, false)

@@ -4,7 +4,7 @@ extends Node3D
 
 const Chars = preload("res://scripts/chars.gd")
 const CharView = preload("res://scripts/charview.gd")
-const Look = preload("res://scripts/look.gd")
+const Vroid = preload("res://scripts/vroid.gd")
 
 ## model, sembunyikan, jarak, jeda serangan, kombo animasi, skill, warna, proyektil, kritikal
 const CLASSES := {
@@ -132,13 +132,10 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 		for i in mini(4, sk.size()):
 			slots[i] = sk[i] if sk[i] is Dictionary else null
 	defense = maxi(0, int(s.get("def", 5)))
-	var d := Chars.load_model("res://assets/chars/%s.glb" % cdata["model"], cdata["hide"], 1.8)
+	var d: Dictionary = Vroid.build(cdata, cls, s.get("look", {}))
 	if d["root"]:
 		model = d["root"]
 		anim = d["anim"]
-		if cls == "CLERIC":
-			Chars.tint(d["meshes"], Color(1.15, 1.1, 1.0))
-		Look.apply(model, s.get("look", {}), cls)
 	else:
 		# cadangan bila aset tidak ada: kapsul sederhana
 		model = Node3D.new()

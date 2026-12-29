@@ -27,7 +27,8 @@ func _hex(key: String) -> String:
 
 func _look() -> Dictionary:
 	return {"hair": _hex("hair"), "skin": _hex("skin"), "eye": _hex("eye"), "outfit": _hex("outfit"),
-		"style": str(idx.get("style", "SHORT")), "gender": str(idx.get("gender", "MALE")), "race": str(idx.get("race", "HUMAN"))}
+		"style": str(idx.get("style", "SHORT")), "gender": str(idx.get("gender", "MALE")), "race": str(idx.get("race", "HUMAN")),
+		"eyeStyle": str(idx.get("eyeStyle", "ROUND")), "expression": str(idx.get("expression", "NEUTRAL")), "face": str(idx.get("face", "OVAL"))}
 
 func _apply() -> void:
 	if model_root:
@@ -37,7 +38,10 @@ func _apply() -> void:
 func _set_tab(t: String) -> void:
 	tab = t
 	# wajah & rambut: kamera mendekat ke kepala
-	if t == "face" or t == "hair":
+	if (t == "face" or t == "hair") and model_root and model_root.has_meta("vroid"):
+		dist = 1.25 if t == "face" else 1.9
+		target_y = float((model_root.get_meta("vroid") as Node).call("head_height"))
+	elif t == "face" or t == "hair":
 		dist = 3.6
 		target_y = 1.3
 	else:
@@ -75,10 +79,14 @@ func _draw_ui() -> void:
 				ui.draw_string(f, Vector2(pr.position.x + 20, y + 20), Bridge.t("Ras terkunci setelah karakter dibuat"), HORIZONTAL_ALIGNMENT_LEFT, pr.size.x - 40, 15, Color(1.0, 0.85, 0.4))
 				y += 34
 		"face":
+			for e in [["eyeStyles", "eyeStyle", "Bentuk mata"], ["expressions", "expression", "Ekspresi"], ["faces", "face", "Bentuk wajah"]]:
+				if not (opts.get(e[0], []) as Array).is_empty():
+					y = _section(pr, y, Bridge.t(e[2]))
+					y = _chips(pr, y, opts[e[0]], e[1], (opts[e[0]] as Array).size())
+			y = _section(pr, y, Bridge.t("Warna mata"))
+			y = _swatches(pr, y, "eye")
 			y = _section(pr, y, Bridge.t("Warna kulit"))
 			y = _swatches(pr, y, "skin")
-			y = _section(pr, y + 8, Bridge.t("Warna mata"))
-			y = _swatches(pr, y, "eye")
 		"hair":
 			y = _section(pr, y, Bridge.t("Gaya rambut"))
 			y = _chips(pr, y, opts.get("styles", []), "style")
@@ -108,8 +116,7 @@ func _section(pr: Rect2, y: float, title: String) -> float:
 	ui.draw_string(_font(), Vector2(pr.position.x + 30, y + 22), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.85, 0.92, 1.0))
 	return y + 36
 
-func _chips(pr: Rect2, y: float, list: Array, key: String) -> float:
-	var cols := 3
+func _chips(pr: Rect2, y: float, list: Array, key: String, cols := 3) -> float:
 	var w := (pr.size.x - 30 - (cols - 1) * 8) / cols
 	for i in list.size():
 		var e: Dictionary = list[i]
@@ -157,9 +164,10 @@ func _tap(action: String, v) -> void:
 		"skin", "eye", "hair", "outfit":
 			idx[action] = int(v)
 			_apply()
-		"style", "gender", "race":
+		"style", "gender", "race", "eyeStyle", "expression", "face":
 			idx[action] = str(v)
 			_apply()
+			_set_tab(tab)
 
 func _save() -> void:
 	_saving = true

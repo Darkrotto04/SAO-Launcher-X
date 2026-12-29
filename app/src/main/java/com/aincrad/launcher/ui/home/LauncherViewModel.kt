@@ -1093,6 +1093,7 @@ class LauncherViewModel(
             .put("eye", pick(com.aincrad.launcher.domain.model.AvatarPalette.eyes, l.eyeColor))
             .put("outfit", pick(com.aincrad.launcher.domain.model.AvatarPalette.outfit, l.outfitColor))
             .put("style", l.hairStyle.name).put("gender", l.gender.name).put("race", l.race.name).put("hood", l.mageHood)
+            .put("eyeStyle", l.eyeStyle.name).put("expression", l.expression.name).put("face", l.faceShape.name)
     }
 
     /** Edit tampilan di 3D dari Change Look (draft ikut kembali ke layar ini). */
@@ -1126,10 +1127,14 @@ class LauncherViewModel(
             .put("styles", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.HairStyle.entries.forEach { h -> a.put(org.json.JSONObject().put("id", h.name).put("label", com.aincrad.launcher.ui.i18n.tr(h.label))) } })
             .put("genders", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Gender.entries.forEach { g -> a.put(org.json.JSONObject().put("id", g.name).put("label", com.aincrad.launcher.ui.i18n.tr(g.label))) } })
             .put("races", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Race.entries.forEach { r -> a.put(org.json.JSONObject().put("id", r.name).put("label", com.aincrad.launcher.ui.i18n.tr(r.label))) } })
+            .put("eyeStyles", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.EyeStyle.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
+            .put("expressions", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Expression.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
+            .put("faces", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.FaceShape.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
             .put("raceFree", raceFree)
         val idx = org.json.JSONObject()
             .put("hair", look.hairColor).put("skin", look.skinTone).put("eye", look.eyeColor).put("outfit", look.outfitColor)
             .put("style", look.hairStyle.name).put("gender", look.gender.name).put("race", look.race.name).put("hood", look.mageHood)
+            .put("eyeStyle", look.eyeStyle.name).put("expression", look.expression.name).put("face", look.faceShape.name)
         val s = session3D(WorldArea.PLAINS, c)
             .put("preview", true)
             .put("creator", true)
@@ -1143,7 +1148,7 @@ class LauncherViewModel(
         if (!systemActions.launch3D(s)) showInfo("Dunia 3D gagal dibuka.")
     }
 
-    /** Hasil editor tampilan 3D: {hair, skin, eye, outfit (indeks), style, gender, race, hood}. */
+    /** Hasil editor tampilan 3D: {hair, skin, eye, outfit (indeks), style, gender, race, hood, eyeStyle, expression, face}. */
     private fun applyLook3d(o: org.json.JSONObject) {
         val world = local.value.world
         val base = world?.draftLook ?: uiState.value.character.look
@@ -1155,6 +1160,9 @@ class LauncherViewModel(
             gender = en(o.optString("gender", base.gender.name), com.aincrad.launcher.domain.model.Gender.entries.toTypedArray(), base.gender),
             race = en(o.optString("race", base.race.name), com.aincrad.launcher.domain.model.Race.entries.toTypedArray(), base.race),
             mageHood = o.optBoolean("hood", base.mageHood),
+            eyeStyle = en(o.optString("eyeStyle", base.eyeStyle.name), com.aincrad.launcher.domain.model.EyeStyle.entries.toTypedArray(), base.eyeStyle),
+            expression = en(o.optString("expression", base.expression.name), com.aincrad.launcher.domain.model.Expression.entries.toTypedArray(), base.expression),
+            faceShape = en(o.optString("face", base.faceShape.name), com.aincrad.launcher.domain.model.FaceShape.entries.toTypedArray(), base.faceShape),
         )
         if (world?.stage == WorldStage.CREATE && look3dSlot < 0) {
             updateWorld { it.copy(draftLook = look) }
@@ -1277,7 +1285,7 @@ class LauncherViewModel(
                         else -> 0
                     }
                     arr.put(org.json.JSONObject().put("id", d.id).put("name", d.name).put("role", com.aincrad.launcher.ui.i18n.tr(d.role.label))
-                        .put("kind", d.role.name).put("lv", c.level)
+                        .put("kind", d.role.name).put("lv", c.level).put("look", look3d(d.look))
                         .put("hp", (c.maxHp * kind.hpMul * (1f + gHp)).roundToInt().coerceAtLeast(80))
                         .put("atk", (power * kind.atkMul * 0.9f * (1f + gAtk)).roundToInt().coerceAtLeast(5))
                         .put("def", (c.defense * (if (kind == com.aincrad.launcher.ui.world.field.AllyKind.TANK) 1.3f else 0.85f) * (1f + gDef)).roundToInt()))

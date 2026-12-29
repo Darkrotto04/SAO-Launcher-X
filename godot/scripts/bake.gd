@@ -6,7 +6,17 @@ extends Node
 const Chars = preload("res://scripts/chars.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const CharView = preload("res://scripts/charview.gd")
+const Vroid = preload("res://scripts/vroid.gd")
 const ANGLES := 16
+## Tampilan contoh tiap kelas (dipakai sebelum karakter punya potret sendiri).
+const LOOKS := {
+	"SWORDSMAN": {"hair": "1C1C22", "eye": "2E7BE0", "outfit": "22262E", "style": "SPIKY", "eyeStyle": "SHARP"},
+	"KNIGHT": {"hair": "E8C66A", "eye": "2BB3A0", "outfit": "1E3A6B", "style": "SHORT"},
+	"ASSASSIN": {"hair": "C9CED6", "eye": "C2185B", "outfit": "5B2A86", "style": "MEDIUM", "eyeStyle": "CAT"},
+	"ARCHER": {"hair": "5D3A1A", "eye": "8D5524", "outfit": "2E5E3A", "style": "PONYTAIL", "gender": "FEMALE", "expression": "SMILE"},
+	"MAGE": {"hair": "2F6FD6", "eye": "7E57C2", "outfit": "5B2A86", "style": "LONG", "gender": "FEMALE", "eyeStyle": "SLEEPY"},
+	"CLERIC": {"hair": "F48FB1", "eye": "F9A825", "outfit": "E8E8EC", "style": "TWIN_TAILS", "gender": "FEMALE", "expression": "SMILE"},
+}
 const SIZE := Vector2i(420, 460)
 
 func _ready() -> void:
@@ -44,22 +54,21 @@ func _run() -> void:
 	vp.add_child(rim)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
-	cam.position = Vector3(0, 1.0, 5.3)
-	cam.look_at(Vector3(0, 0.92, 0))
+	# model anime lebih ramping: kamera lebih dekat agar mengisi bingkai
+	var far := 4.5 if Vroid.available() else 5.3
+	cam.look_at_from_position(Vector3(0, 1.0, far), Vector3(0, 0.96, 0))
 	vp.add_child(cam)
 	var pivot := Node3D.new()
 	vp.add_child(pivot)
 	var count := 0
 	for cls in PlayerScript.CLASSES.keys():
 		var cd: Dictionary = PlayerScript.CLASSES[cls]
-		var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % str(cd["model"]), cd["hide"], 1.8)
+		var d: Dictionary = Vroid.build(cd, cls, LOOKS.get(cls, {}))
 		if d["root"] == null:
 			print("BAKE skip %s (model tidak ada)" % cls)
 			continue
 		var m: Node3D = d["root"]
 		pivot.add_child(m)
-		if cls == "CLERIC":
-			Chars.tint(d["meshes"], Color(1.15, 1.1, 1.0))
 		var look := {"ARMOR": "COMMON", "SHIELD": "COMMON", "HEAD": "COMMON"}
 		var hidden := ["HEAD"] if cls in ["SWORDSMAN", "ARCHER", "ASSASSIN"] else []
 		CharView.apply_gear(m, cd["hide"], look, hidden)

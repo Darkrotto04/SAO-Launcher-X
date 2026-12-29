@@ -1190,7 +1190,8 @@ func open_dialog(title: String, text: String, opts: Array, cb: Callable, who := 
 		labels.append(str(o[0]))
 	if who.is_empty() and not _interact_item.is_empty():
 		who = {"name": Bridge.t(str(_interact_item.get("npc", _interact_item.get("label", title)))), "title": title,
-			"model": str(_interact_item.get("model", "")), "tint": _interact_item.get("tint", Color(1, 1, 1))}
+			"model": str(_interact_item.get("model", "")), "tint": _interact_item.get("tint", Color(1, 1, 1)),
+			"who": str(_interact_item.get("who", _interact_item.get("label", ""))), "elf": bool(_interact_item.get("elf", false))}
 	hud.call("show_dialog", title, text, labels, who)
 
 ## Pemandu Dunia langsung di dunia 3D: topik sebagai tombol, isi di kanan potret.
@@ -1203,7 +1204,7 @@ func open_guide(topic: int) -> void:
 	var text := Bridge.t("Halo, %s! Ada yang ingin kamu ketahui tentang Aincrad?") % str(Bridge.session.get("name", ""))
 	if topic >= 0 and topic < topics.size():
 		text = str(topics[topic].get("x", ""))
-	open_dialog(Bridge.t("Pemandu Dunia"), text, opts, _guide_pick, {"name": "Yui", "title": Bridge.t("Pemandu Dunia"), "model": "Mage"})
+	open_dialog(Bridge.t("Pemandu Dunia"), text, opts, _guide_pick, {"name": "Yui", "title": Bridge.t("Pemandu Dunia"), "model": "Mage", "who": "Pemandu Dunia"})
 
 func _guide_pick(v: String) -> void:
 	if v.begins_with("t"):

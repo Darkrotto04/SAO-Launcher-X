@@ -10,6 +10,7 @@ const N := "res://assets/props/nature/"
 const PR := "res://assets/props/props/"
 const KS := 7.5
 const Chars = preload("res://scripts/chars.gd")
+const People = preload("res://scripts/people.gd")
 const Trees = preload("res://scripts/trees.gd")
 
 const CITY_DATA := {
@@ -1652,9 +1653,9 @@ func _service_npcs() -> void:
 		if spot == Vector2.INF:
 			continue
 		placed.append(spot)
-		var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % str(e[0]), ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
+		var d: Dictionary = People.load_person(str(e[1]), str(e[0]), ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
 			"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
-			"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield"], 1.8)
+			"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Mug"], 1.8, {"race": "ELF"} if id == "SYLVARIA" else {})
 		var rot := atan2(hub.x - spot.x, hub.y - spot.y)
 		if d["root"]:
 			var root := Node3D.new()
@@ -1678,7 +1679,7 @@ func _service_npcs() -> void:
 		lab.position = Vector3(spot.x, gy(spot.x, spot.y) + 2.4, spot.y)
 		w.add_child(lab)
 		var front := spot + Vector2(sin(rot), cos(rot)) * 1.7
-		interact(front.x, front.y, str(e[1]), "city", "", false, {"role": str(e[2]), "model": str(e[0]),
+		interact(front.x, front.y, str(e[1]), "city", "", false, {"role": str(e[2]), "model": str(e[0]), "who": str(e[1]), "elf": id == "SYLVARIA",
 			"tint": Color(0.85, 1.12, 0.85) if id == "SYLVARIA" else Color(1, 1, 1)})
 
 ## Dinding penahan bukit (sisi rendah) dengan celah tangga, kapling villa, dan Kantor Villa.
@@ -2261,9 +2262,9 @@ func _spawn_villagers() -> void:
 		models = ["Rogue", "Mage", "Rogue", "Mage"]
 	for i in count:
 		var mname: String = models[i % models.size()]
-		var d: Dictionary = Chars.load_model("res://assets/chars/%s.glb" % mname, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
+		var d: Dictionary = People.load_person("%s warga %d" % [id, i], mname, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
 			"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
-			"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Knight_Helmet", "Mage_Hat"], rng.randf_range(1.6, 1.85))
+			"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Knight_Helmet", "Mage_Hat", "Mug"], rng.randf_range(1.6, 1.85), {"race": "ELF"} if elves else {})
 		if d["root"] == null:
 			continue
 		var root := Node3D.new()
@@ -2286,6 +2287,8 @@ func _spawn_villagers() -> void:
 
 ## Telinga elf runcing pada tulang kepala model KayKit.
 func _elf_ears(root: Node) -> void:
+	if root.has_meta("vroid"):
+		return
 	var sk: Skeleton3D = null
 	for c in root.find_children("*", "Skeleton3D", true, false):
 		sk = c

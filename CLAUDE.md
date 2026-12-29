@@ -150,6 +150,21 @@ build and release, and the rules the owner has set.
   - No large MMO: that needs a paid game server.
 - More languages.
 
+## 3D character models (branch `dev/vroid-char`, owner request 2026-12-29)
+
+- Player, party, NPCs and Floor 1 bosses use anime models built from the VRoid sample models (CC0, VRoid Project / pixiv; the licence is checked
+  from the VRM metadata). Normal monsters keep the old models. The owner will review monsters later.
+- Assets: `tools/fetch_vroid.sh` (pinned commit of `madjin/vrm-samples`) runs `tools/make_vroid.py`, which writes light GLBs to `godot/assets/vroid/`
+  (git-ignored): `body_<m|f>[_robe]`, `hair_<style>`, `ears_cat`. The tool also makes the own shapes: morphs `SAO_EyeTilt/EyeBig/FaceSlim/FaceRound`,
+  the spiky hair (medium hair + generated strands) and the ponytail. When the fetch fails the game falls back to KayKit.
+- `godot/scripts/vroid.gd`: `Vroid.build(cdata, cls, look)` replaces `Chars.load_model`. The hidden KayKit rig still plays every animation; `_retarget`
+  copies its pose to the VRoid skeleton each frame (both rest in T-pose), plants the feet, and moves weapons into the hands under the same node names,
+  so trails, rarity glow and hide toggles keep working. Hair/cape sway in shaders, blinking, mood faces (attack, hit, cheer, down). `npc = true` lowers the
+  update rate with distance.
+- `godot/scripts/people.gd`: looks of named NPCs (`NAMED`), random but stable looks from the name, and `BOSS` (all Floor 1 bosses; beast bosses appear in a human form).
+- Look session keys added: `eyeStyle`, `expression`, `face` (also in the 3D editor, tab WAJAH). Party members send their own `look`.
+- Not done (stage 2): fantasy armour and helmets for these bodies (helmets are not shown, except the mage hat), bosses of Floor 2/3 (still 2D only).
+
 ## Last released
 
 - v1.0.165 (2026-12-29): **Honeycomb icon drag fixed** (`HoneycombHome`). The drag gesture now sits on the panel, not on each icon: per-icon `pointerInput(app)` restarted when an icon changed slot, which cancelled the drag and reverted the order. In edit mode icons drag at once (no second long press); the list auto-scrolls near its edges. The order is saved as a whole (`reorderHomeShortcuts`), and shortcuts of unavailable apps keep their place. The "Bola melayang nonaktif" banner moved below the HUD (it covered the name and LV); the edit hint text has a dark background.
