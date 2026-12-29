@@ -108,7 +108,7 @@ func burst(pos: Vector3, col: Color, amount := 14, speed := 5.0) -> void:
 	_timed.append({"node": p, "t": 0.0, "dur": 0.8, "kind": "plain"})
 
 ## Lingkaran merah peringatan; setelah [dur] detik memanggil [cb].
-func telegraph(pos: Vector3, radius: float, dur: float, cb: Callable) -> void:
+func telegraph(pos: Vector3, radius: float, dur: float, cb: Callable, foe := false) -> void:
 	var cm := CylinderMesh.new()
 	cm.top_radius = 1.0
 	cm.bottom_radius = 1.0
@@ -131,7 +131,7 @@ func telegraph(pos: Vector3, radius: float, dur: float, cb: Callable) -> void:
 	inner.mesh = cm2
 	inner.scale = Vector3(0.01, 1.0, 0.01)
 	mi.add_child(inner)
-	_timed.append({"node": mi, "t": 0.0, "dur": dur, "kind": "tele", "inner": inner, "cb": cb})
+	_timed.append({"node": mi, "t": 0.0, "dur": dur, "kind": "tele", "inner": inner, "cb": cb, "r": radius, "foe": foe})
 
 ## Proyektil (panah melengkung, bola sihir, cahaya suci, pisau). Memanggil cb saat tiba.
 func shot(from: Vector3, to: Vector3, kind: String, cb: Callable) -> void:
@@ -192,6 +192,17 @@ func clear_all() -> void:
 	_labels.clear()
 	_shots.clear()
 	_timed.clear()
+
+## Bila p berada di dalam lingkaran serangan musuh yang hampir meledak: arah keluar terdekat (x, z).
+func danger_dir(p: Vector3) -> Vector2:
+	for e in _timed:
+		if e["kind"] != "tele" or not e.get("foe", false) or not is_instance_valid(e["node"]):
+			continue
+		var c: Vector3 = (e["node"] as Node3D).position
+		var v := Vector2(p.x - c.x, p.z - c.z)
+		if v.length() < float(e["r"]) + 0.4 and float(e["dur"]) - float(e["t"]) < 0.75:
+			return v.normalized() if v.length() > 0.2 else Vector2(1, 0)
+	return Vector2.ZERO
 
 func _process(delta: float) -> void:
 	var i := 0

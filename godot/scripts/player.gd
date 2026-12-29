@@ -107,9 +107,13 @@ const FLY_MAX_H := 38.0
 var nav_path: Array = []
 var nav_done: Callable
 var _nav_stuck := 0.0
+var _nav_retry := 0
+var _chase_t := 0.0
+var _chase_path: Array = []
 var _nav_last := Vector3.ZERO
 var combo := 0
 var combo_window := 0.0
+var cast_t := 0.0       # sedang menjalankan gerakan skill: serangan/skill lain menunggu
 var busy := 0.0         # animasi serangan menahan gerak
 var since_hurt := 99.0
 var chase: Node3D = null
@@ -338,6 +342,7 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 	dodge_cd = maxf(dodge_cd - delta, 0.0)
 	iframe = maxf(iframe - delta, 0.0)
 	busy = maxf(busy - delta, 0.0)
+	cast_t = maxf(cast_t - delta, 0.0)
 	since_hurt += delta
 	if not flying and fly_t < fly_max:
 		fly_t = minf(fly_t + delta * 1.5, fly_max)
@@ -386,10 +391,18 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 			spd *= 0.25
 	elif chase and is_instance_valid(chase) and chase.get("alive"):
 		var to := chase.position - position
+		# target di balik rumah / tembok: ikuti rute memutar
+		_chase_t -= delta
+		if _chase_t <= 0.0 or not _chase_path.is_empty() and _chase_path[0].distance_to(Vector3(position.x, 0, position.z)) < 1.0:
+			_chase_t = 0.7
+			_chase_path = main.call("plan_path", position, chase.position)
 		to.y = 0.0
 		var reach: float = float(cdata["range"]) + float(chase.get("radius"))
 		if to.length() > reach - 0.3:
 			move = to.normalized()
+			if _chase_path.size() > 1:
+				var via: Vector3 = _chase_path[0]
+				move = Vector3(via.x - position.x, 0, via.z - position.z).normalized()
 			spd = RUN
 		else:
 			chase = null
@@ -409,7 +422,14 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 			_nav_stuck += delta
 			if _nav_stuck > 1.2:
 				if _nav_last.distance_to(position) < 0.6:
-					nav_path.pop_front()   # tersangkut: lewati titik ini
+					# tersangkut: cari rute baru dari sini, setelah beberapa kali gagal lewati titik ini
+					_nav_retry += 1
+					if _nav_retry % 3 == 0 or nav_path.size() < 1:
+						nav_path.pop_front()
+					else:
+						nav_path = main.call("plan_path", position, nav_path[-1])
+				else:
+					_nav_retry = 0
 				_nav_stuck = 0.0
 				_nav_last = position
 	else:
@@ -430,8 +450,8 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 			var lz: float = float(world.get("H")) * 0.5 - 8.0
 			np = Vector2(clampf(np.x, -lx, lx), clampf(np.y, -lz, lz))
 		else:
-			np = world.call("push_out", np, radius)
-			np = world.call("push_dynamic", np, radius)
+			np = world.call("push_out", np, 0.8 if mount_node else radius)
+			np = world.call("push_dynamic", np, 0.9 if mount_node else radius, self)
 		if not high and not _can_go(np):
 			# meluncur di sepanjang dinding / tebing
 			_step_help(np)
@@ -683,7 +703,7 @@ func attack() -> void:
 		dismount()
 	if _spin_t > 0.0 and dodge_t <= 0.0:
 		_end_spin()
-	if not alive or attack_cd > 0.0 or dodge_t > 0.0:
+	if not alive or attack_cd > 0.0 or dodge_t > 0.0 or cast_t > 0.0:
 		return
 	var rng: float = float(cdata["range"])
 	var target: Node3D = main.call("pick_target", position, yaw, rng + 1.5 if is_melee() else rng)
@@ -742,7 +762,7 @@ func skill() -> void:
 		dismount()
 	if _spin_t > 0.0 and dodge_t <= 0.0:
 		_end_spin()
-	if not alive or skill_cd > 0.0 or dodge_t > 0.0:
+	if not alive or skill_cd > 0.0 or dodge_t > 0.0 or cast_t > 0.0:
 		return
 	if mp < SKILL_MP:
 		main.call("toast", Bridge.t("MP tidak cukup"))
@@ -751,75 +771,64 @@ func skill() -> void:
 	skill_cd = SKILL_CD
 	_skill_t = 2.2
 	_basic_t = 2.2
-	busy = 0.8
 	var col: Color = cdata["col"]
-	Chars.play_any(anim, [cdata["skill"], cdata["combo"][0]], 0.06, 1.1, true)
 	slash_trail(trail_for(col), col, 1.8)
-	match str(cdata["skill_kind"]):
-		"spin":
-			_later(0.3, func():
-				fx.call("ring", position, col, 6.0, 0.4)
-				fx.call("slash", position + Vector3(0, 1.0, 0), yaw, col, 4.5, 0.0)
-				for m in main.call("monsters_near", position, 6.0):
-					_deal(m, 2.3)
-				main.call("shake", 0.35)
-			)
-		"shadow":
-			var t: Node3D = main.call("pick_target", position, yaw, 14.0)
-			if t:
-				var behind := t.position - Vector3(sin(t.rotation.y), 0, cos(t.rotation.y)) * (float(t.get("radius")) + 1.0)
-				if world.call("walkable", behind.x, behind.z):
-					fx.call("burst", position + Vector3(0, 1, 0), col, 18, 4.0)
-					position = behind
-					position.y = world.call("height_at", behind.x, behind.z)
-				_face_target(t)
-				iframe = 0.5
-				_later(0.15, func():
-					if is_instance_valid(t) and t.get("alive"):
-						fx.call("slash", t.position + Vector3(0, 1.0, 0), yaw, col, 2.2, 0.6)
-						_deal(t, 3.2, true)
-						main.call("hit_stop", 0.1)
-				)
-		"volley":
-			var targets: Array = main.call("monsters_near", position, 22.0)
-			var n := 0
-			for m in targets:
-				if n >= 5:
-					break
-				var mn: Node3D = m
-				var delay := 0.2 + n * 0.08
-				_later(delay, func():
-					if is_instance_valid(mn) and mn.get("alive"):
-						fx.call("shot", position + Vector3(0, 1.4, 0), mn.position + Vector3(0, 1.0 + (2.2 if mn.get("flying") else 0.0), 0), "arrow", func():
-							if is_instance_valid(mn) and mn.get("alive"):
-								_deal(mn, 1.5)
-						)
-				)
-				n += 1
-			if n == 0:
-				fx.call("ring", position, col, 3.0)
-		"meteor":
-			var t2: Node3D = main.call("pick_target", position, yaw, 22.0)
-			var at := t2.position if t2 else position + Vector3(sin(yaw), 0, cos(yaw)) * 8.0
-			_face_target(t2)
-			at.y = world.call("height_at", at.x, at.z)
-			fx.call("telegraph", at, 6.0, 0.6, func():
-				fx.call("burst", at + Vector3(0, 0.6, 0), Color(1.0, 0.55, 0.2), 36, 9.0)
-				fx.call("ring", at, Color(1.0, 0.5, 0.2), 6.5, 0.45)
-				for m in main.call("monsters_near", at, 6.0):
-					_deal(m, 2.6)
-				main.call("shake", 0.45)
-			)
-		"heal":
-			_later(0.35, func():
-				var amt := int(max_hp * 0.3)
-				hp = mini(max_hp, hp + amt)
-				fx.call("number", position + Vector3(0, 2.2, 0), "+%d" % amt, 3)
-				fx.call("ring", position, col, 6.0, 0.6)
-				fx.call("burst", position + Vector3(0, 1.0, 0), col, 24, 3.0)
-				for m in main.call("monsters_near", position, 6.0):
-					_deal(m, 1.4)
-			)
+	var kind := str(cdata["skill_kind"])
+	if kind == "heal":
+		var amt := int(max_hp * 0.3)
+		hp = mini(max_hp, hp + amt)
+		fx.call("number", position + Vector3(0, 2.2, 0), "+%d" % amt, 3)
+	# jenis → jarak cari target, jari-jari ledakan, pengali damage
+	var spec: Array = {"spin": [6.0, 6.0, 2.3], "shadow": [14.0, 0.0, 3.2], "volley": [22.0, 5.5, 2.4], "meteor": [22.0, 6.0, 2.6], "heal": [6.0, 6.0, 1.4]}[kind]
+	var tg: Node3D = main.call("pick_target", position, yaw, spec[0])
+	if tg == null and kind == "shadow":
+		_sfx().call("cut", position + Vector3(0, 1.1, 0) + Vector3(sin(yaw), 0, cos(yaw)), yaw, 0.7, 2.4, col)
+		Chars.play_any(anim, [cdata["skill"]], 0.06, 1.6, true)
+		return
+	var center := position
+	if tg:
+		_face_target(tg)
+	if kind == "volley" or kind == "meteor":
+		center = tg.position if tg else position + Vector3(sin(yaw), 0, cos(yaw)) * 8.0
+	var self_ := kind == "spin" or kind == "heal"
+	var crit := kind == "shadow"
+	_cast_fx("BASIC_" + cls, tg, center, float(spec[1]), float(spec[2]), col, self_, "NONE", 0.0, "", crit)
+
+var _fxn: Node3D = null
+
+func _sfx() -> Node3D:
+	if _fxn == null or not is_instance_valid(_fxn):
+		_fxn = load("res://scripts/skillfx.gd").new()
+		get_parent().add_child(_fxn)
+		_fxn.call("setup", self, fx, main)
+	return _fxn
+
+## Jalankan koreografi skill [id]. Tiap pukulan memanggil hit(n): 1/n dari damage total ke semua sasaran.
+func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: float, col: Color, is_self: bool, eff: String, ev: float, nm: String, crit := false) -> void:
+	var st := {"dealt": 0, "sum": 0.0, "done": false}
+	var hit := func(parts: float) -> void:
+		var list: Array = []
+		if r_m > 0.0:
+			list = main.call("monsters_near", position if is_self else center, r_m)
+		elif target and is_instance_valid(target) and target.get("alive"):
+			list = [target]
+		for m in list:
+			var mn: Node3D = m
+			if not is_instance_valid(mn) or not mn.get("alive"):
+				continue
+			var before: int = int(mn.get("hp"))
+			_deal(mn, mul, crit, parts)
+			st["dealt"] += maxi(0, before - int(mn.get("hp")))
+		if not list.is_empty() and parts < 4.0:
+			main.call("hit_stop", 0.05)
+		st["sum"] += 1.0 / parts
+		if st["sum"] > 0.97 and not st["done"]:
+			st["done"] = true
+			_support(eff, ev, nm, col, list, st["dealt"])
+	_sfx().call("play", id, {"target": target, "center": center, "r": r_m, "col": col, "hit": hit})
+	_skill_t = maxf(_skill_t, busy + 1.2)
+	if id.begins_with("BASIC_"):
+		_basic_t = maxf(_basic_t, busy + 1.2)
 
 # ---------------------------------------------------------------------------
 # Buff, potion, skill slot (skill job & gulungan)
@@ -942,7 +951,7 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 		dismount()
 	if _spin_t > 0.0 and dodge_t <= 0.0:
 		_end_spin()
-	if i < 0 or i >= 4 or not alive or dodge_t > 0.0:
+	if i < 0 or i >= 4 or not alive or dodge_t > 0.0 or cast_t > 0.0:
 		return
 	var d = slots[i]
 	if not (d is Dictionary):
@@ -965,10 +974,7 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 	if mul <= 0.0:
 		mp -= cost
 		_start_cd(d, 10.0)
-		busy = 0.5
-		Chars.play_any(anim, ["Spellcast_Raise", "Cheer", cdata["skill"]], 0.06, 1.2, true)
-		fx.call("ring", position, col, 4.0, 0.6)
-		fx.call("burst", position + Vector3(0, 1.0, 0), col, 22, 3.0)
+		_sfx().call("support", str(d.get("id", "")), eff, col)
 		fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
 		_support(eff, ev, nm, col, [], 0)
 		return
@@ -999,54 +1005,9 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 		_face_target(target)
 	mp -= cost
 	_start_cd(d, 6.0)
-	_skill_t = 2.2
-	busy = 0.6
-	Chars.play_any(anim, [cdata["skill"], cdata["combo"][0]], 0.06, 1.2, true)
 	slash_trail(trail_for(col), col, 1.8)
 	fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
-	if eff == "DASH" or eff == "DASH_STUN":
-		var dir := Vector3(center.x - position.x, 0, center.z - position.z)
-		var dist := dir.length()
-		if dist > 1.5:
-			var dest := position + dir.normalized() * (dist - 1.4)
-			if world.call("walkable", dest.x, dest.z):
-				fx.call("burst", position + Vector3(0, 1, 0), col, 16, 4.0)
-				position = dest
-				position.y = world.call("height_at", dest.x, dest.z)
-		iframe = 0.4
-	var ranged := not is_melee() and not is_self
-	var hit := func():
-		var list: Array = []
-		if r_m > 0.0:
-			list = main.call("monsters_near", center, r_m)
-		elif target and is_instance_valid(target) and target.get("alive"):
-			list = [target]
-		if r_m > 0.0:
-			fx.call("ring", center, col, r_m, 0.45)
-			fx.call("burst", center + Vector3(0, 0.8, 0), col, 26, r_m)
-		else:
-			fx.call("slash", center + Vector3(0, 1.0, 0), yaw, col, 2.4, 0.4)
-		var dealt := 0
-		for m in list:
-			var mn: Node3D = m
-			if not is_instance_valid(mn) or not mn.get("alive"):
-				continue
-			var before: int = int(mn.get("hp"))
-			_deal(mn, mul)
-			dealt += maxi(0, before - int(mn.get("hp")))
-		_support(eff, ev, nm, col, list, dealt)
-		if not list.is_empty():
-			main.call("hit_stop", 0.06)
-			if r_m > 4.0:
-				main.call("shake", 0.3)
-	if ranged:
-		var from := position + Vector3(0, 1.3, 0)
-		fx.call("shot", from, center + Vector3(0, 1.0, 0), cdata["shot"], hit)
-	elif r_m > 0.0 and not is_self:
-		center.y = world.call("height_at", center.x, center.z)
-		fx.call("telegraph", center, r_m, 0.35, hit)
-	else:
-		_later(0.25, hit)
+	_cast_fx(str(d.get("id", "")), target, center, r_m, mul, col, is_self, eff, ev, nm)
 
 func _support(eff: String, ev: float, nm: String, col: Color, targets: Array, dealt: int) -> void:
 	match eff:
@@ -1141,6 +1102,10 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 	Chars.play_any(anim, ["Jump_Full_Short", "Jump_Start"], 0.05, 1.5, true)
 	fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.8, 0.9, 1.0), 8, 2.5)
 
+## Dodge ke arah dunia tertentu (dipakai mode AUTO).
+func dodge_to(dir: Vector2) -> void:
+	dodge(Vector2(dir.x, dir.y), 0.0)
+
 ## Naik tunggangan jenis kind (PONY/HORSE/WOLF/GRIFFIN/DRAGON/PEGASUS/UNICORN/WYVERN).
 func set_mount(kind: String, speed: float) -> void:
 	dismount()
@@ -1233,7 +1198,7 @@ func walk_path(pts: Array, cb := Callable()) -> void:
 	_nav_stuck = 0.0
 	_nav_last = position
 
-func _deal(m: Node3D, mul: float, force_crit := false) -> void:
+func _deal(m: Node3D, mul: float, force_crit := false, parts := 1.0) -> void:
 	if m == null or not is_instance_valid(m) or not m.get("alive"):
 		return
 	if _skill_t > 0.0:
@@ -1242,7 +1207,7 @@ func _deal(m: Node3D, mul: float, force_crit := false) -> void:
 		mul *= basic_mul
 	var crit := force_crit or randf() < float(cdata["crit"])
 	var mdef: int = int(m.get("defense"))
-	var dmg := maxi(1, int((atk * (1.0 + buff_sum("atk")) * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if crit else 1.0)))
+	var dmg := maxi(1, int((atk * (1.0 + buff_sum("atk")) * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if crit else 1.0) / parts))
 	var killed: bool = m.call("take_damage", dmg, crit, position)
 	var hp_at: Vector3 = m.position + Vector3(0, float(m.get("height")) * 0.6 + (2.2 if m.get("flying") else 0.0), 0)
 	fx.call("burst", hp_at, cdata["col"], 8, 4.0)

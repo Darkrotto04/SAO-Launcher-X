@@ -26,6 +26,9 @@ func update(delta: float, p: Node3D, w: Node3D) -> void:
 	elif _go and p.get("mount_node") == null:
 		var step := to.normalized() * minf(9.0, 3.0 + d * 0.6) * delta
 		var np := position + step
+		var out: Vector2 = w.call("push_dynamic", w.call("push_out", Vector2(np.x, np.z), 0.95), 0.9, self)
+		np.x = out.x
+		np.z = out.y
 		if w.call("walkable", np.x, np.z) and not w.call("blocked_by_solid", Vector2(np.x, np.z), 0.9):
 			position = np
 		else:

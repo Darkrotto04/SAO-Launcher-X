@@ -161,6 +161,9 @@ func update(delta: float, p: Node3D, monsters: Array) -> void:
 		var dir := Vector3(goal.x - position.x, 0, goal.z - position.z).normalized()
 		var spd := 6.2 if target else (7.5 if d > 6.0 else 4.5)
 		var np := position + dir * spd * delta
+		var out: Vector2 = world.call("push_dynamic", world.call("push_out", Vector2(np.x, np.z), 0.4), 0.35, self)
+		np.x = out.x
+		np.z = out.y
 		if world.call("walkable", np.x, np.z) and not world.call("blocked_by_solid", Vector2(np.x, np.z), 0.35):
 			position.x = np.x
 			position.z = np.z

@@ -1664,7 +1664,7 @@ func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant :
 	box(L.call(0, 0.0, d * 0.5 + 0.75), Vector3(2.2, 0.42, 1.5), base_c.darkened(0.12), rot)
 	box(L.call(0, 0.0, d * 0.5 + 1.2), Vector3(2.6, 0.24, 1.6), base_c.darkened(0.12), rot)
 	skin = ""
-	solid(x, z, maxf(bw, d) * 0.5)
+	w.call("add_solid", [Vector2(x, z), Vector2(bw, d).length() * 0.5, Vector2(bw, d) * 0.5, rot])
 	if variant == 2:
 		var tc2: Vector3 = L.call(-bw * 0.5, 0, d * 0.5)
 		solid(tc2.x, tc2.z, 2.1)
@@ -1764,6 +1764,7 @@ func build() -> void:
 		"PORT": _build_marisa()
 		_: _build_dawnhold()
 	_build_hill()
+	_auto_solids()
 	_flush()
 	for k in _tree_xf:
 		var xfs := []
@@ -1780,6 +1781,23 @@ func build() -> void:
 		Trees.multi(w, k, xfs, int(w.get("quality")) >= 1)
 	_build_graph()
 	_spawn_villagers()
+
+## Semua kotak, tiang, dan benda satuan kota yang berdiri di tanah tidak bisa ditembus.
+func _auto_solids() -> void:
+	for k in _batches:
+		var b: Dictionary = _batches[k]
+		var m: Mesh = b["mesh"]
+		var bb := m.get_aabb()
+		for xf in b["xf"]:
+			w.call("auto_solid", bb, xf, str(k).begins_with("cyl"))
+	w.call("_scan_solids")
+	# pintu dan loket digeser ke titik terdekat yang bisa diinjak
+	for it in interacts:
+		var ip: Vector3 = it["pos"]
+		var q := Vector2(ip.x, ip.z)
+		for k in 4:
+			q = w.call("push_out", q, 0.7)
+		it["pos"] = Vector3(q.x, gy(q.x, q.y), q.y)
 
 ## Dinding penahan bukit (sisi rendah) dengan celah tangga, kapling villa, dan Kantor Villa.
 func _build_hill() -> void:
@@ -2024,7 +2042,7 @@ func _build_dawnhold() -> void:
 	interact(92, 52, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
 	interact(-82, -55, "Balai Kota", "enter", "hall")
 	interact(-38, 6, "Penginapan Fajar", "enter", "inn", true, {"inn": 0})
-	interact(-30, -20, "Bar Besar · Kedai Naga Emas", "enter", "bar")
+	interact(-29.5, -13.5, "Bar Besar · Kedai Naga Emas", "enter", "bar")
 	var d_inn2 := big_house(26, 40, 2.4, Color(1.08, 1.05, 1.0))
 	interact(d_inn2.x, d_inn2.y, "Penginapan Bulan Perak", "enter", "inn", true, {"inn": 1})
 	var d_bar2 := big_house(70, -10, 1.8, Color(1.08, 1.05, 1.0))
@@ -2462,6 +2480,10 @@ func update(delta: float) -> void:
 		var np := Vector2(n3.position.x + step.x, n3.position.z + step.z)
 		# berhenti bila pemain atau warga lain menghalangi di depan
 		var blocked := Vector2(player_pos.x, player_pos.z).distance_to(np) < 1.1
+		for bd in w.get("bodies"):
+			if bd[2] != n3 and (bd[0] as Vector2).distance_to(np) < 0.4 + float(bd[1]) and ((bd[0] as Vector2) - Vector2(n3.position.x, n3.position.z)).dot(Vector2(dir.x, dir.z)) > 0.0:
+				blocked = true
+				break
 		if not blocked:
 			for o in villagers:
 				if is_same(o, v):

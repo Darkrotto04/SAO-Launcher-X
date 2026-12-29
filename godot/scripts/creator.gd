@@ -4,7 +4,7 @@ extends "res://scripts/preview.gd"
 ## SIMPAN → event {"look_set": {...}} ke launcher, potret akun dibuat ulang, lalu kembali.
 
 const LookScript = preload("res://scripts/look.gd")
-const TABS := [["body", "TUBUH"], ["face", "WAJAH"], ["hair", "RAMBUT"], ["outfit", "PAKAIAN"]]
+const TABS := [["body", "TUBUH"], ["build", "BADAN"], ["face", "WAJAH"], ["hair", "RAMBUT"], ["outfit", "PAKAIAN"]]
 
 var opts: Dictionary = {}
 var idx: Dictionary = {}
@@ -28,7 +28,8 @@ func _hex(key: String) -> String:
 func _look() -> Dictionary:
 	return {"hair": _hex("hair"), "skin": _hex("skin"), "eye": _hex("eye"), "outfit": _hex("outfit"),
 		"style": str(idx.get("style", "SHORT")), "gender": str(idx.get("gender", "MALE")), "race": str(idx.get("race", "HUMAN")),
-		"eyeStyle": str(idx.get("eyeStyle", "ROUND")), "expression": str(idx.get("expression", "NEUTRAL")), "face": str(idx.get("face", "OVAL"))}
+		"eyeStyle": str(idx.get("eyeStyle", "ROUND")), "expression": str(idx.get("expression", "NEUTRAL")), "face": str(idx.get("face", "OVAL")),
+		"body": str(idx.get("body", "IDEAL")), "tallness": str(idx.get("tallness", "MEDIUM")), "beard": str(idx.get("beard", "NONE"))}
 
 func _apply() -> void:
 	if model_root:
@@ -78,6 +79,14 @@ func _draw_ui() -> void:
 			else:
 				ui.draw_string(f, Vector2(pr.position.x + 20, y + 20), Bridge.t("Ras terkunci setelah karakter dibuat"), HORIZONTAL_ALIGNMENT_LEFT, pr.size.x - 40, 15, Color(1.0, 0.85, 0.4))
 				y += 34
+		"build":
+			y = _section(pr, y, Bridge.t("Bentuk badan"))
+			y = _chips(pr, y, opts.get("bodies", []), "body")
+			y = _section(pr, y + 6, Bridge.t("Tinggi badan"))
+			y = _chips(pr, y, opts.get("heights", []), "tallness")
+			if str(idx.get("gender", "MALE")) != "FEMALE":
+				y = _section(pr, y + 6, Bridge.t("Kumis & jenggot"))
+				y = _chips(pr, y, opts.get("beards", []), "beard")
 		"face":
 			for e in [["eyeStyles", "eyeStyle", "Bentuk mata"], ["expressions", "expression", "Ekspresi"], ["faces", "face", "Bentuk wajah"]]:
 				if not (opts.get(e[0], []) as Array).is_empty():
@@ -164,7 +173,7 @@ func _tap(action: String, v) -> void:
 		"skin", "eye", "hair", "outfit":
 			idx[action] = int(v)
 			_apply()
-		"style", "gender", "race", "eyeStyle", "expression", "face":
+		"style", "gender", "race", "eyeStyle", "expression", "face", "body", "tallness", "beard":
 			idx[action] = str(v)
 			_apply()
 			_set_tab(tab)

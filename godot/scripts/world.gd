@@ -110,9 +110,14 @@ func build(id: String, q: int) -> void:
 	else:
 		_build_backdrop()
 		_build_landmarks()
+		_boss_camps()
+		_scan_solids()
 		_scatter_nature()
+	if area["biome"] == "dungeon":
+		_scan_solids()
 	_build_gates()
 	finalize_solids()
+	_nav_begin()
 	if town == null:
 		_make_spawns()
 	_make_minimap()
@@ -221,6 +226,9 @@ func _build_paths_and_heights() -> void:
 				if e < 1.6:
 					var k2 := 1.0 - smoothstep(0.55, 1.15, e + _detail.get_noise_2d(x, z) * 0.12)
 					h = lerp(h, water_level - 3.0, k2)
+				# tanah di luar danau tidak boleh lebih rendah dari permukaan air
+				if e > 1.2:
+					h = maxf(h, water_level + 0.35 * smoothstep(1.2, 1.5, e) - maxf(e - 3.5, 0.0) * 1.5)
 			heights[iz * nx + ix] = h
 			path_mask[iz * nx + ix] = pm
 
@@ -283,7 +291,13 @@ func in_water(x: float, z: float) -> bool:
 			if (wr[0] as Rect2).has_point(p) and height_at(x, z) < float(wr[1]) - 0.4:
 				return true
 		return false
-	return water_level > -999.0 and height_at(x, z) < water_level - 0.4
+	if pond.is_empty():
+		return false
+	var pc: Vector2 = pond["c"]
+	# hanya di bidang air yang benar-benar digambar (lihat _build_water)
+	if absf(x - pc.x) > pond["rx"] * 1.3 or absf(z - pc.y) > pond["rz"] * 1.3:
+		return false
+	return height_at(x, z) < water_level - 0.4
 
 ## Titik bisa dilalui pemain/monster (dalam batas, bukan air dalam, bukan dinding labirin / batang pohon).
 func walkable(x: float, z: float) -> bool:
@@ -334,13 +348,20 @@ func easy_at(x: float, z: float) -> bool:
 var _solid_grid := {}
 const SOLID_CELL := 8.0
 
-## Tambah rintangan lingkaran [Vector2 pusat, jari-jari] ke daftar dan grid spasial.
-func add_solid(c: Array) -> void:
-	solid_circles.append(c)
+## Tambah rintangan ke grid spasial. c = [pusat, jari-jari] (lingkaran) atau
+## [pusat, jari-jari luar, setengah ukuran: Vector2, putaran] (kotak). listed = tampil di peta & menahan kamera.
+func add_solid(c: Array, listed := true) -> void:
+	if listed:
+		solid_circles.append(c)
 	var p: Vector2 = c[0]
-	var r: float = c[1]
-	for gx in range(int(floor((p.x - r) / SOLID_CELL)), int(floor((p.x + r) / SOLID_CELL)) + 1):
-		for gz in range(int(floor((p.y - r) / SOLID_CELL)), int(floor((p.y + r) / SOLID_CELL)) + 1):
+	var e := Vector2(c[1], c[1])
+	if c.size() > 2:
+		var cs := absf(cos(c[3]))
+		var sn := absf(sin(c[3]))
+		var hf: Vector2 = c[2]
+		e = Vector2(hf.x * cs + hf.y * sn, hf.x * sn + hf.y * cs)
+	for gx in range(int(floor((p.x - e.x) / SOLID_CELL)), int(floor((p.x + e.x) / SOLID_CELL)) + 1):
+		for gz in range(int(floor((p.y - e.y) / SOLID_CELL)), int(floor((p.y + e.y) / SOLID_CELL)) + 1):
 			var k := Vector2i(gx, gz)
 			if not _solid_grid.has(k):
 				_solid_grid[k] = []
@@ -349,34 +370,201 @@ func add_solid(c: Array) -> void:
 func finalize_solids() -> void:
 	pass
 
-## Rintangan dengan jari-jari sampai 8 m tercakup oleh pencarian 3×3 sel.
+## Titik p didorong keluar dari satu rintangan (tidak berubah bila tidak bersentuhan).
+static func solid_push(c: Array, p: Vector2, radius: float) -> Vector2:
+	var cp: Vector2 = c[0]
+	var v := p - cp
+	if c.size() < 3:
+		var d := v.length()
+		var minr: float = c[1] + radius
+		return cp + v / d * minr if d < minr and d > 0.001 else p
+	var cs := cos(c[3])
+	var sn := sin(c[3])
+	var l := Vector2(v.x * cs - v.y * sn, v.x * sn + v.y * cs)
+	var hf: Vector2 = c[2]
+	if absf(l.x) >= hf.x + radius or absf(l.y) >= hf.y + radius:
+		return p
+	var q := Vector2(clampf(l.x, -hf.x, hf.x), clampf(l.y, -hf.y, hf.y))
+	if q == l:
+		# di dalam kotak: keluar lewat sisi terdekat
+		if hf.x - absf(l.x) < hf.y - absf(l.y):
+			l.x = (hf.x + radius) * (1.0 if l.x >= 0.0 else -1.0)
+		else:
+			l.y = (hf.y + radius) * (1.0 if l.y >= 0.0 else -1.0)
+	else:
+		var g := l - q
+		var gd := g.length()
+		if gd >= radius:
+			return p
+		l = q + g / gd * radius
+	return cp + Vector2(l.x * cs + l.y * sn, -l.x * sn + l.y * cs)
+
 func blocked_by_solid(p: Vector2, radius: float) -> bool:
-	var k := Vector2i(int(floor(p.x / SOLID_CELL)), int(floor(p.y / SOLID_CELL)))
-	for dz in range(-1, 2):
-		for dx in range(-1, 2):
-			var lst = _solid_grid.get(k + Vector2i(dx, dz))
+	for gz in range(int(floor((p.y - radius) / SOLID_CELL)), int(floor((p.y + radius) / SOLID_CELL)) + 1):
+		for gx in range(int(floor((p.x - radius) / SOLID_CELL)), int(floor((p.x + radius) / SOLID_CELL)) + 1):
+			var lst = _solid_grid.get(Vector2i(gx, gz))
 			if lst == null:
 				continue
 			for c in lst:
-				if p.distance_to(c[0]) < c[1] + radius:
+				if solid_push(c, p, radius) != p:
 					return true
 	return false
 
-## Dorong titik keluar dari rintangan terdekat (geser di sepanjang tepi, bukan berhenti total).
+## Dorong titik keluar dari rintangan (meluncur di sepanjang tepi, bukan berhenti total).
 func push_out(p: Vector2, radius: float) -> Vector2:
 	var out := p
-	var k := Vector2i(int(floor(p.x / SOLID_CELL)), int(floor(p.y / SOLID_CELL)))
-	for dz in range(-1, 2):
-		for dx in range(-1, 2):
-			var lst = _solid_grid.get(k + Vector2i(dx, dz))
+	for gz in range(int(floor((p.y - radius) / SOLID_CELL)), int(floor((p.y + radius) / SOLID_CELL)) + 1):
+		for gx in range(int(floor((p.x - radius) / SOLID_CELL)), int(floor((p.x + radius) / SOLID_CELL)) + 1):
+			var lst = _solid_grid.get(Vector2i(gx, gz))
 			if lst == null:
 				continue
 			for c in lst:
-				var cp: Vector2 = c[0]
-				var d := out.distance_to(cp)
-				var minr: float = c[1] + radius
-				if d < minr and d > 0.001:
-					out = cp + (out - cp) / d * minr
+				out = solid_push(c, out, radius)
+	return out
+
+## Rintangan otomatis untuk benda bermatriks xf dan kotak lokal bb: hanya yang berdiri di tanah dan
+## setinggi lutut ke atas (lantai, tangga, jalan, atap, dan lengkungan dilewati).
+func auto_solid(bb: AABB, xf: Transform3D, round_ := false) -> void:
+	var wb := xf * bb
+	var c := wb.get_center()
+	var hx := wb.size.x * 0.5
+	var hz := wb.size.z * 0.5
+	if maxf(hx, hz) < 0.05 or absf(c.x) > W * 0.5 or absf(c.z) > H * 0.5:
+		return
+	var top := wb.end.y
+	var g := height_at(c.x, c.z)
+	if wb.position.y > g + 0.9 or top < g + 0.7:
+		return
+	# teras / dinding penahan: puncaknya rata dengan tanah di salah satu sisi
+	for q in [Vector2(hx + 0.8, 0), Vector2(-hx - 0.8, 0), Vector2(0, hz + 0.8), Vector2(0, -hz - 0.8)]:
+		if top < height_at(c.x + q.x, c.z + q.y) + 0.6:
+			return
+	var pc := Vector2(c.x, c.z)
+	var up := xf.basis.y.normalized()
+	if round_ and up.y > 0.98:
+		add_solid([pc, maxf(hx, hz)], false)
+		return
+	var half := Vector2(hx, hz)
+	var rot := 0.0
+	if up.y > 0.98:
+		var bx := xf.basis.x
+		half = Vector2(bx.length() * bb.size.x, xf.basis.z.length() * bb.size.z) * 0.5
+		rot = atan2(-bx.z, bx.x)
+	add_solid([pc, half.length(), half, rot], false)
+
+## Telusuri benda satuan di bawah dunia (bukan MultiMesh) yang belum punya rintangan.
+func _scan_solids() -> void:
+	for n in get_children():
+		if not (n is Node3D) or n.has_meta("solid") or str(n.name) in ["Terrain", "Mountains", "Clouds"]:
+			continue
+		var parts := []
+		_collect_meshes(n, Transform3D.IDENTITY, parts)
+		for pt in parts:
+			var m: Mesh = pt[0]
+			if m is PlaneMesh or m is QuadMesh:
+				continue
+			var bb := m.get_aabb()
+			var ws := (pt[1] as Transform3D) * bb
+			if maxf(ws.size.x, ws.size.z) > 16.0:
+				continue
+			auto_solid(bb, pt[1], m is CylinderMesh or m is SphereMesh or m is TorusMesh)
+
+# --- Peta jalan: petak 2 m untuk mencari rute mengitari rintangan --------------------------------
+
+const NAV_CELL := 2.0
+var _nav: AStarGrid2D = null
+var _nav_row := 0
+
+func _nav_begin() -> void:
+	_nav = AStarGrid2D.new()
+	_nav.region = Rect2i(0, 0, int(W / NAV_CELL), int(H / NAV_CELL))
+	_nav.cell_size = Vector2(NAV_CELL, NAV_CELL)
+	_nav.offset = Vector2(-W * 0.5 + NAV_CELL * 0.5, -H * 0.5 + NAV_CELL * 0.5)
+	_nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_nav.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_nav.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_nav.update()
+	_nav_row = 0
+
+## Isi beberapa baris petak; dicicil tiap frame setelah area dimuat.
+func _nav_fill(rows: int) -> void:
+	if _nav == null:
+		return
+	var rg := _nav.region.size
+	while rows > 0 and _nav_row < rg.y:
+		var z := -H * 0.5 + (_nav_row + 0.5) * NAV_CELL
+		for ix in rg.x:
+			var x := -W * 0.5 + (ix + 0.5) * NAV_CELL
+			var bad := not walkable(x, z) or blocked_by_solid(Vector2(x, z), 0.5)
+			if not bad and path_at(x, z) < 0.35:
+				var h := height_at(x, z)
+				bad = absf(height_at(x + 1.0, z) - h) > 0.95 or absf(height_at(x, z + 1.0) - h) > 0.95
+				if bad and easy_at(x, z):
+					bad = false
+			if bad:
+				_nav.set_point_solid(Vector2i(ix, _nav_row))
+		_nav_row += 1
+		rows -= 1
+
+func _nav_id(p: Vector2) -> Vector2i:
+	var rg := _nav.region.size
+	return Vector2i(clampi(int((p.x + W * 0.5) / NAV_CELL), 0, rg.x - 1), clampi(int((p.y + H * 0.5) / NAV_CELL), 0, rg.y - 1))
+
+func _nav_free(id: Vector2i) -> Vector2i:
+	if not _nav.is_point_solid(id):
+		return id
+	for r in range(1, 12):
+		var best := Vector2i(-1, -1)
+		var bd := INF
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var q := id + Vector2i(dx, dy)
+				if _nav.is_in_boundsv(q) and not _nav.is_point_solid(q) and Vector2(dx, dy).length() < bd:
+					bd = Vector2(dx, dy).length()
+					best = q
+		if best.x >= 0:
+			return best
+	return id
+
+func _nav_clear(a: Vector2, b: Vector2) -> bool:
+	var n := int(a.distance_to(b) / 0.8) + 1
+	for i in n + 1:
+		if _nav.is_point_solid(_nav_id(a.lerp(b, float(i) / n))):
+			return false
+	return true
+
+## Rute dari from ke to yang mengitari rintangan. Kosong bila tidak ada rute sama sekali.
+func find_path(from: Vector3, to: Vector3) -> Array:
+	if _nav == null:
+		_nav_begin()
+	_nav_fill(100000)
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	var ib := _nav_id(b)
+	var fb := _nav_free(ib)
+	var ia := _nav_free(_nav_id(a))
+	if ib == fb and _nav_clear(a, b):
+		return [to]
+	var pts := _nav.get_point_path(ia, fb, true)
+	if pts.is_empty():
+		return []
+	# luruskan: lompat ke titik terjauh yang terlihat langsung
+	var out := []
+	var cur := pts[0]
+	var i := 0
+	if _nav_id(a) != ia:
+		out.append(Vector3(cur.x, 0, cur.y))
+	while i < pts.size() - 1:
+		var j := mini(i + 40, pts.size() - 1)
+		while j > i + 1 and not _nav_clear(cur, pts[j]):
+			j -= 1
+		i = j
+		cur = pts[i]
+		out.append(Vector3(cur.x, 0, cur.y))
+	if ib == fb and cur.distance_to(b) < NAV_CELL * 2.0:
+		out.append(to)
 	return out
 
 # ---------------------------------------------------------------------------
@@ -827,7 +1015,20 @@ func place(path: String, x: float, z: float, scale_v: float, rot_y: float = 0.0,
 		Surf.apply_kit(n, kit_tint)
 	add_child(n)
 	if solid_r > 0.0:
-		add_solid([Vector2(x, z), solid_r])
+		n.set_meta("solid", true)
+		var bb := AABB()
+		var first := true
+		for pt in _mesh_parts(path):
+			var pb: AABB = (pt[1] as Transform3D) * (pt[0] as Mesh).get_aabb()
+			bb = pb if first else bb.merge(pb)
+			first = false
+		var hf := Vector2(bb.size.x, bb.size.z) * 0.5 * scale_v
+		if first or solid_r < 2.5 or maxf(hf.x, hf.y) > solid_r * 1.8:
+			add_solid([Vector2(x, z), solid_r])
+		else:
+			var o := Basis(Vector3.UP, rot_y) * (bb.get_center() * scale_v)
+			hf *= 0.94
+			add_solid([Vector2(x + o.x, z + o.z), hf.length(), hf, rot_y])
 	return n
 
 func _xf(x: float, z: float, s: float, rot: float, sink := 0.0) -> Transform3D:
@@ -987,7 +1188,9 @@ func _make_minimap() -> void:
 			col.a = 0.95
 		for dy in range(-rp, rp + 1):
 			for dx in range(-rp, rp + 1):
-				if r < 2.5 and dx * dx + dy * dy > rp * rp:
+				if so.size() < 3 and dx * dx + dy * dy > rp * rp:
+					continue
+				if so.size() > 2 and solid_push(so, p + Vector2(dx / sx, dy / sz), 0.0) == p + Vector2(dx / sx, dy / sz):
 					continue
 				var qx := cx + dx
 				var qy := cy + dy
@@ -1013,18 +1216,18 @@ func on_bridge(x: float, z: float) -> bool:
 			return true
 	return false
 
-## Dorong titik keluar dari warga kota (tidak bisa ditembus).
-func push_dynamic(p: Vector2, radius: float) -> Vector2:
-	if town == null:
-		return p
+## Orang, monster, dan tunggangan yang tidak boleh ditembus; diisi main.gd tiap frame: [Vector2, jari-jari, Node].
+var bodies: Array = []
+
+func push_dynamic(p: Vector2, radius: float, me: Node = null) -> Vector2:
 	var out := p
-	for v in town.villagers:
-		var n: Node3D = v["node"]
-		var vp := Vector2(n.position.x, n.position.z)
-		var d := out.distance_to(vp)
-		var minr := radius + 0.45
+	for b in bodies:
+		if b[2] == me:
+			continue
+		var d := out.distance_to(b[0])
+		var minr: float = radius + b[1]
 		if d < minr and d > 0.001:
-			out = vp + (out - vp) / d * minr
+			out = b[0] + (out - b[0]) / d * minr
 	return out
 
 ## Pegunungan di luar peta: jaring kasar bersambung dari tepi peta dengan punggung gunung bersalju,
@@ -1164,6 +1367,7 @@ func _build_clouds() -> void:
 	add_child(mi)
 
 func _process(delta: float) -> void:
+	_nav_fill(3)
 	if town:
 		town.update(delta)
 	var cl := get_node_or_null("Clouds") as Node3D
@@ -1331,6 +1535,42 @@ func _build_landmarks() -> void:
 			place(PR + "weaponrack.gltf", camp.x + 6.0, camp.z + 6.0, KS, 0.0)
 			_campfire(camp.x, camp.z)
 			_campfire(h.x + 10.0, h.z + 6.0)
+
+## Kamp di tiap titik boss: api unggun, tenda dan rak senjata untuk kobold, lingkaran batu dan tulang untuk hewan.
+func _boss_camps() -> void:
+	var bone := _toon(Color(0.86, 0.82, 0.72))
+	var stake := _toon(Color(0.36, 0.25, 0.16))
+	for b in area["bosses"]:
+		var x: float = (b[2] - 0.5) * W
+		var z: float = (b[3] - 0.5) * H
+		var den: bool = b[1] in ["kobold", "chief"]
+		var ring := 15.0 if b[4] == 1 else 20.0
+		var rocks := {"rock_a": [], "rock_b": [], "rock_c": []}
+		for i in 9:
+			var a := i * TAU / 9.0 + rng.randf_range(-0.15, 0.15)
+			var q := Vector2(x + cos(a) * ring, z + sin(a) * ring)
+			if not walkable(q.x, q.y) or path_at(q.x, q.y) > 0.2 or blocked_by_solid(q, 1.5):
+				continue
+			var y := height_at(q.x, q.y)
+			if den and i % 3 == 0:
+				place(PR + "tent.gltf", q.x, q.y, KS * 0.8, a + PI, 2.5)
+			elif den and i % 3 == 1:
+				place(PR + "weaponrack.gltf", q.x, q.y, KS * 0.9, a)
+			elif i % 2 == 0:
+				var s := rng.randf_range(0.9, 1.7)
+				rocks[["rock_a", "rock_b", "rock_c"][i % 3]].append(_xf(q.x, q.y, s, a, 0.25 * s))
+				add_solid([q, s * 0.85])
+			else:
+				# tiang runcing dengan tulang
+				for k in 3:
+					var cm := CylinderMesh.new()
+					cm.top_radius = 0.02
+					cm.bottom_radius = 0.13
+					cm.height = 2.4
+					_prim(cm, stake if den else bone, Vector3(q.x + (k - 1) * 0.6, y + 1.0, q.y), Vector3(rng.randf_range(-0.25, 0.25), 0, (k - 1) * 0.25))
+		_place_rocks(rocks)
+		if den:
+			_campfire(x + 5.0, z + 3.0)
 
 func _campfire(x: float, z: float) -> void:
 	var y := height_at(x, z)
@@ -1576,13 +1816,13 @@ func _make_spawns() -> void:
 		var z: Array = area["zones"][zi]
 		var level := int(round(lerp(float(lv[0]), float(lv[1]), z[4])))
 		var c := _zone_pos(zi)
-		var n := 8
+		var n: int = [9, 13, 15][quality]
 		for i in n:
 			var tries := 0
 			while tries < 20:
 				tries += 1
 				var a := rng.randf() * TAU
-				var r := rng.randf_range(6.0, 26.0)
+				var r := rng.randf_range(4.0, 28.0)
 				var x := c.x + cos(a) * r
 				var zz := c.z + sin(a) * r * 0.8
 				if walkable(x, zz) and not blocked_by_solid(Vector2(x, zz), 1.0):
@@ -1594,6 +1834,17 @@ func _make_spawns() -> void:
 		var level := int(lv[1]) + (2 if b[4] == 2 else 0)
 		var st := Areas.boss_stats(b[1], b[0], level, b[4], b[5])
 		boss_points.append({"stats": st, "pos": Vector3(x, height_at(x, zz), zz)})
+		# anak buah di sekeliling kamp boss
+		var pack: int = [5, 8, 10][quality] + (3 if b[4] == 2 else 0)
+		for i in pack:
+			for t in 12:
+				var a := (i + rng.randf_range(-0.3, 0.3)) * TAU / pack
+				var r := rng.randf_range(5.5, 13.0) * (1.4 if b[4] == 2 else 1.0)
+				var q := Vector2(x + cos(a) * r, zz + sin(a) * r)
+				if walkable(q.x, q.y) and not blocked_by_solid(q, 0.8):
+					var mob: String = "kobold" if b[1] == "chief" else str(b[1])
+					spawn_points.append({"mob": mob, "level": level - 1 + rng.randi_range(-1, 1), "pos": Vector3(q.x, height_at(q.x, q.y), q.y), "zone": b[0]})
+					break
 
 # ---------------------------------------------------------------------------
 # Rumput & bunga (chunk di sekitar pemain, bergoyang ditiup angin)

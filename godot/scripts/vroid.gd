@@ -9,6 +9,7 @@ extends Node3D
 const Chars = preload("res://scripts/chars.gd")
 const Look = preload("res://scripts/look.gd")
 const Armor = preload("res://scripts/armor.gd")
+const BodyShape = preload("res://scripts/bodyshape.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const DIR := "res://assets/vroid/"
 const DROP := ["_Head", "_Body", "_ArmLeft", "_ArmRight", "_LegLeft", "_LegRight", "_Cape", "_Helmet", "_Hood", "_Head_Hooded", "Barbarian_Hat"]
@@ -363,7 +364,8 @@ func apply_look(lk: Dictionary) -> void:
 	var race := str(lk.get("race", "HUMAN"))
 	if body != _built:
 		_make_avatar(body)
-	var tall: float = float(HEIGHT["FEMALE" if female else "MALE"]) * float(RACE_H.get(race, 1.0)) * float(lk.get("tall", 1.0))
+	_set_body(str(lk.get("body", "IDEAL")), female)
+	var tall: float = float(HEIGHT["FEMALE" if female else "MALE"]) * float(RACE_H.get(race, 1.0)) * float(lk.get("tall", 1.0)) * float(BodyShape.TALL.get(str(lk.get("tallness", "MEDIUM")), 1.0))
 	if lk.has("height"):
 		tall = float(lk["height"])
 	var rest_head := sk.get_bone_global_rest(sk.find_bone("J_Bip_C_Head")).origin.y
@@ -429,9 +431,54 @@ func apply_look(lk: Dictionary) -> void:
 	for part in [EYES.get(str(lk.get("eyeStyle", "ROUND")), {}), EXPR.get(str(lk.get("expression", "NEUTRAL")), {}), FACES.get(str(lk.get("face", "OVAL")), {})]:
 		for k in part:
 			_base_shape[k] = float(_base_shape.get(k, 0.0)) + float(part[k])
+	var puff: float = BodyShape.EXTRA.get(body_type, [0.0, 0.0, 0.0])[2]
+	if puff != 0.0:
+		var fk := "SAO_FaceRound" if puff > 0.0 else "SAO_FaceSlim"
+		_base_shape[fk] = clampf(float(_base_shape.get(fk, 0.0)) + absf(puff), 0.0, 1.3)
 	_now = _base_shape.duplicate()
+	_make_beard(str(lk.get("beard", "NONE")) if not female else "NONE", hair)
 	_push_shapes(0.0)
 	_retarget()
+
+var body_type := "IDEAL"
+var hip_add := 0.0          # tambahan lebar pinggul untuk sabuk zirah
+var _girth := 0.0           # lengan menjauh dari badan yang besar
+
+## Ganti bentuk badan: mesh Body diganti hasil BodyShape, bahu dilebarkan.
+func _set_body(type: String, female: bool) -> void:
+	if not BodyShape.TYPES.has(type):
+		type = "IDEAL"
+	body_type = type
+	for n in avatar.find_children("Body", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.has_meta("orig"):
+			mi.set_meta("orig", mi.mesh)
+		mi.mesh = BodyShape.reshape(_built, mi.get_meta("orig"), sk, type, female)
+	var ex: Array = BodyShape.EXTRA.get(type, [0.0, 0.0, 0.0])
+	_girth = ex[1]
+	var a := BodyShape.amounts(type, female)
+	hip_add = maxf(a[3] * 0.9 + a[1] * 0.25, 0.0) if not a.is_empty() else 0.0
+	for sd in [["J_Bip_L_UpperArm", 1.0], ["J_Bip_R_UpperArm", -1.0]]:
+		var b := sk.find_bone(sd[0])
+		sk.set_bone_pose_position(b, sk.get_bone_rest(b).origin + Vector3(sd[1] * float(ex[0]) * (0.6 if female else 1.0), 0, 0))
+	if cape:
+		cape.position.z = -(maxf(a[0], a[1]) * 0.6) if not a.is_empty() else 0.0
+
+func _make_beard(kind: String, hair: Color) -> void:
+	if kind == "NONE" or face == null or not BodyShape.BEARDS.has(kind):
+		return
+	var sh := {}
+	for k in ["SAO_FaceRound", "SAO_FaceSlim"]:
+		if _base_shape.has(k):
+			sh[k] = _base_shape[k]
+	var m := _mat(null, "solid", 0, Color.WHITE, 0.3)
+	m.set_shader_parameter("mode", 3)
+	m.set_shader_parameter("paint", hair.darkened(0.08))
+	var mi := MeshInstance3D.new()
+	mi.name = "Sao_Beard"
+	mi.mesh = BodyShape.beard(_built, face, sk.get_bone_global_rest(sk.find_bone("J_Bip_C_Head")), kind, sh, _shape)
+	mi.material_override = m
+	head_at.add_child(mi)
 
 func _make_avatar(body: String) -> void:
 	if avatar:
@@ -599,14 +646,14 @@ func show_cape(on: bool) -> void:
 var _armor := {}
 var _armor_sig := ""
 func set_gear(gl: Dictionary, hidden: Array, style := "") -> void:
-	var sig := "%s|%s|%s" % [gl, _built, style]
+	var sig := "%s|%s|%s|%s" % [gl, _built, style, body_type]
 	if sig != _armor_sig:
 		_armor_sig = sig
 		for p in _armor:
 			for n in _armor[p]:
 				if is_instance_valid(n):
 					n.queue_free()
-		_armor = Armor.make(self, sk, _built, gl, style if style != "" else cls)
+		_armor = Armor.make(self, sk, _built + "|" + body_type, gl, style if style != "" else cls)
 	var helm_on := false
 	for p in _armor:
 		var on := not hidden.has(p)
@@ -840,7 +887,7 @@ func _relax(i: int, q: Quaternion, calm: float) -> Quaternion:
 		return (_rot[i - 1] as Quaternion).slerp(q, lerpf(0.85, 0.45, calm))
 	var dir := q * Vector3(d, 0, 0)
 	var hang := clampf((-dir.y - 0.25) / 0.5, 0.0, 1.0) * calm
-	return Quaternion(Vector3(0, 0, 1), -d * hang * (0.26 if i == 7 or i == 11 else 0.34)) * q
+	return Quaternion(Vector3(0, 0, 1), -d * hang * ((0.26 if i == 7 or i == 11 else 0.34) - _girth)) * q
 
 func _holding(slot: Node3D) -> bool:
 	for c in slot.get_children():

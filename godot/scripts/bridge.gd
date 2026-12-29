@@ -281,6 +281,18 @@ const EN := {
 	"STATUS": "STATUS",
 	"TAS": "BAG",
 	"PETA": "MAP",
+	"BADAN": "BUILD",
+	"Bentuk badan": "Body type",
+	"Tinggi badan": "Height",
+	"Kumis & jenggot": "Moustache & beard",
+	"Ukuran tulisan": "Text size",
+	"Kecil": "Small",
+	"Besar": "Large",
+	"Sangat besar": "Extra large",
+	"Mode AUTO aktif": "AUTO mode on",
+	"Mode AUTO mati": "AUTO mode off",
+	"AUTO: tidak ada monster di sekitar": "AUTO: no monsters nearby",
+	"AUTO: tidak ada quest yang bisa dikerjakan di sini": "AUTO: no quest to do here",
 	"Makanan": "Food",
 	"Rested": "Rested",
 	"Quest selesai": "Quest complete",
@@ -600,7 +612,10 @@ func _ready() -> void:
 			"skin": ["FFE3CF", "F1C27D", "C68642", "8D5524"], "eye": ["2E7BE0", "2BB3A0", "8D5524", "C2185B", "7E57C2", "F9A825"],
 			"outfit": ["22262E", "1E3A6B", "8E1B1B", "2E5E3A", "E8E8EC", "5B2A86", "B8860B", "00838F"],
 			"styles": [{"id": "SHORT", "label": "Pendek"}, {"id": "SPIKY", "label": "Jabrik"}, {"id": "SHOULDER", "label": "Sebahu"}, {"id": "MEDIUM", "label": "Sedang"}, {"id": "LONG", "label": "Panjang"}, {"id": "TWIN_TAILS", "label": "Twin-tail"}, {"id": "PONYTAIL", "label": "Kuncir"}],
-			"genders": [{"id": "MALE", "label": "Pria"}, {"id": "FEMALE", "label": "Wanita"}], "races": [], "raceFree": false}
+			"genders": [{"id": "MALE", "label": "Pria"}, {"id": "FEMALE", "label": "Wanita"}], "races": [], "raceFree": false,
+			"bodies": [{"id": "SLIM", "label": "Langsing"}, {"id": "IDEAL", "label": "Ideal"}, {"id": "MUSCULAR", "label": "Kekar"}, {"id": "CHUBBY", "label": "Agak gemuk"}, {"id": "FAT", "label": "Gemuk"}],
+			"heights": [{"id": "SHORT", "label": "Pendek"}, {"id": "MEDIUM", "label": "Sedang"}, {"id": "TALL", "label": "Tinggi"}],
+			"beards": [{"id": "NONE", "label": "Tanpa"}, {"id": "MUSTACHE", "label": "Kumis"}, {"id": "GOATEE", "label": "Janggut tipis"}, {"id": "FULL", "label": "Jenggot penuh"}, {"id": "LONG", "label": "Jenggot panjang"}]}
 	lang = str(session.get("lang", "id"))
 	var st = JSON.parse_string(str(session.get("w3d", "{}")))
 	if typeof(st) == TYPE_DICTIONARY:

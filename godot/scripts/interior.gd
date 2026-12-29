@@ -137,7 +137,9 @@ func push_out(p: Vector2, radius: float) -> Vector2:
 			out = cp + (out - cp) / d * minr
 	return out
 
-func push_dynamic(p: Vector2, radius: float) -> Vector2:
+var bodies: Array = []
+
+func push_dynamic(p: Vector2, radius: float, _me: Node = null) -> Vector2:
 	var out := p
 	for n in npcs:
 		var np: Node3D = n

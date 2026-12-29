@@ -97,6 +97,12 @@ func update(delta: float, p: Node3D, w: Node3D) -> void:
 		position = goal
 	elif mv:
 		position += to * clampf(delta * 3.5, 0.0, 1.0)
+		if not flying and w.has_method("push_out"):
+			# pet juga tidak menembus pohon, rumah, NPC, dan monster (bila tertinggal jauh ia menyusul langsung)
+			var np := Vector2(position.x, position.z)
+			var out: Vector2 = w.call("push_dynamic", w.call("push_out", np, 0.3), 0.3, self)
+			position.x = out.x
+			position.z = out.y
 	var look := (_target.position - position) if _target else to
 	if (mv or _target) and Vector2(look.x, look.z).length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(look.x, look.z), clampf(delta * 8.0, 0.0, 1.0))

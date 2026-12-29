@@ -47,14 +47,16 @@ func _ring(c: Vector2, deg: float) -> Vector2:
 	var a := deg_to_rad(deg)
 	return c + Vector2(cos(a), -sin(a)) * RING_R
 
-const MAP_W := 206.0
+const MAP_W := 300.0
 ## Dua baris ikon menu di kiri minimap (baris 1 fitur, baris 2 karakter), ditulis kanan ke kiri.
 const MENU_ROW1 := ["event", "mall", "trade", "social", "settings", "exit"]
-const MENU_ROW2 := ["status", "skills", "questm", "map", "bag", "ride", "team"]
+const MENU_ROW2 := ["status", "skills", "ride", "team"]
+## Baris di bawah minimap.
+const MENU_ROW3 := ["questm", "map", "bag", "auto"]
 const MENU_ICON := {"status": "menu_status", "skills": "menu_skill", "questm": "menu_quest", "map": "menu_map", "settings": "menu_gfx",
-	"exit": "menu_exit", "bag": "menu_bag", "event": "menu_event", "mall": "menu_mall", "trade": "menu_trade", "social": "menu_social", "ride": "menu_mount", "team": "menu_party"}
+	"exit": "menu_exit", "bag": "menu_bag", "event": "menu_event", "mall": "menu_mall", "trade": "menu_trade", "social": "menu_social", "ride": "menu_mount", "team": "menu_party", "auto": "menu_party"}
 const MENU_LABEL := {"status": "STATUS", "skills": "SKILL", "questm": "QUEST", "map": "PETA", "settings": "SETELAN", "exit": "KELUAR",
-	"bag": "TAS", "event": "EVENT", "mall": "MALL", "trade": "DAGANG", "social": "SOSIAL", "ride": "TUNGGANG", "team": "TIM"}
+	"bag": "TAS", "event": "EVENT", "mall": "MALL", "trade": "DAGANG", "social": "SOSIAL", "ride": "TUNGGANG", "team": "TIM", "auto": "AUTO"}
 const BASIC_ICON := {"SWORDSMAN": "flurry", "KNIGHT": "shield_bash", "ASSASSIN": "daggers", "ARCHER": "arrow_rain", "MAGE": "meteor", "CLERIC": "holy_light"}
 const EFF_ICON := {"HEAL": "heal", "GUARD": "heal", "DEF_UP": "aegis", "TAUNT_DEF": "taunt", "ATK_UP": "rage", "BLESS": "rage", "DASH": "dash", "DASH_STUN": "dash", "POISON": "poison", "STUN": "shield_bash"}
 const AIMABLE := ["skill", "s1", "s2", "s3", "s4"]
@@ -65,8 +67,8 @@ func _map_rect() -> Rect2:
 func _map_h() -> float:
 	var wd: Node3D = main.get("world") if main else null
 	if wd == null:
-		return 150.0
-	return minf(MAP_W * float(wd.get("H")) / maxf(float(wd.get("W")), 1.0), 160.0)
+		return 190.0
+	return minf(MAP_W * float(wd.get("H")) / maxf(float(wd.get("W")), 1.0), 196.0)
 
 ## Tata letak dihitung tiap frame (slot skill pendukung pindah ke bar bawah).
 var _lay := {}
@@ -97,36 +99,35 @@ func _layout() -> void:
 	for k in arc_ids.size():
 		_lay[arc_ids[k]] = [_ring(c, angs[k]), 40.0 if arc_ids[k] != "skill" else 44.0]
 	# HINDAR dan LOMPAT sejajar: tinggi dan ukuran sama, di kiri bawah tombol serang
-	_lay["dodge"] = [Vector2(c.x - 136.0, s.y - 48.0), 34.0]
-	_lay["jump"] = [Vector2(c.x - 216.0, s.y - 48.0), 34.0]
+	_lay["dodge"] = [Vector2(c.x - 140.0, s.y - 50.0), 38.0]
+	_lay["jump"] = [Vector2(c.x - 226.0, s.y - 50.0), 38.0]
 	if arc_ids.size() > 4:
-		_lay[arc_ids[4]] = [c + Vector2(22.0, -250.0), 36.0]
+		_lay[arc_ids[4]] = [c + Vector2(20.0, -254.0), 38.0]
 	var pl: Node3D = main.get("player") if main else null
 	# kelompok skill: lencana angka di tepi kanan, kelompok 1 paling bawah
 	if pl:
 		for g in int(pl.call("groups")):
-			_lay["g%d" % (g + 1)] = [Vector2(s.x - 27.0, c.y - 96.0 - g * 42.0), 17.0]
+			_lay["g%d" % (g + 1)] = [Vector2(s.x - 24.0, c.y - 92.0 - g * 40.0), 18.0]
 	if pl and bool(pl.call("can_fly")):
-		_lay["fly"] = [c + Vector2(-216.0, -128.0), 38.0]
-		if pl.get("flying"):
-			# di udara: LOMPAT → naik, HINDAR → turun (ditahan)
-			_lay["jump"] = [c + Vector2(-300.0, -96.0), 34.0]
-			_lay["dodge"] = [c + Vector2(-300.0, -14.0), 34.0]
+		# di udara tombol LOMPAT = naik dan HINDAR = turun (ditahan), tempatnya tetap
+		_lay["fly"] = [Vector2(c.x - 314.0, s.y - 50.0), 38.0]
 	# bar bawah horizontal: buff/pendukung + potion
 	bar_ids.append("hp")
 	bar_ids.append("mp")
-	var bw := 70.0
-	var x0 := s.x * 0.5 - (bar_ids.size() - 1) * bw * 0.5 + 40.0
+	var bw := 78.0
+	var x0 := s.x * 0.5 - (bar_ids.size() - 1) * bw * 0.5 + 10.0
 	for k in bar_ids.size():
-		_lay[bar_ids[k]] = [Vector2(x0 + k * bw, s.y - 44.0), 30.0]
-	_lay["_bar"] = [Vector2(x0 - bw * 0.5 - 6, s.y - 82.0), Vector2(bar_ids.size() * bw + 12, 76.0)]
+		_lay[bar_ids[k]] = [Vector2(x0 + k * bw, s.y - 48.0), 34.0]
+	_lay["_bar"] = [Vector2(x0 - bw * 0.5 - 6, s.y - 90.0), Vector2(bar_ids.size() * bw + 12, 84.0)]
 	var mr := _map_rect()
 	for k in MENU_ROW1.size():
-		_lay[MENU_ROW1[k]] = [Vector2(mr.position.x - 34.0 - (MENU_ROW1.size() - 1 - k) * 56.0, 34.0), 21.0]
+		_lay[MENU_ROW1[k]] = [Vector2(mr.position.x - 44.0 - (MENU_ROW1.size() - 1 - k) * 74.0, 40.0), 27.0]
 	for k in MENU_ROW2.size():
-		_lay[MENU_ROW2[k]] = [Vector2(mr.position.x - 34.0 - (MENU_ROW2.size() - 1 - k) * 56.0, 98.0), 21.0]
-	_lay["act"] = [Vector2(s.x - 250, s.y - 360), 42.0]
-	_lay["left_x"] = [Vector2(20, _left_y0() + 12), 13.0]
+		_lay[MENU_ROW2[k]] = [Vector2(mr.position.x - 44.0 - (MENU_ROW2.size() - 1 - k) * 74.0, 132.0), 27.0]
+	for k in MENU_ROW3.size():
+		_lay[MENU_ROW3[k]] = [Vector2(mr.position.x + 36.0 + k * 74.0, 10.0 + _map_h() + 56.0), 27.0]
+	_lay["act"] = [Vector2(s.x - 340, s.y - 330), 46.0]
+	_lay["left_x"] = [Vector2(20, _left_y0() + 16), 15.0]
 
 ## Tombol naik/turun yang sedang ditahan saat terbang.
 func climb_dir() -> float:
@@ -138,7 +139,7 @@ func _btn(id: String) -> Array:
 	return _lay.get(id, [Vector2(-999, -999), 0.0])
 
 const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "event", "mall", "trade", "social", "settings", "exit",
-	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "act", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
+	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "act", "auto", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
 
 var _icons := {}
 
@@ -385,7 +386,7 @@ func fade_sleep() -> void:
 	_fade = 1.0
 
 ## Dialog gaya MMO: panel bawah; potret + nama di kiri, teks di tengah, pilihan menurun di kanan, ✕ di pojok.
-const DLG_ROW := 54.0
+const DLG_ROW := 58.0
 
 func _dlg_layout() -> Dictionary:
 	var s := _sz()
@@ -406,7 +407,7 @@ func _dlg_layout() -> Dictionary:
 		"max": maxf(0.0, opts.size() * (DLG_ROW + 8.0) - 8.0 - list.size.y)}
 
 func _dlg_text_h(w: float) -> float:
-	return _font.get_multiline_string_size(str(_dlg.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, w, 19).y
+	return _font.get_multiline_string_size(str(_dlg.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, w, _fs(19)).y
 
 func _dlg_press(idx: int, p: Vector2) -> void:
 	var lay := _dlg_layout()
@@ -452,9 +453,9 @@ func _draw_dlg_list() -> void:
 		_round(_dlg_list, Rect2(5, y + 11, 4, DLG_ROW - 22), c if on else Color(c.r, c.g, c.b, 0.3), Color(0, 0, 0, 0), 2)
 		var sub := str(o.get("s", ""))
 		var a := 1.0 if on else 0.45
-		_dlg_list.draw_string(_font, Vector2(20, y + (24 if sub != "" else 34)), str(o["l"]).trim_prefix("▸"), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 18, Color(1, 1, 1, a))
+		_dlg_list.draw_string(_font, Vector2(20, y + (24 if sub != "" else 34)), str(o["l"]).trim_prefix("▸"), HORIZONTAL_ALIGNMENT_LEFT, w - 40, _fs(17), Color(1, 1, 1, a))
 		if sub != "":
-			_dlg_list.draw_string(_font, Vector2(20, y + 44), sub, HORIZONTAL_ALIGNMENT_LEFT, w - 40, 13, Color(0.75, 0.88, 1.0, 0.85 * a))
+			_dlg_list.draw_string(_font, Vector2(20, y + 44), sub, HORIZONTAL_ALIGNMENT_LEFT, w - 40, _fs(12), Color(0.75, 0.88, 1.0, 0.85 * a))
 	var mx: float = _dlg_layout()["max"]
 	if mx > 0.0:
 		var vh := _dlg_list.size.y
@@ -464,7 +465,7 @@ func _draw_dlg_list() -> void:
 func _draw_dlg_text() -> void:
 	if _dlg.is_empty():
 		return
-	_dlg_text.draw_multiline_string(_font, Vector2(0, 20 - _dlg_tscroll), str(_dlg["text"]), HORIZONTAL_ALIGNMENT_LEFT, _dlg_text.size.x, 19, -1, Color(1, 1, 1))
+	_dlg_text.draw_multiline_string(_font, Vector2(0, 22 - _dlg_tscroll), str(_dlg["text"]), HORIZONTAL_ALIGNMENT_LEFT, _dlg_text.size.x, _fs(19), -1, Color(1, 1, 1))
 
 ## Kotak bersudut bulat (gaya kaca) pada kanvas mana pun.
 var _sb := {}
@@ -847,7 +848,25 @@ func _process(delta: float) -> void:
 			i += 1
 	queue_redraw()
 
+var _raw_text := false
+## Ukuran tulisan untuk layar HP: huruf kecil dinaikkan paling banyak (setelan "Ukuran tulisan").
+func _fs(size: int) -> int:
+	var k: float = [1.0, 1.0, 1.12][clampi(int(main.call("setting", "text", 1)), 0, 2)] if main else 1.0
+	if k == 1.0 and int(main.call("setting", "text", 1)) == 0:
+		return size
+	var v := float(size)
+	if size <= 26:
+		v = lerpf(16.0, 28.0, clampf((size - 10.0) / 16.0, 0.0, 1.0))
+	return int(round(v * k))
+
 func _txt(p: Vector2, t: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	var small := size
+	if not _raw_text:
+		size = _fs(size)
+	# teks yang tidak muat di kotaknya dikecilkan lagi sampai muat (paling kecil ukuran aslinya)
+	if width > 0.0:
+		while size > small and _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+			size -= 1
 	# teks gelap (di atas pil emas) tanpa garis tepi supaya tetap terbaca
 	if col.get_luminance() > 0.25:
 		draw_string_outline(_font, p, t, align, width, size, 6, Color(0, 0, 0, 0.75 * col.a))
@@ -861,7 +880,9 @@ func _bar(r: Rect2, frac: float, col: Color, label := "") -> void:
 	draw_rect(Rect2(f.position, Vector2(f.size.x, f.size.y * 0.4)), Color(1, 1, 1, 0.18))
 	draw_rect(r, UI_LINE, false, 1.5)
 	if label != "":
-		_txt(r.position + Vector2(6, r.size.y - 3), label, int(r.size.y * 0.85), Color(1, 1, 1))
+		var bs := int(r.size.y * 0.85)
+		draw_string_outline(_font, r.position + Vector2(6, r.size.y - 3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, bs, 5, Color(0, 0, 0, 0.75))
+		draw_string(_font, r.position + Vector2(6, r.size.y - 3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, bs, Color(1, 1, 1))
 
 func _draw() -> void:
 	var s := _sz()
@@ -875,13 +896,21 @@ func _draw() -> void:
 	var p: Node3D = main.get("player")
 	if p == null:
 		return
+	draw_set_transform(Vector2(-3, -3), 0.0, Vector2(1.2, 1.2))
+	_raw_text = true
 	_draw_player_frame(p, s)
+	_raw_text = false
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if panel in MAP_PANELS:
+		# peta besar: HUD lain disembunyikan supaya peta dan dunia di belakangnya terbaca
+		_draw_panel(s, p)
+		return
 	_draw_left(s)
 	# --- target (tengah atas)
 	var tg: Node3D = main.get("target")
 	if tg and is_instance_valid(tg) and tg.get("alive"):
 		var w := 360.0
-		var x := s.x * 0.5 - 260.0
+		var x := s.x * 0.5 - 340.0
 		var rk: int = tg.get("rank")
 		var col := Color(0.95, 0.25, 0.2) if rk == 0 else (Color(1.0, 0.5, 0.1) if rk == 2 else Color(0.8, 0.35, 1.0))
 		var tag := "" if rk == 0 else (Bridge.t("BOSS") + " · " if rk == 2 else Bridge.t("MINI BOSS") + " · ")
@@ -903,19 +932,18 @@ func _draw() -> void:
 	# --- minimap + dua baris menu ikon
 	var mr := _map_rect()
 	_draw_minimap(mr)
-	for id in MENU_ROW1 + MENU_ROW2:
+	for id in MENU_ROW1 + MENU_ROW2 + MENU_ROW3:
 		_draw_tile(id, Bridge.t(MENU_LABEL[id]))
-	_txt(Vector2(mr.position.x, mr.end.y + 52), "FPS %d" % Engine.get_frames_per_second(), 12, Color(1, 1, 1, 0.45))
 	# --- toast & banner
 	if _toast_t > 0.0:
 		var a := clampf(_toast_t * 2.0, 0.0, 1.0)
-		_txt(Vector2(0, s.y * 0.30), _toast, 26, Color(1, 0.9, 0.6, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_txt(Vector2(0, s.y * 0.45), _toast, 26, Color(1, 0.9, 0.6, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if _banner_t > 0.0:
 		var a2 := clampf(minf(_banner_t, 3.5 - _banner_t) * 2.0, 0.0, 1.0)
-		draw_rect(Rect2(s.x * 0.2, s.y * 0.16 - 44, s.x * 0.6, 84), Color(0, 0, 0, 0.45 * a2))
-		draw_line(Vector2(s.x * 0.2, s.y * 0.16 + 40), Vector2(s.x * 0.8, s.y * 0.16 + 40), Color(GOLD.r, GOLD.g, GOLD.b, a2), 2.0)
-		_txt(Vector2(0, s.y * 0.16), _banner, 40, Color(1, 1, 1, a2), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		_txt(Vector2(0, s.y * 0.16 + 30), _banner_sub, 18, Color(0.85, 0.92, 1.0, a2), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		draw_rect(Rect2(s.x * 0.28, s.y * 0.30 - 44, s.x * 0.44, 84), Color(0, 0, 0, 0.45 * a2))
+		draw_line(Vector2(s.x * 0.28, s.y * 0.30 + 40), Vector2(s.x * 0.72, s.y * 0.30 + 40), Color(GOLD.r, GOLD.g, GOLD.b, a2), 2.0)
+		_txt(Vector2(0, s.y * 0.30), _banner, 40, Color(1, 1, 1, a2), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_txt(Vector2(0, s.y * 0.30 + 30), _banner_sub, 18, Color(0.85, 0.92, 1.0, a2), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# --- gerbang
 	var gp: float = main.get("gate_progress")
 	if gp > 0.0:
@@ -1139,7 +1167,7 @@ func _draw_art(id: String, art: String, cd: float, cd_num: int, col: Color, dim 
 		draw_arc(c, rr + (0.5 - rt) * 46.0, 0, TAU, 48, Color(1, 1, 1, rt * 1.6), 3.0, true)
 
 ## Ubin menu: kotak kaca bersudut bulat, ikon dua warna, garis aksen, label kecil.
-const TILE_COL := {"event": "ff6a9a", "mall": "ffb63a", "trade": "7fe06a", "social": "4fd0e8", "settings": "a8b8d0", "exit": "ff6a5a",
+const TILE_COL := {"auto": "ffb63a", "event": "ff6a9a", "mall": "ffb63a", "trade": "7fe06a", "social": "4fd0e8", "settings": "a8b8d0", "exit": "ff6a5a",
 	"status": "5ac8ff", "skills": "b48cff", "questm": "ffc84a", "map": "4fe0a0", "bag": "ffa04a", "ride": "ff9c6a", "team": "5ab4ff"}
 
 func _draw_tile(id: String, label: String) -> void:
@@ -1150,14 +1178,20 @@ func _draw_tile(id: String, label: String) -> void:
 	for k in _touch:
 		if _touch[k]["role"] == id:
 			on = true
-	var h := 21.0 if on else 20.0
+	if id == "auto":
+		on = bool(main.get("auto_on"))
+	var h := 28.0 if on else 27.0
 	var r := Rect2(c - Vector2(h, h), Vector2(h, h) * 2.0)
-	_round(self, r, Color(col.r * 0.42, col.g * 0.42, col.b * 0.48, 0.92) if on else Color(0.05, 0.09, 0.17, 0.62), Color(col.r, col.g, col.b, 0.95 if on else 0.42), 12, 1)
-	_round(self, Rect2(r.position.x + 11, r.end.y - 3.5, r.size.x - 22, 2.5), Color(col.r, col.g, col.b, 0.95), Color(0, 0, 0, 0), 1)
+	_round(self, r, Color(col.r * 0.42, col.g * 0.42, col.b * 0.48, 0.92) if on else Color(0.05, 0.09, 0.17, 0.62), Color(col.r, col.g, col.b, 0.95 if on else 0.42), 15, 1)
+	_round(self, Rect2(r.position.x + 14, r.end.y - 4.0, r.size.x - 28, 3.0), Color(col.r, col.g, col.b, 0.95), Color(0, 0, 0, 0), 1)
 	var tex := _icon("hm_" + id)
 	if tex:
-		draw_texture_rect(tex, Rect2(c - Vector2(14.5, 16), Vector2(29, 29)), false)
-	_txt(Vector2(c.x - 34, r.end.y + 12), label, 10, Color(1, 1, 1, 0.92), HORIZONTAL_ALIGNMENT_CENTER, 68)
+		draw_texture_rect(tex, Rect2(c - Vector2(20, 21.5), Vector2(40, 40)), false)
+	if id == "auto" and on:
+		var a := Time.get_ticks_msec() / 400.0
+		for k in 3:
+			draw_arc(c, 34.0, a + k * TAU / 3.0, a + k * TAU / 3.0 + 1.2, 14, Color(1.0, 0.8, 0.3, 0.95), 3.0, true)
+	_txt(Vector2(c.x - 37, r.end.y + 15), label, 9, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 74)
 
 ## Tombol bulat bergambar: ikon, putaran cooldown + angka, label kecil di bawah, lencana jumlah.
 func _draw_icon_button(id: String, icon: String, cd: float, label: String, cd_num: int, dim := false, count := -1) -> void:
@@ -1375,9 +1409,9 @@ func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 		hp_col = Color(0.95, 0.25, 0.2)
 	elif fr < 0.5:
 		hp_col = Color(1.0, 0.8, 0.2)
-	_bar(Rect2(108, 42, 240, 18), fr, hp_col, "HP %d / %d" % [hp, mhp])
-	_bar(Rect2(108, 64, 240, 13), float(mp) / float(maxi(mmp, 1)), Color(0.3, 0.55, 1.0), "MP %d / %d" % [mp, mmp])
-	_bar(Rect2(108, 81, 240, 8), ef, GOLD)
+	_bar(Rect2(108, 41, 240, 19), fr, hp_col, "HP %d / %d" % [hp, mhp])
+	_bar(Rect2(108, 63, 240, 17), float(mp) / float(maxi(mmp, 1)), Color(0.3, 0.55, 1.0), "MP %d / %d" % [mp, mmp])
+	_bar(Rect2(108, 83, 240, 8), ef, GOLD)
 	# buff: dari skill, makanan bar, rested penginapan
 	var icons: Array = []
 	for b in p.get("buffs"):
@@ -1400,7 +1434,7 @@ func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 			_txt(c + Vector2(-16, 27), str(ic[3]), 11, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 32)
 
 func _left_y0() -> float:
-	return 146.0
+	return 176.0
 
 const CAT_ORDER := {"MAIN": 0, "SIDE": 1, "SPECIAL": 2}
 const CAT_NAME := {"MAIN": "UTAMA", "SIDE": "SAMPINGAN", "SPECIAL": "TERSEMBUNYI"}
@@ -1412,10 +1446,10 @@ var left_min := false
 const LEFT_TABS := [["party", "PARTY"], ["guild", "GUILD"], ["chat", "OBROLAN"]]
 
 func _left_tab_rect(i: int) -> Rect2:
-	return Rect2(38 + i * 84, _left_y0(), 80, 24)
+	return Rect2(40 + i * 104, _left_y0(), 100, 32)
 
 func _left_min_rect() -> Rect2:
-	return Rect2(38 + 3 * 84 + 4, _left_y0(), 40, 24)
+	return Rect2(40 + 3 * 104, _left_y0(), 40, 32)
 
 func _left_press(p: Vector2) -> bool:
 	if not quest_open:
@@ -1444,10 +1478,10 @@ func _draw_left(s: Vector2) -> void:
 	_txt(Vector2(xc.x - 12, xc.y + 7), "‹" if quest_open else "›", 20, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 24)
 	if not quest_open:
 		return
-	var x := 38.0
-	var w := 296.0
+	var x := 40.0
+	var w := 306.0
 	var y := _left_y0()
-	var limit := s.y - 252.0
+	var limit := s.y - 240.0
 	var pt: Array = main.get("party")
 	# --- tab
 	for i in LEFT_TABS.size():
@@ -1457,13 +1491,13 @@ func _draw_left(s: Vector2) -> void:
 		var lbl := Bridge.t(str(LEFT_TABS[i][1]))
 		if LEFT_TABS[i][0] == "party":
 			lbl += " %d" % pt.size()
-		_txt(Vector2(r.position.x, r.position.y + 17), lbl, 12, Color(0.1, 0.06, 0.0) if on else Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		_txt(Vector2(r.position.x, r.position.y + 22), lbl, 12, Color(0.1, 0.06, 0.0) if on else Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	var mr := _left_min_rect()
 	draw_rect(mr, Color(0.02, 0.04, 0.08, 0.45))
-	_txt(Vector2(mr.position.x, mr.position.y + 18), "+" if left_min else "–", 18, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, mr.size.x)
-	y += 28
+	_txt(Vector2(mr.position.x, mr.position.y + 23), "+" if left_min else "–", 18, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, mr.size.x)
+	y += 36
 	if not left_min:
-		var box := Rect2(x, y, w + 46, 108)
+		var box := Rect2(x, y, w + 46, 118)
 		draw_rect(box, Color(0.02, 0.04, 0.08, 0.28))
 		match left_tab:
 			"party":
@@ -1472,7 +1506,7 @@ func _draw_left(s: Vector2) -> void:
 					_txt(Vector2(x + 10, y + 52), Bridge.t("Sewa teman di Kedai Petualang (Urbus)"), 12, Color(1, 1, 1, 0.5))
 				for i in mini(pt.size(), 3):
 					var m: Dictionary = pt[i]
-					var ry := y + 4 + i * 34
+					var ry := y + 4 + i * 38
 					_txt(Vector2(x + 8, ry + 15), "Lv%d  %s" % [int(m.get("lv", 1)), str(m.get("name", ""))], 15, Color(1, 1, 1))
 					_txt(Vector2(x + w - 70, ry + 15), Bridge.t(str(m.get("role", ""))), 12, Color(0.75, 0.9, 1.0), HORIZONTAL_ALIGNMENT_RIGHT, 108)
 					var al: Node3D = main.call("ally_of", i)
@@ -1481,7 +1515,7 @@ func _draw_left(s: Vector2) -> void:
 					if al:
 						hr = float(al.call("ratio"))
 						down = not bool(al.get("alive"))
-					_bar(Rect2(x + 8, ry + 21, w + 30, 6), hr, Color(0.95, 0.35, 0.3) if hr < 0.3 else Color(0.35, 0.85, 0.45))
+					_bar(Rect2(x + 8, ry + 23, w + 30, 7), hr, Color(0.95, 0.35, 0.3) if hr < 0.3 else Color(0.35, 0.85, 0.45))
 					if down:
 						_txt(Vector2(x + w * 0.5, ry + 15), "%s %ds" % [Bridge.t("TUMBANG"), int(ceil(float(al.get("revive_t"))))], 12, Color(1, 0.5, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 120)
 			"guild":
@@ -1490,20 +1524,20 @@ func _draw_left(s: Vector2) -> void:
 			"chat":
 				if _chat.is_empty():
 					_txt(Vector2(x + 10, y + 30), Bridge.t("Belum ada pesan"), 15, Color(1, 1, 1, 0.6))
-				var lines := mini(_chat.size(), 6)
+				var lines := mini(_chat.size(), 5)
 				var cy := y + 4
 				for i in range(_chat.size() - lines, _chat.size()):
 					var it: Array = _chat[i]
 					var c: Color = it[1]
-					_txt(Vector2(x + 6, cy + 13), str(it[0]), 13, c, HORIZONTAL_ALIGNMENT_LEFT, w + 34)
-					cy += 17
-		y += 114
+					_txt(Vector2(x + 6, cy + 17), str(it[0]), 12, c, HORIZONTAL_ALIGNMENT_LEFT, w + 34)
+					cy += 22
+		y += 124
 	# --- quest diurutkan: utama, sampingan, tersembunyi
 	var qs := _quests_sorted()
 	_q_left_rects.clear()
 	if not qs.is_empty():
 		_section(Vector2(x, y), w, "QUEST  (%d)" % qs.size(), GOLD)
-		y += 22
+		y += 27
 		var last_cat := ""
 		for q in qs:
 			if y > limit - 30:
@@ -1511,15 +1545,15 @@ func _draw_left(s: Vector2) -> void:
 			var cat := str(q.get("cat", "SIDE"))
 			var cc := GOLD if cat == "MAIN" else (Color(0.85, 0.6, 1.0) if cat == "SPECIAL" else Color(0.55, 0.85, 1.0))
 			if cat != last_cat:
-				_txt(Vector2(x + 6, y + 12), Bridge.t(str(CAT_NAME.get(cat, cat))), 11, Color(cc.r, cc.g, cc.b, 0.85))
-				y += 15
+				_txt(Vector2(x + 6, y + 15), Bridge.t(str(CAT_NAME.get(cat, cat))), 11, Color(cc.r, cc.g, cc.b, 0.85))
+				y += 20
 				last_cat = cat
 			var done := int(q.get("prog", 0)) >= int(q.get("count", 1))
-			draw_rect(Rect2(x, y, 3, 30), cc)
-			_q_left_rects.append([Rect2(x, y, w, 32), str(q.get("id", ""))])
-			_txt(Vector2(x + 10, y + 13), str(q.get("title", "")), 14, Color(1, 1, 1))
-			_txt(Vector2(x + 10, y + 28), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d" % [int(q.get("prog", 0)), int(q.get("count", 1))], 12, Color(0.7, 1.0, 0.7) if done else Color(1, 1, 1, 0.75))
-			y += 34
+			draw_rect(Rect2(x, y, 4, 40), cc)
+			_q_left_rects.append([Rect2(x, y, w, 42), str(q.get("id", ""))])
+			_txt(Vector2(x + 12, y + 17), str(q.get("title", "")), 14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_LEFT, w + 20)
+			_txt(Vector2(x + 12, y + 37), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d" % [int(q.get("prog", 0)), int(q.get("count", 1))], 12, Color(0.7, 1.0, 0.7) if done else Color(1, 1, 1, 0.75))
+			y += 45
 
 # --- panel QUEST: daftar di kiri (geser), rincian + tombol di kanan
 var quest_sel := ""
@@ -1596,13 +1630,13 @@ func _draw_quests(s: Vector2, r: Rect2) -> void:
 	var cnt := maxi(1, int(q.get("count", 1)))
 	_txt(Vector2(x, r.position.y + 84), Bridge.t(str(CAT_NAME.get(str(q.get("cat")), ""))), 13, cc)
 	_txt(Vector2(x, r.position.y + 112), str(q.get("title", "")), 22, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_LEFT, w)
-	draw_multiline_string(_font, Vector2(x, r.position.y + 144), str(q.get("desc", "")), HORIZONTAL_ALIGNMENT_LEFT, w, 16, 5, Color(1, 1, 1, 0.85))
+	draw_multiline_string(_font, Vector2(x, r.position.y + 144), str(q.get("desc", "")), HORIZONTAL_ALIGNMENT_LEFT, w, _fs(16), 5, Color(1, 1, 1, 0.85))
 	var y := r.position.y + 262.0
 	_bar(Rect2(x, y, w, 16), float(prog) / float(cnt), Color(0.45, 0.9, 0.5) if prog >= cnt else cc, "%d / %d" % [prog, cnt])
 	for row in [["Pemberi", str(q.get("giverName", ""))], ["Tujuan", str(q.get("areaName", "")) + ("  (Floor %d)" % int(q["floor"]) if int(q.get("floor", 1)) > 1 else "")], ["Hadiah", str(q.get("reward", ""))]]:
 		y += 38.0
 		_txt(Vector2(x, y), Bridge.t(row[0]), 14, Color(0.7, 0.85, 1.0, 0.85))
-		draw_multiline_string(_font, Vector2(x + 86, y), row[1], HORIZONTAL_ALIGNMENT_LEFT, w - 86, 15, 2, Color(1, 1, 1))
+		draw_multiline_string(_font, Vector2(x + 100, y), row[1], HORIZONTAL_ALIGNMENT_LEFT, w - 100, _fs(15), 2, Color(1, 1, 1))
 	_pill(_q_btn(s, 0), Bridge.t("LAPOR KE NPC") if prog >= cnt else Bridge.t("JALAN KE TUJUAN"), true)
 	if not bool(q.get("main", false)):
 		_pill(_q_btn(s, 1), Bridge.t("BATALKAN QUEST"), false)
@@ -1620,13 +1654,13 @@ func _draw_q_list() -> void:
 		var on := str(q.get("id", "")) == cur
 		_round(_q_ctrl, Rect2(0, y, _q_ctrl.size.x - 4, 54), Color(cc.r * 0.3, cc.g * 0.3, cc.b * 0.35, 0.95) if on else Color(0.08, 0.13, 0.21, 0.9), Color(cc.r, cc.g, cc.b, 0.7 if on else 0.25), 9)
 		_round(_q_ctrl, Rect2(5, y + 11, 4, 32), cc, Color(0, 0, 0, 0), 2)
-		_q_ctrl.draw_string(_font, Vector2(20, y + 24), str(q.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, _q_ctrl.size.x - 34, 17, Color(1, 1, 1))
-		_q_ctrl.draw_string(_font, Vector2(20, y + 44), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d · %s" % [int(q.get("prog", 0)), int(q.get("count", 1)), str(q.get("areaName", ""))], HORIZONTAL_ALIGNMENT_LEFT, _q_ctrl.size.x - 34, 13, Color(0.6, 1.0, 0.65) if done else Color(1, 1, 1, 0.7))
+		_q_ctrl.draw_string(_font, Vector2(20, y + 24), str(q.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, _q_ctrl.size.x - 34, _fs(17), Color(1, 1, 1))
+		_q_ctrl.draw_string(_font, Vector2(20, y + 44), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d · %s" % [int(q.get("prog", 0)), int(q.get("count", 1)), str(q.get("areaName", ""))], HORIZONTAL_ALIGNMENT_LEFT, _q_ctrl.size.x - 34, _fs(11), Color(0.6, 1.0, 0.65) if done else Color(1, 1, 1, 0.7))
 
 func _section(p: Vector2, w: float, title: String, col: Color) -> void:
-	draw_rect(Rect2(p, Vector2(w, 20)), Color(0.02, 0.04, 0.08, 0.35))
-	draw_rect(Rect2(p, Vector2(3, 20)), col)
-	_txt(p + Vector2(10, 15), title, 13, col)
+	draw_rect(Rect2(p, Vector2(w, 25)), Color(0.02, 0.04, 0.08, 0.35))
+	draw_rect(Rect2(p, Vector2(4, 25)), col)
+	_txt(p + Vector2(10, 19), title, 13, col)
 
 func _panel_rect(s: Vector2) -> Rect2:
 	var big := panel == "ride"
@@ -1821,7 +1855,7 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 			desc += "\n" + Bridge.t("Tidak bisa dipakai job/level ini")
 	elif str(sel["kind"]) in CONSUM:
 		desc += "\n" + Bridge.t("Jeda pakai 3 detik.")
-	draw_multiline_string(_font, Vector2(d.position.x + 14, y), desc, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28, 14, 5, Color(1, 1, 1, 0.82))
+	draw_multiline_string(_font, Vector2(d.position.x + 14, y), desc, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28, _fs(13), 5, Color(1, 1, 1, 0.82))
 	if int(sel["sell"]) > 0:
 		_txt(Vector2(d.position.x + 14, d.end.y - 116), Bridge.t("Harga jual") + ": %d G" % int(sel["sell"]), 14, Color(1, 0.9, 0.55))
 	if kind == "POTION":
@@ -2070,7 +2104,7 @@ func _draw_ride(s: Vector2, r: Rect2) -> void:
 		if ft > 0.0:
 			tx += "  ·  %s %d %s" % [Bridge.t("Bisa terbang"), int(ft), Bridge.t("detik")]
 		_txt(Vector2(q.position.x, q.end.y - 48), tx, 15, Color(0.7, 0.95, 1.0), HORIZONTAL_ALIGNMENT_CENTER, q.size.x)
-		draw_multiline_string(_font, Vector2(q.position.x + 8, q.end.y - 26), str(sel.get("desc", "")), HORIZONTAL_ALIGNMENT_CENTER, q.size.x - 16, 13, 2, Color(1, 1, 1, 0.7))
+		draw_multiline_string(_font, Vector2(q.position.x + 8, q.end.y - 26), str(sel.get("desc", "")), HORIZONTAL_ALIGNMENT_CENTER, q.size.x - 16, 15, 2, Color(1, 1, 1, 0.7))
 		return
 	_draw_pet(s, q, sel, tex)
 
@@ -2142,7 +2176,7 @@ func _draw_pet(s: Vector2, q: Rect2, d: Dictionary, tex: Texture2D) -> void:
 			draw_texture_rect(ic2, Rect2(cr.position + Vector2(5, (cr.size.y - 38) * 0.5), Vector2(38, 38)), false, Color(1, 1, 1, 1.0 if open else 0.3))
 		_txt(cr.position + Vector2(50, 17), str(k2.get("name", "")), 13, Color(1, 1, 1, 1.0 if open else 0.5))
 		if open:
-			draw_multiline_string(_font, cr.position + Vector2(50, 32), str(k2.get("desc", "")), HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 54, 10, 2, Color(1, 1, 1, 0.7))
+			draw_multiline_string(_font, cr.position + Vector2(50, 32), str(k2.get("desc", "")), HORIZONTAL_ALIGNMENT_LEFT, cr.size.x - 54, 13, 2, Color(1, 1, 1, 0.7))
 		else:
 			_txt(cr.position + Vector2(50, 34), "%s LV %d" % [Bridge.t("Terbuka di pet"), int(k2.get("lv", 1))], 11, Color(1.0, 0.7, 0.5))
 
@@ -2307,8 +2341,11 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		return
 	if panel in MAP_PANELS:
 		var fr := _bigmap_frame(s)
-		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.55))
-		draw_rect(fr, Color(0.04, 0.07, 0.13, 0.98))
+		# PETA AREA dan PETA FLOOR tembus pandang supaya dunia tetap terlihat; WORLD MAP pekat
+		var solid := panel == "wmap"
+		_map_a = 1.0 if solid else 0.5
+		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.55 if solid else 0.08))
+		draw_rect(fr, Color(0.04, 0.07, 0.13, 0.98 if solid else 0.32))
 		draw_rect(fr, UI_LINE, false, 2.0)
 		for i in 3:
 			_pill(_bigmap_tab(s, i), Bridge.t(["PETA AREA", "PETA FLOOR", "WORLD MAP"][i]), panel == MAP_PANELS[i])
@@ -2360,7 +2397,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		_txt(r.position + Vector2(20, 34), Bridge.t("SETELAN"), 22, GOLD)
 		for row in SETTING_ROWS.size():
 			var def: Array = SETTING_ROWS[row]
-			var y := r.position.y + 78 + row * 74
+			var y := r.position.y + 78 + row * 66
 			_txt(Vector2(r.position.x + 24, y + 26), Bridge.t(str(def[1])), 17, Color(1, 1, 1))
 			var cur = main.call("setting_value", def[0])
 			var opts: Array = def[2]
@@ -2464,7 +2501,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 			if t2:
 				draw_texture_rect(t2, Rect2(sx, y, 56, 56), false)
 			_txt(Vector2(sx + 70, y + 22), str(e[1]), 18, Color(1, 1, 1))
-			draw_multiline_string(_font, Vector2(sx + 70, y + 44), str(e[2]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 130, 14, 2, Color(1, 1, 1, 0.7))
+			draw_multiline_string(_font, Vector2(sx + 70, y + 44), str(e[2]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 130, _fs(13), 2, Color(1, 1, 1, 0.7))
 	elif panel == "quest":
 		_draw_quests(s, r)
 	elif panel == "bag":
@@ -2477,6 +2514,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 ## [kunci, label, [[nilai, teks], ...]]
 const SETTING_ROWS := [
 	["auto_target", "Target", [[true, "Otomatis"], [false, "Manual"]]],
+	["text", "Ukuran tulisan", [[0, "Kecil"], [1, "Besar"], [2, "Sangat besar"]]],
 	["gfx", "Grafis", [[0, "Hemat"], [1, "Seimbang"], [2, "Tinggi"]]],
 	["cam", "Jarak kamera", [[0, "Dekat"], [1, "Sedang"], [2, "Jauh"]]],
 	["vibrate", "Getar", [[true, "Nyala"], [false, "Mati"]]],
@@ -2486,7 +2524,7 @@ func _opt_rect(s: Vector2, row: int, k: int, n: int) -> Rect2:
 	var r := _panel_rect(s)
 	var x0 := r.position.x + 260.0
 	var w := minf(150.0, (r.end.x - x0 - 30.0) / n - 10.0)
-	return Rect2(x0 + k * (w + 10.0), r.position.y + 78 + row * 74 + 4, w, 40)
+	return Rect2(x0 + k * (w + 10.0), r.position.y + 78 + row * 66 + 4, w, 40)
 
 func _grid_cell(s: Vector2, i: int, cols: int, h: float) -> Rect2:
 	var r := _panel_rect(s)
@@ -3037,19 +3075,21 @@ func _island(c: Vector2, rad: Vector2, n: int, land: Color, depth: float) -> voi
 		for q in rock:
 			inner.append(c + (q - c) * Vector2(0.72, 0.8))
 		draw_colored_polygon(inner, Color(0.38, 0.33, 0.31))
-	draw_colored_polygon(pts, land.darkened(0.35))
+	draw_colored_polygon(pts, Color(land.darkened(0.35), _map_a))
 	var top := PackedVector2Array()
 	var mid := PackedVector2Array()
 	for q in Floors.coast(n):
 		top.append(c + q * rad * 0.965 - Vector2(0, rad.y * 0.03))
 		mid.append(c + q * rad * 0.72 - Vector2(0, rad.y * 0.05))
-	draw_colored_polygon(top, land)
-	draw_colored_polygon(mid, land.lightened(0.10))
+	draw_colored_polygon(top, Color(land, _map_a * (1.0 if _map_a >= 1.0 else 0.6)))
+	draw_colored_polygon(mid, Color(land.lightened(0.10), _map_a * (1.0 if _map_a >= 1.0 else 0.5)))
 	top.append(top[0])
 	draw_polyline(top, land.lightened(0.45), 2.0, true)
 
+var _map_a := 1.0
+
 func _draw_floor_map(r0: Rect2) -> void:
-	draw_rect(r0, Color(0.10, 0.17, 0.27, 0.95))
+	draw_rect(r0, Color(0.10, 0.17, 0.27, 0.95 * _map_a * 0.5))
 	var open := _open_floors()
 	for n in range(1, 8):
 		var b := _floor_btn(r0, n)
@@ -3220,9 +3260,9 @@ func _draw_minimap(r0: Rect2, big := false) -> void:
 	var H: float = wd.get("H")
 	var r := _fit_map(r0)
 	var tex: Texture2D = wd.get("minimap_tex")
-	draw_rect(r.grow(3.0), Color(0.02, 0.05, 0.1, 0.45))
+	draw_rect(r.grow(3.0), Color(0.02, 0.05, 0.1, 0.12 if big else 0.45))
 	if tex:
-		draw_texture_rect(tex, r, false, Color(1, 1, 1, 0.88))
+		draw_texture_rect(tex, r, false, Color(1, 1, 1, 0.62 if big else 0.88))
 	else:
 		draw_rect(r, Color(0.02, 0.06, 0.1, 0.6))
 	draw_rect(r, UI_LINE, false, 1.5)
@@ -3246,7 +3286,7 @@ func _draw_minimap(r0: Rect2, big := false) -> void:
 				draw_circle(ep, 2.5 if big else 1.8, Color(1.0, 0.9, 0.6, 0.9))
 				continue
 			var mc: Color = nm.MARK_COL.get(mk, Color(1, 1, 1))
-			var ms := 24 if big else 16
+			var ms := 26 if big else 20
 			draw_circle(ep, ms * 0.5, Color(0.02, 0.04, 0.08, 0.8))
 			draw_arc(ep, ms * 0.5, 0, TAU, 20, mc, 1.5, true)
 			_txt(ep + Vector2(-20, ms * 0.32), "!" if mk == "!" else "?", int(ms * 0.85), mc, HORIZONTAL_ALIGNMENT_CENTER, 40)
@@ -3277,12 +3317,16 @@ func _draw_minimap(r0: Rect2, big := false) -> void:
 	var ng: Vector3 = main.get("nav_goal")
 	if ng != Vector3.INF:
 		var gpos: Vector2 = to_map.call(ng)
-		draw_line(pp, gpos, Color(0.4, 1.0, 0.6, 0.7), 2.0)
+		var prev := pp
+		for q in p.get("nav_path"):
+			var qp: Vector2 = to_map.call(q)
+			draw_line(prev, qp, Color(0.4, 1.0, 0.6, 0.8), 2.5 * k)
+			prev = qp
 		draw_circle(gpos, 4.0 * k, Color(0.4, 1.0, 0.6))
 	if big:
 		for g in wd.get("gates"):
 			_txt(to_map.call(g["pos"]) + Vector2(-80, -10), Areas.display_name(str(g["id"])), 13, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 160)
 		return
-	# lokasi sekarang di bawah peta: nama area + koordinat
-	_txt(r.position + Vector2(0, r.size.y + 18), Bridge.t(str(wd.get("area").get("name", ""))), 15, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	_txt(r.position + Vector2(0, r.size.y + 36), "%d , %d" % [int(p.position.x + W * 0.5), int(p.position.z + H * 0.5)], 13, Color(0.75, 0.9, 1.0, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	# nama area di pita bawah peta, koordinat dan FPS di bawahnya
+	draw_rect(Rect2(r.position.x, r.end.y - 24, r.size.x, 24), Color(0.02, 0.04, 0.09, 0.72))
+	_txt(Vector2(r.position.x, r.end.y - 6), "%s  ·  %d , %d  ·  FPS %d" % [Bridge.t(str(wd.get("area").get("name", ""))), int(p.position.x + W * 0.5), int(p.position.z + H * 0.5), Engine.get_frames_per_second()], 12, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)

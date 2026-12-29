@@ -429,8 +429,179 @@ func _spawn(stats: Dictionary, pos: Vector3) -> void:
 var nav_goal := Vector3.INF
 var travel_goal := ""
 
-## Rute di kota lewat graf jalan (A*), di field garis lurus.
+# ---------------------------------------------------------------------------
+# Mode AUTO: bertarung sendiri, memakai skill dan potion, menghindar, dan mengerjakan quest berburu
+# ---------------------------------------------------------------------------
+
+var auto_on := false
+var _auto_t := 0.0
+var _tick := 0
+var _auto_pause := 0.0
+var _auto_anchor := Vector3.ZERO
+var _auto_dodge := 0.0
+const AUTO_R := 48.0        # jarak berburu dari titik mulai
+
+func set_auto(on: bool) -> void:
+	auto_on = on
+	_auto_t = 0.0
+	_auto_pause = 0.0
+	_auto_anchor = player.position
+	player.set("chase", null)
+	if not on:
+		(player.get("nav_path") as Array).clear()
+		nav_goal = Vector3.INF
+		travel_goal = ""
+	hud.toast(Bridge.t("Mode AUTO aktif" if on else "Mode AUTO mati"))
+
+## Quest berburu yang sedang berjalan dan bisa dikerjakan di dunia 3D (utama dulu).
+func _auto_quest() -> Dictionary:
+	var best := {}
+	for q in quests:
+		if int(q.get("floor", 1)) > 1 or str(q.get("type", "")) != "KILL" or int(q.get("prog", 0)) >= int(q.get("count", 1)):
+			continue
+		if best.is_empty() or str(q.get("cat", "")) == "MAIN" and str(best.get("cat", "")) != "MAIN":
+			best = q
+	return best
+
+func _auto_step(delta: float, stick: Vector2) -> void:
+	if not player.get("alive") or not hud._dlg.is_empty() or hud.panel != "":
+		return
+	if stick.length() > 0.12:
+		_auto_pause = 1.2
+		_auto_anchor = player.position
+	_auto_pause = maxf(_auto_pause - delta, 0.0)
+	if _auto_pause > 0.0:
+		return
+	# keluar dari lingkaran serangan boss
+	_auto_dodge -= delta
+	if _auto_dodge <= 0.0:
+		var away: Vector2 = fx.call("danger_dir", player.position)
+		if away != Vector2.ZERO:
+			_auto_dodge = 0.7
+			player.call("dodge_to", away)
+			return
+	_auto_t -= delta
+	if _auto_t > 0.0:
+		return
+	_auto_t = 0.12
+	if float(player.get("hp")) < float(player.get("max_hp")) * 0.45:
+		_auto_potion("hp")
+	elif float(player.get("mp")) < float(player.get("max_mp")) * 0.2:
+		_auto_potion("mp")
+	if player.get("flying") or not (player.get("nav_path") as Array).is_empty() and travel_goal != "":
+		return
+	var q := _auto_quest()
+	var in_field: bool = world.get("town") == null and (world.get("is_interior") != true or str(world.get("kind")) == "arena")
+	if not in_field:
+		if world.get("is_interior") == true or not (player.get("nav_path") as Array).is_empty():
+			return
+		if q.is_empty() or str(q.get("area", "")) == area_id:
+			hud.toast(Bridge.t("AUTO: tidak ada quest yang bisa dikerjakan di sini"))
+			set_auto(false)
+			return
+		go_quest(q)
+		_auto_t = 2.0
+		return
+	if not q.is_empty() and str(q.get("area", area_id)) != area_id and world.get("is_interior") != true and Areas.is_field(str(q.get("area", ""))):
+		if (player.get("nav_path") as Array).is_empty():
+			go_quest(q)
+			_auto_t = 2.0
+		return
+	var want := str(q.get("target", ""))
+	var best: Node3D = null
+	var bd := INF
+	for m in monsters:
+		var mn: Node3D = m
+		if not mn.get("alive"):
+			continue
+		var d := mn.position.distance_to(player.position)
+		var eng: bool = mn.get("engaged") and d < 14.0
+		if int(mn.get("rank")) > 0 and not eng and str(mn.get("mob")) != want:
+			continue   # boss tidak dicari sendiri, tetapi dilawan bila sudah menyerang
+		var is_want := want != "" and str(mn.get("mob")) == want
+		if not eng and not is_want and (want != "" or mn.position.distance_to(_auto_anchor) > AUTO_R):
+			continue
+		if in_safe_zone(mn.position):
+			continue
+		var score := d - (30.0 if eng else 0.0)
+		if score < bd:
+			bd = score
+			best = mn
+	if best == null:
+		if (player.get("nav_path") as Array).is_empty() and player.position.distance_to(_auto_anchor) > 6.0 and want == "":
+			walk_to(_auto_anchor, true)
+		_auto_t = 0.6
+		return
+	var gap := Vector2(best.position.x - player.position.x, best.position.z - player.position.z).length() - float(best.get("radius"))
+	var reach: float = float(player.get("cdata")["range"])
+	target = best
+	if gap > reach:
+		player.set("chase", best)
+		return
+	(player.get("nav_path") as Array).clear()
+	nav_goal = Vector3.INF
+	if float(player.get("busy")) > 0.0:
+		return
+	# skill yang siap dipakai lebih dulu, lalu serangan biasa
+	var sl: Array = player.get("slots")
+	var cds: Array = player.get("slot_cd")
+	var hurt := float(player.get("hp")) < float(player.get("max_hp")) * 0.6
+	for i in 4:
+		var d = sl[i]
+		if not (d is Dictionary) or float(cds[i]) > 0.0 or int(player.get("mp")) < int(d.get("mp", 0)):
+			continue
+		if float(d.get("mul", 1.0)) <= 0.0 and str(d.get("eff", "")) in ["HEAL", "GUARD"] and not hurt:
+			continue
+		if bool(d.get("self", false)) and float(d.get("mul", 1.0)) > 0.0 and gap > float(d.get("r", 0.0)) / 28.0:
+			continue
+		target_lock = best
+		player.call("cast_slot", i)
+		target_lock = null
+		_auto_t = 0.5
+		return
+	if float(player.get("skill_cd")) <= 0.0 and int(player.get("mp")) > int(player.get("max_mp")) * 0.3 and (str(player.get("cls")) != "CLERIC" or hurt or gap < 5.0):
+		player.call("skill")
+		_auto_t = 0.5
+		return
+	player.call("attack")
+
+func _auto_potion(b: String) -> void:
+	if float(player.get("potion_cd")) <= 0.0 and hud._bag_n(potion_of(b)) > 0:
+		player.call("use_item", potion_of(b))
+
+## Daftar badan yang tidak bisa ditembus di sekitar pemain (orang, monster, tunggangan).
+func _collect_bodies() -> void:
+	var out: Array = []
+	var pp := player.position
+	var add := func(n: Node3D, r: float) -> void:
+		var d := Vector2(n.position.x - pp.x, n.position.z - pp.z)
+		if d.length_squared() < 1600.0:
+			out.append([Vector2(n.position.x, n.position.z), r, n])
+	if player.get("alive") and not player.get("flying"):
+		add.call(player, 0.9 if player.get("mount_node") else 0.4)
+	for m in monsters:
+		if m.get("alive"):
+			add.call(m, float(m.get("radius")) * 0.75)
+	if _stack.is_empty():
+		for a in allies:
+			if a.get("alive"):
+				add.call(a, 0.35)
+		if mount_out:
+			add.call(mount_out, 0.9)
+		var tw = world.get("town")
+		if tw != null:
+			for v in tw.villagers:
+				add.call(v["node"], 0.4)
+		for e in npcs.entries:
+			var ep: Vector3 = e["pos"]
+			out.append([Vector2(ep.x, ep.z), 0.8 if e["board"] else 0.42, null])
+	world.set("bodies", out)
+
+## Rute ke titik tujuan yang memutar bila garis lurus terhalang.
 func plan_path(from: Vector3, to: Vector3) -> Array:
+	if world and world.has_method("find_path"):
+		var r: Array = world.call("find_path", from, to)
+		return r if not r.is_empty() else [to]
 	var tw = world.get("town") if world else null
 	if tw == null or (tw.graph_pts as Array).size() < 2:
 		return [to]
@@ -767,6 +938,7 @@ func setting_value(key: String):
 		"auto_target": return auto_target()
 		"cam": return int(setting("cam", 1))
 		"vibrate": return bool(setting("vibrate", true))
+		"text": return int(setting("text", 1))
 	return null
 
 const CAM_DIST := [6.5, 9.0, 12.5]
@@ -1109,6 +1281,8 @@ func on_button(b: String) -> void:
 			hud.call("toggle_panel", b)
 		"dodge":
 			player.call("dodge", hud.move, cam.get("yaw"))
+		"auto":
+			set_auto(not auto_on)
 		"exit":
 			Bridge.exit_world("")
 		"act":
@@ -1617,15 +1791,33 @@ func _process(delta: float) -> void:
 	if Bridge.smoke:
 		_smoke_step()
 	var stick: Vector2 = hud.move
+	_collect_bodies()
 	if hud.attack_held:
 		player.call("attack")
+	elif auto_on:
+		_auto_step(delta, stick)
 	player.set("climb", hud.call("climb_dir"))
 	player.call("update", delta, stick, cam.get("yaw"))
 	var tw = world.get("town")
 	if tw != null:
 		tw.player_pos = player.position
-	for m in monsters:
-		(m as Node3D).call("update", delta, player)
+	# monster jauh disembunyikan dan dihitung bergiliran supaya lapangan ramai tetap lancar
+	_tick += 1
+	var ppos := player.position
+	for i in monsters.size():
+		var mn: Node3D = monsters[i]
+		var far := mn.position.distance_squared_to(ppos)
+		if far > 4900.0 and not mn.get("engaged"):
+			mn.visible = false
+			if (_tick + i) % 12 == 0:
+				mn.call("update", delta * 12.0, player)
+			continue
+		mn.visible = true
+		if far > 1225.0 and not mn.get("engaged"):
+			if (_tick + i) % 3 == 0:
+				mn.call("update", delta * 3.0, player)
+			continue
+		mn.call("update", delta, player)
 	_update_pet(delta)
 	if mount_out:
 		mount_out.visible = _stack.is_empty()

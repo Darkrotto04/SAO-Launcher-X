@@ -635,6 +635,10 @@ def menu():
     put("ride", "ff9c6a", [(f(mane), "a"), (f(horse) * (Y > -0.74), "w"), (f(np.hypot(X - 0.10, Y - 0.30) - 0.045), "a")])
     pp = lambda cx, cy, s: np.minimum(np.hypot(X - cx, Y - cy - 0.26 * s) - 0.21 * s, np.where(Y > cy - 0.52 * s, box(cx, cy - 0.38 * s, 0.34 * s, 0.32 * s, 0.24 * s), 1.0))
     put("team", "5ab4ff", [(f(pp(-0.46, 0.10, 0.85)), "a"), (f(pp(0.46, 0.10, 0.85)), "a"), (f(pp(0, -0.06, 1.35) - 0.05), "g"), (f(pp(0, -0.06, 1.28)), "w")])
+    arc = lambda a0, a1: np.where((np.mod(np.arctan2(Y, X) - a0, 2 * np.pi) < (a1 - a0)), np.abs(np.hypot(X, Y) - 0.62) - 0.085, 1.0)
+    tip = lambda a, d: capsule((0.62 * np.cos(a) + 0.20 * np.cos(a), 0.62 * np.sin(a) + 0.20 * np.sin(a)), (0.62 * np.cos(a) + 0.26 * np.cos(a + d), 0.62 * np.sin(a) + 0.26 * np.sin(a + d)), 0.10, 0.02)
+    put("auto", "ffb63a", [(f(arc(0.35, 2.75)), "a"), (f(arc(3.49, 5.89)), "a"), (f(tip(2.85, 1.9)), "a"), (f(tip(5.99, 1.9)), "a"),
+                           (f(np.minimum(capsule((-0.24, -0.26), (0.20, 0.18), 0.065, 0.05), capsule((-0.26, -0.02), (-0.02, -0.26), 0.055))), "w"), (f(np.minimum(capsule((0.24, -0.26), (-0.20, 0.18), 0.065, 0.05), capsule((0.26, -0.02), (0.02, -0.26), 0.055))), "w")])
     put("event", "ff6a9a", [(f(box(0, -0.30, 0.50, 0.38, 0.10)), "g"), (f(box(0, 0.20, 0.60, 0.15, 0.08)), "w"), (f(box(0, -0.18, 0.075, 0.52, 0.03)), "w"),
                             (ring(np.hypot((X + 0.22) * 0.85, (Y - 0.52) * 1.25) - 0.19, 0.05), "a"), (ring(np.hypot((X - 0.22) * 0.85, (Y - 0.52) * 1.25) - 0.19, 0.05), "a")])
     put("mall", "ffb63a", [(f(np.minimum(capsule((-0.74, 0.52), (-0.50, 0.52), 0.055), capsule((-0.50, 0.52), (-0.28, -0.28), 0.055))), "w"), (f(np.maximum(box(0.16, 0.12, 0.50, 0.30, 0.08), -(X * 0.95 + 0.42 + (0.12 - Y) * -0.25))), "g"),

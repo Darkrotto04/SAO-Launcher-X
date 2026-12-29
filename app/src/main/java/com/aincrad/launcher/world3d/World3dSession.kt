@@ -27,6 +27,7 @@ object World3dSession {
             .put("outfit", pick(com.aincrad.launcher.domain.model.AvatarPalette.outfit, l.outfitColor))
             .put("style", l.hairStyle.name).put("gender", l.gender.name).put("race", l.race.name).put("hood", l.mageHood)
             .put("eyeStyle", l.eyeStyle.name).put("expression", l.expression.name).put("face", l.faceShape.name)
+            .put("body", l.body.name).put("tallness", l.bodyHeight.name).put("beard", l.beard.name)
     }
 
     fun build(c: CharacterState, area: WorldArea, gfx: Int, portraitDir: String): org.json.JSONObject {

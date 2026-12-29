@@ -1144,11 +1144,15 @@ class LauncherViewModel(
             .put("eyeStyles", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.EyeStyle.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
             .put("expressions", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Expression.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
             .put("faces", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.FaceShape.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
+            .put("bodies", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.BodyType.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
+            .put("heights", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.BodyHeight.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
+            .put("beards", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Beard.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
             .put("raceFree", raceFree)
         val idx = org.json.JSONObject()
             .put("hair", look.hairColor).put("skin", look.skinTone).put("eye", look.eyeColor).put("outfit", look.outfitColor)
             .put("style", look.hairStyle.name).put("gender", look.gender.name).put("race", look.race.name).put("hood", look.mageHood)
             .put("eyeStyle", look.eyeStyle.name).put("expression", look.expression.name).put("face", look.faceShape.name)
+            .put("body", look.body.name).put("tallness", look.bodyHeight.name).put("beard", look.beard.name)
         val s = session3D(WorldArea.PLAINS, c)
             .put("preview", true)
             .put("creator", true)
@@ -1177,6 +1181,9 @@ class LauncherViewModel(
             eyeStyle = en(o.optString("eyeStyle", base.eyeStyle.name), com.aincrad.launcher.domain.model.EyeStyle.entries.toTypedArray(), base.eyeStyle),
             expression = en(o.optString("expression", base.expression.name), com.aincrad.launcher.domain.model.Expression.entries.toTypedArray(), base.expression),
             faceShape = en(o.optString("face", base.faceShape.name), com.aincrad.launcher.domain.model.FaceShape.entries.toTypedArray(), base.faceShape),
+            body = en(o.optString("body", base.body.name), com.aincrad.launcher.domain.model.BodyType.entries.toTypedArray(), base.body),
+            bodyHeight = en(o.optString("tallness", base.bodyHeight.name), com.aincrad.launcher.domain.model.BodyHeight.entries.toTypedArray(), base.bodyHeight),
+            beard = en(o.optString("beard", base.beard.name), com.aincrad.launcher.domain.model.Beard.entries.toTypedArray(), base.beard),
         )
         if (world?.stage == WorldStage.CREATE && look3dSlot < 0) {
             updateWorld { it.copy(draftLook = look) }

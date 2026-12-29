@@ -85,13 +85,18 @@ func _wall_t(world: Node, a: Vector3, b: Vector3) -> float:
 	if list.size() != _houses_n or world.get_instance_id() != _houses_of:
 		_houses_n = list.size()
 		_houses_of = world.get_instance_id()
-		_houses = list.filter(func(c): return float(c[1]) >= 2.8 and float(c[1]) <= 6.0)
+		_houses = list.filter(func(c): return float(c[1]) >= 2.8 and float(c[1]) <= 9.0)
 	var a2 := Vector2(a.x, a.z)
 	var d := Vector2(b.x, b.z) - a2
 	var dd := d.length_squared()
 	var best := 1.0
 	if dd > 0.01:
 		for c in _houses:
+			if (c as Array).size() > 2:
+				var tb := _box_t(a2, d, c)
+				if tb < best and lerpf(a.y, b.y, tb) < float(world.call("height_at", c[0].x, c[0].y)) + 9.0:
+					best = tb
+				continue
 			var o: Vector2 = a2 - (c[0] as Vector2)
 			var r: float = float(c[1]) + 0.3
 			var cc := o.length_squared() - r * r
@@ -107,6 +112,29 @@ func _wall_t(world: Node, a: Vector3, b: Vector3) -> float:
 	# mendekat seketika, menjauh perlahan
 	_open = best if best < _open else lerpf(_open, best, 0.08)
 	return maxf(_open, 0.12)
+
+## Titik masuk garis a + d*t ke kotak rintangan (1 = tidak kena).
+static func _box_t(a: Vector2, d: Vector2, c: Array) -> float:
+	var cs := cos(c[3])
+	var sn := sin(c[3])
+	var v: Vector2 = a - c[0]
+	var o := Vector2(v.x * cs - v.y * sn, v.x * sn + v.y * cs)
+	var r := Vector2(d.x * cs - d.y * sn, d.x * sn + d.y * cs)
+	var hf: Vector2 = c[2] + Vector2(0.35, 0.35)
+	if absf(o.x) < hf.x and absf(o.y) < hf.y:
+		return 1.0
+	var t0 := 0.0
+	var t1 := 1.0
+	for i in 2:
+		if absf(r[i]) < 0.0001:
+			if absf(o[i]) > hf[i]:
+				return 1.0
+			continue
+		var x0 := (-hf[i] - o[i]) / r[i]
+		var x1 := (hf[i] - o[i]) / r[i]
+		t0 = maxf(t0, minf(x0, x1))
+		t1 = minf(t1, maxf(x0, x1))
+	return t0 if t0 < t1 else 1.0
 
 ## Arah depan kamera di bidang datar, untuk gerak relatif kamera.
 func move_yaw() -> float:

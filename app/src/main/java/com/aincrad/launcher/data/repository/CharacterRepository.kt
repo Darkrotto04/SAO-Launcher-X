@@ -1072,6 +1072,9 @@ class CharacterRepository(context: Context) {
             prefs[KEY_EYE_STYLE] = look.eyeStyle.name
             prefs[KEY_EXPR] = look.expression.name
             prefs[KEY_FACE] = look.faceShape.name
+            prefs[KEY_BODY] = look.body.name
+            prefs[KEY_BODY_HEIGHT] = look.bodyHeight.name
+            prefs[KEY_BEARD] = look.beard.name
             prefs[KEY_CREATED] = true
         }
     }
@@ -1161,6 +1164,9 @@ class CharacterRepository(context: Context) {
                 eyeStyle = EyeStyle.entries.firstOrNull { it.name == prefs[KEY_EYE_STYLE] } ?: EyeStyle.ROUND,
                 expression = Expression.entries.firstOrNull { it.name == prefs[KEY_EXPR] } ?: Expression.SMILE,
                 faceShape = FaceShape.entries.firstOrNull { it.name == prefs[KEY_FACE] } ?: FaceShape.ROUND,
+                body = com.aincrad.launcher.domain.model.BodyType.entries.firstOrNull { it.name == prefs[KEY_BODY] } ?: com.aincrad.launcher.domain.model.BodyType.IDEAL,
+                bodyHeight = com.aincrad.launcher.domain.model.BodyHeight.entries.firstOrNull { it.name == prefs[KEY_BODY_HEIGHT] } ?: com.aincrad.launcher.domain.model.BodyHeight.MEDIUM,
+                beard = com.aincrad.launcher.domain.model.Beard.entries.firstOrNull { it.name == prefs[KEY_BEARD] } ?: com.aincrad.launcher.domain.model.Beard.NONE,
             ),
             hasCreatedCharacter = prefs[KEY_CREATED] ?: false,
             bag = decodeBag(prefs),
@@ -1301,6 +1307,9 @@ class CharacterRepository(context: Context) {
         val KEY_EYE_STYLE = stringPreferencesKey("eye_style")
         val KEY_EXPR = stringPreferencesKey("expression")
         val KEY_FACE = stringPreferencesKey("face_shape")
+        val KEY_BODY = stringPreferencesKey("body_type")
+        val KEY_BODY_HEIGHT = stringPreferencesKey("body_height")
+        val KEY_BEARD = stringPreferencesKey("beard")
         val KEY_MOUNT = stringPreferencesKey("active_mount")
         val KEY_CLASS_RANK = intPreferencesKey("class_rank")
         val KEY_CLASS_BRANCH = stringPreferencesKey("class_branch")

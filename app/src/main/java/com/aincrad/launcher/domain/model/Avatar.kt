@@ -100,6 +100,13 @@ enum class Expression(val label: String) { SMILE("Senyum"), NEUTRAL("Datar"), GR
 
 enum class FaceShape(val label: String) { ROUND("Bulat"), OVAL("Oval"), SLIM("Tirus") }
 
+/** Bentuk badan, tinggi, serta kumis/jenggot (model 3D: godot/scripts/bodyshape.gd). */
+enum class BodyType(val label: String) { SLIM("Langsing"), IDEAL("Ideal"), MUSCULAR("Kekar"), CHUBBY("Agak gemuk"), FAT("Gemuk") }
+
+enum class BodyHeight(val label: String) { SHORT("Pendek"), MEDIUM("Sedang"), TALL("Tinggi") }
+
+enum class Beard(val label: String) { NONE("Tanpa"), MUSTACHE("Kumis"), GOATEE("Janggut tipis"), FULL("Jenggot penuh"), LONG("Jenggot panjang") }
+
 /** Palet warna yang bisa dipilih (ARGB). */
 object AvatarPalette {
     val hair = listOf(
@@ -127,6 +134,9 @@ data class AvatarLook(
     val eyeStyle: EyeStyle = EyeStyle.ROUND,
     val expression: Expression = Expression.SMILE,
     val faceShape: FaceShape = FaceShape.ROUND,
+    val body: BodyType = BodyType.IDEAL,
+    val bodyHeight: BodyHeight = BodyHeight.MEDIUM,
+    val beard: Beard = Beard.NONE,
     /** Khusus Mage: false = topi penyihir, true = jubah bertudung. */
     val mageHood: Boolean = false,
     /**

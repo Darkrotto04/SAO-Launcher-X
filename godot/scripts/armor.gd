@@ -86,7 +86,7 @@ static func shell(key: String, sk: Skeleton3D, mi: MeshInstance3D, part: String)
 	var hand: Vector3 = g.call("L_Hand")
 	var knee: Vector3 = g.call("L_LowerLeg")
 	var foot: Vector3 = g.call("L_Foot")
-	var y0 := lerpf(hips.y, chest.y, 0.42)
+	var y0 := lerpf(hips.y, chest.y, 0.20 if key.ends_with("|FAT") or key.ends_with("|CHUBBY") else 0.42)
 	var y1 := neck.y - 0.028
 	var x1 := arm.x * 0.96
 	var gx := lerpf(elbow.x, hand.x, 0.30)
@@ -362,7 +362,7 @@ static func make(v: Node3D, sk: Skeleton3D, key: String, look: Dictionary, cls: 
 			"PAULDRON":
 				for sd in [-1.0, 1.0]:
 					var at2 := _at(sk, "L_UpperArm" if sd > 0.0 else "R_UpperArm")
-					pauldron(r, sd, at2, 0.86 if female else 1.0, cloth)
+					pauldron(r, sd, at2, (0.86 if female else 1.0) * (1.0 + float(v.get("_girth")) * 0.9), cloth)
 					nodes.append(at2)
 			"BOOTS":
 				for sd in [-1.0, 1.0]:
@@ -377,16 +377,16 @@ static func make(v: Node3D, sk: Skeleton3D, key: String, look: Dictionary, cls: 
 				# sabuk berpelat di pinggul (tasset) dan permata dada
 				if not cloth:
 					var at4 := _at(sk, "C_Hips")
-					var hw := 0.158 if not female else 0.150
+					var hw: float = (0.158 if not female else 0.150) + float(v.get("hip_add"))
 					var ty: float = 0.105 if not female else 0.060
 					for k in 6:
 						var a0 := [0.62, 1.40, 2.30, -0.62, -1.40, -2.30][k] as float
-						_add(at4, surf("tas%d%d" % [k, int(female)], 6, 6, func(u: float, w: float) -> Array:
+						_add(at4, surf("tas%d%d%s" % [k, int(female), key], 6, 6, func(u: float, w: float) -> Array:
 							var a := a0 + (u - 0.5) * 0.72
 							var rr := hw + 0.012 + 0.045 * w
 							var y := ty - w * 0.19 - 0.022 * w * sin(u * PI)
 							return [Vector3(sin(a) * rr, y, cos(a) * rr * 0.86), minf(minf(u, 1.0 - u) * 0.12, (1.0 - w) * 0.19)]), mat(r, 0.0, 0.009))
-					_add(at4, surf("belt%d" % int(female), 32, 2, func(u: float, w: float) -> Array:
+					_add(at4, surf("belt%d%s" % [int(female), key], 32, 2, func(u: float, w: float) -> Array:
 						var a := u * TAU
 						return [Vector3(sin(a) * (hw + 0.006), ty + 0.012 - w * 0.034, cos(a) * (hw + 0.006) * 0.86), 0.0 if w != 0.5 else 0.02]), mat("COMMON", 1.0, 0.004))
 					nodes.append(at4)

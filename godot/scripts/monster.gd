@@ -507,14 +507,20 @@ func _step_toward(target: Vector3, spd: float, delta: float) -> bool:
 	var np := Vector2(position.x, position.z) + step
 	var blocked: bool = world.call("blocked_by_solid", np, radius * 0.7)
 	if blocked:
-		# belok mengitari rintangan
+		# meluncur di sepanjang dinding, atau belok mengitari rintangan
+		var slid: Vector2 = world.call("push_out", np, radius * 0.7)
+		if slid.distance_to(Vector2(position.x, position.z)) > step.length() * 0.35 and (slid - Vector2(position.x, position.z)).dot(dir) > 0.0 and world.call("walkable", slid.x, slid.y):
+			np = slid
+			blocked = false
+	if blocked:
 		for ang in [0.8, -0.8, 1.5, -1.5]:
 			var alt := Vector2(position.x, position.z) + step.rotated(ang)
 			if not world.call("blocked_by_solid", alt, radius * 0.7) and world.call("walkable", alt.x, alt.y):
 				np = alt
 				blocked = false
 				break
-	if blocked or not world.call("walkable", np.x, np.y):
+	np = world.call("push_dynamic", np, radius * 0.75, self)
+	if blocked or not world.call("walkable", np.x, np.y) or world.call("blocked_by_solid", np, radius * 0.5):
 		return false
 	position.x = np.x
 	position.z = np.y
@@ -540,7 +546,7 @@ func _cast_skill(player: Node3D) -> void:
 			fx.call("ring", p, Color(1.0, 0.35, 0.1), r, 0.35)
 			if pl.get("alive") and Vector2(pl.position.x - p.x, pl.position.z - p.z).length() < r:
 				pl.call("hurt", _roll_damage(1.8), p)
-		)
+		, true)
 	_play(["2H_Melee_Attack_Spin", "1H_Melee_Attack_Jump_Chop", "Spellcast_Raise", "1H_Melee_Attack_Chop"], 0.1, 1.0, true)
 
 func _play_attack() -> void:

@@ -2783,6 +2783,16 @@ object L {
         m["ATK +12% selama 5 menit."] = "ATK +12% for 5 minutes."
         m["Tonik Baja"] = "Steel Tonic"
         m["DEF +15% selama 5 menit."] = "DEF +15% for 5 minutes."
+        m["Langsing"] = "Slim"
+        m["Ideal"] = "Average"
+        m["Kekar"] = "Muscular"
+        m["Agak gemuk"] = "Chubby"
+        m["Gemuk"] = "Heavy"
+        m["Tanpa"] = "None"
+        m["Kumis"] = "Moustache"
+        m["Janggut tipis"] = "Goatee"
+        m["Jenggot penuh"] = "Full beard"
+        m["Jenggot panjang"] = "Long beard"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

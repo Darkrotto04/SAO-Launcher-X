@@ -204,7 +204,28 @@ build and release, and the rules the owner has set.
 - Box rotation: use `Basis(UP, rot) * Basis().scaled(size)`; `Basis(...).scaled()` scales in the parent space and skews rotated boxes.
 - The camera stops in front of houses (`cam._wall_t`).
 
+## Collisions, AUTO mode, skill effects, body shapes (since v1.0.173)
+
+- Collisions: solids are circles `[c, r]` or oriented boxes `[c, r, half, rot]` in `world.gd`; `auto_solid`/`_scan_solids` (fields) and `town._auto_solids`
+  derive them from the placed meshes. `push_out` = objects, `push_dynamic(p, radius, me)` = living bodies (`bodies`, refilled each frame by
+  `main._collect_bodies`: player, NPCs, monsters, party, mount, pet). Player, monsters, party, mount and pet all use both. Bushes stay passable.
+- Navigation: `world._nav` (AStarGrid2D, 2 m cells, filled a few rows per frame) and `world.find_path(from, to)`; used by auto-walk, chase and `main.plan_path`.
+  Interact points must stay reachable (all doors, NPCs and gates).
+- Ponds: water collision equals the drawn water surface and the terrain never hides it, so map and field agree.
+- AUTO (`main.set_auto`, `_auto_step`): hunts the target of a running KILL quest (travels to its area), otherwise monsters within `AUTO_R`; uses the active
+  skill group, basic skill and potions, dodges boss circles, pauses 1.2 s when the joystick is touched. Bosses are only fought when they attack or are the target.
+- Monsters: 9/13/15 per zone, 5-10 minions around each boss, camps (`_boss_camps`). Distant monsters update less often and are hidden beyond 70 m.
+- `skillfx.gd`: `play(id, ctx)` holds one choreography per scroll skill, job skill and basic skill; `support(id, eff, col)` for buffs.
+  A new skill needs an entry there. Damage is dealt in parts through `player._deal(..., parts)`.
+- HUD: `_fs()` scales text (setting "Ukuran tulisan"); hub icons in two rows left of the minimap, QUEST/MAP/BAG/AUTO under it; area and floor maps are
+  transparent (`_map_a`), the World Map is not.
+- `bodyshape.gd`: body types SLIM/IDEAL/MUSCULAR/CHUBBY/FAT move the vertices of the `Body` mesh with one position-based field, so skin, clothes and the
+  armour shells (cut from the result) stay aligned; `tallness` SHORT/MEDIUM/TALL; beards (`beard` MUSTACHE/GOATEE/FULL/LONG) are cut from the face mesh.
+  Kotlin: `BodyType`, `BodyHeight`, `Beard` in `AvatarLook` (keys `body_type`, `body_height`, `beard`); editor tab BADAN in `creator.gd`; random for NPCs in `people.gd`.
+
 ## Last released
+
+- v1.0.173 (2026-12-30): **Collisions and path finding, AUTO mode, skill choreography for every job, larger HUD, crowded camps, body shapes and beards.** See the section above.
 
 - v1.0.172 (2026-12-30): **Realistic environment and buildings.** See the section above.
 
