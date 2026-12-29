@@ -152,7 +152,7 @@ build and release, and the rules the owner has set.
 
 ## 3D character models (released in v1.0.166, owner request 2026-12-29)
 
-- Player, party, NPCs and Floor 1 bosses use anime models built from the VRoid sample models (CC0, VRoid Project / pixiv; the licence is checked
+- Player, party and NPCs use anime models built from the VRoid sample models (CC0, VRoid Project / pixiv; the licence is checked
   from the VRM metadata). Normal monsters keep the old models. The owner will review monsters later.
 - Assets: `tools/fetch_vroid.sh` (pinned commit of `madjin/vrm-samples`) runs `tools/make_vroid.py`, which writes light GLBs to `godot/assets/vroid/`
   (git-ignored): `body_<m|f>[_robe]`, `hair_<style>`, `ears_cat`. The tool also makes the own shapes: morphs `SAO_EyeTilt/EyeBig/FaceSlim/FaceRound`,
@@ -161,7 +161,7 @@ build and release, and the rules the owner has set.
   copies its pose to the VRoid skeleton each frame (both rest in T-pose), plants the feet, and moves weapons into the hands under the same node names,
   so trails, rarity glow and hide toggles keep working. Hair/cape sway in shaders, blinking, mood faces (attack, hit, cheer, down). `npc = true` lowers the
   update rate with distance.
-- `godot/scripts/people.gd`: looks of named NPCs (`NAMED`), random but stable looks from the name, and `BOSS` (all Floor 1 bosses; beast bosses appear in a human form).
+- `godot/scripts/people.gd`: looks of named NPCs (`NAMED`), random but stable looks from the name. Bosses are monsters again since v1.0.171 (`boss_rig.gd`, see "Last released").
 - Look session keys added: `eyeStyle`, `expression`, `face` (also in the 3D editor, tab WAJAH). Party members send their own `look`.
 - Armour (`godot/scripts/armor.gd`): chest plate, gloves and boots are shells taken from the body mesh itself (cut by rest-pose position, pushed out along
   smoothed normals, skin weights kept), so they always fit; helmets per class (`HELM`), pauldrons, tassets and knee caps are generated and attached to bones.
@@ -177,7 +177,22 @@ build and release, and the rules the owner has set.
   Panel TUNGGANGAN & PET: status, 3 gear slots, skill slots. Events `petGear`, `petSkill`. Pet skills are not used in the 2D field.
 - Not done: bosses of Floor 2/3 (still 2D only).
 
+## 3D conversations, quests and items (since v1.0.171)
+
+- All NPC conversations and services run inside the 3D world; the old hand-off to the 2D city (`openService`, `EXTRA_SERVICE`) is removed.
+  - Kotlin: `world3d/NpcScripts.kt` is a stateless dialog engine (`run(repo, npc, pick, input, area)`, `marks`, `questJson`, `npcs3d`). NPC ids: `elder`, side-giver keys, `ROLE:<NpcRole>`.
+  - Bridge: `World3dProvider.kt` (ContentProvider, not exported, main process) answers `SaoBridgePlugin.service(json)` / `serviceReply()` from `:world3d`; `World3dSync.kt` applies events in order under a mutex.
+  - Godot: `npcs.gd` places NPCs, marks ("!" = quest available, "?" = quest running, nothing = done), gather nodes and find pillars; `main.talk_npc/ask_npc/_poll_service/_run_cmd`; `hud.gd` draws the dialog (close with the cross at the top right, options stacked vertically).
+  - Quest panel in 3D holds the whole 2D quest log; quests on Floor 2/3 are marked as not available in 3D.
+- Items: `GoodKind` {POTION, ETHER, ELIXIR, TONIC, MATERIAL} with hp/mp/atk/def/min level in `GoodDef`.
+- GM account: the character named "Darkrotto" gets all stats x3 (`CharacterState.isGm` / `gmMul`).
+- Skill slots: 6 groups of 4 (`SKILL_GROUPS`, `SKILL_SLOTS` = 24, repo `setScrollSlot` 0..23); a skill can sit in one slot only. The 2D field still uses the first 4.
+- Mounts are first summoned (`mount_out.gd`), then ridden with NAIK; pets are summoned or returned to the bag.
+- Weapons: `weapons.gd` maps item ids to the meshes in `godot/weapons` (Quaternius, CC0); metal colour by rarity. HUD art: `tools/make_skill_art.py`.
+
 ## Last released
+
+- v1.0.171 (2026-12-29): **NPC talk fully in 3D, quest marks, monster bosses, new weapons, skill groups, summon.** See the section above. Mini bosses are 3.3-4.2 m, final bosses 5.6-6.6 m, with armour, weapons and own colours (`boss_rig.gd`, meshes in `godot/monsters` + `CREDITS.txt`).
 
 - v1.0.170 (2026-12-29): **Face zoom, flight pose, in-field skill change, face in the 3D HUD.**
   - `cam.gd`: `MIN_DIST` 0.5; below 5 m the look point moves to the player's face (`head_y` from `player.face_height()`), also while riding.
