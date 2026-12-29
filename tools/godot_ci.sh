@@ -36,7 +36,7 @@ grep -q "SMOKE OK" smoke.log || { echo "::error::smoke test tidak selesai"; exit
 if [ -n "${SAO_SHOTS:-}" ]; then
   mkdir -p "$SAO_SHOTS"
   set +e
-  xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
+  timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
     --resolution 1280x720 --quit-after 9000 -- --smoke > shots.log 2>&1
   set -e
   grep -E "SMOKE|SHADER ERROR|SCRIPT ERROR|ERROR" shots.log | head -60 || true
