@@ -270,7 +270,7 @@ fun Char3dStage(
                         val pan = e.calculatePan()
                         val h = size.height.toFloat()
                         if (e.changes.count { it.pressed } >= 2) {
-                            val z = (zoom * e.calculateZoom()).coerceIn(1f, 3f)
+                            val z = (zoom * e.calculateZoom()).coerceIn(1f, 4f)
                             val c = e.calculateCentroid(useCurrent = false) - anchor(size.width.toFloat(), h)
                             shift = clampShift(c - (c - shift) * (z / zoom) + pan, z, h)
                             zoom = z

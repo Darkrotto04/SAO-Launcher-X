@@ -47,6 +47,7 @@ var _skel: Skeleton3D = null
 var _bone := {}
 var _fix := {}
 ## Melirik: sesekali menoleh ke kiri/kanan saat diam, lurus ke depan saat bergerak.
+var _cruise := 0.0        # 1 = terbang melaju (dihaluskan)
 var _look := 0.0
 var _look_to := 0.0
 var _look_t := 1.5
@@ -332,6 +333,14 @@ func _glance(delta: float) -> void:
 			_look_t = randf_range(1.0, 2.2)
 	_look = lerpf(_look, _look_to, clampf(delta * (6.0 if moving > 0.3 else 2.6), 0.0, 1.0))
 
+## Leher & kepala: yaw dulu, lalu pitch/roll terhadap arah depan badan. acc = yaw koreksi tulang induknya,
+## supaya kepala yang pose dasarnya menoleh tetap mengangguk ke depan, bukan miring.
+func _rot_neck(b: String, pitch: float, yaw: float, roll: float, acc: float) -> void:
+	var i: int = _bone.get(b, -1)
+	if i >= 0:
+		var y := Quaternion(Vector3.UP, acc)
+		_skel.set_bone_pose_rotation(i, y.inverse() * Quaternion.from_euler(Vector3(pitch, 0, roll)) * y * Quaternion(Vector3.UP, yaw))
+
 ## Gerakan menyerang / memakai skill (pet, tunggangan mengaum).
 func strike() -> void:
 	_strike = 0.7
@@ -370,8 +379,9 @@ func _pose(delta: float, fast: float) -> void:
 		var sw := -sin(ph) * 0.42 * w
 		var lift := maxf(0.0, cos(ph)) * 0.55 * w
 		var front: bool = float(lg[2]) > 0.0
-		_rot(str(lg[0]) + "1", sw + air * (0.35 if front else 0.65), 0, 0)
-		_rot(str(lg[0]) + "2", lift + air * (0.45 if front else 0.35), 0, 0)
+		# di udara: kaki depan ditarik ke dada (lutut maju, cakar terlipat), kaki belakang lurus ke belakang
+		_rot(str(lg[0]) + "1", sw + air * (-0.80 if front else 0.75), 0, 0)
+		_rot(str(lg[0]) + "2", lift + air * (1.85 if front else 0.40), 0, 0)
 	# badan & leher
 	var bob := absf(sin(_gait)) * 0.07 * w
 	var beat := _t * (11.0 if small else 4.2)
@@ -383,10 +393,15 @@ func _pose(delta: float, fast: float) -> void:
 	_rot("spine", 0, sin(_gait) * 0.03 * w)
 	_rot("chest", 0.01 * br, -sin(_gait) * 0.03 * w)
 	_glance(delta)
+	_cruise = lerpf(_cruise, moving * fly, clampf(delta * 2.5, 0.0, 1.0))
+	var hang := fly - _cruise     # terbang diam di tempat: kepala mendongak
 	var sway := sin(_t * 0.6) * 0.03 * (1.0 - moving)
-	_rot("neck1", 0.025 * br + sin(_gait * 2.0) * 0.05 * w + 0.22 * fly + st * 0.35, _yaw_fix("neck1") + _look * 0.3 + sway)
-	_rot("neck2", 0.02 * br + 0.14 * fly + st * 0.2, _yaw_fix("neck2") + _look * 0.35 + sway)
-	_rot("head", -0.03 * br - 0.2 * fly - st * 0.25 + absf(_look) * 0.08, _yaw_fix("head") + _look * 0.45, _look * 0.10)
+	# melaju: leher menjulur ke depan dan kepala tetap datar
+	var acc := _yaw_fix("neck1")
+	_rot_neck("neck1", 0.025 * br + sin(_gait * 2.0) * 0.05 * w + 0.55 * _cruise - 0.06 * hang + st * 0.35, _yaw_fix("neck1") + _look * 0.3 + sway, 0.0, 0.0)
+	_rot_neck("neck2", 0.02 * br + 0.40 * _cruise - 0.10 * hang + st * 0.2, _yaw_fix("neck2") + _look * 0.35 + sway, 0.0, acc)
+	acc += _yaw_fix("neck2")
+	_rot_neck("head", -0.03 * br - 0.70 * _cruise - 0.32 * hang - st * 0.25 + absf(_look) * 0.08, _yaw_fix("head") + _look * 0.45, _look * 0.10, acc)
 	for i in 5:
 		var a := 0.07 + 0.05 * moving
 		_rot("tail%d" % (i + 1), sin(beat * 0.5 - i * 0.7) * 0.06 * air, sin(_t * (1.4 + 2.2 * moving) - i * 0.8) * a)

@@ -1142,6 +1142,16 @@ func dismount() -> void:
 		if v:
 			v.set("astride", 0.0)
 
+## Tinggi wajah di atas titik pijak (untuk zoom dekat), termasuk saat duduk di tunggangan.
+func face_height() -> float:
+	var h := 1.5
+	var v := Vroid.of(model) if model else null
+	if v:
+		h = float(v.call("head_height")) + 0.03
+	if mount_node and model:
+		h += model.position.y - 0.62
+	return h
+
 ## Senjata disimpan selama menunggang.
 func _show_weapons(on: bool) -> void:
 	var v := Vroid.of(model)

@@ -179,6 +179,11 @@ build and release, and the rules the owner has set.
 
 ## Last released
 
+- v1.0.170 (2026-12-29): **Face zoom, flight pose, in-field skill change, face in the 3D HUD.**
+  - `cam.gd`: `MIN_DIST` 0.5; below 5 m the look point moves to the player's face (`head_y` from `player.face_height()`), also while riding.
+  - `beast.gd` in the air: front legs folded to the chest, hind legs back; `_cruise` stretches the neck forward when moving, hovering raises the head. `_rot_neck` applies pitch in body space so models with a turned rest pose nod correctly.
+  - HUD: empty skill slot tapped or a filled one held 0.55 s opens `_slot_pick` (play continues outside the panel). `assign_slot` keeps the slot cooldown, so swapping does not reset it.
+  - HUD portrait uses `head.webp` (`load_face`, `_draw_face`, reloaded after each portrait bake); class letter only until it exists.
 - v1.0.169 (2026-12-29): **Status window with a full-height 3D character, new HUD face, 3D editor everywhere.**
   - `SaoCharacterDialog` is full screen: `Char3dStage` (drag = rotate, pinch = zoom up to 3x, double tap = face/body) on the left, glass panel with the data on the right; portrait and landscape layouts (`wide`).
   - Portraits (`portrait.gd` / `Char3dFrames` VERSION 3): extra `hd_<i>.webp` (1400x1600) for the stage, `head.webp` is an orthographic head + neck (`HEAD_SPAN`, `HEAD_BELOW` must match the Kotlin constants). Compression runs in WorkerThreadPool.

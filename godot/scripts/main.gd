@@ -118,6 +118,7 @@ func _ready() -> void:
 	add_child(layer)
 	hud = HudScript.new()
 	hud.main = self
+	hud.load_face()
 	layer.add_child(hud)
 	gold = int(Bridge.session.get("gold", 0))
 	inn = InnScript.new(self)
@@ -661,6 +662,7 @@ func _bake_portrait() -> void:
 		return
 	_pb_node = load("res://scripts/portrait.gd").new()
 	add_child(_pb_node)
+	_pb_node.tree_exited.connect(func(): hud.call("load_face"))
 	_pb_node.call("run", Bridge.session, dir)
 
 func _refresh_gear_look() -> void:
@@ -694,11 +696,15 @@ func assign_slot(i: int, id: String) -> void:
 			d = it.duplicate()
 	if d.is_empty():
 		return
+	# jeda skill ikut slotnya: ganti skill di tengah pertarungan tidak menghapus cooldown
+	var cds: Array = player.get("slot_cd")
 	for k in 4:
 		if k != i and slots[k] is Dictionary and str(slots[k].get("id", "")) == id:
 			slots[k] = slots[i]
+			var c0 = cds[k]
+			cds[k] = cds[i]
+			cds[i] = c0
 	slots[i] = d
-	(player.get("slot_cd") as Array)[i] = 0.0
 	Bridge.report_event({"slot": {"i": i, "id": id}})
 	hud.feed("✦ %s → Slot %d" % [str(d.get("name", "")), i + 1])
 
@@ -1369,6 +1375,7 @@ func _process(delta: float) -> void:
 	world.call("update_grass", player.position)
 	world.call("spin_gates", delta)
 	var mn: Node3D = player.get("mount_node")
+	cam.set("head_y", player.call("face_height"))
 	cam.set("ride_to", (float(mn.get("saddle")) * 1.4 + (4.0 if player.get("flying") else 0.0)) if mn else 0.0)
 	cam.call("update", delta, player.position, world)
 
@@ -1578,7 +1585,10 @@ func _smoke_step() -> void:
 		if area_id == "PLAINS":
 			if _smoke_f == 52:
 				_smoke_pinch()
+				hud.call("open_slot_pick", 2)
 			elif _smoke_f == 53:
+				_shot("HUD_slotpick")
+				hud.call("open_slot_pick", -1)
 				hud.call("toggle_panel", "status")
 			elif _smoke_f == 55:
 				_shot("HUD_char")
@@ -1658,6 +1668,9 @@ func _smoke_step() -> void:
 				_shot("PLAINS_mount")
 				ride("")
 				player.call("attack")
+				cam.set("dist", 0.75)
+				cam.set("yaw", float(player.get("yaw")) + 0.35)
+				cam.set("pitch", 0.08)
 			elif _smoke_f == 68:
 				_shot("PLAINS_slash")
 				player.call("jump")

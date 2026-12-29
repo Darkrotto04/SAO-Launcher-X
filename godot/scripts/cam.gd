@@ -12,14 +12,16 @@ var _shake := 0.0
 ## Mundur & naik sedikit saat menunggang (dihaluskan)
 var ride := 0.0
 var ride_to := 0.0
+## Tinggi kepala pemain di atas titik fokus (m): dituju kamera saat zoom dekat.
+var head_y := 1.5
 
-const MIN_DIST := 2.6
+const MIN_DIST := 0.5     # sedekat wajah: ekspresi terlihat
 const MAX_DIST := 28.0
 
 func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 62.0
-	cam.near = 0.15
+	cam.near = 0.08
 	cam.far = 700.0
 	cam.current = true
 	add_child(cam)
@@ -49,8 +51,11 @@ func update(delta: float, target: Vector3, world: Node3D) -> void:
 	_place(world)
 
 func _place(world: Node3D) -> void:
-	var look := focus + Vector3(0, 1.4 + ride * 0.45, 0)
-	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * (_d + ride)
+	# makin dekat makin mengarah ke wajah, dan jarak tambahan saat menunggang menghilang
+	var face := 1.0 - smoothstep(1.6, 5.0, _d)
+	var far := ride * (1.0 - face)
+	var look := focus + Vector3(0, lerpf(1.4 + ride * 0.45, head_y, face), 0)
+	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * (_d + far)
 	var p := look + off
 	if world:
 		# jangan masuk ke dalam bukit: periksa beberapa titik di sepanjang garis pandang
@@ -58,8 +63,9 @@ func _place(world: Node3D) -> void:
 			var t := 0.25 + k * 0.25
 			var q := look.lerp(p, t)
 			var g: float = world.call("height_at", q.x, q.z)
-			if q.y < g + 0.6:
-				p.y += (g + 0.6 - q.y) / t
+			var gap := lerpf(0.6, 0.15, face)
+			if q.y < g + gap:
+				p.y += (g + gap - q.y) / t
 	if _shake > 0.0:
 		p += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake * 0.35
 	cam.global_position = p

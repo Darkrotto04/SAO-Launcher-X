@@ -166,6 +166,7 @@ var _view_drag := -1
 var _chat: Array = []      # log [text, warna, umur]
 
 func toggle_panel(id: String) -> void:
+	_slot_pick = -1
 	if id == "map":
 		id = "fmap"
 	if id == "fmap" and panel != "fmap":
@@ -464,6 +465,9 @@ func _press(idx: int, p: Vector2) -> void:
 	if _modal_press(p) or _panel_press(p):
 		queue_redraw()
 		return
+	if _slot_pick_press(p):
+		queue_redraw()
+		return
 	if _left_press(p):
 		queue_redraw()
 		return
@@ -475,9 +479,14 @@ func _press(idx: int, p: Vector2) -> void:
 	var b := _hit_button(p)
 	if b != "":
 		_touch[idx] = {"role": b, "pos": p, "start": p}
+		if b.length() == 2 and b[0] == "s" and not ((main.get("player").get("slots") as Array)[int(b[1]) - 1] is Dictionary):
+			_touch.erase(idx)
+			open_slot_pick(int(b[1]) - 1)
+			queue_redraw()
+			return
 		if b in AIMABLE:
 			# skill: ketuk = cast biasa, geser = bidik arah/area lalu lepas untuk cast
-			_aim[idx] = {"id": b, "start": _btn(b)[0], "vec": Vector2.ZERO}
+			_aim[idx] = {"id": b, "start": _btn(b)[0], "vec": Vector2.ZERO, "at": Time.get_ticks_msec()}
 			queue_redraw()
 			return
 		if b == "attack":
@@ -612,6 +621,15 @@ func _process(delta: float) -> void:
 	if main and main.get("player"):
 		_layout()
 	_tick_beast(delta)
+	# tahan tombol skill tanpa digeser = ganti skill slot itu
+	for k in _aim.keys():
+		var am: Dictionary = _aim[k]
+		if str(am["id"]) != "skill" and (am["vec"] as Vector2).length() < 14.0 and Time.get_ticks_msec() - int(am.get("at", 0)) > 550:
+			_aim.erase(k)
+			_touch.erase(k)
+			main.call("aim_hide")
+			open_slot_pick(int(str(am["id"])[1]) - 1)
+			Bridge.vibrate(25)
 	_fade = maxf(_fade - delta * 0.4, 0.0)
 	for c in _chat:
 		c[2] = float(c[2]) + delta
@@ -771,6 +789,7 @@ func _draw() -> void:
 		draw_rect(lr, Color(0.03, 0.06, 0.12, 0.85))
 		draw_rect(lr, Color(0.45, 0.9, 1.0, 0.8), false, 1.5)
 		_txt(lr.position + Vector2(0, 21), lab, 17, Color(0.85, 0.97, 1.0), HORIZONTAL_ALIGNMENT_CENTER, tw)
+	_draw_slot_pick(s, p)
 	_draw_panel(s, p)
 	_draw_modals()
 
@@ -889,21 +908,156 @@ func _bag_n(id: String) -> int:
 const CLASS_ICON := {"KNIGHT": "K", "SWORDSMAN": "S", "ASSASSIN": "A", "ARCHER": "R", "MAGE": "M", "CLERIC": "C"}
 
 ## Potret bulat dengan cincin EXP, nama/LV/job, bar HP & MP, dan ikon buff di bawahnya.
+# --- potret wajah pemain (head.webp dari portrait.gd; ukuran lingkaran sama dengan OwnHeadBadge di launcher)
+const PortraitScript = preload("res://scripts/portrait.gd")
+const FACE_CIRCLE := 0.30   # garis tengah lingkaran (m)
+const FACE_BELOW := 0.17    # tepi bawah lingkaran di bawah tulang kepala (m)
+var _face: ImageTexture = null
+
+func load_face() -> void:
+	var dir := str(Bridge.session.get("portraitDir", ""))
+	if dir == "" or not FileAccess.file_exists(dir + "/head.webp"):
+		return
+	# potret versi lama berbingkai lain: tunggu yang baru
+	if FileAccess.get_file_as_string(dir + "/ver.txt").strip_edges() != PortraitScript.VERSION:
+		return
+	var im := Image.new()
+	if im.load_webp_from_buffer(FileAccess.get_file_as_bytes(dir + "/head.webp")) != OK:
+		return
+	im.generate_mipmaps()
+	_face = ImageTexture.create_from_image(im)
+
+## Wajah di dalam lingkaran; rambut keluar di atas dan samping, leher terpotong tepi bawah lingkaran.
+func _draw_face(c: Vector2, r: float) -> void:
+	var h := r * 2.0 * PortraitScript.HEAD_SPAN / FACE_CIRCLE
+	var bottom := c.y + r + r * 2.0 * (PortraitScript.HEAD_BELOW - FACE_BELOW) / FACE_CIRCLE
+	var box := Rect2(c.x - h * 0.5, bottom - h, h, h)
+	var uv := func(q: Vector2) -> Vector2: return (q - box.position) / box.size
+	var pts := PackedVector2Array([Vector2(box.position.x, box.position.y), Vector2(box.end.x, box.position.y), Vector2(box.end.x, c.y)])
+	for i in 25:
+		var a := PI * i / 24.0
+		pts.append(c + Vector2(cos(a), sin(a)) * r)
+	pts.append(Vector2(box.position.x, c.y))
+	var uvs := PackedVector2Array()
+	for q in pts:
+		uvs.append(uv.call(q))
+	draw_colored_polygon(pts, Color.WHITE, uvs, _face)
+	# rambut samping memudar tepat di bawah garis tengah
+	var fade := r * 0.32
+	for sd in [-1.0, 1.0]:
+		var edge := box.position.x if sd < 0.0 else box.end.x
+		for k in 4:
+			var y0 := fade * k / 4.0
+			var y1 := fade * (k + 1) / 4.0
+			var q4 := PackedVector2Array([Vector2(edge, c.y + y0), Vector2(c.x + sd * sqrt(r * r - y0 * y0), c.y + y0),
+				Vector2(c.x + sd * sqrt(r * r - y1 * y1), c.y + y1), Vector2(edge, c.y + y1)])
+			var a0 := Color(1, 1, 1, 1.0 - k / 4.0)
+			var a1 := Color(1, 1, 1, 1.0 - (k + 1) / 4.0)
+			var u4 := PackedVector2Array()
+			for q in q4:
+				u4.append(uv.call(q))
+			draw_polygon(q4, PackedColorArray([a0, a0, a1, a1]), u4, _face)
+
+# --- ganti skill di lapangan: ketuk slot kosong (+) atau tahan tombol skill
+var _slot_pick := -1
+
+func open_slot_pick(i: int) -> void:
+	_slot_pick = i
+	attack_held = false
+
+## Skill yang sudah terbuka saja, urutan sama dengan jendela SKILL.
+func _pick_list() -> Array:
+	var out := []
+	for d in Bridge.session.get("skillPool", []):
+		if d is Dictionary and bool(d.get("open", true)):
+			out.append(d)
+	return out.slice(0, 24)
+
+func _pick_rect(s: Vector2) -> Rect2:
+	var rows := int(ceil(maxi(_pick_list().size(), 1) / 3.0))
+	var h := 84.0 + minf(rows, 8) * 52.0
+	return Rect2(s.x * 0.5 - 250.0, maxf(126.0, (s.y - 100.0 - h) * 0.5), 540.0, h)
+
+func _pick_card(s: Vector2, i: int) -> Rect2:
+	var r := _pick_rect(s)
+	return Rect2(r.position.x + 12 + (i % 3) * 173.0, r.position.y + 74 + (i / 3) * 52.0, 168, 46)
+
+func _pick_btn(s: Vector2, i: int) -> Rect2:
+	var r := _pick_rect(s)
+	return Rect2(r.end.x - 104.0 - i * 100.0, r.position.y + 10, 92, 30)
+
+## true = sentuhan dipakai panel; di luar panel permainan tetap jalan (joystick, serang).
+func _slot_pick_press(p: Vector2) -> bool:
+	if _slot_pick < 0:
+		return false
+	var s := _sz()
+	if not _pick_rect(s).has_point(p):
+		return false
+	if _pick_btn(s, 0).has_point(p):
+		_slot_pick = -1
+		return true
+	if _pick_btn(s, 1).has_point(p):
+		main.call("assign_slot", _slot_pick, "")
+		_slot_pick = -1
+		return true
+	var l := _pick_list()
+	for i in l.size():
+		if _pick_card(s, i).has_point(p):
+			main.call("assign_slot", _slot_pick, str(l[i]["id"]))
+			_slot_pick = -1
+			return true
+	return true
+
+func _draw_slot_pick(s: Vector2, p: Node3D) -> void:
+	if _slot_pick < 0:
+		return
+	var r := _pick_rect(s)
+	var sl: Array = p.get("slots")
+	# slot yang sedang diatur berpendar
+	var b: Array = _btn("s%d" % (_slot_pick + 1))
+	draw_arc(b[0], float(b[1]) + 6.0 + sin(Time.get_ticks_msec() / 160.0) * 2.0, 0, TAU, 40, GOLD, 3.0)
+	draw_rect(r, Color(0.03, 0.06, 0.12, 0.88))
+	draw_rect(r, UI_LINE, false, 1.8)
+	_txt(r.position + Vector2(14, 32), "%s %d" % [Bridge.t("PILIH SKILL · SLOT"), _slot_pick + 1], 18, GOLD)
+	_txt(r.position + Vector2(14, 60), Bridge.t("Lain kali: tahan tombol skill untuk menggantinya."), 12, Color(1, 1, 1, 0.65))
+	_pill(_pick_btn(s, 0), Bridge.t("TUTUP"), false)
+	if sl[_slot_pick] is Dictionary:
+		_pill(_pick_btn(s, 1), Bridge.t("LEPAS"), false)
+	var l := _pick_list()
+	if l.is_empty():
+		_txt(r.position + Vector2(14, 100), Bridge.t("Belum ada skill yang terbuka."), 15, Color(1, 1, 1, 0.8))
+	for i in l.size():
+		var d: Dictionary = l[i]
+		var cr := _pick_card(s, i)
+		var used := 0
+		for k in 4:
+			if sl[k] is Dictionary and str(sl[k].get("id", "")) == str(d["id"]):
+				used = k + 1
+		_glass_box(cr, p.call("_skill_col", d), used == _slot_pick + 1)
+		var t := _icon(str(d.get("icon", "crossed_swords")) + "_g")
+		if t:
+			draw_texture_rect(t, Rect2(cr.position + Vector2(4, 3), Vector2(40, 40)), false)
+		_txt(cr.position + Vector2(48, 19), str(d.get("name", "")), 12, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_LEFT, 116)
+		_txt(cr.position + Vector2(48, 36), ("CD %ds · MP %d" % [int(d.get("cd", 0)), int(d.get("mp", 0))]) + ((" · S%d" % used) if used > 0 else ""), 10, GOLD if used > 0 else Color(1, 1, 1, 0.6))
+
 func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 	var hp: int = p.get("hp")
 	var mhp: int = p.get("max_hp")
 	var mp: int = p.get("mp")
 	var mmp: int = p.get("max_mp")
-	var pc := Vector2(58, 58)
+	var pc := Vector2(58, 63)
 	var col: Color = p.get("cdata")["col"]
 	draw_rect(Rect2(14, 14, 346, 88), UI_BG)
-	draw_circle(pc, 40, Color(0.04, 0.08, 0.15, 0.9))
-	draw_circle(pc, 34, Color(col.r * 0.45, col.g * 0.45, col.b * 0.5, 1.0))
-	_txt(pc + Vector2(-34, 12), str(CLASS_ICON.get(str(p.get("cls")), "?")), 34, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 68)
+	draw_circle(pc, 38, Color(0.04, 0.08, 0.15, 0.9))
+	draw_circle(pc, 36, Color(col.r * 0.45, col.g * 0.45, col.b * 0.5, 1.0))
 	var ef := clampf(float(main.get("exp_now")) / float(maxi(int(main.get("exp_next")), 1)), 0.0, 1.0)
-	draw_arc(pc, 42, -PI * 0.5, PI * 1.5, 48, Color(0, 0, 0, 0.6), 5.0)
+	draw_arc(pc, 38, -PI * 0.5, PI * 1.5, 48, Color(0, 0, 0, 0.6), 5.0)
 	if ef > 0.0:
-		draw_arc(pc, 42, -PI * 0.5, -PI * 0.5 + TAU * ef, 48, GOLD, 5.0)
+		draw_arc(pc, 38, -PI * 0.5, -PI * 0.5 + TAU * ef, 48, GOLD, 5.0)
+	if _face:
+		_draw_face(pc, 36.0)
+	else:
+		_txt(pc + Vector2(-34, 12), str(CLASS_ICON.get(str(p.get("cls")), "?")), 34, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 68)
 	draw_circle(pc + Vector2(28, 30), 13, Color(0.05, 0.08, 0.15, 1.0))
 	_txt(pc + Vector2(15, 35), str(p.get("level")), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 26)
 	var rn := str(Bridge.session.get("rankName", p.get("cls")))
