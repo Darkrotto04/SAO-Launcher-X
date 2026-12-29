@@ -31,9 +31,30 @@ class SaoBridgePlugin(
     @UsedByGodot
     fun getSession(): String = session
 
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var reply: String = ""
+
+    /** Minta layanan NPC ke proses utama; hasilnya diambil lewat [serviceReply] agar gambar tidak tersendat. */
     @UsedByGodot
-    fun openService(json: String) {
-        World3dLink.openService(host.applicationContext, json)
+    fun service(json: String) {
+        reply = ""
+        worker.execute {
+            reply = runCatching {
+                val uri = android.net.Uri.parse("content://com.aincrad.saolauncherx.world3d")
+                val b = host.applicationContext.contentResolver.call(uri, "npc", json, null)
+                val f = World3dLink.sessionFile(host.applicationContext)
+                if (f.exists()) session = f.readText()
+                b?.getString("reply")
+            }.getOrNull() ?: "{\"error\":\"launcher\"}"
+        }
+    }
+
+    /** Balasan layanan terakhir ("" = masih diproses); hanya diberikan sekali. */
+    @UsedByGodot
+    fun serviceReply(): String {
+        val r = reply
+        if (r.isNotEmpty()) reply = ""
+        return r
     }
 
     @UsedByGodot

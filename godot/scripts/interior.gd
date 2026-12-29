@@ -12,12 +12,14 @@ const FS := 0.7          # skala perabot KayKit ke dunia chibi
 const SIZES := {
 	"home": Vector2(12, 9), "house2": Vector2(14, 11), "inn": Vector2(26, 18), "bar": Vector2(18, 12),
 	"inn_upper": Vector2(26, 11), "inn_room": Vector2(8, 7), "bar_small": Vector2(12, 9), "villa": Vector2(20, 14),
-	"shop": Vector2(12, 9), "smith": Vector2(14, 10), "church": Vector2(16, 20), "hall": Vector2(16, 12),
+	"shop": Vector2(12, 9), "smith": Vector2(14, 10), "church": Vector2(16, 20), "hall": Vector2(16, 12), "arena": Vector2(46, 38),
 }
+## Petugas di dalam bangunan → id NPC di launcher
+const NIDS := {"shop": "ROLE:ALCHEMIST", "smith": "ROLE:SMITH", "church": "elder"}
 const TITLES := {
 	"home": "Rumah Warga", "house2": "Rumah Besar", "inn": "Penginapan", "bar": "Bar & Kedai",
 	"shop": "Toko", "smith": "Pandai Besi", "church": "Katedral", "hall": "Balai Kota",
-	"inn_upper": "Penginapan · Lantai 2", "inn_room": "Kamar Penginapan", "bar_small": "Bar Kecil", "villa": "Villa",
+	"inn_upper": "Penginapan · Lantai 2", "inn_room": "Kamar Penginapan", "bar_small": "Bar Kecil", "villa": "Villa", "arena": "Colosseum",
 }
 
 var floor_base := 0          # nomor kamar pertama di lantai ini (inn: 1, inn_upper: 11)
@@ -75,6 +77,7 @@ func build(k: String, city_id: String, seed_v: int, q: int, room := 0) -> void:
 		"smith": _furnish_smith()
 		"church": _furnish_church()
 		"hall": _furnish_hall()
+		"arena": _furnish_arena()
 		"house2": _furnish_house2()
 		_: _furnish_home()
 	var exit_label := "Keluar"
@@ -84,6 +87,8 @@ func build(k: String, city_id: String, seed_v: int, q: int, room := 0) -> void:
 		exit_label = "Keluar Kamar"
 	elif kind == "villa":
 		exit_label = "Keluar Villa"
+	elif kind == "arena":
+		exit_label = "Tinggalkan Arena"
 	interacts.append({"pos": Vector3(0, 0, H * 0.5 - 0.5), "label": exit_label, "action": "exit"})
 	_minimap()
 
@@ -331,7 +336,7 @@ func npc(model: String, x: float, z: float, rot: float, label: String, action: S
 		Chars.tint(d["meshes"], tint)
 	Chars.play_any(d["anim"], ["Idle", "Idle_B"])
 	npcs.append(root)
-	interacts.append({"pos": Vector3(root.position.x, 0, root.position.z) + Vector3(sin(rot), 0, cos(rot)) * 1.6, "label": label, "action": action, "who": label, "model": model})
+	interacts.append({"pos": Vector3(root.position.x, 0, root.position.z) + Vector3(sin(rot), 0, cos(rot)) * 1.6, "label": label, "action": action, "who": label, "model": model, "nid": NIDS.get(kind, "") if kind != "hall" else "mayor_" + city.to_lower()})
 	var l := Label3D.new()
 	l.text = Bridge.t(label)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -614,7 +619,7 @@ func _furnish_shop() -> void:
 	put("crates_stacked", W * 0.5 - 1.2, 2.0, 0.0, 0.7, 0.9)
 	put("chest_gold", -W * 0.5 + 1.2, 2.5, PI * 0.5, 0.7, 0.6)
 	put("coin_stack_large", 1.6, -0.8, 0.0, 1.0, 0.0, 0.86)
-	npc("Rogue", 0.0, -1.9, 0.0, "Pedagang · Toko", "city", Color(1.1, 1.05, 0.9), 0.35)
+	npc("Rogue", 0.0, -1.9, 0.0, "Pedagang · Toko", "npc", Color(1.1, 1.05, 0.9), 0.35)
 
 func _furnish_smith() -> void:
 	fireplace(-W * 0.5 + 2.0, -H * 0.5 + 0.6)
@@ -626,7 +631,7 @@ func _furnish_smith() -> void:
 		put(["sword_shield", "sword_shield_gold", "sword_shield"][k], W * 0.5 - 0.4, -H * 0.5 + 1.8 + k * 2.0, -PI * 0.5, 0.7, 0.0, 1.2)
 	put("barrel_large", W * 0.5 - 1.2, H * 0.5 - 1.6, 0.0, 0.5, 0.6)
 	put("trunk_large_A", -W * 0.5 + 1.2, 2.0, PI * 0.5, 0.7, 0.7)
-	npc("Barbarian", 0.5, -2.0, 0.0, "Pandai Besi · Tempa", "city", Color(1.0, 0.9, 0.85))
+	npc("Barbarian", 0.5, -2.0, 0.0, "Pandai Besi · Tempa", "npc", Color(1.0, 0.9, 0.85))
 
 func _furnish_church() -> void:
 	var gold := Color(0.95, 0.78, 0.3)
@@ -644,7 +649,7 @@ func _furnish_church() -> void:
 	for k in 4:
 		put("candle_triple", (-1.0 if k % 2 == 0 else 1.0) * 2.0, -H * 0.5 + 1.5 + int(k / 2) * 1.2, 0.0, 1.0, 0.0, 0.6)
 	candle_light(0, 2.0, -H * 0.5 + 2.5, 2.0)
-	npc("Mage", 0.0, -H * 0.5 + 3.4, 0.0, "Pendeta · Quest", "city", Color(1.15, 1.15, 1.1))
+	npc("Mage", 0.0, -H * 0.5 + 3.4, 0.0, "Pendeta · Quest", "npc", Color(1.15, 1.15, 1.1))
 
 func _furnish_hall() -> void:
 	put("table_long_tablecloth_decorated_A", 0, -1.0, PI * 0.5, 1.0, 1.6)
@@ -654,9 +659,27 @@ func _furnish_hall() -> void:
 	put("banner_patternB_blue", -3.0, -H * 0.5 + 0.3, 0.0, 0.7, 0.0, 1.0)
 	put("banner_patternA_red", 3.0, -H * 0.5 + 0.3, 0.0, 0.7, 0.0, 1.0)
 	put("shelves", -W * 0.5 + 0.4, 0.0, PI * 0.5, 0.8, 0.6)
-	npc("Knight", 0.0, -H * 0.5 + 1.6, 0.0, "Walikota · Quest", "city", Color(1.1, 1.05, 0.95))
+	npc("Knight", 0.0, -H * 0.5 + 1.6, 0.0, "Walikota · Quest", "npc", Color(1.1, 1.05, 0.95))
 
 # ---------------------------------------------------------------------------
+
+## Arena Colosseum: pasir, pilar batu, obor, dan spanduk; satu boss dipanggil oleh main.gd.
+func _furnish_arena() -> void:
+	box(Vector3(0, 0.0, 0), Vector3(W - 0.6, 0.03, H - 0.6), Color(0.50, 0.40, 0.27))
+	var stone := Color(0.50, 0.46, 0.41)
+	for i in 14:
+		var a := i * TAU / 14.0
+		var p := Vector2(cos(a) * (W * 0.5 - 2.2), sin(a) * (H * 0.5 - 2.2))
+		if p.y > H * 0.5 - 5.0 and absf(p.x) < 5.0:
+			continue
+		box(Vector3(p.x, 0, p.y), Vector3(1.5, 0.5, 1.5), stone.darkened(0.12))
+		box(Vector3(p.x, 0.5, p.y), Vector3(1.0, 3.4, 1.0), stone)
+		box(Vector3(p.x, 3.9, p.y), Vector3(1.5, 0.4, 1.5), stone.lightened(0.08))
+		box(Vector3(p.x, 4.3, p.y), Vector3(0.4, 0.4, 0.4), Color(1.0, 0.55, 0.15), 3.0)
+		add_solid([p, 1.0])
+		if i % 4 == 0:
+			candle_light(p.x, 4.8, p.y, 2.0)
+	spawn = Vector3(0, 0, H * 0.5 - 4.0)
 
 func _minimap() -> void:
 	var mw := 160

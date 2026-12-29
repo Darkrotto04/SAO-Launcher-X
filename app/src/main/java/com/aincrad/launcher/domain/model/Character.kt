@@ -496,40 +496,49 @@ data class CharacterState(
         )
     }
 
-    /** Bonus dari equipment + ras + class (bisa negatif). */
-    fun bonusOf(stat: StatType): Int =
+    /** Akun Game Master: semua statistik ×[GM_POWER]. */
+    val isGm: Boolean get() = name.trim().equals(GM_NAME, ignoreCase = true)
+    val gmMul: Int get() = if (isGm) GM_POWER else 1
+
+    /** Bonus dari equipment + ras + class (bisa negatif); untuk akun GM termasuk tambahan GM. */
+    fun bonusOf(stat: StatType): Int = rawBonusOf(stat) + (gmMul - 1) * rawTotalOf(stat)
+
+    private fun rawBonusOf(stat: StatType): Int =
         equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank) +
             (if (isSecretClass) hybrid.filter { it != charClass }.sumOf { it.bonus[stat] ?: 0 } + SecretClass.STAT_BONUS else 0) +
             (petDef?.takeIf { it.buffStat == stat }?.let { d -> petBuffOf(d, petProgress ?: PetProgress()) } ?: 0)
 
-    fun totalOf(stat: StatType): Int = ((baseStats[stat] ?: 0) + bonusOf(stat)).coerceAtLeast(1)
+    /** Nilai atribut sebelum pengali GM (dasar rumus ATK/DEF/HP/MP agar tidak terkali dua kali). */
+    fun rawTotalOf(stat: StatType): Int = ((baseStats[stat] ?: 0) + rawBonusOf(stat)).coerceAtLeast(1)
+
+    fun totalOf(stat: StatType): Int = rawTotalOf(stat) * gmMul
 
     val attack: Int
         get() {
-            val raw = totalOf(StatType.STR) * 2 + totalOf(StatType.DEX) + equippedItems.sumOf { it.attack }
+            val raw = rawTotalOf(StatType.STR) * 2 + rawTotalOf(StatType.DEX) + equippedItems.sumOf { it.attack }
             val boosted = raw * ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power
-            return if (race == Race.DEMON) (boosted * 1.1f).toInt() else boosted.toInt()
+            return (if (race == Race.DEMON) (boosted * 1.1f).toInt() else boosted.toInt()) * gmMul
         }
 
     /** Dunia 3D: pengali linier ATK/DEF/HP. ATK = (dasar tanpa perlengkapan + Σ kontribusi item) × pengali. */
     val atkMul: Float
-        get() = ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (if (race == Race.DEMON) 1.1f else 1f)
+        get() = ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (if (race == Race.DEMON) 1.1f else 1f) * gmMul
     val defMul: Float
         get() = (if (race == Race.DWARF) 1.1f else 1f) * (if (hasClass(CharClass.KNIGHT)) 1.15f else 1f) * (if (branch == ClassBranch.GUARDIAN) 1.2f else 1f) *
-            ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power
-    val hpMul: Float get() = levelTier.power
+            ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * gmMul
+    val hpMul: Float get() = levelTier.power * gmMul
 
     val defense: Int
         get() {
-            var raw = (totalOf(StatType.VIT) + totalOf(StatType.AGI) / 2 + equippedItems.sumOf { it.defense }).toFloat()
+            var raw = (rawTotalOf(StatType.VIT) + rawTotalOf(StatType.AGI) / 2 + equippedItems.sumOf { it.defense }).toFloat()
             if (race == Race.DWARF) raw *= 1.1f
             if (hasClass(CharClass.KNIGHT)) raw *= 1.15f
             if (branch == ClassBranch.GUARDIAN) raw *= 1.2f
             raw *= ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power
-            return raw.toInt()
+            return raw.toInt() * gmMul
         }
 
-    val maxHp: Int get() = ((100 + levelGrowth(level) * 20 + totalOf(StatType.VIT) * 10) * levelTier.power).toInt()
+    val maxHp: Int get() = ((100 + levelGrowth(level) * 20 + rawTotalOf(StatType.VIT) * 10) * levelTier.power).toInt() * gmMul
 
     /** Pengali kekuatan skill dari level: LV 150 ×1,5, LV 200 ×2. */
     val skillPower: Float get() = when {
@@ -540,16 +549,19 @@ data class CharacterState(
 
     val maxMp: Int
         get() {
-            var raw = (30 + levelGrowth(level) * 5 + totalOf(StatType.INT) * 6).toFloat()
+            var raw = (30 + levelGrowth(level) * 5 + rawTotalOf(StatType.INT) * 6).toFloat()
             if (race == Race.ELF) raw *= 1.15f
             if (hasClass(CharClass.MAGE)) raw *= 1.2f
-            return (raw * levelTier.power).toInt()
+            return (raw * levelTier.power).toInt() * gmMul
         }
 
     fun ownedFor(slot: EquipSlot): List<ItemDef> = ownedItems.mapNotNull { ItemCatalog.get(it) }.filter { it.slot == slot }
 
     companion object {
         const val MAX_LEVEL = 200
+        /** Nama akun Game Master dan pengali statistiknya. */
+        const val GM_NAME = "Darkrotto"
+        const val GM_POWER = 3
         const val POINTS_PER_LEVEL = 3
 
         /** Mulai LV 100 (tier Ascended) setiap kenaikan level memberi 2× lipat (HP, MP, stat point). */

@@ -96,8 +96,9 @@ func _layout() -> void:
 	var angs := [180.0, 150.0, 120.0, 90.0, 90.0]
 	for k in arc_ids.size():
 		_lay[arc_ids[k]] = [_ring(c, angs[k]), 40.0 if arc_ids[k] != "skill" else 44.0]
-	_lay["dodge"] = [_ring(c, 212.0) + Vector2(10, -6), 34.0]
-	_lay["jump"] = [_ring(c, 212.0) + Vector2(-72, 18), 30.0]
+	# HINDAR dan LOMPAT sejajar: tinggi dan ukuran sama, di kiri bawah tombol serang
+	_lay["dodge"] = [Vector2(c.x - 136.0, s.y - 48.0), 34.0]
+	_lay["jump"] = [Vector2(c.x - 216.0, s.y - 48.0), 34.0]
 	if arc_ids.size() > 4:
 		_lay[arc_ids[4]] = [c + Vector2(22.0, -250.0), 36.0]
 	var pl: Node3D = main.get("player") if main else null
@@ -171,7 +172,9 @@ func toggle_panel(id: String) -> void:
 		id = "fmap"
 	if id == "fmap" and panel != "fmap":
 		map_floor = Floors.floor_of(str(main.get("area_id")))
-	if id == "quest" or id == "questm" or id == "left_x":
+	if id == "questm":
+		id = "quest"
+	if id == "left_x":
 		quest_open = not quest_open
 		return
 	if id == "status" or id == "skills" or id == "party":
@@ -244,25 +247,77 @@ func _input(ev: InputEvent) -> void:
 # ---------------------------------------------------------------------------
 
 ## who = {"name", "title", "model"} pembicara (potret 3D di kiri dialog).
-func show_dialog(title: String, text: String, opts: Array, who := {}) -> void:
+## opts = [{"l": label, "s": keterangan, "on": bisa dipilih, "c": warna hex}, ...] disusun ke bawah.
+var dlg_busy := false          # menunggu balasan launcher
+var _dlg_scroll := 0.0
+var _dlg_tscroll := 0.0
+var _dlg_list: Control = null  # daftar pilihan (terpotong rapi saat digulir)
+var _dlg_text: Control = null
+var _dlg_edit: LineEdit = null
+
+func show_dialog(title: String, text: String, opts: Array, who := {}, input := "") -> void:
+	var same: bool = not _dlg.is_empty() and str((_dlg["who"] as Dictionary).get("who", "")) == str(who.get("who", ""))
 	_dlg = {"title": title, "text": text, "opts": opts, "who": who}
+	_dlg_scroll = 0.0
+	_dlg_tscroll = 0.0
+	dlg_busy = false
 	move = Vector2.ZERO
 	attack_held = false
 	_touch.clear()
+	if _dlg_list == null:
+		_dlg_list = _clip(_draw_dlg_list)
+		_dlg_text = _clip(_draw_dlg_text)
+	_dlg_list.visible = true
+	_dlg_text.visible = true
+	if _dlg_edit:
+		_dlg_edit.queue_free()
+		_dlg_edit = null
+	if input != "":
+		_dlg_edit = LineEdit.new()
+		_dlg_edit.placeholder_text = input
+		_dlg_edit.add_theme_font_size_override("font_size", 22)
+		add_child(_dlg_edit)
 	var model := str(who.get("model", ""))
 	if model == "":
 		model = ["Knight", "Mage", "Rogue", "Barbarian", "Rogue_Hooded"][absi(str(who.get("name", title)).hash()) % 5]
-	_open_portrait(model, who.get("tint", Color(1, 1, 1)), str(who.get("who", who.get("name", title))), bool(who.get("elf", false)))
+	if bool(who.get("board", false)):
+		_close_portrait()
+	elif not same or _pvp == null:
+		_open_portrait(model, who.get("tint", Color(1, 1, 1)), str(who.get("who", who.get("name", title))), bool(who.get("elf", false)), who.get("look", {}))
+
+func _clip(cb: Callable) -> Control:
+	var c := Control.new()
+	c.clip_contents = true
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(cb)
+	add_child(c)
+	return c
 
 func hide_dialog() -> void:
 	_dlg = {}
+	dlg_busy = false
+	if _dlg_list:
+		_dlg_list.visible = false
+		_dlg_text.visible = false
+	if _dlg_edit:
+		_dlg_edit.queue_free()
+		_dlg_edit = null
 	_close_portrait()
+
+func dialog_open() -> bool:
+	return not _dlg.is_empty()
+
+func dialog_rows() -> Array:
+	return _dlg.get("opts", [])
+
+func dialog_input() -> String:
+	return _dlg_edit.text.strip_edges() if _dlg_edit else ""
 
 # --- potret pembicara: SubViewport kecil dengan model KayKit dibingkai di kepala
 var _pvp: SubViewport = null
 var _pvp_model := ""
 
-func _open_portrait(model: String, tint, who := "", elf := false) -> void:
+func _open_portrait(model: String, tint, who := "", elf := false, look := {}) -> void:
 	if _pvp != null and _pvp_model == model + who:
 		return
 	_close_portrait()
@@ -293,7 +348,7 @@ func _open_portrait(model: String, tint, who := "", elf := false) -> void:
 	var Chars = load("res://scripts/chars.gd")
 	var d: Dictionary = load("res://scripts/people.gd").load_person(who, model, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
 		"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
-		"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Mug"], 1.8, {"race": "ELF"} if elf else {})
+		"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Mug"], 1.8, look if not (look as Dictionary).is_empty() else ({"race": "ELF"} if elf else {}))
 	if d["root"]:
 		var root: Node3D = d["root"]
 		if root.has_meta("vroid"):
@@ -325,25 +380,113 @@ func hide_storage() -> void:
 func fade_sleep() -> void:
 	_fade = 1.0
 
-## Dialog gaya MMO: panel bawah, potret + nama di kiri, teks & pilihan di kanan.
+## Dialog gaya MMO: panel bawah; potret + nama di kiri, teks di tengah, pilihan menurun di kanan, ✕ di pojok.
+const DLG_ROW := 54.0
+
 func _dlg_layout() -> Dictionary:
 	var s := _sz()
 	var opts: Array = _dlg.get("opts", [])
-	var w := s.x - 60.0
-	var cols := 4 if opts.size() > 4 else maxi(opts.size(), 1)
-	var rows := int(ceil(float(opts.size()) / float(cols)))
-	var h := clampf(190.0 + rows * 50.0, 250.0, s.y * 0.72)
-	var panel := Rect2(30, s.y - h - 16, w, h)
-	var left := Rect2(panel.position + Vector2(16, 16), Vector2(190, h - 32))
-	var tx := left.end.x + 20.0
-	var tw := panel.end.x - tx - 20.0
-	var rects := []
-	var bw := (tw - (cols - 1) * 10.0) / cols
+	var w := minf(s.x - 60.0, 1500.0)
+	var need := opts.size() * (DLG_ROW + 8.0) + 74.0
+	var h := clampf(need, 270.0, s.y * 0.7)
+	var panel := Rect2((s.x - w) * 0.5, s.y - h - 14, w, h)
+	var left := Rect2(panel.position + Vector2(16, 14), Vector2(190, h - 28))
+	var tx := left.end.x + 22.0
+	var rest := panel.end.x - tx - 18.0
+	var lw := 0.0 if opts.is_empty() else rest * 0.54
+	var x := Rect2(panel.end.x - 52, panel.position.y + 8, 44, 44)
+	var list := Rect2(panel.end.x - 18.0 - lw, panel.position.y + 58, lw, h - 74)
+	var tw := rest - lw - (22.0 if lw > 0.0 else 50.0)
+	var text := Rect2(tx, panel.position.y + 18, tw, h - 36 - (56.0 if _dlg_edit else 0.0))
+	return {"panel": panel, "left": left, "text": text, "list": list, "x": x, "edit": Rect2(tx, panel.end.y - 62, tw, 46),
+		"max": maxf(0.0, opts.size() * (DLG_ROW + 8.0) - 8.0 - list.size.y)}
+
+func _dlg_text_h(w: float) -> float:
+	return _font.get_multiline_string_size(str(_dlg.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, w, 19).y
+
+func _dlg_press(idx: int, p: Vector2) -> void:
+	var lay := _dlg_layout()
+	if (lay["x"] as Rect2).grow(10.0).has_point(p):
+		main.call("dialog_close")
+		return
+	if _dlg_edit and (lay["edit"] as Rect2).has_point(p):
+		_dlg_edit.grab_focus()
+		return
+	if (lay["list"] as Rect2).has_point(p):
+		_touch[idx] = {"role": "dlg", "pos": p, "start": p}
+	elif (lay["text"] as Rect2).has_point(p):
+		_touch[idx] = {"role": "dlgt", "pos": p, "start": p}
+
+func _dlg_row_at(p: Vector2) -> int:
+	var list: Rect2 = _dlg_layout()["list"]
+	var y := p.y - list.position.y + _dlg_scroll
+	var i := int(y / (DLG_ROW + 8.0))
+	return i if fmod(y, DLG_ROW + 8.0) <= DLG_ROW and i < (_dlg["opts"] as Array).size() else -1
+
+func _draw_dlg_list() -> void:
+	if _dlg.is_empty():
+		return
+	var opts: Array = _dlg["opts"]
+	var w := _dlg_list.size.x
+	var held := -1
+	for k in _touch:
+		if _touch[k]["role"] == "dlg" and (_touch[k]["pos"] as Vector2).distance_to(_touch[k]["start"]) < 14.0:
+			held = _dlg_row_at(_touch[k]["pos"])
 	for i in opts.size():
-		var r := i / cols
-		var c := i % cols
-		rects.append(Rect2(tx + c * (bw + 10.0), panel.end.y - 16.0 - (rows - r) * 50.0, bw, 42))
-	return {"panel": panel, "opts": rects, "left": left, "text": Rect2(tx, panel.position.y + 16, tw, h - 40 - rows * 50.0)}
+		var y := i * (DLG_ROW + 8.0) - _dlg_scroll
+		if y > _dlg_list.size.y or y < -DLG_ROW:
+			continue
+		var o: Dictionary = opts[i]
+		var on: bool = bool(o.get("on", true)) and not dlg_busy
+		var sel := str(o["l"]).begins_with("▸")
+		var c := Color.html("#" + str(o.get("c", "4FC3F7"))) if str(o.get("c", "")) not in ["", "000000"] else Color(0.6, 0.72, 0.82)
+		var r := Rect2(0, y, w - 6.0, DLG_ROW)
+		var bg := Color(0.1, 0.17, 0.27, 0.92)
+		if sel or held == i:
+			bg = Color(c.r * 0.45, c.g * 0.45, c.b * 0.5, 0.95)
+		_round(_dlg_list, r, bg if on else Color(0.08, 0.1, 0.14, 0.85), Color(c.r, c.g, c.b, 0.55 if on else 0.18), 9)
+		_round(_dlg_list, Rect2(5, y + 11, 4, DLG_ROW - 22), c if on else Color(c.r, c.g, c.b, 0.3), Color(0, 0, 0, 0), 2)
+		var sub := str(o.get("s", ""))
+		var a := 1.0 if on else 0.45
+		_dlg_list.draw_string(_font, Vector2(20, y + (24 if sub != "" else 34)), str(o["l"]).trim_prefix("▸"), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 18, Color(1, 1, 1, a))
+		if sub != "":
+			_dlg_list.draw_string(_font, Vector2(20, y + 44), sub, HORIZONTAL_ALIGNMENT_LEFT, w - 40, 13, Color(0.75, 0.88, 1.0, 0.85 * a))
+	var mx: float = _dlg_layout()["max"]
+	if mx > 0.0:
+		var vh := _dlg_list.size.y
+		var th := vh * vh / (vh + mx)
+		_round(_dlg_list, Rect2(w - 4, (vh - th) * _dlg_scroll / mx, 4, th), Color(0.7, 0.88, 1.0, 0.6), Color(0, 0, 0, 0), 2)
+
+func _draw_dlg_text() -> void:
+	if _dlg.is_empty():
+		return
+	_dlg_text.draw_multiline_string(_font, Vector2(0, 20 - _dlg_tscroll), str(_dlg["text"]), HORIZONTAL_ALIGNMENT_LEFT, _dlg_text.size.x, 19, -1, Color(1, 1, 1))
+
+## Kotak bersudut bulat (gaya kaca) pada kanvas mana pun.
+var _sb := {}
+
+func _round(ci: CanvasItem, r: Rect2, col: Color, line: Color, rad: int, lw := 1) -> void:
+	var k := "%s%s%d%d" % [col, line, rad, lw]
+	var b: StyleBoxFlat = _sb.get(k)
+	if b == null:
+		if _sb.size() > 300:
+			_sb.clear()
+		b = StyleBoxFlat.new()
+		b.bg_color = col
+		b.border_color = line
+		b.set_border_width_all(lw if line.a > 0.0 else 0)
+		b.set_corner_radius_all(rad)
+		b.anti_aliasing = true
+		_sb[k] = b
+	ci.draw_style_box(b, r)
+
+## Tanda silang untuk menutup kotak, selalu di pojok kanan atas.
+func _draw_x(r: Rect2) -> void:
+	var c := r.get_center()
+	draw_circle(c, 19, Color(0.5, 0.14, 0.18, 0.95))
+	draw_arc(c, 19, 0, TAU, 32, Color(1, 0.75, 0.75, 0.8), 1.5, true)
+	for k in [Vector2(7, 7), Vector2(7, -7)]:
+		draw_line(c - k, c + k, Color(1, 1, 1), 3.0, true)
 
 func _stor_keys() -> Array:
 	var bag_keys: Array = Bridge.bag.keys()
@@ -365,18 +508,10 @@ func _stor_layout() -> Dictionary:
 		left.append(Rect2(panel.position.x + 20, panel.position.y + 90 + i * 50.0, w * 0.5 - 30, 44))
 	for i in (keys[1] as Array).size():
 		right.append(Rect2(panel.position.x + w * 0.5 + 10, panel.position.y + 90 + i * 50.0, w * 0.5 - 30, 44))
-	var close := Rect2(panel.position.x + w * 0.5 - 110, panel.end.y - 64, 220, 48)
+	var close := Rect2(panel.end.x - 54, panel.position.y + 8, 46, 46)
 	return {"panel": panel, "left": left, "right": right, "close": close, "keys": keys}
 
 func _modal_press(p: Vector2) -> bool:
-	if not _dlg.is_empty():
-		var lay := _dlg_layout()
-		var rects: Array = lay["opts"]
-		for i in rects.size():
-			if (rects[i] as Rect2).has_point(p):
-				main.call("dialog_choice", i)
-				return true
-		return true
 	if _stor:
 		var lay2 := _stor_layout()
 		if (lay2["close"] as Rect2).has_point(p):
@@ -400,16 +535,20 @@ func _draw_modals() -> void:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.0, 0.0, 0.03, clampf(_fade * 1.4, 0.0, 1.0)))
 		_txt(Vector2(0, s.y * 0.5), "Zzz…", 46, Color(0.8, 0.85, 1.0, clampf(_fade * 1.6, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if not _dlg.is_empty():
-		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.25))
+		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.18))
 		var lay := _dlg_layout()
 		var panel: Rect2 = lay["panel"]
-		draw_rect(panel, Color(0.04, 0.07, 0.13, 0.93))
-		draw_rect(panel, UI_LINE, false, 2.0)
+		_round(self, panel, Color(0.035, 0.065, 0.125, 0.94), Color(0.6, 0.85, 1.0, 0.7), 16, 2)
+		_draw_x(lay["x"])
 		# kiri: potret + nama + jabatan
 		var lf: Rect2 = lay["left"]
 		var who: Dictionary = _dlg.get("who", {})
 		var pr := Rect2(lf.position + Vector2((lf.size.x - 150) * 0.5, 0), Vector2(150, 150))
 		draw_circle(pr.get_center(), 76, Color(0.12, 0.2, 0.32, 0.95))
+		if bool(who.get("board", false)):
+			var bi := _icon(str(who.get("icon", "menu_quest")))
+			if bi:
+				draw_texture_rect(bi, pr.grow(-30.0), false)
 		if _pvp:
 			draw_texture_rect(_pvp.get_texture(), pr, false)
 		draw_arc(pr.get_center(), 76, 0, TAU, 48, GOLD, 2.5)
@@ -421,17 +560,20 @@ func _draw_modals() -> void:
 		if ttl != "":
 			_txt(Vector2(lf.position.x, pr.end.y + 48), ttl, 13, Color(0.75, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER, lf.size.x)
 		draw_line(Vector2(lf.end.x + 8, panel.position.y + 18), Vector2(lf.end.x + 8, panel.end.y - 18), Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.4), 1.5)
-		# kanan: teks + pilihan
+		# tengah: teks, kanan: pilihan menurun (digambar di kontrol berpotong)
+		var li: Rect2 = lay["list"]
+		_dlg_list.position = li.position
+		_dlg_list.size = li.size
+		_dlg_list.queue_redraw()
 		var tr: Rect2 = lay["text"]
-		draw_multiline_string(_font, tr.position + Vector2(0, 24), str(_dlg["text"]), HORIZONTAL_ALIGNMENT_LEFT, tr.size.x, 19, maxi(1, int(tr.size.y / 26.0)), Color(1, 1, 1))
-		var rects: Array = lay["opts"]
-		var opts: Array = _dlg["opts"]
-		for i in rects.size():
-			var r: Rect2 = rects[i]
-			var sel := str(opts[i]).begins_with("▸")
-			draw_rect(r, Color(0.55, 0.85, 1.0, 0.85) if sel else Color(0.15, 0.28, 0.42, 0.9))
-			draw_rect(r, Color(0.6, 0.85, 1.0, 0.8), false, 1.5)
-			_txt(r.position + Vector2(0, 28), str(opts[i]).trim_prefix("▸"), 16, Color(0.05, 0.1, 0.18) if sel else Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		_dlg_text.position = tr.position
+		_dlg_text.size = tr.size
+		_dlg_text.queue_redraw()
+		if _dlg_edit:
+			_dlg_edit.position = (lay["edit"] as Rect2).position
+			_dlg_edit.size = (lay["edit"] as Rect2).size
+		if dlg_busy:
+			_txt(Vector2(li.position.x, panel.position.y + 40), "…", 26, GOLD)
 	if _stor:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.35))
 		var lay2 := _stor_layout()
@@ -457,11 +599,15 @@ func _draw_modals() -> void:
 			_txt(panel2.position + Vector2(20, 120), Bridge.t("(tas kosong)"), 17, Color(1, 1, 1, 0.6))
 		if (keys[1] as Array).is_empty():
 			_txt(panel2.position + Vector2(panel2.size.x * 0.5 + 10, 120), Bridge.t("(peti kosong)"), 17, Color(1, 1, 1, 0.6))
-		var c: Rect2 = lay2["close"]
-		draw_rect(c, Color(0.35, 0.15, 0.15, 0.9))
-		_txt(c.position + Vector2(0, 32), Bridge.t("TUTUP"), 20, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, c.size.x)
+		_draw_x(lay2["close"])
 
 func _press(idx: int, p: Vector2) -> void:
+	if not _dlg.is_empty():
+		_dlg_press(idx, p)
+		queue_redraw()
+		return
+	if _panel_drag_press(idx, p):
+		return
 	if _modal_press(p) or _panel_press(p):
 		queue_redraw()
 		return
@@ -487,6 +633,11 @@ func _press(idx: int, p: Vector2) -> void:
 		if b in AIMABLE:
 			# skill: ketuk = cast biasa, geser = bidik arah/area lalu lepas untuk cast
 			_aim[idx] = {"id": b, "start": _btn(b)[0], "vec": Vector2.ZERO, "at": Time.get_ticks_msec()}
+			queue_redraw()
+			return
+		if b == "hp" or b == "mp":
+			# ketuk = pakai, tahan = pilih barang untuk tombol ini
+			_touch[idx]["at"] = Time.get_ticks_msec()
 			queue_redraw()
 			return
 		if b == "attack":
@@ -536,6 +687,22 @@ func _release(idx: int) -> void:
 	var tpos: Vector2 = _touch[idx]["pos"]
 	var pinched: bool = _touch[idx].get("pinch", false)
 	_touch.erase(idx)
+	if role == "dlg":
+		if tstart.distance_to(tpos) < 14.0 and not dlg_busy and not _dlg.is_empty():
+			var row := _dlg_row_at(tpos)
+			if row >= 0:
+				main.call("dialog_choice", row)
+		return
+	if role == "dlgt":
+		return
+	if role == "hp" or role == "mp":
+		main.call("on_button", role)
+		queue_redraw()
+		return
+	if role == "plist":
+		if tstart.distance_to(tpos) < 14.0:
+			_quest_tap(tpos)
+		return
 	if _aim.has(idx):
 		var a: Dictionary = _aim[idx]
 		_aim.erase(idx)
@@ -558,6 +725,17 @@ func _release(idx: int) -> void:
 	queue_redraw()
 
 func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
+	if _touch.has(idx) and str(_touch[idx]["role"]) in ["dlg", "dlgt", "plist"]:
+		_touch[idx]["pos"] = p
+		match str(_touch[idx]["role"]):
+			"dlg":
+				_dlg_scroll = clampf(_dlg_scroll - rel.y, 0.0, float(_dlg_layout()["max"]))
+			"dlgt":
+				var tr: Rect2 = _dlg_layout()["text"]
+				_dlg_tscroll = clampf(_dlg_tscroll - rel.y, 0.0, maxf(0.0, _dlg_text_h(tr.size.x) + 12.0 - tr.size.y))
+			"plist":
+				_q_scroll = clampf(_q_scroll - rel.y, 0.0, _q_max)
+		return
 	if panel == "char" and win_tab == "char" and _view_rect(_sz()).has_point(p):
 		var cv0: Node = main.get("charview")
 		if cv0:
@@ -620,6 +798,8 @@ func _role_points(r: String) -> Array:
 func _process(delta: float) -> void:
 	if main and main.get("player"):
 		_layout()
+	if _q_ctrl:
+		_q_ctrl.visible = panel == "quest"
 	_tick_beast(delta)
 	# tahan tombol skill tanpa digeser = ganti skill slot itu
 	for k in _aim.keys():
@@ -630,6 +810,13 @@ func _process(delta: float) -> void:
 			main.call("aim_hide")
 			open_slot_pick(int(str(am["id"])[1]) - 1)
 			Bridge.vibrate(25)
+	for k in _touch.keys():
+		if str(_touch[k]["role"]) in ["hp", "mp"] and Time.get_ticks_msec() - int(_touch[k].get("at", 0)) > 500:
+			var pb := str(_touch[k]["role"])
+			_touch.erase(k)
+			Bridge.vibrate(25)
+			main.call("pick_potion", pb)
+			break
 	_fade = maxf(_fade - delta * 0.4, 0.0)
 	for c in _chat:
 		c[2] = float(c[2]) + delta
@@ -680,7 +867,7 @@ func _draw() -> void:
 		var rk: int = tg.get("rank")
 		var col := Color(0.95, 0.25, 0.2) if rk == 0 else (Color(1.0, 0.5, 0.1) if rk == 2 else Color(0.8, 0.35, 1.0))
 		var tag := "" if rk == 0 else (Bridge.t("BOSS") + " · " if rk == 2 else Bridge.t("MINI BOSS") + " · ")
-		_txt(Vector2(x, 34), "%sLv%d %s" % [tag, tg.get("level"), tg.get("stats").get("name", "")], 20, Color(1, 1, 1) if rk == 0 else GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
+		_txt(Vector2(x, 34), "%sLv%d %s" % [tag, tg.get("level"), Bridge.t(str(tg.get("stats").get("name", "")))], 20, Color(1, 1, 1) if rk == 0 else GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
 		var bars := 3 if rk == 2 else 1
 		var thp: float = float(tg.get("hp")) / float(maxi(int(tg.get("max_hp")), 1))
 		for b in bars:
@@ -768,8 +955,10 @@ func _draw() -> void:
 			fl = "%s · %d m" % [Bridge.t("MENDARAT"), int(p.get("fly_h"))]
 		_txt(Vector2((fb[0] as Vector2).x - 80, (fb[0] as Vector2).y - float(fb[1]) - 12), fl, 13, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 160)
 	var pc: float = float(p.get("potion_cd")) / 3.0
-	_draw_glass("hp", "potion_hp_g", pc, 0, Color(1.0, 0.4, 0.4), false, _bag_n("hp_potion"))
-	_draw_glass("mp", "potion_mp_g", pc, 0, Color(0.45, 0.6, 1.0), false, _bag_n("mp_potion"))
+	for pb in ["hp", "mp"]:
+		var pid: String = main.call("potion_of", pb)
+		var pg: Dictionary = main.call("_good", pid)
+		_draw_glass(pb, _bag_icon(pid, str(pg.get("kind", "POTION" if pb == "hp" else "ETHER"))) + "_g", pc, 0, Color.html("#" + str(pg.get("col", "FF6666" if pb == "hp" else "7399FF"))), false, _bag_n(pid))
 	# indikator bidik di tombol yang sedang ditarik
 	for k in _aim:
 		var a: Dictionary = _aim[k]
@@ -984,7 +1173,9 @@ func _pick_card(s: Vector2, i: int) -> Rect2:
 
 func _pick_btn(s: Vector2, i: int) -> Rect2:
 	var r := _pick_rect(s)
-	return Rect2(r.end.x - 104.0 - i * 100.0, r.position.y + 10, 92, 30)
+	if i == 0:
+		return Rect2(r.end.x - 46.0, r.position.y + 6, 40, 40)
+	return Rect2(r.end.x - 52.0 - i * 100.0, r.position.y + 10, 92, 30)
 
 ## true = sentuhan dipakai panel; di luar panel permainan tetap jalan (joystick, serang).
 func _slot_pick_press(p: Vector2) -> bool:
@@ -1020,7 +1211,7 @@ func _draw_slot_pick(s: Vector2, p: Node3D) -> void:
 	draw_rect(r, UI_LINE, false, 1.8)
 	_txt(r.position + Vector2(14, 32), "%s %d" % [Bridge.t("PILIH SKILL · SLOT"), _slot_pick + 1], 18, GOLD)
 	_txt(r.position + Vector2(14, 60), Bridge.t("Lain kali: tahan tombol skill untuk menggantinya."), 12, Color(1, 1, 1, 0.65))
-	_pill(_pick_btn(s, 0), Bridge.t("TUTUP"), false)
+	_draw_x(_pick_btn(s, 0))
 	if sl[_slot_pick] is Dictionary:
 		_pill(_pick_btn(s, 1), Bridge.t("LEPAS"), false)
 	var l := _pick_list()
@@ -1121,6 +1312,11 @@ func _left_press(p: Vector2) -> bool:
 				left_tab = str(LEFT_TABS[i][0])
 				left_min = false
 			return true
+	for q in _q_left_rects:
+		if (q[0] as Rect2).has_point(p):
+			quest_sel = q[1]
+			toggle_panel("quest")
+			return true
 	if _left_min_rect().has_point(p):
 		left_min = not left_min
 		return true
@@ -1187,8 +1383,8 @@ func _draw_left(s: Vector2) -> void:
 					cy += 17
 		y += 114
 	# --- quest diurutkan: utama, sampingan, tersembunyi
-	var qs: Array = (main.get("quests") as Array).duplicate()
-	qs.sort_custom(func(a, b): return int(CAT_ORDER.get(str(a.get("cat", "SIDE")), 1)) < int(CAT_ORDER.get(str(b.get("cat", "SIDE")), 1)))
+	var qs := _quests_sorted()
+	_q_left_rects.clear()
 	if not qs.is_empty():
 		_section(Vector2(x, y), w, "QUEST  (%d)" % qs.size(), GOLD)
 		y += 22
@@ -1204,9 +1400,112 @@ func _draw_left(s: Vector2) -> void:
 				last_cat = cat
 			var done := int(q.get("prog", 0)) >= int(q.get("count", 1))
 			draw_rect(Rect2(x, y, 3, 30), cc)
+			_q_left_rects.append([Rect2(x, y, w, 32), str(q.get("id", ""))])
 			_txt(Vector2(x + 10, y + 13), str(q.get("title", "")), 14, Color(1, 1, 1))
 			_txt(Vector2(x + 10, y + 28), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d" % [int(q.get("prog", 0)), int(q.get("count", 1))], 12, Color(0.7, 1.0, 0.7) if done else Color(1, 1, 1, 0.75))
 			y += 34
+
+# --- panel QUEST: daftar di kiri (geser), rincian + tombol di kanan
+var quest_sel := ""
+var _q_scroll := 0.0
+var _q_max := 0.0
+var _q_left_rects: Array = []     # [Rect2, id] quest di kolom kiri HUD
+var _q_ctrl: Control = null
+
+func _quests_sorted() -> Array:
+	var qs: Array = (main.get("quests") as Array).duplicate()
+	qs.sort_custom(func(a, b): return int(CAT_ORDER.get(str(a.get("cat", "SIDE")), 1)) < int(CAT_ORDER.get(str(b.get("cat", "SIDE")), 1)))
+	return qs
+
+func _q_list_rect(s: Vector2) -> Rect2:
+	var r := _panel_rect(s)
+	return Rect2(r.position.x + 18, r.position.y + 60, r.size.x * 0.42, r.size.y - 78)
+
+func _q_btn(s: Vector2, i: int) -> Rect2:
+	var r := _panel_rect(s)
+	var x0 := r.position.x + r.size.x * 0.42 + 40.0
+	var w := (r.end.x - x0 - 30.0) * 0.5
+	return Rect2(x0 + i * (w + 10.0), r.end.y - 66, w, 46)
+
+func _cat_col(cat: String) -> Color:
+	return GOLD if cat == "MAIN" else (Color(0.85, 0.6, 1.0) if cat == "SPECIAL" else Color(0.55, 0.85, 1.0))
+
+func _panel_drag_press(idx: int, p: Vector2) -> bool:
+	if panel == "quest" and _q_list_rect(_sz()).has_point(p):
+		_touch[idx] = {"role": "plist", "pos": p, "start": p}
+		return true
+	return false
+
+func _quest_tap(p: Vector2) -> void:
+	var qs := _quests_sorted()
+	var i := int((p.y - _q_list_rect(_sz()).position.y + _q_scroll) / 62.0)
+	if i >= 0 and i < qs.size():
+		quest_sel = str(qs[i].get("id", ""))
+
+func _quest_current() -> Dictionary:
+	var qs := _quests_sorted()
+	for q in qs:
+		if str(q.get("id", "")) == quest_sel:
+			return q
+	return qs[0] if not qs.is_empty() else {}
+
+func _quest_press(s: Vector2, p: Vector2) -> void:
+	var q := _quest_current()
+	if q.is_empty():
+		return
+	if _q_btn(s, 0).has_point(p):
+		panel = ""
+		main.call("go_quest", q)
+	elif _q_btn(s, 1).has_point(p) and not bool(q.get("main", false)):
+		main.call("quest_action", q, "drop")
+
+func _draw_quests(s: Vector2, r: Rect2) -> void:
+	var qs := _quests_sorted()
+	_txt(r.position + Vector2(20, 38), "QUEST  (%d)" % qs.size(), 22, GOLD)
+	if _q_ctrl == null:
+		_q_ctrl = _clip(_draw_q_list)
+	var lr := _q_list_rect(s)
+	_q_ctrl.position = lr.position
+	_q_ctrl.size = lr.size
+	_q_max = maxf(0.0, qs.size() * 62.0 - lr.size.y)
+	_q_ctrl.queue_redraw()
+	var q := _quest_current()
+	var x := lr.end.x + 22.0
+	var w := r.end.x - x - 24.0
+	if q.is_empty():
+		_txt(Vector2(x, r.position.y + 100), Bridge.t("Belum ada quest. Cari NPC bertanda ! di kota."), 16, Color(1, 1, 1, 0.7))
+		return
+	var cc := _cat_col(str(q.get("cat", "SIDE")))
+	var prog := int(q.get("prog", 0))
+	var cnt := maxi(1, int(q.get("count", 1)))
+	_txt(Vector2(x, r.position.y + 84), Bridge.t(str(CAT_NAME.get(str(q.get("cat")), ""))), 13, cc)
+	_txt(Vector2(x, r.position.y + 112), str(q.get("title", "")), 22, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_LEFT, w)
+	draw_multiline_string(_font, Vector2(x, r.position.y + 144), str(q.get("desc", "")), HORIZONTAL_ALIGNMENT_LEFT, w, 16, 5, Color(1, 1, 1, 0.85))
+	var y := r.position.y + 262.0
+	_bar(Rect2(x, y, w, 16), float(prog) / float(cnt), Color(0.45, 0.9, 0.5) if prog >= cnt else cc, "%d / %d" % [prog, cnt])
+	for row in [["Pemberi", str(q.get("giverName", ""))], ["Tujuan", str(q.get("areaName", "")) + ("  (Floor %d)" % int(q["floor"]) if int(q.get("floor", 1)) > 1 else "")], ["Hadiah", str(q.get("reward", ""))]]:
+		y += 38.0
+		_txt(Vector2(x, y), Bridge.t(row[0]), 14, Color(0.7, 0.85, 1.0, 0.85))
+		draw_multiline_string(_font, Vector2(x + 86, y), row[1], HORIZONTAL_ALIGNMENT_LEFT, w - 86, 15, 2, Color(1, 1, 1))
+	_pill(_q_btn(s, 0), Bridge.t("LAPOR KE NPC") if prog >= cnt else Bridge.t("JALAN KE TUJUAN"), true)
+	if not bool(q.get("main", false)):
+		_pill(_q_btn(s, 1), Bridge.t("BATALKAN QUEST"), false)
+
+func _draw_q_list() -> void:
+	if panel != "quest":
+		return
+	var cur := str(_quest_current().get("id", ""))
+	var qs := _quests_sorted()
+	for i in qs.size():
+		var q: Dictionary = qs[i]
+		var y := i * 62.0 - _q_scroll
+		var cc := _cat_col(str(q.get("cat", "SIDE")))
+		var done := int(q.get("prog", 0)) >= int(q.get("count", 1))
+		var on := str(q.get("id", "")) == cur
+		_round(_q_ctrl, Rect2(0, y, _q_ctrl.size.x - 4, 54), Color(cc.r * 0.3, cc.g * 0.3, cc.b * 0.35, 0.95) if on else Color(0.08, 0.13, 0.21, 0.9), Color(cc.r, cc.g, cc.b, 0.7 if on else 0.25), 9)
+		_round(_q_ctrl, Rect2(5, y + 11, 4, 32), cc, Color(0, 0, 0, 0), 2)
+		_q_ctrl.draw_string(_font, Vector2(20, y + 24), str(q.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, _q_ctrl.size.x - 34, 17, Color(1, 1, 1))
+		_q_ctrl.draw_string(_font, Vector2(20, y + 44), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d · %s" % [int(q.get("prog", 0)), int(q.get("count", 1)), str(q.get("areaName", ""))], HORIZONTAL_ALIGNMENT_LEFT, _q_ctrl.size.x - 34, 13, Color(0.6, 1.0, 0.65) if done else Color(1, 1, 1, 0.7))
 
 func _section(p: Vector2, w: float, title: String, col: Color) -> void:
 	draw_rect(Rect2(p, Vector2(w, 20)), Color(0.02, 0.04, 0.08, 0.35))
@@ -1219,8 +1518,11 @@ func _panel_rect(s: Vector2) -> Rect2:
 	return Rect2((s.x - w) * 0.5, (s.y - h) * 0.5, w, h)
 
 func _panel_close(s: Vector2) -> Rect2:
+	if panel in MAP_PANELS:
+		var f := _bigmap_frame(s)
+		return Rect2(f.end.x - 50, f.position.y + 6, 42, 42)
 	var r := _panel_rect(s)
-	return Rect2(r.end.x - 120, r.position.y + 8, 110, 36)
+	return Rect2(r.end.x - 52, r.position.y + 8, 42, 42)
 
 # --- TAS (gaya MMO): tab kategori, grid kartu kaca, panel detail dengan aksi
 const BAG_TABS := [["all", "Semua"], ["use", "Konsumsi"], ["mat", "Bahan"], ["gear", "Perlengkapan"]]
@@ -1232,13 +1534,19 @@ var bag_tab := "all"
 var bag_sel := ""
 var bag_page := 0
 
+const CONSUM := ["POTION", "ETHER", "ELIXIR", "TONIC"]
+
 func _bag_icon(id: String, kind: String, slot := "") -> String:
 	if kind == "GEAR":
 		return {"WEAPON": "slot_weapon", "ARMOR": "slot_armor", "HEAD": "slot_head", "BOOTS": "slot_boots", "SHIELD": "slot_shield", "ACCESSORY": "slot_ring"}.get(slot, "slot_ring")
-	if id == "hp_potion":
+	if kind == "POTION":
 		return "potion_hp"
-	if id == "mp_potion":
+	if kind == "ETHER":
 		return "potion_mp"
+	if kind == "ELIXIR":
+		return "potion_elixir"
+	if kind == "TONIC":
+		return "potion_tonic"
 	for m in MAT_ICONS:
 		if id.find(str(m[0])) >= 0:
 			return str(m[1])
@@ -1257,7 +1565,7 @@ func _bag_entries() -> Array:
 		var kind := str(g.get("kind", "MATERIAL"))
 		var e := {"id": str(id), "name": Bridge.item_name(str(id)), "n": n, "kind": kind, "icon": _bag_icon(str(id), kind),
 			"rarity": "", "desc": str(g.get("desc", "")), "sell": int(main.call("sell_price", str(id)))}
-		if bag_tab == "all" or (bag_tab == "use" and kind == "POTION") or (bag_tab == "mat" and kind != "POTION"):
+		if bag_tab == "all" or (bag_tab == "use" and kind != "MATERIAL") or (bag_tab == "mat" and kind == "MATERIAL"):
 			out.append(e)
 	if bag_tab == "all" or bag_tab == "gear":
 		var eq = Bridge.session.get("equipped", {})
@@ -1394,7 +1702,7 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 			desc += "   DEF +%d" % int(sel["def"])
 		if not bool(sel["usable"]):
 			desc += "\n" + Bridge.t("Tidak bisa dipakai job/level ini")
-	elif sel["id"] == "hp_potion" or sel["id"] == "mp_potion":
+	elif str(sel["kind"]) in CONSUM:
 		desc += "\n" + Bridge.t("Jeda pakai 3 detik.")
 	draw_multiline_string(_font, Vector2(d.position.x + 14, y), desc, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28, 14, 5, Color(1, 1, 1, 0.82))
 	if int(sel["sell"]) > 0:
@@ -1427,8 +1735,8 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 		if idx < list.size() and _bag_cell(s, k).has_point(p):
 			var e: Dictionary = list[idx]
 			# ketuk dua kali item yang sama = pakai (potion)
-			if str(e["id"]) == bag_sel and str(e["kind"]) == "POTION":
-				main.get("player").call("use_potion", "hp" if e["id"] == "hp_potion" else "mp")
+			if str(e["id"]) == bag_sel and str(e["kind"]) in CONSUM:
+				main.get("player").call("use_item", str(e["id"]))
 			bag_sel = str(e["id"])
 			return
 	var sel := _bag_selected(list)
@@ -1436,9 +1744,8 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 		return
 	var kind := str(sel["kind"])
 	if _bag_btn(s, 0).has_point(p):
-		if kind == "POTION":
-			if sel["id"] == "hp_potion" or sel["id"] == "mp_potion":
-				main.get("player").call("use_potion", "hp" if sel["id"] == "hp_potion" else "mp")
+		if kind in CONSUM:
+			main.get("player").call("use_item", str(sel["id"]))
 		elif kind == "GEAR":
 			if bool(sel["worn"]):
 				main.call("unequip_slot", str(sel["slot"]))
@@ -1870,9 +2177,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		for i in 3:
 			_pill(_bigmap_tab(s, i), Bridge.t(["PETA AREA", "PETA FLOOR", "WORLD MAP"][i]), panel == MAP_PANELS[i])
 		var c := _panel_close(s)
-		c.position.y = fr.position.y + 8
-		draw_rect(c, Color(0.35, 0.15, 0.15, 0.9))
-		_txt(c.position + Vector2(0, 24), Bridge.t("TUTUP"), 16, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, c.size.x)
+		_draw_x(c)
 		if panel == "lmap":
 			_draw_minimap(_bigmap_inner(s), true)
 			_txt(Vector2(fr.position.x, fr.end.y - 12), Bridge.t("Ketuk peta untuk berjalan ke titik itu"), 14, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, fr.size.x)
@@ -1888,8 +2193,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 	draw_rect(r, Color(0.04, 0.07, 0.13, 0.95))
 	draw_rect(r, UI_LINE, false, 2.0)
 	var cl := _panel_close(s)
-	draw_rect(cl, Color(0.35, 0.15, 0.15, 0.9))
-	_txt(cl.position + Vector2(0, 24), Bridge.t("TUTUP"), 16, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, cl.size.x)
+	_draw_x(cl)
 	if panel == "status":
 		_txt(r.position + Vector2(20, 34), Bridge.t("STATUS"), 22, GOLD)
 		var x := r.position.x + 20
@@ -1916,7 +2220,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 			var d = sl[i]
 			var t := "%d. %s" % [i + 1, ("%s · CD %ds · MP %d" % [str(d.get("name", "")), int(d.get("cd", 0)), int(d.get("mp", 0))]) if d is Dictionary else Bridge.t("— kosong —")]
 			_txt(Vector2(x, y + 270 + i * 22), t, 14, Color(1, 1, 1, 0.85))
-		_txt(Vector2(x, r.end.y - 18), Bridge.t("Atur skill & stat di launcher: Status → Skill."), 13, Color(1, 1, 1, 0.55))
+		_txt(Vector2(x, r.end.y - 18), Bridge.t("Skill diganti lewat jendela SKILL atau tahan tombol skill."), 13, Color(1, 1, 1, 0.55))
 	elif panel == "settings":
 		_txt(r.position + Vector2(20, 34), Bridge.t("SETELAN"), 22, GOLD)
 		for row in SETTING_ROWS.size():
@@ -2017,7 +2321,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 					ic2 = str(EFF_ICON.get(str(d2.get("eff", "")), "crossed_swords"))
 				entries.append([ic2, "%d. %s" % [i + 1, str(d2.get("name", ""))], "%s · CD %ds · MP %d" % [str(d2.get("desc", "")), int(d2.get("cd", 0)), int(d2.get("mp", 0))]])
 			else:
-				entries.append(["plus", "%d. %s" % [i + 1, Bridge.t("— kosong —")], Bridge.t("Pasang skill job di launcher: Status → Skill.")])
+				entries.append(["plus", "%d. %s" % [i + 1, Bridge.t("— kosong —")], Bridge.t("Ketuk slot kosong di layar untuk memasang skill.")])
 		for i in entries.size():
 			var e: Array = entries[i]
 			var y := sy + i * 72
@@ -2026,6 +2330,8 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 				draw_texture_rect(t2, Rect2(sx, y, 56, 56), false)
 			_txt(Vector2(sx + 70, y + 22), str(e[1]), 18, Color(1, 1, 1))
 			draw_multiline_string(_font, Vector2(sx + 70, y + 44), str(e[2]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 130, 14, 2, Color(1, 1, 1, 0.7))
+	elif panel == "quest":
+		_draw_quests(s, r)
 	elif panel == "bag":
 		_draw_bag(s, r)
 	elif panel == "ride":
@@ -2088,7 +2394,6 @@ func _panel_press(p: Vector2) -> bool:
 		return true
 	if panel in MAP_PANELS:
 		var c := _panel_close(s)
-		c.position.y = _bigmap_frame(s).position.y + 8
 		if c.has_point(p):
 			panel = ""
 		else:
@@ -2130,6 +2435,9 @@ func _panel_press(p: Vector2) -> bool:
 		return true
 	if panel == "bag":
 		_bag_press(s, p)
+		return true
+	if panel == "quest":
+		_quest_press(s, p)
 		return true
 	if panel == "ride":
 		_ride_press(s, p)
@@ -2781,6 +3089,27 @@ func _draw_minimap(r0: Rect2, big := false) -> void:
 			draw_circle(to_map.call(it["pos"]), 2.5, Color(0.45, 0.9, 1.0))
 		for v in tw.villagers:
 			draw_circle(to_map.call((v["node"] as Node3D).position), 1.5, Color(1.0, 1.0, 0.85))
+	# NPC & tanda quest: "!" belum diambil, "?" berjalan, "?" hijau siap dilaporkan
+	var nm: Node = main.get("npcs")
+	if nm and nm.get("world") == wd:
+		for e in nm.get("entries"):
+			var ep: Vector2 = to_map.call(e["pos"])
+			var mk := str(e["mark"])
+			if mk == "":
+				draw_circle(ep, 2.5 if big else 1.8, Color(1.0, 0.9, 0.6, 0.9))
+				continue
+			var mc: Color = nm.MARK_COL.get(mk, Color(1, 1, 1))
+			var ms := 24 if big else 16
+			draw_circle(ep, ms * 0.5, Color(0.02, 0.04, 0.08, 0.8))
+			draw_arc(ep, ms * 0.5, 0, TAU, 20, mc, 1.5, true)
+			_txt(ep + Vector2(-20, ms * 0.32), "!" if mk == "!" else "?", int(ms * 0.85), mc, HORIZONTAL_ALIGNMENT_CENTER, 40)
+			if big and mk != "!":
+				_txt(ep + Vector2(-100, -ms * 0.75), str(e["name"]), 14, mc.lightened(0.4), HORIZONTAL_ALIGNMENT_CENTER, 200)
+		for f in nm.get("pillars"):
+			draw_circle(to_map.call(f["pos"]), 6.0 if big else 4.0, Color(1.0, 0.85, 0.3))
+		for f in nm.get("nodes"):
+			if float(f["back"]) <= 0.0:
+				draw_circle(to_map.call(f["pos"]), 2.4, Color(0.5, 1.0, 0.55) if f["kind"] == "herb" else Color(1.0, 0.6, 0.3))
 	for g in wd.get("gates"):
 		var gc := Color(1.0, 0.3, 0.3) if g["locked"] else (GOLD if g["city"] else Color(0.35, 0.85, 1.0))
 		draw_circle(to_map.call(g["pos"]), 5.0, gc)

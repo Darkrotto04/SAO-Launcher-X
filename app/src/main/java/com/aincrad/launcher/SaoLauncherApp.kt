@@ -17,6 +17,9 @@ class SaoLauncherApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    /** Repositori sudah siap dipakai (lihat World3dProvider). */
+    val ready: Boolean get() = ::container.isInitialized
+
     override fun onCreate() {
         super.onCreate()
         // Simpan error fatal agar bisa ditampilkan saat launcher dibuka lagi.

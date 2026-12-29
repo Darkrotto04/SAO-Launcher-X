@@ -838,22 +838,30 @@ func heal(amount: int) -> void:
 	fx.call("number", position + Vector3(0, 2.2, 0), "+%d" % amount, 3)
 
 ## Potion dari tas: "hp" memulihkan 40% HP, "mp" 50% MP. Return false bila habis/cooldown.
-func use_potion(kind: String) -> bool:
+## Pakai barang konsumsi: Potion (HP), Ether (MP), Elixir (keduanya), Tonik (buff 5 menit).
+func use_item(id: String) -> bool:
 	if not alive or potion_cd > 0.0:
 		return false
-	var id := "hp_potion" if kind == "hp" else "mp_potion"
+	var g: Dictionary = main.call("_good", id)
+	if int(g.get("lv", 1)) > level:
+		main.call("toast", "LV %d" % int(g["lv"]))
+		return false
 	if not Bridge.bag_remove(id, 1):
 		main.call("toast", Bridge.t("Potion habis"))
 		return false
 	potion_cd = POTION_CD
-	if kind == "hp":
-		heal(int(max_hp * 0.4))
-		fx.call("burst", position + Vector3(0, 1.0, 0), Color(1.0, 0.35, 0.35), 14, 2.5)
-	else:
-		var amt := int(max_mp * 0.5)
+	var h := float(g.get("hp", 0.4 if id == "hp_potion" else 0.0))
+	var m := float(g.get("mp", 0.5 if id == "mp_potion" else 0.0))
+	var col := Color.html("#" + str(g.get("col", "FF5A5A")))
+	if h > 0.0:
+		heal(int(max_hp * h))
+	if m > 0.0:
+		var amt := int(max_mp * m)
 		mp = mini(max_mp, mp + amt)
-		fx.call("number", position + Vector3(0, 2.2, 0), "+%d MP" % amt, 3)
-		fx.call("burst", position + Vector3(0, 1.0, 0), Color(0.4, 0.6, 1.0), 14, 2.5)
+		fx.call("number", position + Vector3(0, 2.7 if h > 0.0 else 2.2, 0), "+%d MP" % amt, 3)
+	if float(g.get("atk", 0.0)) > 0.0 or float(g.get("def", 0.0)) > 0.0:
+		add_buff(Bridge.item_name(id), col, 300.0, float(g.get("atk", 0.0)), float(g.get("def", 0.0)))
+	fx.call("burst", position + Vector3(0, 1.0, 0), col, 14, 2.5)
 	return true
 
 static func _skill_col(d: Dictionary) -> Color:

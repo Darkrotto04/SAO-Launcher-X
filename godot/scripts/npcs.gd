@@ -1,0 +1,400 @@
+extends Node
+## NPC dunia 3D: menempatkan semua pemberi quest dan petugas layanan (data dari launcher, session "npcs"),
+## tanda quest di atas kepala, titik petik/tambang, dan cahaya pencarian. Model anime dimuat satu per satu
+## saat pemain mendekat supaya kota yang ramai tetap lancar.
+
+const Areas = preload("res://scripts/areas.gd")
+const Chars = preload("res://scripts/chars.gd")
+const People = preload("res://scripts/people.gd")
+
+const LOAD_R := 46.0        # jarak memuat model
+const HIDE_R := 70.0        # lebih jauh dari ini model disembunyikan
+const HIDE := ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
+	"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
+	"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Mug", "Knight_Helmet", "Mage_Hat"]
+const MODEL := {"KNIGHT": "Knight", "SWORDSMAN": "Barbarian", "ASSASSIN": "Rogue_Hooded", "ARCHER": "Rogue", "MAGE": "Mage", "CLERIC": "Mage"}
+## Node bahan per area: jenis → jumlah
+const GATHER := {"PLAINS": ["herb", 12], "LAKE": ["herb", 10], "WOODS": ["herb", 10], "MINES": ["ore", 12], "LAIR": ["ore", 8]}
+const RESPAWN := 40.0
+
+var main: Node
+var world: Node3D
+var area := ""
+var entries: Array = []        # {id, name, title, pos, rot, node, mark, label, look, cls, board}
+var interacts: Array = []
+var nodes: Array = []          # titik petik {kind, pos, node, back, it}
+var pillars: Array = []        # cahaya pencarian {id, pos, node, it}
+var _root: Node3D
+var _load_t := 0.0
+var _phase := 0.0
+
+func clear() -> void:
+	entries.clear()
+	interacts.clear()
+	nodes.clear()
+	pillars.clear()
+	if is_instance_valid(_root):
+		_root.queue_free()
+	_root = null
+	world = null
+
+func enter(w: Node3D, area_id: String) -> void:
+	clear()
+	world = w
+	area = area_id
+	_root = Node3D.new()
+	_root.name = "Npcs"
+	world.add_child(_root)
+	var all = Bridge.session.get("npcs", {})
+	var list: Array = all.get(area_id, []) if all is Dictionary else []
+	if world.get("town") != null:
+		_place_city(list)
+	else:
+		_place_camp(list)
+		_place_nodes()
+	refresh()
+
+func _ok(p: Vector2, r: float) -> bool:
+	return not world.call("in_water", p.x, p.y) and not world.call("blocked_by_solid", p, r) and world.call("walkable", p.x, p.y)
+
+func _place_city(list: Array) -> void:
+	var hub3: Vector3 = world.get("hub")
+	var hub := Vector2(hub3.x, hub3.z)
+	var tw = world.get("town")
+	var placed: Array = []
+	for it in tw.interacts:
+		placed.append(Vector2(it["pos"].x, it["pos"].z))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(area)
+	var a := 0.4
+	var pts: Array = []
+	for g in tw.graph_pts:
+		var d: float = (g as Vector2).distance_to(hub)
+		if d > 26.0 and d < 120.0:
+			pts.append(g)
+	for e in list:
+		var id := str(e.get("id", ""))
+		var service := id == "elder" or id.begins_with("ROLE:") or bool(e.get("board", false)) or id.begins_with("mayor_")
+		var spot := Vector2.INF
+		if service or pts.is_empty():
+			# petugas layanan mengelilingi alun-alun
+			for tries in 90:
+				var r := 13.0 + float(tries / 14) * 4.5
+				var p := hub + Vector2(cos(a), sin(a)) * r
+				a += 0.47
+				if _ok(p, 1.3) and _free(p, placed, 4.6):
+					spot = p
+					break
+		else:
+			# warga pemberi quest tersebar di tepi jalan kota
+			for tries in 60:
+				var g: Vector2 = pts[rng.randi() % pts.size()]
+				var p2 := g + Vector2.from_angle(rng.randf() * TAU) * 2.6
+				if _ok(p2, 1.2) and _free(p2, placed, 13.0 if tries < 40 else 7.0):
+					spot = p2
+					break
+		if spot == Vector2.INF:
+			continue
+		placed.append(spot)
+		_add(e, spot, atan2(hub.x - spot.x, hub.y - spot.y) if service else rng.randf() * TAU)
+
+func _free(p: Vector2, placed: Array, r: float) -> bool:
+	for q in placed:
+		if (q as Vector2).distance_to(p) < r:
+			return false
+	return true
+
+func _place_camp(list: Array) -> void:
+	var hub3: Vector3 = world.get("hub")
+	var hub := Vector2(hub3.x, hub3.z)
+	var a := 0.9
+	for e in list:
+		for tries in 30:
+			var p := hub + Vector2(cos(a), sin(a)) * (6.0 + tries * 0.4)
+			a += 0.7
+			if _ok(p, 1.0):
+				_add(e, p, atan2(hub.x - p.x, hub.y - p.y))
+				break
+
+func _add(e: Dictionary, spot: Vector2, rot: float) -> void:
+	var p := Vector3(spot.x, world.call("height_at", spot.x, spot.y), spot.y)
+	var board := bool(e.get("board", false))
+	var holder := Node3D.new()
+	holder.position = p
+	holder.rotation.y = rot
+	_root.add_child(holder)
+	world.call("add_solid", [spot, 0.6 if not board else 1.0])
+	var lab := _label(str(e.get("name", "")) + ("" if board else "\n" + str(e.get("title", ""))), 40, Color(1.0, 0.92, 0.6))
+	lab.position = Vector3(0, 2.75 if board else 2.35, 0)
+	holder.add_child(lab)
+	var mk := _label("", 120, Color(1, 0.85, 0.2))
+	mk.outline_size = 28
+	mk.position = Vector3(0, 3.5, 0)
+	holder.add_child(mk)
+	if board:
+		_board(holder)
+	var ent := {"id": str(e.get("id", "")), "name": str(e.get("name", "")), "title": str(e.get("title", "")), "pos": p, "holder": holder, "node": holder if board else null,
+		"mark": "", "label": lab, "mk": mk, "look": e.get("look", {}), "cls": str(e.get("cls", "KNIGHT")), "board": board}
+	entries.append(ent)
+	var front := spot + Vector2(sin(rot), cos(rot)) * 1.5
+	interacts.append({"pos": Vector3(front.x, p.y, front.y), "label": ent["name"], "action": "npc", "nid": ent["id"], "ent": ent})
+
+func _label(t: String, size: int, col: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = t
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.fixed_size = true
+	l.pixel_size = 0.0008
+	l.font_size = size
+	l.outline_size = 12
+	l.modulate = col
+	return l
+
+func _board(h: Node3D) -> void:
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.42, 0.28, 0.17)
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color(0.95, 0.9, 0.76)
+	for d in [[Vector3(-1.0, 1.1, 0), Vector3(0.14, 2.2, 0.14), wood], [Vector3(1.0, 1.1, 0), Vector3(0.14, 2.2, 0.14), wood], [Vector3(0, 1.45, 0), Vector3(2.1, 1.2, 0.1), wood],
+			[Vector3(0, 2.25, 0), Vector3(2.5, 0.12, 0.6), wood], [Vector3(-0.6, 1.5, 0.07), Vector3(0.5, 0.7, 0.02), paper], [Vector3(0.05, 1.4, 0.07), Vector3(0.55, 0.8, 0.02), paper], [Vector3(0.7, 1.55, 0.07), Vector3(0.45, 0.55, 0.02), paper]]:
+		var mi := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = d[1]
+		b.material = d[2]
+		mi.mesh = b
+		mi.position = d[0]
+		h.add_child(mi)
+
+func _load(e: Dictionary) -> void:
+	var over: Dictionary = (e["look"] as Dictionary).duplicate()
+	var d: Dictionary = People.load_person(str(e["id"]), str(MODEL.get(e["cls"], "Knight")), HIDE, 1.8, over)
+	var n: Node3D = d["root"]
+	if n == null:
+		n = Node3D.new()
+	(e["holder"] as Node3D).add_child(n)
+	e["node"] = n
+	Chars.play_any(d["anim"], ["Idle", "Idle_B"])
+
+# ---------------------------------------------------------------- tanda quest
+
+const MARK_COL := {"!": Color(1.0, 0.82, 0.15), "?": Color(0.45, 0.8, 1.0), "ok": Color(0.45, 1.0, 0.5)}
+
+## Tanda dari launcher ("!", "?", "ok"), disesuaikan dengan progres quest yang baru saja tercapai di sini.
+func refresh() -> void:
+	var m = Bridge.session.get("marks", {})
+	var marks: Dictionary = (m as Dictionary).duplicate() if m is Dictionary else {}
+	for q in main.get("quests"):
+		if int(q.get("prog", 0)) >= int(q.get("count", 1)):
+			marks[str(q.get("giver", ""))] = "ok"
+	for e in entries:
+		var k := str(marks.get(e["id"], ""))
+		e["mark"] = k
+		var mk: Label3D = e["mk"]
+		mk.text = "?" if k == "ok" else k
+		mk.modulate = MARK_COL.get(k, Color(1, 1, 1))
+	_sync_pillars()
+
+func pos_of(id: String) -> Vector3:
+	for i in interacts:
+		if str(i.get("nid", "")) == id:
+			return i["pos"]
+	return Vector3.INF
+
+# ---------------------------------------------------------------- titik petik & cahaya pencarian
+
+func _place_nodes() -> void:
+	if not GATHER.has(area):
+		return
+	var kind: String = GATHER[area][0]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(area + kind)
+	var W: float = world.get("W")
+	var H: float = world.get("H")
+	var hub3: Vector3 = world.get("hub")
+	var hub := Vector2(hub3.x, hub3.z)
+	for i in int(GATHER[area][1]):
+		for tries in 40:
+			var p := Vector2(rng.randf_range(-0.42, 0.42) * W, rng.randf_range(-0.42, 0.42) * H)
+			if i < 5:
+				p = hub + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(16.0, 60.0)
+			if not _ok(p, 0.9):
+				continue
+			var n := _herb() if kind == "herb" else _ore()
+			n.position = Vector3(p.x, world.call("height_at", p.x, p.y), p.y)
+			_root.add_child(n)
+			var it := {"pos": n.position, "label": "Herbal" if kind == "herb" else "Bijih Tembaga", "action": "gather"}
+			var g := {"kind": kind, "pos": n.position, "node": n, "back": 0.0, "it": it}
+			it["g"] = g
+			nodes.append(g)
+			interacts.append(it)
+			break
+
+func _m(c: Color, emit := 0.0, rough := 0.7) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	if emit > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = emit
+	return m
+
+func _herb() -> Node3D:
+	var n := Node3D.new()
+	var leaf := _m(Color(0.25, 0.62, 0.28))
+	var bud := _m(Color(0.65, 1.0, 0.6), 1.6)
+	for i in 7:
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.0
+		c.bottom_radius = 0.09
+		c.height = 0.7
+		c.radial_segments = 5
+		c.material = leaf
+		mi.mesh = c
+		var a := i * TAU / 7.0
+		mi.position = Vector3(cos(a) * 0.16, 0.3, sin(a) * 0.16)
+		mi.rotation = Vector3(sin(a) * 0.5, 0, -cos(a) * 0.5)
+		n.add_child(mi)
+	for i in 3:
+		var s := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.07
+		sm.height = 0.14
+		sm.radial_segments = 8
+		sm.rings = 4
+		sm.material = bud
+		s.mesh = sm
+		s.position = Vector3(cos(i * 2.1) * 0.12, 0.62 + i * 0.05, sin(i * 2.1) * 0.12)
+		n.add_child(s)
+	return n
+
+func _ore() -> Node3D:
+	var n := Node3D.new()
+	var rock := _m(Color(0.42, 0.38, 0.36), 0.0, 0.95)
+	var cop := _m(Color(1.0, 0.55, 0.25), 0.9, 0.3)
+	for i in 4:
+		var mi := MeshInstance3D.new()
+		var s := SphereMesh.new()
+		s.radius = 0.42 - i * 0.06
+		s.height = s.radius * 1.5
+		s.radial_segments = 6
+		s.rings = 3
+		s.material = rock
+		mi.mesh = s
+		mi.position = Vector3(cos(i * 1.9) * 0.3, 0.18, sin(i * 1.9) * 0.3)
+		mi.rotation = Vector3(i, i * 2.0, 0)
+		n.add_child(mi)
+	for i in 5:
+		var c := MeshInstance3D.new()
+		var p := PrismMesh.new()
+		p.size = Vector3(0.14, 0.42, 0.14)
+		p.material = cop
+		c.mesh = p
+		c.position = Vector3(cos(i * 1.3) * 0.28, 0.42, sin(i * 1.3) * 0.28)
+		c.rotation = Vector3(sin(i * 1.3) * 0.6, i, -cos(i * 1.3) * 0.6)
+		n.add_child(c)
+	return n
+
+func gather(g: Dictionary) -> void:
+	if float(g["back"]) > 0.0:
+		return
+	g["back"] = RESPAWN
+	(g["node"] as Node3D).visible = false
+	interacts.erase(g["it"])
+	main.get("fx").call("burst", (g["pos"] as Vector3) + Vector3(0, 0.6, 0), Color(0.6, 1.0, 0.6) if g["kind"] == "herb" else Color(1.0, 0.65, 0.3), 18, 4.0)
+	Bridge.report_event({"gather": g["kind"]})
+	Bridge.bag_local("herb" if g["kind"] == "herb" else "copper_ore", 1)
+	main.call("feed", "+1 " + Bridge.t("Herbal" if g["kind"] == "herb" else "Bijih Tembaga"))
+	main.call("quest_progress", "GATHER", str(g["kind"]))
+
+func _sync_pillars() -> void:
+	if world == null or world.get("town") != null:
+		return
+	var want := {}
+	for q in main.get("quests"):
+		if str(q.get("type", "")) == "FIND" and str(q.get("area", "")) == area and int(q.get("prog", 0)) < int(q.get("count", 1)):
+			want[str(q["target"])] = q
+	for i in range(pillars.size() - 1, -1, -1):
+		if not want.has(pillars[i]["id"]):
+			(pillars[i]["node"] as Node3D).queue_free()
+			interacts.erase(pillars[i]["it"])
+			pillars.remove_at(i)
+	for id in want:
+		var have := false
+		for p in pillars:
+			if p["id"] == id:
+				have = true
+		if have:
+			continue
+		var q: Dictionary = want[id]
+		var c := Vector2((float(q.get("sx", 0.5)) - 0.5) * float(world.get("W")), (float(q.get("sy", 0.5)) - 0.5) * float(world.get("H")))
+		var spot := c
+		for tries in 60:
+			spot = c + Vector2.from_angle(tries * 0.9) * tries * 0.7
+			if _ok(spot, 0.8):
+				break
+		var n := Node3D.new()
+		n.position = Vector3(spot.x, world.call("height_at", spot.x, spot.y), spot.y)
+		_root.add_child(n)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.albedo_color = Color(1.0, 0.8, 0.3, 0.35)
+		for k in 2:
+			var mi := MeshInstance3D.new()
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.5 - k * 0.25
+			cy.bottom_radius = 0.9 - k * 0.45
+			cy.height = 26.0
+			cy.radial_segments = 16
+			cy.cap_top = false
+			cy.cap_bottom = false
+			cy.material = mat
+			mi.mesh = cy
+			mi.position.y = 13.0
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(mi)
+		var it := {"pos": n.position, "label": str(q.get("title", "")), "action": "find", "find": id}
+		interacts.append(it)
+		pillars.append({"id": id, "pos": n.position, "node": n, "it": it})
+
+func find(id: String) -> void:
+	Bridge.report_event({"find": id})
+	main.get("fx").call("burst", main.get("player").position + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.4), 30, 6.0)
+	main.call("quest_progress", "FIND", id)
+
+# ---------------------------------------------------------------- tiap frame
+
+func update(delta: float, pp: Vector3) -> void:
+	if world == null:
+		return
+	_phase += delta
+	_load_t -= delta
+	var best: Dictionary = {}
+	var bd := LOAD_R
+	for e in entries:
+		var d: float = (e["pos"] as Vector3).distance_to(pp)
+		var h: Node3D = e["holder"]
+		h.visible = d < HIDE_R or e["mark"] != ""
+		(e["label"] as Label3D).visible = d < 26.0
+		var mk: Label3D = e["mk"]
+		mk.visible = e["mark"] != "" and d < 90.0
+		mk.position.y = (3.45 if d < 26.0 else 3.0) + sin(_phase * 3.0) * 0.12
+		if e["node"] == null:
+			if d < bd:
+				bd = d
+				best = e
+		elif not e["board"]:
+			(e["node"] as Node3D).visible = d < HIDE_R
+	if _load_t <= 0.0 and not best.is_empty():
+		_load_t = 0.22
+		_load(best)
+	for g in nodes:
+		if float(g["back"]) > 0.0:
+			g["back"] = float(g["back"]) - delta
+			if float(g["back"]) <= 0.0:
+				(g["node"] as Node3D).visible = true
+				interacts.append(g["it"])

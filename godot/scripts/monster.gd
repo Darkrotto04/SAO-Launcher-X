@@ -4,7 +4,8 @@ extends Node3D
 ## AI: diam/berkeliaran → kejar → serang (ayunan) → kembali ke wilayah; boss memakai skill area bertelegraf.
 
 const Chars = preload("res://scripts/chars.gd")
-const People = preload("res://scripts/people.gd")
+const BossRig = preload("res://scripts/boss_rig.gd")
+var boss: Node3D = null       # badan boss (boss_rig.gd)
 
 var stats: Dictionary = {}
 var mob := "boar"
@@ -168,17 +169,21 @@ func _cone(r: float, h: float) -> CylinderMesh:
 func _build_body(size: float) -> void:
 	model_root = Node3D.new()
 	body.add_child(model_root)
-	# boss memakai model anime; monster biasa tetap model lama
+	# boss: wujud monster besar berzirah dan bersenjata (boss_rig.gd); monster biasa tetap model lama
 	var bname := str(stats.get("name", ""))
-	if rank > 0 and People.has_boss(bname):
-		height = clampf(height, 2.5, 3.0) if rank == 1 else clampf(height, 4.2, 4.8)
+	if rank > 0 and BossRig.has(bname):
+		height = clampf(height * 1.35, 3.3, 4.2) if rank == 1 else clampf(height * 1.2, 5.6, 6.6)
+		radius = height * 0.32
+		var bd: Dictionary = BossRig.build(bname, height)
+		boss = bd["root"]
 		flying = false
-		var bd: Dictionary = People.load_boss(bname, height)
-		if bd["root"]:
-			model_root.add_child(bd["root"])
+		model_root.add_child(boss)
+		if str(boss.get("beast")) == "":
 			anim = bd["anim"]
-			Chars.play_any(anim, ["Idle", "Idle_B"])
-			return
+			_own_anim = bool(bd["own"])
+			_play(["Idle", "Idle_B"])
+		_aura()
+		return
 	if mob == "kobold" or mob == "chief":
 		var path := "res://assets/enemies/Skeleton_Rogue.glb" if mob == "kobold" and rank == 0 else "res://assets/enemies/Skeleton_Warrior.glb"
 		var d := Chars.load_model(path, [], height)
@@ -304,20 +309,37 @@ func _build_body(size: float) -> void:
 				parts["leg%d" % (0 if sx < 0 else 1)] = leg
 				_part("", _cyl(0.14 * s, 0.2 * s, 0.5 * s), bark, Vector3(0, -0.2 * s, 0), leg)
 	if rank > 0:
-		# aura boss
-		var aura := MeshInstance3D.new()
-		var cm := _cyl(radius * 1.3, radius * 1.3, 0.04)
-		var am := StandardMaterial3D.new()
-		am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		am.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		am.albedo_color = Color(1.0, 0.45, 0.1, 0.35) if rank == 2 else Color(0.8, 0.3, 1.0, 0.3)
-		cm.material = am
-		aura.mesh = cm
-		aura.position.y = 0.08
-		aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		body.add_child(aura)
-		parts["aura"] = aura
+		_aura()
+
+## Animasi menurut nama KayKit; monster hutan punya empat animasi sendiri.
+var _own_anim := false
+const OWN := {"Idle": "Idle", "Walk": "Walk", "Runn": "Walk", "1H_M": "Attack", "2H_M": "Attack", "Unar": "Attack", "Spel": "Attack", "Deat": "Dying", "Hit_": ""}
+
+func _play(list: Array, blend := 0.2, spd := 1.0, restart := false) -> void:
+	if anim == null:
+		return
+	if _own_anim:
+		var n: String = OWN.get(str(list[0]).substr(0, 4), "Idle")
+		if n != "" and anim.has_animation(n) and (restart or anim.current_animation != n):
+			anim.play(n, blend, spd)
+		return
+	Chars.play_any(anim, list, blend, spd, restart)
+
+func _aura() -> void:
+	# aura boss
+	var aura := MeshInstance3D.new()
+	var cm := _cyl(radius * 1.3, radius * 1.3, 0.04)
+	var am := StandardMaterial3D.new()
+	am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	am.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	am.albedo_color = Color(1.0, 0.45, 0.1, 0.35) if rank == 2 else Color(0.8, 0.3, 1.0, 0.3)
+	cm.material = am
+	aura.mesh = cm
+	aura.position.y = 0.08
+	aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(aura)
+	parts["aura"] = aura
 
 func _build_ui() -> void:
 	var top := height + (2.2 if flying else 0.0) + 0.5
@@ -341,7 +363,7 @@ func _build_ui() -> void:
 		tag = "★ "
 	elif rank == 2:
 		tag = "♛ "
-	name_label.text = "%sLv%d %s" % [tag, level, stats.get("name", mob)]
+	name_label.text = "%sLv%d %s" % [tag, level, Bridge.t(str(stats.get("name", mob)))]
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_label.fixed_size = true
 	name_label.pixel_size = 0.0007
@@ -519,11 +541,11 @@ func _cast_skill(player: Node3D) -> void:
 			if pl.get("alive") and Vector2(pl.position.x - p.x, pl.position.z - p.z).length() < r:
 				pl.call("hurt", _roll_damage(1.8), p)
 		)
-	Chars.play_any(anim, ["2H_Melee_Attack_Spin", "1H_Melee_Attack_Jump_Chop", "Spellcast_Raise", "1H_Melee_Attack_Chop"], 0.1, 1.0, true)
+	_play(["2H_Melee_Attack_Spin", "1H_Melee_Attack_Jump_Chop", "Spellcast_Raise", "1H_Melee_Attack_Chop"], 0.1, 1.0, true)
 
 func _play_attack() -> void:
 	if anim:
-		Chars.play_any(anim, ["1H_Melee_Attack_Chop", "1H_Melee_Attack_Slice_Diagonal", "Unarmed_Melee_Attack_Punch_A"], 0.08, 1.3, true)
+		_play(["1H_Melee_Attack_Chop", "1H_Melee_Attack_Slice_Diagonal", "Unarmed_Melee_Attack_Punch_A"], 0.08, 1.3, true)
 
 # ---------------------------------------------------------------------------
 # Damage & kematian
@@ -554,11 +576,11 @@ func take_damage(amount: int, crit: bool, from: Vector3) -> bool:
 		respawn_in = 90.0 if rank == 2 else (45.0 if rank == 1 else 18.0)
 		hp_bar.visible = false
 		name_label.visible = false
-		Chars.play_any(anim, ["Death_A", "Death_B"], 0.1, 1.0, true)
+		_play(["Death_A", "Death_B"], 0.1, 1.0, true)
 		fx.call("burst", position + Vector3(0, height * 0.5, 0), Color(0.6, 0.85, 1.0), 28, 6.0)
 		return true
 	if anim and windup < 0.0:
-		Chars.play_any(anim, ["Hit_A", "Hit_B"], 0.05, 1.4, true)
+		_play(["Hit_A", "Hit_B"], 0.05, 1.4, true)
 	return false
 
 func _update_dead(delta: float) -> void:
@@ -593,7 +615,7 @@ func _revive() -> void:
 	body.position = Vector3.ZERO
 	body.rotation = Vector3.ZERO
 	name_label.visible = true
-	Chars.play_any(anim, ["Idle", "Idle_B"], 0.0)
+	_play(["Idle", "Idle_B"], 0.0)
 
 # ---------------------------------------------------------------------------
 # Animasi
@@ -603,13 +625,13 @@ func _animate(delta: float, moving: bool) -> void:
 	if anim:
 		if windup < 0.0 and hurt_t <= 0.0 and not anim.current_animation.contains("Attack") and not anim.current_animation.begins_with("Hit") and not anim.current_animation.contains("Spell"):
 			if moving and state == "chase":
-				Chars.play_any(anim, ["Running_A", "Running_B", "Walking_A"], 0.2, 1.1)
+				_play(["Running_A", "Running_B", "Walking_A"], 0.2, 1.1)
 			elif moving:
-				Chars.play_any(anim, ["Walking_D_Skeletons", "Walking_A", "Walking_B"], 0.2)
+				_play(["Walking_D_Skeletons", "Walking_A", "Walking_B"], 0.2)
 			else:
-				Chars.play_any(anim, ["Idle_Combat", "Idle"] if state == "chase" else ["Idle", "Idle_B"], 0.25)
+				_play(["Idle_Combat", "Idle"] if state == "chase" else ["Idle", "Idle_B"], 0.25)
 		elif not anim.is_playing():
-			Chars.play_any(anim, ["Idle"], 0.2)
+			_play(["Idle"], 0.2)
 		_hurt_flash()
 		return
 	var w := walk_amt
@@ -617,6 +639,11 @@ func _animate(delta: float, moving: bool) -> void:
 	var wind := 0.0
 	if windup >= 0.0:
 		wind = sin(clampf(1.0 - windup / 0.5, 0.0, 1.0) * PI)
+	if boss:
+		boss.call("animate", phase, cyc, w, wind)
+		if parts.has("aura"):
+			(parts["aura"] as Node3D).rotation.y += delta * 2.0
+		return
 	match mob:
 		"boar", "wolf":
 			for i in 4:

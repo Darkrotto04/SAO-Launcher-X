@@ -796,6 +796,8 @@ MENU = {
     "menu_party": (group, "#24384e", "#d8ecff"),
     "menu_chat": (chat, "#24384e", "#d8ecff"),
     "potion_hp": (lambda d, c, s: potion(d, c, s, "#e03a3a"), "#3a1414", "#ff9090"),
+    "potion_elixir": (lambda d, c, s: potion(d, c, s, "#f0b32e"), "#3a2c0e", "#ffe08a"),
+    "potion_tonic": (lambda d, c, s: potion(d, c, s, "#e0703a"), "#3a1e10", "#ffb890"),
     "potion_mp": (lambda d, c, s: potion(d, c, s, "#3a6ae0"), "#141e3a", "#90b0ff"),
     "dodge": (runner, "#1e4a60", "#d0f6ff"),
     "plus": (plus, "#1c2430", "#cfd8e2"),
@@ -827,7 +829,7 @@ MENU = {
 }
 
 # Ikon tanpa lencana (hanya gambar + glow) untuk tombol kaca transparan di klaster tempur.
-GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "dodge", "jump", "fly", "fly_up", "fly_down", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"]
+GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "potion_elixir", "potion_tonic", "dodge", "jump", "fly", "fly_up", "fly_down", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"]
 
 
 def main():

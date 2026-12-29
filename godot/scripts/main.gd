@@ -51,6 +51,8 @@ var party: Array = []
 var _portrait_done := false
 var allies: Array = []       # anggota party yang ikut bertarung (ally.gd), urutan sama dengan party
 var _inn_ctx := {"inn": 0, "name": ""}
+const NpcsScript = preload("res://scripts/npcs.gd")
+var npcs: Node
 const InnScript = preload("res://scripts/inn.gd")
 const CharViewScript = preload("res://scripts/charview.gd")
 const AllyScript = preload("res://scripts/ally.gd")
@@ -122,6 +124,10 @@ func _ready() -> void:
 	layer.add_child(hud)
 	gold = int(Bridge.session.get("gold", 0))
 	inn = InnScript.new(self)
+	npcs = NpcsScript.new()
+	npcs.name = "NpcManager"
+	npcs.main = self
+	add_child(npcs)
 	charview = CharViewScript.new()
 	charview.name = "CharView"
 	add_child(charview)
@@ -144,7 +150,10 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		# tombol kembali: tutup jendela/panel dulu, baru keluar dunia
+		# tombol kembali: tutup dialog/jendela/panel dulu, baru keluar dunia
+		if hud and hud.call("dialog_open"):
+			dialog_close()
+			return
 		if hud and str(hud.get("panel")) != "":
 			if str(hud.get("panel")) == "char":
 				hud.call("_close_window")
@@ -172,6 +181,7 @@ func load_area(id: String, from: String) -> void:
 	area_id = id
 	target = null
 	fx.call("clear_all")
+	npcs.clear()
 	for m in monsters:
 		(m as Node).queue_free()
 	monsters.clear()
@@ -194,6 +204,7 @@ func load_area(id: String, from: String) -> void:
 		_spawn(Areas.mob_stats(sp["mob"], int(sp["level"])), sp["pos"])
 	for bp in world.get("boss_points"):
 		_spawn(bp["stats"], bp["pos"])
+	npcs.enter(world, id)
 	# posisi awal: di gerbang asal (masuk dari area tetangga) atau alun-alun
 	var hub: Vector3 = world.get("hub")
 	var at := hub
@@ -243,6 +254,8 @@ func load_area(id: String, from: String) -> void:
 		if travel_goal == area_id:
 			travel_goal = ""
 			hud.toast(Bridge.t("Sampai di tujuan"))
+			if not _quest_goal.is_empty():
+				_quest_arrived()
 		else:
 			await get_tree().create_timer(0.6).timeout
 			world_travel(travel_goal)
@@ -512,6 +525,8 @@ func in_safe_zone(p: Vector3) -> bool:
 		return false
 	if world.get("town") != null:
 		return true
+	if world.get("kind") == "arena":
+		return false
 	var hub: Vector3 = world.get("hub")
 	return Vector2(p.x - hub.x, p.z - hub.z).length() < SAFE_R
 
@@ -744,16 +759,47 @@ func _good(id: String) -> Dictionary:
 			return g
 	return {}
 
+## Barang di tombol cepat HP / MP: pilihan pemain (tahan tombol) bila masih ada, selain itu yang paling lemah.
+func potion_of(b: String) -> String:
+	var pick := str(setting("pot_" + b, ""))
+	if pick != "" and int(Bridge.bag.get(pick, {}).get("n", 0)) > 0:
+		return pick
+	for id in potion_list(b):
+		if int(Bridge.bag.get(id, {}).get("n", 0)) > 0:
+			return id
+	return "hp_potion" if b == "hp" else "mp_potion"
+
+func potion_list(b: String) -> Array:
+	var out := []
+	for g in Bridge.session.get("goods", []):
+		if g is Dictionary and str(g.get("kind", "")) != "MATERIAL" and (float(g.get(b, 0.0)) > 0.0 or str(g.get("kind", "")) == "TONIC"):
+			out.append(str(g["id"]))
+	return out
+
+func pick_potion(b: String) -> void:
+	var opts := []
+	for id in potion_list(b):
+		var n := int(Bridge.bag.get(id, {}).get("n", 0))
+		if n > 0:
+			opts.append([("▸" if id == potion_of(b) else "") + "%s  ×%d" % [Bridge.item_name(id), n], id, str(_good(id).get("desc", ""))])
+	var ttl := Bridge.t("Isi tombol HP") if b == "hp" else Bridge.t("Isi tombol MP")
+	open_dialog(ttl, Bridge.t("Pilih barang untuk tombol cepat ini.") if not opts.is_empty() else Bridge.t("Tas kosong. Beli di Alkemis."), opts,
+		func(id: String): apply_setting("pot_" + b, id), {"name": ttl, "title": Bridge.t("Potion · Ether · Elixir"), "board": true, "icon": "potion_" + b, "who": "potion"})
+
 func mall_offers() -> Array:
 	var hp := int(_good("hp_potion").get("buy", 10))
 	var mpp := int(_good("mp_potion").get("buy", 12))
-	return [
-		{"id": "hp_potion", "n": 1, "price": hp, "name": Bridge.item_name("hp_potion") + " ×1", "desc": Bridge.t("Memulihkan 40% HP."), "icon": "potion_hp"},
-		{"id": "hp_potion", "n": 10, "price": hp * 9, "name": Bridge.item_name("hp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_hp"},
-		{"id": "mp_potion", "n": 1, "price": mpp, "name": Bridge.item_name("mp_potion") + " ×1", "desc": Bridge.t("Memulihkan 50% MP."), "icon": "potion_mp"},
-		{"id": "mp_potion", "n": 10, "price": mpp * 9, "name": Bridge.item_name("mp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_mp"},
+	var out := [
 		{"id": "pack", "n": 1, "price": int((hp + mpp) * 25 * 0.8), "name": Bridge.t("Paket Petualang"), "desc": Bridge.t("25 HP + 25 MP · hemat 20%."), "icon": "menu_bag"},
+		{"id": "hp_potion", "n": 10, "price": hp * 9, "name": Bridge.item_name("hp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_hp"},
+		{"id": "mp_potion", "n": 10, "price": mpp * 9, "name": Bridge.item_name("mp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_mp"},
 	]
+	for g in Bridge.session.get("goods", []):
+		if out.size() >= 8:
+			break
+		if g is Dictionary and int(g.get("buy", 0)) > 0 and int(g.get("lv", 1)) <= int(player.get("level")) and not (str(g["id"]) in ["hp_potion", "mp_potion"]):
+			out.append({"id": str(g["id"]), "n": 1, "price": int(g["buy"]), "name": str(g["name"]), "desc": str(g.get("desc", "")), "icon": hud.call("_bag_icon", str(g["id"]), str(g["kind"]))})
+	return out
 
 func mall_buy(i: int) -> void:
 	var offers := mall_offers()
@@ -1015,7 +1061,7 @@ func on_button(b: String) -> void:
 		"s1", "s2", "s3", "s4":
 			player.call("cast_slot", int(b.substr(1)) - 1)
 		"hp", "mp":
-			player.call("use_potion", b)
+			player.call("use_item", potion_of(b))
 		"jump":
 			if not player.get("flying"):
 				player.call("jump")
@@ -1033,7 +1079,7 @@ func on_button(b: String) -> void:
 			set_quality((quality + 1) % 3)
 
 ## Data dari launcher berubah (setelah layanan NPC): Gold, tas, skill, quest, party, status.
-func _apply_refreshed() -> void:
+func _apply_refreshed(silent := false) -> void:
 	var s: Dictionary = Bridge.session
 	gold = int(s.get("gold", gold))
 	exp_now = int(s.get("exp", exp_now))
@@ -1050,26 +1096,22 @@ func _apply_refreshed() -> void:
 			_spawn_allies()
 	if player:
 		player.call("refresh_from", s)
-	hud.feed(Bridge.t("Data karakter diperbarui"))
+	npcs.refresh()
+	if not silent:
+		hud.feed(Bridge.t("Data karakter diperbarui"))
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 func _do_action() -> void:
 	match _interact_action:
-		"map":
-			Bridge.exit_world("")
-		"city":
-			# layanan NPC (toko, tempa, quest, kandang, guru kelas, master job) dibuka di atas dunia 3D;
-			# launcher menampilkan dialog NPC lalu kembali ke sini tanpa memuat ulang dunia.
-			var role := str(_interact_item.get("role", ""))
-			if role == "GUIDE" and Bridge.session.get("guide", []) is Array and not (Bridge.session.get("guide", []) as Array).is_empty():
-				open_guide(-1)
-				return
-			if role == "":
-				var ik := str(world.get("kind")) if world.get("is_interior") else ""
-				role = {"shop": "ALCHEMIST", "smith": "SMITH", "church": "QUEST", "hall": "QUEST"}.get(ik, "QUEST")
-			Bridge.open_service(area_id, role)
+		"npc":
+			# semua percakapan NPC (quest, toko, tempa, kandang, guru kelas, bank, ...) berjalan di sini
+			talk_npc(str(_interact_item.get("nid", "")), _interact_item)
+		"gather":
+			npcs.gather(_interact_item["g"])
+		"find":
+			npcs.find(str(_interact_item.get("find", "")))
 		"enter":
 			var k: String = str(_interact_item.get("kind", "home"))
 			if k == "inn" and _interact_item.has("inn"):
@@ -1183,7 +1225,7 @@ func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> voi
 	player.set("world", it)
 	player.call("place_at", it.get("spawn"), PI)
 	cam.call("snap", player.position, PI)
-	cam.set("dist", 7.5 if kind != "inn_room" else 6.0)
+	cam.set("dist", 6.0 if kind == "inn_room" else (12.0 if kind == "arena" else 7.5))
 	cam.set("pitch", 0.8)
 	var title := Bridge.t(label) if kind in ["inn", "bar", "bar_small", "villa"] else Bridge.t(str(it.get("area")["name"]))
 	if kind == "inn_room":
@@ -1195,6 +1237,7 @@ func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> voi
 func _exit_interior() -> void:
 	if _stack.is_empty():
 		return
+	_end_arena()
 	var top: Dictionary = _stack.pop_back()
 	var it := world
 	world = top["world"]
@@ -1227,17 +1270,213 @@ func _exit_interior() -> void:
 var _dialog_cb: Callable = Callable()
 var _dialog_opts: Array = []
 
+## opts = [[label, nilai], ...]; menutup dialog cukup lewat tanda ✕, jadi pilihan "Tutup" dibuang.
 func open_dialog(title: String, text: String, opts: Array, cb: Callable, who := {}) -> void:
-	_dialog_opts = opts
+	_npc = {}
 	_dialog_cb = cb
-	var labels := []
+	_dialog_opts = []
+	var rows := []
 	for o in opts:
-		labels.append(str(o[0]))
+		if str(o[1]) == "" and str(o[0]) == Bridge.t("Tutup"):
+			continue
+		_dialog_opts.append(o)
+		rows.append({"l": str(o[0]), "s": str(o[2]) if (o as Array).size() > 2 else "", "on": true, "c": "4FC3F7"})
 	if who.is_empty() and not _interact_item.is_empty():
-		who = {"name": Bridge.t(str(_interact_item.get("npc", _interact_item.get("label", title)))), "title": title,
-			"model": str(_interact_item.get("model", "")), "tint": _interact_item.get("tint", Color(1, 1, 1)),
-			"who": str(_interact_item.get("who", _interact_item.get("label", ""))), "elf": bool(_interact_item.get("elf", false))}
-	hud.call("show_dialog", title, text, labels, who)
+		who = _who_of(_interact_item, title)
+	hud.call("show_dialog", title, text, rows, who)
+
+func _who_of(it: Dictionary, title: String) -> Dictionary:
+	if it.has("ent"):
+		var e: Dictionary = it["ent"]
+		return {"name": e["name"], "title": e["title"], "model": NpcsScript.MODEL.get(e["cls"], "Knight"), "who": e["id"], "look": e["look"], "board": e["board"]}
+	return {"name": Bridge.t(str(it.get("npc", it.get("label", title)))), "title": title,
+		"model": str(it.get("model", "")), "tint": it.get("tint", Color(1, 1, 1)),
+		"who": str(it.get("who", it.get("label", ""))), "elf": bool(it.get("elf", false))}
+
+func dialog_close() -> void:
+	_npc = {}
+	hud.call("hide_dialog")
+
+# --- percakapan NPC lewat launcher
+var _npc: Dictionary = {}          # {"id", "who"} NPC yang sedang diajak bicara
+var _svc_quiet := false            # permintaan tanpa halaman (mis. batalkan quest dari panel)
+
+func talk_npc(id: String, it: Dictionary) -> void:
+	if id == "ROLE:GUIDE":
+		open_guide(-1)
+		return
+	if id == "" or Bridge.service_busy:
+		return
+	# titik layanan di bangunan memakai tokoh yang sama dengan NPC-nya
+	var src := it
+	if not it.has("ent"):
+		for k in npcs.interacts:
+			if str(k.get("nid", "")) == id:
+				src = k
+	_npc = {"id": id, "who": _who_of(src, Bridge.t(str(it.get("label", ""))))}
+	ask_npc("", "")
+
+func ask_npc(pick: String, input: String) -> void:
+	if Bridge.service_busy or _npc.is_empty():
+		return
+	_svc_quiet = false
+	hud.set("dlg_busy", true)
+	Bridge.service({"npc": _npc["id"], "pick": pick, "input": input, "area": area_id})
+
+## Aksi quest dari panel QUEST (batalkan / lapor) tanpa membuka dialog.
+func quest_action(q: Dictionary, op: String) -> void:
+	if Bridge.service_busy:
+		return
+	_svc_quiet = true
+	Bridge.service({"npc": str(q.get("giver", "")), "pick": "%s:%s" % [op, str(q.get("id", ""))], "input": "", "area": area_id})
+
+func _poll_service() -> void:
+	var r := Bridge.service_poll()
+	if r.is_empty():
+		return
+	hud.set("dlg_busy", false)
+	if r.has("error"):
+		hud.toast(Bridge.t("Layanan belum siap, coba lagi"))
+		return
+	if Bridge.refresh_session():
+		_apply_refreshed(true)
+	var t := str(r.get("toast", ""))
+	if t != "":
+		hud.toast(t)
+		hud.feed(t)
+	var page = r.get("page")
+	if _svc_quiet or _npc.is_empty():
+		pass
+	elif page is Dictionary:
+		var who: Dictionary = _npc["who"]
+		hud.call("show_dialog", str(who["name"]), str(page.get("text", "")), page.get("opts", []), who, str(page.get("input", "")))
+	else:
+		dialog_close()
+	var cmd = r.get("cmd")
+	if cmd is Dictionary:
+		_run_cmd(cmd)
+
+func _run_cmd(c: Dictionary) -> void:
+	if c.has("heal"):
+		player.set("hp", player.get("max_hp"))
+		player.set("mp", player.get("max_mp"))
+	if c.has("map"):
+		hud.call("toggle_panel", "fmap")
+	if c.has("warp"):
+		_leave_buildings()
+		load_area(str(c["warp"]), "")
+	if c.has("arena"):
+		start_arena(int(c["arena"]))
+	if c.has("go"):
+		var qid := str(c.get("q", ""))
+		for q in quests:
+			if qid != "" and str(q.get("id", "")) == qid:
+				go_quest(q)
+				return
+		_quest_goal = {}
+		_leave_buildings()
+		world_travel(str(c["go"]))
+
+func _leave_buildings() -> void:
+	while not _stack.is_empty():
+		_exit_interior()
+
+# --- menuju tujuan quest
+var _quest_goal: Dictionary = {}
+
+func go_quest(q: Dictionary) -> void:
+	if int(q.get("floor", 1)) > 1:
+		hud.toast(Bridge.t("Lantai ini belum tersedia di dunia 3D") + " (F%d)" % int(q["floor"]))
+		return
+	_leave_buildings()
+	_quest_goal = q
+	var to := str(q.get("area", area_id))
+	# Tetua ada di setiap kota: lapor quest utama bisa di kota terdekat
+	if bool(q.get("ready", false)) or int(q.get("prog", 0)) >= int(q.get("count", 1)):
+		to = area_id if str(q.get("giver", "")) == "elder" and Areas.is_city(area_id) else _area_of_npc(str(q.get("giver", "")), to)
+	if to == area_id:
+		_quest_arrived()
+	else:
+		world_travel(to)
+
+func _area_of_npc(id: String, def: String) -> String:
+	var all = Bridge.session.get("npcs", {})
+	if all is Dictionary:
+		for a in all:
+			for e in all[a]:
+				if str(e.get("id", "")) == id:
+					return a
+	return def
+
+func _quest_arrived() -> void:
+	var q := _quest_goal
+	_quest_goal = {}
+	var p := Vector3.INF
+	var done := int(q.get("prog", 0)) >= int(q.get("count", 1))
+	var type := str(q.get("type", ""))
+	if done:
+		p = npcs.pos_of(str(q.get("giver", "")))
+	elif type == "MEET" or type == "DELIVER":
+		p = npcs.pos_of(str(q.get("target", "")))
+	elif type == "FIND":
+		for f in npcs.pillars:
+			if str(f["id"]) == str(q.get("target", "")):
+				p = f["pos"]
+	else:
+		var bd := INF
+		var list: Array = npcs.nodes if type == "GATHER" else monsters
+		for m in list:
+			var mp := Vector3.INF
+			if m is Dictionary:
+				if str(m["kind"]) == str(q.get("target", "")) and float(m["back"]) <= 0.0:
+					mp = m["pos"]
+			elif m.get("alive") and str(m.get("mob")) == str(q.get("target", "")):
+				mp = m.position
+			if mp != Vector3.INF and mp.distance_to(player.position) < bd:
+				bd = mp.distance_to(player.position)
+				p = mp
+	if p == Vector3.INF:
+		hud.toast(Bridge.t("Tujuan tidak ditemukan di area ini"))
+		return
+	walk_to(p, true)
+	hud.feed("➜ " + str(q.get("title", "")))
+
+## Progres quest yang terjadi di dunia 3D (launcher menghitung ulang dari laporan kejadian).
+func quest_progress(type: String, target_id: String) -> void:
+	for q in quests:
+		if str(q.get("type", "")) == type and str(q.get("target", "")) == target_id and int(q["prog"]) < int(q["count"]):
+			q["prog"] = int(q["prog"]) + 1
+			if int(q["prog"]) >= int(q["count"]):
+				hud.toast("✔ " + str(q.get("title", "")))
+				hud.feed("✔ " + Bridge.t("Quest selesai") + ": " + str(q.get("title", "")) + " · " + str(q.get("giverName", "")))
+	npcs.refresh()
+
+# --- Colosseum: satu boss setara level (atau lebih kuat) di arena
+const ARENA_FOES := [["boar", "Raja Babi Hutan"], ["wolf", "Alpha Serigala"], ["treant", "Eldroot, Treant Purba"], ["hornet", "Ratu Tawon"], ["chief", "Bronzefang, Raja Tambang"], ["chief", "Kobold Overlord"]]
+var _arena_foe: Node3D = null
+
+func start_arena(plus: int) -> void:
+	_leave_buildings()
+	await _enter_interior("arena", 77, "Colosseum")
+	var f: Array = ARENA_FOES[randi() % ARENA_FOES.size()]
+	var lv := int(player.get("level")) + plus
+	var st: Dictionary = Areas.boss_stats(f[0], f[1], lv, 1, "")
+	st["exp"] = int(int(st["exp"]) * 0.4)
+	st["col"] = int(int(st["col"]) * 0.4)
+	_spawn(st, Vector3(0, 0, -8.0))
+	_arena_foe = monsters.back()
+	_arena_foe.set("aggro_r", 60.0)
+	hud.banner("Colosseum", "%s · Lv %d" % [Bridge.t(str(f[1])), lv])
+
+func _end_arena() -> void:
+	if _arena_foe != null:
+		monsters.erase(_arena_foe)
+		if is_instance_valid(_arena_foe):
+			_arena_foe.queue_free()
+		_arena_foe = null
+		if target == null or not is_instance_valid(target) or target.is_queued_for_deletion():
+			target = null
+		target_lock = null
 
 ## Pemandu Dunia langsung di dunia 3D: topik sebagai tombol, isi di kanan potret.
 func open_guide(topic: int) -> void:
@@ -1245,7 +1484,6 @@ func open_guide(topic: int) -> void:
 	var opts := []
 	for k in topics.size():
 		opts.append([("▸" if k == topic else "") + str(topics[k].get("t", "")), "t%d" % k])
-	opts.append([Bridge.t("Tutup"), ""])
 	var text := Bridge.t("Halo, %s! Ada yang ingin kamu ketahui tentang Aincrad?") % str(Bridge.session.get("name", ""))
 	if topic >= 0 and topic < topics.size():
 		text = str(topics[topic].get("x", ""))
@@ -1256,6 +1494,11 @@ func _guide_pick(v: String) -> void:
 		open_guide(int(v.substr(1)))
 
 func dialog_choice(i: int) -> void:
+	if not _npc.is_empty():
+		var rows: Array = hud.call("dialog_rows")
+		if i >= 0 and i < rows.size() and bool(rows[i].get("on", true)):
+			ask_npc(str(rows[i].get("p", "")), str(hud.call("dialog_input")))
+		return
 	hud.call("hide_dialog")
 	if i < 0 or i >= _dialog_opts.size():
 		return
@@ -1310,12 +1553,7 @@ func on_kill(m: Node3D) -> void:
 	_smoke_kills += 1
 	gold += int(rep["col"])
 	exp_now += int(rep["exp"])
-	# progres quest buru (tampilan; launcher yang menyimpan)
-	for q in quests:
-		if str(q.get("type", "")) == "KILL" and str(q.get("target", "")) == str(rep["mob"]) and int(q["prog"]) < int(q["count"]):
-			q["prog"] = int(q["prog"]) + 1
-			if int(q["prog"]) >= int(q["count"]):
-				hud.feed("✔ " + Bridge.t("Quest selesai") + ": " + str(q.get("title", "")))
+	quest_progress("KILL", str(rep["mob"]))
 	hud.feed("+%d EXP   +%d Gold" % [rep["exp"], rep["col"]])
 	if drop != "":
 		hud.feed("%s: %s" % [Bridge.t("Dapat"), drop.replace("u_", "").replace("_", " ").capitalize()])
@@ -1372,6 +1610,9 @@ func _process(delta: float) -> void:
 		target = null
 	_check_gates(delta)
 	_check_interact()
+	if _stack.is_empty():
+		npcs.update(delta, player.position)
+	_poll_service()
 	world.call("update_grass", player.position)
 	world.call("spin_gates", delta)
 	var mn: Node3D = player.get("mount_node")
@@ -1390,9 +1631,11 @@ func _check_interact() -> void:
 	var list: Array = []
 	var t = world.get("town")
 	if t != null:
-		list = t.interacts
+		list = t.interacts + npcs.interacts
 	elif world.get("is_interior") == true:
 		list = world.get("interacts")
+	else:
+		list = npcs.interacts
 	if list.is_empty() or not player.get("alive") or player.get("flying"):
 		return
 	var best := 3.2 if t == null else 4.5
@@ -1403,9 +1646,11 @@ func _check_interact() -> void:
 			best = d
 			_interact_item = it
 			interact_label = str(it["label"])
+			if it.has("ent"):
+				interact_label += " · " + str(it["ent"]["title"]) if not it["ent"]["board"] else ""
 			_interact_action = str(it["action"])
 	interact_button = {"enter": "MASUK", "exit": "KELUAR", "desk": "BICARA", "room": "BUKA", "sleep": "TIDUR", "villa_desk": "BICARA", "villa": "BUKA", "cook": "MASAK", "bath": "MANDI", "storage": "BUKA", "food_small": "PESAN", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
-		"bard": "DENGAR", "rumor": "DENGAR", "map": "TELEPORT", "city": "BUKA"}.get(_interact_action, "MASUK")
+		"bard": "DENGAR", "rumor": "DENGAR", "npc": "BICARA", "gather": "AMBIL", "find": "PERIKSA"}.get(_interact_action, "MASUK")
 
 func _check_gates(delta: float) -> void:
 	if player.get("flying"):
@@ -1499,10 +1744,76 @@ func _smoke_ride() -> void:
 		hud.call("toggle_panel", "ride")
 		ride("")
 
+## Uji percakapan NPC, panel quest, tanda di peta, arena, petik herbal, dan tampilan boss.
+func _smoke_npc() -> void:
+	if Areas.is_city(area_id):
+		match _smoke_f:
+			16:
+				var e: Dictionary = npcs.interacts[0] if not npcs.interacts.is_empty() else {}
+				for k in npcs.interacts:
+					if str(k.get("nid", "")) == "farmer":
+						e = k
+				print("SMOKE npcs %s: %d" % [area_id, npcs.entries.size()])
+				if not e.is_empty():
+					player.call("place_at", e["pos"], 0.0)
+					player.call("face_point", e["ent"]["pos"])
+					cam.call("snap", player.position, player.get("yaw"))
+			26:
+				_shot("%s_npc" % area_id)
+				_check_interact()
+				_do_action()
+			28:
+				_shot("%s_talk" % area_id)
+				print("SMOKE dialog open=%s rows=%d" % [str(hud.call("dialog_open")), (hud.call("dialog_rows") as Array).size()])
+				dialog_choice(0)
+			30:
+				dialog_close()
+				hud.call("toggle_panel", "questm")
+			31:
+				_shot("%s_quest" % area_id)
+				hud.set("panel", "lmap")
+			32:
+				_shot("%s_marks" % area_id)
+				hud.set("panel", "")
+				var svc: Dictionary = npcs.interacts[4] if npcs.interacts.size() > 4 else {}
+				if not svc.is_empty():
+					player.call("place_at", world.get("hub") + Vector3(0, 0, 9.0), 0.0)
+					cam.call("snap", player.position, 0.6)
+			40:
+				_shot("%s_plaza" % area_id)
+				if area_id == "TOWN":
+					start_arena(3)
+			47:
+				if area_id == "TOWN":
+					_shot("ARENA")
+					print("SMOKE arena foe=%s" % str(_arena_foe != null))
+					_leave_buildings()
+	elif _smoke_f == 71:
+		for it in npcs.interacts:
+			if it["action"] == "gather":
+				npcs.gather(it["g"])
+				break
+		print("SMOKE field npcs=%d nodes=%d pillars=%d" % [npcs.entries.size(), npcs.nodes.size(), npcs.pillars.size()])
+		hud.set("panel", "")
+		for m in monsters:
+			if int(m.get("rank")) > 0 and m.get("alive"):
+				var bp: Vector3 = (m as Node3D).position
+				m.set("stun_t", 99.0)
+				m.set("yaw", 0.0)
+				m.rotation.y = 0.0
+				player.call("place_at", bp + Vector3(1.5, 0, float(m.get("radius")) + 4.0), PI)
+				cam.call("snap", player.position, PI)
+				cam.set("dist", 9.0)
+				cam.set("pitch", 0.2)
+				break
+	elif _smoke_f == 76:
+		_shot("%s_boss" % area_id)
+
 func _smoke_step() -> void:
 	_smoke_f += 1
 	if area_id == "PLAINS":
 		_smoke_ride()
+	_smoke_npc()
 	if _smoke_f == 8 and Areas.is_city(area_id):
 		cam.set("dist", 55.0)
 		cam.set("pitch", 0.75)

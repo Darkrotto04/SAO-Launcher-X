@@ -62,12 +62,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleExtras(intent: Intent?) {
-        intent?.getStringExtra(com.aincrad.launcher.world3d.World3dLink.EXTRA_SERVICE)?.let { js ->
-            intent.removeExtra(com.aincrad.launcher.world3d.World3dLink.EXTRA_SERVICE)
-            runCatching { org.json.JSONObject(js) }.getOrNull()?.let { o ->
-                viewModel.openService3d(o.optString("city"), o.optString("role"))
-            }
-        }
         if (intent?.getBooleanExtra(EXTRA_OPEN_RECENT, false) == true) {
             intent.removeExtra(EXTRA_OPEN_RECENT)
             viewModel.openRecentApps()

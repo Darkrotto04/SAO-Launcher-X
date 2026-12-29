@@ -123,6 +123,12 @@
             android:configChanges="layoutDirection|locale|orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
+        <!-- Layanan NPC untuk dunia 3D: berjalan di proses utama, hanya untuk aplikasi ini -->
+        <provider
+            android:name=".world3d.World3dProvider"
+            android:authorities="com.aincrad.saolauncherx.world3d"
+            android:exported="false" />
+
         <!-- Potret ulang model 3D akun: sebentar di atas launcher, proses sendiri -->
         <activity
             android:name=".world3d.Sao3DBakeActivity"

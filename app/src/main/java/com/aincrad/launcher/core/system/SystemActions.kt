@@ -323,6 +323,10 @@ class SystemActions(context: Context) {
     /** Folder potret 3D per slot karakter (dibuat dunia 3D, dibaca layar akun). */
     fun char3dDir(name: String): java.io.File = java.io.File(appContext.filesDir, "char3d/$name")
 
-    /** Hasil dunia 3D (kill & tujuan keluar) yang belum diproses. */
-    fun consume3D() = com.aincrad.launcher.world3d.World3dLink.consume(appContext)
+    /** Terapkan laporan dunia 3D yang belum diproses ke karakter aktif. */
+    suspend fun drain3D(repo: com.aincrad.launcher.data.repository.CharacterRepository) =
+        com.aincrad.launcher.world3d.World3dSync.drain(appContext, repo)
+
+    /** Tujuan keluar dari dunia 3D (null = belum keluar). */
+    fun consume3DExit() = com.aincrad.launcher.world3d.World3dLink.consumeExit(appContext)
 }

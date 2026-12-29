@@ -49,8 +49,7 @@ func open(cls_data: Dictionary, cls: String, hidden: Array) -> void:
 	vp.add_child(rim)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
-	cam.position = Vector3(0, 1.05, 4.6)
-	cam.look_at(Vector3(0, 0.95, 0))
+	cam.look_at_from_position(Vector3(0, 1.05, 4.6), Vector3(0, 0.95, 0))
 	vp.add_child(cam)
 	pivot = Node3D.new()
 	vp.add_child(pivot)

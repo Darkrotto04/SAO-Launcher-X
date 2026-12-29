@@ -594,7 +594,7 @@ private fun BagCell(modifier: Modifier, entry: BagEntry?, unlocked: Boolean, sel
                     BagItems.MP_POTION -> Color(0xFF64B5F6)
                     else -> Color(0xFFA5D6A7)
                 }
-                Icon(if (g?.kind == GoodKind.POTION) Icons.Filled.LocalDrink else Icons.Filled.Spa, contentDescription = g?.name, tint = tint, modifier = Modifier.size(22.dp))
+                Icon(if (g?.consumable == true) Icons.Filled.LocalDrink else Icons.Filled.Spa, contentDescription = g?.name, tint = tint, modifier = Modifier.size(22.dp))
                 Text(
                     "${entry.count}",
                     style = SaoTypography.itemCaption.copy(fontSize = 9.sp),

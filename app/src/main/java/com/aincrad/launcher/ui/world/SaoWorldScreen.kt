@@ -125,10 +125,6 @@ data class WorldState(
     val activeSlot: Int = 0,
     /** Navigasi otomatis quest yang sedang berjalan. */
     val nav: QuestNav? = null,
-    /** Layanan NPC yang diminta dari dunia 3D (NpcRole atau "KEY:<kunci>"), dibuka sekali. */
-    val service3d: String? = null,
-    /** Kota tempat pemain berada di dunia 3D saat membuka layanan (tombol kembali). */
-    val from3d: WorldArea? = null,
     /** Change Look dibuka dari layar akun (kembali ke login setelah simpan/batal). */
     val fromLogin: Boolean = false,
     /** Tampilan yang sedang diedit (bertahan saat pratinjau 3D dibuka). */
@@ -200,8 +196,6 @@ interface WorldActions {
     fun worldQuestAccept(questId: String)
     fun worldQuestClaimSide(questId: String)
     fun worldNavDone()
-    fun worldServiceShown() {}
-    fun worldBack3d() {}
     fun worldTeleport(city: WorldArea)
     fun worldBuyPet(id: String)
     fun worldBuyPetGear(id: String)
@@ -305,9 +299,6 @@ fun SaoWorldScreen(
                     onAdvanceClass = actions::worldAdvanceClass,
                     onLeaveCity = actions::worldLeaveCity,
                     onTeleport = actions::worldTeleport,
-                    service = state.service3d,
-                    onServiceShown = actions::worldServiceShown,
-                    onBack3d = if (state.from3d != null) actions::worldBack3d else null,
                     nav = state.nav,
                     pets = PetActions(actions::worldBuyPet, actions::worldSetPet, actions::worldEvolvePet, actions::worldBuyPetGear),
                     onNavDone = actions::worldNavDone,

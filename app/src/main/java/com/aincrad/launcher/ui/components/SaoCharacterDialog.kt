@@ -139,6 +139,7 @@ fun SaoCharacterDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        FullScreenDialogWindow()
         CharacterContent(
             character = character,
             playerName = playerName,
@@ -174,6 +175,33 @@ fun SaoCharacterDialog(
                 onOptimize()
             },
         )
+    }
+}
+
+/**
+ * Jendela dialog memenuhi layar penuh. Tanpa ini HyperOS menggeser isi dialog ke bawah sejauh status bar
+ * sehingga tombol paling bawah terpotong di posisi mendatar.
+ */
+@Composable
+internal fun FullScreenDialogWindow() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        val w = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+        w.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            w.attributes = w.attributes.apply {
+                layoutInDisplayCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+        }
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+        androidx.core.view.WindowInsetsControllerCompat(w, view).apply {
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
     }
 }
 

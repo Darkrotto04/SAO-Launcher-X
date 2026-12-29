@@ -464,7 +464,7 @@ func block_low(r: Rect2, top: float) -> void:
 	block(r)
 	(w.get("low_walls") as Array).append([r, top])
 
-func interact(x: float, z: float, label: String, action := "city", kind := "", marker := true, extra := {}) -> void:
+func interact(x: float, z: float, label: String, action := "npc", kind := "", marker := true, extra := {}) -> void:
 	var p := Vector3(x, gy(x, z), z)
 	var it := {"pos": p, "label": label, "action": action, "kind": kind, "seed": int(absf(x) * 131.0 + absf(z) * 17.0)}
 	it.merge(extra)
@@ -1626,76 +1626,8 @@ func build() -> void:
 			xfs.append(Transform3D(Basis(Vector3.UP, float(t[3])).scaled(Vector3.ONE * sc), Vector3(tx, gy(tx, tz) - 0.15, tz)))
 			solid(tx, tz, 0.55 * sc)
 		Trees.multi(w, k, xfs, int(w.get("quality")) >= 1)
-	_service_npcs()
 	_build_graph()
 	_spawn_villagers()
-
-## NPC layanan di sekitar alun-alun (sama dengan NPC kota 2D): Guru Kelas, Pedagang, Pemandu,
-## Penjaga Colosseum, Kandang, dan Master Job kota ini. BICARA/BUKA membuka layanannya di launcher.
-const SERVICE_NPCS := {
-	"TOWN": [["Knight", "Guru Kelas", "CLASS"], ["Rogue", "Pedagang · Jual Barang", "MERCHANT"], ["Mage", "Pemandu Dunia", "GUIDE"],
-		["Rogue_Hooded", "Kandang · Tunggangan", "STABLE"], ["Barbarian", "Master Swordsman · Garran", "KEY:master_swordsman"], ["Mage", "Master Cleric · Maera", "KEY:master_cleric"]],
-	"PORT": [["Knight", "Guru Kelas", "CLASS"], ["Rogue", "Pedagang · Jual Barang", "MERCHANT"], ["Mage", "Pemandu Dunia", "GUIDE"],
-		["Rogue_Hooded", "Kandang · Tunggangan", "STABLE"], ["Knight", "Penjaga · Colosseum", "GUARD"], ["Rogue_Hooded", "Master Assassin · Nyx", "KEY:master_assassin"],
-		["Knight", "Ksatria Hitam Zarek", "KEY:darkknight"]],
-	"SYLVARIA": [["Knight", "Guru Kelas", "CLASS"], ["Rogue", "Pedagang · Jual Barang", "MERCHANT"], ["Mage", "Pemandu Dunia", "GUIDE"],
-		["Rogue_Hooded", "Kandang · Tunggangan", "STABLE"], ["Knight", "Penjaga · Colosseum", "GUARD"], ["Rogue", "Master Archer · Lyrien", "KEY:master_archer"],
-		["Mage", "Master Mage · Selwyn", "KEY:master_mage"]],
-	"FORTRESS": [["Knight", "Guru Kelas", "CLASS"], ["Rogue", "Pedagang · Jual Barang", "MERCHANT"], ["Mage", "Pemandu Dunia", "GUIDE"],
-		["Knight", "Master Knight · Helmar", "KEY:master_knight"]],
-}
-
-func _service_npcs() -> void:
-	var list: Array = SERVICE_NPCS.get(id, [])
-	var placed: Array = []
-	var a := 0.4
-	for e in list:
-		var spot := Vector2.INF
-		for tries in 40:
-			var r := 15.0 + float(tries / 12) * 6.0
-			var p := hub + Vector2(cos(a), sin(a)) * r
-			a += 0.53
-			if w.call("in_water", p.x, p.y) or w.call("blocked_by_solid", p, 1.4) or not w.call("walkable", p.x, p.y):
-				continue
-			var near := false
-			for q in placed:
-				if (q as Vector2).distance_to(p) < 4.5:
-					near = true
-			if near:
-				continue
-			spot = p
-			break
-		if spot == Vector2.INF:
-			continue
-		placed.append(spot)
-		var d: Dictionary = People.load_person(str(e[1]), str(e[0]), ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
-			"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
-			"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Mug"], 1.8, {"race": "ELF"} if id == "SYLVARIA" else {})
-		var rot := atan2(hub.x - spot.x, hub.y - spot.y)
-		if d["root"]:
-			var root := Node3D.new()
-			root.add_child(d["root"])
-			root.position = Vector3(spot.x, gy(spot.x, spot.y), spot.y)
-			root.rotation.y = rot
-			w.add_child(root)
-			if id == "SYLVARIA":
-				Chars.tint(d["meshes"], Color(0.85, 1.12, 0.85))
-				_elf_ears(d["root"])
-			Chars.play_any(d["anim"], ["Idle", "Idle_B"])
-		solid(spot.x, spot.y, 0.6)
-		var lab := Label3D.new()
-		lab.text = Bridge.t(str(e[1]))
-		lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lab.fixed_size = true
-		lab.pixel_size = 0.0008
-		lab.font_size = 44
-		lab.outline_size = 12
-		lab.modulate = Color(1.0, 0.92, 0.6) if not str(e[2]).begins_with("KEY:") else Color(0.85, 0.7, 1.0)
-		lab.position = Vector3(spot.x, gy(spot.x, spot.y) + 2.4, spot.y)
-		w.add_child(lab)
-		var front := spot + Vector2(sin(rot), cos(rot)) * 1.7
-		interact(front.x, front.y, str(e[1]), "city", "", false, {"role": str(e[2]), "model": str(e[0]), "who": str(e[1]), "elf": id == "SYLVARIA",
-			"tint": Color(0.85, 1.12, 0.85) if id == "SYLVARIA" else Color(1, 1, 1)})
 
 ## Dinding penahan bukit (sisi rendah) dengan celah tangga, kapling villa, dan Kantor Villa.
 func _build_hill() -> void:
@@ -1936,8 +1868,8 @@ func _build_dawnhold() -> void:
 	interact(0, -50, "Katedral · Quest Utama", "enter", "church")
 	interact(-96, 20, "Pandai Besi", "enter", "smith")
 	interact(40, 10, "Pasar · Toko", "enter", "shop")
-	interact(hub.x + 9.0, hub.y, "Kristal Teleport", "map")
-	interact(92, 52, "Colosseum")
+	interact(hub.x + 9.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
+	interact(92, 52, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
 	interact(-82, -55, "Balai Kota", "enter", "hall")
 	interact(-38, 6, "Penginapan Fajar", "enter", "inn", true, {"inn": 0})
 	interact(-30, -20, "Bar Besar · Kedai Naga Emas", "enter", "bar")
@@ -2022,9 +1954,9 @@ func _build_ironcrest() -> void:
 	interact(0, -46, "Kastil Ironcrest · Quest", "enter", "hall")
 	interact(-82, 22, "Bengkel Tempa", "enter", "smith")
 	interact(-80, 55, "Pasar", "enter", "shop")
-	interact(hub.x + 8.0, hub.y, "Kristal Teleport", "map")
-	interact(88, 68, "Colosseum")
-	interact(80, -48, "Sarang Naga · Kandang")
+	interact(hub.x + 8.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
+	interact(88, 68, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
+	interact(80, -48, "Sarang Naga · Kandang", "npc", "", true, {"nid": "ROLE:STABLE"})
 	interact(-30, 52, "Bar Besar · Palu Besi", "enter", "bar")
 	var inn_door := big_house(40, -8, PI, Color(0.75, 0.72, 0.72))
 	interact(inn_door.x, inn_door.y, "Penginapan Bara", "enter", "inn", true, {"inn": 0})
@@ -2190,7 +2122,7 @@ func _build_sylvaria() -> void:
 		ff.mesh = sm
 		ff.position = Vector3(0, gy(0, 0) + 2.5, 0)
 		w.add_child(ff)
-	interact(tx, tz + 14.0, "Pohon Dunia · Tetua")
+	interact(tx, tz + 14.0, "Pohon Dunia · Tetua", "npc", "", true, {"nid": "elder"})
 	interact(-80, 12, "Pandai Besi", "enter", "smith")
 	interact(70, 30, "Pasar · Toko Ramuan", "enter", "shop")
 	var s_inn := big_house(60, 0, PI * 1.5, moss)
@@ -2201,8 +2133,8 @@ func _build_sylvaria() -> void:
 	interact(s_inn2.x, s_inn2.y, "Penginapan Akar Tua", "enter", "inn", true, {"inn": 1})
 	var s_bar2 := big_house(-15, 60, 1.2, moss)
 	interact(s_bar2.x, s_bar2.y, "Bar Kecil · Kunang", "enter", "bar_small")
-	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "map")
-	interact(ax, az + 4.0, "Amfiteater")
+	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
+	interact(ax, az + 4.0, "Amfiteater", "npc", "", true, {"nid": "ROLE:GUARD"})
 
 # ---------------------------------------------------------------------------
 # Pelabuhan Marisa: kota bertingkat di barat, pantai & laut timur, dermaga kayu dan
@@ -2263,9 +2195,9 @@ func _build_marisa() -> void:
 	interact(m_inn2.x, m_inn2.y, "Penginapan Mercusuar", "enter", "inn", true, {"inn": 1})
 	var m_bar2 := big_house(-20, 90, 0.4, Color(1.05, 1.0, 0.95))
 	interact(m_bar2.x, m_bar2.y, "Bar Kecil · Ombak", "enter", "bar_small")
-	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "map")
-	interact(70, 28, "Dermaga · Kapal")
-	interact(118, -92, "Mercusuar")
+	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
+	interact(70, 28, "Dermaga · Kapal", "npc", "", true, {"nid": "ROLE:TELEPORT"})
+	interact(118, -92, "Mercusuar", "rumor")
 
 # ===========================================================================
 # Warga & animasi

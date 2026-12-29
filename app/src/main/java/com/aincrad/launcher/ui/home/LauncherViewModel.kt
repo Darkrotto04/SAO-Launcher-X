@@ -1052,24 +1052,6 @@ class LauncherViewModel(
 
     override fun worldNavDone() = updateWorld { it.copy(nav = null) }
 
-    /** Dari dunia 3D: tampilkan kota 2D dengan dialog NPC layanan; dunia 3D tetap hidup di belakang. */
-    fun openService3d(city: String, role: String) {
-        val area = WorldArea.entries.firstOrNull { it.name == city } ?: return
-        if (local.value.world == null) {
-            local.update { it.copy(world = WorldState(stage = WorldStage.CITY, activeSlot = characterRepo.currentSlot)) }
-        }
-        enterCity(area)
-        updateWorld { it.copy(service3d = role.ifBlank { "QUEST" }, from3d = area, statusOpen = false) }
-    }
-
-    override fun worldServiceShown() = updateWorld { it.copy(service3d = null) }
-
-    override fun worldBack3d() {
-        val area = local.value.world?.from3d ?: return
-        updateWorld { it.copy(from3d = null, service3d = null) }
-        worldPlay3D(area)
-    }
-
     override fun worldBuyPet(id: String) {
         viewModelScope.launch {
             val err = characterRepo.buyPet(id)
@@ -1125,18 +1107,7 @@ class LauncherViewModel(
         if (!systemActions.launch3D(s)) showInfo("Dunia 3D gagal dibuka.")
     }
 
-    /** Tampilan Change Look untuk model 3D (warna sudah dalam hex RRGGBB). */
-    private fun look3d(l: AvatarLook): org.json.JSONObject {
-        fun hex(v: Long) = String.format("%06X", (v and 0xFFFFFF))
-        fun pick(list: List<Long>, i: Int) = hex(list[i.coerceIn(0, list.size - 1)])
-        return org.json.JSONObject()
-            .put("hair", pick(com.aincrad.launcher.domain.model.AvatarPalette.hair, l.hairColor))
-            .put("skin", pick(com.aincrad.launcher.domain.model.AvatarPalette.skin, l.skinTone))
-            .put("eye", pick(com.aincrad.launcher.domain.model.AvatarPalette.eyes, l.eyeColor))
-            .put("outfit", pick(com.aincrad.launcher.domain.model.AvatarPalette.outfit, l.outfitColor))
-            .put("style", l.hairStyle.name).put("gender", l.gender.name).put("race", l.race.name).put("hood", l.mageHood)
-            .put("eyeStyle", l.eyeStyle.name).put("expression", l.expression.name).put("face", l.faceShape.name)
-    }
+    private fun look3d(l: AvatarLook) = com.aincrad.launcher.world3d.World3dSession.look3d(l)
 
     /** Edit tampilan di 3D dari Change Look (draft ikut kembali ke layar ini). */
     override fun worldPreview3D(look: AvatarLook, name: String) {
@@ -1222,279 +1193,26 @@ class LauncherViewModel(
     }
 
 
-    private fun session3D(area: WorldArea, cOverride: CharacterState? = null): org.json.JSONObject {
-        val c = cOverride ?: uiState.value.character
-        val locked = org.json.JSONArray()
-        WorldArea.entries.forEach { a ->
-            val lock = !com.aincrad.launcher.ui.world.floorOpen(c, a.floor) ||
-                (a.city && !com.aincrad.launcher.ui.world.cityWalkable(c, a))
-            if (lock) locked.put(a.name)
-        }
-        val s = org.json.JSONObject()
-            .put("name", c.name)
-            .put("cls", c.charClass.name)
-            .put("level", c.level)
-            .put("maxHp", c.maxHp)
-            .put("maxMp", c.maxMp)
-            .put("atk", c.attack)
-            .put("def", c.defense)
-            .put("gold", c.col)
-            .put("area", area.name)
-            .put("gfx", uiState.value.organizer.gfxQuality)
-            .put("lang", com.aincrad.launcher.ui.i18n.L.lang.code)
-            .put("locked", locked)
-            .put("openFloors", com.aincrad.launcher.ui.world.openFloors(c))
-            .put("skillMul", c.skillPower.toDouble())
-            .put("basicMul", com.aincrad.launcher.domain.model.ClassRanks.basicMul(c.classRank).toDouble())
-            .put("basicName", com.aincrad.launcher.ui.i18n.tr(c.basicSkillName))
-            .put("rank", c.classRank)
-            .put("rankName", com.aincrad.launcher.ui.i18n.tr(c.rankName))
-            .put("exp", c.exp)
-            .put("expNext", CharacterState.expForLevel(c.level))
-            .put("stats", org.json.JSONObject().also { o ->
-                com.aincrad.launcher.domain.model.StatType.entries.forEach { st -> o.put(st.name, c.totalOf(st)) }
-            })
-            .put("skills", org.json.JSONArray().also { arr ->
-                c.scrollSlots.forEach { sk ->
-                    if (sk == null) arr.put(org.json.JSONObject.NULL) else arr.put(
-                        org.json.JSONObject()
-                            .put("id", sk.name).put("name", sk.label)
-                            .put("col", String.format("%08X", sk.element.color.toInt()))
-                            .put("mul", sk.multiplier.toDouble()).put("r", sk.radius.toDouble())
-                            .put("cd", sk.cooldown.toDouble()).put("mp", sk.mpCost)
-                            .put("self", sk.selfCentered).put("eff", sk.effect.name).put("ev", sk.effectValue.toDouble())
-                            .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description))
-                            .put("icon", sk.glyphName()),
-                    )
-                }
-            })
-            .put("equipped", org.json.JSONObject().also { o -> c.equipped.forEach { (k, v) -> o.put(k.name, v) } })
-            .put("hidden", org.json.JSONArray().also { a -> c.hiddenGear.forEach { a.put(it.name) }; c.hiddenParts.forEach { a.put(it) } })
-            .put("crit", ((0.05f + (if (c.charClass == CharClass.ASSASSIN) 0.10f else if (c.charClass == CharClass.ARCHER) 0.05f else 0f) + c.totalOf(StatType.DEX) * 0.01f).coerceAtMost(0.5f) * 100).toInt())
-            .also { o ->
-                // Rumus status untuk dunia 3D (dasar tanpa perlengkapan; kontribusi item ada di gear rA/rD/rH)
-                val bare = c.copy(equipped = emptyMap())
-                o.put("atk0", bare.totalOf(StatType.STR) * 2 + bare.totalOf(StatType.DEX))
-                    .put("def0", bare.totalOf(StatType.VIT) + bare.totalOf(StatType.AGI) / 2.0)
-                    .put("hp0", 100 + CharacterState.levelGrowth(bare.level) * 20 + bare.totalOf(StatType.VIT) * 10)
-                    .put("atkMul", c.atkMul.toDouble()).put("defMul", c.defMul.toDouble()).put("hpMul", c.hpMul.toDouble())
-            }
-            .put("gear", org.json.JSONArray().also { arr ->
-                // Semua perlengkapan milik pemain (yang dipakai lebih dulu) + pratinjau ATK/DEF/HP bila dipakai (dihitung launcher)
-                val worn = c.equipped.values.toSet()
-                c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(140).forEach { it ->
-                    val usable = c.canUse(it) && c.level >= it.requiredLevel
-                    val pv = c.copy(equipped = c.equipped + (it.slot to it.id))
-                    arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.name)).put("slot", it.slot.name)
-                        .put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
-                        .put("usable", usable).put("pAtk", pv.attack).put("pDef", pv.defense).put("pHp", pv.maxHp)
-                        .put("rA", it.attack + (it.bonus[StatType.STR] ?: 0) * 2 + (it.bonus[StatType.DEX] ?: 0))
-                        .put("rD", it.defense + (it.bonus[StatType.VIT] ?: 0) + (it.bonus[StatType.AGI] ?: 0) / 2.0)
-                        .put("rH", (it.bonus[StatType.VIT] ?: 0) * 10))
-                }
-            })
-            .put("skillPool", org.json.JSONArray().also { arr ->
-                // skill job (terkunci pun ikut, untuk tampilan) + gulungan yang sudah dipelajari
-                (c.jobSkills + com.aincrad.launcher.domain.model.ScrollSkill.entries.filter { !it.isJob && it.name in c.learnedScrolls }).forEach { sk ->
-                    arr.put(org.json.JSONObject()
-                        .put("id", sk.name).put("name", sk.label).put("rank", sk.rank).put("job", sk.isJob)
-                        .put("open", if (sk.isJob) sk.jobUsable(c) else true)
-                        .put("col", String.format("%08X", sk.element.color.toInt()))
-                        .put("mul", sk.multiplier.toDouble()).put("r", sk.radius.toDouble())
-                        .put("cd", sk.cooldown.toDouble()).put("mp", sk.mpCost)
-                        .put("self", sk.selfCentered).put("eff", sk.effect.name).put("ev", sk.effectValue.toDouble())
-                        .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description)).put("icon", sk.glyphName()))
-                }
-            })
-            .put("goods", org.json.JSONArray().also { arr ->
-                com.aincrad.launcher.domain.model.BagItems.goods.forEach { g ->
-                    arr.put(org.json.JSONObject().put("id", g.id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name))
-                        .put("kind", g.kind.name).put("buy", g.buyPrice).put("sell", g.sellPrice).put("desc", com.aincrad.launcher.ui.i18n.tr(g.description)))
-                }
-            })
-            .put("party", org.json.JSONArray().also { arr ->
-                // Anggota party NPC ikut bertarung di dunia 3D (status sama seperti di field 2D)
-                c.activeCompanions().mapNotNull { com.aincrad.launcher.domain.model.Companions.get(it) }.forEach { d ->
-                    val kind = when (d.role) {
-                        com.aincrad.launcher.domain.model.CompanionRole.TANK -> com.aincrad.launcher.ui.world.field.AllyKind.TANK
-                        com.aincrad.launcher.domain.model.CompanionRole.HEALER -> com.aincrad.launcher.ui.world.field.AllyKind.HEALER
-                        com.aincrad.launcher.domain.model.CompanionRole.RANGER -> com.aincrad.launcher.ui.world.field.AllyKind.RANGER
-                        com.aincrad.launcher.domain.model.CompanionRole.CASTER -> com.aincrad.launcher.ui.world.field.AllyKind.CASTER
-                        com.aincrad.launcher.domain.model.CompanionRole.FIGHTER -> com.aincrad.launcher.ui.world.field.AllyKind.FIGHTER
-                    }
-                    val (gAtk, gHp, gDef) = com.aincrad.launcher.domain.model.Companions.gearBonus(c.gearOf(d.id))
-                    val power = c.attack + when (c.charClass) {
-                        CharClass.MAGE -> c.totalOf(StatType.INT) * 2
-                        CharClass.CLERIC -> c.totalOf(StatType.INT)
-                        else -> 0
-                    }
-                    arr.put(org.json.JSONObject().put("id", d.id).put("name", d.name).put("role", com.aincrad.launcher.ui.i18n.tr(d.role.label))
-                        .put("kind", d.role.name).put("lv", c.level).put("look", look3d(d.look))
-                        .put("hp", (c.maxHp * kind.hpMul * (1f + gHp)).roundToInt().coerceAtLeast(80))
-                        .put("atk", (power * kind.atkMul * 0.9f * (1f + gAtk)).roundToInt().coerceAtLeast(5))
-                        .put("def", (c.defense * (if (kind == com.aincrad.launcher.ui.world.field.AllyKind.TANK) 1.3f else 0.85f) * (1f + gDef)).roundToInt()))
-                }
-            })
-            .put("quests", org.json.JSONArray().also { arr ->
-                c.activeQuests.take(5).forEach { q ->
-                    arr.put(org.json.JSONObject().put("title", com.aincrad.launcher.ui.i18n.tr(q.def.title)).put("type", q.def.type.name)
-                        .put("target", q.def.targetId).put("prog", q.progress).put("count", q.def.count).put("cat", q.category.name))
-                }
-            })
-            .put("w3d", c.w3dState.ifBlank { "{}" })
-            .put("bag", org.json.JSONArray().also { arr ->
-                c.bag.forEach { (id, n) ->
-                    val g = BagItems.get(id) ?: return@forEach
-                    if (n > 0) arr.put(org.json.JSONObject().put("id", id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name)).put("n", n))
-                }
-            })
-            .put("look", look3d(c.look))
-            .put("mounts", org.json.JSONArray().also { arr ->
-                com.aincrad.launcher.domain.model.Mounts.all.filter { it.id in c.ownedMounts }.forEach { m ->
-                    arr.put(org.json.JSONObject().put("id", m.id).put("name", com.aincrad.launcher.ui.i18n.tr(m.name)).put("kind", m.kind.name)
-                        .put("grade", m.grade).put("speed", m.speedBonus.toDouble()).put("desc", com.aincrad.launcher.ui.i18n.tr(m.description)))
-                }
-            })
-            .put("mount", c.mount ?: "")
-            .put("pets", org.json.JSONArray().also { arr ->
-                c.pets.mapNotNull { (id, pr) -> com.aincrad.launcher.domain.model.Pets.get(id)?.let { it to pr } }.sortedBy { it.first.quality.ordinal }.forEach { (p, pr) ->
-                    val worn = c.petSkillsOf(p, pr)
-                    val quality = p.quality.label
-                    arr.put(org.json.JSONObject().put("id", p.id).put("name", com.aincrad.launcher.domain.model.Pets.nameOf(p, pr)).put("kind", p.kind.name)
-                        .put("desc", "$quality · ${p.buffStat.name} +${c.petBuffOf(p, pr)}")
-                        .put("quality", quality).put("qcol", String.format("%06X", p.quality.color and 0xFFFFFF))
-                        .put("lv", pr.level).put("exp", pr.exp).put("expNext", com.aincrad.launcher.domain.model.Pets.expToNext(pr.level))
-                        .put("stage", pr.stage).put("stages", p.stages.size)
-                        .put("atk0", com.aincrad.launcher.domain.model.Pets.attackOf(p, pr)).put("buff0", com.aincrad.launcher.domain.model.Pets.buffOf(p, pr))
-                        .put("buffStat", p.buffStat.name)
-                        .put("evoLv", com.aincrad.launcher.domain.model.Pets.evolveReq[pr.stage + 1]?.first ?: 0)
-                        .put("gear", org.json.JSONArray().also { a -> c.petGearOf(p.id).forEach { a.put(it.id) } })
-                        .put("slots", org.json.JSONArray().also { a -> worn.forEach { a.put(it) } })
-                        .put("skills", org.json.JSONArray().also { a ->
-                            com.aincrad.launcher.domain.model.PetSkills.of(p.kind).forEach { k ->
-                                a.put(org.json.JSONObject().put("id", k.id).put("name", com.aincrad.launcher.ui.i18n.tr(k.name)).put("type", k.kind.name)
-                                    .put("power", k.power.toDouble()).put("cd", k.cooldown).put("lv", k.level).put("icon", k.icon)
-                                    .put("col", String.format("%06X", k.color and 0xFFFFFF)).put("desc", com.aincrad.launcher.ui.i18n.tr(k.description)))
-                            }
-                        }))
-                }
-            })
-            .put("petGear", org.json.JSONArray().also { arr ->
-                com.aincrad.launcher.domain.model.PetGears.all.filter { it.id in c.petGearOwned }.forEach { g ->
-                    arr.put(org.json.JSONObject().put("id", g.id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name)).put("slot", g.slot.name)
-                        .put("atk", g.attack).put("buff", g.buff).put("desc", com.aincrad.launcher.ui.i18n.tr(g.description)))
-                }
-            })
-            .put("pet", c.activePet ?: "")
-            .put("guide", org.json.JSONArray().also { arr ->
-                com.aincrad.launcher.ui.world.guideTopics3d(c, if (area.city) area else WorldArea.TOWN).forEach { (t, x) ->
-                    arr.put(org.json.JSONObject().put("t", t).put("x", x))
-                }
-            })
-            .put("portraitDir", systemActions.char3dDir("slot${characterRepo.currentSlot}").absolutePath)
-        return s
-    }
+    private fun session3D(area: WorldArea, cOverride: CharacterState? = null): org.json.JSONObject =
+        com.aincrad.launcher.world3d.World3dSession.build(
+            cOverride ?: uiState.value.character, area, uiState.value.organizer.gfxQuality,
+            systemActions.char3dDir("slot${characterRepo.currentSlot}").absolutePath,
+        )
 
-    /** Terapkan hasil dunia 3D: EXP/Gold/drop tiap kill, lalu tujuan saat keluar (kota). */
+    /** Terapkan hasil dunia 3D (EXP, Gold, drop, quest, perlengkapan), lalu tujuan saat keluar (kota). */
     private fun consumeWorld3d() {
-        val r = systemActions.consume3D() ?: return
-        var exp = 0L
-        var col = 0L
-        r.kills.forEach { k ->
-            // istirahat di penginapan 3D: titik bangkit; makanan di bar: bayar Gold
-            k.optString("save", "").takeIf { it.isNotBlank() }?.let { city ->
-                viewModelScope.launch { characterRepo.setSavePoint(city) }
-                return@forEach
+        val goto = systemActions.consume3DExit()?.let { g -> WorldArea.entries.firstOrNull { it.name == g } }
+        viewModelScope.launch {
+            val r = systemActions.drain3D(characterRepo)
+            r.look?.let { applyLook3d(it) }
+            r.notices.forEach { fieldNotice(it) }
+            fieldLevelUp(r.level)
+            if (goto != null && local.value.world != null) {
+                if (goto.city) enterCity(goto) else worldGo(goto)
             }
-            if (k.has("state")) {
-                val st = k.optString("state", "")
-                if (st.isNotBlank()) viewModelScope.launch { characterRepo.setW3dState(st) }
-                return@forEach
-            }
-            k.optJSONObject("look_set")?.let { o ->
-                applyLook3d(o)
-                return@forEach
-            }
-            if (k.has("mount")) {
-                val id = k.optString("mount", "").ifBlank { null }
-                viewModelScope.launch { characterRepo.setMount(id) }
-                return@forEach
-            }
-            k.optJSONObject("petGear")?.let { g ->
-                viewModelScope.launch { characterRepo.equipPetGear(g.optString("pet"), g.optString("gear"), g.optBoolean("on")) }
-                return@forEach
-            }
-            k.optJSONObject("petSkill")?.let { g ->
-                viewModelScope.launch { characterRepo.setPetSkill(g.optString("pet"), g.optInt("i", -1), g.optString("id")) }
-                return@forEach
-            }
-            if (k.has("pet")) {
-                val id = k.optString("pet", "").ifBlank { null }
-                viewModelScope.launch { characterRepo.setActivePet(id) }
-                return@forEach
-            }
-            k.optJSONObject("bag")?.let { b ->
-                val id = b.optString("id", "")
-                val n = b.optInt("n", 0)
-                if (id.isNotBlank() && n != 0) viewModelScope.launch { characterRepo.adjustBag(id, n) }
-                return@forEach
-            }
-            k.optString("equip", "").takeIf { it.isNotBlank() }?.let { id ->
-                viewModelScope.launch { characterRepo.equip(id) }
-                return@forEach
-            }
-            k.optString("unequip", "").takeIf { it.isNotBlank() }?.let { s ->
-                EquipSlot.entries.firstOrNull { it.name == s }?.let { sl -> viewModelScope.launch { characterRepo.unequip(sl) } }
-                return@forEach
-            }
-            k.optJSONObject("hide")?.let { h ->
-                viewModelScope.launch { characterRepo.setPartHidden(h.optString("slot"), h.optBoolean("on")) }
-                return@forEach
-            }
-            k.optJSONObject("slot")?.let { sl ->
-                val i = sl.optInt("i", -1)
-                val id = sl.optString("id", "")
-                if (i in 0..3) viewModelScope.launch { characterRepo.setScrollSlot(i, id.ifBlank { null }) }
-                return@forEach
-            }
-            if (k.has("gold")) {
-                val g = k.optLong("gold", 0L)
-                if (g > 0) viewModelScope.launch { characterRepo.addCol(g) }
-                return@forEach
-            }
-            if (k.has("spend")) {
-                val cost = k.optLong("spend", 0L).coerceAtLeast(0L)
-                if (cost > 0) viewModelScope.launch { characterRepo.addCol(-cost) }
-                return@forEach
-            }
-            // kota yang dikunjungi di dunia 3D
-            k.optString("visit", "").takeIf { it.isNotBlank() }?.let { city ->
-                if (WorldArea.entries.any { it.name == city && it.city }) {
-                    viewModelScope.launch { characterRepo.markCityVisited(city) }
-                }
-                return@forEach
-            }
-            val base = Bestiary.find(k.optString("mob")) ?: return@forEach
-            val def = base.copy(
-                name = k.optString("name", base.name),
-                level = k.optInt("level", base.level),
-                exp = k.optLong("exp", base.exp),
-                col = k.optLong("col", base.col),
-            )
-            exp += def.exp
-            col += def.col
-            val drop = k.optString("drop", "").takeIf { it.isNotBlank() && ItemCatalog.get(it) != null }
-            fieldKill(def, drop)
-        }
-        val goto = r.goto?.let { g -> WorldArea.entries.firstOrNull { it.name == g } }
-        if (goto != null && local.value.world != null) {
-            if (goto.city) enterCity(goto) else worldGo(goto)
-        }
-        val killCount = r.kills.count { it.has("mob") }
-        if (killCount > 0) {
-            viewModelScope.launch {
+            if (r.kills > 0) {
                 kotlinx.coroutines.delay(600)
-                fieldNotice("Dunia 3D: $killCount monster dikalahkan · +$exp EXP · +$col Gold")
+                fieldNotice("Dunia 3D: ${r.kills} monster dikalahkan · +${r.exp} EXP · +${r.gold} Gold")
             }
         }
     }

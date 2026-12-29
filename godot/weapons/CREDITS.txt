@@ -1,0 +1,2 @@
+Weapon models: "Medieval Weapons Pack", "RPG Items Pack" and "Knight Pack" by Quaternius (https://quaternius.com), CC0 1.0.
+GLB files from https://github.com/trebeljahr/quaternius-showcase (public/glb). Colours and metal are set in scripts/weapons.gd.

@@ -16,6 +16,51 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Tawon Baja": "Steel Hornet",
+	"Slime Madu": "Honey Slime",
+	"Alpha Serigala": "Alpha Wolf",
+	"Bronzefang, Raja Tambang": "Bronzefang, King of the Mine",
+	"Raja Babi Hutan": "Boar King",
+	"Serigala Hantu": "Ghost Wolf",
+	"Kapten Kobold": "Kobold Captain",
+	"Penjaga Tebing": "Cliff Guardian",
+	"Mandor Kobold": "Kobold Foreman",
+	"Ratu Lumpur": "Mud Queen",
+	"Treant Lumut": "Mossy Treant",
+	"Slime Kristal": "Crystal Slime",
+	"Penambang Gila": "Mad Miner",
+	"Babi Taring Besi": "Irontusk Boar",
+	"Slime Raksasa": "Giant Slime",
+	"Treant Berbisik": "Whispering Treant",
+	"Eldroot, Treant Purba": "Eldroot, Ancient Treant",
+	"Dukun Kobold": "Kobold Shaman",
+	"Ratu Tawon": "Hornet Queen",
+	"Golem Pilar": "Pillar Golem",
+	"Pawang Serigala": "Wolf Tamer",
+	"Serigala Padang": "Plains Wolf",
+	"Serigala Tembaga": "Copper Wolf",
+	"Layanan belum siap, coba lagi": "The service is not ready, try again",
+	"Lantai ini belum tersedia di dunia 3D": "This floor is not available in the 3D world yet",
+	"Tujuan tidak ditemukan di area ini": "The goal was not found in this area",
+	"Belum ada quest. Cari NPC bertanda ! di kota.": "No quests yet. Look for NPCs marked ! in the city.",
+	"Pemberi": "Giver",
+	"Tujuan": "Goal",
+	"Hadiah": "Reward",
+	"LAPOR KE NPC": "REPORT TO NPC",
+	"JALAN KE TUJUAN": "GO TO GOAL",
+	"BATALKAN QUEST": "ABANDON QUEST",
+	"Isi tombol HP": "HP button item",
+	"Isi tombol MP": "MP button item",
+	"Pilih barang untuk tombol cepat ini.": "Pick the item for this quick button.",
+	"Tas kosong. Beli di Alkemis.": "Nothing in the bag. Buy some from the Alchemist.",
+	"Potion · Ether · Elixir": "Potion · Ether · Elixir",
+	"AMBIL": "TAKE",
+	"PERIKSA": "INSPECT",
+	"Herbal": "Herb",
+	"Bijih Tembaga": "Copper Ore",
+	"Tinggalkan Arena": "Leave the Arena",
+	"Ketuk slot kosong di layar untuk memasang skill.": "Tap an empty slot on the screen to equip a skill.",
+	"Skill diganti lewat jendela SKILL atau tahan tombol skill.": "Change skills in the SKILL window or hold a skill button.",
 	"Pauldron": "Pauldrons",
 	"Sarung Tangan": "Gloves",
 	"Jubah": "Cape",
@@ -520,8 +565,12 @@ func _ready() -> void:
 				{"id": "KN_SMASH", "name": "Ground Smash", "rank": 2, "job": true, "open": true, "col": "FFA1887F", "mul": 2.3, "r": 160.0, "cd": 8.0, "mp": 16, "self": true, "eff": "SLOW", "ev": 3.0, "desc": "Menghantam tanah.", "icon": "stone_spike"},
 				{"id": "KN_CHARGE", "name": "Holy Charge", "rank": 3, "job": true, "open": false, "col": "FFFFF59D", "mul": 2.8, "r": 0.0, "cd": 9.0, "mp": 20, "self": false, "eff": "DASH_STUN", "ev": 1.5, "desc": "Menerjang.", "icon": "dash"},
 				{"id": "FIREBALL", "name": "Fireball", "rank": 0, "job": false, "open": true, "col": "FFFF7043", "mul": 2.2, "r": 90.0, "cd": 6.0, "mp": 14, "self": false, "eff": "NONE", "ev": 0.0, "desc": "Bola api.", "icon": "fireball"}],
-			"quests": [{"title": "Ujian Knight Rank 2: Latihan", "type": "KILL", "target": "treant", "prog": 3, "count": 15, "cat": "SPECIAL"},
-				{"title": "Babi Perusak Ladang", "type": "KILL", "target": "boar", "prog": 1, "count": 5, "cat": "SIDE"}],
+			"quests": [{"id": "q1", "main": true, "title": "Tanaman Obat", "desc": "Kumpulkan Herbal yang bercahaya.", "type": "GATHER", "target": "herb", "prog": 1, "count": 3, "cat": "MAIN", "giver": "elder", "giverName": "Tetua", "area": "PLAINS", "areaName": "Padang Verdant", "floor": 1, "reward": "50 EXP · 30 Gold"},
+				{"id": "jt", "title": "Ujian Knight Rank 2: Latihan", "desc": "Kalahkan Little Treant.", "type": "KILL", "target": "treant", "prog": 3, "count": 15, "cat": "SPECIAL", "giver": "master_swordsman", "giverName": "Garran", "area": "RUINS", "areaName": "Reruntuhan Kuno", "floor": 1, "reward": "900 EXP"},
+				{"id": "f1", "title": "Liontin Hilang", "desc": "Cari titik bercahaya di Padang Verdant.", "type": "FIND", "target": "find_plains", "prog": 0, "count": 1, "cat": "SIDE", "giver": "camp_plains", "giverName": "Mira", "area": "PLAINS", "areaName": "Padang Verdant", "floor": 1, "reward": "120 EXP", "sx": 0.28, "sy": 0.32},
+				{"id": "s1", "title": "Babi Perusak Ladang", "desc": "Kalahkan Wild Boar di ladang.", "type": "KILL", "target": "boar", "prog": 1, "count": 5, "cat": "SIDE", "giver": "farmer", "giverName": "Rowan", "area": "PLAINS", "areaName": "Padang Verdant", "floor": 1, "reward": "90 EXP"}],
+			"marks": {"elder": "?", "farmer": "?", "hunter": "!", "camp_plains": "?", "mayor_town": "ok"},
+			"npcs": _demo_npcs(),
 		}
 	if _preview_test:
 		session["preview"] = true
@@ -560,12 +609,50 @@ func _ready() -> void:
 				bag[id] = {"name": str(b.get("name", id)), "n": int(b.get("n", 0))}
 				names[id] = str(b.get("name", id))
 
-## Buka layanan NPC di launcher (dunia 3D tetap hidup di belakang).
-func open_service(city: String, role: String) -> void:
+## Layanan NPC (percakapan, quest, toko) dijalankan launcher di latar belakang; dunia 3D tetap tampil.
+## Balasan diambil dengan service_poll() tiap frame ({} = belum ada).
+var service_busy := false
+var _service_at := 0
+var _demo_reply: Dictionary = {}
+
+func service(req: Dictionary) -> void:
+	service_busy = true
+	_service_at = Time.get_ticks_msec()
 	if plugin and not smoke:
-		plugin.call("openService", JSON.stringify({"city": city, "role": role}))
+		plugin.call("service", JSON.stringify(req))
 	else:
-		print("SMOKE service %s %s" % [city, role])
+		_demo_reply = _demo_page(req)
+
+func service_poll() -> Dictionary:
+	if not service_busy:
+		return {}
+	if plugin == null or smoke:
+		service_busy = false
+		return _demo_reply
+	var raw := str(plugin.call("serviceReply"))
+	if raw == "":
+		if Time.get_ticks_msec() - _service_at > 12000:
+			service_busy = false
+			return {"error": "timeout"}
+		return {}
+	service_busy = false
+	var r = JSON.parse_string(raw)
+	return r if r is Dictionary else {"error": "json"}
+
+func _demo_page(req: Dictionary) -> Dictionary:
+	if str(req.get("pick", "")) == "bye":
+		return {"toast": "Demo"}
+	var opts := [{"l": "! Babi Perusak Ladang", "p": "root", "s": "450 EXP · 300 Gold", "on": true, "c": "FFD54F"}, {"l": "? Tanaman Obat", "p": "root", "s": "Berjalan 1/3", "on": true, "c": "4FC3F7"}]
+	for i in 6:
+		opts.append({"l": "Hi-Potion %d" % i, "p": "root", "s": "180 Gold · Memulihkan 60% HP", "on": i != 2, "c": "FF5277"})
+	return {"toast": "", "page": {"text": "Oh, Tester! Kebetulan sekali, aku butuh bantuan.\nQuest aktif 2/10 · selesai 3/6", "input": "Kode kupon" if req.get("npc") == "ROLE:MERCHANT" else "", "opts": opts}}
+
+## Tambah barang di tas tampilan saja (launcher menambahkannya sendiri dari laporan kejadian).
+func bag_local(id: String, n: int) -> void:
+	if bag.has(id):
+		bag[id]["n"] = int(bag[id]["n"]) + n
+	else:
+		bag[id] = {"name": item_name(id), "n": n}
 
 var _session_raw := ""
 
@@ -627,6 +714,21 @@ func t(s: String) -> String:
 	if lang == "en" and EN.has(s):
 		return EN[s]
 	return s
+
+## NPC contoh untuk uji di desktop / CI.
+func _demo_npcs() -> Dictionary:
+	var out := {}
+	var roles := [["elder", "Tetua Aldric", "CLERIC"], ["ROLE:SMITH", "Pandai Besi Brom", "KNIGHT"], ["ROLE:ALCHEMIST", "Alkemis Mira", "MAGE"], ["ROLE:MERCHANT", "Saudagar Fenn", "ARCHER"], ["ROLE:STABLE", "Tara", "ARCHER"],
+		["ROLE:GUARD", "Penjaga Gerbang", "KNIGHT"], ["ROLE:GUIDE", "Pemandu Yui", "CLERIC"], ["ROLE:CLASS", "Guru Kelas Heath", "KNIGHT"], ["ROLE:TELEPORT", "Penjaga Kristal", "MAGE"], ["ROLE:TAVERN", "Greta", "CLERIC"],
+		["ROLE:BANK", "Matron Clara", "CLERIC"], ["ROLE:MAIL", "Kurir Pip", "ARCHER"], ["ROLE:TEMPLE", "Aurelia", "CLERIC"], ["farmer", "Petani Rowan", "ARCHER"], ["hunter", "Pemburu Kael", "SWORDSMAN"], ["mayor_town", "Walikota Aldo", "ARCHER"], ["master_swordsman", "Garran", "SWORDSMAN"], ["board_town", "Papan Quest", "ARCHER"]]
+	var looks := [{"hair": "E8C66A", "gender": "FEMALE", "style": "LONG", "outfit": "2E5E3A"}, {"hair": "5D3A1A", "gender": "MALE", "style": "SHORT", "outfit": "8E1B1B"}, {"hair": "2F6FD6", "gender": "FEMALE", "style": "TWIN_TAILS", "outfit": "5B2A86"}, {"hair": "C9CED6", "gender": "MALE", "style": "SPIKY", "outfit": "1E3A6B"}]
+	for c in ["TOWN", "PORT", "SYLVARIA", "FORTRESS"]:
+		var l := []
+		for i in roles.size():
+			l.append({"id": roles[i][0], "name": roles[i][1], "title": "Layanan", "cls": roles[i][2], "look": looks[i % 4], "board": str(roles[i][0]).begins_with("board")})
+		out[c] = l
+	out["PLAINS"] = [{"id": "camp_plains", "name": "Mira", "title": "Penjaga Kemah", "cls": "ARCHER", "look": looks[0], "board": false}]
+	return out
 
 ## Pet contoh untuk uji di desktop / CI.
 func _demo_pets() -> Array:

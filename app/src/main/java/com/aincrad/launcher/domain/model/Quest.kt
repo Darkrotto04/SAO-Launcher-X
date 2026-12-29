@@ -8,7 +8,8 @@ import androidx.compose.runtime.Immutable
  */
 enum class QuestType { KILL, GATHER, MEET, DELIVER, FIND }
 
-enum class GoodKind { POTION, MATERIAL }
+/** Kelas barang: Potion = HP, Ether = MP, Elixir = HP & MP, Tonik = buff sementara, Material = bahan. */
+enum class GoodKind { POTION, ETHER, ELIXIR, TONIC, MATERIAL }
 
 @Immutable
 data class GoodDef(
@@ -19,7 +20,17 @@ data class GoodDef(
     val buyPrice: Long,
     val sellPrice: Long,
     val description: String,
-)
+    /** Bagian HP / MP yang dipulihkan (0.4 = 40%). */
+    val hp: Float = 0f,
+    val mp: Float = 0f,
+    /** Buff ATK / DEF selama [BagItems.TONIC_SECONDS]. */
+    val atk: Float = 0f,
+    val def: Float = 0f,
+    val minLevel: Int = 1,
+    val color: Long = 0xFFB0BEC5,
+) {
+    val consumable: Boolean get() = kind != GoodKind.MATERIAL
+}
 
 /** Material & consumable di tas. */
 object BagItems {
@@ -27,10 +38,20 @@ object BagItems {
     const val MP_POTION = "mp_potion"
     const val HERB = "herb"
     const val COPPER_ORE = "copper_ore"
+    const val TONIC_SECONDS = 300
 
     val goods: List<GoodDef> = listOf(
-        GoodDef(HP_POTION, "HP Potion", GoodKind.POTION, 40, 10, "Memulihkan 40% HP."),
-        GoodDef(MP_POTION, "MP Potion", GoodKind.POTION, 50, 12, "Memulihkan 50% MP."),
+        GoodDef(HP_POTION, "HP Potion", GoodKind.POTION, 40, 10, "Memulihkan 40% HP.", hp = 0.4f, color = 0xFFFF5277),
+        GoodDef("hi_potion", "Hi-Potion", GoodKind.POTION, 180, 45, "Memulihkan 60% HP.", hp = 0.6f, minLevel = 10, color = 0xFFFF1744),
+        GoodDef("mega_potion", "Mega Potion", GoodKind.POTION, 600, 150, "Memulihkan 80% HP.", hp = 0.8f, minLevel = 30, color = 0xFFD50000),
+        GoodDef("x_potion", "X-Potion", GoodKind.POTION, 1_800, 450, "Memulihkan seluruh HP.", hp = 1f, minLevel = 60, color = 0xFFB71C1C),
+        GoodDef(MP_POTION, "Ether", GoodKind.ETHER, 50, 12, "Memulihkan 50% MP.", mp = 0.5f, color = 0xFF64B5F6),
+        GoodDef("hi_ether", "Hi-Ether", GoodKind.ETHER, 260, 65, "Memulihkan 75% MP.", mp = 0.75f, minLevel = 15, color = 0xFF2979FF),
+        GoodDef("turbo_ether", "Turbo Ether", GoodKind.ETHER, 1_200, 300, "Memulihkan seluruh MP.", mp = 1f, minLevel = 45, color = 0xFF304FFE),
+        GoodDef("elixir", "Elixir", GoodKind.ELIXIR, 2_500, 625, "Memulihkan 50% HP dan MP.", hp = 0.5f, mp = 0.5f, minLevel = 25, color = 0xFFFFD54F),
+        GoodDef("megalixir", "Megalixir", GoodKind.ELIXIR, 9_000, 2_250, "Memulihkan seluruh HP dan MP.", hp = 1f, mp = 1f, minLevel = 70, color = 0xFFFFAB00),
+        GoodDef("tonic_atk", "Tonik Kekuatan", GoodKind.TONIC, 800, 200, "ATK +12% selama 5 menit.", atk = 0.12f, minLevel = 12, color = 0xFFFF7043),
+        GoodDef("tonic_def", "Tonik Baja", GoodKind.TONIC, 800, 200, "DEF +15% selama 5 menit.", def = 0.15f, minLevel = 12, color = 0xFF90A4AE),
         GoodDef(HERB, "Herbal", GoodKind.MATERIAL, 0, 15, "Tanaman obat dari padang."),
         GoodDef(COPPER_ORE, "Bijih Tembaga", GoodKind.MATERIAL, 0, 25, "Bahan tempa dasar."),
         GoodDef("boar_hide", "Kulit Babi Hutan", GoodKind.MATERIAL, 0, 12, "Drop Wild Boar."),
