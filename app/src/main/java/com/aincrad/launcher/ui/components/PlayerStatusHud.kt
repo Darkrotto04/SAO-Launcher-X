@@ -142,7 +142,10 @@ fun PlayerStatusHud(
                     .border(2.5.dp, hpColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                if (avatarPx > 0) SaoAvatarPortrait(state.avatar, with(density) { avatarPx.toDp() } - 4.dp, accent = colors.accent)
+                if (avatarPx > 0) {
+                    val d = with(density) { avatarPx.toDp() } - 4.dp
+                    com.aincrad.launcher.ui.world.OwnHead(d) { SaoAvatarPortrait(state.avatar, d, accent = colors.accent) }
+                }
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {

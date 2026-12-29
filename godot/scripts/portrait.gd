@@ -8,6 +8,15 @@ const PlayerScript = preload("res://scripts/player.gd")
 const CharView = preload("res://scripts/charview.gd")
 const Vroid = preload("res://scripts/vroid.gd")
 const ANGLES := 16
+## Naikkan bersama Char3dFrames.VERSION (SaoChar3d.kt) bila model/bingkai berubah: potret lama dibuat ulang.
+const VERSION := "2"
+const SIZE := Vector2i(560, 640)
+
+## Kamera seluruh badan: kaki sampai ujung topi mengisi tinggi gambar.
+static func frame_body(cam: Camera3D) -> void:
+	cam.fov = 30.0
+	var far := 4.15 if Vroid.available() else 5.3
+	cam.look_at_from_position(Vector3(0, 1.06, far), Vector3(0, 1.02, 0))
 
 ## Model lengkap kelas + tampilan + perlengkapan dari sesi (dipakai juga oleh mode pratinjau).
 static func build_model(s: Dictionary) -> Dictionary:
@@ -29,7 +38,7 @@ func run(s: Dictionary, dir: String) -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(dir)
 	var vp := SubViewport.new()
-	vp.size = Vector2i(420, 460)
+	vp.size = SIZE
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_2X
@@ -54,10 +63,7 @@ func run(s: Dictionary, dir: String) -> void:
 	rim.light_color = Color(0.6, 0.8, 1.0)
 	vp.add_child(rim)
 	var cam := Camera3D.new()
-	cam.fov = 30.0
-	# model anime lebih ramping: kamera lebih dekat agar mengisi bingkai
-	var far := 4.5 if Vroid.available() else 5.3
-	cam.look_at_from_position(Vector3(0, 1.0, far), Vector3(0, 0.96, 0))
+	frame_body(cam)
 	vp.add_child(cam)
 	var pivot := Node3D.new()
 	vp.add_child(pivot)
@@ -71,11 +77,33 @@ func run(s: Dictionary, dir: String) -> void:
 		anim.play("Idle")
 		anim.seek(0.6, true)
 		anim.pause()
+	# tanda versi ditulis paling akhir: potret setengah jadi tidak pernah dipakai launcher
+	DirAccess.remove_absolute(dir + "/ver.txt")
+	# pose tangan & rambut perlu beberapa frame untuk tenang
+	for i in 14:
+		await RenderingServer.frame_post_draw
 	for i in ANGLES:
 		pivot.rotation.y = TAU * float(i) / float(ANGLES)
 		await RenderingServer.frame_post_draw
 		if i == 0:
 			await RenderingServer.frame_post_draw
-		var img := vp.get_texture().get_image()
-		img.save_webp("%s/%d.webp" % [dir, i], true, 0.85)
+		vp.get_texture().get_image().save_webp("%s/%d.webp" % [dir, i], true, 0.85)
+	# wajah dari dekat untuk potret bulat (tanpa helm)
+	var v := Vroid.of(d["root"])
+	if v:
+		var cd: Dictionary = PlayerScript.CLASSES[d["cls"]]
+		CharView.apply_gear(d["root"], cd["hide"], CharView.gear_look(s), ["HEAD", "PAULDRON"])
+		pivot.rotation.y = 0.3
+		vp.size = Vector2i(320, 320)
+		var hy := float(v.call("head_height")) + 0.11
+		cam.fov = 20.0
+		cam.look_at_from_position(Vector3(0, hy + 0.02, 1.32), Vector3(0, hy - 0.01, 0))
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		vp.get_texture().get_image().save_webp(dir + "/head.webp", true, 0.9)
+	DirAccess.remove_absolute(dir + "/dirty")
+	var f := FileAccess.open(dir + "/ver.txt", FileAccess.WRITE)
+	if f:
+		f.store_string(VERSION)
+		f.close()
 	queue_free()

@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
@@ -116,6 +117,7 @@ fun Rarity.color(): Color = when (this) {
  * Jendela Character Status ala SAO: figur + slot equipment, level/EXP/Col,
  * 6 stat dengan alokasi poin, dan pemilihan equipment.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SaoCharacterDialog(
     visible: Boolean,
@@ -312,7 +314,10 @@ fun CharacterContent(
                         .clickable(onClick = onEditAvatar),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    SaoAvatar(character.displayLook, Modifier.size(width = 72.dp, height = 144.dp), accent = colors.accent)
+                    com.aincrad.launcher.ui.world.Char3dModel(
+                        character.charClass, Modifier.fillMaxSize(), glow = Color.White, own = com.aincrad.launcher.ui.world.Char3dFrames.active,
+                        fallback = { SaoAvatar(character.displayLook, Modifier.size(width = 72.dp, height = 144.dp), accent = colors.accent) },
+                    )
                     Icon(Icons.Filled.Edit, contentDescription = "Ubah avatar", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp))
                 }
                 Spacer(Modifier.width(14.dp))
@@ -329,7 +334,7 @@ fun CharacterContent(
                             modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClose).padding(6.dp),
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Pill("Level ${character.level}", Color.White, Color.Black.copy(alpha = 0.25f))
                         if (character.levelTier != com.aincrad.launcher.domain.model.LevelTier.NORMAL) {
                             Pill(character.levelTier.label, Color.Black, Color(character.levelTier.color))

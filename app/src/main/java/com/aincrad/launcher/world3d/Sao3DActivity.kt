@@ -22,12 +22,15 @@ import org.godotengine.godot.plugin.GodotPlugin
  * dengan task sendiri, jadi mesin Godot tidak berbagi memori dengan launcher dan dibebaskan
  * seluruhnya saat pemain keluar (proses diakhiri).
  */
-class Sao3DActivity : FragmentActivity(), GodotHost {
+open class Sao3DActivity : FragmentActivity(), GodotHost {
 
     private var godotFragment: GodotFragment? = null
     private var bridge: SaoBridgePlugin? = null
     private var session: String = "{}"
     private var leaving = false
+
+    /** Dunia 3D dikunci landscape; aktivitas potret mengikuti layar di bawahnya. */
+    protected open val lockLandscape = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,7 +58,7 @@ class Sao3DActivity : FragmentActivity(), GodotHost {
     override fun onResume() {
         super.onResume()
         // dunia 3D selalu landscape (juga setelah kembali dari layanan NPC 2D)
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (lockLandscape) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

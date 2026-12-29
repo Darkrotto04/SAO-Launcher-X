@@ -2669,6 +2669,8 @@ object L {
         m["Amarah Naga"] = "Dragon Fury"
         m["ATK kamu +18% selama 10 detik."] = "Your ATK +18% for 10 seconds."
         m["Panji yang Direbut"] = "The Stolen Banner"
+        m["Memperbarui model karakter…"] = "Updating character model…"
+        m["SUDAH OPTIMAL"] = "ALREADY OPTIMAL"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
@@ -3026,6 +3028,7 @@ object L {
         m["{0} sudah menjadi pengawal tetapmu."] = "{0} is already your permanent bodyguard."
         m["{0} sudah maksimal."] = "{0} is already maxed."
         m["Party penuh (maks {0} NPC)."] = "Party full (max {0} NPCs)."
+        m["AKUN {0}"] = "ACCOUNT {0}"
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {

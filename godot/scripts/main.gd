@@ -90,6 +90,10 @@ func _ready() -> void:
 		set_process(false)
 		add_child(load("res://scripts/bake.gd").new())
 		return
+	if Bridge.session.has("portraits"):
+		set_process(false)
+		_portraits()
+		return
 	if bool(Bridge.session.get("preview", false)):
 		set_process(false)
 		add_child(load("res://scripts/creator.gd" if bool(Bridge.session.get("creator", false)) else "res://scripts/preview.gd").new())
@@ -635,6 +639,18 @@ func preview_stats(g: Dictionary) -> Vector3i:
 			rd += float(it.get("rD", 0))
 			rh += float(it.get("rH", 0))
 	return Vector3i(maxi(1, int(ra * float(s.get("atkMul", 1.0)))), maxi(0, int(rd * float(s.get("defMul", 1.0)))), maxi(1, int(rh * float(s.get("hpMul", 1.0)))))
+
+## Mode potret (Sao3DBakeActivity): render ulang semua akun dalam sesi lalu keluar.
+func _portraits() -> void:
+	for s in Bridge.session["portraits"]:
+		if s is Dictionary:
+			var pb: Node = load("res://scripts/portrait.gd").new()
+			add_child(pb)
+			pb.call("run", s, str(s.get("portraitDir", "")))
+			while is_instance_valid(pb):
+				await get_tree().process_frame
+	print("PORTRAITS OK")
+	Bridge.exit_world("")
 
 ## Potret karakter (tampilan + perlengkapan) untuk layar pilih akun launcher.
 var _pb_node: Node = null

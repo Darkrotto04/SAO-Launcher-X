@@ -244,6 +244,7 @@ class LauncherViewModel(
 
     init {
         loadSlotNames()
+        viewModelScope.launch { characterRepo.slotFlow.collect { com.aincrad.launcher.ui.world.Char3dFrames.active = "slot$it" } }
         // Quest TEMUI / ANTAR / CARI: maju saat bicara dengan NPC target atau menemukan titik pencarian
         fun compName(id: String) = com.aincrad.launcher.domain.model.Companions.get(id)?.name ?: id
         com.aincrad.launcher.ui.world.PartyHooks.hire = { id, hours ->
@@ -450,6 +451,7 @@ class LauncherViewModel(
 
     fun onResume() {
         consumeWorld3d()
+        com.aincrad.launcher.ui.world.Char3dFrames.refresh()
         refreshGlobalGestureNav()
         refreshGestureService()
         refreshSystemState()
@@ -807,7 +809,53 @@ class LauncherViewModel(
 
     // ------------------------------------------------------------------ character
 
-    fun openCharacter() = local.update { it.copy(isCharacterOpen = true) }
+    fun openCharacter() {
+        local.update { it.copy(isCharacterOpen = true) }
+        refreshPortraits(gearToo = false)
+    }
+
+    private var portraitTries = 0
+
+    /**
+     * Potret 3D akun yang belum ada atau masih model lama dirender ulang (beberapa detik, di atas launcher).
+     * [gearToo]: juga yang perlengkapannya diganti dari jendela status sejak potret terakhir.
+     */
+    private fun refreshPortraits(gearToo: Boolean) {
+        if (portraitTries >= 3) return      // perangkat gagal merender: jangan mengulang terus
+        val frames = com.aincrad.launcher.ui.world.Char3dFrames
+        viewModelScope.launch {
+            val list = org.json.JSONArray()
+            for (i in 0 until CharacterRepository.SLOT_COUNT) {
+                val dir = systemActions.char3dDir("slot$i")
+                if (frames.isCurrent(dir) && !(gearToo && frames.isDirty(dir))) continue
+                val c = characterRepo.characterIn(i) ?: continue
+                list.put(portraitSession(c, dir))
+            }
+            if (list.length() == 0) {
+                portraitTries = 0
+                return@launch
+            }
+            portraitTries++
+            systemActions.bake3D(
+                org.json.JSONObject().put("portraits", list).put("gfx", 0).put("lang", com.aincrad.launcher.ui.i18n.L.lang.code),
+            )
+        }
+    }
+
+    /** Sesi ringkas untuk potret: kelas, tampilan, dan perlengkapan yang dipakai saja. */
+    private fun portraitSession(c: CharacterState, dir: java.io.File) = org.json.JSONObject()
+        .put("cls", c.charClass.name)
+        .put("look", look3d(c.look))
+        .put("equipped", org.json.JSONObject().also { o -> c.equipped.forEach { (k, v) -> o.put(k.name, v) } })
+        .put("hidden", org.json.JSONArray().also { a -> c.hiddenGear.forEach { a.put(it.name) }; c.hiddenParts.forEach { a.put(it) } })
+        .put("gear", org.json.JSONArray().also { a ->
+            c.equipped.values.forEach { id ->
+                com.aincrad.launcher.domain.model.ItemCatalog.get(id)?.let { a.put(org.json.JSONObject().put("id", id).put("rarity", it.rarity.name)) }
+            }
+        })
+        .put("portraitDir", dir.absolutePath)
+
+    private fun portraitDirty() = com.aincrad.launcher.ui.world.Char3dFrames.markDirty(systemActions.char3dDir("slot${characterRepo.currentSlot}"))
     fun closeNews() = local.update { it.copy(isNewsOpen = false) }
 
     fun closeCharacter() = local.update { it.copy(isCharacterOpen = false) }
@@ -817,11 +865,11 @@ class LauncherViewModel(
     }
 
     fun equipItem(itemId: String) {
-        viewModelScope.launch { characterRepo.equip(itemId)?.let { showInfo(it) } }
+        viewModelScope.launch { characterRepo.equip(itemId)?.let { showInfo(it) }; portraitDirty() }
     }
 
     fun unequip(slot: EquipSlot) {
-        viewModelScope.launch { characterRepo.unequip(slot) }
+        viewModelScope.launch { characterRepo.unequip(slot); portraitDirty() }
     }
 
     fun claimDailyBonus() {
@@ -855,6 +903,7 @@ class LauncherViewModel(
         closeMenu()
         local.update { it.copy(world = WorldState(stage = WorldStage.LOGIN, activeSlot = characterRepo.currentSlot)) }
         refreshSlots()
+        refreshPortraits(gearToo = true)
     }
 
     private fun refreshSlots() {
@@ -892,6 +941,7 @@ class LauncherViewModel(
     override fun worldDeleteSlot(slot: Int) {
         viewModelScope.launch {
             characterRepo.deleteSlot(slot)
+            systemActions.char3dDir("slot$slot").deleteRecursively()
             showInfo("Karakter di slot ${slot + 1} dihapus.")
             refreshSlots()
         }
@@ -903,6 +953,7 @@ class LauncherViewModel(
             val c = characterRepo.character.first()
             val changes = c.bestLoadout().filter { (slot, item) -> c.equipped[slot] != item.id }
             changes.values.forEach { characterRepo.equip(it.id) }
+            if (changes.isNotEmpty()) portraitDirty()
             showInfo(
                 if (changes.isEmpty()) "Perlengkapan sudah optimal."
                 else "Optimize: ${changes.size} item diganti.\n" + changes.values.joinToString("\n") { "• ${it.name}" },
@@ -1612,10 +1663,12 @@ class LauncherViewModel(
                 slotDir.deleteRecursively()
                 if (draft == look && prev.exists()) prev.copyRecursively(slotDir, overwrite = true)
             }
+            portraitTries = 0
             updateWorld { it.copy(draftLook = null, draftName = null) }
             if (fromLogin) {
                 updateWorld { it.copy(stage = WorldStage.LOGIN, fromLogin = false) }
                 refreshSlots()
+                refreshPortraits(gearToo = false)
                 return@launch
             }
             if (createOnly) {

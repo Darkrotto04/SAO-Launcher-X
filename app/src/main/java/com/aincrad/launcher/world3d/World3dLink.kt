@@ -30,6 +30,15 @@ object World3dLink {
         context.startActivity(intent)
     }
 
+    /** Potret ulang model akun di proses terpisah (lihat [Sao3DBakeActivity]). */
+    fun launchBake(context: Context, session: JSONObject) {
+        context.startActivity(
+            Intent(context, Sao3DBakeActivity::class.java)
+                .putExtra(EXTRA_SESSION, session.toString())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+        )
+    }
+
     /** Dari proses 3D: tampilkan launcher dengan dialog NPC (dunia 3D tetap hidup di belakang). */
     fun openService(context: Context, json: String) {
         val intent = Intent(context, com.aincrad.launcher.MainActivity::class.java)

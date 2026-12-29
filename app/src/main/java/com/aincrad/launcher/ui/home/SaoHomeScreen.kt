@@ -296,10 +296,10 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             if (state.gesture.ball && !state.gestureServiceOn && !state.isMenuOpen) {
                 Text(
                     "● Bola melayang nonaktif · ketuk untuk aktifkan",
-                    style = SaoTypography.itemCaption, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 3.dp)
+                    style = SaoTypography.itemCaption.copy(fontSize = 9.sp, lineHeight = 11.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
                         .clip(RoundedCornerShape(50)).background(Color(0xCCE65100)).clickable { viewModel.openGestureService() }
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                        .padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
         }

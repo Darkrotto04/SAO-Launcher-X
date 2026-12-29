@@ -315,6 +315,11 @@ class SystemActions(context: Context) {
         com.aincrad.launcher.world3d.World3dLink.launch(appContext, session)
     }.isSuccess
 
+    /** Potret ulang model 3D akun di atas launcher. */
+    fun bake3D(session: org.json.JSONObject) = runCatching {
+        com.aincrad.launcher.world3d.World3dLink.launchBake(appContext, session)
+    }.isSuccess
+
     /** Folder potret 3D per slot karakter (dibuat dunia 3D, dibaca layar akun). */
     fun char3dDir(name: String): java.io.File = java.io.File(appContext.filesDir, "char3d/$name")
 

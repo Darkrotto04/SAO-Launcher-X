@@ -605,6 +605,8 @@ private fun LoginStage(
                 else "Ras & class terkunci per akun. Untuk ras lain, buat karakter di akun lain. Ketuk ⋮ untuk pengaturan akun.",
                 style = SaoTypography.itemCaption,
                 color = Color.White.copy(alpha = 0.6f),
+                // ruang untuk tombol OTHER WORLDS di tengah bawah
+                modifier = Modifier.padding(bottom = 18.dp),
             )
         }
     }
@@ -758,7 +760,7 @@ private fun HubStage(
                 .padding(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SaoAvatarPortrait(character.look, 48.dp, accent = colors.accent)
+                com.aincrad.launcher.ui.world.OwnHead(48.dp) { SaoAvatarPortrait(character.look, 48.dp, accent = colors.accent) }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(playerName.uppercase(), style = SaoTypography.itemTitle, color = Color.White)

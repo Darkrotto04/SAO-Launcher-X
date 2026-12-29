@@ -17,7 +17,7 @@ const LOOKS := {
 	"MAGE": {"hair": "2F6FD6", "eye": "7E57C2", "outfit": "5B2A86", "style": "LONG", "gender": "FEMALE", "eyeStyle": "SLEEPY"},
 	"CLERIC": {"hair": "F48FB1", "eye": "F9A825", "outfit": "E8E8EC", "style": "TWIN_TAILS", "gender": "FEMALE", "expression": "SMILE"},
 }
-const SIZE := Vector2i(420, 460)
+const Portrait = preload("res://scripts/portrait.gd")
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -28,7 +28,7 @@ func _run() -> void:
 		out = "user://bake"
 	DirAccess.make_dir_recursive_absolute(out)
 	var vp := SubViewport.new()
-	vp.size = SIZE
+	vp.size = Portrait.SIZE
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_2X
@@ -53,10 +53,7 @@ func _run() -> void:
 	rim.light_color = Color(0.6, 0.8, 1.0)
 	vp.add_child(rim)
 	var cam := Camera3D.new()
-	cam.fov = 30.0
-	# model anime lebih ramping: kamera lebih dekat agar mengisi bingkai
-	var far := 4.5 if Vroid.available() else 5.3
-	cam.look_at_from_position(Vector3(0, 1.0, far), Vector3(0, 0.96, 0))
+	Portrait.frame_body(cam)
 	vp.add_child(cam)
 	var pivot := Node3D.new()
 	vp.add_child(pivot)

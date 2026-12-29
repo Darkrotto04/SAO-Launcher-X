@@ -61,6 +61,12 @@ if command -v xvfb-run > /dev/null; then
   SAO_BAKE="" xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
     --resolution 1280x720 --quit-after 1500 -- --creator >> preview.log 2>&1
   set -e
+  # mode potret akun (render ulang gambar akun di launcher)
+  set +e
+  SAO_BAKE="${RUNNER_TEMP:-/tmp}/portraits" xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
+    --resolution 640x480 --quit-after 3000 -- --portraits >> preview.log 2>&1
+  set -e
+  grep -q "PORTRAITS OK" preview.log || { echo "::error::mode potret akun tidak selesai"; exit 1; }
   grep -E "PREVIEW OK|SCRIPT ERROR|Parse Error" preview.log | head -10 || true
   if grep -qE "SCRIPT ERROR|Parse Error" preview.log; then echo "::error::GDScript error di mode pratinjau"; grep -A3 -E "SCRIPT ERROR|Parse Error" preview.log | head -30; exit 1; fi
   if [ -n "${SAO_SHOTS:-}" ]; then

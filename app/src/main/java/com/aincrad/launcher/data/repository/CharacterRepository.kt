@@ -107,6 +107,13 @@ class CharacterRepository(context: Context) {
     }
 
     val currentSlot: Int get() = activeSlot.value
+    val slotFlow: kotlinx.coroutines.flow.StateFlow<Int> get() = activeSlot
+
+    /** Karakter di slot lain tanpa memilihnya; null = slot kosong. */
+    suspend fun characterIn(slot: Int): CharacterState? {
+        val p = runCatching { stores[slot].data.first() }.getOrNull() ?: return null
+        return if (p[KEY_CREATED] == true) decode(p) else null
+    }
 
     /** Pilih slot karakter (akun) yang dimainkan. */
     suspend fun selectSlot(slot: Int) {

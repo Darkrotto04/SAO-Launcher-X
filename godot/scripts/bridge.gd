@@ -491,6 +491,15 @@ func _ready() -> void:
 		}
 	if _preview_test:
 		session["preview"] = true
+	# uji mode potret akun: --portraits, hasil di $SAO_BAKE
+	if "--portraits" in OS.get_cmdline_user_args():
+		smoke = false
+		var pd := OS.get_environment("SAO_BAKE")
+		var b1: Dictionary = session.duplicate(true)
+		b1["portraitDir"] = pd + "/slot0"
+		var b2: Dictionary = session.duplicate(true)
+		b2.merge({"cls": "MAGE", "portraitDir": pd + "/slot1", "look": {"hair": "2F6FD6", "skin": "FFE3CF", "eye": "7E57C2", "outfit": "5B2A86", "style": "MEDIUM", "gender": "FEMALE", "race": "HUMAN"}}, true)
+		session = {"portraits": [b1, b2]}
 	if _creator_test:
 		session["creator"] = true
 		session["lookIdx"] = {"hair": 4, "skin": 1, "eye": 1, "outfit": 2, "style": "TWIN_TAILS", "gender": "FEMALE", "race": "ELF", "eyeStyle": "CAT", "expression": "SMILE", "face": "SLIM"}

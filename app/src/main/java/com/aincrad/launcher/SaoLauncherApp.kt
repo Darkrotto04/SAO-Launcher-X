@@ -37,7 +37,7 @@ class SaoLauncherApp : Application() {
         } else {
             runCatching { java.io.File("/proc/self/cmdline").readText().trim('\u0000', ' ') }.getOrDefault("")
         }
-        return name.endsWith(":world3d")
+        return name.endsWith(":world3d") || name.endsWith(":bake3d")
     }
 }
 

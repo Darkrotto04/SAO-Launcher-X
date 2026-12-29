@@ -123,6 +123,15 @@
             android:configChanges="layoutDirection|locale|orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
+        <!-- Potret ulang model 3D akun: sebentar di atas launcher, proses sendiri -->
+        <activity
+            android:name=".world3d.Sao3DBakeActivity"
+            android:exported="false"
+            android:process=":bake3d"
+            android:excludeFromRecents="true"
+            android:configChanges="layoutDirection|locale|orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
