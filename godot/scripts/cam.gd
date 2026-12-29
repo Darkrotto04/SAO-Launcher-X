@@ -8,6 +8,9 @@ var dist := 9.0
 var focus := Vector3.ZERO
 var cam: Camera3D
 var _shake := 0.0
+## Mundur & naik sedikit saat menunggang (dihaluskan)
+var ride := 0.0
+var ride_to := 0.0
 
 const MIN_DIST := 3.5
 const MAX_DIST := 20.0
@@ -37,13 +40,14 @@ func shake(a: float) -> void:
 	_shake = maxf(_shake, a)
 
 func update(delta: float, target: Vector3, world: Node3D) -> void:
+	ride = lerpf(ride, ride_to, clampf(delta * 2.5, 0.0, 1.0))
 	focus = focus.lerp(target, clampf(delta * 9.0, 0.0, 1.0))
 	_shake = maxf(_shake - delta * 1.8, 0.0)
 	_place(world)
 
 func _place(world: Node3D) -> void:
-	var look := focus + Vector3(0, 1.4, 0)
-	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
+	var look := focus + Vector3(0, 1.4 + ride * 0.45, 0)
+	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * (dist + ride)
 	var p := look + off
 	if world:
 		# jangan masuk ke dalam bukit: periksa beberapa titik di sepanjang garis pandang

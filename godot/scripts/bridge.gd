@@ -16,6 +16,40 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Pauldron": "Pauldrons",
+	"Sarung Tangan": "Gloves",
+	"Jubah": "Cape",
+	"Perisai": "Shield",
+	"TERBANG": "FLY",
+	"MENDARAT": "LAND",
+	"Mendarat…": "Landing…",
+	"Tidak bisa terbang di sini": "Cannot fly here",
+	"Tunggangan masih lelah": "The mount is still tired",
+	"Tenaga habis · mendarat": "Out of stamina · landing",
+	"Mendarat dulu untuk bertarung": "Land first to fight",
+	"Kecepatan": "Speed",
+	"Bisa terbang": "Can fly",
+	"detik": "seconds",
+	"Evolusi": "Evolution",
+	"Siap berevolusi di Kandang kota": "Ready to evolve at the city Stable",
+	"Evolusi berikutnya di": "Next evolution at",
+	"Kandang kota": "city Stable",
+	"Buff": "Buff",
+	"Kalung": "Collar",
+	"Jimat": "Charm",
+	"SKILL PET · ketuk slot, lalu ketuk skill": "PET SKILLS · tap a slot, then tap a skill",
+	"Slot kosong": "Empty slot",
+	"Terbuka di pet": "Unlocks at pet",
+	"Pilih perlengkapan pet · ketuk untuk pasang / lepas": "Choose pet gear · tap to equip / remove",
+	"Belum punya. Beli perlengkapan pet di Kandang kota.": "None yet. Buy pet gear at the city Stable.",
+	"Serangan": "Attack",
+	"Area": "Area",
+	"Pusing": "Stun",
+	"Lambat": "Slow",
+	"Pulih HP": "Restore HP",
+	"Pulih MP": "Restore MP",
+	"ATK naik": "ATK up",
+	"DEF naik": "DEF up",
 	"KELUAR": "EXIT",
 	"Memuat": "Loading",
 	"Bangkit dalam": "Reviving in",
@@ -307,7 +341,7 @@ const EN := {
 	"Senjata": "Weapon",
 	"Tangan Kiri": "Off-hand",
 	"Aksesori": "Accessory",
-	"Ketuk slot untuk ganti perlengkapan · ◉/◌ tampilkan/sembunyikan helm & perisai.": "Tap a slot to change gear · ◉/◌ show/hide helmet & shield.",
+	"Ketuk slot untuk ganti perlengkapan · tombol ◉/✕ di bawah model: tampilkan/sembunyikan tiap bagian.": "Tap a slot to change gear · ◉/✕ buttons under the model: show/hide each part.",
 	"GANTI": "CHANGE",
 	"LEPAS": "UNEQUIP",
 	"KEMBALI": "BACK",
@@ -427,20 +461,24 @@ func _ready() -> void:
 			"party": [{"id": "bram", "name": "Bram si Perisai", "role": "Penjaga", "kind": "TANK", "lv": 12, "hp": 460, "atk": 38, "def": 34},
 				{"id": "lysa", "name": "Lysa Cahaya", "role": "Penyembuh", "kind": "HEALER", "lv": 12, "hp": 290, "atk": 26, "def": 22},
 				{"id": "kai", "name": "Kai Panah", "role": "Pemanah", "kind": "RANGER", "lv": 12, "hp": 290, "atk": 50, "def": 22}],
-			"mounts": [{"id": "pony", "name": "Kuda Poni", "kind": "HORSE", "speed": 0.3, "desc": "Tunggangan pemula."}, {"id": "griffin", "name": "Griffin", "kind": "GRIFFIN", "speed": 0.6, "desc": "Bersayap."}],
+			"mounts": [{"id": "pony", "name": "Kuda Poni", "kind": "HORSE", "speed": 0.3, "desc": "Tunggangan pemula."}, {"id": "griffin", "name": "Griffin", "kind": "GRIFFIN", "speed": 0.6, "desc": "Bersayap."},
+				{"id": "wolf", "name": "Shadow Wolf", "kind": "WOLF", "speed": 0.5, "desc": "Serigala bayangan."}, {"id": "dragon", "name": "Red Dragon", "kind": "DRAGON", "speed": 0.9, "desc": "Naga merah."},
+				{"id": "wyvern", "name": "Snow Wyvern", "kind": "WYVERN", "speed": 1.0, "desc": "Wyvern salju."}, {"id": "pegasus", "name": "Pegasus", "kind": "PEGASUS", "speed": 0.8, "desc": "Kuda bersayap."}, {"id": "unicorn", "name": "Unicorn", "kind": "UNICORN", "speed": 0.7, "desc": "Bertanduk satu."}],
 			"mount": "pony",
-			"pets": [{"id": "pixie", "name": "Pixie", "kind": "FAIRY", "desc": "Common · LUK +2"}, {"id": "fox", "name": "Kitsune", "kind": "FOX", "desc": "Rare · AGI +4"}],
+			"pets": _demo_pets(),
+			"petGear": [{"id": "collar_leather", "name": "Kalung Kulit", "slot": "COLLAR", "atk": 3, "buff": 0}, {"id": "collar_crystal", "name": "Kalung Kristal", "slot": "COLLAR", "atk": 10, "buff": 1}, {"id": "armor_cloth", "name": "Rompi Kain", "slot": "ARMOR", "atk": 0, "buff": 1}],
 			"pet": "pixie",
 			"look": {"hair": "B3261E", "skin": "F1C27D", "eye": "2BB3A0", "outfit": "1E3A6B", "style": "SPIKY", "gender": "MALE", "race": "ELF"},
 			"guide": [{"t": "DUNIA SAO", "x": "Selamat datang di Aincrad."}, {"t": "KONTROL", "x": "Joystick kiri untuk berjalan, tombol kanan untuk menyerang. Ketuk HINDAR dua kali untuk roll."}, {"t": "QUEST", "x": "Ambil quest dari NPC bertanda."}],
 			"atk0": 62, "def0": 36, "hp0": 640, "atkMul": 0.62, "defMul": 0.38, "hpMul": 1.0,
-			"equipped": {"WEAPON": "iron_sword", "ARMOR": "chain_mail", "HEAD": "iron_helm", "SHIELD": "buckler"},
+			"equipped": {"WEAPON": "iron_sword", "ARMOR": "chain_mail", "HEAD": "iron_helm", "SHIELD": "buckler", "BOOTS": "iron_boots"},
 			"hidden": [], "crit": 12,
 			"gear": [{"id": "iron_sword", "name": "Pedang Besi", "slot": "WEAPON", "rarity": "RARE", "lv": 10, "atk": 18, "def": 0, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340, "rA": 18, "rD": 0, "rH": 0},
 				{"id": "flame_blade", "name": "Pedang Api", "slot": "WEAPON", "rarity": "EPIC", "lv": 12, "atk": 30, "def": 0, "usable": true, "pAtk": 80, "pDef": 26, "pHp": 340, "rA": 30, "rD": 0, "rH": 0},
 				{"id": "great_axe", "name": "Kapak Raksasa", "slot": "WEAPON", "rarity": "LEGENDARY", "lv": 25, "atk": 55, "def": 0, "usable": false, "pAtk": 110, "pDef": 26, "pHp": 340, "rA": 55, "rD": 0, "rH": 0},
 				{"id": "chain_mail", "name": "Zirah Rantai", "slot": "ARMOR", "rarity": "RARE", "lv": 8, "atk": 0, "def": 14, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340, "rA": 0, "rD": 14, "rH": 0},
 				{"id": "iron_helm", "name": "Helm Besi", "slot": "HEAD", "rarity": "COMMON", "lv": 5, "atk": 0, "def": 5, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340, "rA": 0, "rD": 5, "rH": 0},
+				{"id": "iron_boots", "name": "Sepatu Besi", "slot": "BOOTS", "rarity": "RARE", "lv": 5, "atk": 0, "def": 4, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340, "rA": 0, "rD": 4, "rH": 0},
 				{"id": "buckler", "name": "Perisai Bundar", "slot": "SHIELD", "rarity": "COMMON", "lv": 1, "atk": 0, "def": 6, "usable": true, "pAtk": 64, "pDef": 26, "pHp": 340, "rA": 0, "rD": 6, "rH": 0}],
 			"skillPool": [
 				{"id": "KN_BASH", "name": "Shield Bash", "rank": 1, "job": true, "open": true, "col": "FFA1887F", "mul": 1.7, "r": 0.0, "cd": 6.0, "mp": 10, "self": false, "eff": "STUN", "ev": 1.2, "desc": "Hantaman perisai.", "icon": "shield_bash"},
@@ -546,6 +584,19 @@ func t(s: String) -> String:
 	if lang == "en" and EN.has(s):
 		return EN[s]
 	return s
+
+## Pet contoh untuk uji di desktop / CI.
+func _demo_pets() -> Array:
+	var out := []
+	for e in [["pixie", "Pixie", "FAIRY", "Common", "B0BEC5"], ["kit", "Ember Kit", "FOX", "Rare", "42A5F5"], ["pup", "Storm Pup", "WOLF", "Rare", "42A5F5"], ["jelly", "Jelly Slime", "SLIME", "Common", "B0BEC5"],
+			["owl", "Sage Owl", "OWL", "Epic", "AB47BC"], ["phoenix", "Phoenix Chick", "PHOENIX", "Legendary", "FFA726"], ["drake", "Baby Drake", "DRAGON", "Myth", "EF5350"]]:
+		out.append({"id": e[0], "name": e[1], "kind": e[2], "desc": e[3] + " · AGI +2", "quality": e[3], "qcol": e[4], "lv": 13, "exp": 120, "expNext": 365, "stage": 1, "stages": 3,
+			"atk0": 24, "buff0": 2, "buffStat": "AGI", "evoLv": 10, "gear": ["collar_leather"] if e[0] == "kit" else [], "slots": ["demo_fire", "demo_spirit"],
+			"skills": [{"id": "demo_fire", "name": "Api Rubah", "type": "ATTACK", "power": 1.8, "cd": 5, "lv": 1, "icon": "fire", "col": "FF7043", "desc": "Bola api ke satu monster."},
+				{"id": "demo_trick", "name": "Tipuan Ekor", "type": "STUN", "power": 1.0, "cd": 14, "lv": 5, "icon": "vanish", "col": "FFAB91", "desc": "Mengecoh satu monster: pusing 1,5 detik."},
+				{"id": "demo_spirit", "name": "Semangat Rubah", "type": "ATK_UP", "power": 0.1, "cd": 24, "lv": 12, "icon": "rage", "col": "FF8A65", "desc": "ATK kamu +10% selama 10 detik."},
+				{"id": "demo_nine", "name": "Sembilan Api", "type": "AREA", "power": 2.5, "cd": 17, "lv": 25, "icon": "fireball", "col": "FF7043", "desc": "Sembilan nyala api di sekitar target."}]})
+	return out
 
 func report_event(d: Dictionary) -> void:
 	if plugin:

@@ -622,6 +622,29 @@ def jumper(d, c, sil):
     d.polygon([(C - 30, C + 200), (C, C + 160), (C + 30, C + 200)], fill=col)
 
 
+def wing(d, c, sil):
+    """Sayap terbentang: empat bulu besar mengipas."""
+    col = c if c else rgba("#f4f8ff")
+    root = (C - 150, C + 120)
+    for k, (ang, ln, w) in enumerate([(-62, 330, 54), (-40, 350, 52), (-18, 320, 48), (6, 260, 42)]):
+        r = math.radians(ang)
+        dx, dy = math.cos(r), math.sin(r)
+        tip = (root[0] + dx * ln, root[1] + dy * ln)
+        nx, ny = -dy * w, dx * w
+        m = (root[0] + dx * ln * 0.55, root[1] + dy * ln * 0.55)
+        fill = col if c else mix(rgba("#ffffff"), rgba("#9cc4ea"), k * 0.22)
+        d.polygon([root, (m[0] + nx, m[1] + ny), tip, (m[0] - nx, m[1] - ny)], fill=fill)
+    d.ellipse([root[0] - 34, root[1] - 34, root[0] + 34, root[1] + 34], fill=col)
+
+
+def chevrons(d, c, sil, up=True):
+    col = c if c else rgba("#eafff2" if up else "#e2f2ff")
+    k = 1 if up else -1
+    for oy in (-70, 70):
+        y = C + oy
+        d.line([(C - 130, y + 55 * k), (C, y - 65 * k), (C + 130, y + 55 * k)], fill=col, width=44, joint="curve")
+
+
 def horse(d, c, sil):
     col = c if c else rgba("#c8894a")
     d.polygon([(C - 60, C + 210), (C - 90, C + 20), (C - 40, C - 120), (C + 40, C - 190), (C + 170, C - 120), (C + 190, C - 60),
@@ -787,6 +810,9 @@ MENU = {
     "slot_shield": (lambda d, c, s: shield(d, c, s), "#2f4f7a", "#bfe0ff"),
     "slot_weapon": (lambda d, c, s: sword(d, c, s, ang=-45), "#3b4f6e", "#cfe6ff"),
     "jump": (jumper, "#1e4a3a", "#d0ffe0"),
+    "fly": (wing, "#22406a", "#ffe9a8"),
+    "fly_up": (lambda d, c, s: chevrons(d, c, s, True), "#1e4a3a", "#d0ffe0"),
+    "fly_down": (lambda d, c, s: chevrons(d, c, s, False), "#1e3a5a", "#c8e8ff"),
     "menu_mount": (horse, "#3a2a1a", "#ffd8a0"),
     "item_herb": (herb, "#1e3a1e", "#c0ffb0"),
     "item_ore": (ore, "#3a2a1a", "#ffd0a0"),
@@ -801,7 +827,7 @@ MENU = {
 }
 
 # Ikon tanpa lencana (hanya gambar + glow) untuk tombol kaca transparan di klaster tempur.
-GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "dodge", "jump", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"]
+GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "dodge", "jump", "fly", "fly_up", "fly_down", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"]
 
 
 def main():

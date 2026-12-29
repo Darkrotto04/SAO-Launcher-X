@@ -150,7 +150,7 @@ build and release, and the rules the owner has set.
   - No large MMO: that needs a paid game server.
 - More languages.
 
-## 3D character models (branch `dev/vroid-char`, owner request 2026-12-29)
+## 3D character models (released in v1.0.166, owner request 2026-12-29)
 
 - Player, party, NPCs and Floor 1 bosses use anime models built from the VRoid sample models (CC0, VRoid Project / pixiv; the licence is checked
   from the VRM metadata). Normal monsters keep the old models. The owner will review monsters later.
@@ -163,10 +163,23 @@ build and release, and the rules the owner has set.
   update rate with distance.
 - `godot/scripts/people.gd`: looks of named NPCs (`NAMED`), random but stable looks from the name, and `BOSS` (all Floor 1 bosses; beast bosses appear in a human form).
 - Look session keys added: `eyeStyle`, `expression`, `face` (also in the 3D editor, tab WAJAH). Party members send their own `look`.
-- Not done (stage 2): fantasy armour and helmets for these bodies (helmets are not shown, except the mage hat), bosses of Floor 2/3 (still 2D only).
+- Armour (`godot/scripts/armor.gd`): chest plate, gloves and boots are shells taken from the body mesh itself (cut by rest-pose position, pushed out along
+  smoothed normals, skin weights kept), so they always fit; helmets per class (`HELM`), pauldrons, tassets and knee caps are generated and attached to bones.
+  `Vroid.set_gear(look, hidden, style)`; colours by rarity (`METAL`). Hair under a helmet is pulled in by the hair shader (`helm`).
+  Hide toggles per part (HEAD, ARMOR, PAULDRON, GLOVES, BOOTS, CAPE, SHIELD) in the character window; extra names live in `CharacterState.hiddenParts` (same pref `hide_gear`).
+- Weapons: `_slim_handle` thins the KayKit handles and lengthens the greatsword grip; `_two_hands` puts the left hand on it by IK during 2H animations.
+  Poses `tuck` (roll / somersault) and `astride` (riding) are blended over the animation.
+- Creatures (`godot/creatures/`, committed; `beast.gd`): rigged by `tools/make_creatures.py` from CC0 meshes (sources in `CREDITS.txt`) and animated in code
+  (trot, wing flap, flight); wolf, fox and horse use Quaternius clips; fairy, slime and owl are built in the script. `fetch_animals.sh` is gone.
+- Movement: second dodge tap = real 360° roll (`player._spin`), double jump with somersault, flight on griffin/dragon/pegasus/wyvern (`toggle_fly`, stamina ring on the
+  TERBANG button, up/down buttons held, forced landing picks a free spot). No combat, gates or interactions while flying.
+- Pets (`godot/scripts/pet.gd`): fight in 3D and use 2 equipped skills automatically (`PetSkills` in `Pets.kt`, 4 per kind, unlocked at pet LV 1/5/12/25; pref `pet_skills`).
+  Panel TUNGGANGAN & PET: status, 3 gear slots, skill slots. Events `petGear`, `petSkill`. Pet skills are not used in the 2D field.
+- Not done: bosses of Floor 2/3 (still 2D only).
 
 ## Last released
 
+- v1.0.166 (2026-12-29): **Anime characters, fitted armour, new mounts and pets.** See "3D character models" above for all parts. Also: 5th skill button no longer cut off at the right edge, black flowers fixed (back faces flipped the normal), "Panji yang Direbut" translated.
 - v1.0.165 (2026-12-29): **Honeycomb icon drag fixed** (`HoneycombHome`). The drag gesture now sits on the panel, not on each icon: per-icon `pointerInput(app)` restarted when an icon changed slot, which cancelled the drag and reverted the order. In edit mode icons drag at once (no second long press); the list auto-scrolls near its edges. The order is saved as a whole (`reorderHomeShortcuts`), and shortcuts of unavailable apps keep their place. The "Bola melayang nonaktif" banner moved below the HUD (it covered the name and LV); the edit hint text has a dark background.
 - v1.0.164 (2026-12-29): **Sword trails + real animals.** Rigmatik Sword Slash VFX (CC BY 4.0, committed in `godot/addons/rigmatik_sword_slash_vfx/` + `CREDITS.txt`; credit line in the 3D settings panel): `player.slash_trail(variant, tint, gain)` puts the effect under the visible weapon mesh (`_find_weapon`, Obje at grip, Uc at the tip of the longest AABB axis, one node per variant, `set_look` tint), played on every melee combo step (`CLASS_TRAIL`: Swordsman/Knight sword_slash, Assassin neon, Cleric arcane; finisher brighter) and on class/slot skills (`trail_for(col)`: fire/ice/neon/arcane/blood by hue); `hit_spark` (spark.tscn, max 6 alive) on every hit (gold on crit). Animals: `tools/fetch_animals.sh` (run by `godot_ci.sh`, not committed) downloads Quaternius CC0 "Farm Animals" + "Animal Pack Vol.2" FBX from opengameart.org into `godot/assets/animals/<name>.fbx` (horse, cow, llama, pig, pug, sheep, zebra?, cat, dog, eagle, piranha, wolf; Godot imports FBX). `beast.gd` `_try_real` uses them when present (`REAL`: HORSE/PONY/UNICORN/PEGASUS/GRIFFIN → horse (+horn/wings, white/gold overlay), WOLF → wolf, FOX → dog/wolf, OWL/PHOENIX → eagle), scaled to a height, turned so the head bone points +Z (`_head_dir`), animations looped and picked by name (Idle/Walk/Run/Gallop); otherwise the procedural creature.
 - v1.0.163 (2026-12-28): **3D look editor.** `godot/scripts/creator.gd` (extends `preview.gd`, session `creator: true` + `lookIdx` + `creatorOpts` {hair/skin/eye/outfit hex lists, styles, genders, races, raceFree}): right panel tabs TUBUH (gender, race only for new characters) / WAJAH (skin, eye colour; camera zooms to the head) / RAMBUT (style + colour) / PAKAIAN (cape colour), live `Look.apply`; SIMPAN sends `{"look_set": idx}`, re-bakes the account portrait, exits; BATAL exits. Kotlin: `launchCreator3d`, `applyLook3d` (on CREATE stage from Change Look it only updates `draftLook`; from login (`worldSlotEditLook3d`, `look3dSlot`) it saves via `saveAvatar`, race kept once created). Login TAMPILAN and ⋮ "Ubah tampilan 3D" open it; ⋮ "Ubah tampilan 2D (chibi)" opens the Compose creator. Compose creator chip is now ◈ EDIT DI 3D; its ✕ (cancel) is always shown and `isFirstTime` is false when opened from login (cancel returns to LOGIN; a not-yet-created slot also returns to LOGIN). Female = body 0.92 wide (`Look.apply`). CI runs `--creator` too (shot `CREATOR.png`). Not in 3D: eye shape, expression, face shape (2D chibi only).

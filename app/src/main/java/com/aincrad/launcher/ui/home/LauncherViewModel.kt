@@ -1225,7 +1225,7 @@ class LauncherViewModel(
                 }
             })
             .put("equipped", org.json.JSONObject().also { o -> c.equipped.forEach { (k, v) -> o.put(k.name, v) } })
-            .put("hidden", org.json.JSONArray().also { a -> c.hiddenGear.forEach { a.put(it.name) } })
+            .put("hidden", org.json.JSONArray().also { a -> c.hiddenGear.forEach { a.put(it.name) }; c.hiddenParts.forEach { a.put(it) } })
             .put("crit", ((0.05f + (if (c.charClass == CharClass.ASSASSIN) 0.10f else if (c.charClass == CharClass.ARCHER) 0.05f else 0f) + c.totalOf(StatType.DEX) * 0.01f).coerceAtMost(0.5f) * 100).toInt())
             .also { o ->
                 // Rumus status untuk dunia 3D (dasar tanpa perlengkapan; kontribusi item ada di gear rA/rD/rH)
@@ -1313,9 +1313,32 @@ class LauncherViewModel(
             })
             .put("mount", c.mount ?: "")
             .put("pets", org.json.JSONArray().also { arr ->
-                c.pets.keys.mapNotNull { com.aincrad.launcher.domain.model.Pets.get(it) }.forEach { p ->
-                    arr.put(org.json.JSONObject().put("id", p.id).put("name", com.aincrad.launcher.ui.i18n.tr(p.name)).put("kind", p.kind.name)
-                        .put("desc", "${p.quality.name.lowercase().replaceFirstChar { it.uppercase() }} · ${p.buffStat.name} +${p.buff}"))
+                c.pets.mapNotNull { (id, pr) -> com.aincrad.launcher.domain.model.Pets.get(id)?.let { it to pr } }.forEach { (p, pr) ->
+                    val worn = c.petSkillsOf(p, pr)
+                    val quality = p.quality.label
+                    arr.put(org.json.JSONObject().put("id", p.id).put("name", com.aincrad.launcher.domain.model.Pets.nameOf(p, pr)).put("kind", p.kind.name)
+                        .put("desc", "$quality · ${p.buffStat.name} +${c.petBuffOf(p, pr)}")
+                        .put("quality", quality).put("qcol", String.format("%06X", p.quality.color and 0xFFFFFF))
+                        .put("lv", pr.level).put("exp", pr.exp).put("expNext", com.aincrad.launcher.domain.model.Pets.expToNext(pr.level))
+                        .put("stage", pr.stage).put("stages", p.stages.size)
+                        .put("atk0", com.aincrad.launcher.domain.model.Pets.attackOf(p, pr)).put("buff0", com.aincrad.launcher.domain.model.Pets.buffOf(p, pr))
+                        .put("buffStat", p.buffStat.name)
+                        .put("evoLv", com.aincrad.launcher.domain.model.Pets.evolveReq[pr.stage + 1]?.first ?: 0)
+                        .put("gear", org.json.JSONArray().also { a -> c.petGearOf(p.id).forEach { a.put(it.id) } })
+                        .put("slots", org.json.JSONArray().also { a -> worn.forEach { a.put(it) } })
+                        .put("skills", org.json.JSONArray().also { a ->
+                            com.aincrad.launcher.domain.model.PetSkills.of(p.kind).forEach { k ->
+                                a.put(org.json.JSONObject().put("id", k.id).put("name", com.aincrad.launcher.ui.i18n.tr(k.name)).put("type", k.kind.name)
+                                    .put("power", k.power.toDouble()).put("cd", k.cooldown).put("lv", k.level).put("icon", k.icon)
+                                    .put("col", String.format("%06X", k.color and 0xFFFFFF)).put("desc", com.aincrad.launcher.ui.i18n.tr(k.description)))
+                            }
+                        }))
+                }
+            })
+            .put("petGear", org.json.JSONArray().also { arr ->
+                com.aincrad.launcher.domain.model.PetGears.all.filter { it.id in c.petGearOwned }.forEach { g ->
+                    arr.put(org.json.JSONObject().put("id", g.id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name)).put("slot", g.slot.name)
+                        .put("atk", g.attack).put("buff", g.buff).put("desc", com.aincrad.launcher.ui.i18n.tr(g.description)))
                 }
             })
             .put("pet", c.activePet ?: "")
@@ -1353,6 +1376,14 @@ class LauncherViewModel(
                 viewModelScope.launch { characterRepo.setMount(id) }
                 return@forEach
             }
+            k.optJSONObject("petGear")?.let { g ->
+                viewModelScope.launch { characterRepo.equipPetGear(g.optString("pet"), g.optString("gear"), g.optBoolean("on")) }
+                return@forEach
+            }
+            k.optJSONObject("petSkill")?.let { g ->
+                viewModelScope.launch { characterRepo.setPetSkill(g.optString("pet"), g.optInt("i", -1), g.optString("id")) }
+                return@forEach
+            }
             if (k.has("pet")) {
                 val id = k.optString("pet", "").ifBlank { null }
                 viewModelScope.launch { characterRepo.setActivePet(id) }
@@ -1373,9 +1404,7 @@ class LauncherViewModel(
                 return@forEach
             }
             k.optJSONObject("hide")?.let { h ->
-                EquipSlot.entries.firstOrNull { it.name == h.optString("slot") }?.let { sl ->
-                    viewModelScope.launch { characterRepo.setGearHidden(sl, h.optBoolean("on")) }
-                }
+                viewModelScope.launch { characterRepo.setPartHidden(h.optString("slot"), h.optBoolean("on")) }
                 return@forEach
             }
             k.optJSONObject("slot")?.let { sl ->

@@ -90,3 +90,69 @@ object PetGears {
     )
     fun get(id: String?): PetGear? = all.firstOrNull { it.id == id }
 }
+
+/** Jenis efek skill pet (dipakai di dunia 3D). */
+enum class PetSkillKind { ATTACK, AREA, STUN, SLOW, HEAL, MANA, ATK_UP, DEF_UP }
+
+/**
+ * Skill pet: terbuka lewat level pet, 2 yang dipasang dipakai otomatis saat bertarung di dunia 3D.
+ * [power]: pengali serangan pet, atau bagian HP/MP/ATK/DEF pemilik untuk skill pendukung.
+ */
+data class PetSkill(
+    val id: String,
+    val kindOf: PetKind,
+    val name: String,
+    val kind: PetSkillKind,
+    val power: Float,
+    val cooldown: Int,
+    val level: Int,
+    /** Nama ikon HUD 3D (godot/assets/icons). */
+    val icon: String,
+    val color: Long,
+    val description: String,
+)
+
+object PetSkills {
+    const val SLOTS = 2
+    val all = listOf(
+        PetSkill("fairy_dart", PetKind.FAIRY, "Panah Cahaya", PetSkillKind.ATTACK, 1.60f, 5, 1, "holy_light", 0xFFFFF59D, "Anak panah cahaya ke satu monster."),
+        PetSkill("fairy_dew", PetKind.FAIRY, "Embun Penyembuh", PetSkillKind.HEAL, 0.06f, 14, 5, "heal", 0xFF80E8A0, "Memulihkan 6% HP kamu."),
+        PetSkill("fairy_veil", PetKind.FAIRY, "Berkat Peri", PetSkillKind.DEF_UP, 0.12f, 25, 12, "aegis", 0xFF90D8FF, "DEF kamu +12% selama 10 detik."),
+        PetSkill("fairy_stars", PetKind.FAIRY, "Hujan Bintang", PetSkillKind.AREA, 2.20f, 16, 25, "sanctuary", 0xFFFFE082, "Bintang jatuh di sekitar target."),
+        PetSkill("slime_bump", PetKind.SLIME, "Tubrukan Kenyal", PetSkillKind.ATTACK, 1.60f, 5, 1, "shield_bash", 0xFF4FC3F7, "Menubruk satu monster."),
+        PetSkill("slime_goo", PetKind.SLIME, "Lendir Lengket", PetSkillKind.SLOW, 1.20f, 10, 5, "poison", 0xFF4DD0E1, "Memperlambat monster di sekitar target 4 detik."),
+        PetSkill("slime_shell", PetKind.SLIME, "Perisai Jeli", PetSkillKind.DEF_UP, 0.15f, 24, 12, "shield", 0xFF81D4FA, "DEF kamu +15% selama 10 detik."),
+        PetSkill("slime_burst", PetKind.SLIME, "Ledakan Jeli", PetSkillKind.AREA, 2.20f, 16, 25, "snowflake", 0xFF80DEEA, "Meledak dingin di sekitar target."),
+        PetSkill("fox_flame", PetKind.FOX, "Api Rubah", PetSkillKind.ATTACK, 1.80f, 5, 1, "fire", 0xFFFF7043, "Bola api ke satu monster."),
+        PetSkill("fox_trick", PetKind.FOX, "Tipuan Ekor", PetSkillKind.STUN, 1.00f, 14, 5, "vanish", 0xFFFFAB91, "Mengecoh satu monster: pusing 1,5 detik."),
+        PetSkill("fox_spirit", PetKind.FOX, "Semangat Rubah", PetSkillKind.ATK_UP, 0.10f, 24, 12, "rage", 0xFFFF8A65, "ATK kamu +10% selama 10 detik."),
+        PetSkill("fox_nine", PetKind.FOX, "Sembilan Api", PetSkillKind.AREA, 2.50f, 17, 25, "fireball", 0xFFFF7043, "Sembilan nyala api di sekitar target."),
+        PetSkill("wolf_bite", PetKind.WOLF, "Gigitan Guntur", PetSkillKind.ATTACK, 1.80f, 5, 1, "lightning", 0xFFFFF176, "Gigitan berlistrik ke satu monster."),
+        PetSkill("wolf_howl", PetKind.WOLF, "Lolongan", PetSkillKind.ATK_UP, 0.12f, 24, 5, "taunt", 0xFFB0BEC5, "ATK kamu +12% selama 10 detik."),
+        PetSkill("wolf_claw", PetKind.WOLF, "Cakar Badai", PetSkillKind.AREA, 1.90f, 12, 12, "flurry", 0xFF90CAF9, "Menyapu monster di sekitar target."),
+        PetSkill("wolf_pounce", PetKind.WOLF, "Terkaman", PetSkillKind.STUN, 2.00f, 16, 25, "dash", 0xFFFFF176, "Menerkam: damage besar dan pusing 1,5 detik."),
+        PetSkill("owl_feather", PetKind.OWL, "Bulu Angin", PetSkillKind.ATTACK, 1.70f, 5, 1, "wind_blade", 0xFFA5D6A7, "Bulu tajam ke satu monster."),
+        PetSkill("owl_wisdom", PetKind.OWL, "Bisikan Bijak", PetSkillKind.MANA, 0.08f, 14, 5, "holy", 0xFF9FA8DA, "Memulihkan 8% MP kamu."),
+        PetSkill("owl_gust", PetKind.OWL, "Hembusan Badai", PetSkillKind.SLOW, 1.40f, 11, 12, "arrow_rain", 0xFFC8E6C9, "Memperlambat monster di sekitar target 4 detik."),
+        PetSkill("owl_minerva", PetKind.OWL, "Mata Minerva", PetSkillKind.ATK_UP, 0.15f, 26, 25, "deadeye", 0xFFFFD54F, "ATK kamu +15% selama 10 detik."),
+        PetSkill("phoenix_ember", PetKind.PHOENIX, "Bara Phoenix", PetSkillKind.ATTACK, 1.90f, 5, 1, "fire", 0xFFFF8A50, "Bara api ke satu monster."),
+        PetSkill("phoenix_warm", PetKind.PHOENIX, "Hangat Kehidupan", PetSkillKind.HEAL, 0.08f, 14, 5, "heal", 0xFFFFCC80, "Memulihkan 8% HP kamu."),
+        PetSkill("phoenix_wave", PetKind.PHOENIX, "Gelombang Api", PetSkillKind.AREA, 2.40f, 14, 12, "fireball", 0xFFFF7043, "Gelombang api di sekitar target."),
+        PetSkill("phoenix_rebirth", PetKind.PHOENIX, "Api Kelahiran", PetSkillKind.HEAL, 0.20f, 40, 25, "meteor", 0xFFFFB74D, "Memulihkan 20% HP kamu."),
+        PetSkill("dragon_bite", PetKind.DRAGON, "Taring Naga", PetSkillKind.ATTACK, 2.00f, 5, 1, "dark_rose", 0xFFEF5350, "Gigitan kuat ke satu monster."),
+        PetSkill("dragon_breath", PetKind.DRAGON, "Napas Naga", PetSkillKind.AREA, 2.00f, 12, 5, "fireball", 0xFFFF5722, "Semburan api di sekitar target."),
+        PetSkill("dragon_roar", PetKind.DRAGON, "Raungan Naga", PetSkillKind.STUN, 1.20f, 16, 12, "taunt", 0xFFFF8A65, "Raungan: monster di sekitar target pusing 1,5 detik."),
+        PetSkill("dragon_fury", PetKind.DRAGON, "Amarah Naga", PetSkillKind.ATK_UP, 0.18f, 28, 25, "rage", 0xFFE53935, "ATK kamu +18% selama 10 detik."),
+    )
+
+    fun get(id: String?): PetSkill? = all.firstOrNull { it.id == id }
+
+    fun of(kind: PetKind): List<PetSkill> = all.filter { it.kindOf == kind }
+
+    /** Skill terpasang; tanpa pilihan = skill pertama yang sudah terbuka (maks [SLOTS]). "" = slot kosong. */
+    fun equipped(kind: PetKind, level: Int, chosen: List<String>?): List<String> {
+        val open = of(kind).filter { it.level <= level }.map { it.id }
+        val base = chosen?.map { if (it in open) it else "" } ?: open
+        return List(SLOTS) { base.getOrElse(it) { "" } }
+    }
+}

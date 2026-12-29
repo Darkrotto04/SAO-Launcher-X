@@ -345,10 +345,14 @@ data class CharacterState(
     val savePoint: String = "",
     /** Slot perlengkapan yang tampilannya disembunyikan (mis. helm), statusnya tetap berlaku. */
     val hiddenGear: Set<EquipSlot> = emptySet(),
+    /** Bagian zirah 3D yang disembunyikan di luar slot perlengkapan (PAULDRON, GLOVES, CAPE). */
+    val hiddenParts: Set<String> = emptySet(),
     /** Status dunia 3D (JSON milik Godot: penginapan, villa, barang titipan). */
     val w3dState: String = "",
     /** Equipment terpasang: id pet → id gear (maks 1 per slot). */
     val petGearEquip: Map<String, List<String>> = emptyMap(),
+    /** Skill terpasang: id pet → id skill per slot ("" = kosong). */
+    val petSkillEquip: Map<String, List<String>> = emptyMap(),
     /** Anggota party NPC yang disewa di Kedai Urbus (id CompanionDef, maks 3). */
     val companions: List<String> = emptyList(),
     /** Kontrak sewa anggota party: id -> habis (epoch ms). */
@@ -379,6 +383,8 @@ data class CharacterState(
     val petProgress: PetProgress? get() = activePet?.let { pets[it] }
     fun petGearOf(petId: String?): List<PetGear> = petGearEquip[petId].orEmpty().mapNotNull { PetGears.get(it) }
     /** Serangan pet total (dasar + equipment). */
+    fun petSkillsOf(def: PetDef, p: PetProgress): List<String> = PetSkills.equipped(def.kind, p.level, petSkillEquip[def.id])
+
     fun petAttackOf(def: PetDef, p: PetProgress): Int = Pets.attackOf(def, p) + petGearOf(def.id).sumOf { it.attack }
     /** Buff atribut pet total (dasar + equipment). */
     fun petBuffOf(def: PetDef, p: PetProgress): Int = Pets.buffOf(def, p) + petGearOf(def.id).sumOf { it.buff }

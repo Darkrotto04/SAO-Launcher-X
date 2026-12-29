@@ -82,6 +82,21 @@ var _rolled := false
 var jump_h := 0.0          # tinggi lompatan di atas tanah
 var jump_v := 0.0
 var airborne := false
+var _jumps := 0            # lompatan ke berapa (maks 2)
+## Gerak berputar (roll / salto): sisa waktu, lama, arah putar, tinggi poros
+var _spin_t := 0.0
+var _spin_len := 0.5
+var _spin_dir := 1.0
+## Terbang dengan tunggangan bersayap
+var flying := false
+var fly_h := 0.0           # tinggi di atas tanah
+var fly_t := 0.0           # sisa tenaga (detik)
+var fly_max := 0.0
+var climb := 0.0           # -1 turun .. 1 naik (tombol ditahan)
+var _landing := false
+var _mount_kind := ""
+const FLY_TIME := {"GRIFFIN": 25.0, "DRAGON": 40.0, "PEGASUS": 30.0, "WYVERN": 45.0}
+const FLY_MAX_H := 38.0
 ## Jalan otomatis (ketuk peta): daftar titik tujuan berurutan.
 var nav_path: Array = []
 var nav_done: Callable
@@ -170,6 +185,7 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 func place_at(p: Vector3, face_yaw: float) -> void:
 	airborne = false
 	jump_h = 0.0
+	stop_fly()
 	nav_path.clear()
 	position = p
 	position.y = world.call("height_at", p.x, p.z)
@@ -315,6 +331,8 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 	iframe = maxf(iframe - delta, 0.0)
 	busy = maxf(busy - delta, 0.0)
 	since_hurt += delta
+	if not flying and fly_t < fly_max:
+		fly_t = minf(fly_t + delta * 1.5, fly_max)
 	combo_window -= delta
 	if combo_window <= 0.0:
 		combo = 0
@@ -390,14 +408,23 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		chase = null
 	if mount_node and dodge_t <= 0.0:
 		spd *= 1.0 + mount_speed + 0.3
+	if flying:
+		spd *= 1.35
 	moving = spd > 0.0 and move.length() > 0.01
 	if mount_node:
 		mount_node.call("animate", delta, moving, 1.0 + mount_speed)
+	var high := flying and fly_h > 7.0
 	if moving:
 		var np := Vector2(position.x, position.z) + Vector2(move.x, move.z) * spd * delta
-		np = world.call("push_out", np, radius)
-		np = world.call("push_dynamic", np, radius)
-		if not world.call("walkable", np.x, np.y):
+		if high:
+			# di udara: melewati rumah, pohon, dan air; hanya tepi peta yang menahan
+			var lx: float = float(world.get("W")) * 0.5 - 8.0
+			var lz: float = float(world.get("H")) * 0.5 - 8.0
+			np = Vector2(clampf(np.x, -lx, lx), clampf(np.y, -lz, lz))
+		else:
+			np = world.call("push_out", np, radius)
+			np = world.call("push_dynamic", np, radius)
+		if not high and not world.call("walkable", np.x, np.y):
 			# meluncur di sepanjang dinding
 			var nx := Vector2(np.x, position.z)
 			var nz := Vector2(position.x, np.y)
@@ -412,20 +439,141 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		if dodge_t <= 0.0 and busy <= 0.0:
 			yaw = lerp_angle(yaw, atan2(move.x, move.z), clampf(delta * 14.0, 0.0, 1.0))
 	var gy: float = world.call("height_at", position.x, position.z)
-	if airborne:
+	if flying:
+		_update_fly(delta, gy)
+	elif airborne:
 		jump_v -= 24.0 * delta
 		jump_h += jump_v * delta
 		if jump_h <= 0.0:
 			jump_h = 0.0
 			jump_v = 0.0
 			airborne = false
-			if dodge_t <= 0.0 and busy <= 0.0:
+			_jumps = 0
+			if dodge_t <= 0.0 and busy <= 0.0 and _spin_t <= 0.0:
 				Chars.play_any(anim, ["Jump_Land"], 0.05, 1.4, true)
 		position.y = gy + jump_h
 	else:
 		position.y = lerpf(position.y, gy, clampf(delta * 20.0, 0.0, 1.0))
 	rotation.y = yaw
 	_animate(stick.length())
+	_update_spin(delta)
+
+## Badan berputar penuh sambil meringkuk: roll di tanah, salto di udara.
+func _spin(sec: float, dir := 1.0) -> void:
+	_spin_t = sec
+	_spin_len = sec
+	_spin_dir = dir
+
+func _update_spin(delta: float) -> void:
+	if model == null or mount_node:
+		return
+	if _spin_t <= 0.0:
+		return
+	_spin_t = maxf(_spin_t - delta, 0.0)
+	var t := 1.0 - _spin_t / _spin_len
+	var tk := smoothstep(0.0, 0.22, t) * (1.0 - smoothstep(0.78, 1.0, t))
+	var a := smoothstep(0.02, 0.96, t) * TAU * _spin_dir
+	# poros = pusat badan yang meringkuk
+	var pv := Vector3(0, lerpf(0.85, 0.42, tk), 0)
+	model.transform = Transform3D(Basis(Vector3(1, 0, 0), a), pv - Basis(Vector3(1, 0, 0), a) * pv)
+	var v := Vroid.of(model)
+	if v:
+		v.set("tuck", tk)
+	if _spin_t <= 0.0:
+		_end_spin()
+
+func _end_spin() -> void:
+	_spin_t = 0.0
+	if model:
+		model.transform = Transform3D.IDENTITY
+		var v := Vroid.of(model)
+		if v:
+			v.set("tuck", 0.0)
+
+# ---------------------------------------------------------------------------
+# Terbang
+# ---------------------------------------------------------------------------
+
+func can_fly() -> bool:
+	return mount_node != null and FLY_TIME.has(_mount_kind)
+
+## Tombol TERBANG: naik ke udara / mendarat.
+func toggle_fly() -> void:
+	if not alive or not can_fly():
+		return
+	if flying:
+		if _landing:
+			_landing = false
+		else:
+			_landing = true
+			main.call("toast", Bridge.t("Mendarat…"))
+		return
+	if world.get("is_interior") == true or not (world.get("dungeon_walls") as Array).is_empty() and world.get("town") == null:
+		main.call("toast", Bridge.t("Tidak bisa terbang di sini"))
+		return
+	if fly_t < 3.0:
+		main.call("toast", Bridge.t("Tunggangan masih lelah"))
+		return
+	flying = true
+	_landing = false
+	airborne = false
+	jump_h = 0.0
+	fly_h = 0.1
+	climb = 0.0
+	nav_path.clear()
+	mount_node.set("fly_on", true)
+	fx.call("burst", position + Vector3(0, 0.4, 0), Color(0.85, 0.95, 1.0), 22, 6.0)
+
+func stop_fly() -> void:
+	flying = false
+	_landing = false
+	fly_h = 0.0
+	climb = 0.0
+	if mount_node:
+		mount_node.set("fly_on", false)
+
+func _update_fly(delta: float, gy: float) -> void:
+	fly_t = maxf(fly_t - delta, 0.0)
+	if fly_t <= 0.0 and not _landing:
+		_landing = true
+		main.call("toast", Bridge.t("Tenaga habis · mendarat"))
+	var want := 0.0
+	if _landing:
+		want = -9.0
+		# tidak mendarat di atap / air: geser ke tanah kosong terdekat
+		if fly_h < 9.0:
+			var spot := _free_spot()
+			var off := Vector3(spot.x - position.x, 0, spot.y - position.z)
+			if off.length() > 0.6:
+				position += off.normalized() * minf(off.length(), 16.0 * delta)
+				want = 0.0 if fly_h < 8.0 else -3.0
+	elif climb != 0.0:
+		want = climb * 11.0
+	elif fly_h < 9.0:
+		want = 8.0             # lepas landas sampai tinggi jelajah
+	fly_h = clampf(fly_h + want * delta, 0.0, FLY_MAX_H)
+	if not _landing:
+		fly_h = maxf(fly_h, minf(7.5, fly_h + 8.0 * delta)) if climb < 0.0 else fly_h
+	var goal := gy + fly_h
+	position.y = goal if _landing and fly_h < 0.5 else lerpf(position.y, goal, clampf(delta * 6.0, 0.0, 1.0))
+	if _landing and fly_h <= 0.0:
+		stop_fly()
+		fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.85, 0.95, 1.0), 18, 5.0)
+
+func _is_free(p: Vector2) -> bool:
+	return world.call("walkable", p.x, p.y) and (world.call("push_out", p, radius + 0.4) as Vector2).distance_to(p) < 0.05
+
+func _free_spot() -> Vector2:
+	var c := Vector2(position.x, position.z)
+	if _is_free(c):
+		return c
+	for r in range(2, 60, 2):
+		for k in 16:
+			var q := c + Vector2.from_angle(k * TAU / 16.0) * r
+			if _is_free(q):
+				return q
+	var h: Vector3 = world.get("hub")
+	return Vector2(h.x, h.z)
 
 func _animate(stick_len: float) -> void:
 	if anim == null:
@@ -435,6 +583,8 @@ func _animate(stick_len: float) -> void:
 	var cur := anim.current_animation
 	if mount_node:
 		Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"], 0.2)
+		return
+	if _spin_t > 0.0:
 		return
 	if airborne:
 		if not cur.begins_with("Jump"):
@@ -463,8 +613,13 @@ func _face_target(t: Node3D) -> void:
 		rotation.y = yaw
 
 func attack() -> void:
+	if flying:
+		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
+		return
 	if mount_node:
 		dismount()
+	if _spin_t > 0.0 and dodge_t <= 0.0:
+		_end_spin()
 	if not alive or attack_cd > 0.0 or dodge_t > 0.0:
 		return
 	var rng: float = float(cdata["range"])
@@ -517,8 +672,13 @@ func attack() -> void:
 		)
 
 func skill() -> void:
+	if flying:
+		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
+		return
 	if mount_node:
 		dismount()
+	if _spin_t > 0.0 and dodge_t <= 0.0:
+		_end_spin()
 	if not alive or skill_cd > 0.0 or dodge_t > 0.0:
 		return
 	if mp < SKILL_MP:
@@ -678,8 +838,13 @@ func face_point(p: Vector3) -> void:
 
 ## aim = titik bidikan di tanah (Vector3.INF = tanpa bidik: target otomatis/terkunci).
 func cast_slot(i: int, aim := Vector3.INF) -> void:
+	if flying:
+		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
+		return
 	if mount_node:
 		dismount()
+	if _spin_t > 0.0 and dodge_t <= 0.0:
+		_end_spin()
 	if i < 0 or i >= 4 or not alive or dodge_t > 0.0:
 		return
 	var d = slots[i]
@@ -821,9 +986,9 @@ func _support(eff: String, ev: float, nm: String, col: Color, targets: Array, de
 					m.set("state", "chase")
 
 ## Ketuk 1×: melompat ke arah joystick (depan bila diam, kanan/kiri bila joystick ke samping).
-## Ketuk 2× cepat: lompatan diteruskan dengan roll (depan/belakang/kanan/kiri), lebih jauh.
+## Ketuk 2× cepat: diteruskan dengan berguling 360° (depan/belakang/kanan/kiri), lebih jauh.
 func dodge(stick: Vector2, cam_yaw: float) -> void:
-	if not alive:
+	if not alive or flying:
 		return
 	if mount_node:
 		dismount()
@@ -842,15 +1007,20 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 		rel = "Left" if sd > 0.0 else "Right"
 	elif fd < 0.0:
 		rel = "Backward"
-	if dodge_t > 0.0 and _dodge_age < 0.45 and not _rolled:
-		# ketuk kedua: roll lanjutan
+	if _dodge_age < 0.7 and not _rolled:
+		# ketuk kedua: berguling penuh di tanah; mundur = guling ke belakang
 		_rolled = true
 		dodge_dir = dir
-		dodge_t += 0.34
-		dodge_spd = 19.0
+		dodge_t = 0.52
+		dodge_spd = 14.5
+		dodge_cd = maxf(dodge_cd, 0.6)
 		iframe = maxf(iframe, 0.6)
-		Chars.play_any(anim, ["Dodge_" + rel, "Dodge_Forward"], 0.05, 1.25, true)
-		fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.8, 0.9, 1.0), 12, 3.5)
+		if rel != "Backward":
+			yaw = atan2(dir.x, dir.z)
+		jump_v = minf(jump_v, -7.0)
+		Chars.play_any(anim, ["Jump_Idle", "Idle"], 0.08)
+		_spin(0.52, -1.0 if rel == "Backward" else 1.0)
+		fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.8, 0.9, 1.0), 14, 3.5)
 		return
 	if dodge_cd > 0.0:
 		return
@@ -868,6 +1038,7 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 	if rel == "Forward" or rel == "Backward":
 		yaw = atan2(dir.x, dir.z)
 	airborne = true
+	_jumps = 1
 	jump_v = 6.5
 	jump_h = maxf(jump_h, 0.01)
 	Chars.play_any(anim, ["Jump_Full_Short", "Jump_Start"], 0.05, 1.5, true)
@@ -878,30 +1049,71 @@ func set_mount(kind: String, speed: float) -> void:
 	dismount()
 	if kind == "":
 		return
+	_end_spin()
 	var b: Node3D = BeastScript.new()
 	b.call("build", kind, 1.0)
 	add_child(b)
 	mount_node = b
 	mount_speed = clampf(speed, 0.0, 1.5)
+	_mount_kind = kind
+	fly_max = float(FLY_TIME.get(kind, 0.0))
+	fly_t = fly_max
 	if model:
-		model.position.y = float(b.get("saddle")) - 0.35
+		var v := Vroid.of(model)
+		model.position = Vector3(0, float(b.get("saddle")) - (0.0 if v else 0.35), float(b.get("seat_z")))
+		if v:
+			v.set("astride", 1.0)
+	_show_weapons(false)
 	fx.call("burst", position + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.6), 16, 3.0)
 	Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"], 0.1)
 
 func dismount() -> void:
 	if mount_node:
+		if flying:
+			position.y = world.call("height_at", position.x, position.z)
+			var c := _free_spot()
+			position = Vector3(c.x, world.call("height_at", c.x, c.y), c.y)
+		stop_fly()
 		mount_node.queue_free()
+		_show_weapons(true)
 	mount_node = null
 	mount_speed = 0.0
+	_mount_kind = ""
+	fly_max = 0.0
+	fly_t = 0.0
 	if model:
-		model.position.y = 0.0
+		model.transform = Transform3D.IDENTITY
+		var v := Vroid.of(model)
+		if v:
+			v.set("astride", 0.0)
 
-## Lompat di tempat / sambil berlari.
+## Senjata disimpan selama menunggang.
+func _show_weapons(on: bool) -> void:
+	var v := Vroid.of(model)
+	if v:
+		(v.get("slot_r") as Node3D).visible = on
+		(v.get("slot_l") as Node3D).visible = on
+
+## Lompat di tempat / sambil berlari; ketuk lagi di udara = lompatan kedua dengan salto.
 func jump() -> void:
-	if not alive or airborne or busy > 0.0:
+	if not alive or flying:
+		return
+	if airborne:
+		if _jumps >= 2 or mount_node or _rolled and _spin_t > 0.0:
+			return
+		_jumps = 2
+		jump_v = 9.0
+		dodge_t = 0.0
+		busy = 0.0
+		Chars.play_any(anim, ["Jump_Idle", "Jump_Start"], 0.05)
+		_spin(0.5)
+		fx.call("ring", position, Color(0.75, 0.95, 1.0), 1.6, 0.3)
+		return
+	if busy > 0.0:
 		return
 	airborne = true
-	jump_v = 8.0
+	_jumps = 1
+	jump_v = 8.5
 	jump_h = 0.01
 	Chars.play_any(anim, ["Jump_Full_Long", "Jump_Start"], 0.05, 1.2, true)
 
@@ -934,7 +1146,7 @@ func _later(t: float, cb: Callable) -> void:
 	_pending.append([t, cb])
 
 func hurt(dmg: int, from: Vector3) -> void:
-	if not alive:
+	if not alive or flying:
 		return
 	if iframe > 0.0:
 		fx.call("number", position + Vector3(0, 2.0, 0), "MISS", 4)

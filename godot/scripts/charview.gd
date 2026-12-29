@@ -112,12 +112,15 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 		return
 	if m.has_meta("vroid"):
 		var ar: Color = RARITY_COL.get(str(look.get("ARMOR", "COMMON")), Color.WHITE)
-		(m.get_meta("vroid") as Node).call("set_armor", Color.WHITE.lerp(ar, 0.45 if look.has("ARMOR") else 0.0))
+		(m.get_meta("vroid") as Node).call("set_armor", Color.WHITE.lerp(ar, 0.25 if look.has("ARMOR") else 0.0))
+		(m.get_meta("vroid") as Node).call("set_gear", look, hidden)
 	var has_helm := false
 	for n in HELMS:
 		var c := m.find_child(n, true, false)
 		if c is Node3D:
 			var on := look.has("HEAD") and not hidden.has("HEAD") and not has_helm
+			if m.has_meta("vroid") and str((m.get_meta("vroid") as Node).get("cls")) == "CLERIC":
+				on = false      # Cleric memakai tiara (armor.gd)
 			(c as Node3D).visible = on
 			if on:
 				has_helm = true
@@ -135,7 +138,7 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 	for node in m.find_children("*", "MeshInstance3D", true, false):
 		var nm := str(node.name)
 		if nm.ends_with("_Cape"):
-			(node as Node3D).visible = look.has("ARMOR")
+			(node as Node3D).visible = look.has("ARMOR") and not hidden.has("CAPE")
 			if look.has("ARMOR"):
 				_tint_node(node, look["ARMOR"], 0.55, 0.0)
 			continue

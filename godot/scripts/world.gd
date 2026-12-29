@@ -1409,6 +1409,8 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 void fragment() {
+	// sisi belakang membalik normal ke bawah (bunga jadi hitam): selalu pakai arah atas
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ALBEDO = mix(vec3(0.18, 0.4, 0.12), petal, step(0.75, vh));
 	ROUGHNESS = 0.8;
 	EMISSION = petal * step(0.75, vh) * 0.12;
@@ -1439,17 +1441,14 @@ func _flower_mesh() -> ArrayMesh:
 	st.set_uv(Vector2(0, 0)); st.add_vertex(Vector3(-0.02, 0, 0))
 	st.set_uv(Vector2(1, 0)); st.add_vertex(Vector3(0.02, 0, 0))
 	st.set_uv(Vector2(0.5, 0.7)); st.add_vertex(Vector3(0, 0.45, 0))
-	# kelopak (dua segi empat menyilang)
-	for k in 2:
-		var a := k * PI * 0.5
-		var d := Vector3(cos(a), 0, sin(a)) * 0.09
-		var c := Vector3(0, 0.46, 0)
-		st.set_uv(Vector2(0, 1)); st.add_vertex(c - d)
-		st.set_uv(Vector2(1, 1)); st.add_vertex(c + d)
-		st.set_uv(Vector2(1, 1)); st.add_vertex(c + d + Vector3(0, 0.1, 0))
-		st.set_uv(Vector2(0, 1)); st.add_vertex(c - d)
-		st.set_uv(Vector2(1, 1)); st.add_vertex(c + d + Vector3(0, 0.1, 0))
-		st.set_uv(Vector2(0, 1)); st.add_vertex(c - d + Vector3(0, 0.1, 0))
+	# lima kelopak mengembang ke atas
+	var c := Vector3(0, 0.45, 0)
+	for k in 5:
+		var a := k * TAU / 5.0
+		for q in [c, c + Vector3(cos(a - 0.5) * 0.09, 0.05, sin(a - 0.5) * 0.09), c + Vector3(cos(a + 0.5) * 0.09, 0.05, sin(a + 0.5) * 0.09),
+				c + Vector3(cos(a - 0.5) * 0.09, 0.05, sin(a - 0.5) * 0.09), c + Vector3(cos(a) * 0.14, 0.07, sin(a) * 0.14), c + Vector3(cos(a + 0.5) * 0.09, 0.05, sin(a + 0.5) * 0.09)]:
+			st.set_uv(Vector2(0, 1))
+			st.add_vertex(q)
 	return st.commit()
 
 func _make_grass_resources() -> void:

@@ -390,7 +390,8 @@ func update(delta: float, player: Node3D) -> void:
 		if state == "idle":
 			state = "chase"
 			engaged = true
-	var p_alive: bool = player.get("alive")
+	# pemain yang terbang tidak terkejar
+	var p_alive: bool = player.get("alive") and not (foe == null and player.get("flying") == true)
 	var d := flat_dist(player.position)
 	var from_home := flat_dist(home)
 	var moving := false

@@ -8,6 +8,7 @@ extends Node3D
 
 const Chars = preload("res://scripts/chars.gd")
 const Look = preload("res://scripts/look.gd")
+const Armor = preload("res://scripts/armor.gd")
 const DIR := "res://assets/vroid/"
 const DROP := ["_Head", "_Body", "_ArmLeft", "_ArmRight", "_LegLeft", "_LegRight", "_Cape", "_Helmet", "_Hood", "_Head_Hooded", "Barbarian_Hat"]
 const HEIGHT := {"MALE": 1.78, "FEMALE": 1.66}
@@ -54,7 +55,16 @@ uniform int mode = 0;
 uniform float flat_light = 0.0;
 uniform float sway = 0.0;
 uniform float lean = 0.0;
+uniform float helm = 0.0;
 void vertex() {
+	if (helm > 0.0) {
+		// rambut di bawah helm dirapatkan ke kepala supaya tidak menembus
+		vec3 c0 = vec3(0.0, 0.100, -0.006);
+		vec3 r0 = vec3(0.118, 0.124, 0.130) * 0.93;
+		float q = length((VERTEX - c0) / r0);
+		float k = smoothstep(helm - 0.03, helm + 0.02, VERTEX.y - 0.5 * max(VERTEX.z - 0.02, 0.0) + 0.9 * max(-VERTEX.z, 0.0));
+		if (q > 1.0) VERTEX = mix(VERTEX, c0 + (VERTEX - c0) / q, k);
+	}
 	if (sway > 0.0) {
 		float t = clamp((0.02 - VERTEX.y) / 0.36, 0.0, 1.3);
 		VERTEX.z -= sway * t * t * (lean * 0.22 + 0.012 * sin(TIME * 2.3 + VERTEX.x * 9.0));
@@ -220,8 +230,52 @@ func _attach(root: Node3D, ap: AnimationPlayer, cls_name: String) -> void:
 					t.basis = t.basis.scaled(Vector3.ONE * 0.62)
 					t.origin *= 0.5
 				(c as Node3D).transform = t
+				if c is MeshInstance3D:
+					_slim_handle(c)
 	_src_hips = src.find_bone("hips")
 	_slot_bone = [src.find_bone("handslot.r"), src.find_bone("handslot.l")]
+
+## Gagang senjata KayKit dibuat untuk tangan kartun: terlalu tebal, dan gagang pedang besar terlalu pendek untuk
+## dua tangan. Vertex gagang dirampingkan; gagang pedang besar dipanjangkan ke atas (animasi KayKit menaruh
+## tangan kanan di ujung bawah dan tangan kiri di dekat pelindung).
+## nama: [batas atas gagang, jari-jari gagang maks, batas pommel, skala tebal, tambahan panjang]
+const HANDLE := {
+	"2H_Sword": [0.13, 0.075, -0.12, 0.62, 0.42], "1H_Sword": [0.13, 0.075, -0.12, 0.66, 0.0], "1H_Sword_Offhand": [0.13, 0.075, -0.12, 0.66, 0.0],
+	"2H_Axe": [0.46, 0.115, -9.0, 0.60, 0.12], "1H_Axe": [0.30, 0.10, -9.0, 0.62, 0.0], "1H_Axe_Offhand": [0.30, 0.10, -9.0, 0.62, 0.0],
+	"2H_Staff": [0.60, 0.12, -9.0, 0.68, 0.0], "1H_Wand": [0.25, 0.09, -9.0, 0.70, 0.0], "Knife": [0.06, 0.08, -9.0, 0.70, 0.0], "Knife_Offhand": [0.06, 0.08, -9.0, 0.70, 0.0],
+}
+## letak tangan kiri di gagang (ruang senjata)
+const LEFT_GRIP := {"2H_Sword": 0.38, "2H_Axe": 0.36, "2H_Staff": 0.40}
+static var _slim := {}
+
+func _slim_handle(mi: MeshInstance3D) -> void:
+	var nm := str(mi.name)
+	if not HANDLE.has(nm) or mi.mesh == null:
+		return
+	var key := "%s|%s" % [mi.mesh.resource_path, nm]
+	if not _slim.has(key):
+		var h: Array = HANDLE[nm]
+		var out := ArrayMesh.new()
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			for i in v.size():
+				var q := v[i]
+				var pommel := q.y < float(h[2])
+				if q.y <= float(h[0]) and (pommel or Vector2(q.x, q.z).length() <= float(h[1])):
+					q.x *= float(h[3])
+					q.z *= float(h[3])
+				# bagian di atas genggaman kanan memanjang, bilah sedikit dipendekkan
+				var ext := float(h[4])
+				if ext > 0.0 and q.y > 0.0:
+					var top := 0.10 if nm == "2H_Sword" else 0.45
+					q.y = q.y + ext * minf(q.y / top, 1.0) - maxf(q.y - 0.6, 0.0) * 0.14
+				v[i] = q
+			arr[Mesh.ARRAY_VERTEX] = v
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			out.surface_set_material(s, mi.mesh.surface_get_material(s))
+		_slim[key] = out
+	mi.mesh = _slim[key]
 
 static func _shader(kind: String) -> Shader:
 	if not _sh.has(kind):
@@ -341,6 +395,8 @@ func _make_avatar(body: String) -> void:
 		remove_child(avatar)
 		avatar.free()
 	_built = body
+	_armor = {}
+	_armor_sig = ""
 	avatar = _spawn(body)
 	if avatar == null:
 		avatar = _spawn("body_m.glb")
@@ -453,6 +509,7 @@ func _make_hair(style: String, hair: Color, race: String) -> void:
 					continue
 				var m := _mat(base, "cut", 1, hair, 0.15)
 				m.set_shader_parameter("sway", 1.0)
+				m.set_shader_parameter("helm", _helm)
 				_sway.append(m)
 				(mi as MeshInstance3D).set_surface_override_material(i, m)
 
@@ -492,6 +549,32 @@ func show_cape(on: bool) -> void:
 	_cape_on = on
 	if cape:
 		cape.visible = on
+
+## Zirah yang dipakai: look {slot: kelangkaan}, hidden = bagian yang disembunyikan pemain.
+var _armor := {}
+var _armor_sig := ""
+func set_gear(gl: Dictionary, hidden: Array, style := "") -> void:
+	var sig := "%s|%s|%s" % [gl, _built, style]
+	if sig != _armor_sig:
+		_armor_sig = sig
+		for p in _armor:
+			for n in _armor[p]:
+				if is_instance_valid(n):
+					n.queue_free()
+		_armor = Armor.make(self, sk, _built, gl, style if style != "" else cls)
+	var helm_on := false
+	for p in _armor:
+		var on := not hidden.has(p)
+		for n in _armor[p]:
+			(n as Node3D).visible = on
+		if p == "HEAD" and on and not (_armor[p] as Array).is_empty():
+			helm_on = true
+	_helm = 0.0
+	if helm_on:
+		_helm = {"sallet": 0.10, "hood": 0.085, "tiara": 0.0}.get(str(Armor.HELM.get(style if style != "" else cls, "wing")), 0.115)
+	for m in _sway:
+		(m as ShaderMaterial).set_shader_parameter("helm", _helm)
+var _helm := 0.0
 
 ## Warna kelangkaan zirah pada baju ("" = tanpa zirah).
 func set_armor(col: Color) -> void:
@@ -534,6 +617,43 @@ func _process(delta: float) -> void:
 		(cape.get_meta("look_mat") as ShaderMaterial).set_shader_parameter("lean", _lean)
 	_push_shapes(delta)
 
+## Pose tambahan di atas animasi: tuck = meringkuk (roll/salto), astride = duduk mengangkang di tunggangan.
+var tuck := 0.0
+var astride := 0.0
+var _two := 0.0
+const RIGHT := Vector3(1, 0, 0)
+
+## Putaran global tujuan untuk tulang ke-i saat meringkuk / menunggang.
+static func _pose_goal(i: int, ride: bool) -> Quaternion:
+	var left := (i >= 6 and i <= 9) or (i >= 14 and i <= 17)
+	var d := 1.0 if left else -1.0
+	var x := func(a: float) -> Quaternion: return Quaternion(RIGHT, a)
+	if ride:
+		match i:
+			0, 1, 2, 3: return x.call(0.05 + 0.03 * i)
+			4, 5: return x.call(0.02)
+			6, 10: return Quaternion.IDENTITY
+			7, 11: return Quaternion(RIGHT * d, Vector3(d * 0.30, -0.86, 0.42).normalized())
+			8, 12: return Quaternion(RIGHT * d, Vector3(-d * 0.22, -0.10, 0.97).normalized())
+			9, 13: return Quaternion(RIGHT * d, Vector3(-d * 0.15, -0.20, 0.97).normalized())
+			14, 18: return Quaternion(Vector3(0, 0, 1), d * 0.72) * (x.call(-0.95) as Quaternion)
+			15, 19: return Quaternion(Vector3(0, 0, 1), d * 0.10) * (x.call(0.30) as Quaternion)
+			_: return x.call(-0.12)
+	match i:
+		0: return x.call(0.35)
+		1: return x.call(0.60)
+		2: return x.call(0.85)
+		3: return x.call(1.15)
+		4: return x.call(1.60)
+		5: return x.call(2.00)
+		6, 10: return x.call(1.0)
+		7, 11: return Quaternion(RIGHT * d, Vector3(d * 0.25, -0.55, 0.80).normalized())
+		8, 12: return Quaternion(RIGHT * d, Vector3(-d * 0.55, -0.45, 0.70).normalized())
+		9, 13: return Quaternion(RIGHT * d, Vector3(-d * 0.75, -0.40, 0.50).normalized())
+		14, 18: return x.call(-1.95)
+		15, 19: return x.call(0.85)
+		_: return x.call(1.25)
+
 func _retarget() -> void:
 	var now := str(anim.current_animation) if anim else ""
 	var calm := 0.0 if now.contains("Attack") or now.contains("Shoot") or now.contains("Spell") or now.contains("Cheer") or now.contains("Block") or now.begins_with("2H") else 1.0
@@ -549,6 +669,10 @@ func _retarget() -> void:
 			q = q.slerp(src.get_bone_global_pose(pr[3]).basis.get_rotation_quaternion() * (pr[4] as Quaternion), float(pr[5]))
 		if i in ARMS:
 			q = _relax(i, q, calm)
+		if astride > 0.0:
+			q = q.slerp(_pose_goal(i, true), astride)
+		if tuck > 0.0:
+			q = q.slerp(_pose_goal(i, false), tuck)
 		_rot[i] = q
 		var pq: Quaternion = _rot[_parent[i]] if _parent[i] >= 0 else Quaternion.IDENTITY
 		sk.set_bone_pose_rotation(pr[0], (pq.inverse() * q).normalized())
@@ -568,7 +692,11 @@ func _retarget() -> void:
 		y = sh.y * src_scale + 0.07
 	elif cur.begins_with("Death") or cur.begins_with("Lie"):
 		y = lerpf(0.13, rest.y * _scale, clampf(sh.y / sr.y, 0.0, 1.0)) if sh.y < sr.y else y
-	y = maxf(y, 0.12)
+	if astride > 0.0:
+		y = lerpf(y, 0.10, astride)      # titik asal = pelana
+	if tuck > 0.0:
+		y = lerpf(y, 0.40 * _scale, tuck)
+	y = maxf(y, 0.10)
 	var flat := Vector3(sh.x - sr.x, 0, sh.z - sr.z) * src_scale * 1.25
 	sk.set_bone_pose_position(_hips, Vector3(flat.x / _scale + rest.x, y / _scale, flat.z / _scale + rest.z))
 	_fingers(0, 1.15 if grip_r else 0.32)
@@ -580,6 +708,70 @@ func _retarget() -> void:
 		var palm := hand * Vector3((-0.075 if i == 0 else 0.075), -0.026, 0.004)
 		var b := src.get_bone_global_pose(_slot_bone[i]).basis.orthonormalized()
 		slot.transform = Transform3D(b.scaled(Vector3.ONE * src_scale * (0.70 if i == 0 else 0.74) * _grip), palm * _scale)
+	slot_r.scale = slot_r.scale * maxf(1.0 - tuck * 1.6, 0.01)      # senjata tidak menyapu tanah saat berguling
+	slot_l.scale = slot_l.scale * maxf(1.0 - tuck * 1.6, 0.01)
+	if cape:
+		cape.scale.y = 1.0 - tuck * 0.68       # jubah ikut tergulung
+	_two_hands(now)
+
+## Pedang/kapak besar & tongkat: tangan kiri dibawa ke gagang (IK dua ruas), jempol ke arah bilah.
+func _two_hands(now: String) -> void:
+	var w: Node3D = null
+	for c in slot_r.get_children():
+		if LEFT_GRIP.has(str(c.name)) and (c as Node3D).visible:
+			w = c
+	var want := 1.0 if w and now.contains("2H") and not now.contains("Ranged") and tuck < 0.3 and astride < 0.3 else 0.0
+	_two = move_toward(_two, want, 0.12)
+	if w == null or _two <= 0.01:
+		return
+	var xf := slot_r.transform * w.transform
+	var goal: Vector3 = xf * Vector3(0, float(LEFT_GRIP[str(w.name)]), 0) / _scale
+	var up := xf.basis.y.normalized()
+	var ua := sk.get_bone_global_pose(_pairs[7][0])
+	var la := sk.get_bone_global_pose(_pairs[8][0])
+	var ha := sk.get_bone_global_pose(_pairs[9][0])
+	var a := ua.origin
+	var l1 := a.distance_to(la.origin)
+	var l2 := la.origin.distance_to(ha.origin)
+	# arah lengan bawah menentukan putaran telapak; dua putaran sudah cukup
+	var dir := (goal - la.origin).normalized()
+	var hb := Basis.IDENTITY
+	var wrist := goal
+	var elbow := la.origin
+	for k in 3:
+		var fx := (dir - up * dir.dot(up))
+		if fx.length() < 0.05:
+			return
+		fx = fx.normalized()
+		hb = Basis(fx, up.cross(fx), up)
+		wrist = goal - hb * Vector3(0.075, -0.026, 0.004)
+		var to := wrist - a
+		var ln := clampf(to.length(), absf(l1 - l2) + 0.01, (l1 + l2) * 0.995)
+		var n := to.normalized()
+		var pole := la.origin - a + Vector3(0.10, -0.10, 0.0)
+		pole = (pole - n * pole.dot(n)).normalized()
+		var ca := clampf((l1 * l1 + ln * ln - l2 * l2) / (2.0 * l1 * ln), -1.0, 1.0)
+		elbow = a + (n * ca + pole * sqrt(1.0 - ca * ca)) * l1
+		wrist = a + n * ln
+		dir = (wrist - elbow).normalized()
+	# terlalu jauh dari jangkauan = lepas
+	var far := a.distance_to(goal) - (l1 + l2)
+	var k2 := _two * (1.0 - smoothstep(0.08, 0.22, far))
+	if k2 <= 0.01:
+		return
+	var q1 := ua.basis.get_rotation_quaternion()
+	var q2 := la.basis.get_rotation_quaternion()
+	var g1 := Quaternion((q1 * RIGHT).normalized(), (elbow - a).normalized()) * q1
+	var g2 := Quaternion((q2 * RIGHT).normalized(), dir) * q2
+	var g3 := hb.get_rotation_quaternion()
+	g1 = q1.slerp(g1, k2)
+	g2 = q2.slerp(g2, k2)
+	g3 = ha.basis.get_rotation_quaternion().slerp(g3, k2)
+	var par := sk.get_bone_global_pose(sk.get_bone_parent(_pairs[7][0])).basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(_pairs[7][0], (par.inverse() * g1).normalized())
+	sk.set_bone_pose_rotation(_pairs[8][0], (g1.inverse() * g2).normalized())
+	sk.set_bone_pose_rotation(_pairs[9][0], (g2.inverse() * g3).normalized())
+	_fingers(1, 1.15)
 
 ## Lengan KayKit mengangkang karena badannya gemuk: dirapatkan saat santai, pergelangan diluruskan.
 const ARMS := [7, 8, 9, 11, 12, 13]

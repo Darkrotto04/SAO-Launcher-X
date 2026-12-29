@@ -69,6 +69,13 @@ func setup(d: Dictionary, idx: int, m: Node, f: Node) -> void:
 	if md["root"]:
 		model = md["root"]
 		anim = md["anim"]
+		var vr = Vroid.of(model)
+		if vr:
+			var g: Array = {"TANK": ["RARE", ["ARMOR", "BOOTS", "HEAD"]], "FIGHTER": ["COMMON", ["ARMOR", "BOOTS"]], "RANGER": ["COMMON", ["BOOTS"]]}.get(kind, ["", []])
+			var gl := {}
+			for sl in g[1]:
+				gl[sl] = g[0]
+			vr.call("set_gear", gl, [], kind)
 		Chars.tint(md["meshes"], Color(1.0, 1.0, 1.0).lerp(role["col"], 0.22))
 	else:
 		model = Node3D.new()

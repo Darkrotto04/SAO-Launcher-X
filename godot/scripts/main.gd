@@ -272,7 +272,7 @@ func _spawn_allies() -> void:
 var riding_id := ""
 var pet_id := ""
 var pet_node: Node3D = null
-const BeastScript = preload("res://scripts/beast.gd")
+const PetScript = preload("res://scripts/pet.gd")
 
 func _find_in(key: String, id: String) -> Dictionary:
 	var l = Bridge.session.get(key, [])
@@ -313,28 +313,46 @@ func summon_pet(id: String) -> void:
 	if e.is_empty():
 		pet_id = ""
 		return
-	pet_node = BeastScript.new()
-	pet_node.call("build", str(e.get("kind", "SLIME")), 0.38)
+	pet_node = PetScript.new()
+	pet_node.call("setup", e, self, fx)
 	add_child(pet_node)
 	pet_node.position = player.position + Vector3(1.5, 0, -1.5)
 	hud.feed("✦ " + str(e.get("name", "")))
 
 func _update_pet(delta: float) -> void:
-	if pet_node == null:
+	if pet_node:
+		pet_node.call("update", delta, player, world)
+
+## Pasang / lepas perlengkapan pet (1 per slot; 1 barang hanya untuk 1 pet).
+func pet_gear(id: String, gid: String, on: bool) -> void:
+	var g := _find_in("petGear", gid)
+	var e := _find_in("pets", id)
+	if g.is_empty() or e.is_empty():
 		return
-	pet_node.visible = _stack.is_empty() or true
-	var py: float = float(player.get("yaw"))
-	var goal: Vector3 = player.position + Vector3(sin(py), 0, cos(py)) * -1.8 + Vector3(cos(py), 0, -sin(py)) * 1.3
-	var to := goal - pet_node.position
-	to.y = 0.0
-	var mv := to.length() > 0.4
-	if to.length() > 25.0:
-		pet_node.position = goal
-	elif mv:
-		pet_node.position += to * clampf(delta * 3.5, 0.0, 1.0)
-		pet_node.rotation.y = lerp_angle(pet_node.rotation.y, atan2(to.x, to.z), clampf(delta * 8.0, 0.0, 1.0))
-	pet_node.position.y = float(world.call("height_at", pet_node.position.x, pet_node.position.z))
-	pet_node.call("animate", delta, mv)
+	for x in Bridge.session.get("pets", []):
+		(x["gear"] as Array).erase(gid)
+	if on:
+		for o in (e["gear"] as Array).duplicate():
+			if str(_find_in("petGear", str(o)).get("slot", "")) == str(g.get("slot", "")):
+				(e["gear"] as Array).erase(o)
+		(e["gear"] as Array).append(gid)
+	Bridge.report_event({"petGear": {"pet": id, "gear": gid, "on": on}})
+
+## Pasang skill pet di slot i ("" = lepas); skill yang sudah terpasang di slot lain bertukar tempat.
+func pet_skill(id: String, i: int, sid: String) -> void:
+	var e := _find_in("pets", id)
+	if e.is_empty():
+		return
+	var sl: Array = e.get("slots", ["", ""])
+	while sl.size() < 2:
+		sl.append("")
+	if sid != "":
+		var k := sl.find(sid)
+		if k >= 0:
+			sl[k] = sl[i]
+	sl[i] = sid
+	e["slots"] = sl
+	Bridge.report_event({"petSkill": {"pet": id, "i": i, "id": sid}})
 
 ## Anggota party ke-i (atau null) untuk bingkai HUD.
 func ally_of(i: int) -> Node3D:
@@ -538,7 +556,8 @@ func toggle_hide(slot: String) -> void:
 	Bridge.report_event({"hide": {"slot": slot, "on": on}})
 	charview.call("set_hidden", h)
 	player.call("apply_hidden", h)
-	hud.toast((Bridge.t("Disembunyikan") if on else Bridge.t("Ditampilkan")) + ": " + Bridge.t({"HEAD": "Helm", "SHIELD": "Tangan Kiri"}.get(slot, slot)))
+	hud.toast((Bridge.t("Disembunyikan") if on else Bridge.t("Ditampilkan")) + ": " + Bridge.t({"HEAD": "Helm", "SHIELD": "Tangan Kiri", "ARMOR": "Zirah", "PAULDRON": "Pauldron", "GLOVES": "Sarung Tangan", "BOOTS": "Sepatu", "CAPE": "Jubah"}.get(slot, slot)))
+	_bake_portrait.call_deferred()
 
 func equip_item(id: String) -> void:
 	var g := {}
@@ -975,7 +994,10 @@ func on_button(b: String) -> void:
 		"hp", "mp":
 			player.call("use_potion", b)
 		"jump":
-			player.call("jump")
+			if not player.get("flying"):
+				player.call("jump")
+		"fly":
+			player.call("toggle_fly")
 		"status", "bag", "map", "quest", "questm", "skills", "left_x", "settings", "mall", "trade", "social", "event", "ride", "team":
 			hud.call("toggle_panel", b)
 		"dodge":
@@ -1296,6 +1318,7 @@ func _process(delta: float) -> void:
 	var stick: Vector2 = hud.move
 	if hud.attack_held:
 		player.call("attack")
+	player.set("climb", hud.call("climb_dir"))
 	player.call("update", delta, stick, cam.get("yaw"))
 	var tw = world.get("town")
 	if tw != null:
@@ -1328,6 +1351,8 @@ func _process(delta: float) -> void:
 	_check_interact()
 	world.call("update_grass", player.position)
 	world.call("spin_gates", delta)
+	var mn: Node3D = player.get("mount_node")
+	cam.set("ride_to", (float(mn.get("saddle")) * 1.4 + (4.0 if player.get("flying") else 0.0)) if mn else 0.0)
 	cam.call("update", delta, player.position, world)
 
 func _check_interact() -> void:
@@ -1344,7 +1369,7 @@ func _check_interact() -> void:
 		list = t.interacts
 	elif world.get("is_interior") == true:
 		list = world.get("interacts")
-	if list.is_empty() or not player.get("alive"):
+	if list.is_empty() or not player.get("alive") or player.get("flying"):
 		return
 	var best := 3.2 if t == null else 4.5
 	for it in list:
@@ -1359,6 +1384,9 @@ func _check_interact() -> void:
 		"bard": "DENGAR", "rumor": "DENGAR", "map": "TELEPORT", "city": "BUKA"}.get(_interact_action, "MASUK")
 
 func _check_gates(delta: float) -> void:
+	if player.get("flying"):
+		gate_progress = 0.0
+		return
 	_gate_cool = maxf(_gate_cool - delta, 0.0)
 	var on := ""
 	var locked := false
@@ -1395,8 +1423,62 @@ func _check_gates(delta: float) -> void:
 # Mode uji CI: jelajahi semua area, bertarung, bunuh, ambil tangkapan layar, lalu keluar
 # ---------------------------------------------------------------------------
 
+## Uji terbang, panel tunggangan, dan panel pet (hanya di padang).
+func _smoke_ride() -> void:
+	if _smoke_f == 69:
+		ride("griffin")
+		player.call("toggle_fly")
+		cam.set("dist", 7.0)
+	elif _smoke_f == 73:
+		_shot("PLAINS_fly")
+		print("SMOKE fly=%s h=%.1f" % [str(player.get("flying")), float(player.get("fly_h"))])
+		# lepas landas, naik, lalu mendarat dihitung cepat
+		for k in 120:
+			player.set("climb", 1.0)
+			player.call("update", 0.033, Vector2(0, -1), 0.0)
+		var top := float(player.get("fly_h"))
+		player.set("climb", 0.0)
+		player.call("toggle_fly")
+		for k in 400:
+			player.call("update", 0.033, Vector2.ZERO, 0.0)
+		print("SMOKE landing top=%.1f flying=%s walk=%s" % [top, str(player.get("flying")), str(world.call("walkable", player.position.x, player.position.z))])
+		ride("")
+		player.set("busy", 0.0)
+		player.set("dodge_cd", 0.0)
+		player.call("dodge", Vector2(0, -1), 0.0)
+		for k in 8:
+			player.call("update", 0.033, Vector2.ZERO, 0.0)
+		player.call("dodge", Vector2(0, -1), 0.0)
+		var tilt := 0.0
+		for k in 30:
+			player.call("update", 0.033, Vector2.ZERO, 0.0)
+			tilt = maxf(tilt, 1.0 - (player.get("model") as Node3D).basis.y.y)
+		print("SMOKE roll tilt=%.2f end=%.2f" % [tilt, (player.get("model") as Node3D).basis.y.y])
+		ride("wolf")
+		hud.set("ride_tab", "mount")
+		hud.set("ride_sel", "dragon")
+		hud.call("toggle_panel", "ride")
+	elif _smoke_f == 75:
+		_shot("HUD_mounts")
+		hud.set("ride_tab", "pet")
+		hud.set("ride_sel", "kit")
+	elif _smoke_f == 77:
+		_shot("HUD_pet")
+		pet_gear("kit", "collar_crystal", true)
+		pet_gear("kit", "armor_cloth", true)
+		pet_skill("kit", 0, "demo_trick")
+		hud.set("pet_pick", "COLLAR")
+	elif _smoke_f == 78:
+		_shot("HUD_petgear")
+		print("SMOKE pet atk=%d slots=%s fly=%s" % [PetScript.attack_of(_find_in("pets", "kit")), str(_find_in("pets", "kit")["slots"]), str(player.get("flying"))])
+		hud.set("pet_pick", "")
+		hud.call("toggle_panel", "ride")
+		ride("")
+
 func _smoke_step() -> void:
 	_smoke_f += 1
+	if area_id == "PLAINS":
+		_smoke_ride()
 	if _smoke_f == 8 and Areas.is_city(area_id):
 		cam.set("dist", 55.0)
 		cam.set("pitch", 0.75)
@@ -1541,17 +1623,19 @@ func _smoke_step() -> void:
 			elif _smoke_f == 65:
 				_shot("HUD_left_chat")
 				ride("pony")
-				summon_pet("fox")
+				summon_pet("kit")
 				hud.set("left_min", true)
 			elif _smoke_f == 66:
 				cam.set("dist", 4.5)
 			elif _smoke_f == 67:
 				_shot("PLAINS_mount")
-				print("SMOKE animals horse=%s wolf=%s fox=%s" % [ResourceLoader.exists("res://assets/animals/horse.fbx"), ResourceLoader.exists("res://assets/animals/wolf.fbx"), ResourceLoader.exists("res://assets/animals/fox.fbx")])
 				ride("")
 				player.call("attack")
 			elif _smoke_f == 68:
 				_shot("PLAINS_slash")
+				player.call("jump")
+				player.call("jump")
+				print("SMOKE double jump=%s" % str(player.get("_jumps")))
 		if Areas.is_city(area_id):
 			if _smoke_f == 51:
 				var tw3 = world.get("town")

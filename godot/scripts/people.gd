@@ -104,4 +104,8 @@ static func load_boss(name: String, height: float) -> Dictionary:
 	var d: Dictionary = Vroid.build({"model": e[0][0], "hide": e[0][1]}, "MAGE" if e[0][0] == "Mage" else "BOSS", lk, height)
 	if d["root"]:
 		Vroid.of(d["root"]).set("npc", true)
+		# boss berzirah penuh tanpa helm (wajah tetap terlihat); penyihir tetap berjubah
+		if e[0][0] != "Mage":
+			var r: String = ["LEGENDARY", "MYTH", "EPIC"][absi(name.hash()) % 3]
+			Vroid.of(d["root"]).call("set_gear", {"ARMOR": r, "BOOTS": r}, [], "FIGHTER")
 	return d

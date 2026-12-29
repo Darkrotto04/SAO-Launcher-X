@@ -421,10 +421,14 @@ class CharacterRepository(context: Context) {
     private fun encodePetEquip(m: Map<String, List<String>>) = m.entries.filter { it.value.isNotEmpty() }.joinToString(";") { "${it.key}:${it.value.joinToString(",")}" }
 
     /** Sembunyikan / tampilkan tampilan satu slot perlengkapan (status tetap berlaku). */
-    suspend fun setGearHidden(slot: EquipSlot, hidden: Boolean) {
+    suspend fun setGearHidden(slot: EquipSlot, hidden: Boolean) = setPartHidden(slot.name, hidden)
+
+    /** Sama untuk bagian zirah 3D: nama EquipSlot atau salah satu [HIDE_PARTS]. */
+    suspend fun setPartHidden(part: String, hidden: Boolean) {
+        if (part !in HIDE_PARTS && EquipSlot.entries.none { it.name == part }) return
         store.edit { prefs ->
             val cur = prefs[KEY_HIDE_GEAR]?.split(",")?.filter { it.isNotBlank() }?.toMutableSet() ?: mutableSetOf()
-            if (hidden) cur += slot.name else cur -= slot.name
+            if (hidden) cur += part else cur -= part
             prefs[KEY_HIDE_GEAR] = cur.joinToString(",")
         }
     }
@@ -719,6 +723,32 @@ class CharacterRepository(context: Context) {
             prefs[KEY_PET_EQUIP] = encodePetEquip(m)
         }
     }
+
+    /** Pasang skill pet di slot [slot] (kosong = lepas). Skill yang sama di slot lain ditukar. */
+    suspend fun setPetSkill(petId: String, slot: Int, skillId: String) {
+        val def = Pets.get(petId) ?: return
+        if (slot !in 0 until com.aincrad.launcher.domain.model.PetSkills.SLOTS) return
+        store.edit { prefs ->
+            val p = decodePets(prefs)[petId] ?: return@edit
+            val all = decodePetSkills(prefs).toMutableMap()
+            val cur = com.aincrad.launcher.domain.model.PetSkills.equipped(def.kind, p.level, all[petId]).toMutableList()
+            if (skillId.isNotBlank()) {
+                val sk = com.aincrad.launcher.domain.model.PetSkills.get(skillId) ?: return@edit
+                if (sk.kindOf != def.kind || sk.level > p.level) return@edit
+                val old = cur.indexOf(skillId)
+                if (old >= 0) cur[old] = cur[slot]
+            }
+            cur[slot] = skillId
+            all[petId] = cur
+            prefs[KEY_PET_SKILLS] = all.entries.joinToString(";") { "${it.key}:${it.value.joinToString(",")}" }
+        }
+    }
+
+    private fun decodePetSkills(prefs: Preferences): Map<String, List<String>> =
+        prefs[KEY_PET_SKILLS].orEmpty().split(";").mapNotNull { e ->
+            val (pid, ss) = e.split(":", limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+            pid to ss.split(",")
+        }.toMap()
 
     suspend fun setActivePet(id: String?) {
         store.edit { prefs -> if (id == null) prefs.remove(KEY_ACTIVE_PET) else if (id in decodePets(prefs)) prefs[KEY_ACTIVE_PET] = id }
@@ -1144,6 +1174,7 @@ class CharacterRepository(context: Context) {
             companions = prefs[KEY_COMPANIONS]?.split(",")?.filter { it.isNotBlank() && com.aincrad.launcher.domain.model.Companions.get(it) != null }.orEmpty(),
             savePoint = prefs[KEY_SAVE_POINT] ?: "",
             w3dState = prefs[KEY_W3D] ?: "",
+            hiddenParts = prefs[KEY_HIDE_GEAR]?.split(",")?.filter { it in HIDE_PARTS }?.toSet() ?: emptySet(),
             hiddenGear = prefs[KEY_HIDE_GEAR]?.split(",")?.mapNotNull { n -> EquipSlot.entries.firstOrNull { it.name == n } }?.toSet() ?: emptySet(),
             companionUntil = decodeLongMap(prefs[KEY_COMP_UNTIL]),
             ownedCompanions = prefs[KEY_COMP_OWNED]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
@@ -1153,6 +1184,7 @@ class CharacterRepository(context: Context) {
             templeUntil = prefs[KEY_TEMPLE_UNTIL] ?: 0L,
             mailDay = prefs[KEY_MAIL_DAY] ?: -1L,
             petGearEquip = decodePetEquip(prefs),
+            petSkillEquip = decodePetSkills(prefs),
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             hybrid = prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList(),
             mount = prefs[KEY_MOUNT]?.takeIf { id -> prefs[KEY_MOUNTS]?.split(",")?.contains(id) == true },
@@ -1290,5 +1322,8 @@ class CharacterRepository(context: Context) {
         /** Gold di Brankas Akun (dipakai bersama semua slot karakter). */
         val KEY_BANK_GOLD = longPreferencesKey("bank_gold")
         val KEY_PET_EQUIP = stringPreferencesKey("pet_equip")
+        val KEY_PET_SKILLS = stringPreferencesKey("pet_skills")
+        /** Bagian zirah 3D yang bisa disembunyikan selain slot perlengkapan. */
+        val HIDE_PARTS = setOf("PAULDRON", "GLOVES", "CAPE")
     }
 }

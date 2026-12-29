@@ -1,44 +1,59 @@
 extends Node3D
-## Makhluk prosedural untuk tunggangan dan pet di dunia 3D (tanpa aset luar):
-## kuda/poni/unicorn, serigala, griffin/pegasus (bersayap), naga/wyvern, dan pet kecil
-## (peri, slime, rubah, burung hantu, phoenix, naga kecil). Kaki & sayap dianimasikan.
+## Makhluk tunggangan dan pet di dunia 3D. Model ada di res://creatures (CC0, lihat CREDITS.txt):
+## naga, wyvern, griffin, phoenix, bayi naga, unicorn, pegasus diberi rangka oleh tools/make_creatures.py dan
+## dianimasikan di sini (jalan, diam, kepak, terbang); kuda, serigala, rubah memakai animasi Quaternius.
+## Peri, slime, dan burung hantu dibentuk langsung di skrip ini.
 
-var kind := "HORSE"
-var legs: Array = []      # [Node3D, fase]
-var wings: Array = []     # [Node3D, sisi]
-var tail: Node3D
-var body: Node3D
-var _t := 0.0
-var moving := 0.0
-var saddle := 1.1         # tinggi duduk penunggang (m)
-var hover := 0.0          # melayang (peri, burung)
-var _size := 1.0
-
-const COLORS := {
-	"PONY": [Color(0.72, 0.5, 0.32), Color(0.35, 0.22, 0.14)], "HORSE": [Color(0.45, 0.3, 0.2), Color(0.12, 0.1, 0.1)],
-	"UNICORN": [Color(0.96, 0.95, 1.0), Color(0.85, 0.7, 1.0)], "WOLF": [Color(0.55, 0.58, 0.62), Color(0.3, 0.32, 0.36)],
-	"GRIFFIN": [Color(0.85, 0.65, 0.35), Color(0.95, 0.95, 0.9)], "PEGASUS": [Color(0.97, 0.97, 1.0), Color(0.75, 0.85, 1.0)],
-	"DRAGON": [Color(0.7, 0.15, 0.12), Color(0.95, 0.6, 0.2)], "WYVERN": [Color(0.25, 0.45, 0.35), Color(0.6, 0.8, 0.5)],
-	"FAIRY": [Color(0.7, 0.95, 1.0), Color(1.0, 0.85, 1.0)], "SLIME": [Color(0.35, 0.75, 1.0), Color(0.8, 0.95, 1.0)],
-	"FOX": [Color(0.95, 0.5, 0.2), Color(1.0, 0.95, 0.9)], "OWL": [Color(0.55, 0.42, 0.3), Color(0.95, 0.85, 0.6)],
-	"PHOENIX": [Color(1.0, 0.45, 0.15), Color(1.0, 0.85, 0.3)],
+const DIR := "res://creatures/"
+## file, skala tunggangan, tinggi duduk (m, di ruang model), maju-mundur duduk, tinggi model
+const RIG := {
+	"DRAGON": ["dragon", 0.62, 3.46, 0.0, 6.0], "WYVERN": ["wyvern", 0.50, 3.78, 0.0, 6.5],
+	"GRIFFIN": ["griffin", 0.66, 2.50, -0.1, 4.3], "UNICORN": ["unicorn", 0.72, 2.02, -0.1, 3.6],
+	"PEGASUS": ["pegasus", 0.74, 2.02, -0.1, 3.1], "PHOENIX": ["phoenix", 0.2, 3.4, 0.0, 7.5], "BABY": ["baby_dragon", 1.0, 0.5, 0.0, 1.0],
+}
+## file, tinggi (m), tinggi duduk (bagian dari tinggi), maju-mundur duduk
+const REAL := {"HORSE": ["horse", 2.15, 0.655, -0.15], "PONY": ["horse", 1.75, 0.655, -0.12], "WOLF": ["wolf", 1.95, 0.70, -0.1], "FOX": ["fox", 0.8, 0.6, 0.0]}
+## tinggi pet (m)
+const PET_H := {"DRAGON": 0.85, "PHOENIX": 1.05, "WOLF": 0.85, "FOX": 0.75}
+## warna ulang bahan Quaternius per makhluk
+const RECOLOR := {
+	"WOLF": {"Main": Color("2b3242"), "Main_Light": Color("8d9bb5"), "Nose": Color("0b0d12"), "Eyes_Black": Color("59d8ff")},
+	"PONY": {"Main": Color("a9713f"), "Main_Dark": Color("7d4f2a"), "Main_Light": Color("e6c79c"), "Hair": Color("f0dcb4")},
 }
 
-func _m(c: Color, emit := 0.0) -> StandardMaterial3D:
+var kind := "HORSE"
+var body: Node3D
+var saddle := 1.1         # tinggi duduk penunggang (m)
+var seat_z := 0.0
+var hover := 0.0          # melayang (peri, burung)
+var fly := 0.0            # 0 = di darat, 1 = terbang (dihaluskan)
+var fly_on := false
+var moving := 0.0
+var real_anim: AnimationPlayer = null
+var _real_cur := ""
+var _t := 0.0
+var _gait := 0.0
+var _strike := 0.0
+var _size := 1.0
+var _skel: Skeleton3D = null
+var _bone := {}
+var wings: Array = []     # [Node3D, sisi] untuk makhluk rakitan
+var tail: Node3D
+
+static func can_fly(k: String) -> bool:
+	return k in ["DRAGON", "WYVERN", "GRIFFIN", "PEGASUS"]
+
+func _m(c: Color, emit := 0.0, alpha := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.7
+	m.albedo_color = Color(c.r, c.g, c.b, alpha)
+	m.roughness = 0.55
+	if alpha < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if emit > 0.0:
 		m.emission_enabled = true
 		m.emission = c
 		m.emission_energy_multiplier = emit
-	return m
-
-## lapisan warna tembus pandang di atas model asli
-func _ov(c: Color, emit := 0.0) -> StandardMaterial3D:
-	var m := _m(c, emit)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
 
 func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
@@ -51,20 +66,12 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vecto
 	parent.add_child(mi)
 	return mi
 
-func _caps(r: float, h: float) -> CapsuleMesh:
-	var c := CapsuleMesh.new()
-	c.radius = r
-	c.height = maxf(h, r * 2.0)
-	c.radial_segments = 12
-	c.rings = 4
-	return c
-
-func _sph(r: float) -> SphereMesh:
+func _sph(r: float, seg := 20) -> SphereMesh:
 	var s := SphereMesh.new()
 	s.radius = r
 	s.height = r * 2.0
-	s.radial_segments = 14
-	s.rings = 8
+	s.radial_segments = seg
+	s.rings = seg / 2
 	return s
 
 func _cone(r: float, h: float) -> CylinderMesh:
@@ -72,252 +79,321 @@ func _cone(r: float, h: float) -> CylinderMesh:
 	c.top_radius = 0.0
 	c.bottom_radius = r
 	c.height = h
-	c.radial_segments = 8
+	c.radial_segments = 10
 	c.rings = 1
 	return c
 
-func _box(sz: Vector3) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = sz
-	return b
+## Lembar sayap/daun: titik tepi (x keluar, y naik) mengipas dari pangkal; sedikit melengkung.
+func _leaf(pts: Array, bend: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in pts.size() - 1:
+		for v in [Vector2.ZERO, pts[i], pts[i + 1]]:
+			var q: Vector2 = v
+			st.set_uv(Vector2(q.x, q.y))
+			st.add_vertex(Vector3(q.x, q.y, -bend * q.x * q.x))
+	st.generate_normals()
+	return st.commit()
 
-## Kaki: pivot di pangkal (bergoyang saat berjalan).
-func _leg(x: float, z: float, top: float, r: float, mat: Material, phase: float) -> void:
+func _wing(side: float, at: Vector3, sheets: Array) -> void:
 	var pv := Node3D.new()
-	pv.position = Vector3(x, top, z)
+	pv.position = at
+	pv.scale = Vector3(side, 1, 1)
 	body.add_child(pv)
-	_part(pv, _caps(r, top + r), mat, Vector3(0, -top * 0.5, 0))
-	legs.append([pv, phase])
-
-func _wing(side: float, span: float, mat: Material, at: Vector3) -> void:
-	var pv := Node3D.new()
-	pv.position = at + Vector3(side * 0.25, 0, 0)
-	body.add_child(pv)
-	_part(pv, _box(Vector3(span, 0.06, span * 0.45)), mat, Vector3(side * span * 0.5, 0, 0), Vector3(0, 0, 0))
-	_part(pv, _box(Vector3(span * 0.6, 0.05, span * 0.35)), mat, Vector3(side * span * 0.9, 0, -span * 0.12), Vector3(0, side * 0.3, 0))
+	for s in sheets:
+		_part(pv, s[0], s[1], s[2] if s.size() > 2 else Vector3.ZERO)
 	wings.append([pv, side])
 
-## Model hewan asli (Quaternius CC0, diunduh saat build ke assets/animals/<nama>.fbx): [nama file, tinggi m].
-const REAL := {"HORSE": ["horse", 1.75], "PONY": ["horse", 1.45], "UNICORN": ["horse", 1.75], "PEGASUS": ["horse", 1.8],
-	"GRIFFIN": ["horse", 1.8], "WOLF": ["wolf", 1.1], "FOX": ["fox", 0.75], "OWL": ["eagle", 0.8], "PHOENIX": ["eagle", 0.9]}
-const REAL_ALT := {"fox": ["dog", "wolf"], "wolf": ["dog"]}
-var real_anim: AnimationPlayer = null
-var _real_cur := ""
+func _scene(name: String) -> Node3D:
+	var p := DIR + name + ".glb"
+	if not ResourceLoader.exists(p):
+		return null
+	var ps = load(p)
+	return (ps as PackedScene).instantiate() if ps is PackedScene else null
 
-func _real_path(name: String) -> String:
-	var p := "res://assets/animals/%s.fbx" % name
-	return p if ResourceLoader.exists(p) else ""
+## size: 1.0 = tunggangan, < 0.6 = pet.
+func build(k: String, size := 1.0) -> void:
+	kind = k
+	_size = size
+	body = Node3D.new()
+	add_child(body)
+	var pet := size < 0.6
+	var key := "BABY" if k == "DRAGON" and pet else k
+	if RIG.has(key) and _build_rig(key, pet):
+		return
+	if REAL.has(k) and _build_real(k, pet):
+		return
+	_build_small(k)
 
-## Pakai model asli bila ada; tinggi diskalakan, sayap/tanduk tambahan untuk pegasus/griffin/unicorn.
-func _try_real(k: String, size: float) -> bool:
-	if not REAL.has(k):
+func _build_rig(key: String, pet: bool) -> bool:
+	var r: Array = RIG[key]
+	var inst := _scene(str(r[0]))
+	if inst == null:
 		return false
-	var name: String = REAL[k][0]
-	var path := _real_path(name)
-	if path == "":
-		for alt in REAL_ALT.get(name, []):
-			path = _real_path(alt)
-			if path != "":
-				break
-	if path == "":
+	body.add_child(inst)
+	var sc: float = float(r[1])
+	if pet:
+		sc = float(PET_H.get(kind, 0.9)) / float(r[4])
+	inst.scale = Vector3.ONE * sc
+	saddle = float(r[2]) * sc
+	seat_z = float(r[3]) * sc
+	for n in inst.find_children("*", "Skeleton3D", true, false):
+		_skel = n as Skeleton3D
+	if _skel:
+		for i in _skel.get_bone_count():
+			_bone[_skel.get_bone_name(i)] = i
+	if kind == "PHOENIX":
+		hover = 0.75
+		_glow(inst, Color(1.0, 0.45, 0.12), 0.35)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.6, 0.25)
+		l.light_energy = 0.7
+		l.omni_range = 3.5
+		l.position.y = 0.5
+		body.add_child(l)
+	return true
+
+## Tekstur ikut berpendar (api phoenix).
+func _glow(inst: Node, c: Color, e: float) -> void:
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if m:
+				m = m.duplicate()
+				m.emission_enabled = true
+				m.emission = c
+				m.emission_texture = m.albedo_texture
+				m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+				m.emission_energy_multiplier = e * 3.0
+				mi.set_surface_override_material(s, m)
+
+func _build_real(k: String, pet: bool) -> bool:
+	var r: Array = REAL[k]
+	var inst := _scene(str(r[0]))
+	if inst == null:
 		return false
-	var ps = load(path)
-	if not (ps is PackedScene):
-		return false
-	var inst: Node3D = (ps as PackedScene).instantiate()
-	var holder := Node3D.new()
-	body.add_child(holder)
-	holder.add_child(inst)
+	body.add_child(inst)
 	var aabb := AABB()
 	var first := true
+	var cols: Dictionary = RECOLOR.get(k, {})
 	for n in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var xf := Transform3D.IDENTITY
 		var cur: Node = mi
-		while cur != null and cur != holder:
-			if cur is Node3D:
+		while cur != null and cur != inst:
+			if cur is Node3D and not (cur is MeshInstance3D and mi.skin != null):
 				xf = (cur as Node3D).transform * xf
 			cur = cur.get_parent()
 		var bb: AABB = xf * mi.get_aabb()
 		aabb = bb if first else aabb.merge(bb)
 		first = false
-	var h: float = float(REAL[k][1])
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if m and cols.has(m.resource_name):
+				m = m.duplicate()
+				m.albedo_color = cols[m.resource_name]
+				if str(m.resource_name).begins_with("Eyes"):
+					m.emission_enabled = true
+					m.emission = cols[m.resource_name]
+					m.emission_energy_multiplier = 1.6
+				mi.set_surface_override_material(s, m)
+	var h: float = float(PET_H.get(k, r[1])) if pet else float(r[1])
 	var sc := h / maxf(aabb.size.y, 0.01)
-	holder.scale = Vector3.ONE * sc
-	holder.position.y = -aabb.position.y * sc
-	# arah hadap: putar agar tulang kepala ada di +Z (depan, seperti makhluk prosedural)
-	var head := _head_dir(inst, holder)
-	if head != Vector3.ZERO:
-		holder.rotation.y = -atan2(head.x, head.z)
-	elif aabb.size.x > aabb.size.z * 1.2:
-		holder.rotation.y = PI * 0.5
-	saddle = h * 0.68
-	if k == "OWL" or k == "PHOENIX":
-		hover = 1.3
-		if k == "PHOENIX":
-			for n in inst.find_children("*", "MeshInstance3D", true, false):
-				(n as MeshInstance3D).material_overlay = _ov(Color(1.0, 0.45, 0.1, 0.45), 1.0)
-	if k == "UNICORN" or k == "PEGASUS":
-		for n in inst.find_children("*", "MeshInstance3D", true, false):
-			(n as MeshInstance3D).material_overlay = _ov(Color(1, 1, 1, 0.35))
-	if k == "UNICORN":
-		_part(body, _cone(0.05, 0.45), _m(Color(1.0, 0.85, 0.4), 0.8), Vector3(0, h * 0.98, h * 0.55), Vector3(0.7, 0, 0))
-	if k == "PEGASUS" or k == "GRIFFIN":
-		var wm := _m(Color(0.97, 0.97, 1.0) if k == "PEGASUS" else Color(0.85, 0.65, 0.35))
-		_wing(-1.0, 1.1, wm, Vector3(0, h * 0.72, 0.1))
-		_wing(1.0, 1.1, wm, Vector3(0, h * 0.72, 0.1))
+	inst.scale = Vector3.ONE * sc
+	inst.position.y = -aabb.position.y * sc
+	saddle = h * float(r[2])
+	seat_z = float(r[3])
 	real_anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if real_anim:
 		for a in real_anim.get_animation_list():
-			var an := real_anim.get_animation(a)
-			if an:
-				an.loop_mode = Animation.LOOP_LINEAR
-		_real_play(["Idle", "idle", "Idle_2", "Eating"])
+			real_anim.get_animation(a).loop_mode = Animation.LOOP_NONE if str(a) == "Attack" else Animation.LOOP_LINEAR
+		_real_play("Idle")
 	return true
 
-## Arah (x, z) dari pusat model ke tulang kepala, dalam ruang holder; nol bila tidak ada.
-func _head_dir(inst: Node, holder: Node3D) -> Vector3:
-	for sk in inst.find_children("*", "Skeleton3D", true, false):
-		var skel := sk as Skeleton3D
-		var hi := -1
-		for i in skel.get_bone_count():
-			var bn := skel.get_bone_name(i).to_lower()
-			if bn.find("head") >= 0:
-				hi = i
-				break
-		if hi < 0:
-			continue
-		var xf := Transform3D.IDENTITY
-		var cur: Node = skel
-		while cur != null and cur != holder:
-			if cur is Node3D:
-				xf = (cur as Node3D).transform * xf
-			cur = cur.get_parent()
-		var hp: Vector3 = xf * skel.get_bone_global_rest(hi).origin
-		var root: Vector3 = xf * skel.get_bone_global_rest(0).origin
-		var d := Vector3(hp.x - root.x, 0, hp.z - root.z)
-		return d if d.length() > 0.001 else Vector3.ZERO
-	return Vector3.ZERO
+func _real_play(a: String) -> void:
+	if real_anim and _real_cur != a and real_anim.has_animation(a):
+		real_anim.play(a, 0.2)
+		_real_cur = a
 
-func _real_play(names: Array) -> void:
-	if real_anim == null:
-		return
-	for want in names:
-		for a in real_anim.get_animation_list():
-			if str(a).to_lower().ends_with(str(want).to_lower()):
-				if _real_cur != str(a):
-					real_anim.play(a, 0.2)
-					_real_cur = str(a)
-				return
-
-## size: skala keseluruhan (tunggangan 1.0, pet ~0.35).
-func build(k: String, size := 1.0) -> void:
-	kind = k
-	body = Node3D.new()
-	add_child(body)
-	body.scale = Vector3.ONE * size
-	_size = size
-	if _try_real(k, size):
-		return
-	var cs: Array = COLORS.get(k, COLORS["HORSE"])
-	var c0: Color = cs[0]
-	var c1: Color = cs[1]
-	var m0 := _m(c0)
-	var m1 := _m(c1)
+## Makhluk kecil rakitan: peri, slime, burung hantu.
+func _build_small(k: String) -> void:
 	match k:
 		"FAIRY":
-			hover = 1.2
-			_part(body, _sph(0.22), _m(c0, 1.6), Vector3(0, 0, 0))
-			_wing(-1.0, 0.45, _m(Color(c1.r, c1.g, c1.b), 0.8), Vector3.ZERO)
-			_wing(1.0, 0.45, _m(Color(c1.r, c1.g, c1.b), 0.8), Vector3.ZERO)
+			hover = 1.25
+			body.scale = Vector3.ONE * 0.62
+			var skin := _m(Color("ffe3d0"), 0.12)
+			var hair := _m(Color("8fe8c8"), 0.25)
+			var dress := _m(Color("7fd6ff"), 0.35)
+			_part(body, _sph(0.17), skin, Vector3(0, 0.34, 0))
+			_part(body, _sph(0.19), hair, Vector3(0, 0.385, -0.035), Vector3.ZERO, Vector3(1.02, 0.95, 1.0))
+			for sd in [-1.0, 1.0]:
+				_part(body, _sph(0.075), hair, Vector3(sd * 0.16, 0.27, -0.03), Vector3(0, 0, sd * 0.2), Vector3(0.8, 2.0, 0.8))
+				_part(body, _sph(0.028, 12), _m(Color("27406b")), Vector3(sd * 0.062, 0.335, 0.158), Vector3.ZERO, Vector3(0.85, 1.4, 0.5))
+				_part(body, _sph(0.009, 8), _m(Color.WHITE, 1.0), Vector3(sd * 0.062 + 0.01, 0.35, 0.172))
+				_part(body, _sph(0.03, 12), skin, Vector3(sd * 0.12, 0.1, 0.03), Vector3(0, 0, sd * 0.6), Vector3(0.8, 2.6, 0.8))
+				_part(body, _sph(0.032, 12), skin, Vector3(sd * 0.045, -0.19, 0), Vector3.ZERO, Vector3(0.9, 2.6, 0.9))
+				var w := _m(Color("bff4ff"), 0.7, 0.5)
+				var up := _leaf([Vector2(0.05, 0.02), Vector2(0.42, 0.14), Vector2(0.56, 0.34), Vector2(0.5, 0.52), Vector2(0.32, 0.52), Vector2(0.1, 0.3), Vector2(0.0, 0.06)], 0.3)
+				var lo := _leaf([Vector2(0.0, -0.02), Vector2(0.18, -0.3), Vector2(0.32, -0.36), Vector2(0.4, -0.24), Vector2(0.34, -0.06), Vector2(0.05, 0.02)], 0.3)
+				_wing(sd, Vector3(sd * 0.04, 0.1, -0.09), [[up, w], [lo, w]])
+			_part(body, _cone(0.17, 0.36), dress, Vector3(0, 0.02, 0))
+			_part(body, _sph(0.17), dress, Vector3(0, -0.16, 0), Vector3.ZERO, Vector3(1.0, 0.18, 1.0))
 			var l := OmniLight3D.new()
-			l.light_color = c0
-			l.light_energy = 0.8
+			l.light_color = Color(0.7, 0.95, 1.0)
+			l.light_energy = 0.7
 			l.omni_range = 3.0
 			body.add_child(l)
-			return
 		"SLIME":
-			_part(body, _sph(0.5), _m(Color(c0.r, c0.g, c0.b), 0.2), Vector3(0, 0.42, 0), Vector3.ZERO, Vector3(1.1, 0.85, 1.1))
-			_part(body, _sph(0.07), _m(Color(0.05, 0.08, 0.15)), Vector3(-0.16, 0.55, 0.43))
-			_part(body, _sph(0.07), _m(Color(0.05, 0.08, 0.15)), Vector3(0.16, 0.55, 0.43))
-			return
-		"OWL", "PHOENIX":
-			hover = 1.4
-			var em := 1.2 if k == "PHOENIX" else 0.0
-			_part(body, _sph(0.4), _m(c0, em), Vector3(0, 0, 0), Vector3.ZERO, Vector3(1, 1.2, 1))
-			_part(body, _sph(0.2), _m(c1, em * 0.5), Vector3(0, 0.05, 0.28))
-			_part(body, _cone(0.08, 0.18), _m(Color(1.0, 0.75, 0.2)), Vector3(0, 0.1, 0.42), Vector3(PI * 0.5, 0, 0))
-			_wing(-1.0, 0.7, _m(c0, em), Vector3(0, 0.1, 0))
-			_wing(1.0, 0.7, _m(c0, em), Vector3(0, 0.1, 0))
-			tail = _part(body, _box(Vector3(0.35, 0.05, 0.6)), _m(c1, em), Vector3(0, -0.1, -0.5), Vector3(0.4, 0, 0))
-			return
-	# makhluk berkaki empat (kuda, serigala, griffin, naga, rubah)
-	var dragon := k == "DRAGON" or k == "WYVERN"
-	var canine := k == "WOLF" or k == "FOX"
-	var L := 1.6 if not dragon else 2.0
-	var hgt := 1.0 if not canine else 0.75
-	saddle = hgt + 0.55
-	var torso := _part(body, _caps(0.45 if not canine else 0.38, L), m0, Vector3(0, hgt + 0.35, 0), Vector3(PI * 0.5, 0, 0))
-	torso.scale = Vector3(1.0, 1.0, 0.95)
-	for lx in [-0.28, 0.28]:
-		for lz in [L * 0.32, -L * 0.32]:
-			_leg(lx, lz, hgt + 0.1, 0.12 if not dragon else 0.16, m1 if k == "UNICORN" else m0, 0.0 if (lx > 0) == (lz > 0) else PI)
-	# leher & kepala
-	var neck_up := 0.5 if not canine else 0.25
-	_part(body, _caps(0.2, 0.9), m0, Vector3(0, hgt + 0.35 + neck_up * 0.8, L * 0.5 + 0.12), Vector3(-0.6 if not canine else -1.0, 0, 0))
-	var head_p := Vector3(0, hgt + 0.35 + neck_up * 1.6, L * 0.5 + 0.45)
-	_part(body, _caps(0.2, 0.62), m0, head_p, Vector3(PI * 0.5 - 0.25, 0, 0))
-	_part(body, _sph(0.05), _m(Color(0.05, 0.05, 0.08)), head_p + Vector3(-0.15, 0.08, 0.12))
-	_part(body, _sph(0.05), _m(Color(0.05, 0.05, 0.08)), head_p + Vector3(0.15, 0.08, 0.12))
-	if canine:
-		for sd in [-1.0, 1.0]:
-			_part(body, _cone(0.08, 0.22), m0, head_p + Vector3(sd * 0.12, 0.25, -0.08))
-	else:
-		# surai / tanduk
-		_part(body, _box(Vector3(0.08, 0.35, 0.9)), m1, Vector3(0, hgt + 0.35 + neck_up * 1.15, L * 0.5 + 0.05), Vector3(-0.6, 0, 0))
-	if k == "UNICORN":
-		_part(body, _cone(0.06, 0.5), _m(Color(1.0, 0.85, 0.4), 0.8), head_p + Vector3(0, 0.25, 0.18), Vector3(0.6, 0, 0))
-	if dragon:
-		for sd in [-1.0, 1.0]:
-			_part(body, _cone(0.07, 0.4), m1, head_p + Vector3(sd * 0.12, 0.22, -0.12), Vector3(-0.6, 0, 0))
-	# ekor
-	tail = Node3D.new()
-	tail.position = Vector3(0, hgt + 0.45, -L * 0.5 - 0.1)
-	body.add_child(tail)
-	if dragon:
-		_part(tail, _cone(0.22, 1.6), m0, Vector3(0, -0.1, -0.7), Vector3(-PI * 0.5 + 0.2, 0, 0))
-	else:
-		_part(tail, _caps(0.1, 0.8), m1, Vector3(0, -0.3, -0.2), Vector3(0.5, 0, 0))
-	# sayap
-	if k == "GRIFFIN" or k == "PEGASUS" or dragon:
-		var wm := _m(c1 if k != "DRAGON" else c0.darkened(0.2))
-		_wing(-1.0, 1.4 if dragon else 1.1, wm, Vector3(0, hgt + 0.75, 0.15))
-		_wing(1.0, 1.4 if dragon else 1.1, wm, Vector3(0, hgt + 0.75, 0.15))
-	if k == "GRIFFIN":
-		_part(body, _sph(0.26), _m(Color(0.95, 0.95, 0.92)), head_p + Vector3(0, 0.05, 0.05))
-		_part(body, _cone(0.08, 0.2), _m(Color(1.0, 0.75, 0.2)), head_p + Vector3(0, 0, 0.32), Vector3(PI * 0.5, 0, 0))
-	# pelana untuk tunggangan
-	if size > 0.6:
-		_part(body, _box(Vector3(0.7, 0.12, 0.6)), _m(Color(0.45, 0.18, 0.12)), Vector3(0, hgt + 0.8, 0.05))
+			body.scale = Vector3.ONE * 0.8
+			var gel := _m(Color("3fb4ff"), 0.15, 0.62)
+			gel.roughness = 0.08
+			gel.rim_enabled = true
+			gel.rim = 0.9
+			gel.cull_mode = BaseMaterial3D.CULL_BACK
+			_part(body, _sph(0.42, 28), gel, Vector3(0, 0.33, 0), Vector3.ZERO, Vector3(1.12, 0.84, 1.08))
+			_part(body, _cone(0.16, 0.26), gel, Vector3(0, 0.74, 0))
+			_part(body, _sph(0.2), _m(Color("1c6fd6"), 0.5), Vector3(0, 0.26, -0.03), Vector3.ZERO, Vector3(1.1, 0.8, 1.0))
+			_part(body, _sph(0.05, 12), _m(Color.WHITE, 0.8, 0.85), Vector3(-0.19, 0.56, 0.24), Vector3(0, 0, 0.5), Vector3(1.6, 0.8, 0.5))
+			for sd in [-1.0, 1.0]:
+				_part(body, _sph(0.055, 14), _m(Color("0d1c36")), Vector3(sd * 0.14, 0.37, 0.43), Vector3.ZERO, Vector3(0.85, 1.35, 0.5))
+				_part(body, _sph(0.018, 8), _m(Color.WHITE, 1.0), Vector3(sd * 0.14 + 0.015, 0.4, 0.465))
+				_part(body, _sph(0.04, 12), _m(Color("ff9fc0"), 0.3), Vector3(sd * 0.245, 0.29, 0.385), Vector3.ZERO, Vector3(1.2, 0.6, 0.4))
+			_part(body, _sph(0.03, 12), _m(Color("0d1c36")), Vector3(0, 0.29, 0.455), Vector3.ZERO, Vector3(1.2, 0.7, 0.4))
+		_:
+			# burung hantu
+			hover = 1.15
+			body.scale = Vector3.ONE * 0.95
+			var br := _m(Color("7a5836"))
+			var dk := _m(Color("4e3620"))
+			var cr := _m(Color("f0dfba"))
+			var bk := _m(Color("f2a63a"))
+			_part(body, _sph(0.26, 24), br, Vector3(0, 0, 0), Vector3(0.12, 0, 0), Vector3(0.95, 1.2, 0.95))
+			_part(body, _sph(0.225, 24), cr, Vector3(0, -0.03, 0.055), Vector3(0.12, 0, 0), Vector3(0.88, 1.12, 0.95))
+			_part(body, _sph(0.235, 24), br, Vector3(0, 0.33, 0.02), Vector3.ZERO, Vector3(1.12, 0.92, 0.98))
+			for row in 3:
+				for cx in range(-1, 2):
+					_part(body, _sph(0.022, 8), dk, Vector3(cx * 0.075 + (0.035 if row % 2 else 0.0), 0.06 - row * 0.085, 0.262 - absf(cx) * 0.018 - row * 0.012), Vector3.ZERO, Vector3(1.1, 0.7, 0.4))
+			for sd in [-1.0, 1.0]:
+				_part(body, _sph(0.115, 20), cr, Vector3(sd * 0.095, 0.34, 0.165), Vector3(0, sd * 0.25, 0), Vector3(1, 1.05, 0.55))
+				_part(body, _sph(0.075, 18), _m(Color("ffc23d"), 0.35), Vector3(sd * 0.095, 0.345, 0.205), Vector3(0, sd * 0.2, 0), Vector3(1, 1, 0.45))
+				_part(body, _sph(0.046, 16), _m(Color("0c0a08")), Vector3(sd * 0.093, 0.345, 0.232), Vector3.ZERO, Vector3(1, 1, 0.35))
+				_part(body, _sph(0.014, 8), _m(Color.WHITE, 1.0), Vector3(sd * 0.093 + 0.016, 0.364, 0.248))
+				_part(body, _cone(0.055, 0.17), dk, Vector3(sd * 0.165, 0.53, 0.01), Vector3(-0.15, 0, -sd * 0.45))
+				for c in 3:
+					_part(body, _sph(0.022, 8), bk, Vector3(sd * 0.09 + (c - 1) * 0.035, -0.32, 0.08), Vector3.ZERO, Vector3(0.8, 0.7, 1.7))
+				var a := _leaf([Vector2(0.0, 0.1), Vector2(0.3, 0.17), Vector2(0.62, 0.1), Vector2(0.7, 0.0), Vector2(0.6, -0.06), Vector2(0.62, -0.13), Vector2(0.5, -0.13), Vector2(0.48, -0.2), Vector2(0.36, -0.18), Vector2(0.32, -0.24), Vector2(0.2, -0.2), Vector2(0.0, -0.14)], 0.25)
+				var b := _leaf([Vector2(0.0, 0.1), Vector2(0.28, 0.15), Vector2(0.5, 0.07), Vector2(0.42, 0.0), Vector2(0.26, -0.06), Vector2(0.0, -0.08)], 0.25)
+				var ma := _m(Color("6b4a2b"))
+				ma.cull_mode = BaseMaterial3D.CULL_DISABLED
+				var mb := _m(Color("a67c4c"))
+				mb.cull_mode = BaseMaterial3D.CULL_DISABLED
+				_wing(sd, Vector3(sd * 0.22, 0.1, -0.03), [[a, ma], [b, mb, Vector3(0, 0, 0.012)], [b, mb, Vector3(0, 0, -0.012)]])
+			_part(body, _cone(0.035, 0.09), bk, Vector3(0, 0.29, 0.255), Vector3(PI * 0.78, 0, 0))
+			tail = Node3D.new()
+			tail.position = Vector3(0, -0.2, -0.18)
+			body.add_child(tail)
+			for c in 3:
+				_part(tail, _sph(0.06, 12), dk, Vector3((c - 1) * 0.06, -0.09, -0.1), Vector3(0.9, 0, (c - 1) * -0.25), Vector3(0.7, 2.2, 0.35))
+
+func _rot(b: String, x: float, y := 0.0, z := 0.0) -> void:
+	var i: int = _bone.get(b, -1)
+	if i >= 0:
+		_skel.set_bone_pose_rotation(i, Quaternion.from_euler(Vector3(x, y, z)))
+
+## Gerakan menyerang / memakai skill (pet, tunggangan mengaum).
+func strike() -> void:
+	_strike = 0.7
+	if real_anim and real_anim.has_animation("Attack"):
+		_real_cur = ""
+		real_anim.stop()
+		_real_play("Attack")
 
 func animate(delta: float, is_moving: bool, fast := 1.0) -> void:
+	_t += delta
+	_strike = maxf(_strike - delta, 0.0)
+	moving = lerpf(moving, 1.0 if is_moving else 0.0, clampf(delta * 7.0, 0.0, 1.0))
+	fly = move_toward(fly, 1.0 if fly_on else 0.0, delta * 2.0)
 	if real_anim:
-		if is_moving:
-			_real_play(["Gallop", "Run", "Walk"] if fast > 1.2 else ["Walk", "Run"])
+		if _strike <= 0.0:
+			_real_play(("Gallop" if fast > 1.05 else "Walk") if is_moving else "Idle")
+			real_anim.speed_scale = clampf(fast, 0.8, 1.35) if is_moving else 1.0
 		else:
-			_real_play(["Idle", "Idle_2", "Eating"])
-		real_anim.speed_scale = clampf(fast, 0.8, 1.6)
-	_t += delta * (9.0 * fast if is_moving else 2.0)
-	moving = lerpf(moving, 1.0 if is_moving else 0.0, clampf(delta * 6.0, 0.0, 1.0))
-	for lg in legs:
-		(lg[0] as Node3D).rotation.x = sin(_t + float(lg[1])) * 0.6 * moving
+			real_anim.speed_scale = 1.4
+	elif _skel:
+		_pose(delta, fast)
+	else:
+		_pose_small(is_moving, fast)
+
+func _pose(delta: float, fast: float) -> void:
+	var small := _size < 0.6
+	_gait += delta * (12.0 if small else 8.5) * clampf(fast, 0.8, 1.5)
+	var ground := 1.0 - fly
+	var w := moving * ground
+	var br := sin(_t * 1.8)
+	var st := sin(clampf(_strike / 0.7, 0.0, 1.0) * PI)
+	var air := maxf(fly, 1.0 if kind == "PHOENIX" else 0.0)
+	# kaki: trot diagonal; di udara dilipat ke belakang
+	for lg in [["legFL", 0.0, 1.0], ["legHR", 0.0, -1.0], ["legFR", PI, 1.0], ["legHL", PI, -1.0]]:
+		var ph: float = _gait + float(lg[1])
+		var sw := -sin(ph) * 0.42 * w
+		var lift := maxf(0.0, cos(ph)) * 0.55 * w
+		var front: bool = float(lg[2]) > 0.0
+		_rot(str(lg[0]) + "1", sw + air * (0.35 if front else 0.65), 0, 0)
+		_rot(str(lg[0]) + "2", lift + air * (0.45 if front else 0.35), 0, 0)
+	# badan & leher
+	var bob := absf(sin(_gait)) * 0.07 * w
+	var beat := _t * (11.0 if small else 4.2)
+	var hip: int = _bone.get("hips", -1)
+	if hip >= 0:
+		var rp := _skel.get_bone_rest(hip).origin
+		_skel.set_bone_pose_position(hip, rp * (1.0 + 0.004 * br) + Vector3(0, bob - cos(beat) * 0.10 * air, 0))
+		_rot("hips", -0.10 * fly * moving + sin(_gait * 2.0) * 0.02 * w - st * 0.12)
+	_rot("spine", 0, sin(_gait) * 0.03 * w)
+	_rot("chest", 0.01 * br, -sin(_gait) * 0.03 * w)
+	_rot("neck1", 0.025 * br + sin(_gait * 2.0) * 0.05 * w + 0.22 * fly + st * 0.35, sin(_t * 0.6) * 0.08 * (1.0 - moving))
+	_rot("neck2", 0.02 * br + 0.14 * fly + st * 0.2, sin(_t * 0.6 - 0.4) * 0.08 * (1.0 - moving))
+	_rot("head", -0.03 * br - 0.2 * fly - st * 0.25, sin(_t * 0.6 - 0.8) * 0.10 * (1.0 - moving))
+	for i in 5:
+		var a := 0.07 + 0.05 * moving
+		_rot("tail%d" % (i + 1), sin(beat * 0.5 - i * 0.7) * 0.06 * air, sin(_t * (1.4 + 2.2 * moving) - i * 0.8) * a)
+	# sayap: di darat terlipat naik & bernapas, di udara terbuka lebar dan mengepak
+	var flap := sin(beat)
+	var flap2 := sin(beat - 0.9)
+	var open := (0.52 if kind != "PHOENIX" else 0.1)
+	for sd in [["L", 1.0], ["R", -1.0]]:
+		var s: float = sd[1]
+		var z1 := (0.035 * br + sin(_gait * 2.0) * 0.03 * w) * (1.0 - air) + (-open + flap * 0.46) * air + st * 0.25
+		var z2 := (0.03 * br) * (1.0 - air) + ((0.55 if kind != "PHOENIX" else 0.0) + flap2 * 0.34) * air + st * 0.3
+		_rot("wing%s1" % sd[0], 0.10 * cos(beat) * air, 0, s * z1)
+		_rot("wing%s2" % sd[0], 0.06 * cos(beat) * air, 0, s * z2)
+	body.position.y = hover + (sin(_t * 1.7) * 0.07 if hover > 0.0 else 0.0)
+	if small and kind == "DRAGON":
+		body.position.y += absf(sin(_gait * 0.8)) * 0.16 * moving   # bayi naga melompat kecil
+	body.position.z = st * 0.35 * (0.5 if small else 1.0)
+
+func _pose_small(is_moving: bool, fast: float) -> void:
+	var st := sin(clampf(_strike / 0.7, 0.0, 1.0) * PI)
+	body.position.z = st * 0.35
+	if kind == "SLIME":
+		# melompat-lompat, gepeng saat mendarat
+		_gait += (0.12 if is_moving else 0.035) * fast
+		var h := absf(sin(_gait)) * (0.32 * moving + 0.02)
+		var sq := 1.0 + (h - 0.12) * 0.5 * moving + sin(_t * 3.0) * 0.03 + st * 0.2
+		body.position.y = h
+		body.scale = Vector3(1.0 / sqrt(sq), sq, 1.0 / sqrt(sq)) * 0.8
+		return
+	var speed := 26.0 if kind == "FAIRY" else 10.0
+	var flap := sin(_t * speed)
 	for wg in wings:
-		var flap := sin(_t * (1.6 if hover > 0.0 else 0.5)) * (0.6 if hover > 0.0 else 0.15)
-		(wg[0] as Node3D).rotation.z = float(wg[1]) * (flap + 0.15)
+		var n: Node3D = wg[0]
+		var s: float = wg[1]
+		if kind == "FAIRY":
+			n.rotation.y = s * (0.35 + flap * 0.45)
+		else:
+			n.rotation.z = s * (0.15 + flap * 0.65)
+			n.rotation.y = s * 0.25
 	if tail:
-		tail.rotation.y = sin(_t * 0.5) * 0.3
-	if body:
-		body.position.y = hover + sin(_t * 0.5) * (0.12 if hover > 0.0 else 0.03 * moving)
-		if kind == "SLIME":
-			var sq := 1.0 + sin(_t * 1.2) * 0.08
-			body.scale = Vector3(1.0 / sq, sq, 1.0 / sq) * _size
+		tail.rotation.x = 0.2 + sin(_t * 2.0) * 0.1
+	body.rotation.x = 0.22 * moving
+	body.position.y = hover + sin(_t * 1.7) * 0.08 + (sin(_t * speed - 1.2) * 0.03 if kind == "OWL" else 0.0)
