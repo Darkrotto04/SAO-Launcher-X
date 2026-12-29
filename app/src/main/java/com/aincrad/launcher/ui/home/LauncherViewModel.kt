@@ -762,7 +762,7 @@ class LauncherViewModel(
         )
     }
     fun removeHomeShortcut(app: AppInfo) { viewModelScope.launch { settings.removeHomeShortcut(app.key) } }
-    fun moveHomeShortcutTo(app: AppInfo, index: Int) { viewModelScope.launch { settings.moveHomeShortcutTo(app.key, index) } }
+    fun reorderHomeShortcuts(apps: List<AppInfo>) { viewModelScope.launch { settings.reorderHomeShortcuts(apps.map { it.key }) } }
     fun moveHomeShortcut(app: AppInfo, delta: Int) { viewModelScope.launch { settings.moveHomeShortcut(app.key, delta) } }
 
     fun setSaoApps(on: Boolean) {

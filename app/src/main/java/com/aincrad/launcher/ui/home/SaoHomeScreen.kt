@@ -54,6 +54,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -276,25 +284,24 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                 .background(Color.Black),
         )
 
-        PlayerStatusHud(
-            state = state.hud,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(start = EdgePadding, top = 12.dp, end = EdgePadding)
-                .graphicsLayer { alpha = hudAlpha },
-            onClick = { viewModel.openCharacter() },
-        )
-
-        // Bola melayang dinyalakan tapi layanannya mati (mis. setelah update APK) → ajak aktifkan lagi
-        if (state.gesture.ball && !state.gestureServiceOn && !state.isMenuOpen) {
-            Text(
-                "● Bola melayang nonaktif · ketuk untuk aktifkan",
-                style = SaoTypography.itemCaption, color = Color.White,
-                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 2.dp, end = 10.dp)
-                    .clip(RoundedCornerShape(50)).background(Color(0xCCE65100)).clickable { viewModel.openGestureService() }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+        Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = EdgePadding, top = 12.dp, end = EdgePadding)) {
+            PlayerStatusHud(
+                state = state.hud,
+                modifier = Modifier.graphicsLayer { alpha = hudAlpha },
+                onClick = { viewModel.openCharacter() },
             )
+
+            // Bola melayang dinyalakan tapi layanannya mati (mis. setelah update APK) → ajak aktifkan lagi.
+            // Di bawah HUD agar tidak menutupi nama dan LV.
+            if (state.gesture.ball && !state.gestureServiceOn && !state.isMenuOpen) {
+                Text(
+                    "● Bola melayang nonaktif · ketuk untuk aktifkan",
+                    style = SaoTypography.itemCaption, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp)
+                        .clip(RoundedCornerShape(50)).background(Color(0xCCE65100)).clickable { viewModel.openGestureService() }
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+            }
         }
 
         // Pulau mini musik di atas (seperti Dynamic Island / Now Bar)
@@ -435,7 +442,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
                         viewModel.playSound(SaoSfx.CLICK)
                         viewModel.startAddHomeShortcut()
                     },
-                    onMoveTo = viewModel::moveHomeShortcutTo,
+                    onReorder = viewModel::reorderHomeShortcuts,
                     onPlaySound = viewModel::playSound,
                     onRemove = { viewModel.playSound(SaoSfx.CLICK); viewModel.removeHomeShortcut(it) },
                     open = hiveOpen,
@@ -916,7 +923,7 @@ private fun WorldOrientation(landscape: Boolean, rotation: Int) {
 /**
  * Layar utama gaya sarang lebah: hanya 1 tombol Home bulat.
  * Ketuk → ikon muncul dari bawah tersusun heksagonal.
- * Sentuh & tahan ikon → mode atur: ikon bergetar, seret ke posisi mana pun lalu lepas.
+ * Sentuh & tahan ikon → mode atur: ikon bergetar, langsung seret ke posisi mana pun lalu lepas.
  * Ketuk ikon saat mode atur → opsi (lepas dari layar utama). Ketuk area kosong / tombol Home → selesai.
  */
 @Composable
@@ -927,7 +934,7 @@ private fun HoneycombHome(
     onClick: (AppInfo) -> Unit,
     onLongClick: (AppInfo) -> Unit,
     onAdd: () -> Unit,
-    onMoveTo: (AppInfo, Int) -> Unit,
+    onReorder: (List<AppInfo>) -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
     onRemove: (AppInfo) -> Unit,
     open: Boolean,
@@ -940,11 +947,54 @@ private fun HoneycombHome(
     var open by rememberUpdatedHoist(open, onOpenChange)
     var editing by rememberUpdatedHoist(editing, onEditingChange)
     var dragKey by remember { mutableStateOf<String?>(null) }
-    var dragOffset by remember { mutableStateOf(Offset.Zero) }
-    val centers = remember { mutableStateMapOf<String, Offset>() }
+    // Pusat ikon yang diseret, dalam koordinat isi panel (ikut bergulir)
+    var dragPos by remember { mutableStateOf(Offset.Zero) }
+    // Letak tiap slot dibaca langsung dari layout, jadi tetap benar setelah animasi buka panel
+    val slots = remember { HashMap<Int, LayoutCoordinates>() }
+    var content by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var layoutTick by remember { mutableIntStateOf(0) }
     // Urutan lokal saat menyeret (agar ikon lain bergeser langsung)
     var order by remember { mutableStateOf(apps) }
     LaunchedEffect(apps) { if (dragKey == null) order = apps }
+    val latestApps by rememberUpdatedState(apps)
+    val latestReorder by rememberUpdatedState(onReorder)
+    val latestSound by rememberUpdatedState(onPlaySound)
+    val hiveScroll = rememberScrollState()
+
+    fun slotBounds(i: Int): Rect? {
+        val box = content?.takeIf { it.isAttached } ?: return null
+        val slot = slots[i]?.takeIf { it.isAttached } ?: return null
+        return box.localBoundingBoxOf(slot, clipBounds = false)
+    }
+
+    /** Pindahkan ikon yang diseret ke slot terdekat; ikon lain bergeser. */
+    fun retarget() {
+        val from = order.indexOfFirst { it.key == dragKey }
+        if (from < 0) return
+        val to = order.indices.minByOrNull { i -> slotBounds(i)?.let { (it.center - dragPos).getDistance() } ?: Float.MAX_VALUE } ?: return
+        if (to != from) order = order.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
+    // Seret dekat tepi atas/bawah → daftar bergulir sendiri
+    LaunchedEffect(dragKey) {
+        if (dragKey == null) return@LaunchedEffect
+        while (true) {
+            withFrameNanos { }
+            val h = hiveScroll.viewportSize.toFloat()
+            val y = dragPos.y - hiveScroll.value
+            val edge = h * 0.14f
+            val step = when {
+                h <= 0f || hiveScroll.maxValue == 0 -> 0f
+                y < edge -> -(edge - y).coerceAtMost(edge) / edge * 16f
+                y > h - edge -> (y - (h - edge)).coerceAtMost(edge) / edge * 16f
+                else -> 0f
+            }
+            if (step != 0f) {
+                val moved = hiveScroll.scrollBy(step)
+                if (moved != 0f) { dragPos += Offset(0f, moved); retarget() }
+            }
+        }
+    }
     val cell = (54f * iconScale).dp
     val gap = 8.dp
     val wiggle = rememberInfiniteTransition(label = "wiggle")
@@ -981,12 +1031,52 @@ private fun HoneycombHome(
                     .background(Color.Black.copy(alpha = style.panelAlpha))
                     .border(1.dp, (if (editing) Color(0xFFFFD54F) else colors.hudBarBorder).copy(alpha = 0.5f), RoundedCornerShape(28.dp))
                     .pointerInput(editing) { detectTapGestures { if (editing) editing = false } }
-                    .verticalScroll(rememberScrollState(), enabled = dragKey == null)
+                    .verticalScroll(hiveScroll, enabled = dragKey == null)
+                    .onGloballyPositioned { content = it }
+                    // Gesture dipasang di panel, bukan di tiap ikon: ikon berpindah slot saat diseret,
+                    // dan gesture milik slot akan terputus di tengah jalan.
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val i = order.indices.firstOrNull { slotBounds(it)?.contains(down.position) == true } ?: return@awaitEachGesture
+                            val app = order[i]
+                            // Mode atur: langsung seret. Mode biasa: tahan dulu.
+                            val start = if (editing) awaitTouchSlopOrCancellation(down.id) { c, _ -> c.consume() }
+                            else awaitLongPressOrCancellation(down.id)
+                            if (start == null) return@awaitEachGesture
+                            val from = order.indexOfFirst { it.key == app.key }
+                            val center = slotBounds(from)?.center ?: return@awaitEachGesture
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            latestSound(SaoSfx.CLICK)
+                            dragPos = center + (start.position - down.position)
+                            dragKey = app.key
+                            editing = true
+                            var dropped = false
+                            try {
+                                dropped = drag(start.id) { c ->
+                                    dragPos += c.positionChange()
+                                    c.consume()
+                                    retarget()
+                                }
+                            } finally {
+                                dragKey = null
+                                if (!dropped) order = latestApps
+                                else if (order.map { it.key } != latestApps.map { it.key }) latestReorder(order)
+                            }
+                        }
+                    }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                if (editing) Text("Seret ikon ke posisi baru · ketuk area kosong untuk selesai", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F))
+                if (editing) Text(
+                    "Seret ikon ke posisi baru · ketuk area kosong untuk selesai", style = SaoTypography.itemCaption, color = Color(0xFFFFD54F),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
                 rows.forEachIndexed { ri, row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        modifier = Modifier.zIndex(if (dragKey != null && row.any { it?.key == dragKey }) 10f else 0f),
+                    ) {
                         row.forEachIndexed { ci, app ->
                             val index = rows.take(ri).sumOf { it.size } + ci
                             var shown by remember { mutableStateOf(false) }
@@ -994,23 +1084,23 @@ private fun HoneycombHome(
                             val sc by animateFloatAsState(if (shown) 1f else 0.3f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "hc")
                             val key = app?.key
                             val isDragged = key != null && key == dragKey
-                            var skipTap by remember { mutableStateOf(false) }
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
                                     .width(cell + 10.dp)
                                     .zIndex(if (isDragged) 10f else 0f)
                                     .onGloballyPositioned { c ->
-                                        if (key != null && !isDragged) {
-                                            val p = c.positionInRoot()
-                                            centers[key] = Offset(p.x + c.size.width / 2f, p.y + c.size.height / 2f)
-                                        }
+                                        slots[index] = c
+                                        if (dragKey != null) layoutTick++
                                     }
                                     .graphicsLayer {
                                         val k = if (isDragged) 1.18f else sc
                                         scaleX = k; scaleY = k; alpha = sc
                                         rotationZ = if (editing && !isDragged && app != null) angle * (if (index % 2 == 0) 1 else -1) else 0f
-                                        if (isDragged) { translationX = dragOffset.x; translationY = dragOffset.y }
+                                        if (isDragged && layoutTick >= 0) slotBounds(index)?.let {
+                                            translationX = dragPos.x - it.center.x
+                                            translationY = dragPos.y - it.center.y
+                                        }
                                     },
                             ) {
                                 Box {
@@ -1022,55 +1112,12 @@ private fun HoneycombHome(
                                             .border(if (style.iconRing || editing) 2.dp else 0.dp, if (editing) Color(0xFFFFD54F) else if (style.iconRing) colors.hudBarBorder else Color.Transparent, shape)
                                             .pointerInput(app, editing) {
                                                 detectTapGestures(onTap = {
-                                                    if (skipTap) { skipTap = false; return@detectTapGestures }
                                                     when {
                                                         app == null -> onAdd()
                                                         editing -> onLongClick(app)
                                                         else -> { open = false; onClick(app) }
                                                     }
                                                 })
-                                            }
-                                            .pointerInput(app) {
-                                                if (app == null) return@pointerInput
-                                                detectDragGesturesAfterLongPress(
-                                                    onDragStart = {
-                                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                                        onPlaySound(SaoSfx.CLICK)
-                                                        editing = true
-                                                        skipTap = true
-                                                        dragKey = app.key
-                                                        dragOffset = Offset.Zero
-                                                    },
-                                                    onDrag = { ch, amount ->
-                                                        ch.consume()
-                                                        dragOffset += amount
-                                                        val from = centers[app.key] ?: Offset.Zero
-                                                        val pos = from + dragOffset
-                                                        // Ikon terdekat dengan posisi jari = posisi tujuan
-                                                        val target = order.filter { it.key != app.key }
-                                                            .minByOrNull { o -> centers[o.key]?.let { (it - pos).getDistance() } ?: Float.MAX_VALUE }
-                                                        val tc = target?.let { centers[it.key] }
-                                                        if (from != Offset.Zero && target != null && tc != null && (tc - pos).getDistance() < cell.toPx() * 0.6f) {
-                                                            val ti = order.indexOf(target)
-                                                            val cur = order.indexOf(app)
-                                                            if (ti != cur) {
-                                                                val oldCenter = centers[app.key] ?: from
-                                                                order = order.toMutableList().apply { remove(app); add(ti, app) }
-                                                                // Jaga ikon tetap di bawah jari setelah tukar posisi
-                                                                dragOffset += oldCenter - tc
-                                                                centers[app.key] = tc
-                                                            }
-                                                        }
-                                                    },
-                                                    onDragEnd = {
-                                                        skipTap = false
-                                                        val i = order.indexOf(app)
-                                                        dragKey = null
-                                                        dragOffset = Offset.Zero
-                                                        if (i >= 0) onMoveTo(app, i)
-                                                    },
-                                                    onDragCancel = { skipTap = false; dragKey = null; dragOffset = Offset.Zero; order = apps },
-                                                )
                                             },
                                         contentAlignment = Alignment.Center,
                                     ) {

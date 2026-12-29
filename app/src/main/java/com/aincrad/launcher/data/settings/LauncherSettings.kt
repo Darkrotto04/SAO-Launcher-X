@@ -213,13 +213,13 @@ class LauncherSettings(context: Context) {
     // ---------------- Shortcut layar utama ----------------
 
     /** Pindahkan shortcut ke posisi tertentu (drag & drop). */
-    suspend fun moveHomeShortcutTo(appKey: String, index: Int) {
+    suspend fun reorderHomeShortcuts(visible: List<String>) {
         store.edit { prefs ->
-            val list = prefs[KEY_HOME_SHORTCUTS]?.split(PAIR_SEP)?.filter { it.isNotBlank() }.orEmpty().toMutableList()
-            if (list.remove(appKey)) {
-                list.add(index.coerceIn(0, list.size), appKey)
-                prefs[KEY_HOME_SHORTCUTS] = list.joinToString(PAIR_SEP)
-            }
+            val list = prefs[KEY_HOME_SHORTCUTS]?.split(PAIR_SEP)?.filter { it.isNotBlank() }.orEmpty()
+            // Pintasan yang aplikasinya sedang tidak tersedia tetap di tempatnya
+            val next = visible.filter { it in list }.iterator()
+            val moving = visible.toSet()
+            prefs[KEY_HOME_SHORTCUTS] = list.map { if (it in moving && next.hasNext()) next.next() else it }.joinToString(PAIR_SEP)
         }
     }
 
