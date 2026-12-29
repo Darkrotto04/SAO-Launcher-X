@@ -5,14 +5,22 @@ extends Node3D
 ## Peri, slime, dan burung hantu dibentuk langsung di skrip ini.
 
 const DIR := "res://creatures/"
-## file, skala tunggangan, tinggi duduk (m, di ruang model), maju-mundur duduk, tinggi model
+## file, skala tunggangan, tinggi duduk, letak pinggul penunggang (z, + = ke arah leher), tinggi model; ukuran di ruang model
 const RIG := {
-	"DRAGON": ["dragon", 0.62, 3.46, 0.0, 6.0], "WYVERN": ["wyvern", 0.50, 3.78, 0.0, 6.5],
-	"GRIFFIN": ["griffin", 0.66, 2.50, -0.1, 4.3], "UNICORN": ["unicorn", 0.72, 2.02, -0.1, 3.6],
-	"PEGASUS": ["pegasus", 0.74, 2.02, -0.1, 3.1], "PHOENIX": ["phoenix", 0.2, 3.4, 0.0, 7.5], "BABY": ["baby_dragon", 1.0, 0.5, 0.0, 1.0],
+	"DRAGON": ["dragon", 1.24, 3.46, 0.3, 6.0], "WYVERN": ["wyvern", 0.65, 3.78, 0.17, 6.5],
+	"GRIFFIN": ["griffin", 0.86, 2.50, 0.1, 4.3], "UNICORN": ["unicorn", 0.72, 2.02, 0.2, 3.6],
+	"PEGASUS": ["pegasus", 0.74, 2.02, 0.05, 3.1], "PHOENIX": ["phoenix", 0.2, 3.4, 0.0, 7.5], "BABY": ["baby_dragon", 1.0, 0.5, 0.0, 1.0],
 }
-## file, tinggi (m), tinggi duduk (bagian dari tinggi), maju-mundur duduk
-const REAL := {"HORSE": ["horse", 2.15, 0.655, -0.15], "PONY": ["horse", 1.75, 0.655, -0.12], "WOLF": ["wolf", 1.95, 0.70, -0.1], "FOX": ["fox", 0.8, 0.6, 0.0]}
+## file, tinggi (m), tinggi duduk (bagian dari tinggi), letak pinggul penunggang (m)
+const REAL := {"HORSE": ["horse", 2.15, 0.655, 0.19], "PONY": ["horse", 1.75, 0.655, 0.13], "WOLF": ["wolf", 1.95, 0.70, 0.28], "FOX": ["fox", 0.8, 0.6, 0.0]}
+## Pose duduk meletakkan pinggul sejauh ini di belakang titik asal model penunggang (m).
+const HIP_BACK := 0.28
+## Pose dasar beberapa model menoleh ke samping: koreksi yaw (derajat) agar kepala lurus ke depan.
+const STRAIGHT := {
+	"dragon": {"neck1": -20.0, "neck2": -28.0, "head": -32.0},
+	"wyvern": {"neck1": -10.0, "neck2": -25.0, "head": -35.0},
+	"griffin": {"neck1": -30.0, "head": -35.0},
+}
 ## tinggi pet (m)
 const PET_H := {"DRAGON": 0.85, "PHOENIX": 1.05, "WOLF": 0.85, "FOX": 0.75}
 ## warna ulang bahan Quaternius per makhluk
@@ -37,6 +45,11 @@ var _strike := 0.0
 var _size := 1.0
 var _skel: Skeleton3D = null
 var _bone := {}
+var _fix := {}
+## Melirik: sesekali menoleh ke kiri/kanan saat diam, lurus ke depan saat bergerak.
+var _look := 0.0
+var _look_to := 0.0
+var _look_t := 1.5
 var wings: Array = []     # [Node3D, sisi] untuk makhluk rakitan
 var tail: Node3D
 
@@ -136,7 +149,8 @@ func _build_rig(key: String, pet: bool) -> bool:
 		sc = float(PET_H.get(kind, 0.9)) / float(r[4])
 	inst.scale = Vector3.ONE * sc
 	saddle = float(r[2]) * sc
-	seat_z = float(r[3]) * sc
+	seat_z = float(r[3]) * sc + HIP_BACK
+	_fix = STRAIGHT.get(str(r[0]), {})
 	for n in inst.find_children("*", "Skeleton3D", true, false):
 		_skel = n as Skeleton3D
 	if _skel:
@@ -203,7 +217,7 @@ func _build_real(k: String, pet: bool) -> bool:
 	inst.scale = Vector3.ONE * sc
 	inst.position.y = -aabb.position.y * sc
 	saddle = h * float(r[2])
-	seat_z = float(r[3])
+	seat_z = float(r[3]) + HIP_BACK
 	real_anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if real_anim:
 		for a in real_anim.get_animation_list():
@@ -301,6 +315,23 @@ func _rot(b: String, x: float, y := 0.0, z := 0.0) -> void:
 	if i >= 0:
 		_skel.set_bone_pose_rotation(i, Quaternion.from_euler(Vector3(x, y, z)))
 
+func _yaw_fix(b: String) -> float:
+	return deg_to_rad(float(_fix.get(b, 0.0)))
+
+func _glance(delta: float) -> void:
+	_look_t -= delta
+	if moving > 0.3 or fly > 0.3 or _strike > 0.0:
+		_look_to = 0.0
+		_look_t = randf_range(1.5, 3.0)
+	elif _look_t <= 0.0:
+		if absf(_look_to) > 0.05:
+			_look_to = 0.0
+			_look_t = randf_range(3.0, 6.5)
+		else:
+			_look_to = randf_range(0.45, 0.85) * (1.0 if randf() < 0.5 else -1.0)
+			_look_t = randf_range(1.0, 2.2)
+	_look = lerpf(_look, _look_to, clampf(delta * (6.0 if moving > 0.3 else 2.6), 0.0, 1.0))
+
 ## Gerakan menyerang / memakai skill (pet, tunggangan mengaum).
 func strike() -> void:
 	_strike = 0.7
@@ -351,9 +382,11 @@ func _pose(delta: float, fast: float) -> void:
 		_rot("hips", -0.10 * fly * moving + sin(_gait * 2.0) * 0.02 * w - st * 0.12)
 	_rot("spine", 0, sin(_gait) * 0.03 * w)
 	_rot("chest", 0.01 * br, -sin(_gait) * 0.03 * w)
-	_rot("neck1", 0.025 * br + sin(_gait * 2.0) * 0.05 * w + 0.22 * fly + st * 0.35, sin(_t * 0.6) * 0.08 * (1.0 - moving))
-	_rot("neck2", 0.02 * br + 0.14 * fly + st * 0.2, sin(_t * 0.6 - 0.4) * 0.08 * (1.0 - moving))
-	_rot("head", -0.03 * br - 0.2 * fly - st * 0.25, sin(_t * 0.6 - 0.8) * 0.10 * (1.0 - moving))
+	_glance(delta)
+	var sway := sin(_t * 0.6) * 0.03 * (1.0 - moving)
+	_rot("neck1", 0.025 * br + sin(_gait * 2.0) * 0.05 * w + 0.22 * fly + st * 0.35, _yaw_fix("neck1") + _look * 0.3 + sway)
+	_rot("neck2", 0.02 * br + 0.14 * fly + st * 0.2, _yaw_fix("neck2") + _look * 0.35 + sway)
+	_rot("head", -0.03 * br - 0.2 * fly - st * 0.25 + absf(_look) * 0.08, _yaw_fix("head") + _look * 0.45, _look * 0.10)
 	for i in 5:
 		var a := 0.07 + 0.05 * moving
 		_rot("tail%d" % (i + 1), sin(beat * 0.5 - i * 0.7) * 0.06 * air, sin(_t * (1.4 + 2.2 * moving) - i * 0.8) * a)

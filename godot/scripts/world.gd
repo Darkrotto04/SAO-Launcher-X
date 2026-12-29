@@ -28,6 +28,7 @@ var spawn_points: Array = [] # {mob, level, pos, zone}
 var boss_points: Array = []  # {stats, pos}
 var solid_circles: Array = [] # [Vector2 pos, radius] rintangan untuk pemain & monster
 var dungeon_walls: Array = []  # Rect2 (x,z) untuk labirin
+var low_walls: Array = []      # [Rect2, tinggi puncak]: dinding teras yang bisa dilompati pemain
 var quality := 1
 var rng := RandomNumberGenerator.new()
 
@@ -286,6 +287,40 @@ func walkable(x: float, z: float) -> bool:
 		if (r as Rect2).has_point(p):
 			return false
 	return true
+
+## Tinggi pijakan pemain: tanah, jembatan, atau puncak dinding teras.
+func ground_at(x: float, z: float) -> float:
+	var h := height_at(x, z)
+	var p := Vector2(x, z)
+	for lw in low_walls:
+		if (lw[0] as Rect2).has_point(p):
+			h = maxf(h, float(lw[1]))
+	return h
+
+## Seperti walkable, tetapi dinding teras tidak dihitung (diatur lewat beda tinggi di ground_at).
+func open_for_player(x: float, z: float) -> bool:
+	if walkable(x, z):
+		return true
+	if low_walls.is_empty() or absf(x) > W * 0.5 - 6.0 or absf(z) > H * 0.5 - 6.0 or in_water(x, z):
+		return false
+	var p := Vector2(x, z)
+	for r in dungeon_walls:
+		if not (r as Rect2).has_point(p):
+			continue
+		var low := false
+		for lw in low_walls:
+			if lw[0] == r:
+				low = true
+				break
+		if not low:
+			return false
+	return true
+
+## Tangga, jalan, dan jembatan: selalu bisa dilalui tanpa melompat.
+func easy_at(x: float, z: float) -> bool:
+	if on_bridge(x, z) or town != null and town.on_stairs(Vector2(x, z)):
+		return true
+	return path_at(x, z) > 0.35
 
 var _solid_grid := {}
 const SOLID_CELL := 8.0

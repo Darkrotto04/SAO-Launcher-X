@@ -183,7 +183,8 @@ func load_area(id: String, from: String) -> void:
 	add_child(world)
 	move_child(world, 0)
 	world.call("build", id, quality)
-	if player.get("world") == null:
+	# setup hanya sekali: dunia lama yang sudah dibebaskan terbaca null, jadi yang dicek adalah model pemain
+	if player.get("model") == null:
 		player.call("setup", Bridge.session, world, fx, self)
 	else:
 		player.set("world", world)
@@ -1575,7 +1576,9 @@ func _smoke_step() -> void:
 			aim_hide()
 			_shot("%s_b" % area_id)
 		if area_id == "PLAINS":
-			if _smoke_f == 53:
+			if _smoke_f == 52:
+				_smoke_pinch()
+			elif _smoke_f == 53:
 				hud.call("toggle_panel", "status")
 			elif _smoke_f == 55:
 				_shot("HUD_char")
@@ -1609,10 +1612,18 @@ func _smoke_step() -> void:
 				player.call("jump")
 				hud.call("toggle_panel", "map")
 			elif _smoke_f == 60:
-				_shot("HUD_wmap")
-				hud.set("panel", "lmap")
+				_shot("HUD_fmap")
+				hud.set("panel", "wmap")
 			elif _smoke_f == 61:
-				_shot("HUD_lmap")
+				_shot("HUD_wmap")
+				# hanya boleh ada satu model pemain, juga setelah pindah area
+				var bodies := 0
+				for ch in player.get_children():
+					if ch is Node3D and ch.has_meta("vroid"):
+						bodies += 1
+				print("SMOKE player models=%d" % bodies)
+				if bodies > 1:
+					push_error("SMOKE duplicate player model")
 				hud.set("panel", "")
 				walk_to(player.position + Vector3(12, 0, 6))
 				world_travel("LAKE")
@@ -1769,3 +1780,18 @@ func _shot(tag: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	if img:
 		img.save_png("%s/%s.png" % [dir, tag])
+
+## Uji cubit: dua jari di daerah joystick dilebarkan = kamera mendekat, dan joystick tidak ikut bergerak.
+func _smoke_pinch() -> void:
+	var before: float = cam.get("dist")
+	var sz: Vector2 = hud.call("_sz")
+	var pts := [Vector2(sz.x * 0.30, sz.y * 0.62), Vector2(sz.x * 0.36, sz.y * 0.55)]
+	for i in 2:
+		hud.call("_press", i, pts[i])
+	for k in 6:
+		hud.call("_drag", 0, pts[0] - Vector2(12, -8) * (k + 1), Vector2(-12, 8))
+		hud.call("_drag", 1, pts[1] + Vector2(12, -8) * (k + 1), Vector2(12, -8))
+	print("SMOKE pinch %.1f -> %.1f move=%s" % [before, cam.get("dist"), str(hud.get("move"))])
+	for i in 2:
+		hud.call("_release", i)
+	cam.set("dist", before)

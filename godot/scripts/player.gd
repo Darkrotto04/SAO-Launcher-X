@@ -188,7 +188,7 @@ func place_at(p: Vector3, face_yaw: float) -> void:
 	stop_fly()
 	nav_path.clear()
 	position = p
-	position.y = world.call("height_at", p.x, p.z)
+	position.y = _ground(p.x, p.z)
 	yaw = face_yaw
 	rotation.y = yaw
 	chase = null
@@ -424,13 +424,14 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		else:
 			np = world.call("push_out", np, radius)
 			np = world.call("push_dynamic", np, radius)
-		if not high and not world.call("walkable", np.x, np.y):
-			# meluncur di sepanjang dinding
+		if not high and not _can_go(np):
+			# meluncur di sepanjang dinding / tebing
+			_step_help(np)
 			var nx := Vector2(np.x, position.z)
 			var nz := Vector2(position.x, np.y)
-			if world.call("walkable", nx.x, nx.y):
+			if _can_go(nx):
 				np = nx
-			elif world.call("walkable", nz.x, nz.y):
+			elif _can_go(nz):
 				np = nz
 			else:
 				np = Vector2(position.x, position.z)
@@ -438,25 +439,79 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		position.z = np.y
 		if dodge_t <= 0.0 and busy <= 0.0:
 			yaw = lerp_angle(yaw, atan2(move.x, move.z), clampf(delta * 14.0, 0.0, 1.0))
-	var gy: float = world.call("height_at", position.x, position.z)
+	var gy := _ground(position.x, position.z)
+	if not flying and not airborne and position.y - gy > 0.45 and _has_steps() and not world.call("easy_at", position.x, position.z):
+		# melangkah keluar dari tepi tinggi: jatuh
+		airborne = true
+		jump_v = 0.0
+		_jumps = 1
 	if flying:
 		_update_fly(delta, gy)
 	elif airborne:
+		# lintasan mutlak: tinggi dihitung dari titik lompat, bukan dari tanah di bawah kaki
 		jump_v -= 24.0 * delta
-		jump_h += jump_v * delta
-		if jump_h <= 0.0:
-			jump_h = 0.0
+		position.y = maxf(position.y + jump_v * delta, gy)
+		jump_h = position.y - gy
+		if jump_h <= 0.0 and jump_v <= 0.0:
 			jump_v = 0.0
 			airborne = false
 			_jumps = 0
 			if dodge_t <= 0.0 and busy <= 0.0 and _spin_t <= 0.0:
 				Chars.play_any(anim, ["Jump_Land"], 0.05, 1.4, true)
-		position.y = gy + jump_h
 	else:
 		position.y = lerpf(position.y, gy, clampf(delta * 20.0, 0.0, 1.0))
 	rotation.y = yaw
 	_animate(stick.length())
 	_update_spin(delta)
+
+# ---------------------------------------------------------------------------
+# Beda tinggi: lereng landai, tangga, dan jalan dilalui biasa; undakan tinggi harus dilompati
+# ---------------------------------------------------------------------------
+
+const STEP := 0.2         # undakan kecil yang selalu bisa dinaiki (m)
+const SLOPE := 1.0        # kemiringan tertinggi yang bisa dijalani (tinggi / jarak)
+const PROBE := 0.6        # jarak periksa di depan kaki (m)
+var _step_say := 0
+var _step_block := false
+
+func _has_steps() -> bool:
+	return world.has_method("ground_at")
+
+func _ground(x: float, z: float) -> float:
+	return world.call("ground_at" if _has_steps() else "height_at", x, z)
+
+func _can_go(np: Vector2) -> bool:
+	_step_block = false
+	if not _has_steps():
+		return world.call("walkable", np.x, np.y)
+	if not world.call("open_for_player", np.x, np.y):
+		return false
+	if flying:
+		return true
+	var here := Vector2(position.x, position.z)
+	var d := np - here
+	if d.length() < 0.0001 or world.call("easy_at", np.x, np.y):
+		return true
+	var feet := position.y
+	if airborne:
+		# kaki harus (hampir) setinggi pijakan tujuan
+		_step_block = _ground(np.x, np.y) > feet + 0.4
+		return not _step_block
+	var q := np + d.normalized() * PROBE
+	_step_block = _ground(q.x, q.y) - _ground(here.x, here.y) > STEP + SLOPE * (PROBE + d.length())
+	return not _step_block
+
+## Terhalang undakan: jalan otomatis melompat sendiri, pemain diberi petunjuk.
+func _step_help(np: Vector2) -> void:
+	_can_go(np)
+	if not _step_block or flying:
+		return
+	if chase or not nav_path.is_empty():
+		if not airborne and busy <= 0.0 or airborne and _jumps == 1 and jump_v < 0.5:
+			jump()
+	elif not airborne and Time.get_ticks_msec() > _step_say:
+		_step_say = Time.get_ticks_msec() + 6000
+		main.call("toast", Bridge.t("Terlalu tinggi · lompat dulu"))
 
 ## Badan berputar penuh sambil meringkuk: roll di tanah, salto di udara.
 func _spin(sec: float, dir := 1.0) -> void:
@@ -1102,7 +1157,7 @@ func jump() -> void:
 		if _jumps >= 2 or mount_node or _rolled and _spin_t > 0.0:
 			return
 		_jumps = 2
-		jump_v = 9.0
+		jump_v = 10.5
 		dodge_t = 0.0
 		busy = 0.0
 		Chars.play_any(anim, ["Jump_Idle", "Jump_Start"], 0.05)
@@ -1113,7 +1168,7 @@ func jump() -> void:
 		return
 	airborne = true
 	_jumps = 1
-	jump_v = 8.5
+	jump_v = 13.0 if mount_node else 9.2
 	jump_h = 0.01
 	Chars.play_any(anim, ["Jump_Full_Long", "Jump_Start"], 0.05, 1.2, true)
 

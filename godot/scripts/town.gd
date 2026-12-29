@@ -459,6 +459,11 @@ func solid(x: float, z: float, r: float) -> void:
 func block(r: Rect2) -> void:
 	(w.get("dungeon_walls") as Array).append(r)
 
+## Dinding teras: menghalangi warga & monster, tetapi pemain bisa melompat ke atasnya (top = tinggi puncak).
+func block_low(r: Rect2, top: float) -> void:
+	block(r)
+	(w.get("low_walls") as Array).append([r, top])
+
 func interact(x: float, z: float, label: String, action := "city", kind := "", marker := true, extra := {}) -> void:
 	var p := Vector3(x, gy(x, z), z)
 	var it := {"pos": p, "label": label, "action": action, "kind": kind, "seed": int(absf(x) * 131.0 + absf(z) * 17.0)}
@@ -625,15 +630,25 @@ func _retaining(a: Vector2, b: Vector2, th: float, c: Color, horizontal: bool) -
 	var mid := (a + b) * 0.5
 	var base := th * 0.0 - 1.0
 	var size := Vector3(length, th + 2.2, 1.6) if horizontal else Vector3(1.6, th + 2.2, length)
-	box(Vector3(mid.x, gy(mid.x, mid.y + (3.0 if horizontal else 0.0)) + base, mid.y), size, c)
+	var foot := gy(mid.x, mid.y + (3.0 if horizontal else 0.0)) + base
+	box(Vector3(mid.x, foot, mid.y), size, c)
 	# pagar batu di atas
 	var n := int(length / 3.0)
 	for i in n:
 		var p := a.lerp(b, (i + 0.5) / n)
 		box(Vector3(p.x, gy(p.x, p.y - (2.0 if horizontal else 0.0)), p.y), Vector3(0.6, 1.1, 0.6), c.lightened(0.1))
-	block(Rect2(mid.x - size.x * 0.5, mid.y - size.z * 0.5, size.x, size.z).grow(0.3))
+	block_low(Rect2(mid.x - size.x * 0.5, mid.y - size.z * 0.5, size.x, size.z).grow(0.3), foot + size.y)
+
+var stair_rects: Array = []
+
+func on_stairs(p: Vector2) -> bool:
+	for r in stair_rects:
+		if (r as Rect2).has_point(p):
+			return true
+	return false
 
 func _stairs(p: Vector2, th: float, horizontal: bool, c: Color) -> void:
+	stair_rects.append(Rect2(p - (Vector2(5.8, 5.5) if horizontal else Vector2(5.5, 5.8)), Vector2(11.6, 11.0) if horizontal else Vector2(11.0, 11.6)))
 	var steps := int(th / 0.45)
 	for i in steps:
 		var t := float(i) / steps
@@ -1771,17 +1786,20 @@ func _hill_wall(u: float, v0: float, v1: float, c: Color, level: int) -> void:
 	var low := hp(u - 2.5, (v0 + v1) * 0.5)
 	var base := gy(low.x, low.y) - 0.6
 	var vertical: bool = str(hill["side"]) == "e"
-	var size := Vector3(1.4, HILL_STEP + 1.6, v1 - v0) if vertical else Vector3(v1 - v0, HILL_STEP + 1.6, 1.4)
+	var size := Vector3(1.4, HILL_STEP + 0.9, v1 - v0) if vertical else Vector3(v1 - v0, HILL_STEP + 0.9, 1.4)
 	box(Vector3(mid.x, base, mid.y), size, c.darkened(0.05 * level))
 	var n := int((v1 - v0) / 3.0)
 	for k in n:
 		var p := hp(u + 0.4, v0 + (k + 0.5) * (v1 - v0) / n)
 		box(Vector3(p.x, gy(p.x, p.y), p.y), Vector3(0.6, 1.0, 0.6), c.lightened(0.1))
-	block(Rect2(mid.x - size.x * 0.5, mid.y - size.z * 0.5, size.x, size.z).grow(0.2))
+	block_low(Rect2(mid.x - size.x * 0.5, mid.y - size.z * 0.5, size.x, size.z).grow(0.2), base + size.y)
 
 ## Tangga lebar menaiki satu teras di posisi v.
 func _hill_stairs(u: float, v: float, c: Color) -> void:
 	var steps := 8
+	var mc := hp(u, v)
+	var half := Vector2(5.0, 5.2) if str(hill["side"]) == "e" else Vector2(5.2, 5.0)
+	stair_rects.append(Rect2(mc - half, half * 2.0))
 	for k in steps:
 		var t := float(k) / (steps - 1)
 		var q := hp(u - 3.0 + t * 6.0, v)

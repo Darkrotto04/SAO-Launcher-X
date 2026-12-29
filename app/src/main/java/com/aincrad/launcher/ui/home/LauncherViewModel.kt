@@ -1251,6 +1251,7 @@ class LauncherViewModel(
             .put("gfx", uiState.value.organizer.gfxQuality)
             .put("lang", com.aincrad.launcher.ui.i18n.L.lang.code)
             .put("locked", locked)
+            .put("openFloors", com.aincrad.launcher.ui.world.openFloors(c))
             .put("skillMul", c.skillPower.toDouble())
             .put("basicMul", com.aincrad.launcher.domain.model.ClassRanks.basicMul(c.classRank).toDouble())
             .put("basicName", com.aincrad.launcher.ui.i18n.tr(c.basicSkillName))
@@ -1357,14 +1358,14 @@ class LauncherViewModel(
             })
             .put("look", look3d(c.look))
             .put("mounts", org.json.JSONArray().also { arr ->
-                c.ownedMounts.mapNotNull { com.aincrad.launcher.domain.model.Mounts.get(it) }.forEach { m ->
+                com.aincrad.launcher.domain.model.Mounts.all.filter { it.id in c.ownedMounts }.forEach { m ->
                     arr.put(org.json.JSONObject().put("id", m.id).put("name", com.aincrad.launcher.ui.i18n.tr(m.name)).put("kind", m.kind.name)
-                        .put("speed", m.speedBonus.toDouble()).put("desc", com.aincrad.launcher.ui.i18n.tr(m.description)))
+                        .put("grade", m.grade).put("speed", m.speedBonus.toDouble()).put("desc", com.aincrad.launcher.ui.i18n.tr(m.description)))
                 }
             })
             .put("mount", c.mount ?: "")
             .put("pets", org.json.JSONArray().also { arr ->
-                c.pets.mapNotNull { (id, pr) -> com.aincrad.launcher.domain.model.Pets.get(id)?.let { it to pr } }.forEach { (p, pr) ->
+                c.pets.mapNotNull { (id, pr) -> com.aincrad.launcher.domain.model.Pets.get(id)?.let { it to pr } }.sortedBy { it.first.quality.ordinal }.forEach { (p, pr) ->
                     val worn = c.petSkillsOf(p, pr)
                     val quality = p.quality.label
                     arr.put(org.json.JSONObject().put("id", p.id).put("name", com.aincrad.launcher.domain.model.Pets.nameOf(p, pr)).put("kind", p.kind.name)
