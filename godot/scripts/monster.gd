@@ -5,6 +5,8 @@ extends Node3D
 
 const Chars = preload("res://scripts/chars.gd")
 const BossRig = preload("res://scripts/boss_rig.gd")
+const MobRig = preload("res://scripts/mob_rig.gd")
+const Vroid = preload("res://scripts/vroid.gd")
 var boss: Node3D = null       # badan boss (boss_rig.gd)
 
 var stats: Dictionary = {}
@@ -61,7 +63,12 @@ var name_label: Label3D
 const BODY := {
 	"boar": [4.6, 0.9, 1.2], "slime": [3.2, 0.8, 1.0], "wolf": [6.0, 0.9, 1.2], "hornet": [5.0, 0.7, 1.0],
 	"treant": [2.8, 1.1, 2.6], "kobold": [4.4, 0.6, 1.75], "chief": [4.0, 0.8, 2.2],
+	"bull": [6.2, 1.0, 1.95], "toad": [4.2, 0.85, 1.25], "lizard": [4.6, 0.95, 1.15], "scorpion": [5.0, 1.0, 1.9], "taurus": [5.0, 0.75, 2.35], "taurus_king": [5.2, 0.8, 2.6],
+	"nepenthes": [3.0, 0.9, 2.2], "wisp": [5.2, 0.6, 1.9], "spider": [5.8, 1.1, 1.5], "gargoyle": [5.4, 0.75, 2.15], "golem": [3.6, 1.1, 2.65], "dark_elf": [5.8, 0.55, 1.85], "nerius": [4.0, 1.1, 3.0],
 }
+## Besar mini boss dan boss utama Floor 2-3 (kali ukuran biasa).
+const BIG := {"bull": [1.55, 2.2], "toad": [2.0, 2.8], "lizard": [1.9, 2.9], "scorpion": [1.6, 2.4], "taurus": [1.5, 2.3], "taurus_king": [1.5, 2.45], "nepenthes": [1.6, 2.3], "wisp": [1.7, 2.6],
+	"spider": [1.8, 2.8], "gargoyle": [1.6, 2.3], "golem": [1.5, 2.2], "dark_elf": [1.4, 2.0], "nerius": [1.6, 2.7]}
 
 const BAR_SHADER := """
 shader_type spatial;
@@ -100,6 +107,10 @@ func setup(s: Dictionary, pos: Vector3, w: Node3D, f: Node3D, m: Node) -> void:
 		size = 1.55
 	elif rank == 2:
 		size = 2.4
+	if BIG.has(mob) and rank > 0:
+		size = BIG[mob][rank - 1]
+	elif bool(s.get("elite", false)):
+		size = 1.28
 	var dims: Array = BODY.get(mob, BODY["boar"])
 	speed = dims[0]
 	radius = dims[1]
@@ -171,6 +182,15 @@ func _build_body(size: float) -> void:
 	body.add_child(model_root)
 	# boss: wujud monster besar berzirah dan bersenjata (boss_rig.gd); monster biasa tetap model lama
 	var bname := str(stats.get("name", ""))
+	if mob == "dark_elf":
+		_build_elf()
+		return
+	if MobRig.has(mob):
+		boss = MobRig.build(mob, height, bname if rank > 0 else "")
+		model_root.add_child(boss)
+		if rank > 0 or bool(stats.get("elite", false)):
+			_aura()
+		return
 	if rank > 0 and BossRig.has(bname):
 		height = clampf(height * 1.35, 3.3, 4.2) if rank == 1 else clampf(height * 1.2, 5.6, 6.6)
 		radius = height * 0.32
@@ -311,6 +331,33 @@ func _build_body(size: float) -> void:
 	if rank > 0:
 		_aura()
 
+## Peri gelap: model anime berkulit ungu; boss memakai zirah lengkap.
+func _build_elf() -> void:
+	var bname := str(stats.get("name", ""))
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(home) if rank == 0 else hash(bname)
+	var female := r.randf() < 0.5 if rank == 0 else bname.contains("Pemanah") or bname.contains("Druid")
+	var cls: String = ["SWORDSMAN", "ASSASSIN", "KNIGHT"][r.randi() % 3] if rank == 0 else ("MAGE" if bname.contains("Druid") else ("ASSASSIN" if bname.contains("Pemanah") else "SWORDSMAN"))
+	var lk := {"gender": "FEMALE" if female else "MALE", "race": "ELF", "skin": ["8F7FA8", "7C6E98", "A08FB4"][r.randi() % 3], "hair": ["E8E6F0", "C9CED6", "D8C8F0", "3A2A5A"][r.randi() % 4],
+		"eye": "C2185B", "outfit": "22182E" if rank < 2 else "4A1030", "style": (["LONG", "PONYTAIL", "SHOULDER"] if female else ["MEDIUM", "LONG", "SHORT"])[r.randi() % 3], "eyeStyle": "SHARP", "expression": "ANGRY",
+		"face": "SLIM", "body": "IDEAL" if rank < 2 else "MUSCULAR", "tallness": "MEDIUM", "beard": "NONE"}
+	var cd: Dictionary = load("res://scripts/player.gd").CLASSES[cls]
+	var d: Dictionary = Vroid.build(cd, cls, lk, height)
+	if d["root"] == null:
+		return
+	model_root.add_child(d["root"])
+	anim = d["anim"]
+	var vr = Vroid.of(d["root"])
+	if vr:
+		vr.set("npc", rank == 0)
+		if rank > 0:
+			vr.call("set_gear", {"HEAD": "MYTH" if rank == 2 else "EPIC", "ARMOR": "MYTH" if rank == 2 else "EPIC", "BOOTS": "EPIC", "WEAPON": "EPIC"}, [] if rank == 2 else ["HEAD"], cls)
+	else:
+		Chars.tint(d["meshes"], Color(0.62, 0.52, 0.80))
+	_play(["Idle", "Idle_B"])
+	if rank > 0 or bool(stats.get("elite", false)):
+		_aura()
+
 ## Animasi menurut nama KayKit; monster hutan punya empat animasi sendiri.
 var _own_anim := false
 const OWN := {"Idle": "Idle", "Walk": "Walk", "Runn": "Walk", "1H_M": "Attack", "2H_M": "Attack", "Unar": "Attack", "Spel": "Attack", "Deat": "Dying", "Hit_": ""}
@@ -363,13 +410,15 @@ func _build_ui() -> void:
 		tag = "★ "
 	elif rank == 2:
 		tag = "♛ "
+	elif bool(stats.get("elite", false)):
+		tag = "★ Elite "
 	name_label.text = "%sLv%d %s" % [tag, level, Bridge.t(str(stats.get("name", mob)))]
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_label.fixed_size = true
 	name_label.pixel_size = 0.0007
 	name_label.font_size = 48
 	name_label.outline_size = 12
-	name_label.modulate = Color(1, 1, 1) if rank == 0 else (Color(1.0, 0.7, 0.3) if rank == 2 else Color(0.9, 0.7, 1.0))
+	name_label.modulate = (Color(1.0, 0.55, 0.95) if stats.get("elite", false) else Color(1, 1, 1)) if rank == 0 else (Color(1.0, 0.7, 0.3) if rank == 2 else Color(0.9, 0.7, 1.0))
 	name_label.position.y = top + 0.35
 	add_child(name_label)
 
@@ -447,6 +496,7 @@ func update(delta: float, player: Node3D) -> void:
 			hp = mini(max_hp, hp + int(max_hp * 0.25 * delta) + 1)
 			if from_home < 2.0:
 				state = "idle"
+				stage = 0
 				engaged = false
 				hp = max_hp
 	if windup >= 0.0:
@@ -459,6 +509,7 @@ func update(delta: float, player: Node3D) -> void:
 		enraged = true
 		fx.call("number", position + Vector3(0, height + 1.5, 0), "ENRAGE!", 2)
 		fx.call("ring", position, Color(1.0, 0.3, 0.1), 10.0, 0.6)
+	_final_phase()
 	walk_amt = lerpf(walk_amt, 1.0 if moving else 0.0, clampf(delta * 8.0, 0.0, 1.0))
 	position.y = world.call("height_at", position.x, position.z)
 	rotation.y = yaw
@@ -470,6 +521,25 @@ func update(delta: float, player: Node3D) -> void:
 	# nama hanya untuk monster dekat (boss lebih jauh) agar tidak bertumpuk
 	name_label.visible = d < (45.0 if rank > 0 else 22.0)
 	hp_mat.set_shader_parameter("fill", float(hp) / float(max_hp))
+
+## Boss lantai: tiap fase (HP 75/50/25% atau 66/33%) memanggil pengawal; fase akhir Nerius memulihkan diri sekali.
+var stage := 0
+var summoned := false
+func _final_phase() -> void:
+	var n := int(stats.get("final", 0))
+	if n <= 0:
+		return
+	var st := clampi(int(floor((1.0 - float(hp) / float(max_hp)) * n)), 0, n - 1)
+	if st <= stage:
+		return
+	stage = st
+	skill_cd = 0.6
+	fx.call("number", position + Vector3(0, height + 1.5, 0), "%s %d" % [Bridge.t("FASE"), stage + 1], 2)
+	fx.call("ring", position, Color(1.0, 0.25, 0.1) if mob == "taurus_king" else Color(0.5, 1.0, 0.2), 14.0, 0.7)
+	var guard: String = "taurus" if mob == "taurus_king" else ("dark_elf" if stage == 1 else "golem")
+	main.call("summon", guard, 2 + stage, position, level - 2)
+	if stage == n - 1 and mob == "nerius":
+		hp = mini(max_hp, hp + int(max_hp * 0.04))
 
 ## Efek status dari skill: "stun", "slow", "poison" (dps per detik selama dur).
 func apply_status(kind: String, dur: float, dps := 0) -> void:
@@ -579,7 +649,7 @@ func take_damage(amount: int, crit: bool, from: Vector3) -> bool:
 		alive = false
 		state = "dead"
 		dead_t = 0.0
-		respawn_in = 90.0 if rank == 2 else (45.0 if rank == 1 else 18.0)
+		respawn_in = 1e9 if summoned else 90.0 if rank == 2 else (45.0 if rank == 1 else 18.0)
 		hp_bar.visible = false
 		name_label.visible = false
 		_play(["Death_A", "Death_B"], 0.1, 1.0, true)
@@ -614,6 +684,7 @@ func _revive() -> void:
 	hp = max_hp
 	state = "idle"
 	enraged = false
+	stage = 0
 	engaged = false
 	windup = -1.0
 	position = home
@@ -649,6 +720,7 @@ func _animate(delta: float, moving: bool) -> void:
 		boss.call("animate", phase, cyc, w, wind)
 		if parts.has("aura"):
 			(parts["aura"] as Node3D).rotation.y += delta * 2.0
+		_hurt_flash()
 		return
 	match mob:
 		"boar", "wolf":

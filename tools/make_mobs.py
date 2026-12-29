@@ -1,0 +1,760 @@
+#!/usr/bin/env python3
+"""Monster Floor 2-3 (karya sendiri): badan organik dari gabungan halus elips/kapsul (SDF + marching cubes),
+warna di vertex, rangka dan bobot kulit dihitung dari jarak ke tulang. Animasinya dibuat di mob_rig.gd.
+
+Pemakaian: make_mobs.py godot/monsters [nama ...]
+Sumbu: +Z depan, +Y atas. Semua tulang tanpa rotasi istirahat, jadi rotasi pose = sumbu model.
+Bahan: Skin (warna vertex), Horn (tanduk, cakar, gigi), Glow (menyala).
+"""
+import json
+import os
+import struct
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from make_boar import cap, ell, mesh, noise, smin  # noqa: E402
+
+V3 = np.array
+
+
+def ax(P):
+    """Bentuk simetris kiri-kanan."""
+    return np.stack([np.abs(P[..., 0]), P[..., 1], P[..., 2]], -1)
+
+
+def box(P, c, r, k=0.04):
+    q = np.abs(P - np.array(c)) - (np.array(r) - k)
+    return np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0) - k
+
+
+def union(*ds, k=0.08):
+    d = ds[0]
+    for e in ds[1:]:
+        d = smin(d, e, k)
+    return d
+
+
+def tube(pts, rad, m=8):
+    """Tabung sepanjang titik-titik (tanduk, duri, kaki serangga)."""
+    pts = [np.array(p, float) for p in pts]
+    n = len(pts)
+    V, F = [], []
+    u = None
+    for i, p in enumerate(pts):
+        d = pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]
+        d = d / max(np.linalg.norm(d), 1e-9)
+        if u is None:
+            u = np.cross(d, [0, 0, 1.0]) if abs(d[2]) < 0.9 else np.cross(d, [1.0, 0, 0])
+        u = u - d * (u @ d)
+        u = u / np.linalg.norm(u)
+        w = np.cross(d, u)
+        for k in range(m):
+            a = k / m * 2 * np.pi
+            V.append(p + (u * np.cos(a) + w * np.sin(a)) * rad[i])
+    for i in range(n - 1):
+        for k in range(m):
+            a, b = i * m + k, i * m + (k + 1) % m
+            F += [[a, b, a + m], [b, b + m, a + m]]
+    c0, c1 = len(V), len(V) + 1
+    V += [pts[0], pts[-1]]
+    for k in range(m):
+        F += [[c0, (k + 1) % m, k], [c1, (n - 1) * m + k, (n - 1) * m + (k + 1) % m]]
+    return V3(V), V3(F)
+
+
+def normals(V, F):
+    N = np.zeros_like(V)
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    for k in range(3):
+        np.add.at(N, F[:, k], fn)
+    return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+
+
+def curve(a, b, c, n=9):
+    t = np.linspace(0, 1, n)[:, None]
+    a, b, c = V3(a, float), V3(b, float), V3(c, float)
+    return (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t ** 2 * c
+
+
+def lerp(a, b, t):
+    t = np.clip(t, 0, 1)[:, None]
+    return a * (1 - t) + np.array(b) * t
+
+
+def crystal(at, d, r, h, m=6):
+    d = V3(d, float) / np.linalg.norm(d)
+    at = V3(at, float)
+    return tube([at - d * h * 0.15, at + d * h * 0.7, at + d * h], [r, r * 0.85, 0.004], m)
+
+
+class Mob:
+    def __init__(self, step=0.045):
+        self.bones = []          # [nama, induk, posisi, ujung, jari]
+        self.parts = []          # (V, F, N, C, mat, bone|None)
+        self.step = step
+
+    def bone(self, name, parent, at, end=None, r=0.1):
+        self.bones.append([name, parent, V3(at, float), V3(end if end is not None else at, float), r])
+
+    def skin(self, fn, lo, hi, col, step=None):
+        v, f, n = mesh(fn, lo, hi, step or self.step)
+        fnv = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+        if (fnv * n[f[:, 0]]).sum() < 0:
+            f = f[:, ::-1]
+        self.parts.append([v, f, n, np.clip(col(v, n), 0, 1), 0, None])
+
+    def tube(self, pts, rad, c, mat=1, bone=None, m=8, both=False):
+        for s in ((1, -1) if both else (1,)):
+            q = [V3(p, float) * V3([s, 1, 1]) for p in pts]
+            v, f = tube(q, rad, m)
+            n = normals(v, f)
+            b = bone.replace("?", "L" if s > 0 else "R") if bone else None
+            self.parts.append([v, f, n, np.tile(np.array(c, float), (len(v), 1)), mat, b])
+
+    def crystal(self, at, d, r, h, c, bone=None, mat=2, both=False):
+        for s in ((1, -1) if both else (1,)):
+            v, f = crystal(V3(at, float) * V3([s, 1, 1]), V3(d, float) * V3([s, 1, 1]), r, h)
+            # sisi datar: vertex dipisah
+            v2 = v[f].reshape(-1, 3)
+            f2 = np.arange(len(v2)).reshape(-1, 3)
+            b = bone.replace("?", "L" if s > 0 else "R") if bone else None
+            shade = np.repeat(np.random.default_rng(3).uniform(0.7, 1.15, len(f)), 3)[:, None]
+            self.parts.append([v2, f2, normals(v2, f2), np.tile(np.array(c, float), (len(v2), 1)) * shade, mat, b])
+
+    def sheet(self, V, F, c, bone):
+        """Lembar tipis dua sisi (sayap)."""
+        V, F = V3(V, float), V3(F)
+        n = normals(V, F)
+        c = np.array(c, float)
+        C = np.tile(c, (len(V), 1)) if c.ndim == 1 else c
+        self.parts.append([np.vstack([V, V]), np.vstack([F, F[:, ::-1] + len(V)]), np.vstack([n, -n]), np.vstack([C, C]), 0, bone])
+
+    def weights(self, v):
+        W = np.zeros((len(v), len(self.bones)))
+        for i, (_, _, a, b, r) in enumerate(self.bones):
+            ab = b - a
+            L = ab @ ab
+            t = np.clip(((v - a) @ ab) / L, 0, 1) if L > 1e-9 else np.zeros(len(v))
+            d = np.linalg.norm(v - (a + t[:, None] * ab), axis=1)
+            W[:, i] = 1.0 / (np.maximum(d - r * 0.6, 0) + 0.02) ** 4
+        k = min(4, len(self.bones))
+        J = np.argsort(-W, axis=1)[:, :k]
+        w = np.take_along_axis(W, J, 1)
+        w /= w.sum(1, keepdims=True)
+        w[w < 0.04] = 0
+        w /= w.sum(1, keepdims=True)
+        if k < 4:
+            J = np.pad(J, ((0, 0), (0, 4 - k)))
+            w = np.pad(w, ((0, 0), (0, 4 - k)))
+        J[w == 0] = 0
+        return J.astype(np.uint8), w.astype(np.float32)
+
+    def save(self, out):
+        names = [b[0] for b in self.bones]
+        blob = bytearray()
+        j = {"asset": {"version": "2.0", "generator": "make_mobs.py"}, "scene": 0, "scenes": [{"nodes": [0]}],
+             "nodes": [{"name": "Mob", "children": []}], "meshes": [{"name": "Body", "primitives": []}], "accessors": [], "bufferViews": [], "skins": [],
+             "materials": [{"name": "Skin", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.85}},
+                           {"name": "Horn", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.4}},
+                           {"name": "Glow", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.2}}]}
+
+        def acc(a, typ, ct, target=None):
+            while len(blob) % 4:
+                blob.append(0)
+            bv = {"buffer": 0, "byteOffset": len(blob), "byteLength": a.nbytes}
+            if target:
+                bv["target"] = target
+            j["bufferViews"].append(bv)
+            blob.extend(a.tobytes())
+            d = {"bufferView": len(j["bufferViews"]) - 1, "componentType": ct, "count": a.shape[0], "type": typ}
+            if typ == "VEC3":
+                d["min"], d["max"] = a.min(0).tolist(), a.max(0).tolist()
+            j["accessors"].append(d)
+            return len(j["accessors"]) - 1
+
+        tri = 0
+        for mat in (0, 1, 2):
+            ps = [p for p in self.parts if p[4] == mat]
+            if not ps:
+                continue
+            off = 0
+            Vs, Fs, Ns, Cs, Js, Ws = [], [], [], [], [], []
+            for v, f, n, c, _, b in ps:
+                if b is None:
+                    J, w = self.weights(v)
+                else:
+                    J = np.zeros((len(v), 4), np.uint8)
+                    J[:, 0] = names.index(b)
+                    w = np.zeros((len(v), 4), np.float32)
+                    w[:, 0] = 1
+                Vs.append(v); Fs.append(f + off); Ns.append(n); Cs.append(c); Js.append(J); Ws.append(w)
+                off += len(v)
+            v = np.vstack(Vs).astype(np.float32)
+            f = np.vstack(Fs).astype(np.uint32)
+            n = np.vstack(Ns).astype(np.float32)
+            # UV kotak dari posisi istirahat, untuk tekstur butiran kulit
+            a = np.abs(n).argmax(1)
+            uv = np.where((a == 0)[:, None], v[:, [2, 1]], np.where((a == 1)[:, None], v[:, [0, 2]], v[:, [0, 1]])).astype(np.float32)
+            tri += len(f)
+            j["meshes"][0]["primitives"].append({"material": mat, "indices": acc(f.reshape(-1, 1), "SCALAR", 5125, 34963), "attributes": {
+                "POSITION": acc(v, "VEC3", 5126, 34962), "NORMAL": acc(n, "VEC3", 5126, 34962), "TEXCOORD_0": acc(uv, "VEC2", 5126, 34962),
+                "COLOR_0": acc(np.vstack(Cs).astype(np.float32), "VEC3", 5126, 34962), "JOINTS_0": acc(np.vstack(Js), "VEC4", 5121, 34962),
+                "WEIGHTS_0": acc(np.vstack(Ws), "VEC4", 5126, 34962)}})
+        base = 2
+        j["nodes"].append({"name": "Body", "mesh": 0, "skin": 0})
+        ibm = []
+        for i, (nm, par, at, _, _) in enumerate(self.bones):
+            pa = self.bones[names.index(par)][2] if par else np.zeros(3)
+            j["nodes"].append({"name": nm, "translation": [float(x) for x in at - pa]})
+            m = np.eye(4, dtype=np.float32)
+            m[:3, 3] = -at
+            ibm.append(m.T.reshape(-1))
+            if par:
+                j["nodes"][base + names.index(par)].setdefault("children", []).append(base + i)
+        j["nodes"][0]["children"] = [1] + [base + i for i, b in enumerate(self.bones) if not b[1]]
+        j["skins"].append({"joints": [base + i for i in range(len(names))], "inverseBindMatrices": acc(np.array(ibm, np.float32), "MAT4", 5126), "skeleton": base})
+        while len(blob) % 4:
+            blob.append(0)
+        j["buffers"] = [{"byteLength": len(blob)}]
+        js = json.dumps(j, separators=(",", ":")).encode()
+        js += b" " * (-len(js) % 4)
+        with open(out, "wb") as fh:
+            fh.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(blob)) + struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(blob), 0x004E4942) + blob)
+        print("%-10s %6d segitiga %4d KB %d tulang" % (os.path.basename(out)[:-4], tri, os.path.getsize(out) // 1024, len(names)))
+
+
+def spots(v, f, seed, lo=0.1, hi=0.5):
+    return np.clip((noise(v, f, seed) - lo) / (hi - lo), 0, 1)
+
+
+def eyes(m, at, r, c, bone):
+    """Mata menyala kiri-kanan."""
+    for s in (1, -1):
+        a = V3(at, float) * V3([s, 1, 1])
+        v, f, n = mesh(lambda P: np.linalg.norm(P - a, axis=-1) - r, a - r * 1.5, a + r * 1.5, r * 0.55)
+        fnv = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+        if (fnv * n[f[:, 0]]).sum() < 0:
+            f = f[:, ::-1]
+        m.parts.append([v, f, n, np.tile(np.array(c, float), (len(v), 1)), 2, bone])
+
+
+# ---------------------------------------------------------------- Floor 2
+
+def quad_legs(m, front, back, hip, knee, foot, r):
+    """Tulang empat kaki dua ruas: front/back = (x, z)."""
+    for tag, (x, z), k in (("F", front, 1), ("B", back, -1)):
+        for s, sd in ((1, "L"), (-1, "R")):
+            m.bone("Leg" + tag + sd, "Root", (s * x, hip, z), (s * x, knee, z - 0.05 * k), r)
+            m.bone("Shin" + tag + sd, "Leg" + tag + sd, (s * x, knee, z - 0.05 * k), (s * x, foot, z + 0.03), r * 0.7)
+
+
+def bull():
+    m = Mob(0.056)
+    m.bone("Root", None, (0, 1.05, -0.3), (0, 1.05, -0.7), 0.45)
+    m.bone("Chest", "Root", (0, 1.15, 0.15), (0, 1.25, 0.55), 0.5)
+    m.bone("Head", "Chest", (0, 1.38, 0.86), (0, 1.12, 1.45), 0.24)
+    m.bone("Tail", "Root", (0, 1.22, -1.06), (0, 0.55, -1.22), 0.05)
+    quad_legs(m, (0.33, 0.50), (0.30, -0.78), 0.80, 0.42, 0.05, 0.16)
+
+    def body(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 1.22, 0.38), (0.52, 0.56, 0.60)), ell(Q, (0, 1.04, -0.35), (0.48, 0.48, 0.80)), k=0.28)
+        d = smin(d, ell(Q, (0, 1.60, 0.40), (0.24, 0.24, 0.42)), 0.22)
+        d = smin(d, ell(Q, (0, 1.32, 0.88), (0.30, 0.36, 0.34)), 0.2)
+        d = smin(d, ell(Q, (0.28, 1.0, -0.80), (0.24, 0.40, 0.34)), 0.16)
+        d = smin(d, ell(Q, (0.34, 0.95, 0.50), (0.22, 0.38, 0.28)), 0.14)
+        for z, k in ((0.50, 1), (-0.78, -1)):
+            x = 0.33 if k > 0 else 0.30
+            leg = smin(cap(Q, (x, 0.80, z), (x, 0.42, z - 0.05 * k), 0.17, 0.095), cap(Q, (x, 0.42, z - 0.05 * k), (x, 0.10, z + 0.02), 0.09, 0.07), 0.06)
+            leg = smin(leg, cap(Q, (x, 0.12, z + 0.02), (x, 0.05, z + 0.07), 0.085, 0.105), 0.03)
+            d = smin(d, leg, 0.08)
+        h = union(ell(Q, (0, 1.36, 1.10), (0.24, 0.26, 0.28)), cap(Q, (0, 1.28, 1.20), (0, 1.02, 1.50), 0.19, 0.125), ell(Q, (0, 1.00, 1.54), (0.145, 0.115, 0.09)), k=0.1)
+        h = smin(h, cap(Q, (0.18, 1.46, 1.06), (0.42, 1.40, 0.98), 0.07, 0.04), 0.05)
+        h = smin(h, ell(Q, (0.15, 1.44, 1.28), (0.08, 0.05, 0.09)), 0.04)
+        d = smin(d, h, 0.12)
+        d = smin(d, cap(P, (0, 1.22, -1.08), (0.03, 0.62, -1.24), 0.035, 0.02), 0.04)
+        d = smin(d, ell(P, (0.03, 0.52, -1.25), (0.06, 0.13, 0.06)), 0.03)
+        shag = np.clip((P[..., 1] - 1.1) * 2, 0, 1) * np.clip((P[..., 2] + 0.1) * 2, 0, 1) * np.clip((1.05 - P[..., 2]) * 5, 0, 1)
+        return d + 0.022 * shag * np.sin(P[..., 0] * 32 + noise(P, 6, 2) * 3) * np.sin(P[..., 1] * 13 + P[..., 2] * 9) + 0.010 * noise(P, 9, 3)
+
+    def col(v, n):
+        c = lerp(np.tile([0.12, 0.075, 0.05], (len(v), 1)), [0.26, 0.16, 0.095], 0.5 + 0.5 * noise(v, 7, 4))
+        mane = np.clip((v[:, 1] - 1.22) * 3, 0, 1) * np.clip((v[:, 2] + 0.05) * 3, 0, 1) * np.clip((1.12 - v[:, 2]) * 6, 0, 1)
+        c = lerp(c, [0.62, 0.45, 0.16], mane * (0.75 + 0.25 * noise(v, 20, 6)))
+        c = lerp(c, [0.05, 0.04, 0.045], np.clip((0.13 - v[:, 1]) * 30, 0, 1))
+        return lerp(c, [0.20, 0.13, 0.12], np.clip((v[:, 2] - 1.46) * 14, 0, 1))
+    m.skin(body, (-0.75, -0.06, -1.42), (0.75, 1.98, 1.75), col)
+    m.tube(curve((0.17, 1.52, 1.04), (0.62, 1.48, 1.02), (0.60, 1.88, 1.40)), np.linspace(0.085, 0.006, 9), (0.86, 0.78, 0.58), 1, "Head", both=True)
+    m.tube(curve((0.575, 1.72, 1.24), (0.61, 1.82, 1.32), (0.60, 1.89, 1.41), 4), [0.05, 0.04, 0.025, 0.004], (1.0, 0.85, 0.25), 2, "Head", both=True)
+    eyes(m, (0.165, 1.38, 1.30), 0.032, (1.0, 0.75, 0.15), "Head")
+    return m
+
+
+def toad():
+    m = Mob(0.046)
+    m.bone("Root", None, (0, 0.55, -0.1), (0, 0.55, -0.45), 0.42)
+    m.bone("Head", "Root", (0, 0.68, 0.30), (0, 0.72, 0.62), 0.38)
+    m.bone("LegFL", "Root", (0.42, 0.45, 0.32), (0.56, 0.06, 0.52), 0.10)
+    m.bone("LegFR", "Root", (-0.42, 0.45, 0.32), (-0.56, 0.06, 0.52), 0.10)
+    m.bone("LegBL", "Root", (0.42, 0.42, -0.42), (0.74, 0.25, -0.10), 0.15)
+    m.bone("LegBR", "Root", (-0.42, 0.42, -0.42), (-0.74, 0.25, -0.10), 0.15)
+
+    def body(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 0.55, -0.12), (0.58, 0.44, 0.66)), ell(Q, (0, 0.66, 0.40), (0.52, 0.34, 0.40)), k=0.2)
+        d = smin(d, ell(Q, (0, 0.42, 0.44), (0.40, 0.26, 0.34)), 0.14)               # kantong suara
+        d = smin(d, ell(Q, (0.27, 0.98, 0.42), (0.15, 0.15, 0.15)), 0.08)             # kelopak mata
+        mouth = np.abs(P[..., 1] - 0.60 - 0.06 * np.cos(P[..., 0] * 5)) - 0.012
+        d = np.where((P[..., 2] > 0.55), np.maximum(d, -np.maximum(mouth, np.abs(Q[..., 0]) - 0.42)), d)
+        d = smin(d, union(cap(Q, (0.42, 0.42, 0.30), (0.60, 0.22, 0.34), 0.13, 0.09), cap(Q, (0.60, 0.22, 0.34), (0.56, 0.05, 0.52), 0.085, 0.06), k=0.05), 0.08)
+        d = smin(d, union(ell(Q, (0.56, 0.38, -0.36), (0.22, 0.24, 0.36), 0.2), cap(Q, (0.66, 0.20, -0.58), (0.72, 0.08, 0.02), 0.11, 0.07), k=0.08), 0.08)
+        for a in (-0.35, 0, 0.35):
+            d = smin(d, cap(Q, (0.56, 0.05, 0.52), (0.56 + 0.16 * np.sin(a), 0.035, 0.52 + 0.17 * np.cos(a)), 0.045, 0.035), 0.03)
+            d = smin(d, cap(Q, (0.72, 0.06, 0.02), (0.72 + 0.22 * np.sin(a + 0.2), 0.035, 0.02 + 0.22 * np.cos(a + 0.2)), 0.05, 0.035), 0.03)
+        wart = np.maximum(noise(P, 13, 5) - 0.12, 0) * np.clip((P[..., 1] - 0.45) * 4, 0, 1)
+        return d - 0.13 * wart
+
+    def col(v, n):
+        c = lerp(np.tile([0.10, 0.17, 0.06], (len(v), 1)), [0.24, 0.32, 0.10], 0.5 + 0.5 * noise(v, 5, 4))
+        c = lerp(c, [0.42, 0.22, 0.30], np.clip((noise(v, 13, 5) - 0.16) * 7, 0, 1) * np.clip((v[:, 1] - 0.45) * 4, 0, 1))
+        belly = np.clip((0.52 - v[:, 1]) * 5, 0, 1) * np.clip((v[:, 2] + 0.1) * 3, 0, 1) * np.clip(1.2 - np.abs(v[:, 0]) * 2.6, 0, 1)
+        c = lerp(c, [0.74, 0.66, 0.34], belly)
+        return lerp(c, [0.25, 0.04, 0.05], ((np.abs(v[:, 1] - 0.60 - 0.06 * np.cos(v[:, 0] * 5)) < 0.018) & (v[:, 2] > 0.55)).astype(float))
+    m.skin(body, (-1.02, -0.05, -0.90), (1.02, 1.25, 0.95), col)
+    eyes(m, (0.31, 1.02, 0.52), 0.085, (1.0, 0.72, 0.12), "Head")
+    m.tube([(0.335, 0.97, 0.605), (0.34, 1.07, 0.60)], [0.018, 0.018], (0.02, 0.01, 0.02), 1, "Head", both=True)
+    return m
+
+
+def lizard():
+    m = Mob(0.05)
+    m.bone("Root", None, (0, 0.52, -0.1), (0, 0.52, -0.45), 0.30)
+    m.bone("Chest", "Root", (0, 0.54, 0.15), (0, 0.56, 0.5), 0.3)
+    m.bone("Head", "Chest", (0, 0.62, 0.68), (0, 0.60, 1.25), 0.18)
+    m.bone("Tail1", "Root", (0, 0.52, -0.62), (0, 0.44, -1.05), 0.18)
+    m.bone("Tail2", "Tail1", (0, 0.44, -1.05), (0, 0.34, -1.5), 0.12)
+    m.bone("Tail3", "Tail2", (0, 0.34, -1.5), (0, 0.24, -2.0), 0.07)
+    for tag, z in (("F", 0.42), ("B", -0.45)):
+        for s, sd in ((1, "L"), (-1, "R")):
+            m.bone("Leg" + tag + sd, "Chest" if tag == "F" else "Root", (s * 0.26, 0.48, z), (s * 0.60, 0.34, z), 0.11)
+            m.bone("Shin" + tag + sd, "Leg" + tag + sd, (s * 0.60, 0.34, z), (s * 0.64, 0.05, z + 0.12), 0.08)
+
+    def body(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 0.54, 0.22), (0.34, 0.27, 0.56)), ell(Q, (0, 0.52, -0.36), (0.36, 0.28, 0.50)), k=0.2)
+        d = smin(d, cap(Q, (0, 0.52, -0.7), (0, 0.42, -1.15), 0.21, 0.14), 0.12)
+        d = smin(d, cap(Q, (0, 0.42, -1.15), (0, 0.22, -2.0), 0.14, 0.03), 0.08)
+        h = union(ell(Q, (0, 0.66, 0.92), (0.22, 0.18, 0.26)), cap(Q, (0, 0.64, 1.05), (0, 0.58, 1.38), 0.15, 0.09), ell(Q, (0.12, 0.76, 1.0), (0.07, 0.06, 0.12)), k=0.07)
+        d = smin(d, smin(h, cap(Q, (0, 0.58, 0.55), (0, 0.64, 0.86), 0.21, 0.17), 0.08), 0.1)
+        for z in (0.42, -0.45):
+            leg = union(cap(Q, (0.24, 0.48, z), (0.60, 0.36, z), 0.14, 0.10), cap(Q, (0.60, 0.36, z), (0.64, 0.07, z + 0.10), 0.10, 0.075), k=0.06)
+            for a in (-0.45, 0, 0.45):
+                leg = smin(leg, cap(Q, (0.64, 0.05, z + 0.10), (0.64 + 0.16 * np.sin(a), 0.035, z + 0.10 + 0.17 * np.cos(a)), 0.045, 0.028), 0.03)
+            d = smin(d, leg, 0.08)
+        # sisik batu: pelat bersudut di punggung
+        r = np.clip((P[..., 1] - 0.50) * 6, 0, 1)
+        cell = np.maximum(np.abs(np.sin(P[..., 2] * 11 + noise(P, 3, 1))), np.abs(np.sin(P[..., 0] * 13 + P[..., 2] * 4)))
+        d = d - 0.028 * r * np.clip(cell - 0.55, 0, 1) * 2
+        return d + 0.008 * noise(P, 15, 7)
+
+    def col(v, n):
+        c = lerp(np.tile([0.34, 0.15, 0.09], (len(v), 1)), [0.52, 0.28, 0.16], 0.5 + 0.5 * noise(v, 6, 4))
+        cell = np.maximum(np.abs(np.sin(v[:, 2] * 11 + noise(v, 3, 1))), np.abs(np.sin(v[:, 0] * 13 + v[:, 2] * 4)))
+        c = lerp(c, [0.42, 0.38, 0.36], np.clip((v[:, 1] - 0.55) * 6, 0, 1) * np.clip((cell - 0.6) * 4, 0, 1))
+        return lerp(c, [0.72, 0.56, 0.38], np.clip((0.42 - v[:, 1]) * 5, 0, 1) * np.clip(1.3 - np.abs(v[:, 0]) * 4, 0, 1))
+    m.skin(body, (-0.95, -0.05, -2.1), (0.95, 1.05, 1.55), col)
+    for i in range(9):
+        z = 0.62 - i * 0.24
+        y = 0.80 - max(0, i - 4) * 0.075
+        s = 1 - abs(i - 3) * 0.09
+        m.tube([(0, y - 0.08, z), (0, y + 0.10 * s, z - 0.03), (0, y + 0.24 * s, z - 0.10)], [0.075 * s, 0.05 * s, 0.004], (0.50, 0.46, 0.44), 1, "Chest" if i < 3 else ("Root" if i < 5 else ("Tail1" if i < 7 else "Tail2")), 5)
+    m.tube(curve((0.13, 0.80, 0.86), (0.20, 0.90, 0.72), (0.22, 0.98, 0.50), 5), np.linspace(0.05, 0.004, 5), (0.80, 0.72, 0.60), 1, "Head", both=True)
+    eyes(m, (0.165, 0.735, 1.08), 0.03, (1.0, 0.55, 0.05), "Head")
+    return m
+
+
+def bug_leg(m, name, root, knee, foot, r, c, both=True, parent="Root"):
+    for s, sd in ((1, "L"), (-1, "R")):
+        k = V3([s, 1, 1])
+        a, b, e = V3(root, float) * k, V3(knee, float) * k, V3(foot, float) * k
+        m.bone(name + sd, parent, a, a, 0.01)
+        mid = (a + b) / 2 + V3([0, 0.05, 0])
+        m.tube([a, mid, b, (b + e) / 2 + V3([s * 0.05, 0.04, 0]), e], [r, r * 1.05, r * 0.85, r * 0.6, 0.012], c, 1, name + sd, 7)
+        m.tube([b - V3([0, 0.03, 0]), b + V3([0, 0.02, 0])], [r * 1.15, r * 1.1], [x * 0.6 for x in c], 1, name + sd, 7)
+
+
+def scorpion():
+    m = Mob(0.046)
+    red, dark = (0.42, 0.07, 0.04), (0.14, 0.03, 0.03)
+    m.bone("Root", None, (0, 0.42, 0), (0, 0.42, -0.4), 0.3)
+    m.bone("Head", "Root", (0, 0.42, 0.35), (0, 0.42, 0.55), 0.2)
+    tail = [(0, 0.50, -0.72), (0, 0.72, -1.08), (0, 1.12, -1.20), (0, 1.48, -1.02), (0, 1.66, -0.66)]
+    for i in range(4):
+        m.bone("Tail%d" % (i + 1), "Root" if i == 0 else "Tail%d" % i, tail[i], tail[i + 1], 0.13)
+    for s, sd in ((1, "L"), (-1, "R")):
+        m.bone("Arm" + sd, "Root", (s * 0.28, 0.42, 0.42), (s * 0.66, 0.50, 0.70), 0.09)
+        m.bone("Claw" + sd, "Arm" + sd, (s * 0.66, 0.50, 0.70), (s * 0.56, 0.46, 1.20), 0.15)
+
+    def body(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 0.42, 0.25), (0.40, 0.19, 0.42)), ell(Q, (0, 0.44, -0.30), (0.38, 0.22, 0.50)), k=0.1)
+        seg = np.abs(np.sin((P[..., 2] + 0.05) * 13))
+        d = d + 0.02 * np.where(P[..., 2] < 0.15, np.clip(0.35 - seg, 0, 1) * 2, 0)
+        for i in range(4):
+            c = (V3(tail[i]) * 0.5 + V3(tail[i + 1]) * 0.5)
+            d = smin(d, cap(Q, V3(tail[i]) * 0.8 + c * 0.2, V3(tail[i + 1]) * 0.8 + c * 0.2, 0.15 - i * 0.012, 0.13 - i * 0.012), 0.025)
+        d = smin(d, ell(Q, (0, 1.68, -0.56), (0.14, 0.15, 0.18)), 0.04)
+        arm = union(cap(Q, (0.26, 0.42, 0.40), (0.64, 0.52, 0.62), 0.08, 0.085), cap(Q, (0.64, 0.52, 0.62), (0.62, 0.50, 0.82), 0.08, 0.10), k=0.03)
+        claw = union(ell(Q, (0.60, 0.48, 0.98), (0.17, 0.13, 0.24)), cap(Q, (0.70, 0.48, 1.10), (0.60, 0.47, 1.44), 0.085, 0.02), cap(Q, (0.50, 0.48, 1.12), (0.52, 0.47, 1.40), 0.065, 0.018), k=0.04)
+        return union(d, arm, claw, k=0.04) + 0.006 * noise(P, 14, 3)
+
+    def col(v, n):
+        c = lerp(np.tile(red, (len(v), 1)), [0.62, 0.16, 0.06], 0.5 + 0.5 * noise(v, 5, 2))
+        c = lerp(c, dark, np.clip(0.4 - np.abs(np.sin((v[:, 2] + 0.05) * 13)), 0, 1) * 2 * (v[:, 2] < 0.15) * (v[:, 1] < 0.7))
+        c = lerp(c, [0.72, 0.38, 0.16], np.clip((0.36 - v[:, 1]) * 8, 0, 1))
+        return lerp(c, dark, np.clip((v[:, 2] - 1.22) * 6, 0, 1))
+    m.skin(body, (-0.95, 0.12, -1.45), (0.95, 1.95, 1.55), col)
+    m.tube(curve((0, 1.72, -0.45), (0, 1.78, -0.20), (0, 1.52, -0.10), 7), np.linspace(0.075, 0.004, 7), (1.0, 0.45, 0.1), 2, "Tail4")
+    for i, z in enumerate((0.34, 0.12, -0.12, -0.36)):
+        dz = (0.34, 0.10, -0.16, -0.42)[i]
+        bug_leg(m, "Bug%d" % i, (0.30, 0.42, z), (0.76, 0.66, z + dz * 0.6), (1.10, 0.02, z + dz), 0.05, (0.34, 0.07, 0.04))
+    for x, z, r in ((0.09, 0.60, 0.035), (0.20, 0.52, 0.026)):
+        eyes(m, (x, 0.56, z), r, (1.0, 0.8, 0.2), "Head")
+    return m
+
+
+def spider():
+    m = Mob(0.05)
+    m.bone("Root", None, (0, 0.62, 0.1), (0, 0.62, 0.3), 0.3)
+    m.bone("Head", "Root", (0, 0.60, 0.42), (0, 0.56, 0.62), 0.16)
+    m.bone("Tail1", "Root", (0, 0.66, -0.12), (0, 0.86, -0.75), 0.45)
+
+    def body(P):
+        Q = ax(P)
+        d = ell(Q, (0, 0.62, 0.22), (0.32, 0.24, 0.38))
+        d = smin(d, ell(Q, (0, 0.60, 0.54), (0.22, 0.19, 0.20)), 0.08)
+        d = smin(d, ell(Q, (0, 0.86, -0.70), (0.52, 0.50, 0.66), -0.2), 0.07)
+        d = smin(d, cap(Q, (0.09, 0.52, 0.66), (0.08, 0.36, 0.74), 0.075, 0.05), 0.04)
+        hair = np.sin(P[..., 0] * 40 + noise(P, 5, 1) * 3) * np.sin(P[..., 1] * 34 + P[..., 2] * 22)
+        return d + 0.010 * hair + 0.012 * noise(P, 8, 2)
+
+    def col(v, n):
+        c = lerp(np.tile([0.06, 0.05, 0.075], (len(v), 1)), [0.17, 0.14, 0.18], 0.5 + 0.5 * noise(v, 8, 4))
+        # pola jam pasir di punggung perut
+        a = np.abs(v[:, 0]) - 0.06 - 0.16 * np.abs(np.sin((v[:, 2] + 0.70) * 5.0))
+        c = lerp(c, [0.70, 0.10, 0.12], (np.clip(-a * 24, 0, 1)) * (v[:, 1] > 1.02) * (v[:, 2] < -0.2))
+        ring = np.clip((np.sin(v[:, 2] * 18) - 0.6) * 3, 0, 1) * (v[:, 2] < -0.3) * (np.abs(v[:, 0]) > 0.3)
+        return lerp(c, [0.42, 0.38, 0.46], ring * 0.8)
+    m.skin(body, (-0.7, 0.22, -1.5), (0.7, 1.52, 0.95), col)
+    m.tube(curve((0.08, 0.38, 0.73), (0.09, 0.26, 0.80), (0.05, 0.16, 0.74), 5), np.linspace(0.04, 0.004, 5), (0.85, 0.80, 0.70), 1, "Head", both=True)
+    for i, (z, dz) in enumerate(((0.42, 0.70), (0.26, 0.26), (0.10, -0.28), (-0.04, -0.75))):
+        bug_leg(m, "Bug%d" % i, (0.24, 0.62, z), (0.86, 1.28 - 0.08 * (i % 2), z + dz * 0.55), (1.42, 0.02, z + dz), 0.058, (0.11, 0.09, 0.12))
+    for x, y, r in ((0.05, 0.70, 0.036), (0.13, 0.71, 0.026), (0.07, 0.62, 0.022), (0.16, 0.63, 0.018)):
+        eyes(m, (x, y, 0.71 - x * 0.45), r, (1.0, 0.15, 0.1), "Head")
+    return m
+
+
+def biped_bones(m, hip, neck, sh, elbow, wrist, lx, knee, ank, head_end, torso=0.3, arm=0.13, leg=0.15):
+    m.bone("Root", None, (0, hip, 0), (0, hip + 0.05, 0), torso * 0.9)
+    m.bone("Chest", "Root", (0, hip + (neck[1] - hip) * 0.42, 0), (0, neck[1] - 0.1, neck[2] * 0.5), torso)
+    m.bone("Head", "Chest", neck, head_end, 0.18)
+    for s, sd in ((1, "L"), (-1, "R")):
+        k = V3([s, 1, 1])
+        m.bone("Arm" + sd, "Chest", V3(sh, float) * k, V3(elbow, float) * k, arm)
+        m.bone("Fore" + sd, "Arm" + sd, V3(elbow, float) * k, V3(wrist, float) * k, arm)
+        m.bone("Leg" + sd, "Root", (s * lx, hip - 0.05, 0), V3(knee, float) * k, leg)
+        m.bone("Shin" + sd, "Leg" + sd, V3(knee, float) * k, V3(ank, float) * k, leg * 0.8)
+
+
+def taurus():
+    """Prajurit taurus: badan berotot, kepala banteng, sabuk & cawat, kaki berkuku. Tinggi 2.2 m."""
+    m = Mob(0.05)
+    sh, el, wr = (0.46, 1.62, 0.0), (0.66, 1.24, -0.04), (0.70, 0.88, 0.14)
+    kn, an = (0.24, 0.56, 0.12), (0.25, 0.10, 0.0)
+    biped_bones(m, 1.02, (0, 1.76, 0.10), sh, el, wr, 0.20, kn, an, (0, 1.80, 0.50), 0.32, 0.12, 0.16)
+
+    def body(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 1.46, 0.02), (0.44, 0.34, 0.27)), ell(Q, (0, 1.14, 0.02), (0.29, 0.27, 0.22)), k=0.14)
+        d = smin(d, ell(Q, (0.18, 1.50, 0.20), (0.20, 0.15, 0.12)), 0.05)                 # dada
+        d = smin(d, ell(Q, (0, 1.72, -0.06), (0.32, 0.22, 0.24)), 0.12)                   # punuk
+        d = smin(d, ell(Q, (0.47, 1.62, 0.0), (0.19, 0.18, 0.19)), 0.07)                  # bahu
+        d = smin(d, union(cap(Q, sh, el, 0.15, 0.115), cap(Q, el, wr, 0.13, 0.08), ell(Q, (0.71, 0.80, 0.17), (0.085, 0.11, 0.10)), k=0.05), 0.05)
+        d = smin(d, union(cap(Q, (0.18, 0.98, 0), kn, 0.20, 0.125), cap(Q, kn, (0.25, 0.30, -0.08), 0.12, 0.085), cap(Q, (0.25, 0.30, -0.08), an, 0.08, 0.075), cap(Q, (0.25, 0.10, 0.02), (0.25, 0.05, 0.09), 0.10, 0.115), k=0.05), 0.07)
+        belly = np.abs(np.sin(P[..., 1] * 17)) * np.clip(1 - np.abs(P[..., 1] - 1.18) * 5, 0, 1) * np.clip(P[..., 2] * 6, 0, 1) * np.clip(1 - Q[..., 0] * 6, 0, 1)
+        d = d - 0.018 * belly
+        h = union(ell(Q, (0, 1.90, 0.24), (0.20, 0.20, 0.22)), cap(Q, (0, 1.84, 0.34), (0, 1.70, 0.58), 0.15, 0.10), ell(Q, (0, 1.69, 0.61), (0.115, 0.085, 0.07)), k=0.08)
+        h = smin(h, cap(Q, (0.17, 1.95, 0.18), (0.36, 1.90, 0.12), 0.055, 0.03), 0.04)
+        d = smin(d, h, 0.09)
+        d = smin(d, cap(P, (0, 1.05, -0.2), (0.05, 0.55, -0.34), 0.03, 0.02), 0.04)
+        mane = np.clip((P[..., 1] - 1.55) * 4, 0, 1) * np.clip((0.12 - P[..., 2]) * 6, 0, 1)
+        return d + 0.02 * mane * np.sin(P[..., 0] * 36 + noise(P, 5, 1) * 3) + 0.007 * noise(P, 12, 3)
+
+    def cloth(P):
+        Q = ax(P)
+        belt = np.maximum(ell(Q, (0, 1.05, 0.02), (0.345, 0.30, 0.285)), np.abs(P[..., 1] - 1.03) - 0.055)
+        flap = box(P, (0, 0.80, 0.27), (0.14, 0.24, 0.025), 0.02)
+        back = box(P, (0, 0.82, -0.25), (0.17, 0.22, 0.025), 0.02)
+        return np.minimum(np.minimum(belt, flap), back)
+
+    def col(v, n):
+        c = lerp(np.tile([0.24, 0.12, 0.07], (len(v), 1)), [0.38, 0.21, 0.12], 0.5 + 0.5 * noise(v, 6, 4))
+        c = lerp(c, [0.10, 0.055, 0.04], np.clip((v[:, 1] - 1.62) * 5, 0, 1) * np.clip((0.14 - v[:, 2]) * 7, 0, 1))
+        c = lerp(c, [0.13, 0.075, 0.05], np.clip((0.55 - v[:, 1]) * 3, 0, 1))
+        c = lerp(c, [0.04, 0.03, 0.03], np.clip((0.13 - v[:, 1]) * 30, 0, 1))
+        return lerp(c, [0.30, 0.17, 0.15], np.clip((v[:, 2] - 0.54) * 12, 0, 1) * (v[:, 1] > 1.5))
+    m.skin(body, (-0.95, -0.06, -0.55), (0.95, 2.2, 0.78), col)
+    m.skin(cloth, (-0.45, 0.5, -0.4), (0.45, 1.15, 0.4), lambda v, n: lerp(np.tile([0.22, 0.05, 0.05], (len(v), 1)), [0.45, 0.32, 0.12], (np.abs(v[:, 1] - 1.03) < 0.07).astype(float)))
+    m.tube(curve((0.14, 2.02, 0.20), (0.52, 2.02, 0.14), (0.44, 2.36, 0.40)), np.linspace(0.07, 0.005, 9), (0.86, 0.80, 0.66), 1, "Head", both=True)
+    m.tube([(0.05 * np.cos(a), 1.625 + 0.05 * np.sin(a), 0.675) for a in np.linspace(0, 2 * np.pi, 11)], [0.012] * 11, (0.95, 0.7, 0.2), 1, "Head", 5)
+    eyes(m, (0.145, 1.92, 0.40), 0.026, (1.0, 0.35, 0.08), "Head")
+    return m
+
+
+# ---------------------------------------------------------------- Floor 3
+
+def nepenthes():
+    """Tanaman kantong raksasa: kantong bertotol, bibir merah bergigi, tutup, sulur pencambuk, kaki akar."""
+    m = Mob(0.05)
+    m.bone("Root", None, (0, 0.35, 0), (0, 0.9, 0), 0.4)
+    m.bone("Chest", "Root", (0, 0.95, 0), (0, 1.45, 0.05), 0.42)
+    m.bone("Lid", "Chest", (0, 1.62, -0.36), (0, 2.02, 0.05), 0.12)
+    for s, sd in ((1, "L"), (-1, "R")):
+        m.bone("Arm" + sd, "Root", (s * 0.38, 0.72, 0), (s * 0.95, 1.15, 0.12), 0.05)
+        m.bone("Fore" + sd, "Arm" + sd, (s * 0.95, 1.15, 0.12), (s * 1.25, 0.62, 0.55), 0.05)
+    for i in range(5):
+        a = i / 5 * 2 * np.pi + 0.3
+        m.bone("Bug%d" % i, "Root", (0.2 * np.sin(a), 0.25, 0.2 * np.cos(a)), (0.6 * np.sin(a), 0.04, 0.6 * np.cos(a)), 0.07)
+
+    def body(P):
+        r = np.linalg.norm(P[..., [0, 2]], axis=-1)
+        d = union(ell(P, (0, 0.78, 0), (0.50, 0.52, 0.48)), ell(P, (0, 1.30, 0.03), (0.40, 0.46, 0.38)), k=0.2)
+        lip = np.sqrt((np.linalg.norm((P - V3([0, 1.62, 0.06]))[..., [0, 2]] * V3([1, 1.05]), axis=-1) - 0.36) ** 2 + (P[..., 1] - 1.62 - 0.12 * P[..., 2]) ** 2) - 0.085
+        d = smin(d, lip, 0.05)
+        d = np.maximum(d, -ell(P, (0, 1.70, 0.06), (0.29, 0.62, 0.28)))
+        rib = np.cos(np.arctan2(P[..., 0], P[..., 2]) * 8) * np.clip((1.45 - P[..., 1]) * 4, 0, 1)
+        d = d - 0.02 * rib
+        for i in range(5):
+            a = i / 5 * 2 * np.pi + 0.3
+            s, c = np.sin(a), np.cos(a)
+            d = smin(d, union(cap(P, (0.18 * s, 0.32, 0.18 * c), (0.52 * s, 0.14, 0.52 * c), 0.13, 0.08), cap(P, (0.52 * s, 0.14, 0.52 * c), (0.86 * s, 0.03, 0.86 * c), 0.08, 0.02), k=0.05), 0.09)
+        return d + 0.010 * noise(P, 9, 3) + 0 * r
+
+    def lid(P):
+        c = V3([0, 1.98, 0.02])
+        d = np.abs(ell(P, c, (0.40, 0.16, 0.44), -0.35)) - 0.025
+        d = np.maximum(d, -(P[..., 1] - 1.93 + 0.2 * P[..., 2]))
+        return smin(d, cap(P, (0, 1.55, -0.40), (0, 1.94, -0.34), 0.055, 0.04), 0.06)
+
+    def col(v, n):
+        c = lerp(np.tile([0.14, 0.26, 0.07], (len(v), 1)), [0.36, 0.46, 0.13], np.clip(v[:, 1] - 0.4, 0, 1))
+        c = lerp(c, [0.48, 0.07, 0.09], spots(v, 9, 6, 0.05, 0.3) * np.clip((v[:, 1] - 0.5) * 2, 0, 1))
+        c = lerp(c, [0.62, 0.05, 0.10], np.clip((v[:, 1] - 1.50) * 9, 0, 1))
+        inside = (v[:, 1] < 1.62) & (np.linalg.norm(v[:, [0, 2]] - V3([0, 0.06]), axis=1) < 0.30) & (v[:, 1] > 1.05)
+        c = np.where(inside[:, None], np.array([0.22, 0.02, 0.05]), c)
+        return lerp(c, [0.20, 0.13, 0.07], np.clip((0.32 - v[:, 1]) * 6, 0, 1))
+    m.skin(body, (-0.98, -0.05, -0.98), (0.98, 1.85, 0.98), col)
+    m.skin(lid, (-0.55, 1.4, -0.6), (0.55, 2.25, 0.6), lambda v, n: lerp(np.tile([0.24, 0.36, 0.10], (len(v), 1)), [0.60, 0.10, 0.12], spots(v, 8, 2, 0.0, 0.3)))
+    for i in range(14):
+        a = i / 14 * 2 * np.pi
+        p = V3([0.36 * np.sin(a), 1.68 + 0.04 * np.cos(a), 0.06 + 0.34 * np.cos(a)])
+        m.tube([p, p + V3([-0.05 * np.sin(a), 0.07, -0.05 * np.cos(a)]), p + V3([-0.14 * np.sin(a), 0.12, -0.14 * np.cos(a)])], [0.032, 0.022, 0.003], (0.90, 0.86, 0.66), 1, "Chest", 5)
+    for s in (1, -1):
+        pts = np.vstack([curve((s * 0.36, 0.72, 0), (s * 0.70, 1.35, 0.0), (s * 0.95, 1.15, 0.12), 7), curve((s * 0.95, 1.15, 0.12), (s * 1.18, 0.98, 0.25), (s * 1.25, 0.60, 0.55), 7)[1:]])
+        v, f = tube(pts, np.linspace(0.075, 0.04, 13), 8)
+        m.parts.append([v, f, normals(v, f), np.tile([0.17, 0.30, 0.08], (len(v), 1)), 0, None])
+        m.tube(curve((s * 1.25, 0.62, 0.55), (s * 1.30, 0.45, 0.66), (s * 1.20, 0.36, 0.84), 5), [0.06, 0.10, 0.085, 0.045, 0.004], (0.62, 0.08, 0.14), 1, "Fore" + ("L" if s > 0 else "R"))
+    return m
+
+
+def wisp():
+    """Roh hutan: badan tetes cahaya berekor, topeng kayu, tanduk ranting berdaun."""
+    m = Mob(0.05)
+    m.bone("Root", None, (0, 0.95, 0), (0, 1.1, 0), 0.25)
+    m.bone("Head", "Root", (0, 1.28, 0.02), (0, 1.52, 0.05), 0.22)
+    m.bone("Tail1", "Root", (0, 0.80, -0.05), (0, 0.45, -0.18), 0.16)
+    m.bone("Tail2", "Tail1", (0, 0.45, -0.18), (0, 0.05, -0.42), 0.08)
+    for s, sd in ((1, "L"), (-1, "R")):
+        m.bone("Arm" + sd, "Root", (s * 0.22, 1.08, 0), (s * 0.55, 0.80, 0.14), 0.05)
+
+    def body(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 1.0, 0), (0.27, 0.32, 0.24)), ell(Q, (0, 1.44, 0.03), (0.24, 0.25, 0.23)), k=0.1)
+        d = smin(d, cap(P, (0, 0.85, -0.03), (0, 0.42, -0.20), 0.21, 0.11), 0.1)
+        d = smin(d, cap(P, (0, 0.42, -0.20), (0, 0.02, -0.45), 0.11, 0.015), 0.06)
+        d = smin(d, union(cap(Q, (0.20, 1.10, 0), (0.46, 0.92, 0.06), 0.075, 0.055), cap(Q, (0.46, 0.92, 0.06), (0.60, 0.70, 0.20), 0.06, 0.02), k=0.04), 0.05)
+        return d + 0.014 * np.sin(P[..., 1] * 16 + P[..., 0] * 5)
+    m.skin(body, (-0.72, -0.03, -0.55), (0.72, 1.78, 0.4), lambda v, n: lerp(np.tile([0.10, 0.62, 0.62], (len(v), 1)), [0.62, 1.0, 0.80], np.clip(v[:, 1] * 0.75, 0, 1)))
+    m.parts[-1][4] = 2
+
+    def mask(P):
+        d = np.abs(ell(P, (0, 1.42, 0.05), (0.235, 0.26, 0.255))) - 0.018
+        d = np.maximum(d, -(P[..., 2] - 0.10))
+        Q = ax(P)
+        return np.maximum(d, -ell(Q, (0.095, 1.46, 0.28), (0.052, 0.07, 0.2)))
+    m.skin(mask, (-0.35, 1.1, 0.05), (0.35, 1.75, 0.4), lambda v, n: lerp(np.tile([0.50, 0.38, 0.22], (len(v), 1)), [0.78, 0.68, 0.48], 0.5 + 0.5 * noise(v * V3([3, 1, 1]), 9, 2)), 0.03)
+    m.parts[-1][5] = "Head"
+    for a, b, c in (((0.12, 1.62, 0.02), (0.24, 1.88, -0.02), (0.44, 2.04, 0.02)), ((0.23, 1.82, 0.0), (0.20, 1.98, 0.02), (0.26, 2.14, 0.06)), ((0.33, 1.94, 0.0), (0.46, 1.92, 0.05), (0.56, 1.98, 0.10))):
+        m.tube(curve(a, b, c, 6), np.linspace(0.036, 0.008, 6), (0.34, 0.24, 0.14), 1, "Head", 6, both=True)
+    rng = np.random.default_rng(2)
+    for p in ((0.44, 2.04, 0.02), (0.26, 2.14, 0.06), (0.56, 1.98, 0.10), (0.30, 1.94, 0.0)):
+        for k in range(3):
+            d = rng.normal(size=3)
+            d /= np.linalg.norm(d)
+            p0 = V3(p)
+            m.tube([p0, p0 + d * 0.07, p0 + d * 0.15], [0.006, 0.034, 0.003], (0.25, 0.58, 0.16), 0, "Head", 4, both=True)
+    return m
+
+
+def wing(m, sd, root, tips, c1, c2):
+    """Sayap kelelawar: tulang jari + selaput."""
+    s = 1 if sd == "L" else -1
+    k = V3([s, 1, 1])
+    root = V3(root, float) * k
+    el = V3(tips[0], float) * k
+    m.tube([root, (root + el) / 2 + V3([0, 0.05, 0]), el], [0.05, 0.045, 0.04], c1, 0, "Wing" + sd, 6)
+    V, F, C = [], [], []
+    rows = []
+    for t in tips[1:]:
+        e = V3(t, float) * k
+        q = curve(el, (el + e) / 2 + V3([s * 0.06, 0.10, 0]), e, 6)
+        m.tube(q, np.linspace(0.032, 0.006, 6), c1, 0, "Wing" + sd, 5)
+        rows.append(q)
+    rows.append(curve(el, (el + root) / 2, root - V3([0, 0.35, 0]), 6))
+    for r in rows:
+        for p in r:
+            V.append(p)
+            C.append(np.array(c2) * (0.8 + 0.4 * np.random.default_rng(len(V)).random()))
+    for i in range(len(rows) - 1):
+        for q in range(5):
+            a, b = i * 6 + q, (i + 1) * 6 + q
+            F += [[a, b, a + 1], [b, b + 1, a + 1]]
+    m.sheet(V, F, C, "Wing" + sd)
+
+
+def gargoyle():
+    m = Mob(0.05)
+    sh, el, wr = (0.36, 1.40, 0.08), (0.55, 1.02, 0.02), (0.56, 0.68, 0.26)
+    kn, an = (0.30, 0.52, 0.26), (0.28, 0.12, -0.06)
+    biped_bones(m, 0.86, (0, 1.50, 0.20), sh, el, wr, 0.17, kn, an, (0, 1.62, 0.46), 0.26, 0.09, 0.12)
+    for s, sd in ((1, "L"), (-1, "R")):
+        m.bone("Wing" + sd, "Chest", (s * 0.16, 1.40, -0.16), (s * 0.5, 1.8, -0.35), 0.04)
+    m.bone("Tail1", "Root", (0, 0.82, -0.16), (0, 0.42, -0.62), 0.06)
+
+    def body(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 1.26, 0.06), (0.32, 0.28, 0.23)), ell(Q, (0, 0.96, 0.0), (0.21, 0.24, 0.18)), k=0.12)
+        d = smin(d, ell(Q, (0.14, 1.30, 0.22), (0.16, 0.12, 0.09)), 0.04)
+        d = smin(d, union(ell(Q, (0.36, 1.40, 0.08), (0.14, 0.14, 0.14)), cap(Q, sh, el, 0.11, 0.075), cap(Q, el, wr, 0.085, 0.06), ell(Q, (0.56, 0.61, 0.31), (0.075, 0.08, 0.09)), k=0.05), 0.05)
+        d = smin(d, union(cap(Q, (0.15, 0.84, 0), kn, 0.155, 0.09), cap(Q, kn, an, 0.09, 0.06), cap(Q, an, (0.28, 0.04, 0.16), 0.065, 0.05), k=0.04), 0.06)
+        h = union(ell(Q, (0, 1.64, 0.28), (0.17, 0.18, 0.18)), cap(Q, (0, 1.58, 0.34), (0, 1.50, 0.50), 0.12, 0.08), cap(Q, (0.14, 1.66, 0.24), (0.34, 1.76, 0.12), 0.06, 0.012), ell(Q, (0.075, 1.68, 0.42), (0.07, 0.03, 0.05)), k=0.05)
+        d = smin(d, h, 0.07)
+        d = smin(d, cap(P, (0, 0.86, -0.12), (0, 0.42, -0.62), 0.075, 0.035), 0.06)
+        d = smin(d, cap(P, (0, 0.42, -0.62), (0, 0.50, -0.92), 0.035, 0.02), 0.03)
+        # pahatan batu: retakan dan bidang kasar
+        crack = np.clip(0.06 - np.abs(noise(P, 7, 9)), 0, 1)
+        return d + 0.18 * crack * 0.12 + 0.012 * noise(P, 11, 3)
+
+    def col(v, n):
+        c = lerp(np.tile([0.24, 0.25, 0.28], (len(v), 1)), [0.46, 0.47, 0.50], 0.5 + 0.5 * noise(v, 5, 4))
+        c = lerp(c, [0.09, 0.09, 0.11], np.clip((0.07 - np.abs(noise(v, 7, 9))) * 16, 0, 1))
+        return lerp(c, [0.22, 0.30, 0.15], np.clip(n[:, 1] * 1.6 - 0.7, 0, 1) * spots(v, 6, 5, -0.1, 0.3) * 0.8)
+    m.skin(body, (-0.75, -0.05, -1.05), (0.75, 1.95, 0.7), col)
+    for sd in ("L", "R"):
+        wing(m, sd, (0.14, 1.40, -0.16), [(0.55, 1.98, -0.42), (1.45, 1.92, -0.70), (1.42, 1.28, -0.74), (1.05, 0.86, -0.62)], (0.30, 0.31, 0.34), (0.26, 0.24, 0.28))
+    m.tube(curve((0.09, 1.78, 0.26), (0.16, 1.98, 0.22), (0.10, 2.10, 0.02), 6), np.linspace(0.042, 0.004, 6), (0.16, 0.16, 0.18), 1, "Head", both=True)
+    for k in (-1, 0, 1):
+        m.tube([(0.56 + k * 0.045, 0.56, 0.36), (0.56 + k * 0.05, 0.47, 0.44)], [0.024, 0.003], (0.12, 0.12, 0.14), 1, "Fore?", 5, both=True)
+        m.tube([(0.28 + k * 0.05, 0.05, 0.18), (0.28 + k * 0.06, 0.02, 0.28)], [0.026, 0.003], (0.12, 0.12, 0.14), 1, "Shin?", 5, both=True)
+    eyes(m, (0.075, 1.655, 0.445), 0.024, (1.0, 0.5, 0.08), "Head")
+    return m
+
+
+def golem():
+    m = Mob(0.062)
+    sh, el, wr = (0.66, 1.86, 0.05), (0.92, 1.30, 0.05), (0.95, 0.72, 0.22)
+    kn, an = (0.34, 0.52, 0.06), (0.36, 0.12, 0.0)
+    biped_bones(m, 0.98, (0, 1.98, 0.22), sh, el, wr, 0.28, kn, an, (0, 2.10, 0.42), 0.42, 0.2, 0.2)
+
+    def body(P):
+        Q = ax(P)
+        k = 0.05
+        d = union(box(Q, (0, 1.66, 0.0), (0.58, 0.40, 0.38), 0.14), box(Q, (0, 1.10, 0.0), (0.36, 0.28, 0.28), 0.12), k=0.1)
+        d = smin(d, box(Q, (0, 2.08, 0.28), (0.21, 0.19, 0.21), 0.08), k)
+        d = smin(d, box(Q, (0, 2.16, 0.42), (0.20, 0.05, 0.10), 0.04), 0.03)
+        d = smin(d, box(Q, (0.70, 1.92, 0.02), (0.26, 0.24, 0.27), 0.10), k)
+        d = smin(d, union(cap(Q, sh, el, 0.17, 0.13), box(Q, (0.95, 0.98, 0.12), (0.21, 0.32, 0.22), 0.10), box(Q, (0.96, 0.60, 0.22), (0.20, 0.17, 0.21), 0.08), k=k), k)
+        d = smin(d, union(cap(Q, (0.26, 0.96, 0), kn, 0.21, 0.16), box(Q, (0.35, 0.34, 0.02), (0.20, 0.26, 0.21), 0.09), box(Q, (0.36, 0.09, 0.08), (0.22, 0.10, 0.29), 0.06), k=k), k)
+        facet = np.abs(noise(P, 5.5, 4))
+        crack = np.clip(0.07 - np.abs(noise(P, 6.5, 9)), 0, 1)
+        return d + 0.045 * facet + 0.25 * crack
+
+    def col(v, n):
+        c = lerp(np.tile([0.25, 0.31, 0.40], (len(v), 1)), [0.50, 0.58, 0.68], 0.5 + 0.5 * noise(v, 4, 4))
+        c = lerp(c, [0.20, 0.75, 0.95], np.clip((0.055 - np.abs(noise(v, 6.5, 9))) * 26, 0, 1))
+        return lerp(c, [0.86, 0.91, 0.97], np.clip(n[:, 1] * 2 - 1.1, 0, 1) * 0.7)
+    m.skin(body, (-1.28, -0.06, -0.62), (1.28, 2.42, 0.78), col)
+    ice = (0.45, 0.88, 1.0)
+    for at, d, r, h, b in (((0.74, 2.10, -0.02), (0.35, 1, -0.1), 0.12, 0.62, "Chest"), ((0.56, 2.08, -0.16), (0.1, 1, -0.35), 0.10, 0.48, "Chest"), ((0.90, 2.02, 0.10), (0.9, 0.8, 0.1), 0.08, 0.40, "Chest"),
+                           ((0.22, 1.98, -0.30), (0.2, 1, -0.7), 0.13, 0.66, "Chest"), ((1.10, 1.05, 0.0), (1, 0.4, -0.2), 0.08, 0.36, "Fore?")):
+        m.crystal(at, d, r, h, ice, b, both=True)
+    m.crystal((0, 1.66, 0.32), (0, 0.1, 1), 0.17, 0.20, (0.3, 0.95, 1.0), "Chest")
+    eyes(m, (0.10, 2.09, 0.49), 0.034, (0.3, 0.95, 1.0), "Head")
+    return m
+
+
+def nerius():
+    """Raja Treant: batang raksasa berlengan dahan, kaki akar, mahkota ranting, janggut lumut. Tinggi ~3.6 m."""
+    m = Mob(0.075)
+    sh, el, wr = (0.62, 2.40, 0.05), (1.10, 1.72, 0.0), (1.20, 0.92, 0.35)
+    kn, an = (0.44, 0.62, 0.10), (0.52, 0.10, 0.05)
+    biped_bones(m, 1.20, (0, 2.62, 0.18), sh, el, wr, 0.30, kn, an, (0, 2.95, 0.35), 0.5, 0.18, 0.22)
+
+    def bark(P):
+        a = np.arctan2(P[..., 0], P[..., 2])
+        return np.abs(np.sin(a * 7 + noise(P, 2.2, 1) * 2.4 + P[..., 1] * 0.8))
+
+    def body(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 2.10, 0.0), (0.62, 0.66, 0.46)), ell(Q, (0, 1.45, 0.0), (0.44, 0.60, 0.38)), k=0.25)
+        d = smin(d, ell(Q, (0, 2.78, 0.20), (0.33, 0.42, 0.32)), 0.14)
+        d = smin(d, union(cap(Q, sh, el, 0.24, 0.16), cap(Q, el, wr, 0.17, 0.13), k=0.08), 0.12)
+        for t in (-0.5, 0.0, 0.5):
+            d = smin(d, cap(Q, wr, (1.22 + 0.16 * t, 0.56, 0.52 + 0.10 * np.cos(t)), 0.085, 0.03), 0.05)
+        d = smin(d, union(cap(Q, (0.28, 1.20, 0), kn, 0.28, 0.20), cap(Q, kn, an, 0.20, 0.17), k=0.08), 0.12)
+        for a in (-0.9, 0.1, 1.0, 2.3):
+            d = smin(d, cap(Q, an, (0.52 + 0.42 * np.sin(a), 0.03, 0.05 + 0.42 * np.cos(a)), 0.13, 0.03), 0.07)
+        d = smin(d, ell(Q, (0.13, 2.94, 0.44), (0.13, 0.055, 0.09)), 0.05)
+        d = smin(d, cap(Q, (0, 2.82, 0.48), (0, 2.68, 0.64), 0.075, 0.05), 0.05)
+        d = np.maximum(d, -ell(Q, (0, 2.50, 0.50), (0.17, 0.05, 0.14)))
+        return d + 0.045 * (1 - bark(P)) + 0.02 * noise(P, 7, 3)
+
+    def col(v, n):
+        b = bark(v)
+        c = lerp(np.tile([0.10, 0.065, 0.04], (len(v), 1)), [0.36, 0.25, 0.15], b * (0.7 + 0.3 * noise(v, 5, 4)))
+        c = lerp(c, [0.22, 0.32, 0.10], np.clip(n[:, 1] * 1.8 - 0.4, 0, 1) * spots(v, 3.5, 5, -0.3, 0.2))
+        return lerp(c, [0.45, 0.85, 0.25], np.clip((0.10 - b) * 12, 0, 1) * spots(v, 2.0, 8, 0.1, 0.4))
+    m.skin(body, (-1.62, -0.06, -0.72), (1.62, 3.32, 0.95), col)
+    wood = (0.24, 0.16, 0.10)
+    for a, b, c in (((0.16, 3.06, 0.12), (0.42, 3.55, 0.0), (0.92, 3.86, 0.05)), ((0.40, 3.42, 0.05), (0.36, 3.80, 0.10), (0.52, 4.16, 0.16)), ((0.64, 3.70, 0.04), (0.96, 3.62, 0.12), (1.22, 3.72, 0.24)), ((0.08, 3.12, 0.0), (0.10, 3.60, -0.10), (0.22, 3.98, -0.16)),
+                    ((0.60, 2.62, -0.10), (0.85, 3.0, -0.25), (1.10, 3.16, -0.30)), ((0.45, 2.55, -0.25), (0.60, 2.95, -0.50), (0.72, 3.12, -0.68))):
+        m.tube(curve(a, b, c, 7), np.linspace(0.085, 0.012, 7), wood, 0, "Head" if a[1] > 2.9 else "Chest", 7, both=True)
+    rng = np.random.default_rng(5)
+    for i in range(26):
+        a = rng.uniform(-1.1, 1.1)
+        p = V3([0.27 * np.sin(a), 2.46 + rng.uniform(-0.05, 0.06), 0.20 + 0.29 * np.cos(a)])
+        L = rng.uniform(0.35, 0.85) * (1.1 - abs(a) * 0.5)
+        m.tube([p, p + V3([0, -L * 0.5, 0.06]), p + V3([rng.uniform(-0.05, 0.05), -L, 0.02])], [0.05, 0.035, 0.004], np.array([0.20, 0.30, 0.10]) * rng.uniform(0.8, 1.3), 0, "Head", 5)
+    eyes(m, (0.135, 2.86, 0.485), 0.05, (0.7, 1.0, 0.2), "Head")
+    return m
+
+
+ALL = {f.__name__: f for f in (bull, toad, lizard, scorpion, spider, taurus, nepenthes, wisp, gargoyle, golem, nerius)}
+NAMES = {"golem": "ice_golem"}   # golem.glb sudah dipakai boss Floor 1
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    for n in (sys.argv[2:] or ALL):
+        ALL[n]().save(os.path.join(out, NAMES.get(n, n) + ".glb"))

@@ -65,6 +65,13 @@ const KINDS := {
 	"palm": {"mesh": ["palm"], "bark": Color(0.5, 0.42, 0.32), "a": Color(0.20, 0.34, 0.08), "b": Color(0.38, 0.50, 0.15), "tex": "pine"},
 	"cypress": {"mesh": ["cypress"], "bark": Color(0.3, 0.22, 0.16), "a": Color(0.08, 0.18, 0.08), "b": Color(0.17, 0.30, 0.12), "tex": "pine"},
 	"giant": {"mesh": ["giant"], "bark": Color(0.33, 0.25, 0.18), "a": Color(0.13, 0.30, 0.08), "b": Color(0.36, 0.52, 0.16)},
+	# Floor 2-3
+	"acacia": {"mesh": ["broad_b", "tall_a"], "bark": Color(0.40, 0.30, 0.22), "a": Color(0.42, 0.40, 0.12), "b": Color(0.68, 0.58, 0.22)},
+	"willow": {"mesh": ["old_a"], "bark": Color(0.25, 0.22, 0.17), "a": Color(0.22, 0.30, 0.12), "b": Color(0.42, 0.48, 0.20)},
+	"silver": {"mesh": ["broad_b", "tall_a"], "bark": Color(0.60, 0.62, 0.70), "a": Color(0.40, 0.52, 0.66), "b": Color(0.76, 0.86, 1.0)},
+	"violet": {"mesh": ["old_a", "broad_a"], "bark": Color(0.22, 0.17, 0.24), "a": Color(0.28, 0.12, 0.42), "b": Color(0.62, 0.30, 0.74)},
+	"snowpine": {"mesh": ["pine_a", "pine_b"], "bark": Color(0.3, 0.25, 0.22), "a": Color(0.36, 0.46, 0.48), "b": Color(0.92, 0.96, 1.0), "tex": "pine"},
+	"dead": {"mesh": ["old_a", "broad_a"], "bark": Color(0.30, 0.27, 0.25), "a": Color(0.1, 0.1, 0.1), "b": Color(0.1, 0.1, 0.1), "bare": true},
 	"bush": {"mesh": ["bush_a", "bush_b"], "bark": Color(0.3, 0.24, 0.18), "a": Color(0.14, 0.27, 0.07), "b": Color(0.33, 0.45, 0.13)},
 }
 
@@ -119,6 +126,12 @@ static func mesh(kind: String, mesh_name: String) -> Mesh:
 	if src == null:
 		return null
 	var am: ArrayMesh = src.duplicate()
+	if KINDS[kind].has("bare"):
+		# pohon mati: hanya batang dan dahan
+		for i in range(am.get_surface_count() - 1, -1, -1):
+			var om := am.surface_get_material(i)
+			if om != null and str(om.resource_name).begins_with("leaf") and am.get_surface_count() > 1:
+				am.surface_remove(i)
 	for i in am.get_surface_count():
 		var old := am.surface_get_material(i)
 		var is_leaf := old != null and str(old.resource_name).begins_with("leaf")

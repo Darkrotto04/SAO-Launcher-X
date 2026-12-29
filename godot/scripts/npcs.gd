@@ -14,7 +14,9 @@ const HIDE := ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rect
 	"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Mug", "Knight_Helmet", "Mage_Hat"]
 const MODEL := {"KNIGHT": "Knight", "SWORDSMAN": "Barbarian", "ASSASSIN": "Rogue_Hooded", "ARCHER": "Rogue", "MAGE": "Mage", "CLERIC": "Mage"}
 ## Node bahan per area: jenis → jumlah
-const GATHER := {"PLAINS": ["herb", 12], "LAKE": ["herb", 10], "WOODS": ["herb", 10], "MINES": ["ore", 12], "LAIR": ["ore", 8]}
+const GATHER := {"PLAINS": ["herb", 12], "LAKE": ["herb", 10], "WOODS": ["herb", 10], "MINES": ["ore", 12], "LAIR": ["ore", 8],
+	"PASTURE": ["herb", 12], "MESA": ["ore", 12], "MARSH": ["herb", 10], "VALLEY": ["herb", 12], "GORGE": ["ore", 12],
+	"GLADE": ["herb", 12], "FALLS": ["herb", 10], "FROST": ["ore", 12], "ELFWOOD": ["herb", 10]}
 const RESPAWN := 40.0
 
 var main: Node

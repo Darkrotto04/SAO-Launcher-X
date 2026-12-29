@@ -6,6 +6,9 @@ const Areas = preload("res://scripts/areas.gd")
 const TownScript = preload("res://scripts/town.gd")
 const Trees = preload("res://scripts/trees.gd")
 const Surf = preload("res://scripts/surf.gd")
+const Biomes = preload("res://scripts/biomes.gd")
+const Town2 = preload("res://scripts/town2.gd")
+const Floors = preload("res://scripts/floors.gd")
 const RES := 2.0
 const KS := 7.5        # skala aset KayKit (1 unit heksa ≈ 7.5 m)
 const GRASS_CHUNK := 16.0
@@ -58,7 +61,7 @@ func build(id: String, q: int) -> void:
 	area_id = id
 	town = null
 	if Areas.is_city(id):
-		town = TownScript.new(self, id)
+		town = (Town2 if id in ["URBUS", "ARCHOS"] else TownScript).new(self, id)
 		area = Areas.city_area(id)
 	else:
 		area = Areas.AREAS[id]
@@ -122,6 +125,13 @@ func build(id: String, q: int) -> void:
 		_make_spawns()
 	_make_minimap()
 	_make_grass_resources()
+	_weather = Biomes.weather(self) if town == null else null
+	if _weather:
+		_weather_y = _weather.position.y
+		add_child(_weather)
+
+var _weather: CPUParticles3D = null
+var _weather_y := 0.0
 
 func _setup_pond() -> void:
 	pond = {}
@@ -142,8 +152,10 @@ func _place_gates() -> void:
 		var hz := H * 0.5 - 18.0
 		var s: float = min(hx / max(abs(d.x), 0.0001), hz / max(abs(d.y), 0.0001))
 		var p := Vector3(d.x * s, 0.0, d.y * s)
-		if nb == "PASTURE":
-			p = Vector3(W * 0.28, 0.0, -H * 0.5 + 20.0)
+		var st = Areas.STAIRS.get(area_id + ">" + nb)
+		if st != null:
+			p = Vector3(st.x * W, 0.0, st.y * H - signf(st.y) * 24.0)
+			d = Vector2(0, signf(st.y))
 		if area["biome"] == "dungeon":
 			p = Vector3(W * 0.5 - 14.0, 0.0, H * 0.35)
 		if town and town.gate_pos.has(nb):
@@ -153,7 +165,7 @@ func _place_gates() -> void:
 		for g in gates:
 			if (g["pos"] as Vector3).distance_to(p) < 30.0:
 				p += Vector3(-d.y, 0, d.x) * 34.0
-		gates.append({"id": nb, "pos": p, "locked": nb in locked, "city": not Areas.is_field(nb), "node": null})
+		gates.append({"id": nb, "pos": p, "locked": nb in locked, "city": not Areas.is_field(nb), "node": null, "stair": st != null})
 
 # ---------------------------------------------------------------------------
 # Tinggi tanah & jalan
@@ -193,12 +205,40 @@ func _build_paths_and_heights() -> void:
 	if not pond.is_empty():
 		# permukaan air sedikit di bawah tanah sekitar kolam
 		water_level = _raw_height(pond["c"].x, pond["c"].y, biome, amp) - 1.2
+	var cliffs := Biomes.RELIEF.has(biome)
+	# celah tebing dari tiap kamp boss ke titik terbuka terdekat (jalan, zona, atau alun-alun)
+	var clear_segs := segs.duplicate()
+	if cliffs:
+		for b in area["bosses"]:
+			var bp := Vector2((b[2] - 0.5) * W, (b[3] - 0.5) * H)
+			var best := Vector2(hub.x, hub.z)
+			for z in area["zones"]:
+				var zp := Vector2((z[1] - 0.5) * W, (z[2] - 0.5) * H)
+				if zp.distance_to(bp) < best.distance_to(bp):
+					best = zp
+			clear_segs.append([bp, best])
 	for iz in nz:
 		var z := -H * 0.5 + iz * RES
 		for ix in nx:
 			var x := -W * 0.5 + ix * RES
 			var p := Vector2(x, z)
 			var h := _raw_height(x, z, biome, amp)
+			if cliffs:
+				var rl := Biomes.relief(biome, _noise, x, z)
+				if rl > 0.05:
+					# tebing hanya di luar jalan, zona, gerbang, kamp boss, dan danau
+					var od := 999.0
+					for s in clear_segs:
+						od = minf(od, _seg_dist(p, s[0], s[1]) - 5.0)
+					for f in flat:
+						od = minf(od, p.distance_to(f[0]) - float(f[1]) * 1.7)
+					if not pond.is_empty():
+						od = minf(od, (Vector2((x - pond["c"].x) / pond["rx"], (z - pond["c"].y) / pond["rz"]).length() - 1.45) * float(pond["rz"]))
+					h += rl * smoothstep(1.0, 9.0, od)
+			if area_id == "FALLS" and not pond.is_empty():
+				# dinding tebing di belakang air terjun
+				var fz: float = pond["c"].y - float(pond["rz"]) * 1.05
+				h = lerpf(h, maxf(h, 17.0), smoothstep(1.5, -1.5, z - fz + 1.0) * smoothstep(58.0, 48.0, absf(x - pond["c"].x)) * smoothstep(-30.0, -18.0, z - fz))
 			# jalan tanah
 			var pm := 0.0
 			if biome != "dungeon":
@@ -574,6 +614,9 @@ func find_path(from: Vector3, to: Vector3) -> Array:
 func _palette() -> Dictionary:
 	if town:
 		return town.palette()
+	var bp := Biomes.palette(area["biome"])
+	if not bp.is_empty():
+		return bp
 	match area["biome"]:
 		"lake":
 			return {"top": Color(0.25, 0.5, 0.92), "hor": Color(0.72, 0.86, 0.98), "sun": Color(1.0, 0.96, 0.88), "fog": Color(0.75, 0.86, 0.96), "fogd": 0.0035,
@@ -594,6 +637,13 @@ func _palette() -> Dictionary:
 			return {"top": Color(0.36, 0.50, 0.74), "hor": Color(0.82, 0.84, 0.88), "sun": Color(1.0, 0.94, 0.86), "fog": Color(0.80, 0.82, 0.86), "fogd": 0.005,
 				"ga": Color(0.40, 0.50, 0.28), "gb": Color(0.52, 0.54, 0.34), "dirt": Color(0.50, 0.40, 0.30), "rock": Color(0.50, 0.50, 0.52), "sand": Color(0.72, 0.68, 0.6)}
 		"dungeon":
+			match str(area.get("tone", "")):
+				"red":
+					return {"top": Color(0.08, 0.03, 0.03), "hor": Color(0.16, 0.07, 0.05), "sun": Color(1.0, 0.6, 0.4), "fog": Color(0.15, 0.06, 0.04), "fogd": 0.018,
+						"ga": Color(0.5, 0.3, 0.24), "gb": Color(0.5, 0.34, 0.28), "dirt": Color(0.5, 0.32, 0.26), "rock": Color(0.5, 0.28, 0.22), "sand": Color(0.6, 0.4, 0.3)}
+				"root":
+					return {"top": Color(0.03, 0.06, 0.04), "hor": Color(0.07, 0.13, 0.08), "sun": Color(0.7, 1.0, 0.7), "fog": Color(0.05, 0.11, 0.07), "fogd": 0.018,
+						"ga": Color(0.34, 0.42, 0.32), "gb": Color(0.38, 0.46, 0.34), "dirt": Color(0.34, 0.38, 0.30), "rock": Color(0.34, 0.40, 0.32), "sand": Color(0.4, 0.45, 0.36)}
 			return {"top": Color(0.05, 0.05, 0.08), "hor": Color(0.12, 0.10, 0.10), "sun": Color(1.0, 0.72, 0.48), "fog": Color(0.10, 0.08, 0.07), "fogd": 0.02,
 				"ga": Color(0.42, 0.40, 0.38), "gb": Color(0.48, 0.45, 0.42), "dirt": Color(0.40, 0.36, 0.32), "rock": Color(0.36, 0.34, 0.33), "sand": Color(0.5, 0.45, 0.4)}
 		_:
@@ -618,9 +668,13 @@ func _build_environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if area["biome"] != "dungeon" else Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.55, 0.52, 0.56)
-	env.ambient_light_energy = 0.7 if area["biome"] != "dungeon" else 1.1
+	env.ambient_light_energy = float(pal.get("amb", 0.7)) if area["biome"] != "dungeon" else 1.1
+	if pal.has("night"):
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = (pal["hor"] as Color).lerp(Color(0.6, 0.62, 0.7), 0.45)
+		sky_mat.sun_angle_max = 4.0
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.62 if area["biome"] != "dungeon" else 1.25
+	env.tonemap_exposure = float(pal.get("exp", 0.62)) if area["biome"] != "dungeon" else 1.25
 	env.tonemap_white = 2.2
 	env.glow_enabled = quality >= 1
 	env.glow_intensity = 0.5
@@ -631,14 +685,14 @@ func _build_environment() -> void:
 	env.fog_density = pal["fogd"] * (0.55 if area["biome"] != "dungeon" else 1.0)
 	env.fog_sky_affect = 0.35
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.06
+	env.adjustment_saturation = float(pal.get("sat", 1.06))
 	env.adjustment_contrast = 1.06
 	env_node = WorldEnvironment.new()
 	env_node.environment = env
 	add_child(env_node)
 	sun = DirectionalLight3D.new()
 	sun.light_color = pal["sun"]
-	sun.light_energy = 1.5 if area["biome"] != "dungeon" else 0.25
+	sun.light_energy = float(pal.get("sune", 1.5)) if area["biome"] != "dungeon" else 0.25
 	sun.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
 	sun.shadow_enabled = quality >= 1
 	sun.directional_shadow_max_distance = 70.0 if quality >= 2 else 45.0
@@ -671,6 +725,7 @@ func _build_terrain_mesh() -> void:
 	var idx := PackedInt32Array()
 	verts.resize(nx * nz); norms.resize(nx * nz); cols.resize(nx * nz)
 	var snow: bool = area["biome"] == "lair"
+	var white: bool = area["biome"] == "snow"
 	for iz in nz:
 		var z := -H * 0.5 + iz * RES
 		for ix in nx:
@@ -686,6 +741,8 @@ func _build_terrain_mesh() -> void:
 			var s := 0.0
 			if snow:
 				s = clamp((h - 13.0) / 6.0, 0.0, 1.0)
+			elif white:
+				s = 1.0 - path_mask[i] * 0.75
 			elif area["biome"] == "highland" or area["biome"] == "hive":
 				s = 0.0
 			# pasir hanya di tepi kolam / danau
@@ -753,6 +810,7 @@ func _terrain_material(pal: Dictionary) -> ShaderMaterial:
 	mat.set_shader_parameter("dirt_t", Surf.tex("dirt_c"))
 	mat.set_shader_parameter("rock_t", Surf.tex("rock_c"))
 	mat.set_shader_parameter("sand_t", Surf.tex("sand_c"))
+	ground = str(pal.get("ground", ground))
 	var pave: String = "flag" if area["biome"] == "dungeon" else "cobble"
 	mat.set_shader_parameter("pave_t", Surf.tex(pave + "_c"))
 	mat.set_shader_parameter("pave_n", Surf.tex(pave + "_n"))
@@ -943,6 +1001,10 @@ func _build_water() -> void:
 	if area["biome"] == "hive":
 		mat.set_shader_parameter("deep", Color(0.55, 0.32, 0.04))
 		mat.set_shader_parameter("shallow", Color(0.95, 0.68, 0.18))
+	var wp := _palette()
+	if wp.has("deep"):
+		mat.set_shader_parameter("deep", wp["deep"])
+		mat.set_shader_parameter("shallow", wp["shallow"])
 	pm.material = mat
 	var mi := MeshInstance3D.new()
 	mi.mesh = pm
@@ -1094,11 +1156,11 @@ func _scatter_nature() -> void:
 		if forest.get_noise_2d(x * 0.35, z * 0.35) < -0.15 or not _free_spot(x, z, 1.0):
 			continue
 		bushes.append(_xf(x, z, rng.randf_range(0.7, 1.5), rng.randf() * TAU, 0.1))
-	Trees.multi(self, "bush", bushes, false)
+	Trees.multi(self, "bush", [] if area["biome"] in ["snow", "mesa", "moon", "elfwood"] else bushes, false)
 	# Batu besar, sering bergerombol
 	var rocks := {"rock_a": [], "rock_b": [], "rock_c": [], "rock_s": []}
 	var big := ["rock_a", "rock_b", "rock_c"]
-	var rc := 80 if area["biome"] in ["highland", "hive", "lair", "ruins"] else 40
+	var rc := 80 if area["biome"] in ["highland", "hive", "lair", "ruins", "mesa", "crystal", "snow", "falls"] else 40
 	for i in rc:
 		var x := rng.randf_range(-W * 0.5 + 16.0, W * 0.5 - 16.0)
 		var z := rng.randf_range(-H * 0.5 + 16.0, H * 0.5 - 16.0)
@@ -1117,13 +1179,15 @@ func _scatter_nature() -> void:
 
 func _place_rocks(rocks: Dictionary) -> void:
 	var rk: Color = _palette()["rock"]
-	var moss := 0.15 if area["biome"] in ["highland", "hive"] else (0.9 if area["biome"] == "forest" else 0.55)
+	var moss := 0.15 if area["biome"] in ["highland", "hive", "crystal"] else (0.9 if area["biome"] in ["forest", "giantwood", "marsh"] else (0.0 if area["biome"] in ["mesa", "snow", "steppe"] else 0.55))
 	for k in rocks:
 		Trees.rocks(self, k, rocks[k], Color(rk.r * 1.1, rk.g * 1.1, rk.b * 1.1), moss, quality >= 1)
 
 ## Jenis pohon sesuai bioma (acak berbobot).
 func _tree_kind() -> String:
 	var r := rng.randf()
+	if not Biomes.palette(area["biome"]).is_empty():
+		return Biomes.tree_kind(area["biome"], r)
 	match area["biome"]:
 		"highland": return "pine" if r < 0.7 else "autumn"
 		"ruins": return "dark" if r < 0.5 else ("oak" if r < 0.8 else "autumn")
@@ -1248,7 +1312,8 @@ func _build_backdrop() -> void:
 	var tall := 1.0
 	match area["biome"]:
 		"meadow", "lake": tall = 0.75
-		"highland", "lair": tall = 1.3
+		"highland", "lair", "snow", "crystal": tall = 1.3
+		"steppe", "moon", "marsh": tall = 0.75
 	var hs := PackedFloat32Array()
 	hs.resize(cx * cz)
 	var sea := area_id == "PORT"
@@ -1271,7 +1336,9 @@ func _build_backdrop() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var remap := {}
 	var pines := []
-	var snow_h := 34.0 if area["biome"] == "lair" else 58.0
+	var snow_h: float = {"lair": 34.0, "snow": -40.0, "mesa": 900.0, "marsh": 900.0, "web": 900.0, "elfwood": 900.0, "steppe": 80.0}.get(area["biome"], 58.0)
+	if area_id == "URBUS":
+		snow_h = 900.0
 	var add := func(ix: int, iz: int) -> int:
 		var k := iz * cx + ix
 		if not remap.has(k):
@@ -1312,7 +1379,9 @@ func _build_backdrop() -> void:
 	mi.material_override = _ground_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	Trees.far_only(self, "pine" if area["biome"] != "hive" else "autumn", pines)
+	if area["biome"] == "mesa" or area_id == "URBUS":
+		pines.clear()
+	Trees.far_only(self, {"hive": "autumn", "steppe": "autumn", "snow": "snowpine", "elfwood": "violet", "moon": "silver", "web": "dark"}.get(area["biome"], "pine"), pines)
 	_build_clouds()
 
 const CLOUD_SHADER := """
@@ -1355,7 +1424,7 @@ func _build_clouds() -> void:
 	mat.shader = sh
 	mat.render_priority = -10
 	mat.set_shader_parameter("noise_tex", _noise_texture(0.012, 21))
-	mat.set_shader_parameter("lit", Color(1, 1, 1).lerp(pal["sun"], 0.5))
+	mat.set_shader_parameter("lit", (pal["hor"] as Color).lerp(pal["sun"], 0.12).lightened(0.08) if pal.has("night") or float(pal.get("sune", 1.5)) < 1.0 else Color(1, 1, 1).lerp(pal["sun"], 0.5))
 	mat.set_shader_parameter("shade", (pal["top"] as Color).lerp(pal["hor"], 0.65).darkened(0.12))
 	mat.set_shader_parameter("cover", 0.44 if area["biome"] in ["ruins", "lair", "forest"] or area_id == "FORTRESS" else 0.52)
 	sm.material = mat
@@ -1367,6 +1436,10 @@ func _build_clouds() -> void:
 	add_child(mi)
 
 func _process(delta: float) -> void:
+	if _weather:
+		var vc := get_viewport().get_camera_3d()
+		if vc:
+			_weather.position = vc.global_position - vc.global_transform.basis.z * 10.0 + Vector3(0, _weather_y, 0)
 	_nav_fill(3)
 	if town:
 		town.update(delta)
@@ -1416,6 +1489,7 @@ func _prim(mesh: PrimitiveMesh, mat: Material, pos: Vector3, rot := Vector3.ZERO
 
 func _build_landmarks() -> void:
 	var h := hub
+	Biomes.landmarks(self)
 	match area["biome"]:
 		"meadow":
 			# Desa kecil berkincir di dekat kolam (seperti padang Perfect World)
@@ -1623,7 +1697,8 @@ func _build_dungeon() -> void:
 	var cells := 10
 	var cs := W / cells
 	var seed_rng := RandomNumberGenerator.new()
-	seed_rng.seed = 7171
+	seed_rng.seed = {"DUNGEON": 7171, "LABYRINTH2": 2417, "LABYRINTH3": 3391}.get(area_id, 7171)
+	var tone := str(area.get("tone", ""))
 	var visited := {}
 	var open := {}  # "x,y,dir" dinding terbuka
 	var stack := [Vector2i(cells - 1, cells - 2)]
@@ -1650,7 +1725,7 @@ func _build_dungeon() -> void:
 			if y == 0: open[_edge_key(Vector2i(x, 0), Vector2i(x, 1))] = true
 	# pintu ruang boss di tengah
 	open[_edge_key(Vector2i(cells / 2, 1), Vector2i(cells / 2, 2))] = true
-	var wall_mat := Surf.mat("fieldstone", Color(0.66, 0.60, 0.53))
+	var wall_mat := Surf.mat("fieldstone", {"red": Color(0.56, 0.38, 0.32), "root": Color(0.46, 0.50, 0.42)}.get(tone, Color(0.66, 0.60, 0.53)))
 	var wh := 9.0
 	var th := 2.0
 	var boxes := []
@@ -1694,28 +1769,61 @@ func _build_dungeon() -> void:
 		var sm := SphereMesh.new(); sm.radius = 0.25; sm.height = 0.5
 		var fm := StandardMaterial3D.new()
 		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fm.albedo_color = Color(1.0, 0.7, 0.3)
+		fm.albedo_color = {"root": Color(0.55, 1.0, 0.45), "red": Color(1.0, 0.45, 0.2)}.get(tone, Color(1.0, 0.7, 0.3))
 		sm.material = fm
 		flame.mesh = sm
 		flame.position = p
 		add_child(flame)
 		if lit < 14:
 			var l := OmniLight3D.new()
-			l.light_color = Color(1.0, 0.62, 0.3)
+			l.light_color = {"root": Color(0.5, 1.0, 0.45), "red": Color(1.0, 0.42, 0.2)}.get(tone, Color(1.0, 0.62, 0.3))
 			l.light_energy = 2.4
 			l.omni_range = 16.0
 			l.position = p
 			add_child(l)
 			lit += 1
+	if tone == "root":
+		_dungeon_roots(boxes, seed_rng)
 	# Takhta boss
 	var throne := _toon(Color(0.5, 0.1, 0.1))
 	_prim(BoxMesh.new(), throne, Vector3(0, 1.5, -H * 0.5 + 8.0), Vector3.ZERO, Vector3(8.0, 3.0, 3.0))
 	var boss_light := OmniLight3D.new()
-	boss_light.light_color = Color(1.0, 0.3, 0.2)
+	boss_light.light_color = Color(0.5, 1.0, 0.3) if tone == "root" else Color(1.0, 0.3, 0.2)
 	boss_light.light_energy = 3.0
 	boss_light.omni_range = 30.0
 	boss_light.position = Vector3(0, 6.0, -H * 0.5 + 20.0)
 	add_child(boss_light)
+
+## Akar raksasa yang melilit dinding labirin Floor 3.
+func _dungeon_roots(boxes: Array, r: RandomNumberGenerator) -> void:
+	var st := CylinderMesh.new()
+	st.top_radius = 0.5
+	st.bottom_radius = 0.5
+	st.height = 1.0
+	st.radial_segments = 7
+	st.rings = 1
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.34, 0.26, 0.18)
+	m.albedo_texture = Surf.tex("bark_c")
+	m.roughness = 0.95
+	st.material = m
+	var xfs := []
+	for b in boxes:
+		if r.randf() < 0.45:
+			continue
+		var rc: Rect2 = b
+		var along := Vector3(1, 0, 0) if rc.size.x > rc.size.y else Vector3(0, 0, 1)
+		var side := Vector3(along.z, 0, along.x) * (1.25 if r.randf() < 0.5 else -1.25)
+		var c := Vector3(rc.get_center().x, 0, rc.get_center().y) + side
+		var half: float = maxf(rc.size.x, rc.size.y) * 0.5
+		var prev := c - along * half + Vector3(0, r.randf_range(0.0, 2.0), 0)
+		for i in 7:
+			var nx3 := c + along * (-half + half * 2.0 * (i + 1) / 7.0) + Vector3(0, r.randf_range(0.5, 8.0), 0)
+			var d := nx3 - prev
+			var th := r.randf_range(0.35, 0.75)
+			xfs.append(Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis().scaled(Vector3(th, d.length() * 1.06, th)), (prev + nx3) * 0.5))
+			prev = nx3
+	Biomes.many(self, st, xfs, false)
 
 func _edge_key(a: Vector2i, b: Vector2i) -> String:
 	var p := a if (a.x < b.x or (a.x == b.x and a.y < b.y)) else b
@@ -1736,6 +1844,8 @@ func _hub_flags() -> void:
 func _build_gates() -> void:
 	_hub_flags()
 	for g in gates:
+		if bool(g.get("stair", false)):
+			Biomes.stair_gate(self, g)
 		var root := Node3D.new()
 		root.position = g["pos"]
 		add_child(root)
@@ -1826,7 +1936,7 @@ func _make_spawns() -> void:
 				var x := c.x + cos(a) * r
 				var zz := c.z + sin(a) * r * 0.8
 				if walkable(x, zz) and not blocked_by_solid(Vector2(x, zz), 1.0):
-					spawn_points.append({"mob": z[3], "level": level + rng.randi_range(-1, 1), "pos": Vector3(x, height_at(x, zz), zz), "zone": z[0]})
+					spawn_points.append({"mob": z[3], "level": level + rng.randi_range(-1, 1), "pos": Vector3(x, height_at(x, zz), zz), "zone": z[0], "elite": rng.randf() < float({2: 0.10, 3: 0.14}.get(Floors.floor_of(area_id), 0.0))})
 					break
 	for b in area["bosses"]:
 		var x: float = (b[2] - 0.5) * W
@@ -1842,7 +1952,7 @@ func _make_spawns() -> void:
 				var r := rng.randf_range(5.5, 13.0) * (1.4 if b[4] == 2 else 1.0)
 				var q := Vector2(x + cos(a) * r, zz + sin(a) * r)
 				if walkable(q.x, q.y) and not blocked_by_solid(q, 0.8):
-					var mob: String = "kobold" if b[1] == "chief" else str(b[1])
+					var mob: String = {"chief": "kobold", "taurus_king": "taurus", "nerius": "golem"}.get(b[1], str(b[1]))
 					spawn_points.append({"mob": mob, "level": level - 1 + rng.randi_range(-1, 1), "pos": Vector3(q.x, height_at(q.x, q.y), q.y), "zone": b[0]})
 					break
 
@@ -1967,8 +2077,8 @@ func _make_grass_resources() -> void:
 	sh.code = GRASS_SHADER
 	_grass_mat = ShaderMaterial.new()
 	_grass_mat.shader = sh
-	_grass_mat.set_shader_parameter("base_col", _natural(pal["ga"]))
-	_grass_mat.set_shader_parameter("tip_col", _natural(pal["gb"]).lightened(0.08))
+	_grass_mat.set_shader_parameter("base_col", _natural(pal.get("ta", pal["ga"])))
+	_grass_mat.set_shader_parameter("tip_col", _natural(pal.get("tb", pal["gb"])).lightened(0.08))
 	_grass_mesh.surface_set_material(0, _grass_mat)
 	_grass_far_mesh = _far_clump()
 	_grass_far_mesh.surface_set_material(0, _grass_mat)
@@ -1976,7 +2086,7 @@ func _make_grass_resources() -> void:
 	_flower_meshes.clear()
 	var fsh := Shader.new()
 	fsh.code = FLOWER_SHADER
-	for c in [Color(0.45, 0.6, 1.0), Color(1.0, 0.85, 0.2), Color(1.0, 0.95, 0.95), Color(0.95, 0.45, 0.7)]:
+	for c in pal.get("petals", [Color(0.45, 0.6, 1.0), Color(1.0, 0.85, 0.2), Color(1.0, 0.95, 0.95), Color(0.95, 0.45, 0.7)]):
 		var m := _flower_mesh()
 		var fm := ShaderMaterial.new()
 		fm.shader = fsh
@@ -2030,6 +2140,8 @@ func _build_grass_chunk(k: Vector2i) -> Array:
 	var x0 := k.x * GRASS_CHUNK
 	var z0 := k.y * GRASS_CHUNK
 	var per := 1100 if quality >= 2 else (650 if quality == 1 else 260)
+	per = int(per * float(area.get("grass", 1.0)))
+	var tallg := float(_palette().get("gh", 1.0)) if not town else 1.0
 	var xfs := []
 	var fls := [[], [], [], []]
 	var flowers: float = area["flowers"]
@@ -2049,7 +2161,7 @@ func _build_grass_chunk(k: Vector2i) -> Array:
 		if nrm.y < 0.8:
 			continue
 		var s := r.randf_range(0.7, 1.35)
-		var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.8, 1.3), s))
+		var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.8, 1.3) * tallg, s))
 		xfs.append(Transform3D(b, Vector3(x, y - 0.05, z)))
 		# bunga berkelompok
 		if flowers > 0.0 and i % 4 == 0:

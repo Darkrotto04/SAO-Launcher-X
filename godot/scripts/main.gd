@@ -10,6 +10,7 @@ const MonsterScript = preload("res://scripts/monster.gd")
 const CamScript = preload("res://scripts/cam.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const InteriorScript = preload("res://scripts/interior.gd")
+const Floors = preload("res://scripts/floors.gd")
 
 const GATE_R := 3.4
 const GATE_TIME := 1.6
@@ -38,7 +39,8 @@ var _hitstop := 0.0
 var _kills := 0
 
 # mode uji
-var _smoke_order := ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "PLAINS", "LAKE", "MINES", "RUINS", "WOODS", "HIVE", "LAIR", "DUNGEON"]
+var _smoke_order := ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "PLAINS", "LAKE", "MINES", "RUINS", "WOODS", "HIVE", "LAIR", "DUNGEON",
+	"URBUS", "PASTURE", "MESA", "CANYON", "MARSH", "VALLEY", "GORGE", "LABYRINTH2", "ARCHOS", "GLADE", "FALLS", "MOOR", "FROST", "HOLLOW", "ELFWOOD", "LABYRINTH3"]
 var interact_label := ""
 var interact_button := "MASUK"
 var _interact_item: Dictionary = {}
@@ -143,6 +145,9 @@ func _ready() -> void:
 		party = pt
 	var start := str(Bridge.session.get("area", "PLAINS"))
 	if Bridge.smoke:
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--areas="):
+				_smoke_order = Array(arg.substr(8).split(","))
 		start = _smoke_order[0]
 	if not Areas.is_field(start) and not Areas.is_city(start):
 		start = "PLAINS"
@@ -205,7 +210,8 @@ func load_area(id: String, from: String) -> void:
 		player.set("world", world)
 	p_def = int(player.get("defense"))
 	for sp in world.get("spawn_points"):
-		_spawn(Areas.mob_stats(sp["mob"], int(sp["level"])), sp["pos"])
+		var ms := Areas.mob_stats(sp["mob"], int(sp["level"]))
+		_spawn(Areas.make_elite(ms) if bool(sp.get("elite", false)) else ms, sp["pos"])
 	for bp in world.get("boss_points"):
 		_spawn(bp["stats"], bp["pos"])
 	npcs.enter(world, id)
@@ -461,7 +467,7 @@ func set_auto(on: bool) -> void:
 func _auto_quest() -> Dictionary:
 	var best := {}
 	for q in quests:
-		if int(q.get("floor", 1)) > 1 or str(q.get("type", "")) != "KILL" or int(q.get("prog", 0)) >= int(q.get("count", 1)):
+		if not (int(q.get("floor", 1)) in Floors.READY_3D) or str(q.get("type", "")) != "KILL" or int(q.get("prog", 0)) >= int(q.get("count", 1)):
 			continue
 		if best.is_empty() or str(q.get("cat", "")) == "MAIN" and str(best.get("cat", "")) != "MAIN":
 			best = q
@@ -1608,7 +1614,7 @@ func _leave_buildings() -> void:
 var _quest_goal: Dictionary = {}
 
 func go_quest(q: Dictionary) -> void:
-	if int(q.get("floor", 1)) > 1:
+	if not (int(q.get("floor", 1)) in Floors.READY_3D):
 		hud.toast(Bridge.t("Lantai ini belum tersedia di dunia 3D") + " (F%d)" % int(q["floor"]))
 		return
 	_leave_buildings()
@@ -1857,6 +1863,36 @@ func bag_remove_many(list: Array, sell: bool) -> void:
 		hud.toast("%s: %d" % [Bridge.t("Dibuang"), count])
 
 var _sync_t := 0.0
+var _summons: Array = []
+
+## Boss memanggil pengawal; ditambahkan setelah semua monster dihitung (daftar tidak berubah di tengah jalan).
+func summon(mob: String, n: int, at: Vector3, level: int) -> void:
+	for i in n:
+		var a := i * TAU / n + randf()
+		var p := at + Vector3(cos(a), 0, sin(a)) * 6.0
+		if world.call("walkable", p.x, p.z) and not world.call("blocked_by_solid", Vector2(p.x, p.z), 0.8):
+			p.y = float(world.call("height_at", p.x, p.z))
+			_summons.append([mob, level, p])
+
+func _flush_summons() -> void:
+	if _summons.is_empty():
+		return
+	for i in range(monsters.size() - 1, -1, -1):
+		var m: Node3D = monsters[i]
+		if m.get("summoned") and not m.get("alive"):
+			monsters.remove_at(i)
+			m.queue_free()
+	for q in _summons:
+		if monsters.size() > 140:
+			break
+		_spawn(Areas.mob_stats(q[0], int(q[1])), q[2])
+		var m: Node3D = monsters[-1]
+		m.set("summoned", true)
+		m.set("state", "chase")
+		m.set("engaged", true)
+		fx.call("burst", m.position + Vector3(0, 1, 0), Color(1.0, 0.4, 0.2), 20, 5.0)
+	_summons.clear()
+
 
 func on_player_dead() -> void:
 	revive_t = REVIVE_TIME
@@ -1910,6 +1946,7 @@ func _process(delta: float) -> void:
 				mn.call("update", delta * 3.0, player)
 			continue
 		mn.call("update", delta, player)
+	_flush_summons()
 	_update_pet(delta)
 	if mount_out:
 		mount_out.visible = _stack.is_empty()
@@ -2171,11 +2208,19 @@ func _smoke_step() -> void:
 		for m in monsters:
 			var mn: Node3D = m
 			var d := mn.position.distance_to(player.position)
+			# Floor 2-3: periksa boss utama area, termasuk fase boss lantai
+			if Floors.floor_of(area_id) > 1:
+				d -= 5000.0 * int(mn.get("rank"))
 			if mn.get("alive") and d < bd:
 				bd = d
 				best = mn
 		if best:
 			var off := Vector3(2.0, 0, 0)
+			if int(best.get("rank")) > 0:
+				off = Vector3(0, 0, 7.0)
+				player.set("atk", 40)
+				if int((best.get("stats") as Dictionary).get("final", 0)) > 0:
+					best.set("hp", int(int(best.get("max_hp")) * 0.6))
 			player.call("place_at", best.position + off, atan2(-off.x, -off.z))
 			cam.call("snap", player.position, player.get("yaw"))
 	elif _smoke_f > 14 and _smoke_f < 70:

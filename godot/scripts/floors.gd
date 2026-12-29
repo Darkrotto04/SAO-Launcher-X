@@ -47,7 +47,7 @@ const LINKS := [
 ]
 
 ## Lantai yang sudah punya dunia 3D.
-const READY_3D := [1]
+const READY_3D := [1, 2, 3]
 
 static func floor_of(id: String) -> int:
 	for f in NODES:

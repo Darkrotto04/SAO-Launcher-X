@@ -1,11 +1,11 @@
 extends RefCounted
-## Data Floor 1 untuk dunia 3D. Sama dengan FieldRegions.kt (2D): nama, level, sub-zona, mini boss,
+## Data Floor 1-3 untuk dunia 3D. Sama dengan FieldRegions.kt (2D): nama, level, sub-zona, mini boss,
 ## boss utama, kolam, posisi di peta dunia (arah gerbang) dan tetangga.
 
 const W := 420.0   # lebar area (m)
 const H := 300.0   # panjang area (m)
 
-## Statistik dasar monster Floor 1 (Bestiary.floor1): hp, atk, def, exp, gold, level dasar.
+## Statistik dasar monster (Bestiary): hp, atk, def, exp, gold, level dasar.
 const MOBS := {
 	"boar": {"name": "Wild Boar", "lv": 1, "hp": 60, "atk": 10, "def": 3, "exp": 20, "col": 15},
 	"slime": {"name": "Blue Slime", "lv": 2, "hp": 75, "atk": 12, "def": 2, "exp": 28, "col": 18},
@@ -14,25 +14,52 @@ const MOBS := {
 	"kobold": {"name": "Kobold Scout", "lv": 5, "hp": 140, "atk": 21, "def": 8, "exp": 70, "col": 40, "drop": "steel_rapier", "chance": 0.10},
 	"treant": {"name": "Little Treant", "lv": 7, "hp": 200, "atk": 25, "def": 11, "exp": 110, "col": 60, "drop": "sage_pendant", "chance": 0.10},
 	"chief": {"name": "Kobold Chieftain", "lv": 9, "hp": 380, "atk": 32, "def": 14, "exp": 260, "col": 180, "drop": "iron_helm", "chance": 0.35},
+	# Floor 2 dan 3 ("f" = lantai, pengali lihat HARD)
+	"bull": {"name": "Thunder Bull", "f": 2, "lv": 28, "hp": 800, "atk": 78, "def": 28, "exp": 820, "col": 420},
+	"toad": {"name": "Mire Toad", "f": 2, "lv": 28, "hp": 700, "atk": 70, "def": 22, "exp": 760, "col": 380},
+	"lizard": {"name": "Stone Lizard", "f": 2, "lv": 29, "hp": 880, "atk": 74, "def": 36, "exp": 880, "col": 440},
+	"scorpion": {"name": "Red Scorpion", "f": 2, "lv": 30, "hp": 760, "atk": 88, "def": 30, "exp": 920, "col": 460},
+	"taurus": {"name": "Taurus Warrior", "f": 2, "lv": 32, "hp": 1050, "atk": 95, "def": 40, "exp": 1150, "col": 600},
+	"taurus_king": {"name": "Taurus King", "f": 2, "lv": 40, "hp": 3000, "atk": 130, "def": 55, "exp": 3500, "col": 2500},
+	"nepenthes": {"name": "Nepenthes Raksasa", "f": 3, "lv": 48, "hp": 1500, "atk": 125, "def": 48, "exp": 1900, "col": 900},
+	"wisp": {"name": "Roh Hutan", "f": 3, "lv": 49, "hp": 1250, "atk": 140, "def": 40, "exp": 1950, "col": 950},
+	"spider": {"name": "Laba-laba Tebing", "f": 3, "lv": 50, "hp": 1450, "atk": 150, "def": 50, "exp": 2100, "col": 1000},
+	"gargoyle": {"name": "Gargoyle Batu", "f": 3, "lv": 52, "hp": 1800, "atk": 145, "def": 70, "exp": 2300, "col": 1100},
+	"dark_elf": {"name": "Peri Gelap", "f": 3, "lv": 54, "hp": 1700, "atk": 165, "def": 60, "exp": 2500, "col": 1250},
+	"golem": {"name": "Golem Kristal", "f": 3, "lv": 56, "hp": 2300, "atk": 160, "def": 85, "exp": 2700, "col": 1350},
+	"nerius": {"name": "Nerius, Raja Treant", "f": 3, "lv": 64, "hp": 6000, "atk": 210, "def": 90, "exp": 8000, "col": 6000},
 }
+
+## Pengali kesulitan per lantai: hp, atk, def, hadiah (sama dengan HARD_* di FieldEngine.kt).
+const HARD := {1: [1.0, 1.0, 1.0, 1.0], 2: [1.2, 1.15, 1.1, 1.2], 3: [1.45, 1.3, 1.2, 1.45]}
 
 ## Posisi di peta dunia (0..1) untuk arah gerbang.
 const MAP := {
 	"TOWN": Vector2(0.50, 0.84), "PORT": Vector2(0.86, 0.42), "FORTRESS": Vector2(0.14, 0.50), "SYLVARIA": Vector2(0.54, 0.26),
 	"PLAINS": Vector2(0.48, 0.62), "MINES": Vector2(0.80, 0.70), "RUINS": Vector2(0.30, 0.64), "LAKE": Vector2(0.66, 0.54),
 	"HIVE": Vector2(0.78, 0.50), "WOODS": Vector2(0.40, 0.42), "DUNGEON": Vector2(0.14, 0.14), "LAIR": Vector2(0.26, 0.20),
-	"PASTURE": Vector2(0.30, -0.4),
+	"URBUS": Vector2(0.52, 0.84), "PASTURE": Vector2(0.50, 0.60), "MESA": Vector2(0.22, 0.62), "CANYON": Vector2(0.80, 0.66),
+	"MARSH": Vector2(0.80, 0.34), "VALLEY": Vector2(0.48, 0.38), "GORGE": Vector2(0.20, 0.30), "LABYRINTH2": Vector2(0.40, 0.12),
+	"ARCHOS": Vector2(0.50, 0.52), "GLADE": Vector2(0.50, 0.88), "FALLS": Vector2(0.84, 0.70), "MOOR": Vector2(0.16, 0.70),
+	"FROST": Vector2(0.84, 0.30), "HOLLOW": Vector2(0.18, 0.32), "ELFWOOD": Vector2(0.58, 0.18), "LABYRINTH3": Vector2(0.30, 0.10),
 }
 
-const CITY_NAMES := {
-	"TOWN": "Kota Dawnhold", "PORT": "Pelabuhan Marisa", "FORTRESS": "Benteng Ironcrest", "SYLVARIA": "Desa Sylvaria",
-	"PASTURE": "Tangga Aincrad · Floor 2",
+const CITY_NAMES := CITIES
+
+## Tangga antar lantai: posisi gerbang (fraksi peta, 0.5 = tepi) di area asal menuju area tujuan.
+const STAIRS := {
+	"LAIR>PASTURE": Vector2(0.28, -0.5), "PASTURE>LAIR": Vector2(-0.26, 0.5),
+	"GORGE>GLADE": Vector2(-0.16, -0.5), "GLADE>GORGE": Vector2(-0.20, 0.5),
 }
 
 const LINKS := [
 	["TOWN", "PLAINS"], ["PLAINS", "MINES"], ["MINES", "PORT"], ["PLAINS", "WOODS"], ["WOODS", "LAIR"], ["WOODS", "FORTRESS"],
 	["PLAINS", "RUINS"], ["PLAINS", "LAKE"], ["LAKE", "PORT"], ["WOODS", "SYLVARIA"], ["SYLVARIA", "LAIR"], ["LAKE", "HIVE"],
 	["LAIR", "DUNGEON"], ["LAIR", "PASTURE"],
+	["URBUS", "PASTURE"], ["URBUS", "CANYON"], ["PASTURE", "MESA"], ["PASTURE", "CANYON"], ["PASTURE", "VALLEY"], ["CANYON", "MARSH"],
+	["VALLEY", "MARSH"], ["VALLEY", "GORGE"], ["MESA", "GORGE"], ["GORGE", "LABYRINTH2"], ["GORGE", "GLADE"],
+	["ARCHOS", "GLADE"], ["ARCHOS", "FALLS"], ["ARCHOS", "MOOR"], ["GLADE", "FALLS"], ["GLADE", "MOOR"], ["FALLS", "FROST"],
+	["MOOR", "HOLLOW"], ["FROST", "ELFWOOD"], ["HOLLOW", "ELFWOOD"], ["ELFWOOD", "LABYRINTH3"],
 ]
 
 ## biome: meadow / lake / highland / forest / hive / lair / dungeon
@@ -93,14 +120,114 @@ const AREAS := {
 		"bosses": [["Kobold Overlord", "chief", 0.5, 0.08, 2, "u_overlord_cleaver"]],
 		"hub": [0.9, 0.85],
 	},
+	# ----------------------------------------------------------- Floor 2: Urbus
+	"PASTURE": {
+		"name": "Padang Banteng", "lv": [30, 35], "biome": "steppe", "amp": 6.0, "trees": 0.45, "flowers": 0.9, "grass": 1.0,
+		"mood": "Padang ilalang emas berangin, peternakan tua dan Tangga Aincrad dari Floor 1.",
+		"zones": [["Padang Ilalang", 0.42, 0.70, "bull", 0.05], ["Kolam Ternak", 0.74, 0.40, "toad", 0.45], ["Bukit Tanduk", 0.24, 0.30, "bull", 0.9]],
+		"bosses": [["Banteng Gemuruh", "bull", 0.56, 0.84, 1, "u_thunder_horn"], ["Katak Raja Kolam", "toad", 0.86, 0.52, 1, "u_toad_crown"], ["Tanduk Baja", "bull", 0.12, 0.20, 1, "u_steelhorn_axe"]],
+		"pond": [0.74, 0.28, 34.0, 21.0], "hub": [0.52, 0.52],
+	},
+	"MESA": {
+		"name": "Dataran Meja Batu", "lv": [32, 38], "biome": "mesa", "amp": 5.0, "trees": 0.35, "flowers": 0.1, "grass": 0.35,
+		"mood": "Bukit meja merah menjulang, debu berputar dan sisik kadal berkilat di bawah matahari.",
+		"zones": [["Kaki Tebing", 0.62, 0.70, "lizard", 0.05], ["Padang Batu Merah", 0.34, 0.74, "scorpion", 0.5], ["Puncak Meja", 0.36, 0.30, "lizard", 0.9]],
+		"bosses": [["Kadal Batu Purba", "lizard", 0.74, 0.82, 1, "u_stonescale_mail"], ["Kalajengking Merah", "scorpion", 0.22, 0.86, 1, "u_red_stinger"], ["Penguasa Puncak", "lizard", 0.22, 0.20, 1, "u_summit_boots"], ["Gargantua, Kadal Mesa", "lizard", 0.84, 0.22, 2, "u_mesa_crown"]],
+		"hub": [0.55, 0.50],
+	},
+	"CANYON": {
+		"name": "Ngarai Angin", "lv": [35, 41], "biome": "mesa", "amp": 6.0, "trees": 0.3, "flowers": 0.1, "grass": 0.3,
+		"mood": "Ngarai berangin: lengkung batu raksasa, dasar sungai kering dan jembatan tali.",
+		"zones": [["Pasir Berbisik", 0.30, 0.70, "scorpion", 0.1], ["Jalur Prajurit", 0.70, 0.66, "taurus", 0.5], ["Dasar Ngarai", 0.62, 0.24, "scorpion", 0.9]],
+		"bosses": [["Kalajengking Pasir", "scorpion", 0.16, 0.82, 1, "u_sand_quiver"], ["Komandan Taurus", "taurus", 0.86, 0.80, 1, "u_taurus_hammer"], ["Ratu Kalajengking", "scorpion", 0.78, 0.12, 1, "u_scorpion_whip"]],
+		"hub": [0.46, 0.48],
+	},
+	"MARSH": {
+		"name": "Rawa Kabut", "lv": [37, 43], "biome": "marsh", "amp": 3.5, "trees": 1.0, "flowers": 0.25, "grass": 0.8,
+		"mood": "Rawa gelap berkabut, titian kayu lapuk, pohon mati dan kunang-kunang.",
+		"zones": [["Tepi Rawa", 0.26, 0.76, "toad", 0.1], ["Bakau Mati", 0.76, 0.74, "lizard", 0.5], ["Jantung Kabut", 0.70, 0.22, "toad", 0.9]],
+		"bosses": [["Katak Racun", "toad", 0.12, 0.86, 1, "u_venom_orb"], ["Kadal Lumpur", "lizard", 0.88, 0.86, 1, "u_mudscale_vest"], ["Hantu Kabut", "toad", 0.86, 0.12, 1, "u_mist_robe"]],
+		"pond": [0.50, 0.26, 50.0, 27.0], "hub": [0.44, 0.50],
+	},
+	"VALLEY": {
+		"name": "Lembah Taran", "lv": [39, 45], "biome": "steppe", "amp": 7.0, "trees": 0.8, "flowers": 1.0, "grass": 1.0,
+		"mood": "Lembah ladang gandum, kincir angin dan desa Taran yang diduduki pasukan taurus.",
+		"zones": [["Ladang Taran", 0.40, 0.72, "bull", 0.1], ["Desa Runtuh", 0.72, 0.46, "taurus", 0.5], ["Kamp Taurus", 0.30, 0.24, "taurus", 0.9]],
+		"bosses": [["Banteng Hitam", "bull", 0.20, 0.84, 1, "u_blackhide_boots"], ["Kepala Rampok Taurus", "taurus", 0.88, 0.56, 1, "u_taran_amulet"], ["Jenderal Taurus", "taurus", 0.16, 0.14, 1, "u_general_cleaver"]],
+		"hub": [0.52, 0.54],
+	},
+	"GORGE": {
+		"name": "Jurang Kristal", "lv": [42, 48], "biome": "crystal", "amp": 8.0, "trees": 0.45, "flowers": 0.2, "grass": 0.6,
+		"mood": "Jurang batu ungu penuh kristal raksasa yang berdenyut cahaya, dijaga benteng taurus.",
+		"zones": [["Celah Kristal", 0.66, 0.72, "scorpion", 0.1], ["Benteng Tanduk", 0.30, 0.66, "taurus", 0.5], ["Gua Permata", 0.64, 0.26, "lizard", 0.9]],
+		"bosses": [["Kalajengking Kristal", "scorpion", 0.82, 0.84, 1, "u_crystal_earring"], ["Penjaga Benteng Taurus", "taurus", 0.16, 0.80, 1, "u_horn_shield"], ["Basilisk Permata", "lizard", 0.80, 0.14, 1, "u_gem_staff"], ["Nerakhan, Basilisk Kristal", "lizard", 0.14, 0.26, 2, "u_nerakhan_bow"]],
+		"hub": [0.48, 0.48],
+	},
+	"LABYRINTH2": {
+		"name": "Labirin Taurus", "lv": [46, 52], "biome": "dungeon", "tone": "red", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
+		"mood": "Labirin batu merah bergema derap kaki. Asterion menunggu di ruang utara.",
+		"zones": [["Lorong Luar", 0.55, 0.75, "taurus", 0.2], ["Lorong Tengah", 0.45, 0.55, "taurus", 0.55], ["Ruang Penjaga", 0.55, 0.35, "taurus", 0.9]],
+		"bosses": [["Penjaga Gerbang Taurus", "taurus", 0.25, 0.75, 1, "u_gatekeeper_helm"], ["Taurus Berzirah", "taurus", 0.65, 0.55, 1, "u_bull_plate"], ["Dukun Taurus", "taurus", 0.25, 0.35, 1, "u_taurus_tome"], ["Asterion, Raja Taurus", "taurus_king", 0.5, 0.08, 2, "u_asterion_axe"]],
+		"hub": [0.9, 0.85],
+	},
+	"GLADE": {
+		"name": "Rimba Menara", "lv": [50, 55], "biome": "giantwood", "amp": 6.0, "trees": 1.6, "flowers": 0.7, "grass": 1.0,
+		"mood": "Pohon setinggi menara menutup langit, berkas cahaya menembus kanopi dan Tangga Aincrad dari Floor 2.",
+		"zones": [["Akar Raksasa", 0.40, 0.72, "nepenthes", 0.05], ["Hutan Bercahaya", 0.74, 0.42, "wisp", 0.45], ["Mahkota Rimba", 0.26, 0.28, "nepenthes", 0.9]],
+		"bosses": [["Nepenthes Ratu", "nepenthes", 0.18, 0.84, 1, "u_nectar_charm"], ["Roh Lentera Tua", "wisp", 0.88, 0.54, 1, "u_wisp_lantern"], ["Penjaga Pohon Menara", "nepenthes", 0.12, 0.16, 1, "u_towerbark_mail"]],
+		"hub": [0.52, 0.52],
+	},
+	"FALLS": {
+		"name": "Tebing Air Terjun", "lv": [52, 58], "biome": "falls", "amp": 7.0, "trees": 0.9, "flowers": 0.7, "grass": 1.0,
+		"mood": "Tebing bertingkat, air terjun raksasa bergemuruh, pelangi di kabut percikan.",
+		"zones": [["Kolam Bawah", 0.34, 0.72, "spider", 0.1], ["Teras Tebing", 0.70, 0.66, "gargoyle", 0.5], ["Puncak Air Terjun", 0.62, 0.24, "spider", 0.9]],
+		"bosses": [["Pemburu Kolam", "spider", 0.16, 0.84, 1, "u_spray_boots"], ["Ratu Jaring Tebing", "spider", 0.86, 0.82, 1, "u_cliffweb_bow"], ["Gargoyle Penjaga Air", "gargoyle", 0.80, 0.12, 1, "u_gargoyle_helm"]],
+		"pond": [0.46, 0.27, 42.0, 24.0], "hub": [0.46, 0.50],
+	},
+	"MOOR": {
+		"name": "Padang Bulan", "lv": [55, 61], "biome": "moon", "amp": 6.0, "trees": 0.4, "flowers": 1.0, "grass": 1.0,
+		"mood": "Padang perak berkabut di bawah bulan abadi, lingkaran batu kuno dan bunga malam bercahaya.",
+		"zones": [["Padang Kabut", 0.62, 0.72, "wisp", 0.1], ["Lingkaran Batu", 0.34, 0.64, "dark_elf", 0.5], ["Bukit Purnama", 0.40, 0.26, "wisp", 0.9]],
+		"bosses": [["Roh Kabut Perak", "wisp", 0.78, 0.84, 1, "u_moonstone_ring"], ["Pemanah Bulan Sabit", "dark_elf", 0.18, 0.80, 1, "u_lunar_dagger"], ["Penenun Kabut", "wisp", 0.24, 0.14, 1, "u_moor_robe"], ["Selenaria, Roh Bulan", "wisp", 0.82, 0.20, 2, "u_selenaria_staff"]],
+		"hub": [0.54, 0.48],
+	},
+	"FROST": {
+		"name": "Puncak Beku", "lv": [57, 63], "biome": "snow", "amp": 9.0, "trees": 0.7, "flowers": 0.0, "grass": 0.12,
+		"mood": "Puncak salju berangin, pilar es berkilau dan reruntuhan menara penyihir es.",
+		"zones": [["Lereng Salju", 0.36, 0.74, "gargoyle", 0.1], ["Gua Es", 0.72, 0.56, "golem", 0.5], ["Menara Es Runtuh", 0.40, 0.24, "golem", 0.9]],
+		"bosses": [["Gargoyle Es", "gargoyle", 0.16, 0.84, 1, "u_frost_mace"], ["Golem Gletser", "golem", 0.88, 0.70, 1, "u_glacier_shield"], ["Jantung Kristal", "golem", 0.20, 0.12, 1, "u_crystal_core"]],
+		"hub": [0.52, 0.52],
+	},
+	"HOLLOW": {
+		"name": "Lembah Laba-laba", "lv": [59, 65], "biome": "web", "amp": 7.0, "trees": 1.5, "flowers": 0.3, "grass": 0.6,
+		"mood": "Lembah remang penuh jaring raksasa, jamur bercahaya biru dan kepompong menggantung.",
+		"zones": [["Lorong Jaring", 0.64, 0.72, "spider", 0.1], ["Kebun Jamur", 0.30, 0.62, "nepenthes", 0.5], ["Sarang Induk", 0.62, 0.24, "spider", 0.9]],
+		"bosses": [["Laba-laba Sutra Hitam", "spider", 0.84, 0.84, 1, "u_silk_cloak"], ["Nepenthes Jamur Busuk", "nepenthes", 0.14, 0.78, 1, "u_venom_whip"], ["Ratu Sarang Laba-laba", "spider", 0.84, 0.12, 1, "u_broodmother_eye"]],
+		"hub": [0.46, 0.46],
+	},
+	"ELFWOOD": {
+		"name": "Hutan Peri Gelap", "lv": [61, 67], "biome": "elfwood", "amp": 7.0, "trees": 1.9, "flowers": 0.8, "grass": 0.9,
+		"mood": "Hutan ungu abadi, lentera peri gelap dan benteng bayangan di balik kabut.",
+		"zones": [["Tepi Hutan Ungu", 0.40, 0.74, "dark_elf", 0.1], ["Pos Penjaga", 0.74, 0.50, "golem", 0.5], ["Benteng Bayangan", 0.36, 0.26, "dark_elf", 0.9]],
+		"bosses": [["Ksatria Bayangan", "dark_elf", 0.14, 0.86, 1, "u_darkelf_sword"], ["Pemanah Senyap", "dark_elf", 0.90, 0.62, 1, "u_shadow_quiver"], ["Golem Penjaga Gerbang", "golem", 0.16, 0.14, 1, "u_elfwood_boots"], ["Komandan Kalvorn", "dark_elf", 0.80, 0.18, 2, "u_kalvorn_plate"]],
+		"hub": [0.52, 0.54],
+	},
+	"LABYRINTH3": {
+		"name": "Labirin Akar", "lv": [66, 72], "biome": "dungeon", "tone": "root", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
+		"mood": "Labirin batu berlumut dililit akar raksasa. Nerius menunggu di ruang utara.",
+		"zones": [["Lorong Luar", 0.55, 0.75, "golem", 0.2], ["Lorong Tengah", 0.45, 0.55, "dark_elf", 0.55], ["Ruang Penjaga", 0.55, 0.35, "golem", 0.9]],
+		"bosses": [["Penjaga Akar", "golem", 0.25, 0.75, 1, "u_root_helm"], ["Druid Peri Gelap", "dark_elf", 0.65, 0.55, 1, "u_druid_tome"], ["Golem Lumut Purba", "golem", 0.25, 0.35, 1, "u_moss_mail"], ["Nerius, Raja Treant", "nerius", 0.5, 0.08, 2, "u_nerius_staff"]],
+		"hub": [0.9, 0.85],
+	},
 }
 
 static func is_field(id: String) -> bool:
 	return AREAS.has(id)
 
-## Kota Floor 1 yang punya versi 3D.
+## Kota yang punya versi 3D.
 const CITIES := {
 	"TOWN": "Kota Dawnhold", "PORT": "Pelabuhan Marisa", "FORTRESS": "Benteng Ironcrest", "SYLVARIA": "Desa Sylvaria",
+	"URBUS": "Kota Urbus", "ARCHOS": "Archos Citadel",
 }
 
 static func is_city(id: String) -> bool:
@@ -133,13 +260,22 @@ static func display_name(id: String) -> String:
 static func mob_stats(mob: String, level: int) -> Dictionary:
 	var b: Dictionary = MOBS.get(mob, MOBS["boar"])
 	var bonus: int = max(0, level - int(b["lv"]))
+	var hd: Array = HARD[int(b.get("f", 1))]
 	return {
-		"id": mob, "name": b["name"], "level": max(level, 1),
-		"hp": int(b["hp"] * (1.0 + bonus * 0.2)), "atk": int(b["atk"] * (1.0 + bonus * 0.1)),
-		"def": int(b["def"] * (1.0 + bonus * 0.08)), "exp": int(b["exp"] * (1.0 + bonus * 0.3)),
-		"col": int(b["col"] * (1.0 + bonus * 0.18)),
+		"id": mob, "name": b["name"], "level": max(level, 1), "floor": int(b.get("f", 1)),
+		"hp": int(b["hp"] * (1.0 + bonus * 0.2) * hd[0]), "atk": int(b["atk"] * (1.0 + bonus * 0.1) * hd[1]),
+		"def": int(b["def"] * (1.0 + bonus * 0.08) * hd[2]), "exp": int(b["exp"] * (1.0 + bonus * 0.3) * hd[3]),
+		"col": int(b["col"] * (1.0 + bonus * 0.18) * hd[3]),
 		"drop": b.get("drop", ""), "dropChance": b.get("chance", 0.0), "boss": 0,
 	}
+
+## Elite (Floor 2+): lebih besar, HP ×2,2, hadiah ×2.
+static func make_elite(s: Dictionary) -> Dictionary:
+	s["elite"] = true
+	s["hp"] = int(s["hp"] * 2.2)
+	s["exp"] = int(s["exp"] * 2)
+	s["col"] = int(s["col"] * 2)
+	return s
 
 ## Boss: rank 1 = mini boss (HP ×6), rank 2 = boss utama (HP ×16) — sama dengan FieldEngine.bossDef.
 static func boss_stats(mob: String, name: String, level: int, rank: int, drop: String) -> Dictionary:
@@ -150,6 +286,10 @@ static func boss_stats(mob: String, name: String, level: int, rank: int, drop: S
 	if rank == 2:
 		s["hp"] *= 16; s["atk"] = int(s["atk"] * 1.8); s["def"] = int(s["def"] * 1.5); s["exp"] *= 15; s["col"] *= 15
 		s["dropChance"] = 0.35
+		if mob in ["taurus_king", "nerius"]:
+			s["final"] = 3 if mob == "taurus_king" else 4      # jumlah fase
+			s["hp"] = int(s["hp"] * 1.5)
+			s["atk"] = int(s["atk"] * 1.2)
 	else:
 		s["hp"] *= 6; s["atk"] = int(s["atk"] * 1.4); s["def"] = int(s["def"] * 1.25); s["exp"] *= 5; s["col"] *= 5
 		s["dropChance"] = 0.15

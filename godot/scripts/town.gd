@@ -70,13 +70,16 @@ var _noise := FastNoiseLite.new()
 func _init(world: Node3D, city_id: String) -> void:
 	w = world
 	id = city_id
-	var d: Dictionary = CITY_DATA.get(id, CITY_DATA["TOWN"])
+	var d: Dictionary = _data()
 	W = d["W"]
 	H = d["H"]
 	hub = d["hub"]
 	rng.seed = hash(id) + 77
 	_noise.seed = hash(id) & 0xfff
 	_noise.frequency = 0.012
+	if _custom():
+		_layout_custom()
+		return
 	match id:
 		"FORTRESS": _layout_ironcrest()
 		"SYLVARIA": _layout_sylvaria()
@@ -92,6 +95,22 @@ func _init(world: Node3D, city_id: String) -> void:
 # ===========================================================================
 # Tata letak (dipanggil sebelum terrain dibangun)
 # ===========================================================================
+
+func _data() -> Dictionary:
+	return CITY_DATA.get(id, CITY_DATA["TOWN"])
+
+## Kota Floor 2-3 (town2.gd) mengganti fungsi-fungsi ini.
+func _custom() -> bool:
+	return false
+
+func _layout_custom() -> void:
+	pass
+
+func _build_custom() -> void:
+	pass
+
+func _shape(_p: Vector2, h: float) -> float:
+	return h
 
 func _street(a: Vector2, b: Vector2, width := 7.0) -> void:
 	streets.append([a, b, width * 0.5])
@@ -264,6 +283,7 @@ func height(x: float, z: float) -> float:
 			var cape := (1.0 - smoothstep(-80.0, -55.0, z)) * (1.0 - smoothstep(120.0, 150.0, x))
 			h = lerpf(h, -5.0, sea * (1.0 - cape))
 			h += cape * 9.0 * smoothstep(60.0, 100.0, x)
+	h = _shape(p, h)
 	for c in canals:
 		var r2: Rect2 = c
 		var dc := _rect_dist(p, r2)
@@ -411,11 +431,13 @@ func _units() -> void:
 	_unit_cyl.rings = 1
 	_unit_cyl.top_radius = 0.5
 	_unit_cyl.bottom_radius = 0.5
+	_unit_cyl.height = 1.0  # bawaan Godot 2.0: tanpa ini semua tiang dan menara dua kali lebih tinggi
 	_unit_cone = CylinderMesh.new()
 	_unit_cone.radial_segments = 14
 	_unit_cone.rings = 1
 	_unit_cone.top_radius = 0.001
 	_unit_cone.bottom_radius = 0.5
+	_unit_cone.height = 1.0
 	_unit_sph = SphereMesh.new()
 	_unit_sph.radial_segments = 14
 	_unit_sph.rings = 8
@@ -1288,16 +1310,14 @@ func paddock(x: float, z: float, rw: float, rd: float) -> void:
 		_horse(hx, hz, rng.randf() * TAU, [Color(0.45, 0.28, 0.15), Color(0.92, 0.9, 0.86), Color(0.2, 0.15, 0.12)][i])
 	solid(x, z, minf(rw, rd))
 
-func _horse(x: float, z: float, rot: float, c: Color) -> void:
-	var y := gy(x, z)
-	var f := Vector3(cos(rot), 0, sin(rot))
-	var b := Basis(Vector3.UP, -rot)
-	_prim_batch("sph", _unit_sph, c, Transform3D(b.scaled(Vector3(2.0, 1.0, 0.9)), Vector3(x, y + 1.45, z)))
-	_prim_batch("sph", _unit_sph, c, Transform3D(b.scaled(Vector3(0.9, 0.5, 0.45)), Vector3(x, y + 2.3, z) + f * 1.2))
-	for sx in [-0.6, 0.6]:
-		for sz in [-0.25, 0.25]:
-			var p: Vector3 = Vector3(x, y, z) + f * sx + Vector3(-f.z, 0, f.x) * sz
-			cyl(p, 0.09, 1.1, c.darkened(0.2))
+func _horse(x: float, z: float, rot: float, _c: Color) -> void:
+	var n: Node3D = load("res://scripts/beast.gd").new()
+	w.add_child(n)
+	n.set_meta("solid", true)
+	n.call("build", "HORSE")
+	n.position = Vector3(x, gy(x, z), z)
+	n.rotation.y = rot
+	n.call("animate", 0.05, false)
 
 ## Naga sederhana yang terbang memutar di langit (Ironcrest).
 func dragon_flyer(center: Vector3, radius: float, speed: float, c: Color) -> void:
@@ -1764,6 +1784,7 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 func build() -> void:
 	_units()
 	match id:
+		"URBUS", "ARCHOS": _build_custom()
 		"FORTRESS": _build_ironcrest()
 		"SYLVARIA": _build_sylvaria()
 		"PORT": _build_marisa()

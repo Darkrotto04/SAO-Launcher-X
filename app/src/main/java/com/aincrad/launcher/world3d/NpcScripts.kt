@@ -37,6 +37,7 @@ import com.aincrad.launcher.ui.world.WorldArea
 import com.aincrad.launcher.ui.world.cityVisited
 import com.aincrad.launcher.ui.world.contractLeft
 import com.aincrad.launcher.ui.world.field.FieldRegions
+import com.aincrad.launcher.ui.world.floorOpen
 import com.aincrad.launcher.ui.world.npcsFor
 import com.aincrad.launcher.ui.world.questArea
 import com.aincrad.launcher.ui.world.teleportReq
@@ -109,6 +110,12 @@ internal object NpcScripts {
             }
         })
         F1_CITIES.forEach { put(it.name, npcsFor(it) + extraNpcs(it)) }
+        // Urbus sudah punya kedai sendiri; Archos sudah lengkap. Satu petugas per layanan, jadi layanan yang kurang diambil dari kota lain.
+        listOf(WorldArea.URBUS, WorldArea.ARCHOS).forEach { city ->
+            val own = npcsFor(city)
+            val roles = own.map { it.role }.toSet()
+            put(city.name, own + (extraNpcs(city) + npcsFor(WorldArea.TOWN)).filter { it.role != NpcRole.SIDE && it.role !in roles }.distinctBy { it.role })
+        }
         SideQuests.givers.filter { it.key.startsWith("camp_") }.forEach { gv ->
             WorldArea.entries.firstOrNull { it.name == gv.city }?.let { put(gv.city, npcsFor(it).filter { n -> n.key == gv.key }) }
         }
@@ -388,7 +395,7 @@ internal object NpcScripts {
         NpcRole.ALCHEMIST -> goodsShop(repo, op, arg)
         NpcRole.MERCHANT -> merchant(repo, op, arg, input)
         NpcRole.STABLE, NpcRole.PET -> stable(repo, op, arg)
-        NpcRole.GUARD -> guard(op, arg, repo.now())
+        NpcRole.GUARD -> guard(op, arg, repo.now(), city)
         NpcRole.CLASS -> classMaster(repo, if (op == "root") "class" else op, arg).let { r -> if (op == "root" || op == "class") Reply(r.text, r.opts.filter { it.pick != "root" }, r.toast) else r }
         NpcRole.TELEPORT, NpcRole.AIRSHIP -> teleport(repo, city, op, arg)
         NpcRole.TAVERN -> tavern(repo, op, arg)
@@ -534,16 +541,22 @@ internal object NpcScripts {
         }
     }
 
-    private fun guard(op: String, arg: String, c: CharacterState): Reply = when (op) {
+    private fun bossArea(city: WorldArea) = when (city.floor) {
+        2 -> WorldArea.LABYRINTH2
+        3 -> WorldArea.LABYRINTH3
+        else -> WorldArea.DUNGEON
+    }
+
+    private fun guard(op: String, arg: String, c: CharacterState, city: WorldArea): Reply = when (op) {
         "fight" -> Reply(close = true, cmd = JSONObject().put("arena", arg))
         "arena" -> Reply(ln("Pilih lawan di Colosseum. Kalah tidak mengurangi apa pun.", "Pick a Colosseum opponent. Losing costs nothing."), listOf(
             Opt(ln("Setara levelmu", "Your level"), "fight:0", "LV ${c.level}", col = GREEN), Opt(ln("Lebih kuat", "Stronger"), "fight:5", "LV ${c.level + 5}", col = AMBER),
             Opt(ln("Mimpi buruk", "Nightmare"), "fight:15", "LV ${c.level + 15}", col = RED), back(),
         ))
-        "boss" -> Reply(close = true, cmd = go(WorldArea.DUNGEON))
+        "boss" -> Reply(close = true, cmd = go(bossArea(city)))
         "map" -> Reply(close = true, cmd = JSONObject().put("map", true))
         else -> Reply(ln("Salam, ${c.name}. Gerbang siap dibuka kapan pun.", "Greetings, ${c.name}. The gate opens whenever you wish."), listOf(
-            Opt("Colosseum", "arena", ln("Lawan satu boss di arena", "Fight one boss in the arena"), col = RED), Opt(ln("Penguasa lantai · Labirin Kobold", "Floor boss · Kobold Labyrinth"), "boss", col = AMBER), Opt(ln("Buka peta dunia", "Open the world map"), "map", col = BLUE),
+            Opt("Colosseum", "arena", ln("Lawan satu boss di arena", "Fight one boss in the arena"), col = RED), Opt(ln("Penguasa lantai · ", "Floor boss · ") + tr(bossArea(city).label), "boss", col = AMBER), Opt(ln("Buka peta dunia", "Open the world map"), "map", col = BLUE),
         ))
     }
 
@@ -559,7 +572,7 @@ internal object NpcScripts {
             toast = ln("Belum bisa ke sana.", "You cannot go there yet.")
         }
         val c = repo.now()
-        return Reply(ln("Kristal ini menghubungkan semua kota yang pernah kau kunjungi.", "This crystal links every city you have visited."), CITY_CHAIN.filter { it != city }.map { d ->
+        return Reply(ln("Kristal ini menghubungkan semua kota yang pernah kau kunjungi.", "This crystal links every city you have visited."), (CITY_CHAIN + listOf(WorldArea.URBUS, WorldArea.ARCHOS).filter { floorOpen(c, it.floor) }).filter { it != city }.map { d ->
             val (lv, cost) = teleportReq(d)
             val seen = cityVisited(c, d)
             Opt("✦ " + tr(d.label), "warp:${d.name}", if (seen) "LV $lv · ${g(cost)} Gold" else ln("Belum ditemukan · datangi lewat gerbang", "Not discovered · walk through the gate"), on = seen && c.level >= lv && c.col >= cost, col = VIOLET)

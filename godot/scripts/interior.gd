@@ -196,6 +196,8 @@ func _palette() -> Dictionary:
 	match city:
 		"FORTRESS": return {"wall": Color(0.5, 0.48, 0.47), "trim": Color(0.28, 0.22, 0.18), "floor": Color(0.4, 0.3, 0.22)}
 		"SYLVARIA": return {"wall": Color(0.82, 0.86, 0.72), "trim": Color(0.4, 0.3, 0.18), "floor": Color(0.55, 0.42, 0.28)}
+		"URBUS": return {"wall": Color(0.88, 0.70, 0.50), "trim": Color(0.45, 0.28, 0.17), "floor": Color(0.74, 0.54, 0.36)}
+		"ARCHOS": return {"wall": Color(0.92, 0.91, 0.90), "trim": Color(0.30, 0.34, 0.50), "floor": Color(0.60, 0.52, 0.46)}
 		"PORT": return {"wall": Color(0.95, 0.92, 0.85), "trim": Color(0.3, 0.42, 0.55), "floor": Color(0.62, 0.48, 0.32)}
 	return {"wall": Color(0.93, 0.88, 0.78), "trim": Color(0.42, 0.28, 0.18), "floor": Color(0.6, 0.44, 0.28)}
 

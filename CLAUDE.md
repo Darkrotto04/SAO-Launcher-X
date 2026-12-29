@@ -175,7 +175,6 @@ build and release, and the rules the owner has set.
   TERBANG button, up/down buttons held, forced landing picks a free spot). No combat, gates or interactions while flying.
 - Pets (`godot/scripts/pet.gd`): fight in 3D and use 2 equipped skills automatically (`PetSkills` in `Pets.kt`, 4 per kind, unlocked at pet LV 1/5/12/25; pref `pet_skills`).
   Panel TUNGGANGAN & PET: status, 3 gear slots, skill slots. Events `petGear`, `petSkill`. Pet skills are not used in the 2D field.
-- Not done: bosses of Floor 2/3 (still 2D only).
 
 ## 3D conversations, quests and items (since v1.0.171)
 
@@ -183,7 +182,7 @@ build and release, and the rules the owner has set.
   - Kotlin: `world3d/NpcScripts.kt` is a stateless dialog engine (`run(repo, npc, pick, input, area)`, `marks`, `questJson`, `npcs3d`). NPC ids: `elder`, side-giver keys, `ROLE:<NpcRole>`.
   - Bridge: `World3dProvider.kt` (ContentProvider, not exported, main process) answers `SaoBridgePlugin.service(json)` / `serviceReply()` from `:world3d`; `World3dSync.kt` applies events in order under a mutex.
   - Godot: `npcs.gd` places NPCs, marks ("!" = quest available, "?" = quest running, nothing = done), gather nodes and find pillars; `main.talk_npc/ask_npc/_poll_service/_run_cmd`; `hud.gd` draws the dialog (close with the cross at the top right, options stacked vertically).
-  - Quest panel in 3D holds the whole 2D quest log; quests on Floor 2/3 are marked as not available in 3D.
+  - Quest panel in 3D holds the whole 2D quest log.
 - Items: `GoodKind` {POTION, ETHER, ELIXIR, TONIC, MATERIAL} with hp/mp/atk/def/min level in `GoodDef`.
 - GM account: the character named "Darkrotto" gets all stats x3 (`CharacterState.isGm` / `gmMul`).
 - Skill slots: 6 groups of 4 (`SKILL_GROUPS`, `SKILL_SLOTS` = 24, repo `setScrollSlot` 0..23); a skill can sit in one slot only. The 2D field still uses the first 4.
@@ -224,7 +223,22 @@ build and release, and the rules the owner has set.
   hair texture with thinning strand edges (shader kind `beard`). Owner rule: beards are for men only; TWIN_TAILS and the hair clip (`HairClip`) for women only.
   Kotlin: `BodyType`, `BodyHeight`, `Beard` in `AvatarLook` (keys `body_type`, `body_height`, `beard`); editor tab BADAN in `creator.gd`; random for NPCs in `people.gd`.
 
+## Login, bag, Floors 2-3 in 3D (since v1.0.174)
+
+- Login: `LauncherViewModel.worldLinked` starts the 3D world at the save point (or Dawnhold); LOGIN waits behind it. New characters also go straight to 3D. The 2D city is no longer opened after login.
+- Bag: `BagRules` (`Character.kt`): 100 slots, +20 per upgrade (max 15), cost 20,000 x (n+1)^2 Gold. `CharacterState.bagUp`, repo `upgradeBag`, `discardEquipment`; `grantItem` returns false when full.
+  Events `bagUp`, `trash` [ids], `sellGear` [ids]. HUD bag: capacity bar with +, multi-select with quality chips, SELL only in cities, DISCARD anywhere, both with confirmation.
+- Data: `areas.gd` holds all areas of floors 1-3 (`MOBS` with `f` = floor, `HARD`, `make_elite`, `STAIRS` for gates between floors, `CITIES`); `floors.gd` `READY_3D`. Same numbers as the Kotlin `Bestiary` / `FieldRegions`.
+- Biomes: `biomes.gd` = palette, cliffs (`RELIEF`, kept away from roads, zones, gates, boss camps), tree kinds, landmarks per area, stair monument (`stair_gate`), weather particles that follow the camera. `world.gd` calls it; Floor 1 biomes stay in `world.gd`.
+- Cities: `town2.gd` extends `town.gd` (`_custom`, `_layout_custom`, `_build_custom`, `_shape`, `_data`): Urbus and Archos Citadel. No villa hill there. NPCs come from `NpcScripts.npcs3d` (missing services are filled from Dawnhold / other cities).
+- Monsters: `tools/make_mobs.py` generates the skinned meshes; `mob_rig.gd` builds and animates them, with boss variants by boss name (`BOSS`). Dark elves are VRoid models (`monster._build_elf`).
+- Floor bosses (`stats.final` phases: Asterion 3, Nerius 4) summon guards through `main.summon` (queued, added after the monster loop; never add inside the loop). Summoned monsters do not respawn.
+- Smoke test for some areas only: `-- --smoke --areas=URBUS,LABYRINTH2`.
+- `town.gd` unit cylinder/cone height must stay 1.0 (Godot default 2.0 made every tower and post twice as tall until v1.0.173).
+
 ## Last released
+
+- v1.0.174 (2026-12-30): **Direct login to 3D, limited bag, Floor 2 and Floor 3 in 3D.** See the section above.
 
 - v1.0.173 (2026-12-30): **Collisions and path finding, AUTO mode, skill choreography for every job, larger HUD, crowded camps, body shapes and beards.** See the section above.
 

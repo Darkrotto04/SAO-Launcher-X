@@ -1,0 +1,930 @@
+extends RefCounted
+## Bioma Floor 2-3: warna langit & tanah, bentuk tebing, pohon, dan bangunan khas tiap area.
+## Dipakai world.gd; semua fungsi menerima dunia (w) yang sedang dibangun.
+
+const TownScript = preload("res://scripts/town.gd")
+const Trees = preload("res://scripts/trees.gd")
+const Surf = preload("res://scripts/surf.gd")
+
+const B := "res://assets/props/buildings/"
+const PR := "res://assets/props/props/"
+const KS := 7.5
+
+## top/hor = langit, sune = kuat matahari, exp = eksposur, amb = cahaya sekitar, ground = tekstur tanah
+static func palette(b: String) -> Dictionary:
+	match b:
+		"steppe":
+			return {"top": Color(0.30, 0.52, 0.86), "hor": Color(0.96, 0.86, 0.66), "sun": Color(1.0, 0.90, 0.70), "fog": Color(0.92, 0.84, 0.66), "fogd": 0.0035,
+				"ga": Color(0.62, 0.52, 0.18), "gb": Color(0.86, 0.72, 0.30), "dirt": Color(0.62, 0.46, 0.30), "rock": Color(0.62, 0.52, 0.42), "sand": Color(0.82, 0.70, 0.46), "gh": 1.35}
+		"mesa":
+			return {"top": Color(0.28, 0.50, 0.86), "hor": Color(1.0, 0.82, 0.62), "sun": Color(1.0, 0.86, 0.68), "fog": Color(0.95, 0.76, 0.58), "fogd": 0.004,
+				"ga": Color(0.80, 0.46, 0.27), "gb": Color(0.92, 0.60, 0.36), "dirt": Color(0.78, 0.50, 0.32), "rock": Color(0.80, 0.40, 0.24), "sand": Color(0.90, 0.68, 0.44), "ground": "sand",
+				"ta": Color(0.50, 0.50, 0.20), "tb": Color(0.72, 0.62, 0.28)}
+		"marsh":
+			return {"top": Color(0.26, 0.36, 0.38), "hor": Color(0.52, 0.62, 0.54), "sun": Color(0.86, 0.92, 0.76), "fog": Color(0.44, 0.54, 0.46), "fogd": 0.017, "sat": 0.75,
+				"ga": Color(0.24, 0.34, 0.16), "gb": Color(0.36, 0.42, 0.18), "dirt": Color(0.30, 0.25, 0.18), "rock": Color(0.36, 0.38, 0.32), "sand": Color(0.34, 0.30, 0.20), "ground": "forest", "sune": 0.9,
+				"deep": Color(0.05, 0.10, 0.06), "shallow": Color(0.16, 0.24, 0.12)}
+		"crystal":
+			return {"top": Color(0.24, 0.24, 0.56), "hor": Color(0.74, 0.62, 0.86), "sun": Color(0.96, 0.86, 1.0), "fog": Color(0.58, 0.50, 0.74), "fogd": 0.007, "sat": 0.72,
+				"ga": Color(0.32, 0.38, 0.32), "gb": Color(0.46, 0.44, 0.50), "dirt": Color(0.46, 0.38, 0.46), "rock": Color(0.46, 0.40, 0.56), "sand": Color(0.60, 0.54, 0.64), "ground": "forest", "sune": 1.2}
+		"giantwood":
+			return {"top": Color(0.32, 0.56, 0.66), "hor": Color(0.70, 0.84, 0.62), "sun": Color(1.0, 0.96, 0.74), "fog": Color(0.56, 0.72, 0.50), "fogd": 0.009,
+				"ga": Color(0.20, 0.44, 0.16), "gb": Color(0.34, 0.56, 0.20), "dirt": Color(0.42, 0.32, 0.20), "rock": Color(0.44, 0.46, 0.40), "sand": Color(0.62, 0.56, 0.40), "ground": "forest"}
+		"falls":
+			return {"top": Color(0.22, 0.52, 0.86), "hor": Color(0.72, 0.88, 0.96), "sun": Color(1.0, 0.97, 0.88), "fog": Color(0.70, 0.85, 0.92), "fogd": 0.006,
+				"ga": Color(0.24, 0.50, 0.22), "gb": Color(0.40, 0.62, 0.28), "dirt": Color(0.48, 0.40, 0.32), "rock": Color(0.50, 0.52, 0.54), "sand": Color(0.72, 0.68, 0.56)}
+		"moon":
+			return {"top": Color(0.05, 0.07, 0.20), "hor": Color(0.24, 0.30, 0.52), "sun": Color(0.62, 0.74, 1.0), "fog": Color(0.20, 0.26, 0.44), "fogd": 0.008, "sat": 0.78,
+				"ga": Color(0.34, 0.44, 0.50), "gb": Color(0.52, 0.62, 0.70), "dirt": Color(0.42, 0.42, 0.50), "rock": Color(0.46, 0.48, 0.58), "sand": Color(0.6, 0.6, 0.66), "sune": 1.1, "exp": 0.95, "amb": 1.5, "night": true,
+				"petals": [Color(0.7, 0.85, 1.6), Color(1.3, 1.3, 1.8), Color(0.9, 0.7, 1.7), Color(0.6, 1.3, 1.6)]}
+		"snow":
+			return {"top": Color(0.40, 0.58, 0.82), "hor": Color(0.88, 0.93, 0.98), "sun": Color(1.0, 0.95, 0.90), "fog": Color(0.86, 0.91, 0.97), "fogd": 0.008,
+				"ga": Color(0.62, 0.68, 0.70), "gb": Color(0.78, 0.84, 0.88), "dirt": Color(0.56, 0.56, 0.60), "rock": Color(0.52, 0.57, 0.66), "sand": Color(0.78, 0.84, 0.90), "snow": true, "sune": 1.3}
+		"web":
+			return {"top": Color(0.12, 0.18, 0.20), "hor": Color(0.30, 0.42, 0.40), "sun": Color(0.66, 0.84, 0.80), "fog": Color(0.20, 0.30, 0.29), "fogd": 0.014, "sat": 0.80,
+				"ga": Color(0.18, 0.28, 0.20), "gb": Color(0.28, 0.36, 0.26), "dirt": Color(0.28, 0.26, 0.24), "rock": Color(0.32, 0.35, 0.36), "sand": Color(0.40, 0.38, 0.34), "ground": "forest", "sune": 0.85, "exp": 0.85, "amb": 1.3, "night": true}
+		"elfwood":
+			return {"top": Color(0.16, 0.10, 0.30), "hor": Color(0.52, 0.34, 0.60), "sun": Color(0.90, 0.76, 1.0), "fog": Color(0.36, 0.24, 0.46), "fogd": 0.011, "sat": 0.75,
+				"ga": Color(0.16, 0.30, 0.32), "gb": Color(0.30, 0.42, 0.46), "dirt": Color(0.36, 0.28, 0.38), "rock": Color(0.36, 0.32, 0.44), "sand": Color(0.5, 0.42, 0.52), "ground": "forest", "sune": 1.0, "exp": 0.85, "amb": 1.35, "night": true,
+				"petals": [Color(1.2, 0.5, 1.6), Color(0.7, 0.5, 1.6), Color(1.5, 0.8, 1.5), Color(0.5, 1.0, 1.5)]}
+	return {}
+
+## Tebing: [tinggi teras 1, tinggi teras 2, frekuensi, ambang 1, ambang 2]
+const RELIEF := {
+	"mesa": [15.0, 11.0, 1.15, 0.56, 0.68], "crystal": [11.0, 12.0, 1.5, 0.57, 0.68], "falls": [12.0, 12.0, 1.2, 0.55, 0.67],
+	"snow": [7.0, 9.0, 1.1, 0.60, 0.70], "web": [8.0, 6.0, 1.4, 0.60, 0.70],
+}
+
+static func relief(b: String, noise: FastNoiseLite, x: float, z: float) -> float:
+	if not RELIEF.has(b):
+		return 0.0
+	var r: Array = RELIEF[b]
+	var n := noise.get_noise_2d(x * float(r[2]) + 511.0, z * float(r[2]) - 233.0) * 0.9 + 0.5
+	return smoothstep(float(r[3]), float(r[3]) + 0.045, n) * float(r[0]) + smoothstep(float(r[4]), float(r[4]) + 0.045, n) * float(r[1])
+
+static func tree_kind(b: String, r: float) -> String:
+	match b:
+		"steppe": return "acacia" if r < 0.6 else "autumn"
+		"mesa": return "acacia" if r < 0.55 else "dead"
+		"marsh": return "dead" if r < 0.45 else ("dark" if r < 0.85 else "willow")
+		"crystal": return "pine" if r < 0.5 else "dead"
+		"giantwood": return "dark" if r < 0.4 else ("oak" if r < 0.8 else "birch")
+		"falls": return "pine" if r < 0.6 else "oak"
+		"moon": return "silver" if r < 0.8 else "dead"
+		"snow": return "snowpine"
+		"web": return "dead" if r < 0.5 else "dark"
+		"elfwood": return "violet" if r < 0.8 else "dead"
+	return "oak"
+
+# ---------------------------------------------------------------------------
+# Bantuan
+# ---------------------------------------------------------------------------
+
+static func _mat(c: Color, emit := 0.0, rough := 0.7) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	if c.a < 0.999:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if emit > 0.0:
+		m.emission_enabled = true
+		m.emission = Color(c.r, c.g, c.b)
+		m.emission_energy_multiplier = emit
+	return m
+
+static func many(w: Node3D, mesh: Mesh, xfs: Array, shadows := true, far := 0.0) -> void:
+	if xfs.is_empty():
+		return
+	var cells := {}
+	for x in xfs:
+		var o: Vector3 = (x as Transform3D).origin
+		var key := Vector2i(int(floor(o.x / 64.0)), int(floor(o.z / 64.0)))
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(x)
+	for key in cells:
+		var l: Array = cells[key]
+		var c := Vector3((key.x + 0.5) * 64.0, 0, (key.y + 0.5) * 64.0)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = l.size()
+		for i in l.size():
+			var t: Transform3D = l[i]
+			t.origin -= c
+			mm.set_instance_transform(i, t)
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.position = c
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows and int(w.get("quality")) >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if far > 0.0:
+			n.visibility_range_end = far
+		w.add_child(n)
+
+static func gy(w: Node3D, x: float, z: float) -> float:
+	return w.call("height_at", x, z)
+
+static func _town(w: Node3D) -> RefCounted:
+	var t: RefCounted = TownScript.new(w, "TOWN")
+	t.call("_units")
+	return t
+
+## Selesai memakai pembantu kota: benda di tanah jadi rintangan, lalu digambar.
+static func _done(w: Node3D, t: RefCounted) -> void:
+	var bt: Dictionary = t.get("_batches")
+	for k in bt:
+		var bb: AABB = (bt[k]["mesh"] as Mesh).get_aabb()
+		for xf in bt[k]["xf"]:
+			w.call("auto_solid", bb, xf, str(k).begins_with("cyl"))
+	t.call("_flush")
+
+## Titik acak bebas di seluruh area.
+static func spots(w: Node3D, n: int, clear: float, margin := 24.0) -> Array:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	var out := []
+	for i in n * 6:
+		if out.size() >= n:
+			break
+		var p := Vector2(rng.randf_range(-W * 0.5 + margin, W * 0.5 - margin), rng.randf_range(-H * 0.5 + margin, H * 0.5 - margin))
+		if w.call("_free_spot", p.x, p.y, clear):
+			out.append(p)
+	return out
+
+static func _light(w: Node3D, p: Vector3, c: Color, e: float, r: float) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = c
+	l.light_energy = e
+	l.omni_range = r
+	l.position = p
+	w.add_child(l)
+
+static func _join(parts: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in parts:
+		st.append_from(p[0], 0, p[1])
+	return st.commit()
+
+static func crystal_mesh(c: Color, emit: float) -> ArrayMesh:
+	var a := CylinderMesh.new()
+	a.top_radius = 0.30; a.bottom_radius = 0.36; a.height = 1.4; a.radial_segments = 6; a.rings = 1
+	var b := CylinderMesh.new()
+	b.top_radius = 0.0; b.bottom_radius = 0.30; b.height = 0.6; b.radial_segments = 6; b.rings = 1
+	var m := _join([[a, Transform3D(Basis(), Vector3(0, 0.6, 0))], [b, Transform3D(Basis(), Vector3(0, 1.6, 0))]])
+	var mt := _mat(c, emit, 0.12)
+	mt.metallic_specular = 0.9
+	mt.rim_enabled = true
+	mt.rim = 0.8
+	m.surface_set_material(0, mt)
+	return m
+
+## Gugus kristal di titik-titik tertentu.
+static func crystals(w: Node3D, pts: Array, c: Color, emit: float, s0: float, s1: float, lights := 5) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var xfs := []
+	var k := 0
+	for p in pts:
+		var s := rng.randf_range(s0, s1)
+		for i in rng.randi_range(3, 6):
+			var a := rng.randf() * TAU
+			var d := 0.0 if i == 0 else s * rng.randf_range(0.35, 0.8)
+			var q := Vector2(p.x + cos(a) * d, p.y + sin(a) * d)
+			var sc := s * (1.0 if i == 0 else rng.randf_range(0.35, 0.7))
+			var tilt := Basis(Vector3(sin(a), 0, -cos(a)).normalized(), -0.0 if i == 0 else rng.randf_range(0.15, 0.55))
+			xfs.append(Transform3D(tilt * Basis(Vector3.UP, a) * Basis().scaled(Vector3(sc, sc * rng.randf_range(1.0, 1.5), sc)), Vector3(q.x, gy(w, q.x, q.y) - 0.15 * sc, q.y)))
+		w.call("add_solid", [p, s * 0.6])
+		if k < lights and int(w.get("quality")) >= 1 and emit > 0.0:
+			_light(w, Vector3(p.x, gy(w, p.x, p.y) + s * 1.2, p.y), c, 1.8, 7.0 + s * 2.0)
+			k += 1
+	many(w, crystal_mesh(c, emit), xfs)
+
+## Lengkung batu alam dari bongkahan besar.
+static func arch(w: Node3D, x: float, z: float, rot: float, r: float, h: float, s := 3.4) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var n := 13
+	var by := {"rock_a": [], "rock_b": [], "rock_c": []}
+	for i in n:
+		var a := PI * i / (n - 1)
+		var off := Vector3(cos(a) * r, 0, 0).rotated(Vector3.UP, rot)
+		var g := gy(w, x + off.x, z + off.z)
+		var y := lerpf(g, gy(w, x, z), 0.5) + sin(a) * h - 0.6
+		var sc := s * (1.25 if i in [0, 1, n - 2, n - 1] else rng.randf_range(0.8, 1.0))
+		by[["rock_a", "rock_b", "rock_c"][i % 3]].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3(sc, sc * 0.95, sc)), Vector3(x + off.x, y - sc * 0.4, z + off.z)))
+		if i in [0, n - 1]:
+			w.call("add_solid", [Vector2(x + off.x, z + off.z), sc * 1.05])
+	w.call("_place_rocks", by)
+
+## Pilar batu bertumpuk (hoodoo).
+static func hoodoo(w: Node3D, x: float, z: float, s: float) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var by := {"rock_a": [], "rock_b": [], "rock_c": []}
+	var y := gy(w, x, z) - 0.3 * s
+	for i in 5:
+		var sc: float = s * [1.0, 0.72, 0.56, 0.5, 0.86][i]
+		by[["rock_a", "rock_b", "rock_c"][i % 3]].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3(sc, sc * 0.9, sc)), Vector3(x + rng.randf_range(-0.12, 0.12) * s, y, z)))
+		y += sc * 0.95
+	w.call("add_solid", [Vector2(x, z), s * 0.95])
+	w.call("_place_rocks", by)
+
+static func _cactus() -> ArrayMesh:
+	var trunk := CapsuleMesh.new()
+	trunk.radius = 0.28; trunk.height = 3.0; trunk.radial_segments = 9; trunk.rings = 3
+	var el := CapsuleMesh.new()
+	el.radius = 0.17; el.height = 0.95; el.radial_segments = 7; el.rings = 2
+	var up := CapsuleMesh.new()
+	up.radius = 0.17; up.height = 1.3; up.radial_segments = 7; up.rings = 2
+	var m := _join([[trunk, Transform3D(Basis(), Vector3(0, 1.4, 0))], [el, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0.45, 1.3, 0))], [up, Transform3D(Basis(), Vector3(0.80, 1.8, 0))],
+		[el, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(-0.42, 1.75, 0))], [up, Transform3D(Basis(), Vector3(-0.76, 2.2, 0))]])
+	var mt := _mat(Color(0.22, 0.38, 0.17), 0.0, 0.85)
+	mt.normal_enabled = Surf.detail
+	mt.normal_texture = Surf.tex("bark_n")
+	mt.uv1_scale = Vector3(3, 2, 1)
+	m.surface_set_material(0, mt)
+	return m
+
+static func _shroom(cap: Color, emit: float) -> ArrayMesh:
+	var st := CylinderMesh.new()
+	st.top_radius = 0.10; st.bottom_radius = 0.16; st.height = 1.0; st.radial_segments = 8; st.rings = 1
+	var c := SphereMesh.new()
+	c.radius = 0.62; c.height = 0.55; c.is_hemisphere = true; c.radial_segments = 14; c.rings = 5
+	var a := _join([[st, Transform3D(Basis(), Vector3(0, 0.45, 0))]])
+	a.surface_set_material(0, _mat(Color(0.80, 0.84, 0.78), emit * 0.15))
+	var b := _join([[c, Transform3D(Basis(), Vector3(0, 0.85, 0))]])
+	var m := ArrayMesh.new()
+	for q in [[a, a.surface_get_material(0)], [b, _mat(cap, emit, 0.35)]]:
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (q[0] as ArrayMesh).surface_get_arrays(0))
+		m.surface_set_material(m.get_surface_count() - 1, q[1])
+	return m
+
+static func shrooms(w: Node3D, n: int, cap: Color, emit: float, s0: float, s1: float, lights := 0) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var xfs := []
+	var pts := spots(w, n, 0.6)
+	for i in pts.size():
+		var p: Vector2 = pts[i]
+		var big := rng.randf_range(s0, s1)
+		for k in rng.randi_range(1, 4):
+			var s := big * (1.0 if k == 0 else rng.randf_range(0.3, 0.6))
+			var a := rng.randf() * TAU
+			var q := p + Vector2(cos(a), sin(a)) * (0.0 if k == 0 else big * 0.8)
+			xfs.append(Transform3D(Basis(Vector3.UP, a) * Basis().scaled(Vector3.ONE * s), Vector3(q.x, gy(w, q.x, q.y) - 0.05, q.y)))
+		if big > 1.6:
+			w.call("add_solid", [p, big * 0.22])
+		if i < lights and int(w.get("quality")) >= 1:
+			_light(w, Vector3(p.x, gy(w, p.x, p.y) + big, p.y), cap, 1.4, 7.0)
+	many(w, _shroom(cap, emit), xfs, true, 130.0)
+
+const WEB_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, unshaded, shadows_disabled, depth_draw_never;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	float seg = 6.2831 / 13.0;
+	float f = abs(fract(a / seg) - 0.5) * 2.0;
+	float spoke = smoothstep(1.0 - 0.05 / max(r, 0.05), 1.0, f);
+	float sag = r + (1.0 - f) * -0.045 + 0.02 * sin(a * 5.0);
+	float ring = smoothstep(0.86, 1.0, abs(fract(sag * 9.0) - 0.5) * 2.0);
+	float k = max(spoke, ring * 0.8) * smoothstep(1.0, 0.86, r);
+	ALBEDO = vec3(0.80, 0.86, 0.92);
+	ALPHA = k * 0.55;
+}
+"""
+
+static func webs(w: Node3D, pts: Array, s0: float, s1: float) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var q := QuadMesh.new()
+	var sh := Shader.new()
+	sh.code = WEB_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	q.material = m
+	var xfs := []
+	for p in pts:
+		var s := rng.randf_range(s0, s1)
+		xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.2)) * Basis().scaled(Vector3(s, s, 1)), Vector3(p.x, gy(w, p.x, p.y) + s * 0.42, p.y)))
+	many(w, q, xfs, false, 110.0)
+
+## Api roh / lentera ungu di atas tiang.
+static func lanterns(w: Node3D, t: RefCounted, pts: Array, c: Color, wood: Color) -> void:
+	var i := 0
+	for p in pts:
+		var y := gy(w, p.x, p.y)
+		t.call("cyl", Vector3(p.x, y - 0.2, p.y), 0.09, 3.4, wood)
+		t.call("box", Vector3(p.x + 0.35, y + 3.0, p.y), Vector3(0.9, 0.1, 0.1), wood)
+		t.call("sph", Vector3(p.x + 0.7, y + 2.55, p.y), Vector3(0.22, 0.30, 0.22), c, 2.4)
+		if i % 3 == 0 and i < 15 and int(w.get("quality")) >= 1:
+			_light(w, Vector3(p.x + 0.7, y + 2.5, p.y), c, 1.3, 9.0)
+		i += 1
+
+## Titik di kiri-kanan jalan dari alun-alun ke zona & gerbang.
+static func roadside(w: Node3D, step: float, off: float) -> Array:
+	var hub: Vector3 = w.get("hub")
+	var area: Dictionary = w.get("area")
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	var ends := []
+	for z in area["zones"]:
+		ends.append(Vector2((z[1] - 0.5) * W, (z[2] - 0.5) * H))
+	for g in w.get("gates"):
+		ends.append(Vector2(g["pos"].x, g["pos"].z))
+	var out := []
+	for e in ends:
+		var a := Vector2(hub.x, hub.z)
+		var d: Vector2 = (e - a).normalized()
+		var n := int(a.distance_to(e) / step)
+		for i in range(1, n):
+			var p: Vector2 = a + d * step * i + Vector2(-d.y, d.x) * off * (1.0 if i % 2 == 0 else -1.0)
+			if w.call("walkable", p.x, p.y) and w.call("path_at", p.x, p.y) < 0.2 and not w.call("blocked_by_solid", p, 0.6):
+				out.append(p)
+	return out
+
+# ---------------------------------------------------------------------------
+# Bangunan khas per area
+# ---------------------------------------------------------------------------
+
+static func landmarks(w: Node3D) -> void:
+	var id := str(w.get("area_id"))
+	var rng: RandomNumberGenerator = w.get("rng")
+	var h: Vector3 = w.get("hub")
+	match id:
+		"PASTURE": _pasture(w, rng, h)
+		"MESA": _mesa(w, rng, h)
+		"CANYON": _canyon(w, rng, h)
+		"MARSH": _marsh(w, rng, h)
+		"VALLEY": _valley(w, rng, h)
+		"GORGE": _gorge(w, rng, h)
+		"GLADE": _glade(w, rng, h)
+		"FALLS": _falls(w, rng, h)
+		"MOOR": _moor(w, rng, h)
+		"FROST": _frost(w, rng, h)
+		"HOLLOW": _hollow(w, rng, h)
+		"ELFWOOD": _elfwood(w, rng, h)
+
+static func _hay(w: Node3D, pts: Array) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var c := CylinderMesh.new()
+	c.top_radius = 0.8; c.bottom_radius = 0.8; c.height = 1.3; c.radial_segments = 16; c.rings = 1
+	var m := _mat(Color(0.80, 0.62, 0.24), 0.0, 0.95)
+	m.normal_enabled = Surf.detail
+	m.normal_texture = Surf.tex("bark_n")
+	m.uv1_scale = Vector3(4, 2, 1)
+	c.material = m
+	var xfs := []
+	for p in pts:
+		xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(p.x, gy(w, p.x, p.y) + 0.72, p.y)))
+		w.call("add_solid", [p, 0.95])
+	many(w, c, xfs)
+
+## Gandum tinggi berbaris di ladang persegi.
+static func _wheat(w: Node3D, t: RefCounted, c: Vector2, half: Vector2, rot: float) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var bl := CylinderMesh.new()
+	bl.top_radius = 0.0; bl.bottom_radius = 0.045; bl.height = 1.1; bl.radial_segments = 3; bl.rings = 1; bl.cap_bottom = false
+	var ear := SphereMesh.new()
+	ear.radius = 0.07; ear.height = 0.34; ear.radial_segments = 5; ear.rings = 2
+	var mesh := _join([[bl, Transform3D(Basis(), Vector3(0, 0.5, 0))], [ear, Transform3D(Basis(), Vector3(0, 1.08, 0))], [bl, Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0.1, 0.5, 0.14))], [ear, Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0.1, 1.05, 0.26))]])
+	mesh.surface_set_material(0, _mat(Color(0.86, 0.66, 0.24), 0.0, 0.95))
+	var xfs := []
+	var step: float = [0.95, 0.72, 0.6][int(w.get("quality"))]
+	var x := -half.x
+	while x < half.x:
+		var z := -half.y
+		while z < half.y:
+			var q := c + Vector2(x + rng.randf_range(-0.2, 0.2), z + rng.randf_range(-0.2, 0.2)).rotated(rot)
+			if w.call("path_at", q.x, q.y) < 0.2:
+				xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3.ONE * rng.randf_range(0.8, 1.15)), Vector3(q.x, gy(w, q.x, q.y) - 0.05, q.y)))
+			z += step
+		x += step
+	many(w, mesh, xfs, false, 100.0)
+	for s in [-1.0, 1.0]:
+		for i in 9:
+			var p := c + Vector2((i - 4) * half.x * 0.25, s * (half.y + 0.7)).rotated(rot)
+			t.call("box", Vector3(p.x, gy(w, p.x, p.y) - 0.2, p.y), Vector3(0.16, 1.2, 0.16), Color(0.40, 0.28, 0.18))
+
+static func _pasture(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	# peternakan: lumbung merah, kincir angin, kandang, jerami
+	for q in [[Vector2(h.x + 40, h.z + 20), PI + 0.3], [Vector2(h.x + 58, h.z + 8), PI * 0.5 + 2.4]]:
+		var p: Vector2 = q[0]
+		var b := Basis(Vector3.UP, q[1])
+		var y := gy(w, p.x, p.y) - 0.4
+		t.set("skin", "woodv")
+		t.call("box", Vector3(p.x, y, p.y), Vector3(11.0, 5.2, 8.0), Color(0.52, 0.16, 0.12), q[1])
+		t.set("skin", "")
+		t.call("gable", Vector3(p.x, y + 5.2, p.y), b, 11.0, 8.0, 3.6, Color(0.52, 0.16, 0.12), Color(0.36, 0.30, 0.28), Color(0.90, 0.86, 0.78))
+		var f: Vector3 = Vector3(p.x, y, p.y) + b * Vector3(0, 0, 4.05)
+		t.set("skin", "wood")
+		t.call("box", f, Vector3(3.6, 3.9, 0.12), Color(0.90, 0.86, 0.78), q[1])
+		t.call("box", f + b * Vector3(0, 0, 0.06), Vector3(3.2, 3.6, 0.12), Color(0.40, 0.13, 0.10), q[1])
+		t.set("skin", "")
+	w.call("place", B + "building_windmill_blue.gltf", h.x - 42.0, h.z - 26.0, KS * 1.6, 0.4, 7.0)
+	w.call("place", B + "building_well_blue.gltf", h.x + 9.0, h.z + 9.0, KS * 0.8, 0.0, 1.8)
+	t.call("paddock", h.x + 34.0, h.z + 42.0, 13.0, 9.0)
+	t.call("paddock", h.x - 34.0, h.z + 34.0, 11.0, 8.0)
+	_hay(w, [Vector2(h.x + 50, h.z + 26), Vector2(h.x + 53, h.z + 24), Vector2(h.x + 30, h.z + 8), Vector2(h.x - 48, h.z - 12)] + spots(w, 26, 1.4))
+	_done(w, t)
+
+static func _mesa(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	arch(w, h.x - 36.0, h.z + 26.0, 0.5, 11.0, 13.0, 3.6)
+	arch(w, h.x + 70.0, h.z - 44.0, 1.9, 9.0, 11.0, 3.2)
+	for p in spots(w, 16, 4.0):
+		hoodoo(w, p.x, p.y, rng.randf_range(1.6, 3.2))
+	var cx := []
+	for p in spots(w, 80, 0.8):
+		var s := rng.randf_range(0.6, 1.5)
+		cx.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3.ONE * s), Vector3(p.x, gy(w, p.x, p.y) - 0.1, p.y)))
+		w.call("add_solid", [p, 0.34 * s])
+	many(w, _cactus(), cx)
+	# kuil batu pasir yang runtuh di dekat alun-alun
+	var t := _town(w)
+	_temple(w, t, Vector2(h.x + 34.0, h.z + 24.0), Color(0.86, 0.62, 0.42), rng)
+	_done(w, t)
+
+static func _temple(w: Node3D, t: RefCounted, c: Vector2, stone: Color, rng: RandomNumberGenerator) -> void:
+	var y := gy(w, c.x, c.y) - 0.5
+	t.call("box", Vector3(c.x, y, c.y), Vector3(20, 0.9, 14), stone.darkened(0.1))
+	for i in 5:
+		for s in [-1.0, 1.0]:
+			var broken := rng.randf() < 0.4
+			var ph := rng.randf_range(2.0, 4.0) if broken else 6.4
+			var p := Vector3(c.x + (i - 2) * 4.4, y + 0.9, c.y + s * 5.4)
+			t.call("cyl", p, 0.62, ph, stone)
+			t.call("box", p - Vector3(0, 0.1, 0), Vector3(1.7, 0.4, 1.7), stone.darkened(0.06))
+			if not broken:
+				t.call("box", p + Vector3(0, ph, 0), Vector3(1.7, 0.5, 1.7), stone.darkened(0.06))
+	t.call("box", Vector3(c.x - 4.4, y + 7.8, c.y - 5.4), Vector3(10.4, 0.9, 1.6), stone)
+	t.call("box", Vector3(c.x, y + 0.9, c.y), Vector3(3.0, 1.1, 2.0), stone.lightened(0.05))
+
+static func _canyon(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	for q in [[0.30, 0.36, 0.3, 13.0, 16.0], [0.60, 0.44, 1.4, 14.0, 17.0], [0.50, 0.74, 2.3, 11.0, 13.0], [0.82, 0.40, 0.8, 10.0, 12.0]]:
+		var W: float = w.get("W")
+		var H: float = w.get("H")
+		arch(w, (q[0] - 0.5) * W, (q[1] - 0.5) * H, q[2], q[3], q[4], 4.0)
+	for p in spots(w, 22, 4.0):
+		hoodoo(w, p.x, p.y, rng.randf_range(1.8, 3.8))
+	var cx := []
+	for p in spots(w, 45, 0.8):
+		var s := rng.randf_range(0.6, 1.3)
+		cx.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3.ONE * s), Vector3(p.x, gy(w, p.x, p.y) - 0.1, p.y)))
+		w.call("add_solid", [p, 0.34 * s])
+	many(w, _cactus(), cx)
+	# jembatan tali di antara dua menara batu + pos jaga taurus
+	var t := _town(w)
+	var wood := Color(0.42, 0.29, 0.18)
+	var a := Vector2(h.x - 26.0, h.z - 26.0)
+	var b := Vector2(h.x + 26.0, h.z - 30.0)
+	for p in [a, b]:
+		var y := gy(w, p.x, p.y) - 0.6
+		w.call("add_solid", [p, 3.6])
+		var by := {"rock_a": [], "rock_b": [], "rock_c": []}
+		for i in 5:
+			var sc: float = [4.4, 3.9, 3.6, 3.5, 3.6][i]
+			by[["rock_a", "rock_b", "rock_c"][i % 3]].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3(sc, 3.0, sc)), Vector3(p.x, y - 0.6 + i * 1.75, p.y)))
+		w.call("_place_rocks", by)
+		for s in [-1.0, 1.0]:
+			t.call("box", Vector3(p.x, y + 9.0, p.y + s * 1.3), Vector3(0.35, 2.4, 0.35), wood)
+	var ya := gy(w, a.x, a.y) + 8.5
+	var yb := gy(w, b.x, b.y) + 8.5
+	for i in 40:
+		var k := (i + 0.5) / 40.0
+		var p := a.lerp(b, k)
+		if absf(k - 0.5) > 0.47:
+			continue
+		t.call("box", Vector3(p.x, lerpf(ya, yb, k) - sin(k * PI) * 2.6, p.y), Vector3(1.05, 0.2, 2.4), wood.lightened(0.1))
+		if i % 4 == 0:
+			for s in [-1.2, 1.2]:
+				t.call("rope", Vector3(p.x, lerpf(ya, yb, k) - sin(k * PI) * 2.6, p.y + s), Vector3(p.x, lerpf(ya, yb, k) + 1.2, p.y + s), 0.04, Color(0.62, 0.52, 0.36))
+	for s in [-1.2, 1.2]:
+		var pa := Vector3(a.x + 3.0, ya + 1.2, a.y + s)
+		var pb := Vector3(b.x - 3.0, yb + 1.2, b.y + s)
+		t.call("rope", pa, pb, 0.05, Color(0.62, 0.52, 0.36))
+	_done(w, t)
+
+static func _marsh(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var wood := Color(0.34, 0.27, 0.20)
+	# titian kayu dan gubuk panggung di tepi rawa
+	var pond: Dictionary = w.get("pond")
+	var c: Vector2 = pond["c"]
+	var wl: float = w.get("water_level")
+	for i in 14:
+		var p := Vector2(h.x - 4.0 + rng.randf_range(-0.15, 0.15), c.y + float(pond["rz"]) * 1.12 - i * 1.9)
+		t.call("box", Vector3(p.x, wl + 0.45, p.y), Vector3(3.0, 0.16, 1.7), wood.lightened(rng.randf_range(0.0, 0.12)), rng.randf_range(-0.05, 0.05))
+		if i % 3 == 0:
+			for s in [-1.4, 1.4]:
+				t.call("cyl", Vector3(p.x + s, wl - 2.0, p.y), 0.12, 3.6, wood)
+	for q in [Vector2(h.x - 30.0, h.z + 6.0), Vector2(h.x + 28.0, h.z + 20.0), Vector2(h.x + 34.0, h.z - 4.0)]:
+		var y := gy(w, q.x, q.y)
+		var rot := rng.randf() * TAU
+		var bs := Basis(Vector3.UP, rot)
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var l: Vector3 = Vector3(q.x, y - 0.5, q.y) + bs * Vector3(sx * 2.4, 0, sz * 2.0)
+				t.call("cyl", l, 0.16, 2.4, wood)
+		t.set("skin", "woodv")
+		t.call("box", Vector3(q.x, y + 1.7, q.y), Vector3(5.4, 2.8, 4.6), wood.lightened(0.08), rot)
+		t.set("skin", "")
+		t.call("gable", Vector3(q.x, y + 4.5, q.y), bs, 5.4, 4.6, 2.2, wood.lightened(0.08), Color(0.30, 0.32, 0.20), wood)
+		var d: Vector3 = Vector3(q.x, y + 2.9, q.y) + bs * Vector3(1.4, 0, 2.35)
+		t.call("box", d, Vector3(0.8, 0.8, 0.1), Color(1.0, 0.75, 0.35), rot, 1.6)
+		w.call("add_solid", [q, 3.2])
+	lanterns(w, t, roadside(w, 24.0, 4.6), Color(0.75, 1.0, 0.45), wood)
+	_done(w, t)
+	# teratai
+	var pad := CylinderMesh.new()
+	pad.top_radius = 0.6; pad.bottom_radius = 0.6; pad.height = 0.04; pad.radial_segments = 12; pad.rings = 1
+	pad.material = _mat(Color(0.16, 0.34, 0.12))
+	var xfs := []
+	for i in 130:
+		var a := rng.randf() * TAU
+		var k := sqrt(rng.randf())
+		var p := c + Vector2(cos(a) * float(pond["rx"]) * k, sin(a) * float(pond["rz"]) * k)
+		if gy(w, p.x, p.y) < wl - 0.3:
+			var s := rng.randf_range(0.6, 1.6)
+			xfs.append(Transform3D(Basis().scaled(Vector3(s, 1, s)), Vector3(p.x, wl + 0.09, p.y)))
+	many(w, pad, xfs, false)
+	shrooms(w, 26, Color(0.55, 1.0, 0.35), 1.0, 0.4, 1.0, 3)
+
+static func _valley(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	# ladang gandum di selatan, kincir, rumah desa Taran, dan reruntuhan
+	var f := Vector2((0.40 - 0.5) * W, (0.72 - 0.5) * H)
+	for q in [Vector2(-44, -14), Vector2(-44, 18), Vector2(42, 22), Vector2(40, -16)]:
+		_wheat(w, t, f + q, Vector2(13, 9), rng.randf_range(-0.1, 0.1))
+	w.call("place", B + "building_windmill_blue.gltf", f.x - 66.0, f.y + 2.0, KS * 1.6, 0.8, 7.0)
+	w.call("place", B + "building_windmill_blue.gltf", h.x + 34.0, h.z + 26.0, KS * 1.5, -0.5, 7.0)
+	w.call("_cottages", "TOWN", [[h.x - 26.0, h.z + 22.0, PI, 4], [h.x - 46.0, h.z + 12.0, PI - 0.5, 0], [h.x + 22.0, h.z + 40.0, PI, 5], [h.x - 34.0, h.z - 18.0, 0.4, 5]])
+	w.call("place", B + "building_well_blue.gltf", h.x + 8.0, h.z + 9.0, KS * 0.8, 0.0, 1.8)
+	var v := Vector2((0.72 - 0.5) * W, (0.46 - 0.5) * H)
+	for i in 6:
+		var a := i * TAU / 6.0 + 0.3
+		_ruin(w, t, v + Vector2(cos(a) * 34.0, sin(a) * 26.0), a, rng)
+	w.call("place", B + "building_destroyed.gltf", v.x + 4.0, v.y - 34.0, KS * 1.6, 0.6, 6.5)
+	# kamp taurus: tenda dan panji merah
+	var k := Vector2((0.30 - 0.5) * W, (0.24 - 0.5) * H)
+	for i in 7:
+		var a := i * TAU / 7.0
+		w.call("place", PR + "tent.gltf", k.x + cos(a) * 32.0, k.y + sin(a) * 26.0, KS * 0.95, a + PI, 2.8)
+		t.call("banner", k.x + cos(a + 0.4) * 34.0, k.y + sin(a + 0.4) * 28.0, Color(0.6, 0.1, 0.08), 6.0)
+	w.call("_campfire", k.x, k.y - 30.0)
+	_hay(w, spots(w, 16, 1.4))
+	_done(w, t)
+
+## Dinding rumah yang tersisa.
+static func _ruin(w: Node3D, t: RefCounted, p: Vector2, rot: float, rng: RandomNumberGenerator) -> void:
+	var b := Basis(Vector3.UP, rot)
+	var stone := Color(0.60, 0.57, 0.52)
+	var y := gy(w, p.x, p.y) - 0.4
+	for q in [[Vector3(0, 0, -3.4), Vector3(7.4, 3.6, 0.7), 0.0], [Vector3(-3.4, 0, -0.6), Vector3(5.6, 2.4, 0.7), PI * 0.5], [Vector3(3.4, 0, -1.8), Vector3(3.2, 4.4, 0.7), PI * 0.5]]:
+		var c: Vector3 = Vector3(p.x, y, p.y) + b * (q[0] as Vector3)
+		var sz: Vector3 = q[1]
+		sz.y *= rng.randf_range(0.6, 1.1)
+		t.call("box", c, sz, stone, rot + float(q[2]))
+	for i in 5:
+		var o := Vector3(p.x, y + 0.3, p.y) + b * Vector3(rng.randf_range(-4, 4), 0, rng.randf_range(-2, 5))
+		t.call("box", o, Vector3.ONE * rng.randf_range(0.4, 0.9), stone.darkened(0.1), rng.randf() * TAU)
+
+static func _gorge(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	crystals(w, spots(w, 34, 2.4), Color(0.62, 0.38, 1.0), 0.8, 1.6, 4.6, 7)
+	crystals(w, spots(w, 18, 2.0), Color(0.25, 0.82, 0.95), 0.8, 1.2, 3.2, 4)
+	# benteng tanduk taurus
+	var t := _town(w)
+	var c := Vector2((0.30 - 0.5) * W, (0.66 - 0.5) * H)
+	var dark := Color(0.38, 0.33, 0.38)
+	for i in 5:
+		var a := PI + (i - 2) * 0.52
+		var p := c + Vector2(cos(a) * 36.0, sin(a) * 30.0)
+		t.call("tower", p.x, p.y, 3.0, 11.0, dark, Color(0, 0, 0, 0), true)
+		for s in [-1.0, 1.0]:
+			var y := gy(w, p.x, p.y) + 12.0
+			t.call("cone", Vector3(p.x + s * 2.4, y, p.y), 0.55, 4.0, Color(0.80, 0.74, 0.62))
+	_done(w, t)
+
+static func _glade(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var xfs := []
+	for p in spots(w, 24, 6.0, 34.0):
+		var s := rng.randf_range(2.2, 3.4)
+		xfs.append(w.call("_xf", p.x, p.y, s, rng.randf() * TAU, 0.4))
+		w.call("add_solid", [p, 1.05 * s])
+	for q in [Vector2(h.x + 26.0, h.z - 22.0), Vector2(h.x - 32.0, h.z + 16.0)]:
+		xfs.append(w.call("_xf", q.x, q.y, 4.6, rng.randf() * TAU, 0.6))
+		w.call("add_solid", [q, 4.8])
+	Trees.multi(w, "giant", xfs, int(w.get("quality")) >= 1)
+	shrooms(w, 46, Color(0.35, 0.95, 0.85), 1.1, 0.5, 2.2, 6)
+	shrooms(w, 22, Color(1.0, 0.72, 0.30), 0.9, 0.4, 1.1, 2)
+	var t := _town(w)
+	lanterns(w, t, roadside(w, 30.0, 4.8), Color(0.55, 1.0, 0.75), Color(0.36, 0.26, 0.16))
+	_done(w, t)
+
+static func _falls(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var pond: Dictionary = w.get("pond")
+	var c: Vector2 = pond["c"]
+	var wl: float = w.get("water_level")
+	# tebing raksasa di utara danau dengan tiga air terjun
+	var by := {"rock_a": [], "rock_b": [], "rock_c": []}
+	var zc := c.y - float(pond["rz"]) * 1.05
+	for i in 19:
+		for lv in 3:
+			var x := c.x + (i - 9) * 5.4 + rng.randf_range(-1.0, 1.0)
+			var s := rng.randf_range(4.2, 5.6) * (1.0 - lv * 0.05)
+			var gap: bool = i in [5, 9, 13]
+			var y := wl - 2.0 + lv * 5.4 - (1.6 if gap and lv == 2 else 0.0)
+			by[["rock_a", "rock_b", "rock_c"][(i + lv) % 3]].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3(s, s, s)), Vector3(x, y, zc - lv * 2.6 - absf(i - 9) * 0.25)))
+		w.call("add_solid", [Vector2(c.x + (i - 9) * 5.4, zc - 1.0), 4.6])
+	w.call("_place_rocks", by)
+	for i in [5, 9, 13]:
+		var x: float = c.x + (i - 9) * 5.4
+		var top := wl + 15.5
+		t.call("waterfall", x, zc + 2.2, 6.5 if i == 9 else 4.2, top, wl)
+	# pelangi di kabut percikan
+	var rb := TorusMesh.new()
+	rb.inner_radius = 21.0; rb.outer_radius = 24.0; rb.rings = 48; rb.ring_segments = 5
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+varying vec3 p;
+void vertex() { p = VERTEX; }
+void fragment() {
+	float r = (length(p.xz) - 21.0) / 3.0;
+	vec3 c = clamp(vec3(abs(r * 6.0 - 3.0) - 1.0, 2.0 - abs(r * 6.0 - 2.0), 2.0 - abs(r * 6.0 - 4.0)), 0.0, 1.0);
+	ALBEDO = c * 0.20 * smoothstep(0.0, 0.25, r) * smoothstep(1.0, 0.75, r);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	rb.material = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = rb
+	mi.rotation.x = PI * 0.5
+	mi.position = Vector3(c.x + 6.0, wl - 2.0, zc + 9.0)
+	mi.set_meta("solid", true)
+	w.add_child(mi)
+	# reruntuhan biara di tepi danau
+	_temple(w, t, Vector2(h.x + 30.0, h.z + 18.0), Color(0.72, 0.75, 0.76), rng)
+	_done(w, t)
+
+static func _moor(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	var stone := Color(0.52, 0.54, 0.62)
+	var rune := Color(0.55, 0.75, 1.0)
+	# lingkaran batu bulan
+	for q in [[Vector2((0.34 - 0.5) * W, (0.64 - 0.5) * H), 26.0, 14], [Vector2(h.x, h.z), 21.0, 8]]:
+		var c: Vector2 = q[0]
+		var n: int = q[2]
+		for i in n:
+			var a := i * TAU / n + 0.2
+			var p := c + Vector2(cos(a), sin(a)) * float(q[1])
+			if w.call("path_at", p.x, p.y) > 0.15:
+				continue
+			var y := gy(w, p.x, p.y) - 0.6
+			var hh := rng.randf_range(4.2, 6.4)
+			t.call("box", Vector3(p.x, y, p.y), Vector3(2.0, hh, 1.0), stone, -a + PI * 0.5)
+			var inn := p - Vector2(cos(a), sin(a)) * 0.56
+			t.call("box", Vector3(inn.x, y + 1.6, inn.y), Vector3(0.16, hh * 0.42, 0.06), rune, -a + PI * 0.5, 2.2)
+			for k in 3:
+				var e := inn + Vector2(-sin(a), cos(a)) * (0.42 if k % 2 == 0 else -0.42)
+				t.call("sph", Vector3(e.x, y + 1.9 + k * hh * 0.17, e.y), Vector3(0.13, 0.20, 0.13), rune, 2.2)
+	crystals(w, spots(w, 22, 1.8), Color(0.72, 0.82, 1.0), 1.0, 0.8, 2.0, 6)
+	lanterns(w, t, roadside(w, 28.0, 4.8), Color(0.75, 0.85, 1.0), Color(0.30, 0.30, 0.38))
+	_done(w, t)
+	# bulan purnama raksasa
+	var sm := SphereMesh.new()
+	sm.radius = 34.0; sm.height = 68.0; sm.radial_segments = 40; sm.rings = 20
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, fog_disabled, shadows_disabled;
+uniform sampler2D n : repeat_enable;
+void fragment() {
+	float c = texture(n, UV * vec2(2.0, 1.0)).r;
+	float e = dot(NORMAL, VIEW);
+	ALBEDO = mix(vec3(0.72, 0.78, 0.95), vec3(1.0, 0.99, 0.94), smoothstep(0.35, 0.65, c)) * (0.75 + 0.45 * e) * 1.25;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("n", w.call("_noise_texture", 0.02, 5))
+	sm.material = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = sm
+	mi.position = Vector3(-190.0, 215.0, -430.0)
+	mi.set_meta("solid", true)
+	w.add_child(mi)
+
+static func _frost(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	crystals(w, spots(w, 40, 2.2), Color(0.62, 0.86, 1.0), 0.22, 1.4, 4.4, 0)
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	var ice := Color(0.66, 0.78, 0.90)
+	# menara penyihir es yang runtuh
+	var c := Vector2((0.40 - 0.5) * W, (0.24 - 0.5) * H - 22.0)
+	if w.call("in_water", c.x, c.y) == false:
+		var y := gy(w, c.x, c.y) - 1.0
+		for i in 3:
+			t.call("cyl", Vector3(c.x, y + i * 6.0, c.y), 5.0 - i * 0.7, 6.0, ice.darkened(0.06 * i))
+			t.call("cyl", Vector3(c.x, y + 5.6 + i * 6.0, c.y), 5.5 - i * 0.7, 0.8, ice.lightened(0.1))
+		for i in 6:
+			var a := i * TAU / 6.0
+			t.call("box", Vector3(c.x + cos(a) * 3.3, y + 18.0, c.y + sin(a) * 3.3), Vector3(1.6, rng.randf_range(1.0, 5.0), 1.0), ice, -a)
+			t.call("box", Vector3(c.x + cos(a) * 4.9, y + 3.0 + (i % 3) * 4.0, c.y + sin(a) * 4.9), Vector3(0.3, 1.6, 0.9), Color(0.5, 0.9, 1.0), -a, 1.8)
+		for i in 9:
+			var a := rng.randf() * TAU
+			var p := c + Vector2(cos(a), sin(a)) * rng.randf_range(8.0, 15.0)
+			t.call("box", Vector3(p.x, gy(w, p.x, p.y) - 0.3, p.y), Vector3(rng.randf_range(1, 2.6), rng.randf_range(0.8, 1.8), rng.randf_range(1, 2.2)), ice.darkened(0.08), rng.randf() * TAU)
+	# kemah pendaki
+	for i in 3:
+		var a := i * 0.8 + 0.4
+		w.call("place", PR + "tent.gltf", h.x + cos(a) * 17.0, h.z + sin(a) * 17.0, KS * 0.8, a + PI, 2.4)
+	w.call("_campfire", h.x + 7.0, h.z + 6.0)
+	lanterns(w, t, roadside(w, 30.0, 4.8), Color(0.6, 0.9, 1.0), Color(0.34, 0.30, 0.30))
+	_done(w, t)
+
+static func _hollow(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	webs(w, spots(w, 46, 1.6), 3.5, 9.0)
+	shrooms(w, 60, Color(0.30, 0.62, 1.0), 1.3, 0.5, 2.8, 9)
+	shrooms(w, 26, Color(0.75, 0.35, 1.0), 1.1, 0.4, 1.4, 3)
+	# kepompong menggantung di pohon mati raksasa
+	var tr := []
+	var co := []
+	for p in spots(w, 14, 4.0):
+		var s := rng.randf_range(2.0, 3.0)
+		tr.append(w.call("_xf", p.x, p.y, s, rng.randf() * TAU, 0.4))
+		w.call("add_solid", [p, 0.9 * s])
+		for i in 3:
+			var a := rng.randf() * TAU
+			var d := rng.randf_range(1.5, 3.4)
+			var sc := rng.randf_range(0.6, 1.2)
+			co.append(Transform3D(Basis().scaled(Vector3(sc, sc * 1.9, sc)), Vector3(p.x + cos(a) * d, gy(w, p.x, p.y) + rng.randf_range(4.2, 7.0), p.y + sin(a) * d)))
+	Trees.multi(w, "dead", tr, int(w.get("quality")) >= 1)
+	var sm := SphereMesh.new()
+	sm.radius = 0.5; sm.height = 1.0; sm.radial_segments = 10; sm.rings = 6
+	var m := _mat(Color(0.80, 0.82, 0.84), 0.0, 0.95)
+	m.normal_enabled = Surf.detail
+	m.normal_texture = Surf.tex("bark_n")
+	sm.material = m
+	many(w, sm, co)
+
+static func _elfwood(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	var dark := Color(0.30, 0.27, 0.36)
+	var roof := Color(0.22, 0.14, 0.34)
+	var glow := Color(0.75, 0.45, 1.0)
+	# Benteng Bayangan
+	var c := Vector2((0.36 - 0.5) * W, (0.26 - 0.5) * H - 30.0)
+	c.y = maxf(c.y, -H * 0.5 + 34.0)
+	var y := gy(w, c.x, c.y) - 1.0
+	t.call("box", Vector3(c.x, y, c.y), Vector3(18, 13, 11), dark)
+	t.call("gable", Vector3(c.x, y + 13.0, c.y), Basis(), 18.0, 11.0, 8.0, dark, roof, dark.darkened(0.2))
+	for q in [[-11.0, 3.0, 3.4, 24.0], [11.0, 3.0, 3.4, 24.0], [-15.0, -6.0, 2.6, 17.0], [15.0, -6.0, 2.6, 17.0], [0.0, -7.5, 3.0, 32.0]]:
+		var p := Vector2(c.x + q[0], c.y + q[1])
+		var r: float = q[2]
+		t.call("cyl", Vector3(p.x, y, p.y), r, float(q[3]), dark)
+		t.call("cyl", Vector3(p.x, y + float(q[3]), p.y), r * 1.18, 0.9, dark.lightened(0.08))
+		t.call("cone", Vector3(p.x, y + float(q[3]) + 0.9, p.y), r * 1.3, r * 4.2, roof)
+		for i in 3:
+			t.call("box", Vector3(p.x, y + 5.0 + i * 5.0, p.y + r), Vector3(0.8, 2.0, 0.2), glow, 0.0, 2.2)
+	for i in 5:
+		t.call("box", Vector3(c.x + (i - 2) * 3.4, y + 6.0, c.y + 5.55), Vector3(1.0, 3.4, 0.15), glow, 0.0, 2.0)
+	t.call("box", Vector3(c.x, y + 0.8, c.y + 5.6), Vector3(3.6, 4.6, 0.4), Color(0.14, 0.10, 0.18))
+	_light(w, Vector3(c.x, y + 7.0, c.y + 12.0), glow, 2.4, 22.0)
+	# pos penjaga dan lentera di sepanjang jalan
+	var v := Vector2((0.74 - 0.5) * W, (0.50 - 0.5) * H)
+	for i in 4:
+		var a := i * TAU / 4.0 + 0.78
+		t.call("tower", v.x + cos(a) * 30.0, v.y + sin(a) * 24.0, 2.2, 9.0, dark, roof, false)
+	lanterns(w, t, roadside(w, 18.0, 4.6), glow, Color(0.20, 0.16, 0.24))
+	_done(w, t)
+	crystals(w, spots(w, 14, 1.8), Color(0.72, 0.35, 1.0), 0.9, 0.8, 2.0, 3)
+	shrooms(w, 30, Color(0.85, 0.40, 1.0), 1.1, 0.4, 1.5, 3)
+
+## Tangga Aincrad di gerbang antar lantai: gapura putih-emas, anak tangga naik, dan berkas cahaya.
+static func stair_gate(w: Node3D, g: Dictionary) -> void:
+	var t := _town(w)
+	var p: Vector3 = g["pos"]
+	var hub: Vector3 = w.get("hub")
+	var out := Vector2(0, -1.0 if p.z < 0.0 else 1.0)
+	var stone := Color(0.88, 0.86, 0.80)
+	var gold := Color(0.95, 0.76, 0.30)
+	for s in [-1.0, 1.0]:
+		var q := Vector2(p.x + s * 6.4, p.z)
+		var y := gy(w, q.x, q.y) - 1.0
+		t.call("box", Vector3(q.x, y, q.y), Vector3(3.0, 13.0, 3.0), stone)
+		t.call("box", Vector3(q.x, y + 13.0, q.y), Vector3(3.6, 0.8, 3.6), gold)
+		t.call("cone", Vector3(q.x, y + 13.8, q.y), 1.6, 4.4, stone.darkened(0.05))
+	t.call("box", Vector3(p.x, p.y + 10.2, p.z), Vector3(12.0, 1.8, 2.4), stone)
+	t.call("box", Vector3(p.x, p.y + 12.0, p.z), Vector3(12.6, 0.5, 2.8), gold)
+	for i in 26:
+		var z := p.z + out.y * (4.6 + i * 1.0)
+		t.call("box", Vector3(p.x, p.y - 1.0 + i * 0.75, z), Vector3(9.0, 1.4, 1.2), stone.darkened(0.03 * (i % 2)))
+	_done(w, t)
+	var c := CylinderMesh.new()
+	c.top_radius = 3.2; c.bottom_radius = 3.2; c.height = 160.0; c.radial_segments = 20; c.rings = 1; c.cap_top = false; c.cap_bottom = false
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.disable_fog = true
+	m.albedo_color = Color(0.45, 0.75, 1.0, 0.10)
+	c.material = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = c
+	mi.position = Vector3(p.x, p.y + 90.0, p.z + out.y * 30.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("solid", true)
+	w.add_child(mi)
+
+# ---------------------------------------------------------------------------
+# Cuaca & suasana (partikel mengikuti kamera)
+# ---------------------------------------------------------------------------
+
+static func weather(w: Node3D) -> CPUParticles3D:
+	if int(w.get("quality")) < 1:
+		return null
+	var b := str(w.get("area")["biome"])
+	var p := CPUParticles3D.new()
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.local_coords = false
+	var c := Color(1, 1, 1, 0.9)
+	var size := 0.09
+	var add := false
+	p.direction = Vector3(0.3, -1, 0.1)
+	p.spread = 20.0
+	p.lifetime = 5.0
+	match b:
+		"snow":
+			p.amount = 220
+			p.emission_box_extents = Vector3(22, 1, 22)
+			p.initial_velocity_min = 1.8
+			p.initial_velocity_max = 3.0
+			p.gravity = Vector3(0.6, -0.4, 0)
+			p.position.y = 10.0
+		"giantwood", "elfwood", "web", "marsh", "moon", "crystal":
+			p.amount = 60
+			add = true
+			size = 0.13
+			c = {"giantwood": Color(1.0, 0.95, 0.5), "elfwood": Color(0.85, 0.5, 1.0), "web": Color(0.4, 0.75, 1.0), "marsh": Color(0.8, 1.0, 0.4), "moon": Color(0.8, 0.9, 1.0), "crystal": Color(0.8, 0.6, 1.0)}[b]
+			p.emission_box_extents = Vector3(20, 4, 20)
+			p.spread = 180.0
+			p.initial_velocity_min = 0.2
+			p.initial_velocity_max = 0.7
+			p.gravity = Vector3.ZERO
+			p.position.y = 1.0
+			var g := Gradient.new()
+			g.set_color(0, Color(1, 1, 1, 0))
+			g.set_color(1, Color(1, 1, 1, 0))
+			g.add_point(0.5, Color(1, 1, 1, 1))
+			p.color_ramp = g
+		"mesa", "steppe":
+			p.amount = 50
+			c = Color(1.0, 0.86, 0.6, 0.5)
+			size = 0.07
+			p.emission_box_extents = Vector3(22, 5, 22)
+			p.direction = Vector3(1, 0.05, 0.2)
+			p.initial_velocity_min = 2.0
+			p.initial_velocity_max = 4.5
+			p.gravity = Vector3.ZERO
+		_:
+			p.free()
+			return null
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if add:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = c
+	m.disable_fog = true
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 32
+	gt.height = 32
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 1))
+	gr.set_color(1, Color(1, 1, 1, 0))
+	gt.gradient = gr
+	m.albedo_texture = gt
+	q.material = m
+	p.mesh = q
+	p.preprocess = 4.0
+	return p
