@@ -57,6 +57,19 @@ const MAP := {
 	"TIDEWATER": Vector2(0.50, 0.52), "REEF": Vector2(0.50, 0.88), "LAGOON": Vector2(0.16, 0.70), "WRECK": Vector2(0.84, 0.70),
 	"MANGROVE": Vector2(0.18, 0.32), "PEARL": Vector2(0.84, 0.30), "STORM": Vector2(0.58, 0.18), "LABYRINTH4": Vector2(0.30, 0.10),
 	"TAMBORA": Vector2(0.50, 0.52), "ASHLAND": Vector2(0.50, 0.88), "SULFUR": Vector2(0.16, 0.70), "LAVA": Vector2(0.84, 0.70), "BURIED": Vector2(0.18, 0.32), "TEMPLES": Vector2(0.84, 0.30), "CALDERA": Vector2(0.58, 0.18), "LABYRINTH5": Vector2(0.30, 0.10),
+	# desa Floor 2-5
+	"POHPITU": Vector2(0.10, 0.84),
+	"WATUGALUH": Vector2(0.92, 0.88),
+	"TAMWLANG": Vector2(0.90, 0.12),
+	"CANGGU": Vector2(0.87, 0.92),
+	"SIMPING": Vector2(0.13, 0.92),
+	"KUDADU": Vector2(0.88, 0.09),
+	"MINANGA": Vector2(0.13, 0.92),
+	"KOTAKAPUR": Vector2(0.87, 0.92),
+	"MUARAJAMBI": Vector2(0.88, 0.09),
+	"PEKAT": Vector2(0.13, 0.92),
+	"SANGGAR": Vector2(0.87, 0.92),
+	"DOMPU": Vector2(0.88, 0.09),
 }
 
 const CITY_NAMES := CITIES
@@ -79,6 +92,10 @@ const LINKS := [
 	["MOOR", "HOLLOW"], ["FROST", "ELFWOOD"], ["HOLLOW", "ELFWOOD"], ["ELFWOOD", "LABYRINTH3"],
 	["ELFWOOD", "REEF"], ["TIDEWATER", "REEF"], ["TIDEWATER", "LAGOON"], ["TIDEWATER", "WRECK"], ["REEF", "LAGOON"], ["REEF", "WRECK"], ["LAGOON", "MANGROVE"], ["WRECK", "PEARL"], ["MANGROVE", "STORM"], ["PEARL", "STORM"], ["STORM", "LABYRINTH4"],
 	["STORM", "ASHLAND"], ["TAMBORA", "ASHLAND"], ["TAMBORA", "SULFUR"], ["TAMBORA", "LAVA"], ["ASHLAND", "SULFUR"], ["ASHLAND", "LAVA"], ["SULFUR", "BURIED"], ["LAVA", "TEMPLES"], ["BURIED", "CALDERA"], ["TEMPLES", "CALDERA"], ["CALDERA", "LABYRINTH5"],
+	["POHPITU", "MESA"], ["WATUGALUH", "CANYON"], ["TAMWLANG", "MARSH"],
+	["CANGGU", "FALLS"], ["SIMPING", "MOOR"], ["KUDADU", "FROST"],
+	["MINANGA", "LAGOON"], ["KOTAKAPUR", "WRECK"], ["MUARAJAMBI", "PEARL"],
+	["PEKAT", "SULFUR"], ["SANGGAR", "LAVA"], ["DOMPU", "TEMPLES"],
 ]
 
 ## biome: meadow / lake / highland / forest / hive / lair / dungeon
@@ -347,7 +364,16 @@ static func is_field(id: String) -> bool:
 const CITIES := {
 	"TOWN": "Kota Sundapura", "PORT": "Pelabuhan Hujung Galuh", "FORTRESS": "Benteng Tumapel", "SYLVARIA": "Desa Tarik",
 	"URBUS": "Kota Medang", "ARCHOS": "Wilwatikta", "TIDEWATER": "Kota Sriwijaya", "TAMBORA": "Kota Tambora",
+	"POHPITU": "Desa Poh Pitu", "WATUGALUH": "Desa Watugaluh", "TAMWLANG": "Desa Tamwlang",
+	"CANGGU": "Desa Canggu", "SIMPING": "Desa Simping", "KUDADU": "Desa Kudadu",
+	"MINANGA": "Kampung Minanga", "KOTAKAPUR": "Kampung Kota Kapur", "MUARAJAMBI": "Kampung Muara Jambi",
+	"PEKAT": "Desa Pekat", "SANGGAR": "Desa Sanggar", "DOMPU": "Desa Dompu",
 }
+
+## Desa kecil (bukan kota utama).
+static func is_village(id: String) -> bool:
+	var n: String = str(CITIES.get(id, ""))
+	return id != "SYLVARIA" and (n.begins_with("Desa ") or n.begins_with("Kampung "))
 
 static func is_city(id: String) -> bool:
 	return CITIES.has(id)

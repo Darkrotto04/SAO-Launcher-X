@@ -96,6 +96,7 @@ internal object NpcScripts {
         else -> "ROLE:" + n.role.name
     }
 
+    private val VILLAGE_ROLES = setOf(NpcRole.QUEST, NpcRole.SMITH, NpcRole.ALCHEMIST, NpcRole.MERCHANT, NpcRole.STABLE, NpcRole.TELEPORT, NpcRole.SIDE)
     private var npcCache: Pair<String, JSONObject>? = null
 
     /** Daftar NPC tiap kota & kemah untuk ditempatkan dunia 3D. */
@@ -116,6 +117,8 @@ internal object NpcScripts {
             val roles = own.map { it.role }.toSet()
             put(city.name, own + (extraNpcs(city) + npcsFor(WorldArea.TOWN)).filter { it.role != NpcRole.SIDE && it.role !in roles }.distinctBy { it.role })
         }
+        // desa: layanan pokok saja, ditambah kepala desa pemberi quest
+        WorldArea.entries.filter { it.village }.forEach { v -> put(v.name, npcsFor(v).filter { it.role in VILLAGE_ROLES }) }
         SideQuests.givers.filter { it.key.startsWith("camp_") }.forEach { gv ->
             WorldArea.entries.firstOrNull { it.name == gv.city }?.let { put(gv.city, npcsFor(it).filter { n -> n.key == gv.key }) }
         }
@@ -578,11 +581,17 @@ internal object NpcScripts {
             toast = ln("Belum bisa ke sana.", "You cannot go there yet.")
         }
         val c = repo.now()
-        return Reply(ln("Kristal ini menghubungkan semua kota yang pernah kau kunjungi.", "This crystal links every city you have visited."), (CITY_CHAIN + listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER, WorldArea.TAMBORA).filter { floorOpen(c, it.floor) }).filter { it != city }.map { d ->
+        // tujuan dikelompokkan per lantai supaya daftarnya pendek; lantai sendiri tampil lebih dulu
+        val shown = if (op == "floor") arg.toIntOrNull() ?: city.floor else city.floor
+        val list = WorldArea.entries.filter { it.city && it.floor == shown && it != city }.map { d ->
             val (lv, cost) = teleportReq(d)
             val seen = cityVisited(c, d)
             Opt("✦ " + tr(d.label), "warp:${d.name}", if (seen) "LV $lv · ${g(cost)} Gold" else ln("Belum ditemukan · datangi lewat gerbang", "Not discovered · walk through the gate"), on = seen && c.level >= lv && c.col >= cost, col = VIOLET)
-        }, toast)
+        }
+        val floors = WorldArea.entries.filter { it.city && it.floor != shown && floorOpen(c, it.floor) }.groupBy { it.floor }.map { (f, l) ->
+            Opt("Floor $f", "floor:$f", l.joinToString(", ") { tr(it.label) }, col = BLUE)
+        }
+        return Reply(ln("Kristal ini menghubungkan semua kota dan desa yang pernah kau kunjungi. Kini: Floor $shown.", "This crystal links every city and village you have visited. Showing: Floor $shown."), list + floors, toast)
     }
 
     private suspend fun tavern(repo: CharacterRepository, op: String, arg: String): Reply {

@@ -124,6 +124,7 @@ func _shape(p: Vector2, h: float) -> float:
 # ===========================================================================
 
 func _layout_urbus() -> void:
+	bare = true
 	wall_rect = Rect2(-150, -108, 300, 228)
 	gate_pos["PASTURE"] = Vector2(0, -H * 0.5 + 16.0)
 	gate_pos["CANYON"] = Vector2(W * 0.5 - 16.0, 10.0)
@@ -605,6 +606,8 @@ func _layout_tide() -> void:
 	gate_pos["REEF"] = Vector2(0, H * 0.5 - 16.0)
 	gate_pos["LAGOON"] = Vector2(-W * 0.5 + 16.0, 20.0)
 	gate_pos["WRECK"] = Vector2(W * 0.5 - 16.0, 20.0)
+	sea_all = true
+	inner_rect = Rect2(-174, -130, 348, 260)
 	waters.append([Rect2(-W * 0.5, -H * 0.5, W, H), SEA])
 	canals = [Rect2(-68, -146, 14, 292), Rect2(54, -146, 14, 292), Rect2(-136, -146, 10, 292), Rect2(126, -146, 10, 292), Rect2(-191, -44, 382, 14), Rect2(-191, 84, 382, 12)]
 	plazas = [[hub, 27.0], [Vector2(0, -76), 19.0], [Vector2(-97, 20), 10.0], [Vector2(97, 20), 10.0], [Vector2(156, -84), 8.0]]
@@ -1062,6 +1065,8 @@ func banner(x: float, z: float, c: Color, hgt := 6.0) -> void:
 		super(x, z, c, hgt)
 
 func _layout_tambora() -> void:
+	lava = true
+	bare = true
 	gate_pos["ASHLAND"] = Vector2(0, H * 0.5 - 16.0)
 	gate_pos["SULFUR"] = Vector2(-W * 0.5 + 16.0, 40.0)
 	gate_pos["LAVA"] = Vector2(W * 0.5 - 16.0, 40.0)

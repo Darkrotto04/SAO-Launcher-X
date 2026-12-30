@@ -114,6 +114,8 @@ func _layout() -> void:
 	# bar bawah horizontal: buff/pendukung + potion
 	bar_ids.append("hp")
 	bar_ids.append("mp")
+	bar_ids.append("mount_q")
+	bar_ids.append("pet_q")
 	var bw := 78.0
 	var x0 := s.x * 0.5 - (bar_ids.size() - 1) * bw * 0.5 + 10.0
 	for k in bar_ids.size():
@@ -129,6 +131,23 @@ func _layout() -> void:
 	_lay["act"] = [Vector2(s.x - 340, s.y - 330), 46.0]
 	_lay["left_x"] = [Vector2(20, _left_y0() + 16), 15.0]
 
+## Tombol pintas tunggangan / pet: gambar makhluknya, terang bila sedang keluar.
+func _draw_quick(tab: String) -> void:
+	var id := tab + "_q"
+	var e: Dictionary = main.call("quick_entry", tab)
+	var on := str(main.call("active_ride", tab)) != ""
+	var col := Color(0.45, 1.0, 0.6) if on else (Color(1.0, 0.68, 0.42) if tab == "mount" else Color(0.5, 0.85, 1.0))
+	var tex: Texture2D = null if e.is_empty() else _thumb(str(e.get("kind", "")), tab == "pet")
+	_draw_glass(id, "hm_ride" if tab == "mount" else "hm_pet", 0.0, 0, col, e.is_empty()) if tex == null else _draw_glass(id, "", 0.0, 0, col)
+	var b: Array = _btn(id)
+	var c: Vector2 = b[0]
+	var r: float = b[1]
+	if tex:
+		draw_texture_rect(tex, Rect2(c - Vector2.ONE * r * 0.92, Vector2.ONE * r * 1.84), false, Color(1, 1, 1, 1.0 if on else 0.72))
+	var tx := Bridge.t(("TURUN" if on else "NAIK") if tab == "mount" else ("REHAT" if on else "PANGGIL"))
+	draw_rect(Rect2(c + Vector2(-r - 2, r * 0.48), Vector2(r * 2.0 + 4, 17)), Color(0.02, 0.05, 0.1, 0.72))
+	_txt(c + Vector2(-r - 6, r * 0.48 + 13), tx, 12, col.lerp(Color.WHITE, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + 12)
+
 ## Tombol naik/turun yang sedang ditahan saat terbang.
 func climb_dir() -> float:
 	return (1.0 if _has_role("jump") else 0.0) - (1.0 if _has_role("dodge") else 0.0)
@@ -138,7 +157,7 @@ func _btn(id: String) -> Array:
 		_layout()
 	return _lay.get(id, [Vector2(-999, -999), 0.0])
 
-const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "event", "mall", "trade", "social", "settings", "exit",
+const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "mount_q", "pet_q", "event", "mall", "trade", "social", "settings", "exit",
 	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "act", "auto", "frag", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
 
 var _icons := {}
@@ -650,7 +669,7 @@ func _press(idx: int, p: Vector2) -> void:
 			Bridge.vibrate(12)
 			queue_redraw()
 			return
-		if b == "hp" or b == "mp":
+		if b in ["hp", "mp", "mount_q", "pet_q"]:
 			# ketuk = pakai, tahan = pilih barang untuk tombol ini
 			_touch[idx]["at"] = Time.get_ticks_msec()
 			queue_redraw()
@@ -710,7 +729,7 @@ func _release(idx: int) -> void:
 		return
 	if role == "dlgt":
 		return
-	if role == "hp" or role == "mp":
+	if role in ["hp", "mp", "mount_q", "pet_q"]:
 		main.call("on_button", role)
 		queue_redraw()
 		return
@@ -826,6 +845,14 @@ func _process(delta: float) -> void:
 			open_slot_pick(int(str(am["id"])[1]) - 1)
 			Bridge.vibrate(25)
 	for k in _touch.keys():
+		if str(_touch[k]["role"]) in ["mount_q", "pet_q"] and Time.get_ticks_msec() - int(_touch[k].get("at", 0)) > 500:
+			# tahan = pilih tunggangan / pet lain
+			ride_tab = "mount" if str(_touch[k]["role"]) == "mount_q" else "pet"
+			_touch.erase(k)
+			Bridge.vibrate(25)
+			if panel != "ride":
+				toggle_panel("ride")
+			break
 		if str(_touch[k]["role"]) in ["hp", "mp"] and Time.get_ticks_msec() - int(_touch[k].get("at", 0)) > 500:
 			var pb := str(_touch[k]["role"])
 			_touch.erase(k)
@@ -1010,6 +1037,8 @@ func _draw() -> void:
 		var pid: String = main.call("potion_of", pb)
 		var pg: Dictionary = main.call("_good", pid)
 		_draw_glass(pb, _bag_icon(pid, str(pg.get("kind", "POTION" if pb == "hp" else "ETHER"))) + "_g", pc, 0, Color.html("#" + str(pg.get("col", "FF6666" if pb == "hp" else "7399FF"))), false, _bag_n(pid))
+	for tb in ["mount", "pet"]:
+		_draw_quick(tb)
 	# lencana kelompok skill
 	var ng := int(p.call("groups"))
 	if ng > 1:

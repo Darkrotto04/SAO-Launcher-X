@@ -63,6 +63,12 @@ var hill_rect := Rect2()
 var villa_spots: Array = []   # [Vector2 pusat, rot, nomor, u_strip]
 var reserved: Array = []      # Vector2: lahan bangunan khusus (Inn/Bar) yang tidak boleh diisi rumah biasa
 
+var sea_all := false          # laut di semua sisi peta (pulau)
+var lava := false             # "air" kota ini adalah lahar
+var bare := false             # gunung di cakrawala tanpa hutan pinus
+var rim := [26.0, 24.0, 2.0]  # lereng tepi peta: lebar, tinggi, kelengkungan
+var inner_rect := Rect2()     # batas rumah fill_streets (kosong = dari dinding / tepi peta)
+
 var _mats := {}
 var _batches := {}            # key -> {mesh, xforms: Array}
 var _noise := FastNoiseLite.new()
@@ -294,8 +300,10 @@ func height(x: float, z: float) -> float:
 		edge = minf(minf(x + W * 0.5, z + H * 0.5), H * 0.5 - z)
 		if x > 60.0:
 			edge = 99.0
-	var mount := pow(1.0 - smoothstep(0.0, 26.0, edge), 2.0) * 24.0
-	if id in ["TIDEWATER"]:
+	var mount := pow(1.0 - smoothstep(0.0, float(rim[0]), edge), float(rim[2])) * float(rim[1])
+	if rim[2] < 2.0:
+		mount *= 1.0 + _noise.get_noise_2d(x * 1.6 + 7.0, z * 1.6) * 0.9
+	if sea_all:
 		mount = 0.0      # kota pulau: laut di semua sisi
 	if mount > 0.0:
 		# lereng gunung dibuka di sekitar gerbang supaya lingkarannya bisa diinjak
@@ -1739,8 +1747,8 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 	var placed := 0
 	var tries := 0
 	var inner := wall_rect.grow(-9.0) if wall_rect.size.x > 0.0 else Rect2(-W * 0.5 + 30.0, -H * 0.5 + 30.0, W - 60.0 - (W * 0.5 - 40.0 if id == "PORT" else 0.0), H - 60.0)
-	if id == "TIDEWATER":
-		inner = Rect2(-174, -130, 348, 260)
+	if inner_rect.size.x > 0.0:
+		inner = inner_rect
 	while placed < count and tries < count * 25:
 		tries += 1
 		var st: Array = streets[rng.randi() % streets.size()]
@@ -1789,8 +1797,8 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 
 func build() -> void:
 	_units()
-	match id:
-		"URBUS", "ARCHOS", "TIDEWATER", "TAMBORA": _build_custom()
+	match "" if _custom() else id:
+		"": _build_custom()
 		"FORTRESS": _build_ironcrest()
 		"SYLVARIA": _build_sylvaria()
 		"PORT": _build_marisa()

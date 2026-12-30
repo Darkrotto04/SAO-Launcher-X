@@ -8,6 +8,7 @@ const Trees = preload("res://scripts/trees.gd")
 const Surf = preload("res://scripts/surf.gd")
 const Biomes = preload("res://scripts/biomes.gd")
 const Town2 = preload("res://scripts/town2.gd")
+const Village = preload("res://scripts/village.gd")
 const Floors = preload("res://scripts/floors.gd")
 const RES := 2.0
 const KS := 7.5        # skala aset KayKit (1 unit heksa ≈ 7.5 m)
@@ -61,7 +62,7 @@ func build(id: String, q: int) -> void:
 	area_id = id
 	town = null
 	if Areas.is_city(id):
-		town = (Town2 if id in ["URBUS", "ARCHOS", "TIDEWATER", "TAMBORA"] else TownScript).new(self, id)
+		town = (Village if Village.has(id) else Town2 if id in ["URBUS", "ARCHOS", "TIDEWATER", "TAMBORA"] else TownScript).new(self, id)
 		area = Areas.city_area(id)
 	else:
 		area = Areas.AREAS[id]
@@ -107,7 +108,7 @@ func build(id: String, q: int) -> void:
 		_build_dungeon()
 	elif town:
 		_build_town_water()
-		if id in ["PORT", "TIDEWATER"]:
+		if id == "PORT" or town.sea_all:
 			_build_open_sea()
 		_build_backdrop()
 	else:
@@ -1009,7 +1010,7 @@ void fragment() {
 """
 
 func _is_lava() -> bool:
-	return area_id == "TAMBORA" or str(area.get("biome", "")) in ["lava", "caldera"]
+	return (town != null and town.lava) or str(area.get("biome", "")) in ["lava", "caldera"]
 
 func _build_town_water() -> void:
 	for wr in town.waters:
@@ -1402,7 +1403,7 @@ func _build_backdrop() -> void:
 				h = lerpf(h, m, s)
 			if sea and x > W * 0.5 - 60.0:
 				h = minf(h, lerpf(h, -8.0, clampf((x - W * 0.5 + 60.0) / 50.0, 0.0, 1.0)))
-			if area_id == "TIDEWATER" or sea_level > -900.0:
+			if (town and town.sea_all) or sea_level > -900.0:
 				# laut di semua sisi, hanya beberapa pulau karang di kejauhan
 				h = -12.0
 				if d > 90.0:
@@ -1413,7 +1414,7 @@ func _build_backdrop() -> void:
 	var remap := {}
 	var pines := []
 	var snow_h: float = {"lair": 34.0, "snow": -40.0, "mesa": 900.0, "marsh": 900.0, "web": 900.0, "elfwood": 900.0, "steppe": 80.0, "reef": 900.0, "lagoon": 900.0, "mangrove": 900.0, "wreck": 900.0, "pearl": 900.0, "storm": 900.0, "ash": 900.0, "sulfur": 900.0, "buried": 900.0, "lava": 900.0, "temples": 900.0, "caldera": 900.0}.get(area["biome"], 58.0)
-	if area_id in ["URBUS", "TIDEWATER", "TAMBORA"]:
+	if town and (town.sea_all or town.bare or (Village.has(area_id) and area_id != "KUDADU")):
 		snow_h = 900.0
 	var add := func(ix: int, iz: int) -> int:
 		var k := iz * cx + ix
@@ -1455,7 +1456,7 @@ func _build_backdrop() -> void:
 	mi.material_override = _ground_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	if area["biome"] in ["mesa", "pearl", "storm", "ash", "sulfur", "buried", "lava", "temples", "caldera"] or area_id in ["URBUS", "TAMBORA"]:
+	if area["biome"] in ["mesa", "pearl", "storm", "ash", "sulfur", "buried", "lava", "temples", "caldera"] or (town and town.bare):
 		pines.clear()
 	Trees.far_only(self, {"hive": "autumn", "reef": "oak", "lagoon": "oak", "mangrove": "dark", "steppe": "autumn", "snow": "snowpine", "elfwood": "violet", "moon": "silver", "web": "dark"}.get(area["biome"], "pine"), pines)
 	_build_clouds()
@@ -2300,7 +2301,7 @@ func _build_grass_chunk(k: Vector2i) -> Array:
 			continue
 		if path_at(x, z) > 0.35 or in_water(x, z):
 			continue
-		if town and (blocked_by_solid(Vector2(x, z), 0.2) or on_bridge(x, z)):
+		if town and (blocked_by_solid(Vector2(x, z), 0.2) or on_bridge(x, z) or town.sand(x, z) > 0.45):
 			continue
 		var y := height_at(x, z)
 		if water_level > -999.0 and y < water_level + 0.3:

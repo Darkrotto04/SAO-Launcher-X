@@ -105,6 +105,8 @@ enum class WorldArea(
     val mountGrades: IntRange = 1..1,
     /** Lantai Aincrad tempat lokasi ini berada. */
     val floor: Int = 1,
+    /** Desa kecil: hanya ada di dunia 3D, tidak punya kota atau field 2D. */
+    val village: Boolean = false,
 ) {
     TOWN("Kota Sundapura", "Kota awal. Di dalamnya: Tetua (quest & hadiah), pandai besi, alkemis, pasar, kandang tunggangan, gerbang Colosseum.", "Kota · Safe Zone", Icons.Filled.Castle, 0.50f, 0.84f, city = true, tiers = 1..3, mountGrades = 1..2),
     PORT("Pelabuhan Hujung Galuh", "Kota pelabuhan. Equipment tier 2-4 sampai kualitas Myth. Kandang menjual Serigala Bayangan & Griffin.", "Kota · disarankan LV 10+", Icons.Filled.Anchor, 0.86f, 0.42f, city = true, tiers = 2..4, mountGrades = 1..4),
@@ -155,6 +157,19 @@ enum class WorldArea(
     TEMPLES("Candi Seribu Arca", "Ratusan candi dan arca penjaga yang hidup: dwarapala & arwah.", "LV 103-109", Icons.Filled.AccountBalance, 0.84f, 0.30f, floor = 5),
     CALDERA("Kaldera Tambora", "Kaldera yang masih menyala. Boss utama: Rangga Wesi, Senapati Kaldera.", "LV 107-113", Icons.Filled.Terrain, 0.58f, 0.18f, floor = 5),
     LABYRINTH5("Labirin Kenangan", "Labirin candi penyimpan ingatan. Boss lantai: Malvegar, Raja Abu.", "LV 110-115", Icons.Filled.AccountBalance, 0.30f, 0.10f, floor = 5),
+    // ---------------- Desa Floor 2-5 (hanya di dunia 3D) ----------------
+    POHPITU("Desa Poh Pitu", "Desa candi dan ladang jagung di kaki meja batu, bekas letak keraton Medang.", "Desa · Floor 2 · LV 30+", Icons.Filled.Park, 0.10f, 0.84f, city = true, tiers = 4..5, mountGrades = 1..3, floor = 2, village = true),
+    WATUGALUH("Desa Watugaluh", "Desa sawah di tepi sungai dengan batu permata besar di alun-alunnya.", "Desa · Floor 2 · LV 33+", Icons.Filled.Park, 0.92f, 0.88f, city = true, tiers = 4..5, mountGrades = 1..3, floor = 2, village = true),
+    TAMWLANG("Desa Tamwlang", "Desa sawah berteras dan rumpun bambu di pinggir rawa kabut.", "Desa · Floor 2 · LV 35+", Icons.Filled.Park, 0.90f, 0.12f, city = true, tiers = 4..6, mountGrades = 1..3, floor = 2, village = true),
+    CANGGU("Desa Canggu", "Pelabuhan sungai Majapahit: pasar ramai, perahu, dan sawah berteras.", "Desa · Floor 3 · LV 50+", Icons.Filled.Park, 0.87f, 0.92f, city = true, tiers = 4..6, mountGrades = 1..3, floor = 3, village = true),
+    SIMPING("Desa Simping", "Desa penjaga candi pendharmaan Raden Wijaya, teduh oleh bambu.", "Desa · Floor 3 · LV 53+", Icons.Filled.Park, 0.13f, 0.92f, city = true, tiers = 4..6, mountGrades = 1..3, floor = 3, village = true),
+    KUDADU("Desa Kudadu", "Desa berpagar kayu di kaki gunung es, tempat Raden Wijaya pernah bersembunyi.", "Desa · Floor 3 · LV 57+", Icons.Filled.Park, 0.88f, 0.09f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 3, village = true),
+    MINANGA("Kampung Minanga", "Kampung nelayan berumah panggung, tempat armada Sriwijaya pertama kali berangkat.", "Desa · Floor 4 · LV 70+", Icons.Filled.Park, 0.13f, 0.92f, city = true, tiers = 4..6, mountGrades = 1..3, floor = 4, village = true),
+    KOTAKAPUR("Kampung Kota Kapur", "Kampung pantai dengan prasasti kutukan Sriwijaya di alun-alunnya.", "Desa · Floor 4 · LV 75+", Icons.Filled.Park, 0.87f, 0.92f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 4, village = true),
+    MUARAJAMBI("Kampung Muara Jambi", "Kampung candi bata di tepi sungai, pusat belajar para biksu.", "Desa · Floor 4 · LV 79+", Icons.Filled.Park, 0.88f, 0.09f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 4, village = true),
+    PEKAT("Desa Pekat", "Desa kebun kopi di lereng Tambora. Separuh rumahnya masih tertimbun abu.", "Desa · Floor 5 · LV 90+", Icons.Filled.Landscape, 0.13f, 0.92f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 5, village = true),
+    SANGGAR("Desa Sanggar", "Desa uma lengge di tepi sungai lahar, saksi letusan Tambora.", "Desa · Floor 5 · LV 98+", Icons.Filled.Landscape, 0.87f, 0.92f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 5, village = true),
+    DOMPU("Desa Dompu", "Desa padang kuda dan ladang jagung, tempat pengungsi Tambora berlindung.", "Desa · Floor 5 · LV 103+", Icons.Filled.Landscape, 0.88f, 0.09f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 5, village = true),
 }
 
 /** Jumlah quest utama Floor 1; selesai semua = Kobold Overlord kalah dan Floor 2 terbuka. */
@@ -260,10 +275,10 @@ private data class FloorInfo(val n: Int, val name: String, val theme: String, va
 
 private val AINCRAD_FLOORS = listOf(
     FloorInfo(1, "Padang Awal", "4 kota, 8 area open world, 24 mini boss, 3 boss utama & Labirin Kobold.", "LV 1-36", Color(0xFF8BC34A)),
-    FloorInfo(2, "Medang", "Kota Medang, 6 area open world (padang banteng, bukit meja, ngarai, rawa kabut, lembah Taran, jurang kristal), 18 mini boss, 2 boss utama & Labirin Taurus.", "LV 30-52", Color(0xFFE0A070)),
-    FloorInfo(3, "Wilwatikta", "Wilwatikta (kota besar 5 distrik), 6 area open world (rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba, hutan peri gelap), 18 mini boss, 2 boss utama & Labirin Akar.", "LV 50-72", Color(0xFF2E7D32)),
-    FloorInfo(4, "Sriwijaya", "Kota kanal bergondola, 6 area open world, 18 mini boss, 2 boss utama & Labirin Pasang.", "LV 70-92", Color(0xFF4FC3F7)),
-    FloorInfo(5, "Tambora", "Kerajaan yang terkubur abu, 6 area open world, 18 mini boss, 2 boss utama & Labirin Kenangan.", "LV 90-115", Color(0xFFBCAAA4)),
+    FloorInfo(2, "Medang", "Kota Medang, 3 desa, 6 area open world (padang banteng, bukit meja, ngarai, rawa kabut, lembah Taran, jurang kristal), 18 mini boss, 2 boss utama & Labirin Taurus.", "LV 30-52", Color(0xFFE0A070)),
+    FloorInfo(3, "Wilwatikta", "Wilwatikta (kota besar 5 distrik), 3 desa, 6 area open world (rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba, hutan peri gelap), 18 mini boss, 2 boss utama & Labirin Akar.", "LV 50-72", Color(0xFF2E7D32)),
+    FloorInfo(4, "Sriwijaya", "Kota kanal bergondola, 3 kampung, 6 area open world, 18 mini boss, 2 boss utama & Labirin Pasang.", "LV 70-92", Color(0xFF4FC3F7)),
+    FloorInfo(5, "Tambora", "Kerajaan yang terkubur abu, 3 desa, 6 area open world, 18 mini boss, 2 boss utama & Labirin Kenangan.", "LV 90-115", Color(0xFFBCAAA4)),
     FloorInfo(6, "Daha", "Kastel teka-teki dan mesin jam raksasa.", "LV 115-145", Color(0xFFB0BEC5)),
     FloorInfo(7, "Kahyangan Dihyang", "Pulau melayang di atas awan: kuil emas, taman surga dan Gerbang Dihyang. Lantai terakhir Aincrad.", "LV 145-200", Color(0xFFFFF3C4)),
 )
@@ -318,7 +333,7 @@ fun SaoWorldMapScreen(
                     2 -> Floor2Canvas(route, selected, pulse)
                     else -> Floor3Canvas(route, selected, pulse)
                 }
-                WorldArea.entries.filter { it.floor == mapFloor }.forEach { area ->
+                WorldArea.entries.filter { it.floor == mapFloor && !it.village }.forEach { area ->
                     val locked = !floorOpen(character, area.floor) || (area.city && !cityWalkable(character, area))
                     val sel = area == selected
                     val reg = com.aincrad.launcher.ui.world.field.FieldRegions.of(area)

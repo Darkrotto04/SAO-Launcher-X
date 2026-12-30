@@ -4,6 +4,7 @@ extends Node3D
 ## (height_at, walkable, push_out, ...). Tampilan cutaway: dinding depan (sisi kamera) rendah.
 ## Perabot: KayKit Furniture Bits + Dungeon Remastered (CC0), diskalakan ke proporsi chibi.
 
+const Village = preload("res://scripts/village.gd")
 const Chars = preload("res://scripts/chars.gd")
 const People = preload("res://scripts/people.gd")
 const Surf = preload("res://scripts/surf.gd")
@@ -201,6 +202,8 @@ func _palette() -> Dictionary:
 		"TIDEWATER": return {"wall": Color(0.95, 0.90, 0.84), "trim": Color(0.22, 0.36, 0.46), "floor": Color(0.62, 0.50, 0.40)}
 		"ARCHOS": return {"wall": Color(0.92, 0.91, 0.90), "trim": Color(0.30, 0.34, 0.50), "floor": Color(0.60, 0.52, 0.46)}
 		"PORT": return {"wall": Color(0.95, 0.92, 0.85), "trim": Color(0.3, 0.42, 0.55), "floor": Color(0.62, 0.48, 0.32)}
+	if Village.has(city):
+		return {"wall": Color(0.74, 0.60, 0.40), "trim": Color(0.38, 0.25, 0.15), "floor": Color(0.52, 0.38, 0.25)}
 	return {"wall": Color(0.93, 0.88, 0.78), "trim": Color(0.42, 0.28, 0.18), "floor": Color(0.6, 0.44, 0.28)}
 
 func _environment() -> void:

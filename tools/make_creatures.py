@@ -244,19 +244,31 @@ def main():
     ww = gr["W"][:, wi].sum(1)[gr["inv"]]
     WF = gr["F"][(ww[gr["F"]] > 0.55).all(1)]
     bones = list(un["real"]) + [("wingL1", "chest", None), ("wingL2", "wingL1", None), ("wingR1", "chest", None), ("wingR2", "wingR1", None)]
-    # sayap digeser ke bahu unicorn dan sedikit dibesarkan
-    mid = (gr["pos"]["wingL1"] + gr["pos"]["wingR1"]) / 2
-    dst = un["pos"]["chest"] + np.array([0, 0.20, -0.22])
-    sc = 0.95
-    mv = lambda p: (p - mid) * np.array([0.80, 1, 1]) * sc + dst
-    pos = dict(un["pos"])
-    for x in ("wingL1", "wingL2", "wingR1", "wingR2"):
-        pos[x] = mv(gr["pos"][x])
+    # Pose dasar griffin memuntir badan, jadi kedua sayapnya tidak setangkup. Satu sayap saja yang dipakai:
+    # diputar supaya merentang ke samping dan sedikit ke belakang, lalu dicerminkan untuk sisi lain.
     n0 = len(un["real"])
     Wu = np.concatenate([un["W"], np.zeros((len(un["W"]), 4))], 1)
-    Wg = np.zeros((len(gr["W"]), n0 + 4))
-    Wg[:, n0:] = gr["W"][:, wi] + 1e-9
-    save(out, "pegasus", [("Body", un, un["F"][~horn], Wu, lambda p: p), ("Wing", gr, WF, Wg, mv)], bones, pos)
+    side = gr["W"][:, wi[2:]].sum(1)[gr["inv"]] > gr["W"][:, wi[:2]].sum(1)[gr["inv"]]
+    F1 = WF[side[WF].all(1)]
+    root, elbow = gr["pos"]["wingR1"], gr["pos"]["wingR2"]
+    q = gr["P"][np.unique(F1)] - root
+    ctr = q.mean(0)
+    a = np.arctan2(ctr[2], -ctr[0]) - np.arctan2(-np.sin(np.radians(24)), np.cos(np.radians(24)))
+    Ry = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    if abs(np.degrees(np.arctan2((Ry @ ctr)[2], -(Ry @ ctr)[0])) + 24) > 1:
+        Ry = Ry.T
+    sh = un["pos"]["chest"] + np.array([0, 0.24, -0.20])
+    pos = dict(un["pos"])
+    parts = [("Body", un, un["F"][~horn], Wu, lambda p: p)]
+    for sd, tag, k in ((-1, "R", 2), (1, "L", 0)):
+        at = sh + np.array([sd * 0.13, 0, 0])
+        mv = lambda p, sd=sd, at=at: ((np.atleast_2d(p) - root) @ Ry.T) * 0.95 * np.array([-sd, 1, 1]) + at
+        r1 = dict(gr, P=mv(gr["P"]), F=gr["F"] if sd < 0 else gr["F"][:, ::-1])
+        W1 = np.zeros((len(gr["W"]), n0 + 4))
+        W1[:, n0 + k:n0 + k + 2] = gr["W"][:, wi[2:]] + 1e-9
+        parts.append(("Wing", r1, F1 if sd < 0 else F1[:, ::-1], W1, lambda p: p))
+        pos["wing%s1" % tag], pos["wing%s2" % tag] = at, mv(elbow)[0]
+    save(out, "pegasus", parts, bones, pos)
 
 
 if __name__ == "__main__":

@@ -149,9 +149,25 @@ private fun archosNpcs(): List<CityNpc> = listOf(
     CityNpc(NpcRole.GUILD, "Komandan Gareth", AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.MALE, hairColor = 1, outfitColor = 0, skinTone = 0, hairStyle = HairStyle.SHORT), 0f, 0f),
 )
 
+/** Tetua, pandai besi, tabib, saudagar, dan pawang tiap desa. */
+private val VILLAGE_NPCS: Map<WorldArea, List<String>> = mapOf(
+    WorldArea.POHPITU to listOf("Tetua Wukir", "Empu Lempung", "Tabib Sarwi", "Saudagar Prana", "Pawang Jati"),
+    WorldArea.WATUGALUH to listOf("Tetua Wulung", "Empu Galuh", "Tabib Ratri", "Saudagar Kanaka", "Pawang Seta"),
+    WorldArea.TAMWLANG to listOf("Tetua Rakryan", "Empu Kerta", "Tabib Lastri", "Saudagar Bondan", "Pawang Damar"),
+    WorldArea.CANGGU to listOf("Tetua Naladipa", "Empu Supa", "Tabib Kinasih", "Saudagar Wangsa", "Pawang Kuda Raras"),
+    WorldArea.SIMPING to listOf("Tetua Harihara", "Empu Wesi", "Tabib Sekarwangi", "Saudagar Manik", "Pawang Lembu Arga"),
+    WorldArea.KUDADU to listOf("Tetua Pandakan", "Empu Baja", "Tabib Winarti", "Saudagar Sela", "Pawang Gunung Wira"),
+    WorldArea.MINANGA to listOf("Tetua Hyang Tirta", "Empu Jangkar", "Tabib Mayang", "Saudagar Sagara", "Pawang Laut Ombak"),
+    WorldArea.KOTAKAPUR to listOf("Tetua Kedatuan", "Empu Timah", "Tabib Rembulan", "Saudagar Bangka", "Pawang Pantai Karang"),
+    WorldArea.MUARAJAMBI to listOf("Tetua Dharmakirti", "Empu Tembaga", "Tabib Melur", "Saudagar Batang Hari", "Pawang Gajah Sena"),
+    WorldArea.PEKAT to listOf("Tetua Abdul Kasim", "Empu Bara", "Tabib Arum", "Saudagar Kawa", "Pawang Kuda Lere"),
+    WorldArea.SANGGAR to listOf("Tetua Ismail", "Empu Lahar", "Tabib Dahlia", "Saudagar Moyo", "Pawang Kerbau Loka"),
+    WorldArea.DOMPU to listOf("Tetua Sirajuddin", "Empu Parang", "Tabib Cempaka", "Saudagar Sape", "Pawang Kuda Sumba"),
+)
+
 internal fun npcsFor(city: WorldArea): List<CityNpc> {
     if (city == WorldArea.ARCHOS) return archosNpcs().mapIndexed { i, n -> n.copy(x = 0.06f + (i % 8) * 0.12f, y = if (i < 8) 0.55f else 0.7f) } + sideGivers(city)
-    val suffix = when (city) {
+    val suffix = VILLAGE_NPCS[city]?.let { it + listOf("Penjaga Gerbang", "Pemandu Yui", "Guru Kelas Heath") } ?: when (city) {
         WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda", "Navigator Ilsa", "Laksamana Bren")
         WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale", "Juru Kisah Orin", "Grandmaster Varr")
         WorldArea.URBUS -> listOf("Tetua Bram", "Empu Tauron", "Alkemis Selka", "Saudagar Haddo", "Pawang Banteng Rina", "Penjaga Tangga Orvo", "Pemandu Mesa Lin", "Guru Kelas Darius")
@@ -1005,6 +1021,18 @@ fun teleportReq(city: WorldArea): Pair<Int, Long> = when (city) {
     WorldArea.ARCHOS -> 50 to 6_000L
     WorldArea.TIDEWATER -> 70 to 10_000L
     WorldArea.TAMBORA -> 90 to 15_000L
+    WorldArea.POHPITU -> 30 to 2_000L
+    WorldArea.WATUGALUH -> 33 to 2_200L
+    WorldArea.TAMWLANG -> 35 to 2_400L
+    WorldArea.CANGGU -> 50 to 4_000L
+    WorldArea.SIMPING -> 53 to 4_200L
+    WorldArea.KUDADU -> 57 to 4_500L
+    WorldArea.MINANGA -> 70 to 7_000L
+    WorldArea.KOTAKAPUR -> 75 to 7_500L
+    WorldArea.MUARAJAMBI -> 79 to 8_000L
+    WorldArea.PEKAT -> 90 to 11_000L
+    WorldArea.SANGGAR -> 98 to 12_000L
+    WorldArea.DOMPU -> 103 to 13_000L
     else -> 1 to 100L
 }
 
@@ -1012,7 +1040,7 @@ fun teleportReq(city: WorldArea): Pair<Int, Long> = when (city) {
 @Composable
 internal fun TeleportContent(current: WorldArea, character: CharacterState, onTeleport: (WorldArea) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        WorldArea.entries.filter { it.city && it != current }.forEach { dest ->
+        WorldArea.entries.filter { it.city && !it.village && it != current }.forEach { dest ->
             val (lv, cost) = teleportReq(dest)
             val found = cityVisited(character, dest)
             val ok = found && character.level >= lv && character.col >= cost

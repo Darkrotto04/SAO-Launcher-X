@@ -42,7 +42,8 @@ var _kills := 0
 var _smoke_order := ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "PLAINS", "LAKE", "MINES", "RUINS", "WOODS", "HIVE", "LAIR", "DUNGEON",
 	"URBUS", "PASTURE", "MESA", "CANYON", "MARSH", "VALLEY", "GORGE", "LABYRINTH2", "ARCHOS", "GLADE", "FALLS", "MOOR", "FROST", "HOLLOW", "ELFWOOD", "LABYRINTH3",
 	"TIDEWATER", "REEF", "LAGOON", "MANGROVE", "WRECK", "PEARL", "STORM", "LABYRINTH4",
-	"TAMBORA", "ASHLAND", "SULFUR", "BURIED", "LAVA", "TEMPLES", "CALDERA", "LABYRINTH5"]
+	"TAMBORA", "ASHLAND", "SULFUR", "BURIED", "LAVA", "TEMPLES", "CALDERA", "LABYRINTH5",
+	"POHPITU", "WATUGALUH", "TAMWLANG", "CANGGU", "SIMPING", "KUDADU", "MINANGA", "KOTAKAPUR", "MUARAJAMBI", "PEKAT", "SANGGAR", "DOMPU"]
 var interact_label := ""
 var interact_button := "MASUK"
 var _interact_item: Dictionary = {}
@@ -245,8 +246,11 @@ func load_area(id: String, from: String) -> void:
 		player.call("revive", at)
 	cam.call("snap", player.position, face)
 	_spawn_allies()
-	if pet_node == null and str(Bridge.session.get("pet", "")) != "" and pet_id == "":
-		summon_pet(str(Bridge.session["pet"]))
+	if not _pet_init:
+		# hanya sekali saat masuk dunia; pet yang sudah disimpan tidak keluar lagi sampai dipanggil
+		_pet_init = true
+		if str(Bridge.session.get("pet", "")) != "":
+			summon_pet(str(Bridge.session["pet"]))
 	elif pet_node:
 		pet_node.position = player.position + Vector3(1.5, 0, -1.5)
 	if mount_out:
@@ -255,7 +259,7 @@ func load_area(id: String, from: String) -> void:
 	gate_progress = 0.0
 	world.call("update_grass", player.position)
 	if Areas.is_city(id):
-		hud.banner(Areas.display_name(id), Bridge.t("Kota · Zona aman"))
+		hud.banner(Areas.display_name(id), Bridge.t("Desa · Zona aman" if Areas.is_village(id) else "Kota · Zona aman"))
 		_visit_city(id)
 	else:
 		var a: Dictionary = Areas.AREAS[id]
@@ -306,6 +310,7 @@ func _spawn_allies() -> void:
 var riding_id := ""
 var pet_id := ""
 var pet_node: Node3D = null
+var _pet_init := false
 const PetScript = preload("res://scripts/pet.gd")
 
 func _find_in(key: String, id: String) -> Dictionary:
@@ -345,12 +350,52 @@ func call_mount(id: String, at := Vector3.INF) -> void:
 		hud.feed("🐎 " + str(e.get("name", "")) + " · " + Bridge.t("dipanggil"))
 		Bridge.report_event({"mount": id})
 
-## Pemain turun (tombol, skill, atau serangan): tunggangan tetap berdiri di tempatnya.
+## Pemain turun (tombol, skill, atau serangan): tunggangan langsung disimpan dan baru keluar lagi bila dipanggil.
 func on_dismount(at: Vector3) -> void:
-	if riding_id != "" and _stack.is_empty() and not _loading:
-		var id := riding_id
+	if riding_id != "":
 		riding_id = ""
-		call_mount(id, at)
+		if _stack.is_empty() and not _loading:
+			fx.call("burst", at + Vector3(0, 1.2, 0), Color(1.0, 0.9, 0.6), 18, 3.5)
+
+## Data tunggangan / pet untuk tombol pintas: yang sedang keluar, yang terakhir dipakai, atau yang pertama dimiliki.
+func quick_entry(tab: String) -> Dictionary:
+	var key := "mounts" if tab == "mount" else "pets"
+	for id in [active_ride(tab), mount_out_id if tab == "mount" else "", str(Bridge.state.get("last_" + tab, "")), str(Bridge.session.get(tab, ""))]:
+		if str(id) != "":
+			var e := _find_in(key, str(id))
+			if not e.is_empty():
+				return e
+	var l = Bridge.session.get(key, [])
+	return l[0] if l is Array and not (l as Array).is_empty() and l[0] is Dictionary else {}
+
+func _remember(tab: String, id: String) -> void:
+	if str(Bridge.state.get("last_" + tab, "")) != id:
+		Bridge.state["last_" + tab] = id
+		Bridge.save_state()
+
+## Tombol pintas tunggangan: naik langsung, atau turun dan simpan.
+func quick_mount() -> void:
+	if player.get("seated") or not player.get("alive"):
+		return
+	if riding_id != "":
+		ride("")
+		return
+	var e := quick_entry("mount")
+	if e.is_empty():
+		hud.toast(Bridge.t("Belum punya tunggangan · beli di Kandang kota"))
+		return
+	ride(str(e.get("id", "")))
+
+## Tombol pintas pet: panggil atau simpan.
+func quick_pet() -> void:
+	if pet_id != "":
+		summon_pet("")
+		return
+	var e := quick_entry("pet")
+	if e.is_empty():
+		hud.toast(Bridge.t("Belum punya pet"))
+		return
+	summon_pet(str(e.get("id", "")))
 
 func ride(id: String) -> void:
 	if id == "":
@@ -366,6 +411,7 @@ func ride(id: String) -> void:
 		return
 	player.call("set_mount", str(e.get("kind", "HORSE")), float(e.get("speed", 0.2)))
 	riding_id = id
+	_remember("mount", id)
 	Bridge.report_event({"mount": id})
 	hud.feed("🐎 " + str(e.get("name", "")))
 
@@ -385,6 +431,7 @@ func summon_pet(id: String) -> void:
 	pet_node.call("setup", e, self, fx)
 	add_child(pet_node)
 	pet_node.position = player.position + Vector3(1.5, 0, -1.5)
+	_remember("pet", id)
 	hud.feed("✦ " + str(e.get("name", "")))
 
 func _update_pet(delta: float) -> void:
@@ -1316,6 +1363,10 @@ func on_button(b: String) -> void:
 			hud.call("toggle_panel", b)
 		"dodge":
 			player.call("dodge", hud.move, cam.get("yaw"))
+		"mount_q":
+			quick_mount()
+		"pet_q":
+			quick_pet()
 		"auto":
 			set_auto(not auto_on)
 		"exit":
@@ -1358,6 +1409,8 @@ func _do_action() -> void:
 			talk_npc(str(_interact_item.get("nid", "")), _interact_item)
 		"ride":
 			ride(mount_out_id)
+		"lore":
+			open_dialog(Bridge.t("Prasasti") + " · " + Areas.display_name(area_id), Bridge.t(str(_interact_item.get("text", ""))), [[Bridge.t("Tutup"), "", ""]], Callable())
 		"dock":
 			_dock_menu(int(_interact_item.get("dock", 0)))
 		"skip":
@@ -2185,7 +2238,7 @@ func _check_interact() -> void:
 				interact_label += " · " + str(it["ent"]["title"]) if not it["ent"]["board"] else ""
 			_interact_action = str(it["action"])
 	interact_button = {"enter": "MASUK", "exit": "KELUAR", "desk": "BICARA", "room": "BUKA", "sleep": "TIDUR", "villa_desk": "BICARA", "villa": "BUKA", "cook": "MASAK", "bath": "MANDI", "storage": "BUKA", "food_small": "PESAN", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
-		"bard": "DENGAR", "rumor": "DENGAR", "npc": "BICARA", "ride": "NAIK", "dock": "NAIK", "gather": "AMBIL", "find": "PERIKSA"}.get(_interact_action, "MASUK")
+		"bard": "DENGAR", "rumor": "DENGAR", "npc": "BICARA", "ride": "NAIK", "dock": "NAIK", "gather": "AMBIL", "find": "PERIKSA", "lore": "BACA"}.get(_interact_action, "MASUK")
 
 func _check_gates(delta: float) -> void:
 	if player.get("flying"):
@@ -2332,6 +2385,12 @@ func _smoke_npc() -> void:
 		assign_slot(0, "KN_BASH")
 		print("SMOKE groups=%d moved=%s" % [int(player.call("groups")), str((player.get("all_slots") as Array)[0] == null or str((player.get("all_slots") as Array)[0].get("id", "")) != "KN_BASH")])
 		player.call("set_group", 0)
+		quick_mount()
+		var qm := riding_id
+		quick_mount()
+		quick_pet()
+		quick_pet()
+		print("SMOKE quick mount=%s after=%s out=%s pet=%s" % [qm, riding_id, mount_out_id, pet_id])
 		call_mount("griffin")
 		print("SMOKE mount out=%s" % mount_out_id)
 		print("SMOKE field npcs=%d nodes=%d pillars=%d" % [npcs.entries.size(), npcs.nodes.size(), npcs.pillars.size()])

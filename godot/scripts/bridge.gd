@@ -16,6 +16,40 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Prasasti": "Inscription",
+	"BACA": "READ",
+	"Desa · Zona aman": "Village · Safe zone",
+	"Penginapan Desa": "Village Inn",
+	"Warung Kelontong": "General Store",
+	"Bengkel Pandai Besi": "Blacksmith",
+	"Warung Kopi": "Coffee Stall",
+	"Kandang Kuda": "Horse Stable",
+	"Balai Desa": "Village Hall",
+	"Desa Poh Pitu": "Poh Pitu Village",
+	"Desa Watugaluh": "Watugaluh Village",
+	"Desa Tamwlang": "Tamwlang Village",
+	"Desa Canggu": "Canggu Village",
+	"Desa Simping": "Simping Village",
+	"Desa Kudadu": "Kudadu Village",
+	"Kampung Minanga": "Minanga Village",
+	"Kampung Kota Kapur": "Kota Kapur Village",
+	"Kampung Muara Jambi": "Muara Jambi Village",
+	"Desa Pekat": "Pekat Village",
+	"Desa Sanggar": "Sanggar Village",
+	"Desa Dompu": "Dompu Village",
+	"Poh Pitu pernah menjadi letak keraton Medang. Prasasti Mantyasih (907 M) dari Raja Balitung menyebut raja-raja terdahulu \"di Medang, di Poh Pitu\".": "Poh Pitu was once a seat of the Medang court. King Balitung's Mantyasih inscription (907 CE) names earlier kings \"at Medang, at Poh Pitu\".",
+	"Watugaluh berarti batu permata. Di sinilah Mpu Sindok mendirikan ibu kota Medang di tepi Brantas setelah pindah dari Jawa Tengah ke Jawa Timur pada abad ke-10.": "Watugaluh means gemstone rock. Here Mpu Sindok founded the capital of Medang on the Brantas river after moving from Central to East Java in the 10th century.",
+	"Tamwlang disebut dalam Prasasti Turyan (929 M) sebagai keraton pertama Mpu Sindok di Jawa Timur, sebelum pindah ke Watugaluh.": "Tamwlang appears in the Turyan inscription (929 CE) as Mpu Sindok's first court in East Java, before he moved to Watugaluh.",
+	"Canggu adalah pelabuhan sungai Majapahit di Brantas. Pedagang dari jauh turun dari perahu di sini lalu berjalan kaki ke Wilwatikta.": "Canggu was Majapahit's river port on the Brantas. Traders from far away left their boats here and walked on to Wilwatikta.",
+	"Candi Simping adalah tempat pendharmaan Raden Wijaya, pendiri Majapahit. Ia dipuja di sini dalam wujud Harihara, gabungan Wisnu dan Siwa.": "Simping temple is the memorial shrine of Raden Wijaya, founder of Majapahit. He was honoured here as Harihara, Vishnu and Shiva in one.",
+	"Kepala desa Kudadu menyembunyikan Raden Wijaya yang dikejar pasukan Kediri. Setelah menjadi raja, ia membalas budi: Prasasti Kudadu (1294 M) menjadikan desa ini tanah bebas pajak.": "The headman of Kudadu hid Raden Wijaya from the army of Kediri. Once king, he repaid the debt: the Kudadu inscription (1294 CE) made this village tax-free land.",
+	"Prasasti Kedukan Bukit (683 M) mencatat Dapunta Hyang berangkat dari Minanga membawa dua puluh ribu tentara. Perjalanan itu berakhir dengan berdirinya Sriwijaya.": "The Kedukan Bukit inscription (683 CE) records Dapunta Hyang leaving Minanga with twenty thousand soldiers. That journey ended with the founding of Srivijaya.",
+	"Prasasti Kota Kapur (686 M) ditemukan di Pulau Bangka. Isinya kutukan Sriwijaya bagi siapa pun yang memberontak, dan berita keberangkatan pasukan ke Bhumi Jawa.": "The Kota Kapur inscription (686 CE) was found on Bangka island. It holds Srivijaya's curse on any rebel and tells of an expedition leaving for the land of Java.",
+	"Muara Jambi di tepi Batanghari adalah salah satu kompleks candi bata terluas di Asia Tenggara. Dahulu ini pusat pendidikan Buddha tempat para biksu belajar.": "Muara Jambi on the Batanghari is one of the largest brick temple complexes in Southeast Asia. It was once a centre of Buddhist learning where monks studied.",
+	"Pekat adalah kerajaan kecil di lereng barat Tambora. Letusan April 1815 melenyapkannya bersama kerajaan Tambora dalam semalam.": "Pekat was a small kingdom on the western slope of Tambora. The eruption of April 1815 wiped it out overnight, together with the kingdom of Tambora.",
+	"Raja Sanggar selamat dari letusan Tambora. Kesaksiannya tentang tiga tiang api yang bersatu di puncak gunung menjadi catatan mata yang paling dikenal.": "The Raja of Sanggar survived the Tambora eruption. His account of three columns of flame joining above the peak is the best-known eyewitness record.",
+	"Dompu disebut dalam Sumpah Palapa Gajah Mada. Tanah ini terkenal dengan kudanya, dan menampung banyak pengungsi setelah Tambora meletus.": "Dompu is named in Gajah Mada's Palapa Oath. The land is famous for its horses and took in many refugees after Tambora erupted.",
+	"REHAT": "REST",
 	"Komodo Bara": "Ember Komodo",
 	"Arwah Abu": "Ash Spirit",
 	"Raksasa Lava": "Lava Giant",
@@ -170,8 +204,8 @@ const EN := {
 	"Labirin batu berlumut dililit akar raksasa. Nerius menunggu di ruang utara.": "A mossy stone labyrinth wrapped in giant roots. Nerius waits in the north chamber.",
 	"Zona aman · kota": "Safe zone · city",
 	"4 kota, 8 area open world, dan Labirin Kobold.": "4 cities, 8 open-world areas and the Kobold Labyrinth.",
-	"Kota Medang, 6 area open world, dan Labirin Taurus.": "The city of Medang, 6 open-world areas and the Taurus Labyrinth.",
-	"Wilwatikta, 6 area open world, dan Labirin Akar.": "Wilwatikta, 6 open-world areas and the Root Labyrinth.",
+	"Kota Medang, 3 desa, 6 area open world, dan Labirin Taurus.": "The city of Medang, 3 villages, 6 open-world areas and the Taurus Labyrinth.",
+	"Wilwatikta, 3 desa, 6 area open world, dan Labirin Akar.": "Wilwatikta, 3 villages, 6 open-world areas and the Root Labyrinth.",
 	"Padang Rumput": "Grassland",
 	"Tepi Kolam": "Pond Shore",
 	"Bukit Angin": "Windy Hill",
@@ -1080,7 +1114,7 @@ func _demo_npcs() -> Dictionary:
 		["ROLE:GUARD", "Penjaga Gerbang", "KNIGHT"], ["ROLE:GUIDE", "Pemandu Yui", "CLERIC"], ["ROLE:CLASS", "Guru Kelas Heath", "KNIGHT"], ["ROLE:TELEPORT", "Penjaga Kristal", "MAGE"], ["ROLE:TAVERN", "Greta", "CLERIC"],
 		["ROLE:BANK", "Matron Clara", "CLERIC"], ["ROLE:MAIL", "Kurir Pip", "ARCHER"], ["ROLE:TEMPLE", "Aurelia", "CLERIC"], ["farmer", "Petani Rowan", "ARCHER"], ["hunter", "Pemburu Kael", "SWORDSMAN"], ["mayor_town", "Walikota Aldo", "ARCHER"], ["master_swordsman", "Garran", "SWORDSMAN"], ["board_town", "Papan Quest", "ARCHER"]]
 	var looks := [{"hair": "E8C66A", "gender": "FEMALE", "style": "LONG", "outfit": "2E5E3A"}, {"hair": "5D3A1A", "gender": "MALE", "style": "SHORT", "outfit": "8E1B1B"}, {"hair": "2F6FD6", "gender": "FEMALE", "style": "TWIN_TAILS", "outfit": "5B2A86"}, {"hair": "C9CED6", "gender": "MALE", "style": "SPIKY", "outfit": "1E3A6B"}]
-	for c in ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "URBUS", "ARCHOS", "TIDEWATER", "TAMBORA"]:
+	for c in ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "URBUS", "ARCHOS", "TIDEWATER", "TAMBORA"] + Array(load("res://scripts/village.gd").VILLAGES.keys()):
 		var l := []
 		for i in roles.size():
 			l.append({"id": roles[i][0], "name": roles[i][1], "title": "Layanan", "cls": roles[i][2], "look": looks[i % 4], "board": str(roles[i][0]).begins_with("board")})

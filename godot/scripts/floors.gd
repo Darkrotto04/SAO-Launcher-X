@@ -5,10 +5,10 @@ extends RefCounted
 ## nama, tema, level, warna daratan, posisi pulau di World Map (0..1), ukuran pulau
 const FLOORS := [
 	{"name": "Padang Awal", "theme": "4 kota, 8 area open world, dan Labirin Kobold.", "lv": "LV 1-36", "land": Color("7fb04a"), "at": Vector2(0.13, 0.74), "r": 1.0},
-	{"name": "Medang", "theme": "Kota Medang, 6 area open world, dan Labirin Taurus.", "lv": "LV 30-52", "land": Color("cf9360"), "at": Vector2(0.38, 0.80), "r": 0.97},
-	{"name": "Wilwatikta", "theme": "Wilwatikta, 6 area open world, dan Labirin Akar.", "lv": "LV 50-72", "land": Color("3f8a4a"), "at": Vector2(0.62, 0.72), "r": 0.94},
-	{"name": "Sriwijaya", "theme": "Kota kanal bergondola, 6 area open world, dan Labirin Pasang.", "lv": "LV 70-92", "land": Color("4fa9cf"), "at": Vector2(0.40, 0.47), "r": 0.88},
-	{"name": "Tambora", "theme": "Kerajaan yang terkubur abu, 6 area open world, dan Labirin Kenangan.", "lv": "LV 90-115", "land": Color("a08f86"), "at": Vector2(0.13, 0.37), "r": 0.84},
+	{"name": "Medang", "theme": "Kota Medang, 3 desa, 6 area open world, dan Labirin Taurus.", "lv": "LV 30-52", "land": Color("cf9360"), "at": Vector2(0.38, 0.80), "r": 0.97},
+	{"name": "Wilwatikta", "theme": "Wilwatikta, 3 desa, 6 area open world, dan Labirin Akar.", "lv": "LV 50-72", "land": Color("3f8a4a"), "at": Vector2(0.62, 0.72), "r": 0.94},
+	{"name": "Sriwijaya", "theme": "Kota kanal bergondola, 3 kampung, 6 area open world, dan Labirin Pasang.", "lv": "LV 70-92", "land": Color("4fa9cf"), "at": Vector2(0.40, 0.47), "r": 0.88},
+	{"name": "Tambora", "theme": "Kerajaan yang terkubur abu, 3 desa, 6 area open world, dan Labirin Kenangan.", "lv": "LV 90-115", "land": Color("a08f86"), "at": Vector2(0.13, 0.37), "r": 0.84},
 	{"name": "Daha", "theme": "Kastel teka-teki dan mesin jam raksasa.", "lv": "LV 115-145", "land": Color("8fa0ab"), "at": Vector2(0.37, 0.19), "r": 0.80},
 	{"name": "Kahyangan Dihyang", "theme": "Pulau di atas awan: kuil emas, taman surga, dan Gerbang Dihyang.", "lv": "LV 145-200", "land": Color("f0dca0"), "at": Vector2(0.77, 0.30), "r": 1.35},
 ]
@@ -32,12 +32,18 @@ const NODES := {
 		"MESA": ["Dataran Meja Batu", "LV 32-38", Vector2(0.22, 0.62), false], "CANYON": ["Ngarai Angin", "LV 35-41", Vector2(0.80, 0.66), false],
 		"MARSH": ["Rawa Kabut", "LV 37-43", Vector2(0.80, 0.34), false], "VALLEY": ["Lembah Taran", "LV 39-45", Vector2(0.48, 0.38), false],
 		"GORGE": ["Jurang Kristal", "LV 42-48", Vector2(0.20, 0.30), false], "LABYRINTH2": ["Labirin Taurus", "LV 46-52", Vector2(0.40, 0.12), false],
+		"POHPITU": ["Desa Poh Pitu", "", Vector2(0.10, 0.84), true],
+		"WATUGALUH": ["Desa Watugaluh", "", Vector2(0.92, 0.88), true],
+		"TAMWLANG": ["Desa Tamwlang", "", Vector2(0.90, 0.12), true],
 	},
 	3: {
 		"ARCHOS": ["Wilwatikta", "", Vector2(0.50, 0.52), true], "GLADE": ["Rimba Menara", "LV 50-55", Vector2(0.50, 0.88), false],
 		"FALLS": ["Tebing Air Terjun", "LV 52-58", Vector2(0.84, 0.70), false], "MOOR": ["Padang Bulan", "LV 55-61", Vector2(0.16, 0.70), false],
 		"FROST": ["Puncak Beku", "LV 57-63", Vector2(0.84, 0.30), false], "HOLLOW": ["Lembah Laba-laba", "LV 59-65", Vector2(0.18, 0.32), false],
 		"ELFWOOD": ["Hutan Peri Gelap", "LV 61-67", Vector2(0.58, 0.18), false], "LABYRINTH3": ["Labirin Akar", "LV 66-72", Vector2(0.30, 0.10), false],
+		"CANGGU": ["Desa Canggu", "", Vector2(0.87, 0.92), true],
+		"SIMPING": ["Desa Simping", "", Vector2(0.13, 0.92), true],
+		"KUDADU": ["Desa Kudadu", "", Vector2(0.88, 0.09), true],
 	},
 	4: {
 		"TIDEWATER": ["Kota Sriwijaya", "", Vector2(0.50, 0.52), true],
@@ -48,6 +54,9 @@ const NODES := {
 		"PEARL": ["Lembah Mutiara", "LV 79-85", Vector2(0.84, 0.30), false],
 		"STORM": ["Tebing Badai", "LV 82-88", Vector2(0.58, 0.18), false],
 		"LABYRINTH4": ["Labirin Pasang", "LV 86-92", Vector2(0.30, 0.10), false],
+		"MINANGA": ["Kampung Minanga", "", Vector2(0.13, 0.92), true],
+		"KOTAKAPUR": ["Kampung Kota Kapur", "", Vector2(0.87, 0.92), true],
+		"MUARAJAMBI": ["Kampung Muara Jambi", "", Vector2(0.88, 0.09), true],
 	},
 	5: {
 		"TAMBORA": ["Kota Tambora", "", Vector2(0.50, 0.52), true],
@@ -58,6 +67,9 @@ const NODES := {
 		"TEMPLES": ["Candi Seribu Arca", "LV 103-109", Vector2(0.84, 0.30), false],
 		"CALDERA": ["Kaldera Tambora", "LV 107-113", Vector2(0.58, 0.18), false],
 		"LABYRINTH5": ["Labirin Kenangan", "LV 110-115", Vector2(0.30, 0.10), false],
+		"PEKAT": ["Desa Pekat", "", Vector2(0.13, 0.92), true],
+		"SANGGAR": ["Desa Sanggar", "", Vector2(0.87, 0.92), true],
+		"DOMPU": ["Desa Dompu", "", Vector2(0.88, 0.09), true],
 	},
 }
 
@@ -70,6 +82,10 @@ const LINKS := [
 	["MOOR", "HOLLOW"], ["FROST", "ELFWOOD"], ["HOLLOW", "ELFWOOD"], ["ELFWOOD", "LABYRINTH3"],
 	["TIDEWATER", "REEF"], ["TIDEWATER", "LAGOON"], ["TIDEWATER", "WRECK"], ["REEF", "LAGOON"], ["REEF", "WRECK"], ["LAGOON", "MANGROVE"], ["WRECK", "PEARL"], ["MANGROVE", "STORM"], ["PEARL", "STORM"], ["STORM", "LABYRINTH4"],
 	["TAMBORA", "ASHLAND"], ["TAMBORA", "SULFUR"], ["TAMBORA", "LAVA"], ["ASHLAND", "SULFUR"], ["ASHLAND", "LAVA"], ["SULFUR", "BURIED"], ["LAVA", "TEMPLES"], ["BURIED", "CALDERA"], ["TEMPLES", "CALDERA"], ["CALDERA", "LABYRINTH5"],
+	["POHPITU", "MESA"], ["WATUGALUH", "CANYON"], ["TAMWLANG", "MARSH"],
+	["CANGGU", "FALLS"], ["SIMPING", "MOOR"], ["KUDADU", "FROST"],
+	["MINANGA", "LAGOON"], ["KOTAKAPUR", "WRECK"], ["MUARAJAMBI", "PEARL"],
+	["PEKAT", "SULFUR"], ["SANGGAR", "LAVA"], ["DOMPU", "TEMPLES"],
 ]
 
 ## Lantai yang sudah punya dunia 3D.
