@@ -270,6 +270,20 @@ Older notes below use the old names. Ids in code and saves (`TOWN`, `PORT`, `URB
 
 New cities, city buildings and floors must follow this theme.
 
+## Villages (since v1.0.178, owner rule 2026-12-30: every floor has at least 4 settlements, normally 1 main city + 3 villages)
+
+- F2 `POHPITU` (MESA), `WATUGALUH` (CANYON), `TAMWLANG` (MARSH) · F3 `CANGGU` (FALLS), `SIMPING` (MOOR), `KUDADU` (FROST) · F4 `MINANGA` (LAGOON), `KOTAKAPUR` (WRECK), `MUARAJAMBI` (PEARL) · F5 `PEKAT` (SULFUR), `SANGGAR` (LAVA), `DOMPU` (TEMPLES). In brackets: the field with the gate. Floor 1 already has 4 cities. Floors 6-7 need the same.
+- `godot/scripts/village.gd` builds them all from `VILLAGES` (gate side `f`, `look` palette, house kinds, `back`/`left`/`right` features, plaza centre, `lore` text of the stone inscription). A new village = one entry there
+  + `areas.gd` (MAP, LINKS, CITIES), `floors.gd` (NODES, LINKS), `main._smoke_order`, `WorldArea` (`village = true`), `VILLAGE_NPCS` and `teleportReq` in `SaoCityScreen.kt`, giver `mayor_<id>` + quests `v_<id>1..3`, TSV and `EN`.
+- Villages are 3D only (`WorldArea.village` hides them from the 2D map) and are not in the Kotlin `WORLD_LINKS`. The teleport crystal groups destinations by floor.
+- Town flags in `town.gd` instead of id checks: `sea_all`, `lava`, `bare`, `inner_rect`, `rim`.
+
+## Mount and pet shortcuts (since v1.0.178)
+
+- HUD bar buttons `mount_q` / `pet_q` next to the potions: tap = ride / dismount, summon / put away; hold = choose another in the TUNGGANG panel. Last used ids in `Bridge.state` (`last_mount`, `last_pet`).
+- Owner rule: after a dismount (button, attack, skill) the mount is put away, and a pet that was put away stays away, until called again (also after area changes and login).
+- Pegasus wings: one griffin wing mirrored in `tools/make_creatures.py` (the griffin's rest pose is twisted, so its two wings are not symmetric).
+
 ## Floor 5 Tambora (since v1.0.178)
 
 - City `TAMBORA` + fields ASHLAND, SULFUR, BURIED, LAVA, TEMPLES, CALDERA + LABYRINTH5 (LV 90-115, final boss Malvegar, 4 phases). Opens after q26 (`floor5Open`), main quests q27-q32, Fragment Ingatan. 3D only. Stairs STORM ↔ ASHLAND.
@@ -285,7 +299,7 @@ New cities, city buildings and floors must follow this theme.
 
 ## Last released
 
-- v1.0.178 (2026-12-30): **Floor 5 Tambora in 3D, Nusantara buildings, volcano and lava, South Sea teaser on the World Map.** See the sections above.
+- v1.0.178 (2026-12-30): **Floor 5 Tambora in 3D, Nusantara buildings, volcano and lava, South Sea teaser on the World Map, 12 villages on Floors 2-5, mount and pet shortcuts, Pegasus fix.** See the sections above.
 
 - v1.0.177 (2026-12-30): **Cities renamed after ancient cities of Java and Nusantara.** See the table above.
 

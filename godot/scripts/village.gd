@@ -227,7 +227,7 @@ func _build_custom() -> void:
 		tp.append(q)
 	trees(tp, 5.0, 8.0)
 	if str(v["look"]) == "ash":
-		Biomes.volcano(w, Vector2(-40 if v["gate"] != "LAVA" else 60, -H * 0.5 - 205.0), 200.0, 170.0, Color(0.92, 0.70, 0.52), 0.45)
+		Biomes.volcano(w, Vector2(-40 if v["gate"] != "LAVA" else 60, -H * 0.5 - 205.0), 200.0, 170.0, Color(0.60, 0.49, 0.38), 0.32)
 
 ## Isi halaman: sumur, kebun sayur berpagar, tumpukan kayu, gentong, dan jemuran kain.
 func _yards(count: int) -> void:

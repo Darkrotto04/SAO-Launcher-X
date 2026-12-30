@@ -16,6 +16,8 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Kota kanal bergondola, 3 kampung, 6 area open world, dan Labirin Pasang.": "A canal city with gondolas, 3 villages, 6 open-world areas and the Tidal Labyrinth.",
+	"Kerajaan yang terkubur abu, 3 desa, 6 area open world, dan Labirin Kenangan.": "A kingdom buried in ash, 3 villages, 6 open-world areas and the Labyrinth of Memories.",
 	"Prasasti": "Inscription",
 	"BACA": "READ",
 	"Desa · Zona aman": "Village · Safe zone",
