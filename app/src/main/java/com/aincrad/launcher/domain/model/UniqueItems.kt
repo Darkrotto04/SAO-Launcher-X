@@ -141,7 +141,7 @@ object UniqueItems {
         u("u_lotus_plate", "Zirah Teratai", EquipSlot.ARMOR, Rarity.MYTH, 76, mapOf(StatType.VIT to 17), "Kelopak teratai sekeras baja."),
         u("u_tide_staff", "Tongkat Pendeta Pasang", EquipSlot.WEAPON, Rarity.MYTH, 78, mapOf(StatType.INT to 19, StatType.VIT to 5), "Memanggil air dari udara."),
         // ---------------- Hutan Bakau ----------------
-        u("u_mangrove_spear", "Tombak Bakau", EquipSlot.WEAPON, Rarity.MYTH, 77, mapOf(StatType.STR to 18, StatType.DEX to 5), "Akar bakau yang lurus sempurna."),
+        u("u_mangrove_sword", "Pedang Bakau", EquipSlot.WEAPON, Rarity.MYTH, 77, mapOf(StatType.STR to 18, StatType.DEX to 5), "Akar bakau yang lurus sempurna."),
         u("u_mudclaw_mace", "Gada Capit Lumpur", EquipSlot.WEAPON, Rarity.MYTH, 79, mapOf(StatType.STR to 16, StatType.VIT to 8), "Capit kepiting di ujung gagang."),
         u("u_mangrove_whip", "Cambuk Ular Bakau", EquipSlot.WEAPON, Rarity.MYTH, 81, mapOf(StatType.AGI to 18, StatType.DEX to 6), "Lentur dan berbisa."),
         // ---------------- Teluk Kapal Karam ----------------
@@ -162,7 +162,7 @@ object UniqueItems {
         u("u_tideguard_shield", "Perisai Penjaga Pasang", EquipSlot.SHIELD, Rarity.MYTH, 88, mapOf(StatType.VIT to 20), "Menahan gelombang."),
         u("u_tidemage_orb", "Orb Penyihir Pasang", EquipSlot.SHIELD, Rarity.MYTH, 90, mapOf(StatType.INT to 20), "Berisi laut mini."),
         u("u_abyss_mail", "Zirah Rantai Palung", EquipSlot.ARMOR, Rarity.MYTH, 91, mapOf(StatType.VIT to 19, StatType.DEX to 4), "Ditempa di dasar palung."),
-        u("u_thalassa_trident", "Trisula Thalassa", EquipSlot.WEAPON, Rarity.GOD, 92, mapOf(StatType.STR to 24, StatType.VIT to 12), "Senjata Ratu Pasang. Boss lantai Floor 4."),
+        u("u_thalassa_greatsword", "Pedang Besar Ratu Pasang", EquipSlot.WEAPON, Rarity.GOD, 92, mapOf(StatType.STR to 24, StatType.VIT to 12), "Senjata Ratu Pasang. Boss lantai Floor 4."),
         // ---------------- Colosseum ----------------
         u("u_champion_belt", "Sabuk Juara Colosseum", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 15, mapOf(StatType.STR to 4, StatType.AGI to 4, StatType.VIT to 4), "Hadiah juara arena."),
     )

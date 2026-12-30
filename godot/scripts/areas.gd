@@ -248,7 +248,7 @@ const AREAS := {
 		"name": "Hutan Bakau", "lv": [75, 81], "biome": "mangrove", "amp": 3.0, "trees": 1.5, "flowers": 0.3, "grass": 0.8,
 		"mood": "Hutan bakau berakar tunjang, air payau gelap, dan kunang-kunang di antara kabut pasang.",
 		"zones": [["Akar Tunjang", 0.62, 0.72, "sahagin", 0.1], ["Lumpur Pasang", 0.30, 0.60, "crab", 0.5], ["Sarang Ular", 0.62, 0.24, "serpent", 0.9]],
-		"bosses": [["Penombak Bakau", "sahagin", 0.82, 0.84, 1, "u_mangrove_spear"], ["Capit Lumpur", "crab", 0.14, 0.76, 1, "u_mudclaw_mace"], ["Ular Akar Bakau", "serpent", 0.84, 0.12, 1, "u_mangrove_whip"]],
+		"bosses": [["Penombak Bakau", "sahagin", 0.82, 0.84, 1, "u_mangrove_sword"], ["Capit Lumpur", "crab", 0.14, 0.76, 1, "u_mudclaw_mace"], ["Ular Akar Bakau", "serpent", 0.84, 0.12, 1, "u_mangrove_whip"]],
 		"pond": [0.36, 0.28, 44.0, 26.0], "hub": [0.50, 0.48],
 	},
 	"WRECK": {
@@ -276,7 +276,7 @@ const AREAS := {
 		"name": "Labirin Pasang", "lv": [86, 92], "biome": "dungeon", "tone": "tide", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
 		"mood": "Labirin karang biru yang bergema suara ombak. Thalassa menunggu di ruang utara.",
 		"zones": [["Lorong Luar", 0.55, 0.75, "turtle", 0.2], ["Lorong Tengah", 0.45, 0.55, "sahagin", 0.55], ["Ruang Penjaga", 0.55, 0.35, "serpent", 0.9]],
-		"bosses": [["Penjaga Pasang", "turtle", 0.25, 0.75, 1, "u_tideguard_shield"], ["Penyihir Pasang", "sahagin", 0.65, 0.55, 1, "u_tidemage_orb"], ["Ular Palung", "serpent", 0.25, 0.35, 1, "u_abyss_mail"], ["Thalassa, Ratu Pasang", "thalassa", 0.5, 0.08, 2, "u_thalassa_trident"]],
+		"bosses": [["Penjaga Pasang", "turtle", 0.25, 0.75, 1, "u_tideguard_shield"], ["Penyihir Pasang", "sahagin", 0.65, 0.55, 1, "u_tidemage_orb"], ["Ular Palung", "serpent", 0.25, 0.35, 1, "u_abyss_mail"], ["Thalassa, Ratu Pasang", "thalassa", 0.5, 0.08, 2, "u_thalassa_greatsword"]],
 		"hub": [0.925, 0.85],
 	},
 }

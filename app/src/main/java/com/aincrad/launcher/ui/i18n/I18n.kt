@@ -2925,7 +2925,7 @@ object L {
         m["Cincin Penari Laguna"] = "Lagoon Dancer Ring"
         m["Zirah Teratai"] = "Lotus Plate"
         m["Tongkat Pendeta Pasang"] = "Tide Priest Staff"
-        m["Tombak Bakau"] = "Mangrove Spear"
+        m["Pedang Bakau"] = "Mangrove Sword"
         m["Gada Capit Lumpur"] = "Mudclaw Mace"
         m["Cambuk Ular Bakau"] = "Mangrove Serpent Whip"
         m["Belati Perompak"] = "Corsair Dagger"
@@ -2942,7 +2942,7 @@ object L {
         m["Perisai Penjaga Pasang"] = "Tideguard Shield"
         m["Orb Penyihir Pasang"] = "Tidemage Orb"
         m["Zirah Rantai Palung"] = "Abyssal Chain Mail"
-        m["Trisula Thalassa"] = "Thalassa's Trident"
+        m["Pedang Besar Ratu Pasang"] = "Tide Queen Greatsword"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
