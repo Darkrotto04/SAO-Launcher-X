@@ -65,10 +65,12 @@ const BODY := {
 	"treant": [2.8, 1.1, 2.6], "kobold": [4.4, 0.6, 1.75], "chief": [4.0, 0.8, 2.2],
 	"bull": [6.2, 1.0, 1.95], "toad": [4.2, 0.85, 1.25], "lizard": [4.6, 0.95, 1.15], "scorpion": [5.0, 1.0, 1.9], "taurus": [5.0, 0.75, 2.35], "taurus_king": [5.2, 0.8, 2.6],
 	"nepenthes": [3.0, 0.9, 2.2], "wisp": [5.2, 0.6, 1.9], "spider": [5.8, 1.1, 1.5], "gargoyle": [5.4, 0.75, 2.15], "golem": [3.6, 1.1, 2.65], "dark_elf": [5.8, 0.55, 1.85], "nerius": [4.0, 1.1, 3.0],
+	"crab": [5.4, 1.05, 1.35], "jelly": [4.6, 0.75, 2.3], "turtle": [3.2, 1.15, 1.75], "sahagin": [5.8, 0.6, 2.05], "serpent": [6.0, 0.85, 2.4], "thalassa": [4.4, 1.3, 3.3],
 }
 ## Besar mini boss dan boss utama Floor 2-3 (kali ukuran biasa).
 const BIG := {"bull": [1.55, 2.2], "toad": [2.0, 2.8], "lizard": [1.9, 2.9], "scorpion": [1.6, 2.4], "taurus": [1.5, 2.3], "taurus_king": [1.5, 2.45], "nepenthes": [1.6, 2.3], "wisp": [1.7, 2.6],
-	"spider": [1.8, 2.8], "gargoyle": [1.6, 2.3], "golem": [1.5, 2.2], "dark_elf": [1.4, 2.0], "nerius": [1.6, 2.7]}
+	"spider": [1.8, 2.8], "gargoyle": [1.6, 2.3], "golem": [1.5, 2.2], "dark_elf": [1.4, 2.0], "nerius": [1.6, 2.7],
+	"crab": [2.0, 2.9], "jelly": [1.6, 2.4], "turtle": [1.8, 2.6], "sahagin": [1.5, 2.2], "serpent": [1.7, 2.6], "thalassa": [1.6, 2.6]}
 
 const BAR_SHADER := """
 shader_type spatial;
@@ -535,10 +537,14 @@ func _final_phase() -> void:
 	stage = st
 	skill_cd = 0.6
 	fx.call("number", position + Vector3(0, height + 1.5, 0), "%s %d" % [Bridge.t("FASE"), stage + 1], 2)
-	fx.call("ring", position, Color(1.0, 0.25, 0.1) if mob == "taurus_king" else Color(0.5, 1.0, 0.2), 14.0, 0.7)
-	var guard: String = "taurus" if mob == "taurus_king" else ("dark_elf" if stage == 1 else "golem")
+	fx.call("ring", position, Color(1.0, 0.25, 0.1) if mob == "taurus_king" else Color(0.2, 0.7, 1.0) if mob == "thalassa" else Color(0.5, 1.0, 0.2), 14.0, 0.7)
+	var guard := "golem"
+	match mob:
+		"taurus_king": guard = "taurus"
+		"nerius": guard = "dark_elf" if stage == 1 else "golem"
+		"thalassa": guard = ["sahagin", "jelly", "serpent"][clampi(stage - 1, 0, 2)]
 	main.call("summon", guard, 2 + stage, position, level - 2)
-	if stage == n - 1 and mob == "nerius":
+	if stage == n - 1 and mob in ["nerius", "thalassa"]:
 		hp = mini(max_hp, hp + int(max_hp * 0.04))
 
 ## Efek status dari skill: "stun", "slow", "poison" (dps per detik selama dur).

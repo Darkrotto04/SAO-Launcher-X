@@ -696,6 +696,8 @@ func _face_target(t: Node3D) -> void:
 		rotation.y = yaw
 
 func attack() -> void:
+	if seated:
+		return
 	if flying:
 		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
 		return
@@ -1046,6 +1048,8 @@ func _support(eff: String, ev: float, nm: String, col: Color, targets: Array, de
 ## Ketuk 1×: melompat ke arah joystick (depan bila diam, kanan/kiri bila joystick ke samping).
 ## Ketuk 2× cepat: diteruskan dengan berguling 360° (depan/belakang/kanan/kiri), lebih jauh.
 func dodge(stick: Vector2, cam_yaw: float) -> void:
+	if seated:
+		return
 	if not alive or flying:
 		return
 	if mount_node:
@@ -1129,6 +1133,17 @@ func set_mount(kind: String, speed: float) -> void:
 	fx.call("burst", position + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.6), 16, 3.0)
 	Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"], 0.1)
 
+## Duduk di bangku (gondola); selama duduk tidak bisa menyerang, melompat, atau menghindar.
+var seated := false
+
+func sit(on: bool) -> void:
+	seated = on
+	_end_spin()
+	_show_weapons(not on)
+	if model:
+		model.transform = Transform3D.IDENTITY
+	Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"] if on else ["Idle"], 0.15)
+
 func dismount() -> void:
 	if mount_node:
 		if flying:
@@ -1169,6 +1184,8 @@ func _show_weapons(on: bool) -> void:
 
 ## Lompat di tempat / sambil berlari; ketuk lagi di udara = lompatan kedua dengan salto.
 func jump() -> void:
+	if seated:
+		return
 	if not alive or flying:
 		return
 	if airborne:

@@ -131,6 +131,38 @@ object UniqueItems {
         u("u_druid_tome", "Buku Druid Terlarang", EquipSlot.SHIELD, Rarity.MYTH, 70, mapOf(StatType.INT to 15), "Mantra yang membangunkan pohon."),
         u("u_nerius_staff", "Tongkat Nerius", EquipSlot.WEAPON, Rarity.GOD, 72, mapOf(StatType.INT to 19, StatType.VIT to 9), "Ranting jantung Raja Treant. Boss lantai Floor 3."),
         u("u_nerius_greatsword", "Pedang Akar Nerius", EquipSlot.WEAPON, Rarity.GOD, 72, mapOf(StatType.STR to 19, StatType.VIT to 9), "Pedang dari akar jantung Raja Treant. Boss lantai Floor 3."),
+        // ================= Floor 4: Tidewater =================
+        // ---------------- Karang Dangkal ----------------
+        u("u_coral_shield", "Perisai Koral Raja", EquipSlot.SHIELD, Rarity.MYTH, 71, mapOf(StatType.VIT to 16), "Tumbuh sendiri bila retak."),
+        u("u_jelly_orb", "Orb Ubur-ubur", EquipSlot.SHIELD, Rarity.MYTH, 73, mapOf(StatType.INT to 16), "Berdenyut mengikuti arus."),
+        u("u_ironshell_mail", "Zirah Rantai Cangkang Besi", EquipSlot.ARMOR, Rarity.MYTH, 75, mapOf(StatType.VIT to 16, StatType.STR to 3), "Cangkang kepiting ditempa jadi rantai."),
+        // ---------------- Laguna Teratai ----------------
+        u("u_lagoon_ring", "Cincin Penari Laguna", EquipSlot.ACCESSORY, Rarity.MYTH, 74, mapOf(StatType.AGI to 9, StatType.LUK to 7), "Beriak seperti permukaan air."),
+        u("u_lotus_plate", "Zirah Teratai", EquipSlot.ARMOR, Rarity.MYTH, 76, mapOf(StatType.VIT to 17), "Kelopak teratai sekeras baja."),
+        u("u_tide_staff", "Tongkat Pendeta Pasang", EquipSlot.WEAPON, Rarity.MYTH, 78, mapOf(StatType.INT to 19, StatType.VIT to 5), "Memanggil air dari udara."),
+        // ---------------- Hutan Bakau ----------------
+        u("u_mangrove_spear", "Tombak Bakau", EquipSlot.WEAPON, Rarity.MYTH, 77, mapOf(StatType.STR to 18, StatType.DEX to 5), "Akar bakau yang lurus sempurna."),
+        u("u_mudclaw_mace", "Gada Capit Lumpur", EquipSlot.WEAPON, Rarity.MYTH, 79, mapOf(StatType.STR to 16, StatType.VIT to 8), "Capit kepiting di ujung gagang."),
+        u("u_mangrove_whip", "Cambuk Ular Bakau", EquipSlot.WEAPON, Rarity.MYTH, 81, mapOf(StatType.AGI to 18, StatType.DEX to 6), "Lentur dan berbisa."),
+        // ---------------- Teluk Kapal Karam ----------------
+        u("u_corsair_dagger", "Belati Perompak", EquipSlot.WEAPON, Rarity.MYTH, 78, mapOf(StatType.AGI to 18, StatType.LUK to 6), "Pernah milik kapten yang tenggelam."),
+        u("u_hold_core", "Inti Lentera Palka", EquipSlot.SHIELD, Rarity.MYTH, 80, mapOf(StatType.INT to 17, StatType.DEX to 3), "Menyala di dasar laut."),
+        u("u_cannoneer_helm", "Helm Juru Meriam", EquipSlot.HEAD, Rarity.MYTH, 82, mapOf(StatType.VIT to 14, StatType.STR to 6), "Berbau mesiu dan garam."),
+        u("u_dagan_claymore", "Pedang Kapten Dagan", EquipSlot.WEAPON, Rarity.GOD, 84, mapOf(StatType.STR to 21, StatType.VIT to 8), "Pedang komando kapal hantu. Boss utama Teluk Kapal Karam."),
+        // ---------------- Lembah Mutiara ----------------
+        u("u_pearl_amulet", "Jimat Mutiara", EquipSlot.ACCESSORY, Rarity.MYTH, 81, mapOf(StatType.INT to 10, StatType.VIT to 8), "Mutiara sebesar kepalan tangan."),
+        u("u_pearl_bow", "Busur Mutiara", EquipSlot.WEAPON, Rarity.MYTH, 83, mapOf(StatType.DEX to 19, StatType.AGI to 6), "Busur dari tulang ikan raksasa."),
+        u("u_ancient_shell", "Perisai Tempurung Purba", EquipSlot.SHIELD, Rarity.MYTH, 85, mapOf(StatType.VIT to 19), "Tempurung kura-kura berusia seribu tahun."),
+        // ---------------- Tebing Badai ----------------
+        u("u_thunder_dagger", "Belati Guntur", EquipSlot.WEAPON, Rarity.MYTH, 84, mapOf(StatType.AGI to 20, StatType.DEX to 6), "Meninggalkan jejak kilat."),
+        u("u_storm_robe", "Jubah Badai", EquipSlot.ARMOR, Rarity.MYTH, 86, mapOf(StatType.INT to 20), "Ditenun dari awan hujan."),
+        u("u_blackreef_boots", "Sepatu Karang Hitam", EquipSlot.BOOTS, Rarity.MYTH, 88, mapOf(StatType.AGI to 15, StatType.VIT to 6), "Tidak tergelincir di batu basah."),
+        u("u_raijura_staff", "Tongkat Raijura", EquipSlot.WEAPON, Rarity.GOD, 89, mapOf(StatType.INT to 23, StatType.VIT to 8), "Tanduk naga badai. Boss utama Tebing Badai."),
+        // ---------------- Labirin Pasang ----------------
+        u("u_tideguard_shield", "Perisai Penjaga Pasang", EquipSlot.SHIELD, Rarity.MYTH, 88, mapOf(StatType.VIT to 20), "Menahan gelombang."),
+        u("u_tidemage_orb", "Orb Penyihir Pasang", EquipSlot.SHIELD, Rarity.MYTH, 90, mapOf(StatType.INT to 20), "Berisi laut mini."),
+        u("u_abyss_mail", "Zirah Rantai Palung", EquipSlot.ARMOR, Rarity.MYTH, 91, mapOf(StatType.VIT to 19, StatType.DEX to 4), "Ditempa di dasar palung."),
+        u("u_thalassa_trident", "Trisula Thalassa", EquipSlot.WEAPON, Rarity.GOD, 92, mapOf(StatType.STR to 24, StatType.VIT to 12), "Senjata Ratu Pasang. Boss lantai Floor 4."),
         // ---------------- Colosseum ----------------
         u("u_champion_belt", "Sabuk Juara Colosseum", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 15, mapOf(StatType.STR to 4, StatType.AGI to 4, StatType.VIT to 4), "Hadiah juara arena."),
     )

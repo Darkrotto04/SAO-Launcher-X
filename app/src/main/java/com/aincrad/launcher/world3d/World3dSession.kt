@@ -52,6 +52,12 @@ object World3dSession {
             .put("lang", com.aincrad.launcher.ui.i18n.L.lang.code)
             .put("locked", locked)
             .put("openFloors", com.aincrad.launcher.ui.world.openFloors(c))
+            .put("fragments", org.json.JSONArray().also { arr ->
+                com.aincrad.launcher.domain.model.Fragment.entries.forEach { f ->
+                    arr.put(org.json.JSONObject().put("n", f.floor).put("name", com.aincrad.launcher.ui.i18n.tr(f.label)).put("boss", com.aincrad.launcher.ui.i18n.tr(f.boss))
+                        .put("have", f.ownedBy(c)).put("ready", f.quests > 0).put("col", String.format("%06X", f.color and 0xFFFFFF)))
+                }
+            })
             .put("skillMul", c.skillPower.toDouble())
             .put("basicMul", com.aincrad.launcher.domain.model.ClassRanks.basicMul(c.classRank).toDouble())
             .put("basicName", com.aincrad.launcher.ui.i18n.tr(c.basicSkillName))

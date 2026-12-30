@@ -78,7 +78,7 @@ build and release, and the rules the owner has set.
 
 ## SAO World state
 
-- Floors: F1 (4 cities), F2 (Urbus), F3 (Archos Citadel, the first great city). F3 opens after q14 (Asterion); stairs GORGE → GLADE.
+- Floors: F1 (4 cities), F2 (Urbus), F3 (Archos Citadel, the first great city), F4 (Tidewater, canal city, 3D only). F3 opens after q14 (Asterion); stairs GORGE → GLADE.
 - 4 cities on Floor 1, each with its own layout in `TownLayout` (`ui/world/SaoTownScreen.kt`):
   - Dawnhold (starter): canals, Crystal Tower, Monument.
   - Pelabuhan Marisa: open sea to the east, piers, ships, lighthouse, fish market.
@@ -240,7 +240,21 @@ build and release, and the rules the owner has set.
 - Smoke test for some areas only: `-- --smoke --areas=URBUS,LABYRINTH2`.
 - `town.gd` unit cylinder/cone height must stay 1.0 (Godot default 2.0 made every tower and post twice as tall until v1.0.173).
 
+## Floor 4 and Fragments (since v1.0.176)
+
+- Floor 4 = city `TIDEWATER` + fields REEF, LAGOON, MANGROVE, WRECK, PEARL, STORM + LABYRINTH4 (LV 70-92, final boss Thalassa, 4 phases). Opens after q20 (`floor4Open`), main quests q21-q26.
+  3D only: the 2D world map and `FieldRegions` stop at Floor 3. Stairs ELFWOOD ↔ REEF. Planned levels: F5 90-115, F6 115-145, F7 145-200.
+- `COAST` biomes (`world.gd`: reef, wreck) have sea instead of mountains at the map edge (`sea_level`). STORM has rain and lightning (`Biomes.storm_tick`).
+- Tidewater (`town2.gd`): island `ISLE`, sea level `SEA`, `canals`, arched bridges `[rect, y, rise, axis]` (computed for every street × canal crossing; `world.height_at` follows the arch), quay walls `_quay`.
+- Gondola: `DOCKS`, `gondola_path` (AStar over the canal lines), ambient `gondolas`; ride in `main.gd` (`_gondola_start/_step/_end`, 50 Gold, action button skips). While riding, `player.update` is not called and `player.seated` blocks attack, dodge and jump.
+- Fragments (`domain/model/Fragment.kt`): one per floor, derived from `questIndex` (all main quests of the floor done), so they are not items and can never be sold, dropped or traded (owner rule).
+  All 7 are required for the final Floor 7 mission and God Tier (`CharacterState.godTierUnlocked`). `quests = 0` = floor not built yet; set it when a floor is added. 3D: session `fragments`, tile FRAGMENT, `hud._draw_fragments`, gems on the World Map.
+- Online plan (concept doc given to the owner 2026-12-30): authoritative server, Nakama recommended over Firebase. Open owner decisions: server choice, and whether offline Fragments carry over to online accounts.
+
 ## Last released
+
+- v1.0.176 (2026-12-30): **Floor 4 Tidewater in 3D, gondolas, 7 Fragments.** See the section above.
+
 
 - v1.0.175 (2026-12-30): **Bag of 60 slots with a price list for upgrades; full bag asks to take or ignore instead of selling.**
 

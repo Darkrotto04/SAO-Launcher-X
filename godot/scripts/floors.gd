@@ -7,10 +7,10 @@ const FLOORS := [
 	{"name": "Padang Awal", "theme": "4 kota, 8 area open world, dan Labirin Kobold.", "lv": "LV 1-36", "land": Color("7fb04a"), "at": Vector2(0.13, 0.74), "r": 1.0},
 	{"name": "Urbus", "theme": "Kota Urbus, 6 area open world, dan Labirin Taurus.", "lv": "LV 30-52", "land": Color("cf9360"), "at": Vector2(0.38, 0.80), "r": 0.97},
 	{"name": "Archos", "theme": "Archos Citadel, 6 area open world, dan Labirin Akar.", "lv": "LV 50-72", "land": Color("3f8a4a"), "at": Vector2(0.62, 0.72), "r": 0.94},
-	{"name": "Tidewater", "theme": "Kota kanal; perjalanan dengan gondola.", "lv": "LV 50-65", "land": Color("4fa9cf"), "at": Vector2(0.40, 0.47), "r": 0.88},
-	{"name": "Ashenreach", "theme": "Reruntuhan kota batu penuh relik kuno.", "lv": "LV 60-75", "land": Color("a08f86"), "at": Vector2(0.13, 0.37), "r": 0.84},
-	{"name": "Cogspire", "theme": "Kastel teka-teki dan mesin jam raksasa.", "lv": "LV 70-85", "land": Color("8fa0ab"), "at": Vector2(0.37, 0.19), "r": 0.80},
-	{"name": "Kahyangan Nirvana", "theme": "Pulau di atas awan: kuil emas, taman surga, dan Gerbang Nirvana.", "lv": "LV 80-99", "land": Color("f0dca0"), "at": Vector2(0.77, 0.30), "r": 1.35},
+	{"name": "Tidewater", "theme": "Kota kanal bergondola, 6 area open world, dan Labirin Pasang.", "lv": "LV 70-92", "land": Color("4fa9cf"), "at": Vector2(0.40, 0.47), "r": 0.88},
+	{"name": "Ashenreach", "theme": "Reruntuhan kota batu penuh relik kuno.", "lv": "LV 90-115", "land": Color("a08f86"), "at": Vector2(0.13, 0.37), "r": 0.84},
+	{"name": "Cogspire", "theme": "Kastel teka-teki dan mesin jam raksasa.", "lv": "LV 115-145", "land": Color("8fa0ab"), "at": Vector2(0.37, 0.19), "r": 0.80},
+	{"name": "Kahyangan Nirvana", "theme": "Pulau di atas awan: kuil emas, taman surga, dan Gerbang Nirvana.", "lv": "LV 145-200", "land": Color("f0dca0"), "at": Vector2(0.77, 0.30), "r": 1.35},
 ]
 
 ## id: [nama, level, posisi, kota?]
@@ -35,6 +35,16 @@ const NODES := {
 		"FROST": ["Puncak Beku", "LV 57-63", Vector2(0.84, 0.30), false], "HOLLOW": ["Lembah Laba-laba", "LV 59-65", Vector2(0.18, 0.32), false],
 		"ELFWOOD": ["Hutan Peri Gelap", "LV 61-67", Vector2(0.58, 0.18), false], "LABYRINTH3": ["Labirin Akar", "LV 66-72", Vector2(0.30, 0.10), false],
 	},
+	4: {
+		"TIDEWATER": ["Kota Tidewater", "", Vector2(0.50, 0.52), true],
+		"REEF": ["Karang Dangkal", "LV 70-75", Vector2(0.50, 0.88), false],
+		"LAGOON": ["Laguna Teratai", "LV 72-78", Vector2(0.16, 0.70), false],
+		"MANGROVE": ["Hutan Bakau", "LV 75-81", Vector2(0.18, 0.32), false],
+		"WRECK": ["Teluk Kapal Karam", "LV 77-83", Vector2(0.84, 0.70), false],
+		"PEARL": ["Lembah Mutiara", "LV 79-85", Vector2(0.84, 0.30), false],
+		"STORM": ["Tebing Badai", "LV 82-88", Vector2(0.58, 0.18), false],
+		"LABYRINTH4": ["Labirin Pasang", "LV 86-92", Vector2(0.30, 0.10), false],
+	},
 }
 
 const LINKS := [
@@ -44,10 +54,11 @@ const LINKS := [
 	["VALLEY", "MARSH"], ["VALLEY", "GORGE"], ["MESA", "GORGE"], ["GORGE", "LABYRINTH2"],
 	["ARCHOS", "GLADE"], ["ARCHOS", "FALLS"], ["ARCHOS", "MOOR"], ["GLADE", "FALLS"], ["GLADE", "MOOR"], ["FALLS", "FROST"],
 	["MOOR", "HOLLOW"], ["FROST", "ELFWOOD"], ["HOLLOW", "ELFWOOD"], ["ELFWOOD", "LABYRINTH3"],
+	["TIDEWATER", "REEF"], ["TIDEWATER", "LAGOON"], ["TIDEWATER", "WRECK"], ["REEF", "LAGOON"], ["REEF", "WRECK"], ["LAGOON", "MANGROVE"], ["WRECK", "PEARL"], ["MANGROVE", "STORM"], ["PEARL", "STORM"], ["STORM", "LABYRINTH4"],
 ]
 
 ## Lantai yang sudah punya dunia 3D.
-const READY_3D := [1, 2, 3]
+const READY_3D := [1, 2, 3, 4]
 
 static func floor_of(id: String) -> int:
 	for f in NODES:

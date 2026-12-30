@@ -1,5 +1,5 @@
 extends RefCounted
-## Bioma Floor 2-3: warna langit & tanah, bentuk tebing, pohon, dan bangunan khas tiap area.
+## Bioma Floor 2-4: warna langit & tanah, bentuk tebing, pohon, dan bangunan khas tiap area.
 ## Dipakai world.gd; semua fungsi menerima dunia (w) yang sedang dibangun.
 
 const TownScript = preload("res://scripts/town.gd")
@@ -47,12 +47,35 @@ static func palette(b: String) -> Dictionary:
 			return {"top": Color(0.16, 0.10, 0.30), "hor": Color(0.52, 0.34, 0.60), "sun": Color(0.90, 0.76, 1.0), "fog": Color(0.36, 0.24, 0.46), "fogd": 0.011, "sat": 0.75,
 				"ga": Color(0.16, 0.30, 0.32), "gb": Color(0.30, 0.42, 0.46), "dirt": Color(0.36, 0.28, 0.38), "rock": Color(0.36, 0.32, 0.44), "sand": Color(0.5, 0.42, 0.52), "ground": "forest", "sune": 1.0, "exp": 0.85, "amb": 1.35, "night": true,
 				"petals": [Color(1.2, 0.5, 1.6), Color(0.7, 0.5, 1.6), Color(1.5, 0.8, 1.5), Color(0.5, 1.0, 1.5)]}
+		"reef":
+			return {"top": Color(0.16, 0.50, 0.92), "hor": Color(0.74, 0.94, 0.96), "sun": Color(1.0, 0.95, 0.82), "fog": Color(0.74, 0.92, 0.94), "fogd": 0.0035,
+				"ga": Color(0.88, 0.78, 0.56), "gb": Color(0.96, 0.88, 0.68), "dirt": Color(0.84, 0.70, 0.50), "rock": Color(0.66, 0.60, 0.54), "sand": Color(0.98, 0.90, 0.72), "ground": "sand",
+				"ta": Color(0.30, 0.54, 0.22), "tb": Color(0.58, 0.74, 0.34), "deep": Color(0.02, 0.36, 0.52), "shallow": Color(0.22, 0.82, 0.80)}
+		"lagoon":
+			return {"top": Color(0.24, 0.56, 0.82), "hor": Color(0.88, 0.90, 0.84), "sun": Color(1.0, 0.92, 0.76), "fog": Color(0.76, 0.86, 0.80), "fogd": 0.006,
+				"ga": Color(0.22, 0.48, 0.24), "gb": Color(0.40, 0.64, 0.32), "dirt": Color(0.56, 0.48, 0.36), "rock": Color(0.48, 0.50, 0.46), "sand": Color(0.74, 0.70, 0.54),
+				"deep": Color(0.03, 0.24, 0.26), "shallow": Color(0.18, 0.56, 0.50), "petals": [Color(1.0, 0.62, 0.78), Color(1.0, 0.92, 0.96), Color(0.85, 0.65, 1.0), Color(1.0, 0.86, 0.5)]}
+		"mangrove":
+			return {"top": Color(0.24, 0.40, 0.42), "hor": Color(0.62, 0.70, 0.56), "sun": Color(0.95, 0.94, 0.74), "fog": Color(0.42, 0.54, 0.46), "fogd": 0.014, "sat": 0.85,
+				"ga": Color(0.24, 0.32, 0.18), "gb": Color(0.36, 0.44, 0.22), "dirt": Color(0.34, 0.27, 0.20), "rock": Color(0.36, 0.36, 0.32), "sand": Color(0.44, 0.38, 0.28), "ground": "forest", "sune": 1.0,
+				"deep": Color(0.06, 0.12, 0.08), "shallow": Color(0.22, 0.32, 0.20)}
+		"wreck":
+			return {"top": Color(0.34, 0.46, 0.56), "hor": Color(0.78, 0.82, 0.80), "sun": Color(1.0, 0.90, 0.74), "fog": Color(0.66, 0.73, 0.74), "fogd": 0.010, "sat": 0.88,
+				"ga": Color(0.66, 0.60, 0.48), "gb": Color(0.76, 0.70, 0.56), "dirt": Color(0.54, 0.46, 0.36), "rock": Color(0.42, 0.44, 0.46), "sand": Color(0.78, 0.72, 0.58), "ground": "sand", "sune": 1.2,
+				"ta": Color(0.42, 0.46, 0.28), "tb": Color(0.62, 0.62, 0.40), "deep": Color(0.05, 0.18, 0.24), "shallow": Color(0.24, 0.48, 0.50)}
+		"pearl":
+			return {"top": Color(0.40, 0.46, 0.80), "hor": Color(0.98, 0.82, 0.86), "sun": Color(1.0, 0.92, 0.88), "fog": Color(0.88, 0.80, 0.90), "fogd": 0.006,
+				"ga": Color(0.86, 0.78, 0.76), "gb": Color(0.95, 0.88, 0.86), "dirt": Color(0.76, 0.66, 0.66), "rock": Color(0.66, 0.54, 0.62), "sand": Color(0.96, 0.90, 0.88), "ground": "sand",
+				"ta": Color(0.20, 0.50, 0.46), "tb": Color(0.44, 0.74, 0.62), "petals": [Color(1.0, 0.6, 0.7), Color(0.7, 0.8, 1.0), Color(1.0, 0.95, 0.9), Color(0.9, 0.6, 1.0)]}
+		"storm":
+			return {"top": Color(0.10, 0.13, 0.20), "hor": Color(0.32, 0.38, 0.46), "sun": Color(0.72, 0.82, 1.0), "fog": Color(0.26, 0.32, 0.40), "fogd": 0.012, "sat": 0.82,
+				"ga": Color(0.22, 0.28, 0.26), "gb": Color(0.32, 0.38, 0.34), "dirt": Color(0.30, 0.28, 0.30), "rock": Color(0.26, 0.28, 0.34), "sand": Color(0.40, 0.40, 0.42), "ground": "forest", "sune": 0.8, "exp": 0.85, "amb": 1.4, "night": true}
 	return {}
 
 ## Tebing: [tinggi teras 1, tinggi teras 2, frekuensi, ambang 1, ambang 2]
 const RELIEF := {
 	"mesa": [15.0, 11.0, 1.15, 0.56, 0.68], "crystal": [11.0, 12.0, 1.5, 0.57, 0.68], "falls": [12.0, 12.0, 1.2, 0.55, 0.67],
-	"snow": [7.0, 9.0, 1.1, 0.60, 0.70], "web": [8.0, 6.0, 1.4, 0.60, 0.70],
+	"snow": [7.0, 9.0, 1.1, 0.60, 0.70], "web": [8.0, 6.0, 1.4, 0.60, 0.70], "pearl": [9.0, 8.0, 1.3, 0.60, 0.70], "storm": [16.0, 13.0, 1.2, 0.56, 0.68],
 }
 
 static func relief(b: String, noise: FastNoiseLite, x: float, z: float) -> float:
@@ -74,6 +97,11 @@ static func tree_kind(b: String, r: float) -> String:
 		"snow": return "snowpine"
 		"web": return "dead" if r < 0.5 else "dark"
 		"elfwood": return "violet" if r < 0.8 else "dead"
+		"reef": return "palm"
+		"lagoon": return "cherry" if r < 0.35 else ("willow" if r < 0.75 else "birch")
+		"mangrove": return "willow" if r < 0.7 else "dark"
+		"wreck": return "dead" if r < 0.6 else "palm"
+		"storm": return "dead" if r < 0.7 else "pine"
 	return "oak"
 
 # ---------------------------------------------------------------------------
@@ -363,6 +391,12 @@ static func landmarks(w: Node3D) -> void:
 		"FROST": _frost(w, rng, h)
 		"HOLLOW": _hollow(w, rng, h)
 		"ELFWOOD": _elfwood(w, rng, h)
+		"REEF": _reef(w, rng, h)
+		"LAGOON": _lagoon(w, rng, h)
+		"MANGROVE": _mangrove(w, rng, h)
+		"WRECK": _wreck(w, rng, h)
+		"PEARL": _pearl(w, rng, h)
+		"STORM": _storm(w, rng, h)
 
 static func _hay(w: Node3D, pts: Array) -> void:
 	var rng: RandomNumberGenerator = w.get("rng")
@@ -812,6 +846,523 @@ static func _elfwood(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
 	crystals(w, spots(w, 14, 1.8), Color(0.72, 0.35, 1.0), 0.9, 0.8, 2.0, 3)
 	shrooms(w, 30, Color(0.85, 0.40, 1.0), 1.1, 0.4, 1.5, 3)
 
+# --- Floor 4: benda laut
+
+static func _tube(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float) -> void:
+	var c := CylinderMesh.new()
+	c.bottom_radius = r0; c.top_radius = r1; c.height = 1.0; c.radial_segments = 6; c.rings = 1
+	var d := b - a
+	st.append_from(c, 0, Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis().scaled(Vector3(1, d.length(), 1)), (a + b) * 0.5))
+
+## Koral: 0 = bercabang, 1 = tabung, 2 = otak, 3 = kipas. Ukuran dasar ±1 m.
+static func coral_mesh(kind: int, c: Color) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 90 + kind
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match kind:
+		0:
+			for i in 7:
+				var a := i * TAU / 7.0 + r.randf() * 0.5
+				var p := Vector3(cos(a) * 0.12, 0, sin(a) * 0.12)
+				var q := p + Vector3(cos(a) * r.randf_range(0.15, 0.4), r.randf_range(0.45, 0.7), sin(a) * r.randf_range(0.15, 0.4))
+				_tube(st, p, q, 0.10, 0.07)
+				for k in 2:
+					var e := q + Vector3(cos(a + k * 1.6 - 0.8) * 0.22, r.randf_range(0.25, 0.45), sin(a + k * 1.6 - 0.8) * 0.22)
+					_tube(st, q, e, 0.065, 0.035)
+		1:
+			for i in 8:
+				var a := i * 2.4
+				var d := 0.08 + i * 0.045
+				var hh := r.randf_range(0.5, 1.1)
+				_tube(st, Vector3(cos(a) * d, 0, sin(a) * d), Vector3(cos(a) * d * 1.5, hh, sin(a) * d * 1.5), 0.09, 0.13)
+		2:
+			var s := SphereMesh.new()
+			s.radius = 0.6; s.height = 0.9; s.radial_segments = 14; s.rings = 7
+			st.append_from(s, 0, Transform3D(Basis(), Vector3(0, 0.22, 0)))
+			st.append_from(s, 0, Transform3D(Basis().scaled(Vector3.ONE * 0.6), Vector3(0.55, 0.12, 0.2)))
+		_:
+			for i in 9:
+				var a := -1.1 + i * 0.275
+				var q := Vector3(sin(a) * 0.55, cos(a) * 0.65 + 0.15, 0)
+				_tube(st, Vector3(0, 0, 0), q, 0.05, 0.035)
+				for k in 2:
+					_tube(st, q, q + Vector3(sin(a + (k - 0.5) * 0.5) * 0.4, cos(a + (k - 0.5) * 0.5) * 0.42, r.randf_range(-0.05, 0.05)), 0.035, 0.018)
+	var m := st.commit()
+	var mt := _mat(c, 0.12, 0.7)
+	mt.rim_enabled = true
+	mt.rim = 0.5
+	if kind == 2 and Surf.detail:
+		mt.normal_enabled = true
+		mt.normal_texture = Surf.tex("bark_n")
+		mt.normal_scale = 1.6
+	m.surface_set_material(0, mt)
+	return m
+
+const CORAL := ["ff6f7d", "ffb04a", "c78bff", "ff8fc4", "5fe0c8", "ffe27a"]
+
+static func corals(w: Node3D, pts: Array, s0: float, s1: float) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var by := {}
+	for p in pts:
+		for i in rng.randi_range(2, 5):
+			var s := rng.randf_range(s0, s1) * (1.0 if i == 0 else 0.6)
+			var a := rng.randf() * TAU
+			var q: Vector2 = p + Vector2(cos(a), sin(a)) * (0.0 if i == 0 else s * 1.1)
+			var key := "%d|%s" % [rng.randi() % 4, CORAL[rng.randi() % CORAL.size()]]
+			if not by.has(key):
+				by[key] = []
+			by[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), Vector3(q.x, gy(w, q.x, q.y) - 0.08 * s, q.y)))
+			if s > 1.3:
+				w.call("add_solid", [q, 0.42 * s])
+	for key in by:
+		var k: PackedStringArray = str(key).split("|")
+		many(w, coral_mesh(int(k[0]), Color.html(k[1])), by[key], true, 150.0)
+
+## Rumput laut tinggi yang melambai.
+static func kelp(w: Node3D, n: int, h0: float, h1: float) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in 3:
+		var a := b * TAU / 3.0
+		var o := Vector3(cos(a), 0, sin(a)) * 0.18
+		var sd := Vector3(-sin(a), 0, cos(a))
+		for i in 8:
+			var y0 := i / 8.0
+			var y1 := (i + 1) / 8.0
+			var w0 := 0.09 * (1.0 - y0 * 0.7) * (1.4 if i % 2 == 0 else 0.8)
+			var w1 := 0.09 * (1.0 - y1 * 0.7) * (0.8 if i % 2 == 0 else 1.4)
+			for q in [[o + sd * w0, y0], [o - sd * w0, y0], [o + sd * w1, y1], [o - sd * w0, y0], [o - sd * w1, y1], [o + sd * w1, y1]]:
+				st.set_normal(Vector3(cos(a), 0.4, sin(a)).normalized())
+				st.set_uv(Vector2(0.5, q[1]))
+				st.add_vertex((q[0] as Vector3) + Vector3(0, float(q[1]), 0))
+	var m := st.commit()
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode cull_disabled;
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float k = UV.y * UV.y;
+	VERTEX.x += sin(TIME * 1.1 + wp.x * 0.3 + UV.y * 3.0) * 0.55 * k;
+	VERTEX.z += cos(TIME * 0.9 + wp.z * 0.3 + UV.y * 2.5) * 0.45 * k;
+}
+void fragment() {
+	ALBEDO = mix(vec3(0.05, 0.20, 0.13), vec3(0.34, 0.62, 0.22), UV.y);
+	ROUGHNESS = 0.5;
+	BACKLIGHT = vec3(0.15, 0.3, 0.1);
+}
+"""
+	var mt := ShaderMaterial.new()
+	mt.shader = sh
+	m.surface_set_material(0, mt)
+	var xfs := []
+	for p in spots(w, n, 0.8):
+		for i in rng.randi_range(3, 7):
+			var q: Vector2 = p + Vector2(rng.randf_range(-1.6, 1.6), rng.randf_range(-1.6, 1.6))
+			xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3(1.6, rng.randf_range(h0, h1), 1.6)), Vector3(q.x, gy(w, q.x, q.y) - 0.1, q.y)))
+	many(w, m, xfs, false, 120.0)
+
+## Cangkang kerang beriga (setengah kipas).
+static func shell_mesh(c: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var na := 32
+	var nr := 6
+	var pt := func(i: int, j: int) -> Vector3:
+		var a := lerpf(-1.45, 1.45, float(i) / na)
+		var r := float(j) / nr
+		var rib := 1.0 + 0.07 * cos(a * 14.0) * r
+		var rr := r * rib * (1.0 - 0.10 * pow(absf(a) / 1.45, 2.0))
+		return Vector3(sin(a) * rr, 0.42 * sin(r * PI * 0.62) + 0.05 * cos(a * 14.0) * r, cos(a) * rr)
+	for i in na:
+		for j in nr:
+			var a: Vector3 = pt.call(i, j)
+			var b: Vector3 = pt.call(i + 1, j)
+			var d: Vector3 = pt.call(i, j + 1)
+			var e: Vector3 = pt.call(i + 1, j + 1)
+			for v in [a, d, b, b, d, e]:
+				st.add_vertex(v)
+	st.index()
+	st.generate_normals()
+	var m := st.commit()
+	var mt := _mat(c, 0.0, 0.3)
+	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mt.rim_enabled = true
+	mt.rim = 0.7
+	m.surface_set_material(0, mt)
+	return m
+
+## Kerang raksasa terbuka berisi mutiara.
+static func clams(w: Node3D, pts: Array, s0: float, s1: float) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var lo := []
+	var hi := []
+	var pe := []
+	var k := 0
+	for p in pts:
+		var s := rng.randf_range(s0, s1)
+		var b := Basis(Vector3.UP, rng.randf() * TAU)
+		var o := Vector3(p.x, gy(w, p.x, p.y) + 0.36 * s, p.y)
+		lo.append(Transform3D(b * Basis(Vector3.RIGHT, PI) * Basis(Vector3.UP, PI) * Basis().scaled(Vector3.ONE * s), o))
+		hi.append(Transform3D(b * Basis(Vector3.RIGHT, -rng.randf_range(0.55, 0.95)) * Basis().scaled(Vector3.ONE * s), o + Vector3(0, 0.05 * s, 0)))
+		pe.append(Transform3D(b * Basis().scaled(Vector3.ONE * s * 0.24), o + b * Vector3(0, 0.08 * s, 0.5 * s)))
+		w.call("add_solid", [p + Vector2(b.z.x, b.z.z) * s * 0.45, s * 0.85])
+		if k < 5 and int(w.get("quality")) >= 1:
+			_light(w, o + b * Vector3(0, 0.6 * s, 0.6 * s), Color(1.0, 0.85, 0.95), 1.3, 5.0 + s * 2.0)
+		k += 1
+	many(w, shell_mesh(Color(0.86, 0.66, 0.74)), lo)
+	many(w, shell_mesh(Color(0.94, 0.80, 0.84)), hi)
+	var sp := SphereMesh.new()
+	sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 20; sp.rings = 10
+	var pm := _mat(Color(1.0, 0.95, 0.98), 0.35, 0.08)
+	pm.metallic = 0.25
+	pm.rim_enabled = true
+	sp.material = pm
+	many(w, sp, pe)
+
+static func _wet_pads(w: Node3D, n: int, s0: float, s1: float, flowers: bool) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var pond: Dictionary = w.get("pond")
+	if pond.is_empty():
+		return
+	var c: Vector2 = pond["c"]
+	var wl: float = w.get("water_level")
+	var pad := CylinderMesh.new()
+	pad.top_radius = 0.62; pad.bottom_radius = 0.52; pad.height = 0.07; pad.radial_segments = 16; pad.rings = 1
+	pad.material = _mat(Color(0.18, 0.44, 0.18), 0.0, 0.5)
+	var pads := []
+	var petals := []
+	var hearts := []
+	for i in n:
+		var a := rng.randf() * TAU
+		var k := sqrt(rng.randf())
+		var p := c + Vector2(cos(a) * float(pond["rx"]) * k, sin(a) * float(pond["rz"]) * k)
+		if gy(w, p.x, p.y) > wl - 0.3:
+			continue
+		var s := rng.randf_range(s0, s1)
+		pads.append(Transform3D(Basis(Vector3.UP, a) * Basis().scaled(Vector3(s, 1, s)), Vector3(p.x, wl + 0.10, p.y)))
+		if flowers and i % 4 == 0:
+			var f := s * 0.55
+			for q in 14:
+				var ring := 0 if q < 8 else 1
+				var b := Basis(Vector3.UP, q * TAU / (8.0 if ring == 0 else 6.0) + ring * 0.4) * Basis(Vector3.RIGHT, 0.95 - ring * 0.55) * Basis().scaled(Vector3(f * 0.30, f * 0.95, f * 0.12))
+				petals.append(Transform3D(b, Vector3(p.x, wl + 0.18, p.y) + b.y * 0.45))
+			hearts.append(Transform3D(Basis().scaled(Vector3(f * 0.22, f * 0.25, f * 0.22)), Vector3(p.x, wl + 0.30, p.y)))
+	many(w, pad, pads, false)
+	var pt := SphereMesh.new()
+	pt.radius = 0.5; pt.height = 1.0; pt.radial_segments = 8; pt.rings = 5
+	pt.material = _mat(Color(1.0, 0.66, 0.80), 0.10, 0.6)
+	many(w, pt, petals, false)
+	var ht := pt.duplicate() as SphereMesh
+	ht.material = _mat(Color(1.0, 0.82, 0.25), 0.4)
+	many(w, ht, hearts, false)
+
+## Bangkai kapal: kapal kota yang miring dan terbenam di pasir.
+static func _wreck_ship(w: Node3D, t: RefCounted, p: Vector2, rot: float, s: float, tilt: Vector2, sink: float) -> void:
+	t.call("boat", p.x, p.y, rot, s, Color(0.62, 0.58, 0.50), 2)
+	var n: Node3D = (t.get("boats") as Array).pop_back()
+	n.set_meta("solid", true)
+	n.position = Vector3(p.x, gy(w, p.x, p.y) - sink + 1.0 * s, p.y)
+	n.basis = Basis(Vector3.UP, rot) * Basis(Vector3.FORWARD, tilt.x) * Basis(Vector3.RIGHT, tilt.y) * Basis().scaled(Vector3.ONE * s)
+	w.call("add_solid", [p, 7.0 * s, Vector2(2.1, 6.2) * s, rot])
+
+static func _reef(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	corals(w, spots(w, 120, 1.2), 0.9, 3.0)
+	clams(w, spots(w, 9, 2.0), 1.0, 1.8)
+	var t := _town(w)
+	# gubuk nelayan dan menara jaga pantai di sekitar alun-alun
+	var wood := Color(0.56, 0.42, 0.28)
+	for q in [Vector2(h.x + 26, h.z + 18), Vector2(h.x - 28, h.z + 16), Vector2(h.x + 34, h.z - 12)]:
+		var y := gy(w, q.x, q.y)
+		var rot := atan2(h.x - q.x, h.z - q.y)
+		var b := Basis(Vector3.UP, rot)
+		t.set("skin", "woodv")
+		t.call("box", Vector3(q.x, y - 0.3, q.y), Vector3(5.6, 3.2, 4.6), wood, rot)
+		t.set("skin", "")
+		t.call("gable", Vector3(q.x, y + 2.9, q.y), b, 5.6, 4.6, 2.4, wood, Color(0.76, 0.62, 0.34), wood.darkened(0.2))
+		t.call("box", Vector3(q.x, y, q.y) + b * Vector3(0, 0, 2.32), Vector3(1.3, 2.2, 0.12), wood.darkened(0.35), rot)
+	var tw := Vector2(h.x - 40, h.z - 20)
+	for sx in [-1.4, 1.4]:
+		for sz in [-1.4, 1.4]:
+			t.call("cyl", Vector3(tw.x + sx, gy(w, tw.x, tw.y) - 0.5, tw.y + sz), 0.16, 8.0, wood)
+	t.call("box", Vector3(tw.x, gy(w, tw.x, tw.y) + 7.2, tw.y), Vector3(4.0, 0.25, 4.0), wood)
+	t.call("_pyramid", Vector3(tw.x, gy(w, tw.x, tw.y) + 9.6, tw.y), Basis(), Vector3(4.8, 1.8, 4.8), Color(0.76, 0.62, 0.34))
+	for sx in [-1.7, 1.7]:
+		for sz in [-1.7, 1.7]:
+			t.call("cyl", Vector3(tw.x + sx, gy(w, tw.x, tw.y) + 7.3, tw.y + sz), 0.09, 2.4, wood)
+	# lengkung koral raksasa
+	_done(w, t)
+	arch(w, h.x + 60.0, h.z + 40.0, 0.6, 9.0, 11.0, 3.0)
+	arch(w, h.x - 80.0, h.z - 50.0, 1.8, 10.0, 12.0, 3.2)
+	_wreck_ship(w, t, Vector2(h.x + 78.0, h.z - 6.0), 0.8, 1.0, Vector2(0.35, 0.10), 0.4)
+
+static func _torii(w: Node3D, t: RefCounted, p: Vector2, rot: float) -> void:
+	var red := Color(0.78, 0.20, 0.14)
+	var b := Basis(Vector3.UP, rot)
+	var o := Vector3(p.x, gy(w, p.x, p.y) - 0.3, p.y)
+	t.set("skin", "plain")
+	for s in [-1.0, 1.0]:
+		var q: Vector3 = o + b * Vector3(s * 2.6, 0, 0)
+		t.call("cyl", q, 0.28, 6.2, red)
+		t.call("cyl", q, 0.40, 0.6, Color(0.16, 0.15, 0.16))
+	t.call("box", o + Vector3(0, 4.8, 0), Vector3(6.2, 0.35, 0.4), red, rot)
+	t.call("box", o + Vector3(0, 6.1, 0), Vector3(8.0, 0.45, 0.6), red, rot)
+	t.call("box", o + Vector3(0, 6.55, 0), Vector3(8.6, 0.25, 0.9), Color(0.16, 0.15, 0.16), rot)
+	t.set("skin", "")
+
+static func _lagoon(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	_wet_pads(w, 150, 0.8, 3.2, true)
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	# kuil air bertingkat di utara
+	var c := Vector2((0.64 - 0.5) * W, (0.20 - 0.5) * H - 26.0)
+	c.y = maxf(c.y, -H * 0.5 + 30.0)
+	var y := gy(w, c.x, c.y) - 0.8
+	var stone := Color(0.72, 0.74, 0.70)
+	var red := Color(0.74, 0.22, 0.16)
+	var tile := Color(0.16, 0.34, 0.36)
+	t.call("box", Vector3(c.x, y, c.y), Vector3(26, 2.2, 20), stone)
+	for lv in 3:
+		var s := 1.0 - lv * 0.24
+		var yy := y + 2.2 + lv * 5.6
+		t.set("skin", "plain")
+		t.call("box", Vector3(c.x, yy, c.y), Vector3(13.0 * s, 4.4, 9.5 * s), Color(0.94, 0.90, 0.80))
+		for i in 5:
+			for sz in [-1.0, 1.0]:
+				t.call("cyl", Vector3(c.x + (i - 2) * 4.0 * s, yy, c.y + sz * 6.6 * s), 0.30, 4.4, red)
+		t.set("skin", "")
+		t.call("_pyramid", Vector3(c.x, yy + 4.4, c.y), Basis(), Vector3(22.0 * s, 3.4, 17.5 * s), tile)
+	t.call("cyl", Vector3(c.x, y + 21.0, c.y), 0.16, 4.2, Color(0.95, 0.78, 0.3), 0.6)
+	for i in 3:
+		_torii(w, t, Vector2(c.x, c.y + 17.0 + i * 7.0), 0.0)
+	_torii(w, t, Vector2(h.x - 14.0, h.z - 10.0), 0.9)
+	# rumpun bambu
+	var bc := CylinderMesh.new()
+	bc.top_radius = 0.07; bc.bottom_radius = 0.10; bc.height = 1.0; bc.radial_segments = 7; bc.rings = 1
+	bc.material = _mat(Color(0.42, 0.62, 0.24), 0.0, 0.45)
+	var lf := SphereMesh.new()
+	lf.radius = 0.5; lf.height = 1.0; lf.radial_segments = 5; lf.rings = 3
+	lf.material = _mat(Color(0.38, 0.66, 0.22), 0.0, 0.7)
+	var stems := []
+	var leaves := []
+	for p in spots(w, 26, 2.4):
+		for i in rng.randi_range(9, 16):
+			var q: Vector2 = p + Vector2(rng.randf_range(-2.2, 2.2), rng.randf_range(-2.2, 2.2))
+			var hh := rng.randf_range(7.0, 12.0)
+			var lean := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.02, 0.14))
+			var o := Vector3(q.x, gy(w, q.x, q.y) - 0.2, q.y)
+			stems.append(Transform3D(lean * Basis().scaled(Vector3(1.2, hh, 1.2)), o + lean * Vector3(0, hh * 0.5, 0)))
+			for k in 9:
+				var a := rng.randf() * TAU
+				leaves.append(Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 1.9 + rng.randf() * 0.5) * Basis().scaled(Vector3(0.14, 1.1, 0.03)), o + lean * Vector3(cos(a) * 0.5, hh * rng.randf_range(0.5, 1.0), sin(a) * 0.5)))
+		w.call("add_solid", [p, 2.0])
+	many(w, bc, stems)
+	many(w, lf, leaves, false, 120.0)
+	lanterns(w, t, roadside(w, 24.0, 4.6), Color(1.0, 0.62, 0.35), Color(0.30, 0.20, 0.16))
+	_done(w, t)
+
+static func _mangrove(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	# akar tunjang: lengkung akar mengelilingi batang
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:
+		var a := i * TAU / 9.0 + (i % 3) * 0.15
+		var d := Vector3(cos(a), 0, sin(a))
+		var p0 := Vector3(0, 2.1 - (i % 3) * 0.3, 0)
+		var prev := p0
+		for k in range(1, 6):
+			var u := k / 5.0
+			var q := p0.lerp(d * (1.8 + (i % 3) * 0.35), u) + Vector3(0, sin(u * PI) * 0.7 - u * 0.25, 0)
+			_tube(st, prev, q, 0.17 - u * 0.07, 0.15 - u * 0.07)
+			prev = q
+	var rm := st.commit()
+	var bark := _mat(Color(0.34, 0.26, 0.19), 0.0, 0.95)
+	bark.albedo_texture = Surf.tex("bark_c")
+	rm.surface_set_material(0, bark)
+	var tr := []
+	var rt := []
+	for p in spots(w, 46, 3.0, 20.0):
+		var s := rng.randf_range(1.1, 1.8)
+		tr.append(w.call("_xf", p.x, p.y, s, rng.randf() * TAU, -1.3 * s))
+		rt.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3.ONE * s), Vector3(p.x, gy(w, p.x, p.y) - 0.1, p.y)))
+		w.call("add_solid", [p, 1.5 * s])
+	Trees.multi(w, "willow", tr, int(w.get("quality")) >= 1)
+	many(w, rm, rt)
+	_wet_pads(w, 90, 0.6, 1.5, false)
+	kelp(w, 20, 0.8, 1.6)
+	var t := _town(w)
+	var wood := Color(0.36, 0.28, 0.20)
+	# titian dan rumah panggung pencari kepiting
+	for q in [Vector2(h.x - 26.0, h.z + 14.0), Vector2(h.x + 28.0, h.z + 12.0)]:
+		var y := gy(w, q.x, q.y)
+		for sx in [-2.2, 2.2]:
+			for sz in [-1.8, 1.8]:
+				t.call("cyl", Vector3(q.x + sx, y - 0.5, q.y + sz), 0.16, 3.0, wood)
+		t.set("skin", "woodv")
+		t.call("box", Vector3(q.x, y + 2.3, q.y), Vector3(5.6, 2.8, 4.8), wood.lightened(0.1))
+		t.set("skin", "")
+		t.call("gable", Vector3(q.x, y + 5.1, q.y), Basis(), 5.6, 4.8, 2.3, wood.lightened(0.1), Color(0.34, 0.36, 0.22), wood)
+		t.call("box", Vector3(q.x + 1.4, y + 3.3, q.y + 2.45), Vector3(0.8, 0.8, 0.1), Color(1.0, 0.75, 0.35), 0.0, 1.6)
+		w.call("add_solid", [q, 3.3])
+	lanterns(w, t, roadside(w, 24.0, 4.6), Color(0.55, 1.0, 0.85), wood)
+	_done(w, t)
+	shrooms(w, 20, Color(0.35, 0.95, 0.75), 1.0, 0.4, 1.1, 3)
+
+static func _wreck(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	var at := [[0.30, 0.62, 0.5, 1.7, Vector2(0.45, 0.08), 1.2], [0.78, 0.60, 2.2, 1.5, Vector2(-0.5, 0.15), 0.8], [0.30, 0.40, 1.3, 1.4, Vector2(0.28, -0.12), 0.7], [0.46, 0.84, 2.8, 1.3, Vector2(-0.35, 0.05), 0.6],
+		[0.86, 0.34, 0.2, 1.8, Vector2(0.30, 0.10), 1.0], [0.62, 0.82, 1.0, 1.1, Vector2(0.7, 0.0), 0.4]]
+	for q in at:
+		_wreck_ship(w, t, Vector2((q[0] - 0.5) * W, (q[1] - 0.5) * H), q[2], q[3], q[4], q[5])
+	# rusuk kapal yang tersisa, peti harta, dan jangkar
+	var wood := Color(0.40, 0.31, 0.23)
+	for p in spots(w, 8, 5.0):
+		var rot := rng.randf() * TAU
+		var b := Basis(Vector3.UP, rot)
+		var o := Vector3(p.x, gy(w, p.x, p.y), p.y)
+		for i in 7:
+			var z := (i - 3) * 1.5
+			var r := 2.4 * (1.0 - pow(absf(i - 3) / 4.2, 2.0))
+			for s in [-1.0, 1.0]:
+				var prev: Vector3 = o + b * Vector3(0, -0.2, z)
+				for k in range(1, 5):
+					var a := k / 4.0 * 1.45
+					var e: Vector3 = o + b * Vector3(s * sin(a) * r, (1.0 - cos(a)) * r * 1.5 - 0.2, z)
+					t.call("rope", prev, e, 0.13, wood)
+					prev = e
+		w.call("add_solid", [p, 1.2, Vector2(0.5, 5.0), rot])
+	var gold := Color(1.0, 0.80, 0.28)
+	for p in spots(w, 14, 1.4):
+		var rot := rng.randf() * TAU
+		var y := gy(w, p.x, p.y)
+		t.call("box", Vector3(p.x, y - 0.1, p.y), Vector3(1.3, 0.8, 0.8), Color(0.46, 0.28, 0.16), rot)
+		t.set("skin", "plain")
+		t.call("box", Vector3(p.x, y + 0.65, p.y), Vector3(1.15, 0.12, 0.66), gold, rot, 0.5)
+		t.set("skin", "")
+	lanterns(w, t, roadside(w, 30.0, 4.8), Color(0.55, 0.95, 1.0), wood)
+	_done(w, t)
+	corals(w, spots(w, 24, 1.2), 0.5, 1.3)
+	kelp(w, 14, 0.8, 1.8)
+
+static func _pearl(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	clams(w, spots(w, 26, 3.0), 1.4, 4.2)
+	corals(w, spots(w, 95, 1.4), 1.0, 3.8)
+	kelp(w, 60, 3.0, 8.5)
+	# menara koral bertumpuk
+	var by := {"rock_a": [], "rock_b": [], "rock_c": []}
+	for p in spots(w, 10, 4.0):
+		var s := rng.randf_range(2.0, 3.4)
+		var y := gy(w, p.x, p.y) - 0.5
+		for i in 5:
+			var sc := s * (1.0 - i * 0.13)
+			by[["rock_a", "rock_b", "rock_c"][i % 3]].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3(sc, sc * 1.1, sc)), Vector3(p.x + rng.randf_range(-0.3, 0.3) * s, y, p.y)))
+			y += sc * 0.95
+		w.call("add_solid", [p, s])
+	w.call("_place_rocks", by)
+	# rusuk paus raksasa dekat alun-alun
+	var t := _town(w)
+	var bone := Color(0.93, 0.89, 0.82)
+	t.set("skin", "plain")
+	var c := Vector2(h.x - 34.0, h.z + 26.0)
+	for i in 9:
+		var z := (i - 4) * 3.4
+		var r := 6.2 * (1.0 - pow(absf(i - 4) / 6.0, 2.0))
+		for s in [-1.0, 1.0]:
+			var prev := Vector3(c.x + s * r * 0.75, gy(w, c.x, c.y + z) - 0.6, c.y + z)
+			for k in range(1, 7):
+				var a := k / 6.0
+				var e := Vector3(c.x + s * r * (0.75 + sin(a * PI) * 0.35 - a * 0.75), gy(w, c.x, c.y + z) - 0.6 + a * r * 1.35, c.y + z)
+				t.call("rope", prev, e, 0.32 - a * 0.12, bone)
+				prev = e
+	t.set("skin", "")
+	_done(w, t)
+
+static func _storm(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	var dark := Color(0.26, 0.28, 0.33)
+	var metal := Color(0.72, 0.56, 0.28)
+	var arc := Color(0.55, 0.82, 1.0)
+	var rods := []
+	# menara penangkal petir
+	for q in [Vector2(0.74, 0.50), Vector2(0.62, 0.76), Vector2(0.30, 0.52), Vector2(0.52, 0.22)]:
+		var a := rng.randf() * TAU
+		var c := Vector2((q.x - 0.5) * W, (q.y - 0.5) * H) + Vector2(cos(a), sin(a)) * 24.0
+		var y := gy(w, c.x, c.y) - 1.0
+		t.call("cyl", Vector3(c.x, y, c.y), 3.2, 12.0, dark)
+		t.call("cyl", Vector3(c.x, y + 12.0, c.y), 3.7, 0.9, dark.lightened(0.1))
+		t.call("cyl", Vector3(c.x, y + 12.9, c.y), 2.1, 6.0, dark)
+		t.set("skin", "plain")
+		for i in 4:
+			t.call("cyl", Vector3(c.x, y + 19.0 + i * 1.3, c.y), 1.5 - i * 0.28, 0.35, metal)
+		t.call("cyl", Vector3(c.x, y + 18.9, c.y), 0.14, 9.0, metal)
+		t.call("sph", Vector3(c.x, y + 28.4, c.y), Vector3(0.7, 0.7, 0.7), arc, 2.6)
+		for i in 3:
+			t.call("box", Vector3(c.x, y + 3.0 + i * 3.2, c.y + 3.15), Vector3(0.7, 1.6, 0.2), arc, 0.0, 1.8)
+		t.set("skin", "")
+		rods.append(Vector3(c.x, y + 28.4, c.y))
+		_light(w, Vector3(c.x, y + 26.0, c.y), arc, 2.2, 22.0)
+	lanterns(w, t, roadside(w, 26.0, 4.8), arc, Color(0.24, 0.24, 0.28))
+	_done(w, t)
+	w.set_meta("rods", rods)
+	crystals(w, spots(w, 18, 1.8), Color(0.50, 0.78, 1.0), 0.8, 0.8, 2.4, 4)
+
+## Kilat Tebing Badai: menyambar menara penangkal petir atau tebing, langit menyala sesaat.
+static func storm_tick(w: Node3D, delta: float) -> void:
+	var left: float = float(w.get_meta("bolt_in", 3.0)) - delta
+	var fl := maxf(0.0, float(w.get_meta("bolt_f", 0.0)) - delta * 4.0)
+	w.set_meta("bolt_f", fl)
+	var sun: DirectionalLight3D = w.get_meta("sun_l") if w.has_meta("sun_l") else null
+	if sun:
+		sun.light_energy = 0.8 + fl * 2.6
+	if left > 0.0:
+		w.set_meta("bolt_in", left)
+		return
+	w.set_meta("bolt_in", randf_range(2.5, 7.0))
+	w.set_meta("bolt_f", 1.0)
+	var cam := w.get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var rods: Array = w.get_meta("rods", [])
+	var at: Vector3
+	if not rods.is_empty() and randf() < 0.6:
+		at = rods[randi() % rods.size()]
+	else:
+		var a := randf() * TAU
+		at = cam.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(60.0, 130.0)
+		at.y = gy(w, at.x, at.z)
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var side := (cam.global_transform.basis.x).normalized()
+	var p := at
+	for i in 14:
+		var q := p + Vector3(randf_range(-3.5, 3.5), 8.0, randf_range(-3.5, 3.5))
+		var th := 0.35 + i * 0.03
+		for v in [p - side * th, p + side * th, q + side * th, p - side * th, q + side * th, q - side * th]:
+			im.surface_add_vertex(v)
+		p = q
+	im.surface_end()
+	var mi := MeshInstance3D.new()
+	mi.mesh = im
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.disable_fog = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1.6, 1.9, 2.6)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.add_child(mi)
+	var tw := mi.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
+	tw.tween_callback(mi.queue_free)
+
 ## Tangga Aincrad di gerbang antar lantai: gapura putih-emas, anak tangga naik, dan berkas cahaya.
 static func stair_gate(w: Node3D, g: Dictionary) -> void:
 	var t := _town(w)
@@ -874,11 +1425,23 @@ static func weather(w: Node3D) -> CPUParticles3D:
 			p.initial_velocity_max = 3.0
 			p.gravity = Vector3(0.6, -0.4, 0)
 			p.position.y = 10.0
-		"giantwood", "elfwood", "web", "marsh", "moon", "crystal":
+		"storm":
+			p.amount = 420
+			p.lifetime = 0.9
+			p.emission_box_extents = Vector3(18, 1, 18)
+			p.direction = Vector3(0.25, -1, 0.05)
+			p.spread = 2.0
+			p.initial_velocity_min = 22.0
+			p.initial_velocity_max = 28.0
+			p.gravity = Vector3.ZERO
+			p.position.y = 11.0
+			c = Color(0.75, 0.86, 1.0, 0.45)
+		"giantwood", "elfwood", "web", "marsh", "moon", "crystal", "mangrove", "lagoon", "pearl":
 			p.amount = 60
 			add = true
 			size = 0.13
-			c = {"giantwood": Color(1.0, 0.95, 0.5), "elfwood": Color(0.85, 0.5, 1.0), "web": Color(0.4, 0.75, 1.0), "marsh": Color(0.8, 1.0, 0.4), "moon": Color(0.8, 0.9, 1.0), "crystal": Color(0.8, 0.6, 1.0)}[b]
+			c = {"giantwood": Color(1.0, 0.95, 0.5), "elfwood": Color(0.85, 0.5, 1.0), "web": Color(0.4, 0.75, 1.0), "marsh": Color(0.8, 1.0, 0.4), "moon": Color(0.8, 0.9, 1.0), "crystal": Color(0.8, 0.6, 1.0),
+				"mangrove": Color(0.75, 1.0, 0.45), "lagoon": Color(1.0, 0.80, 0.88), "pearl": Color(0.85, 0.95, 1.0)}[b]
 			p.emission_box_extents = Vector3(20, 4, 20)
 			p.spread = 180.0
 			p.initial_velocity_min = 0.2
@@ -903,10 +1466,10 @@ static func weather(w: Node3D) -> CPUParticles3D:
 			p.free()
 			return null
 	var q := QuadMesh.new()
-	q.size = Vector2(size, size)
+	q.size = Vector2(0.03, 0.75) if b == "storm" else Vector2(size, size)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if b == "storm" else BaseMaterial3D.BILLBOARD_PARTICLES
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if add:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -923,7 +1486,8 @@ static func weather(w: Node3D) -> CPUParticles3D:
 	gr.set_color(0, Color(1, 1, 1, 1))
 	gr.set_color(1, Color(1, 1, 1, 0))
 	gt.gradient = gr
-	m.albedo_texture = gt
+	if b != "storm":
+		m.albedo_texture = gt
 	q.material = m
 	p.mesh = q
 	p.preprocess = 4.0

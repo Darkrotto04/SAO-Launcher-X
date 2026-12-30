@@ -40,7 +40,8 @@ var _kills := 0
 
 # mode uji
 var _smoke_order := ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "PLAINS", "LAKE", "MINES", "RUINS", "WOODS", "HIVE", "LAIR", "DUNGEON",
-	"URBUS", "PASTURE", "MESA", "CANYON", "MARSH", "VALLEY", "GORGE", "LABYRINTH2", "ARCHOS", "GLADE", "FALLS", "MOOR", "FROST", "HOLLOW", "ELFWOOD", "LABYRINTH3"]
+	"URBUS", "PASTURE", "MESA", "CANYON", "MARSH", "VALLEY", "GORGE", "LABYRINTH2", "ARCHOS", "GLADE", "FALLS", "MOOR", "FROST", "HOLLOW", "ELFWOOD", "LABYRINTH3",
+	"TIDEWATER", "REEF", "LAGOON", "MANGROVE", "WRECK", "PEARL", "STORM", "LABYRINTH4"]
 var interact_label := ""
 var interact_button := "MASUK"
 var _interact_item: Dictionary = {}
@@ -182,6 +183,7 @@ func load_area(id: String, from: String) -> void:
 	if _loading:
 		return
 	_loading = true
+	_gondola_end()
 	hud.loading = true
 	hud.loading_text = "%s %s…" % [Bridge.t("Memuat"), Areas.display_name(id)]
 	hud.queue_redraw()
@@ -1340,6 +1342,7 @@ func _apply_refreshed(silent := false) -> void:
 			_spawn_allies()
 	if player:
 		player.call("refresh_from", s)
+	_check_fragments()
 	npcs.refresh()
 	if not silent:
 		hud.feed(Bridge.t("Data karakter diperbarui"))
@@ -1354,6 +1357,10 @@ func _do_action() -> void:
 			talk_npc(str(_interact_item.get("nid", "")), _interact_item)
 		"ride":
 			ride(mount_out_id)
+		"dock":
+			_dock_menu(int(_interact_item.get("dock", 0)))
+		"skip":
+			_gond["i"] = (_gond["pts"] as PackedVector2Array).size()
 		"gather":
 			npcs.gather(_interact_item["g"])
 		"find":
@@ -1513,10 +1520,99 @@ func _exit_interior() -> void:
 # Dialog, penyimpanan, tidur
 # ---------------------------------------------------------------------------
 
+## Jumlah Fragment terakhir yang diketahui (-1 = belum dibaca).
+var _frag_n := -1
+
+func fragments() -> Array:
+	var f = Bridge.session.get("fragments", [])
+	return f if f is Array else []
+
+func _check_fragments() -> void:
+	var n := 0
+	var last := {}
+	for f in fragments():
+		if bool(f.get("have", false)):
+			n += 1
+			last = f
+	if _frag_n >= 0 and n > _frag_n:
+		hud.banner("%s %s" % [Bridge.t("FRAGMENT"), str(last.get("name", "")).to_upper()], "%d / 7 · %s" % [n, Bridge.t("Terikat pada karaktermu")])
+		hud.feed("%s: %s (%d/7)" % [Bridge.t("Fragment didapat"), str(last.get("name", "")), n])
+	_frag_n = n
+
 var _dialog_cb: Callable = Callable()
 var _dialog_opts: Array = []
 
 ## opts = [[label, nilai], ...]; menutup dialog cukup lewat tanda ✕, jadi pilihan "Tutup" dibuang.
+# ---------------------------------------------------------------------------
+# Gondola Tidewater
+# ---------------------------------------------------------------------------
+
+const GONDOLA_FEE := 50
+var _gond := {}      # {node, pts, i, land, dock} selama naik gondola
+
+func _dock_menu(from: int) -> void:
+	var docks: Array = world.get("town").DOCKS
+	var opts := []
+	for i in docks.size():
+		if i != from:
+			opts.append([Bridge.t(str(docks[i][0])), str(i), "%d Gold" % GONDOLA_FEE])
+	open_dialog(Bridge.t("Dermaga Gondola"), Bridge.t("Mau ke dermaga mana? Duduk santai, biar kami yang mendayung."), opts, func(v: String) -> void: _gondola_start(from, int(v)))
+
+func _gondola_start(from: int, to: int) -> void:
+	if gold < GONDOLA_FEE:
+		hud.toast(Bridge.t("Gold tidak cukup") + " (%d Gold)" % GONDOLA_FEE)
+		return
+	var town = world.get("town")
+	gold -= GONDOLA_FEE
+	Bridge.report_event({"spend": GONDOLA_FEE})
+	set_auto(false)
+	player.call("dismount")
+	player.set("nav_path", [])
+	player.set("chase", null)
+	player.set("seated", true)
+	var n: Node3D = town.gondola_node()
+	var pts: PackedVector2Array = town.gondola_path(from, to)
+	n.position = Vector3(pts[0].x, -1.1, pts[0].y)
+	n.rotation.y = atan2(pts[2].x - pts[1].x, pts[2].y - pts[1].y)
+	_gond = {"node": n, "pts": pts, "i": 1, "land": town.DOCKS[to][1], "dock": to}
+	player.call("sit", true)
+	cam.call("snap", n.position, n.rotation.y)
+
+func _gondola_step(delta: float) -> void:
+	var town = world.get("town")
+	var n: Node3D = _gond["node"]
+	var pts: PackedVector2Array = _gond["pts"]
+	var i := int(_gond["i"])
+	if i >= pts.size():
+		var land: Vector2 = _gond["land"]
+		var nm: String = Bridge.t(str(town.DOCKS[int(_gond["dock"])][0]))
+		_gondola_end()
+		player.position = Vector3(land.x, world.call("height_at", land.x, land.y), land.y)
+		hud.toast("%s: %s" % [Bridge.t("Tiba di"), nm])
+		return
+	if town.gondola_move(n, pts[i], 9.0, delta):
+		_gond["i"] = i + 1
+	player.position = n.position + n.basis * Vector3(0, 0.02, -0.45)
+	player.rotation = Vector3(0, n.rotation.y, 0)
+	player.set("yaw", n.rotation.y)
+	town.player_pos = player.position
+	interact_label = Bridge.t("Lewati perjalanan")
+	_interact_action = "skip"
+	interact_button = "SAMPAI"
+	npcs.update(delta, player.position)
+	_poll_service()
+	cam.set("head_y", player.call("face_height"))
+	cam.set("ride_to", 2.0)
+	cam.call("update", delta, player.position, world)
+
+func _gondola_end() -> void:
+	if _gond.is_empty():
+		return
+	if is_instance_valid(_gond["node"]):
+		(_gond["node"] as Node3D).queue_free()
+	_gond = {}
+	player.call("sit", false)
+
 func open_dialog(title: String, text: String, opts: Array, cb: Callable, who := {}) -> void:
 	_npc = {}
 	_dialog_cb = cb
@@ -1990,6 +2086,9 @@ func _process(delta: float) -> void:
 		player.call("attack")
 	elif auto_on:
 		_auto_step(delta, stick)
+	if not _gond.is_empty():
+		_gondola_step(delta)
+		return
 	player.set("climb", hud.call("climb_dir"))
 	player.call("update", delta, stick, cam.get("yaw"))
 	var tw = world.get("town")
@@ -2085,7 +2184,7 @@ func _check_interact() -> void:
 				interact_label += " · " + str(it["ent"]["title"]) if not it["ent"]["board"] else ""
 			_interact_action = str(it["action"])
 	interact_button = {"enter": "MASUK", "exit": "KELUAR", "desk": "BICARA", "room": "BUKA", "sleep": "TIDUR", "villa_desk": "BICARA", "villa": "BUKA", "cook": "MASAK", "bath": "MANDI", "storage": "BUKA", "food_small": "PESAN", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
-		"bard": "DENGAR", "rumor": "DENGAR", "npc": "BICARA", "ride": "NAIK", "gather": "AMBIL", "find": "PERIKSA"}.get(_interact_action, "MASUK")
+		"bard": "DENGAR", "rumor": "DENGAR", "npc": "BICARA", "ride": "NAIK", "dock": "NAIK", "gather": "AMBIL", "find": "PERIKSA"}.get(_interact_action, "MASUK")
 
 func _check_gates(delta: float) -> void:
 	if player.get("flying"):
@@ -2258,6 +2357,20 @@ func _smoke_step() -> void:
 	if _smoke_f == 8 and Areas.is_city(area_id):
 		cam.set("dist", 55.0)
 		cam.set("pitch", 0.75)
+	elif _smoke_f == 10 and area_id == "TIDEWATER":
+		# semua rute gondola terhubung dan pemain mendarat di dermaga tujuan
+		var tn = world.get("town")
+		for a in tn.DOCKS.size():
+			for b in tn.DOCKS.size():
+				if a != b and (tn.gondola_path(a, b) as PackedVector2Array).size() < 4:
+					push_error("rute gondola putus %d-%d" % [a, b])
+		gold = maxi(gold, GONDOLA_FEE)
+		var g0 := gold
+		_gondola_start(0, 1)
+		_gondola_step(0.1)
+		_gond["i"] = 999
+		_gondola_step(0.1)
+		print("SMOKE gondola paid=%d landed=%s walkable=%s" % [g0 - gold, _gond.is_empty(), world.call("walkable", player.position.x, player.position.z)])
 	elif _smoke_f == 11 and Areas.is_city(area_id):
 		_shot("%s_o" % area_id)
 		cam.set("dist", 9.0)

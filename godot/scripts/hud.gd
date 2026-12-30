@@ -50,13 +50,13 @@ func _ring(c: Vector2, deg: float) -> Vector2:
 const MAP_W := 300.0
 ## Dua baris ikon menu di kiri minimap (baris 1 fitur, baris 2 karakter), ditulis kanan ke kiri.
 const MENU_ROW1 := ["event", "mall", "trade", "social", "settings", "exit"]
-const MENU_ROW2 := ["status", "skills", "ride", "team"]
+const MENU_ROW2 := ["frag", "status", "skills", "ride", "team"]
 ## Baris di bawah minimap.
 const MENU_ROW3 := ["questm", "map", "bag", "auto"]
 const MENU_ICON := {"status": "menu_status", "skills": "menu_skill", "questm": "menu_quest", "map": "menu_map", "settings": "menu_gfx",
-	"exit": "menu_exit", "bag": "menu_bag", "event": "menu_event", "mall": "menu_mall", "trade": "menu_trade", "social": "menu_social", "ride": "menu_mount", "team": "menu_party", "auto": "menu_party"}
+	"exit": "menu_exit", "bag": "menu_bag", "event": "menu_event", "mall": "menu_mall", "trade": "menu_trade", "social": "menu_social", "ride": "menu_mount", "team": "menu_party", "auto": "menu_party", "frag": "menu_party"}
 const MENU_LABEL := {"status": "STATUS", "skills": "SKILL", "questm": "QUEST", "map": "PETA", "settings": "SETELAN", "exit": "KELUAR",
-	"bag": "TAS", "event": "EVENT", "mall": "MALL", "trade": "DAGANG", "social": "SOSIAL", "ride": "TUNGGANG", "team": "TIM", "auto": "AUTO"}
+	"bag": "TAS", "event": "EVENT", "mall": "MALL", "trade": "DAGANG", "social": "SOSIAL", "ride": "TUNGGANG", "team": "TIM", "auto": "AUTO", "frag": "FRAGMENT"}
 const BASIC_ICON := {"SWORDSMAN": "flurry", "KNIGHT": "shield_bash", "ASSASSIN": "daggers", "ARCHER": "arrow_rain", "MAGE": "meteor", "CLERIC": "holy_light"}
 const EFF_ICON := {"HEAL": "heal", "GUARD": "heal", "DEF_UP": "aegis", "TAUNT_DEF": "taunt", "ATK_UP": "rage", "BLESS": "rage", "DASH": "dash", "DASH_STUN": "dash", "POISON": "poison", "STUN": "shield_bash"}
 const AIMABLE := ["skill", "s1", "s2", "s3", "s4"]
@@ -139,7 +139,7 @@ func _btn(id: String) -> Array:
 	return _lay.get(id, [Vector2(-999, -999), 0.0])
 
 const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "event", "mall", "trade", "social", "settings", "exit",
-	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "act", "auto", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
+	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "act", "auto", "frag", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
 
 var _icons := {}
 
@@ -1173,7 +1173,7 @@ func _draw_art(id: String, art: String, cd: float, cd_num: int, col: Color, dim 
 
 ## Ubin menu: kotak kaca bersudut bulat, ikon dua warna, garis aksen, label kecil.
 const TILE_COL := {"auto": "ffb63a", "event": "ff6a9a", "mall": "ffb63a", "trade": "7fe06a", "social": "4fd0e8", "settings": "a8b8d0", "exit": "ff6a5a",
-	"status": "5ac8ff", "skills": "b48cff", "questm": "ffc84a", "map": "4fe0a0", "bag": "ffa04a", "ride": "ff9c6a", "team": "5ab4ff"}
+	"status": "5ac8ff", "skills": "b48cff", "questm": "ffc84a", "map": "4fe0a0", "bag": "ffa04a", "ride": "ff9c6a", "team": "5ab4ff", "frag": "9af0ff"}
 
 func _draw_tile(id: String, label: String) -> void:
 	var b: Array = _btn(id)
@@ -1668,7 +1668,7 @@ func _section(p: Vector2, w: float, title: String, col: Color) -> void:
 	_txt(p + Vector2(10, 19), title, 13, col)
 
 func _panel_rect(s: Vector2) -> Rect2:
-	var big := panel == "ride"
+	var big := panel in ["ride", "frag"]
 	var w := minf(1230.0 if big else 900.0, s.x - (60.0 if big else 120.0))
 	var h := minf(672.0 if big else 560.0, s.y - (36.0 if big else 80.0))
 	return Rect2((s.x - w) * 0.5, (s.y - h) * 0.5, w, h)
@@ -2689,6 +2689,8 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 			var t := "%d. %s" % [i + 1, ("%s · CD %ds · MP %d" % [str(d.get("name", "")), int(d.get("cd", 0)), int(d.get("mp", 0))]) if d is Dictionary else Bridge.t("— kosong —")]
 			_txt(Vector2(x, y + 270 + i * 22), t, 14, Color(1, 1, 1, 0.85))
 		_txt(Vector2(x, r.end.y - 18), Bridge.t("Skill diganti lewat jendela SKILL atau tahan tombol skill."), 13, Color(1, 1, 1, 0.55))
+	elif panel == "frag":
+		_draw_fragments(r)
 	elif panel == "settings":
 		_txt(r.position + Vector2(20, 34), Bridge.t("SETELAN"), 22, GOLD)
 		for row in SETTING_ROWS.size():
@@ -3442,6 +3444,58 @@ func _isle_rad(r: Rect2, n: int) -> Vector2:
 	return Vector2(u, u * 0.52)
 
 ## WORLD MAP: gabungan semua lantai Aincrad sebagai pulau melayang, F1 di bawah sampai F7 di atas awan.
+## Permata Fragment bersegi enam; have = bercahaya, selain itu hanya bingkai redup.
+func _gem(c: Vector2, rad: float, col: Color, have: bool) -> void:
+	var pts := []
+	for i in 6:
+		var a := i * TAU / 6.0 - PI * 0.5
+		pts.append(c + Vector2(cos(a) * 0.78, sin(a)) * rad)
+	var top := c + Vector2(0, -rad * 0.30)
+	if have:
+		var t := Time.get_ticks_msec() / 1000.0
+		for g in 4:
+			draw_circle(c, rad * (1.15 + g * 0.18 + 0.05 * sin(t * 2.0)), Color(col.r, col.g, col.b, 0.09))
+	for i in 6:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % 6]
+		var k: float = [0.95, 0.72, 0.50, 0.42, 0.60, 1.0][i]
+		var f := Color(col.r * k, col.g * k, col.b * k).lerp(Color(1, 1, 1), 0.25 if i in [0, 5] else 0.0) if have else Color(0.30, 0.34, 0.42, 0.35 + k * 0.25)
+		draw_colored_polygon(PackedVector2Array([top, a, b]), f)
+	pts.append(pts[0])
+	draw_polyline(PackedVector2Array(pts), Color(1, 1, 1, 0.9) if have else Color(0.7, 0.78, 0.9, 0.5), 2.0, true)
+
+func _draw_fragments(r: Rect2) -> void:
+	var list: Array = main.call("fragments")
+	var n := 0
+	for f in list:
+		if bool(f.get("have", false)):
+			n += 1
+	_txt(r.position + Vector2(20, 34), Bridge.t("FRAGMENT AINCRAD"), 22, GOLD)
+	_txt(Vector2(r.position.x, r.position.y + 34), "%d / 7" % n, 22, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var cw := (r.size.x - 40.0) / 7.0
+	var gy := r.position.y + r.size.y * 0.33
+	for i in list.size():
+		var f: Dictionary = list[i]
+		var have := bool(f.get("have", false))
+		var col := Color.html("#" + str(f.get("col", "ffffff")))
+		var x := r.position.x + 20.0 + cw * i
+		if i > 0:
+			draw_line(Vector2(x - cw * 0.5 + 44.0, gy), Vector2(x + cw * 0.5 - 44.0, gy), GOLD if have else Color(1, 1, 1, 0.2), 2.0, true)
+		_gem(Vector2(x + cw * 0.5, gy), 38.0, col, have)
+		_txt(Vector2(x, gy + 74), "FLOOR %d" % int(f.get("n", i + 1)), 13, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, cw)
+		_txt(Vector2(x, gy + 98), str(f.get("name", "")), 19, col.lerp(Color(1, 1, 1), 0.35) if have else Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, cw)
+		var boss: PackedStringArray = str(f.get("boss", "")).split(", ")
+		for k in boss.size():
+			_txt(Vector2(x, gy + 120 + k * 17), boss[k], 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, cw)
+		var st := "DIMILIKI" if have else ("KALAHKAN BOSS LANTAI" if bool(f.get("ready", false)) else "SEGERA HADIR")
+		_txt(Vector2(x, gy + 164), Bridge.t(st), 12, Color(0.55, 1.0, 0.65) if have else Color(1.0, 0.82, 0.45), HORIZONTAL_ALIGNMENT_CENTER, cw)
+	var y := r.end.y - 92.0
+	for t in ["Selesaikan quest utama tiap lantai sampai boss lantainya kalah untuk mendapat Fragment.",
+		"Terikat pada karaktermu: tidak bisa dijual, dibuang, atau diberikan ke pemain lain.",
+		"Tujuh Fragment membuka misi final Floor 7 menuju God Tier (LV 200)."]:
+		_txt(Vector2(r.position.x, y), Bridge.t(t), 15, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		y += 26.0
+
 func _draw_aincrad(r: Rect2) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
@@ -3494,6 +3548,9 @@ func _draw_aincrad(r: Rect2) -> void:
 				draw_rect(Rect2(c.x - w, c.y - rad.y * (0.25 + k * 0.32), w * 2.0, rad.y * 0.30), GOLD.darkened(0.1 * k))
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-rad.x * 0.2, -rad.y * 0.88), c + Vector2(0, -rad.y * 1.45), c + Vector2(rad.x * 0.2, -rad.y * 0.88)]), Color("ffe9a8"))
 		var ty := c.y + rad.y + 34.0
+		var fr: Array = main.call("fragments")
+		if fr.size() >= n:
+			_gem(Vector2(c.x - rad.x * 0.92, c.y - rad.y * 0.9), 13.0, Color.html("#" + str(fr[n - 1].get("col", "ffffff"))), bool(fr[n - 1].get("have", false)))
 		_txt(Vector2(c.x - 130, ty), "F%d · %s" % [n, Bridge.t(str(fl["name"]))], 16, GOLD if n == cf else Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 260)
 		var sub := str(fl["lv"]) + ((" · " + Bridge.t("terkunci")) if lk else "")
 		if n == cf:

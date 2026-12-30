@@ -155,6 +155,7 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
         WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda", "Navigator Ilsa", "Laksamana Bren")
         WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale", "Juru Kisah Orin", "Grandmaster Varr")
         WorldArea.URBUS -> listOf("Tetua Bram", "Empu Tauron", "Alkemis Selka", "Saudagar Haddo", "Pawang Banteng Rina", "Penjaga Tangga Orvo", "Pemandu Mesa Lin", "Guru Kelas Darius")
+        WorldArea.TIDEWATER -> listOf("Tetua Marisol", "Empu Corvo", "Alkemis Naia", "Saudagar Luca", "Pawang Laut Sirio", "Kapten Dermaga Vito", "Pemandu Gondola Lira", "Guru Kelas Dorian")
         WorldArea.SYLVARIA -> listOf("Tetua Elowen", "Penempa Thalor", "Peracik Lyra", "Saudagar Fae", "Penunggang Griffin Sena", "Penjaga Akar", "Penjaga Pohon Aeris", "Arch-Druid Miren")
         else -> listOf("Tetua Aldric", "Pandai Besi Brom", "Alkemis Mira", "Saudagar Fenn", "Penjaga Kandang Tara", "Penjaga Gerbang", "Pemandu Yui", "Guru Kelas Heath")
     }
@@ -218,6 +219,12 @@ fun questArea(targetId: String, type: QuestType): WorldArea = when {
     targetId == "dark_elf" -> WorldArea.ELFWOOD
     targetId == "golem" -> WorldArea.FROST
     targetId == "nerius" -> WorldArea.LABYRINTH3
+    targetId == "crab" -> WorldArea.REEF
+    targetId == "jelly" -> WorldArea.LAGOON
+    targetId == "turtle" -> WorldArea.PEARL
+    targetId == "sahagin" -> WorldArea.WRECK
+    targetId == "serpent" -> WorldArea.STORM
+    targetId == "thalassa" -> WorldArea.LABYRINTH4
     else -> WorldArea.PLAINS
 }
 
@@ -989,6 +996,7 @@ fun teleportReq(city: WorldArea): Pair<Int, Long> = when (city) {
     WorldArea.FORTRESS -> 25 to 1_500L
     WorldArea.URBUS -> 30 to 3_000L
     WorldArea.ARCHOS -> 50 to 6_000L
+    WorldArea.TIDEWATER -> 70 to 10_000L
     else -> 1 to 100L
 }
 

@@ -53,10 +53,20 @@ object Bestiary {
         MonsterDef("nerius", "Nerius, Raja Treant", 64, 6000, 210, 90, 8000, 6000, isBoss = true),
     )
 
-    val all: List<MonsterDef> get() = floor1 + floor2 + floor3
+    /** Monster Floor 4 (Tidewater). */
+    val floor4 = listOf(
+        MonsterDef("crab", "Kepiting Karang", 70, 3200, 215, 105, 3600, 1600),
+        MonsterDef("jelly", "Ubur-ubur Arus", 71, 2700, 240, 75, 3700, 1700),
+        MonsterDef("turtle", "Kura-kura Karang", 73, 4300, 215, 140, 4100, 1850),
+        MonsterDef("sahagin", "Prajurit Sahagin", 75, 3600, 260, 105, 4500, 2050),
+        MonsterDef("serpent", "Ular Laut", 78, 4200, 275, 115, 5000, 2300),
+        MonsterDef("thalassa", "Thalassa, Ratu Pasang", 86, 11000, 330, 150, 15000, 11000, isBoss = true),
+    )
+
+    val all: List<MonsterDef> get() = floor1 + floor2 + floor3 + floor4
 
     /** Cari definisi monster dari id di Floor 1 maupun Floor 2. */
-    fun find(id: String): MonsterDef? = floor1.firstOrNull { it.id == id } ?: floor2.firstOrNull { it.id == id } ?: floor3.firstOrNull { it.id == id }
+    fun find(id: String): MonsterDef? = floor1.firstOrNull { it.id == id } ?: floor2.firstOrNull { it.id == id } ?: floor3.firstOrNull { it.id == id } ?: floor4.firstOrNull { it.id == id }
 
     /** Monster acak yang sesuai level pemain (tanpa boss). */
     fun randomFor(level: Int, random: Random = Random): MonsterDef {

@@ -622,6 +622,8 @@ def menu():
         c = hexc(acc)
         out[n] = layer([(m, W if k == "w" else (c if k == "a" else grad(acc, "ffffff", (Y + 1.1) / 2.4))) for m, k in items]), acc
     put("status", "5ac8ff", [(f(box(0, -0.62, 0.56, 0.30, 0.30) if True else 0) * (Y > -0.80), "g"), (f(np.hypot(X, Y - 0.30) - 0.34), "w")])
+    gemd = np.maximum(np.abs(X) * 1.12 + np.abs(Y) * 0.62, np.abs(X) * 1.35) - 0.62
+    put("frag", "9af0ff", [(f(gemd), "g"), (f(gemd) * (Y > 0.22 + np.abs(X) * 0.35), "w"), (f(np.minimum(capsule((-0.42, 0.34), (0, 0.18), 0.035), np.minimum(capsule((0.42, 0.34), (0, 0.18), 0.035), capsule((0, 0.18), (0, -0.9), 0.035)))) * (gemd < 0), "w")])
     star = lambda cx, cy, r: np.abs(X - cx) ** 0.55 + np.abs(Y - cy) ** 0.55 - r ** 0.55
     sd = np.minimum(capsule((-0.55, -0.55), (0.52, 0.52), 0.085, 0.07), np.minimum(capsule((-0.58, -0.14), (-0.14, -0.58), 0.075), capsule((-0.72, -0.72), (-0.55, -0.55), 0.09)))
     put("skills", "b48cff", [(f(sd), "w"), (sm(0.02, -0.02, star(0.55, -0.42, 0.34)), "a"), (sm(0.02, -0.02, star(-0.45, 0.50, 0.26)), "a")])

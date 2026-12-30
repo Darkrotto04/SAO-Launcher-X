@@ -137,6 +137,15 @@ enum class WorldArea(
     HOLLOW("Lembah Laba-laba", "Lembah gelap penuh jaring raksasa dan jamur bercahaya.", "LV 59-65", Icons.Filled.Whatshot, 0.18f, 0.32f, floor = 3),
     ELFWOOD("Hutan Peri Gelap", "Benteng peri gelap di hutan ungu abadi. Boss utama: Komandan Kalvorn.", "LV 61-67", Icons.Filled.Park, 0.58f, 0.18f, floor = 3),
     LABYRINTH3("Labirin Akar", "Labirin batu berlumut yang dililit akar raksasa. Boss lantai: Nerius, Raja Treant.", "LV 66-72", Icons.Filled.AccountBalance, 0.30f, 0.10f, floor = 3),
+    // ---------------- Floor 4: Tidewater ----------------
+    TIDEWATER("Kota Tidewater", "Kota kanal di atas laguna: istana pasang, pasar terapung, dan gondola antar dermaga. Semua tier equipment & tunggangan.", "Kota · Floor 4 · LV 70+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 4),
+    REEF("Karang Dangkal", "Pantai karang tempat Tangga Aincrad tiba: kepiting & ubur-ubur. 3 mini boss.", "LV 70-75", Icons.Filled.Water, 0.50f, 0.88f, floor = 4),
+    LAGOON("Laguna Teratai", "Laguna teratai dan kuil air: ubur-ubur, kura-kura & sahagin.", "LV 72-78", Icons.Filled.Water, 0.16f, 0.70f, floor = 4),
+    MANGROVE("Hutan Bakau", "Hutan bakau gelap: sahagin, kepiting lumpur & ular laut.", "LV 75-81", Icons.Filled.Forest, 0.18f, 0.32f, floor = 4),
+    WRECK("Teluk Kapal Karam", "Teluk penuh kapal karam. Boss utama: Kapten Dagan.", "LV 77-83", Icons.Filled.Landscape, 0.84f, 0.70f, floor = 4),
+    PEARL("Lembah Mutiara", "Dasar laut kering dengan kerang raksasa: kura-kura & kepiting mutiara.", "LV 79-85", Icons.Filled.Diamond, 0.84f, 0.30f, floor = 4),
+    STORM("Tebing Badai", "Tebing hitam penuh petir. Boss utama: Raijura, Naga Badai.", "LV 82-88", Icons.Filled.Terrain, 0.58f, 0.18f, floor = 4),
+    LABYRINTH4("Labirin Pasang", "Labirin karang biru. Boss lantai: Thalassa, Ratu Pasang.", "LV 86-92", Icons.Filled.AccountBalance, 0.30f, 0.10f, floor = 4),
 }
 
 /** Jumlah quest utama Floor 1; selesai semua = Kobold Overlord kalah dan Floor 2 terbuka. */
@@ -145,21 +154,28 @@ const val FLOOR1_MAIN_QUESTS = 8
 /** Jumlah quest utama Floor 1 + 2; selesai semua = Asterion kalah dan Floor 3 terbuka. */
 const val FLOOR2_MAIN_QUESTS = 14
 
+/** Jumlah quest utama Floor 1-3; selesai semua = Nerius kalah dan Floor 4 terbuka. */
+const val FLOOR3_MAIN_QUESTS = 20
+
 /** Floor 2 terbuka setelah seluruh quest utama Floor 1 selesai (Kobold Overlord kalah). */
 fun floor2Open(c: CharacterState): Boolean = c.questIndex >= FLOOR1_MAIN_QUESTS
 
 /** Floor 3 terbuka setelah seluruh quest utama Floor 2 selesai (Asterion kalah). */
 fun floor3Open(c: CharacterState): Boolean = c.questIndex >= FLOOR2_MAIN_QUESTS
 
+/** Floor 4 terbuka setelah seluruh quest utama Floor 3 selesai (Nerius kalah). */
+fun floor4Open(c: CharacterState): Boolean = c.questIndex >= FLOOR3_MAIN_QUESTS
+
 /** Lantai yang sudah terbuka untuk karakter ini. */
-fun floorOpen(c: CharacterState, floor: Int): Boolean = floor <= 1 || (floor == 2 && floor2Open(c)) || (floor == 3 && floor3Open(c))
+fun floorOpen(c: CharacterState, floor: Int): Boolean = floor <= 1 || (floor == 2 && floor2Open(c)) || (floor == 3 && floor3Open(c)) || (floor == 4 && floor4Open(c))
 
 /** Lantai tertinggi yang sudah terbuka. */
-fun openFloors(c: CharacterState): Int = if (floor3Open(c)) 3 else if (floor2Open(c)) 2 else 1
+fun openFloors(c: CharacterState): Int = if (floor4Open(c)) 4 else if (floor3Open(c)) 3 else if (floor2Open(c)) 2 else 1
 
 /** Syarat membuka lantai [floor] (untuk pesan terkunci). */
 fun floorLockText(floor: Int): String = when (floor) {
     2 -> "Kalahkan Kobold Overlord di Labirin Kobold dan selesaikan quest utama Floor 1, lalu naik Tangga Aincrad di utara Kobold Lair."
+    4 -> "Kalahkan Nerius di Labirin Akar dan selesaikan quest utama Floor 3, lalu naik Tangga Aincrad di Hutan Peri Gelap."
     else -> "Kalahkan Asterion di Labirin Taurus dan selesaikan quest utama Floor 2, lalu naik Tangga Aincrad di Jurang Kristal."
 }
 
@@ -185,6 +201,10 @@ val WORLD_LINKS: List<Pair<WorldArea, WorldArea>> = listOf(
     WorldArea.GLADE to WorldArea.FALLS, WorldArea.GLADE to WorldArea.MOOR,
     WorldArea.FALLS to WorldArea.FROST, WorldArea.MOOR to WorldArea.HOLLOW,
     WorldArea.FROST to WorldArea.ELFWOOD, WorldArea.HOLLOW to WorldArea.ELFWOOD, WorldArea.ELFWOOD to WorldArea.LABYRINTH3,
+    // Tangga Aincrad: Hutan Peri Gelap (F3) ↔ Karang Dangkal (F4)
+    WorldArea.ELFWOOD to WorldArea.REEF,
+    // Floor 4
+    WorldArea.TIDEWATER to WorldArea.REEF, WorldArea.TIDEWATER to WorldArea.LAGOON, WorldArea.TIDEWATER to WorldArea.WRECK, WorldArea.REEF to WorldArea.LAGOON, WorldArea.REEF to WorldArea.WRECK, WorldArea.LAGOON to WorldArea.MANGROVE, WorldArea.WRECK to WorldArea.PEARL, WorldArea.MANGROVE to WorldArea.STORM, WorldArea.PEARL to WorldArea.STORM, WorldArea.STORM to WorldArea.LABYRINTH4,
 )
 
 /** Jalur lintas lantai (tangga). */
@@ -222,10 +242,10 @@ private val AINCRAD_FLOORS = listOf(
     FloorInfo(1, "Padang Awal", "4 kota, 8 area open world, 24 mini boss, 3 boss utama & Labirin Kobold.", "LV 1-36", Color(0xFF8BC34A)),
     FloorInfo(2, "Urbus", "Kota Urbus, 6 area open world (padang banteng, bukit meja, ngarai, rawa kabut, lembah Taran, jurang kristal), 18 mini boss, 2 boss utama & Labirin Taurus.", "LV 30-52", Color(0xFFE0A070)),
     FloorInfo(3, "Archos", "Archos Citadel (kota besar 5 distrik), 6 area open world (rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba, hutan peri gelap), 18 mini boss, 2 boss utama & Labirin Akar.", "LV 50-72", Color(0xFF2E7D32)),
-    FloorInfo(4, "Tidewater", "Kota kanal; perjalanan dengan gondola.", "LV 50-65", Color(0xFF4FC3F7)),
-    FloorInfo(5, "Ashenreach", "Reruntuhan kota batu penuh relik kuno.", "LV 60-75", Color(0xFFBCAAA4)),
-    FloorInfo(6, "Cogspire", "Kastel teka-teki dan mesin jam raksasa.", "LV 70-85", Color(0xFFB0BEC5)),
-    FloorInfo(7, "Kahyangan Nirvana", "Pulau melayang di atas awan: kuil emas, taman surga dan Gerbang Nirvana. Lantai terakhir Aincrad.", "LV 80-99", Color(0xFFFFF3C4)),
+    FloorInfo(4, "Tidewater", "Kota kanal bergondola, 6 area open world, 18 mini boss, 2 boss utama & Labirin Pasang.", "LV 70-92", Color(0xFF4FC3F7)),
+    FloorInfo(5, "Ashenreach", "Reruntuhan kota batu penuh relik kuno.", "LV 90-115", Color(0xFFBCAAA4)),
+    FloorInfo(6, "Cogspire", "Kastel teka-teki dan mesin jam raksasa.", "LV 115-145", Color(0xFFB0BEC5)),
+    FloorInfo(7, "Kahyangan Nirvana", "Pulau melayang di atas awan: kuil emas, taman surga dan Gerbang Nirvana. Lantai terakhir Aincrad.", "LV 145-200", Color(0xFFFFF3C4)),
 )
 
 @Composable

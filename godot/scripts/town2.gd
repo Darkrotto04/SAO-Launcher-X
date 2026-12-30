@@ -1,6 +1,7 @@
 extends "res://scripts/town.gd"
-## Kota Floor 2 dan 3: Urbus (kota batu pasir di dalam meja batu raksasa) dan Archos Citadel
-## (kota besar dengan kanal melingkar, istana di teras utara, distrik niaga, arcane, dan pelabuhan).
+## Kota Floor 2-4: Urbus (kota batu pasir di dalam meja batu raksasa) Archos Citadel
+## (kota besar dengan kanal melingkar, istana di teras utara, distrik niaga, arcane, dan pelabuhan),
+## dan Tidewater (kota kanal di atas pulau dengan gondola yang bisa dinaiki).
 
 const RING_IN := 34.0       # kanal melingkar Archos: jari-jari dalam & luar
 const RING_OUT := 42.0
@@ -9,23 +10,32 @@ func _custom() -> bool:
 	return true
 
 func _data() -> Dictionary:
+	if id == "TIDEWATER":
+		return {"W": 480.0, "H": 380.0, "hub": Vector2(0, 20)}
 	if id == "ARCHOS":
 		return {"W": 560.0, "H": 420.0, "hub": Vector2(0, 40)}
 	return {"W": 430.0, "H": 330.0, "hub": Vector2(0, 6)}
 
 func _layout_custom() -> void:
-	if id == "ARCHOS":
+	if id == "TIDEWATER":
+		_layout_tide()
+	elif id == "ARCHOS":
 		_layout_archos()
 	else:
 		_layout_urbus()
 
 func _build_custom() -> void:
-	if id == "ARCHOS":
+	if id == "TIDEWATER":
+		_build_tide()
+	elif id == "ARCHOS":
 		_build_archos()
 	else:
 		_build_urbus()
 
 func palette() -> Dictionary:
+	if id == "TIDEWATER":
+		return {"top": Color(0.18, 0.50, 0.92), "hor": Color(0.80, 0.93, 0.96), "sun": Color(1.0, 0.93, 0.80), "fog": Color(0.78, 0.90, 0.95), "fogd": 0.0025,
+			"ga": Color(0.34, 0.56, 0.26), "gb": Color(0.50, 0.68, 0.34), "dirt": Color(0.80, 0.74, 0.64), "rock": Color(0.72, 0.68, 0.62), "sand": Color(0.94, 0.86, 0.68)}
 	if id == "ARCHOS":
 		return {"top": Color(0.24, 0.52, 0.94), "hor": Color(0.86, 0.90, 0.92), "sun": Color(1.0, 0.95, 0.84), "fog": Color(0.84, 0.90, 0.95), "fogd": 0.0025,
 			"ga": Color(0.30, 0.56, 0.22), "gb": Color(0.46, 0.66, 0.28), "dirt": Color(0.76, 0.73, 0.68), "rock": Color(0.70, 0.70, 0.72), "sand": Color(0.84, 0.78, 0.6)}
@@ -34,23 +44,43 @@ func palette() -> Dictionary:
 		"ta": Color(0.50, 0.50, 0.20), "tb": Color(0.72, 0.62, 0.28)}
 
 func cobble() -> Color:
+	if id == "TIDEWATER":
+		return Color(0.90, 0.83, 0.74)
 	return Color(0.84, 0.82, 0.80) if id == "ARCHOS" else Color(0.88, 0.70, 0.50)
 
 func _banner_color() -> Color:
+	if id == "TIDEWATER":
+		return Color(0.08, 0.50, 0.58)
 	return Color(0.16, 0.30, 0.66) if id == "ARCHOS" else Color(0.72, 0.24, 0.14)
 
 func _roof_color() -> Color:
+	if id == "TIDEWATER":
+		return Color(0.80, 0.42, 0.26)
 	return Color(0.20, 0.34, 0.58) if id == "ARCHOS" else Color(0.70, 0.36, 0.22)
 
 func _base_color() -> Color:
+	if id == "TIDEWATER":
+		return Color(0.88, 0.82, 0.74)
 	return Color(0.88, 0.87, 0.85) if id == "ARCHOS" else Color(0.86, 0.68, 0.48)
 
 func _city_tree_kind() -> String:
+	if id == "TIDEWATER":
+		return ["cypress", "oak", "palm", "cherry"][rng.randi() % 4]
 	if id == "ARCHOS":
 		return ["oak", "birch", "cherry", "oak"][rng.randi() % 4]
 	return "palm" if rng.randf() < 0.75 else "acacia"
 
 func _shape(p: Vector2, h: float) -> float:
+	if id == "TIDEWATER":
+		# pulau datar di tengah laut, jalan tembok ke tiga gerbang, dan pulau mercusuar
+		var land := 1.0 - smoothstep(0.0, 1.6, _rect_dist(p, ISLE))
+		for c in CAUSEWAYS:
+			land = maxf(land, 1.0 - smoothstep(0.0, 2.0, _rect_dist(p, c)))
+		for g in gate_pos:
+			land = maxf(land, 1.0 - smoothstep(12.0, 16.0, p.distance_to(gate_pos[g])))
+		for q in ISLETS:
+			land = maxf(land, 1.0 - smoothstep(9.0, 15.0, p.distance_to(q)))
+		return lerpf(-5.0, h * 0.25, land)
 	if id == "URBUS":
 		# dinding meja batu mengelilingi kota, terbuka di koridor gerbang
 		var d := _rect_dist(p, Rect2(-160, -118, 320, 250))
@@ -95,6 +125,9 @@ func _layout_urbus() -> void:
 
 ## Rumah batu pasir beratap datar bertingkat (menggantikan big_house di Urbus).
 func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant := -1) -> Vector2:
+	if id == "TIDEWATER":
+		# rumah pastel kota kanal
+		tint = [Color(1.30, 0.62, 0.52), Color(1.30, 0.98, 0.45), Color(0.62, 0.95, 1.25), Color(1.25, 0.72, 0.90), Color(0.70, 1.15, 0.85), Color(1.2, 1.15, 1.05)][rng.randi() % 6]
 	if id != "URBUS":
 		return super(x, z, rot, tint, variant)
 	var small := variant >= 4
@@ -519,3 +552,465 @@ func _airship(c: Vector3, radius: float, speed: float) -> void:
 		for z in [-4.0, 0.0, 4.0]:
 			rope(Vector3(s * 1.5, 2.0, z), Vector3(s * 2.8, 6.6, z * 1.2), 0.05, Color(0.5, 0.4, 0.28), root)
 	flyers.append({"node": root, "c": c, "r": radius, "speed": speed, "t": rng.randf() * TAU, "wings": []})
+
+# ===========================================================================
+# TIDEWATER
+# ===========================================================================
+
+const ISLE := Rect2(-185, -140, 370, 280)
+const CAUSEWAYS := [Rect2(-7, 130, 14, 60), Rect2(-240, 13, 60, 14), Rect2(180, 13, 60, 14)]
+const ISLETS := [Vector2(206, 146), Vector2(-208, -146), Vector2(-206, 128)]
+const SEA := -1.3
+const CANAL_X := [-131.0, -61.0, 61.0, 131.0]
+const CANAL_Z := [-37.0, 90.0]
+## Dermaga gondola: [nama, titik di darat, jalur kanal (x, z), titik perahu]
+const DOCKS := [
+	["Alun-alun Pasang", Vector2(50.5, 34), Vector2(61, 34), Vector2(56.2, 34)],
+	["Istana Pasang", Vector2(-50.5, -60), Vector2(-61, -60), Vector2(-56.2, -60)],
+	["Pasar Terapung", Vector2(16, 80.5), Vector2(16, 90), Vector2(16, 86.2)],
+	["Dermaga Barat", Vector2(-122.5, 36), Vector2(-131, 36), Vector2(-127.6, 36)],
+	["Colosseum Laut", Vector2(122.5, -88), Vector2(131, -88), Vector2(127.6, -88)],
+]
+var gondolas: Array = []     # {node, pts, i, speed}
+
+func _layout_tide() -> void:
+	gate_pos["REEF"] = Vector2(0, H * 0.5 - 16.0)
+	gate_pos["LAGOON"] = Vector2(-W * 0.5 + 16.0, 20.0)
+	gate_pos["WRECK"] = Vector2(W * 0.5 - 16.0, 20.0)
+	waters.append([Rect2(-W * 0.5, -H * 0.5, W, H), SEA])
+	canals = [Rect2(-68, -146, 14, 292), Rect2(54, -146, 14, 292), Rect2(-136, -146, 10, 292), Rect2(126, -146, 10, 292), Rect2(-191, -44, 382, 14), Rect2(-191, 84, 382, 12)]
+	plazas = [[hub, 27.0], [Vector2(0, -76), 19.0], [Vector2(-97, 20), 10.0], [Vector2(97, 20), 10.0], [Vector2(156, -84), 8.0]]
+	_street(gate_pos["REEF"], Vector2(0, -100), 9.0)
+	_street(gate_pos["LAGOON"], gate_pos["WRECK"], 8.0)
+	_street(Vector2(-97, -122), Vector2(-97, 128), 6.5)
+	_street(Vector2(97, -122), Vector2(97, 128), 6.5)
+	_street(Vector2(-160, -122), Vector2(-160, 128), 5.5)
+	_street(Vector2(160, -72), Vector2(160, 128), 5.5)
+	_street(Vector2(-174, -72), Vector2(174, -72), 6.5)
+	_street(Vector2(-174, 58), Vector2(-74, 58), 5.0)
+	_street(Vector2(74, 58), Vector2(174, 58), 5.0)
+	_street(Vector2(-174, 114), Vector2(174, 114), 5.5)
+	_street(Vector2(0, 62), Vector2(-46, 62), 5.0)
+	_street(Vector2(0, 62), Vector2(46, 62), 5.0)
+	for d in DOCKS:
+		var a: Vector2 = d[1]
+		_street(a, a + (a - (d[2] as Vector2)).normalized() * 7.0, 3.0)
+	# jembatan lengkung di setiap persilangan jalan dan kanal
+	for st in streets:
+		var a: Vector2 = st[0]
+		var b: Vector2 = st[1]
+		var hw: float = float(st[2]) + 0.6
+		for c in canals:
+			var r: Rect2 = c
+			if absf(a.y - b.y) < 0.1 and r.size.y > r.size.x:
+				if minf(a.x, b.x) < r.position.x - 3.0 and maxf(a.x, b.x) > r.end.x + 3.0:
+					bridges.append([Rect2(r.position.x - 4.0, a.y - hw, r.size.x + 8.0, hw * 2.0), 0.05, 2.1, "x"])
+			elif absf(a.x - b.x) < 0.1 and r.size.x > r.size.y:
+				if minf(a.y, b.y) < r.position.y - 3.0 and maxf(a.y, b.y) > r.end.y + 3.0:
+					bridges.append([Rect2(a.x - hw, r.position.y - 4.0, hw * 2.0, r.size.y + 8.0), 0.05, 2.1, "z"])
+	walk_points = [hub, Vector2(0, 100)]
+	reserved = [Vector2(-32, 70), Vector2(32, 72), Vector2(26, -56), Vector2(-28, -56), Vector2(-112, -8), Vector2(-112, 44), Vector2(112, -8), Vector2(112, 44), Vector2(-80, 72), Vector2(80, 72), Vector2(-144, 4), Vector2(144, 4), Vector2(156, -108), Vector2(-150, -104), Vector2(36, 114), Vector2(-36, 114)]
+
+## Jembatan batu melengkung; tinggi pijakan dihitung sama di world.height_at.
+func _arch(br: Array, c: Color) -> void:
+	var r: Rect2 = br[0]
+	var along_x: bool = br[3] == "x"
+	var L: float = r.size.x if along_x else r.size.y
+	var wd: float = r.size.y if along_x else r.size.x
+	var m := r.get_center()
+	var n := 14
+	for i in n:
+		var u0 := float(i) / n
+		var u1 := float(i + 1) / n
+		var y0 := float(br[1]) + float(br[2]) * sin(PI * u0)
+		var y1 := float(br[1]) + float(br[2]) * sin(PI * u1)
+		var at := (u0 + u1) * 0.5 * L - L * 0.5
+		var ang := atan2(y1 - y0, L / n)
+		var sl := L / n / cos(ang) + 0.08
+		var ym := (y0 + y1) * 0.5
+		var b := Basis(Vector3(0, 0, 1), ang) if along_x else Basis(Vector3(1, 0, 0), -ang)
+		var add := func(side: float, y: float, w2: float, h2: float, col: Color) -> void:
+			var o := Vector3(m.x + at, y, m.y + side) if along_x else Vector3(m.x + side, y, m.y + at)
+			var sz := Vector3(sl, h2, w2) if along_x else Vector3(w2, h2, sl)
+			_prim_batch("box", _unit_box, col, Transform3D(b * Basis().scaled(sz), o + Vector3(0, h2 * 0.5, 0)))
+		add.call(0.0, ym - 0.5, wd, 0.5, c)
+		for s in [-1.0, 1.0]:
+			add.call(s * (wd * 0.5 - 0.2), ym - 0.75, 0.42, 1.65, c.lightened(0.05))
+			skin = "plain"
+			add.call(s * (wd * 0.5 - 0.2), ym + 0.9, 0.6, 0.14, c.lightened(0.18))
+			skin = ""
+	for s in [-1.0, 1.0]:
+		for e in [-1.0, 1.0]:
+			var p := m + (Vector2(e * (L * 0.5 - 0.3), s * (wd * 0.5 - 0.2)) if along_x else Vector2(s * (wd * 0.5 - 0.2), e * (L * 0.5 - 0.3)))
+			box(Vector3(p.x, -0.3, p.y), Vector3(0.7, 1.9, 0.7), c.lightened(0.05))
+			sph(Vector3(p.x, 1.85, p.y), Vector3(0.34, 0.34, 0.34), c.lightened(0.18))
+
+## Tembok dermaga sepanjang satu garis, terputus di jembatan, kanal lain, dan jalan tembok.
+func _quay(strip: Rect2, c: Color) -> void:
+	var along_x := strip.size.x > strip.size.y
+	var lo: float = strip.position.x if along_x else strip.position.y
+	var hi: float = strip.end.x if along_x else strip.end.y
+	var cuts := []
+	for q in canals:
+		cuts.append(q)
+	for q in CAUSEWAYS:
+		cuts.append((q as Rect2).grow(-1.5))
+	for q in bridges:
+		cuts.append((q[0] as Rect2).grow(-0.4))
+	var iv := []
+	for q in cuts:
+		var r: Rect2 = q
+		if r.intersects(strip):
+			iv.append(Vector2(r.position.x, r.end.x) if along_x else Vector2(r.position.y, r.end.y))
+	iv.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	iv.append(Vector2(hi, hi))
+	var cur := lo
+	for v in iv:
+		var e: float = minf(v.x, hi)
+		if e - cur > 0.4:
+			var m := (cur + e) * 0.5
+			var ln := e - cur
+			var sc := strip.get_center()
+			if along_x:
+				box(Vector3(m, -3.4, sc.y), Vector3(ln, 3.7, 1.3), c)
+				block(Rect2(cur, strip.position.y, ln, strip.size.y))
+			else:
+				box(Vector3(sc.x, -3.4, m), Vector3(1.3, 3.7, ln), c)
+				block(Rect2(strip.position.x, cur, strip.size.x, ln))
+			# tiang tambat
+			for k in int(ln / 9.0):
+				var t := cur + 4.5 + k * 9.0
+				var p := Vector2(t, sc.y) if along_x else Vector2(sc.x, t)
+				cyl(Vector3(p.x, 0.2, p.y), 0.16, 0.7, Color(0.20, 0.22, 0.26))
+				sph(Vector3(p.x, 0.95, p.y), Vector3(0.24, 0.16, 0.24), Color(0.20, 0.22, 0.26))
+		cur = maxf(cur, v.y)
+
+## Gondola hitam bertepi emas: haluan tinggi bergerigi, bangku merah.
+func gondola_node() -> Node3D:
+	var root := Node3D.new()
+	root.set_meta("solid", true)
+	w.add_child(root)
+	var hm := MeshInstance3D.new()
+	hm.mesh = _hull(9.0, 1.7, 0.7)
+	hm.position.y = 0.05
+	hm.set_surface_override_material(0, _mat(Color(0.06, 0.07, 0.10), 0.25))
+	hm.set_surface_override_material(1, _mat(Color(0.36, 0.22, 0.13), 0.7))
+	root.add_child(hm)
+	var gold := _mat(Color(0.95, 0.76, 0.30), 0.3, 0.15, 0.7)
+	var red := _mat(Color(0.70, 0.10, 0.14), 0.8)
+	var add := func(size: Vector3, at: Vector3, m: Material, rx := 0.0) -> void:
+		var bm := BoxMesh.new()
+		bm.size = size
+		bm.material = m
+		var mi := MeshInstance3D.new()
+		mi.mesh = bm
+		mi.position = at
+		mi.rotation.x = rx
+		root.add_child(mi)
+	add.call(Vector3(0.07, 1.7, 0.30), Vector3(0, 2.1, 4.35), gold, 0.18)
+	for i in 5:
+		add.call(Vector3(0.06, 0.12, 0.42), Vector3(0, 1.55 + i * 0.27, 4.55 + i * 0.05), gold)
+	add.call(Vector3(1.05, 0.30, 0.70), Vector3(0, 0.40, -0.55), red)
+	add.call(Vector3(1.05, 0.62, 0.14), Vector3(0, 0.72, -0.95), red, -0.2)
+	add.call(Vector3(1.10, 0.08, 0.18), Vector3(0, 1.05, -1.02), gold, -0.2)
+	add.call(Vector3(0.95, 0.24, 0.45), Vector3(0, 0.36, 1.1), red)
+	# pendayung di buritan
+	var pp: Dictionary = People.load_person("gondolier %d" % (gondolas.size() * 7 + rng.randi() % 5), "Rogue", ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable"], 1.75)
+	if pp["root"] != null:
+		var pr: Node3D = pp["root"]
+		pr.position = Vector3(0, 0.62, -2.9)
+		root.add_child(pr)
+		Chars.play_any(pp["anim"], ["Idle"])
+	var oar := MeshInstance3D.new()
+	var om := CylinderMesh.new()
+	om.top_radius = 0.035
+	om.bottom_radius = 0.05
+	om.height = 4.6
+	om.material = _mat(Color(0.62, 0.45, 0.27))
+	oar.mesh = om
+	oar.position = Vector3(0.62, 0.7, -2.7)
+	oar.rotation = Vector3(0.5, 0, 0.42)
+	root.add_child(oar)
+	root.set_meta("oar", oar)
+	return root
+
+## Jalur kanal antar dermaga (indeks DOCKS): titik-titik di air.
+func gondola_path(from: int, to: int) -> PackedVector2Array:
+	var g := AStar2D.new()
+	var ids := {}
+	var put := func(p: Vector2) -> int:
+		if not ids.has(p):
+			ids[p] = ids.size()
+			g.add_point(ids[p], p)
+		return ids[p]
+	var lines := []
+	for x in CANAL_X:
+		lines.append([true, x])
+	for z in CANAL_Z:
+		lines.append([false, z])
+	for l in lines:
+		var on := []
+		if l[0]:
+			for z in CANAL_Z:
+				on.append(Vector2(l[1], z))
+		else:
+			for x in CANAL_X:
+				on.append(Vector2(x, l[1]))
+		for d in DOCKS:
+			var q: Vector2 = d[2]
+			if (q.x if l[0] else q.y) == float(l[1]):
+				on.append(q)
+		on.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y if l[0] else a.x < b.x)
+		for i in on.size() - 1:
+			g.connect_points(put.call(on[i]), put.call(on[i + 1]))
+	var out := PackedVector2Array([DOCKS[from][3]])
+	out.append_array(g.get_point_path(ids[DOCKS[from][2]], ids[DOCKS[to][2]]))
+	out.append(DOCKS[to][3])
+	# belokan ditumpulkan supaya gondola tidak berputar di tempat
+	var sm := PackedVector2Array([out[0]])
+	for i in range(1, out.size() - 1):
+		var a := out[i - 1]
+		var b := out[i]
+		var c := out[i + 1]
+		if absf((b - a).normalized().dot((c - b).normalized())) > 0.99:
+			sm.append(b)
+			continue
+		var k0 := b + (a - b).limit_length(minf(5.0, a.distance_to(b) * 0.5))
+		var k1 := b + (c - b).limit_length(minf(5.0, c.distance_to(b) * 0.5))
+		for j in 5:
+			var u := j / 4.0
+			sm.append(k0.lerp(b, u).lerp(b.lerp(k1, u), u))
+	sm.append(out[-1])
+	return sm
+
+## Gerakkan perahu ke titik berikutnya; true bila sampai di titik itu.
+func gondola_move(n: Node3D, to: Vector2, speed: float, delta: float) -> bool:
+	var t := Time.get_ticks_msec() / 1000.0
+	var p := Vector2(n.position.x, n.position.z)
+	var d := to - p
+	if d.length() > 0.05:
+		n.rotation.y = lerp_angle(n.rotation.y, atan2(d.x, d.y), clampf(delta * 2.2, 0.0, 1.0))
+	p = p.move_toward(to, speed * delta)
+	n.position = Vector3(p.x, SEA + 0.18 + sin(t * 1.3 + p.x * 0.1) * 0.05, p.y)
+	n.rotation.z = sin(t * 1.1 + p.y * 0.1) * 0.025
+	var oar: Node3D = n.get_meta("oar")
+	oar.rotation.x = 0.5 + sin(t * 2.2) * 0.35
+	return p.distance_to(to) < 0.1
+
+func update(delta: float) -> void:
+	super(delta)
+	for g in gondolas:
+		var pts: Array = g["pts"]
+		if gondola_move(g["node"], pts[g["i"]], g["speed"], delta):
+			g["i"] = (int(g["i"]) + 1) % pts.size()
+
+func _dome(x: float, y: float, z: float, r: float, c: Color, gold: Color) -> void:
+	cyl(Vector3(x, y, z), r * 0.96, r * 0.55, Color(0.94, 0.91, 0.86))
+	for i in 10:
+		var a := i * TAU / 10.0
+		box(Vector3(x + cos(a) * r * 0.96, y + r * 0.1, z + sin(a) * r * 0.96), Vector3(0.12, r * 0.34, r * 0.18), Color(0.25, 0.42, 0.52), -a)
+	cyl(Vector3(x, y + r * 0.55, z), r * 1.04, 0.35, gold)
+	sph(Vector3(x, y + r * 0.55, z), Vector3(r, r * 1.05, r), c)
+	cyl(Vector3(x, y + r * 1.55, z), r * 0.16, r * 0.4, Color(0.94, 0.91, 0.86))
+	cone(Vector3(x, y + r * 1.95, z), r * 0.2, r * 0.5, gold)
+
+func _build_tide() -> void:
+	var stone := Color(0.88, 0.83, 0.76)
+	var white := Color(0.95, 0.93, 0.89)
+	var pink := Color(0.93, 0.74, 0.68)
+	var gold := Color(0.95, 0.76, 0.30)
+	var teal := Color(0.16, 0.52, 0.56)
+	for br in bridges:
+		_arch(br, stone)
+	for c in canals:
+		var r: Rect2 = (c as Rect2).intersection(ISLE)
+		if r.size.x > r.size.y:
+			_quay(Rect2(r.position.x, r.position.y - 1.3, r.size.x, 1.3), stone.darkened(0.12))
+			_quay(Rect2(r.position.x, r.end.y, r.size.x, 1.3), stone.darkened(0.12))
+		else:
+			_quay(Rect2(r.position.x - 1.3, r.position.y, 1.3, r.size.y), stone.darkened(0.12))
+			_quay(Rect2(r.end.x, r.position.y, 1.3, r.size.y), stone.darkened(0.12))
+	for q in [Rect2(ISLE.position.x, ISLE.position.y - 0.2, ISLE.size.x, 1.3), Rect2(ISLE.position.x, ISLE.end.y - 1.1, ISLE.size.x, 1.3), Rect2(ISLE.position.x - 0.2, ISLE.position.y, 1.3, ISLE.size.y), Rect2(ISLE.end.x - 1.1, ISLE.position.y, 1.3, ISLE.size.y)]:
+		_quay(q, stone.darkened(0.12))
+	# pagar batu dan lampu di jalan tembok
+	for i in 3:
+		var r: Rect2 = CAUSEWAYS[i]
+		for s in [0.0, 1.0]:
+			if i == 0:
+				var x: float = r.position.x + 0.6 + (r.size.x - 1.2) * s
+				box(Vector3(x, -3.2, 154.0), Vector3(0.8, 4.1, 26.0), stone)
+				lamp(x, 147.0, false)
+				lamp(x, 161.0, false)
+			else:
+				var z: float = r.position.y + 0.6 + (r.size.y - 1.2) * s
+				var x0 := -199.0 if i == 1 else 199.0
+				box(Vector3(x0, -3.2, z), Vector3(26.0, 4.1, 0.8), stone)
+				lamp(x0 - 7.0, z, false)
+				lamp(x0 + 7.0, z, false)
+	# gapura kota di ujung jalan tembok
+	for q in [[Vector2(0, 139), false], [Vector2(-184, 20), true], [Vector2(184, 20), true]]:
+		var p: Vector2 = q[0]
+		for s in [-1.0, 1.0]:
+			var c2 := p + (Vector2(0, s * 7.5) if q[1] else Vector2(s * 7.5, 0))
+			box(Vector3(c2.x, -1.0, c2.y), Vector3(3.2, 12.0, 3.2), pink)
+			box(Vector3(c2.x, 11.0, c2.y), Vector3(3.8, 0.7, 3.8), white)
+			_pyramid(Vector3(c2.x, 11.7, c2.y), Basis(), Vector3(4.2, 3.4, 4.2), _roof_color())
+		box(Vector3(p.x, 7.6, p.y), Vector3(2.0, 2.6, 13.0) if q[1] else Vector3(13.0, 2.6, 2.0), pink)
+		box(Vector3(p.x, 10.2, p.y), Vector3(2.5, 0.5, 13.0) if q[1] else Vector3(13.0, 0.5, 2.5), white)
+	# --- Alun-alun Pasang
+	fountain(hub.x, hub.y, 7.0, white)
+	for i in 8:
+		var a := i * TAU / 8.0 + 0.39
+		var p: Vector2 = hub + Vector2(cos(a), sin(a)) * 24.0
+		if i % 2 == 0:
+			lamp(p.x, p.y, true)
+		else:
+			banner(p.x, p.y, _banner_color(), 7.0)
+	# --- Istana Pasang: serambi bertiang, tembok merah muda berpola, menara dan kubah
+	var y := gy(0, -118) - 0.6
+	box(Vector3(0, y, -120), Vector3(72, 5.4, 22), white.darkened(0.04))
+	skin = "plain"
+	box(Vector3(0, y + 5.4, -119), Vector3(76, 9.0, 24), pink)
+	for i in 38:
+		for k in 5:
+			if (i + k) % 2 == 0:
+				box(Vector3(-37.0 + i * 2.0, y + 6.0 + k * 1.7, -106.96), Vector3(1.0, 0.85, 0.1), white)
+	skin = ""
+	box(Vector3(0, y + 14.4, -119), Vector3(77, 0.7, 25), white)
+	for i in 26:
+		cone(Vector3(-37.5 + i * 3.0, y + 15.1, -107.0), 0.55, 1.7, white)
+	for i in 19:
+		var x := -36.0 + i * 4.0
+		cyl(Vector3(x, y, -107.6), 0.48, 4.2, white)
+		sph(Vector3(x, y + 4.3, -107.6), Vector3(0.7, 0.4, 0.7), white)
+		if i < 18 and absf(x + 2.0) > 3.0:
+			box(Vector3(x + 2.0, y + 0.6, -109.1), Vector3(2.0, 3.6, 0.2), Color(0.18, 0.24, 0.32))
+		if i < 18 and i % 2 == 0:
+			window(Vector3(x + 2.0, y + 7.0, -107.0), Vector3(0, 0, 1), 1.6, 4.4, 0.0, white)
+	skin = "woodv"
+	box(Vector3(0, y + 0.6, -108.9), Vector3(4.6, 4.4, 0.4), Color(0.30, 0.18, 0.12))
+	skin = ""
+	for s in [-1.0, 1.0]:
+		_spire(s * 38.0, -107.0, 3.2, 20.0, pink, teal, gold)
+		_spire(s * 38.0, -131.0, 3.2, 24.0, pink, teal, gold)
+	_dome(0, y + 15.0, -120, 8.5, teal, gold)
+	for s in [-1.0, 1.0]:
+		_dome(s * 20.0, y + 15.0, -120, 5.0, teal, gold)
+	# --- Menara lonceng
+	var cy := gy(27, -56) - 0.6
+	skin = "brick"
+	box(Vector3(27, cy, -57), Vector3(7.0, 34.0, 7.0), Color(0.78, 0.44, 0.34))
+	skin = ""
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			box(Vector3(27 + sx * 2.9, cy + 34.0, -57 + sz * 2.9), Vector3(1.2, 6.0, 1.2), white)
+	box(Vector3(27, cy + 33.4, -57), Vector3(8.0, 0.7, 8.0), white)
+	box(Vector3(27, cy + 40.0, -57), Vector3(8.0, 0.8, 8.0), white)
+	sph(Vector3(27, cy + 36.0, -57), Vector3(1.3, 1.5, 1.3), gold)
+	_pyramid(Vector3(27, cy + 40.8, -57), Basis(), Vector3(8.0, 11.0, 8.0), teal)
+	sph(Vector3(27, cy + 52.0, -57), Vector3(0.6, 0.6, 0.6), gold, 0.8)
+	# --- Basilika berkubah lima
+	var by := gy(32, 72) - 0.5
+	skin = "marble"
+	box(Vector3(32, by, 73), Vector3(24, 9.5, 15), white)
+	skin = ""
+	for i in 5:
+		var x := 22.6 + i * 4.7
+		cyl(Vector3(x, by, 65.2), 0.5, 5.4, [teal, pink][i % 2])
+		sph(Vector3(x, by + 9.0, 65.6), Vector3(2.2, 2.2, 0.5), gold.lightened(0.1))
+	_dome(32, by + 9.5, 73, 4.6, gold.darkened(0.1), gold)
+	for q in [Vector2(-8, -3.5), Vector2(8, -3.5), Vector2(-8, 3.5), Vector2(8, 3.5)]:
+		_dome(32 + q.x, by + 9.5, 73 + q.y, 2.5, teal, gold)
+	# --- Pasar: aula berlengkung dan kios, rakit pedagang di kanal
+	for i in 10:
+		stall(-46 + (i % 5) * 7.4, 68 + (i / 5) * 8.0, 0.0, [Color(0.10, 0.52, 0.60), Color(0.95, 0.80, 0.34), Color(0.90, 0.42, 0.36), Color(0.96, 0.92, 0.84), Color(0.45, 0.70, 0.45)][i % 5])
+	for i in 8:
+		var x := (-46.0 + i * 6.4) if i < 5 else (30.0 + (i - 5) * 7.0)
+		if absf(x) < 8.0:
+			continue
+		_raft(x, 93.6, i)
+	# --- Colosseum Laut, taman istana barat, galangan kapal
+	colosseum(156, -109, 22.0, 18.0, stone)
+	greenhouse(-150, -104)
+	for i in 5:
+		cypress(-176.0 + i * 11.0, -132.0, 1.3)
+	lighthouse(206, 146)
+	for q in ISLETS:
+		if q != Vector2(206, 146):
+			for i in 5:
+				var a := i * TAU / 5.0
+				palm(q.x + cos(a) * 5.0, q.y + sin(a) * 5.0, 1.3)
+	# kapal berlabuh di laut
+	for q in [[-214, -60, 0.2, 1.7, Color(0.95, 0.93, 0.86), 3], [212, -56, 3.0, 1.6, Color(0.10, 0.50, 0.58), 3], [-90, 166, 1.4, 1.4, Color(0.86, 0.36, 0.28), 2], [96, 168, -1.5, 1.5, Color(0.95, 0.93, 0.86), 2], [0, -168, 1.6, 1.7, Color(0.95, 0.80, 0.34), 3], [212, 78, 0.4, 1.2, Color(0.95, 0.93, 0.86), 1]]:
+		boat(q[0], q[1], q[2], q[3], q[4], q[5])
+	# --- Dermaga gondola
+	for i in DOCKS.size():
+		var d: Array = DOCKS[i]
+		var a: Vector2 = d[1]
+		var bt: Vector2 = d[3]
+		var dir := (bt - a).normalized()
+		var m := a.lerp(bt, 0.52)
+		var wood := Color(0.48, 0.36, 0.25)
+		var side := Vector2(-dir.y, dir.x)
+		skin = "woodv"
+		box(Vector3(m.x, 0.32, m.y), Vector3(4.4, 0.2, 4.0) if absf(dir.x) > 0.5 else Vector3(4.0, 0.2, 4.4), wood)
+		skin = ""
+		for s in [-1.0, 1.0]:
+			var p: Vector2 = bt + side * float(s) * 5.4
+			for k in 6:
+				cyl(Vector3(p.x, SEA - 0.8 + k * 0.7, p.y), 0.14, 0.7, [teal, white][k % 2])
+			sph(Vector3(p.x, SEA + 3.5, p.y), Vector3(0.24, 0.24, 0.24), gold, 0.4)
+		interact(a.x, a.y, "Gondola · " + Bridge.t(str(d[0])), "dock", "", true, {"dock": i})
+	# gondola yang lalu-lalang
+	var loops := [
+		[Vector2(64, -40), Vector2(64, 87), Vector2(-64, 87), Vector2(-64, -40)],
+		[Vector2(133, 87), Vector2(133, -40), Vector2(64, -40), Vector2(64, 87)],
+		[Vector2(-133, -40), Vector2(-133, 87), Vector2(-64, 87), Vector2(-64, -40)],
+	]
+	if int(w.get("quality")) >= 1:
+		loops.append([Vector2(64, 87), Vector2(-64, 87), Vector2(-64, -40), Vector2(64, -40)])
+		loops.append([Vector2(-58, -132), Vector2(-58, 132), Vector2(-64, 132), Vector2(-64, -132)])
+	for i in loops.size():
+		var g := gondola_node()
+		var pts: Array = loops[i]
+		var p: Vector2 = (pts[0] as Vector2).lerp(pts[1], rng.randf_range(0.1, 0.9))
+		g.position = Vector3(p.x, SEA, p.y)
+		gondolas.append({"node": g, "pts": pts, "i": 1, "speed": rng.randf_range(2.2, 3.2)})
+	# --- layanan
+	interact(0, -103.5, "Istana Pasang · Quest Utama", "enter", "church")
+	interact(32, 63, "Basilika Mutiara", "npc", "", true, {"nid": "ROLE:TEMPLE"})
+	interact(hub.x + 12.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
+	interact(156, -87, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
+	interact(-34, 61, "Bank Aincrad", "npc", "", true, {"nid": "ROLE:BANK"})
+	var hl := big_house(-112, -8, PI * 0.5, Color(1, 1, 1), 1)
+	interact(hl.x, hl.y, "Balai Kota", "enter", "hall")
+	var s1 := big_house(112, 44, -PI * 0.5, Color(1, 1, 1), 1)
+	interact(s1.x, s1.y, "Pandai Besi", "enter", "smith")
+	var s2 := big_house(-112, 44, PI * 0.5, Color(1, 1, 1), 3)
+	interact(s2.x, s2.y, "Pasar · Toko", "enter", "shop")
+	var i1 := big_house(112, -8, -PI * 0.5, Color(1, 1, 1), 2)
+	interact(i1.x, i1.y, "Penginapan Laguna", "enter", "inn", true, {"inn": 0})
+	var i2 := big_house(-80, 72, PI, Color(1, 1, 1), 0)
+	interact(i2.x, i2.y, "Penginapan Lentera Air", "enter", "inn", true, {"inn": 1})
+	var b1 := big_house(80, 72, PI, Color(1, 1, 1), 3)
+	interact(b1.x, b1.y, "Bar Besar · Jangkar Emas", "enter", "bar")
+	var b2 := big_house(-28, -57, PI, Color(1, 1, 1), 4)
+	interact(b2.x, b2.y, "Bar Kecil · Gelas Pasang", "enter", "bar_small")
+	fill_streets(100, Color(1, 1, 1))
+	var tp := []
+	for i in 46:
+		tp.append(Vector2(rng.randf_range(-178, 178), rng.randf_range(-132, 132)))
+	trees(tp, 5.0, 7.5)
+
+## Rakit pedagang: papan, tumpukan buah, dan payung kain.
+func _raft(x: float, z: float, i: int) -> void:
+	skin = "woodv"
+	box(Vector3(x, SEA + 0.05, z), Vector3(4.6, 0.35, 2.6), Color(0.50, 0.37, 0.25))
+	skin = "plain"
+	var c: Color = [Color(0.90, 0.42, 0.36), Color(0.10, 0.52, 0.60), Color(0.95, 0.80, 0.34), Color(0.96, 0.92, 0.84)][i % 4]
+	cyl(Vector3(x, SEA + 0.4, z), 0.06, 2.6, Color(0.62, 0.45, 0.27))
+	cone(Vector3(x, SEA + 2.6, z), 2.1, 0.9, c)
+	for k in 6:
+		var fc: Color = [Color(0.95, 0.55, 0.15), Color(0.85, 0.18, 0.16), Color(0.50, 0.72, 0.24)][(k + i) % 3]
+		sph(Vector3(x - 1.6 + (k % 3) * 1.6, SEA + 0.62, z - 0.7 + (k / 3) * 1.4), Vector3(0.55, 0.35, 0.42), fc)
+	skin = ""

@@ -160,6 +160,8 @@ object SideQuests {
         QuestGiver("board_fortress", "Papan Quest", "FORTRESS", "Papan Quest"),
         QuestGiver("board_archos", "Papan Pengumuman & Party", "ARCHOS", "Papan Quest"),
         QuestGiver("bounty_archos", "Penjaga Gerbang Brom", "ARCHOS", "Papan Buruan"),
+        QuestGiver("board_tide", "Papan Dermaga", "TIDEWATER", "Papan Quest"),
+        QuestGiver("bounty_tide", "Pemburu Laut Marek", "TIDEWATER", "Papan Buruan"),
         // NPC kemah di open world (zona aman di sekitar pusat area)
         QuestGiver("camp_plains", "Pengelana Tomas", "PLAINS", "Kemah Pengelana"),
         QuestGiver("camp_lake", "Pemancing Lio", "LAKE", "Kemah Danau"),
@@ -255,6 +257,13 @@ object SideQuests {
         q("h_arch2", "bounty_archos", "Buruan: Laba-laba", "Hadiah untuk 15 Laba-laba Tebing.", QuestType.KILL, "spider", 15, 20_000, 12_000, lv = 54, req = "h_arch1"),
         q("h_arch3", "bounty_archos", "Buruan: Gargoyle", "Hadiah untuk 12 Gargoyle Batu.", QuestType.KILL, "gargoyle", 12, 24_000, 14_000, lv = 57, req = "h_arch2"),
         q("h_arch4", "bounty_archos", "Buruan: Golem Kristal", "Hadiah untuk 10 Golem Kristal.", QuestType.KILL, "golem", 10, 30_000, 18_000, lv = 60, req = "h_arch3"),
+        q("b_tide1", "board_tide", "Kabar dari Laut", "Antar surat pelabuhan kepada Tetua lewat kristal teleport.", QuestType.DELIVER, "elder", 1, 30_000, 15_000, lv = 70),
+        q("b_tide2", "board_tide", "Obat Asin", "Tabib dermaga butuh 15 herbal dari Floor 4.", QuestType.GATHER, "herb", 15, 34_000, 16_000, lv = 70, bag = mapOf(BagItems.HP_POTION to 15)),
+        q("b_tide3", "board_tide", "Bijih untuk Jangkar", "Empu Corvo butuh 15 bijih untuk jangkar baru.", QuestType.GATHER, "ore", 15, 36_000, 17_000, lv = 72),
+        q("h_tide1", "bounty_tide", "Buruan: Kepiting", "Hadiah untuk 20 Kepiting Karang.", QuestType.KILL, "crab", 20, 60_000, 28_000, lv = 70),
+        q("h_tide2", "bounty_tide", "Buruan: Ubur-ubur", "Hadiah untuk 20 Ubur-ubur Arus.", QuestType.KILL, "jelly", 20, 66_000, 31_000, lv = 73, req = "h_tide1"),
+        q("h_tide3", "bounty_tide", "Buruan: Sahagin", "Hadiah untuk 20 Prajurit Sahagin.", QuestType.KILL, "sahagin", 20, 76_000, 35_000, lv = 77, req = "h_tide2"),
+        q("h_tide4", "bounty_tide", "Buruan: Ular Laut", "Hadiah untuk 15 Ular Laut.", QuestType.KILL, "serpent", 15, 90_000, 42_000, lv = 82, req = "h_tide3"),
         // ---------------- NPC kemah open world: cari barang, antar, temui ----------------
         q("c_pl1", "camp_plains", "Tas yang Hilang", "Tasku jatuh saat dikejar babi hutan. Cari di padang (titik bercahaya).", QuestType.FIND, "find_plains", 1, 140, 160),
         q("c_pl2", "camp_plains", "Kabar untuk Rowan", "Antar kabar panen dari padang kepada Petani Rowan di Dawnhold.", QuestType.DELIVER, "farmer", 1, 160, 180, req = "c_pl1"),
@@ -311,6 +320,13 @@ object QuestBook {
         QuestDef("q18", "Penjaga Batu", "Hancurkan Gargoyle Batu di Puncak Beku.", QuestType.KILL, "gargoyle", 8, 34_000, 17_000),
         QuestDef("q19", "Pasukan Bayangan", "Pukul mundur pasukan Peri Gelap di Hutan Peri Gelap.", QuestType.KILL, "dark_elf", 10, 40_000, 20_000),
         QuestDef("q20", "Raja Akar", "Kalahkan Nerius, Raja Treant di Labirin Akar.", QuestType.KILL, "nerius", 1, 90_000, 60_000),
+        // ---------------- Floor 4: Tidewater ----------------
+        QuestDef("q21", "Pasang Naik", "Naik Tangga Aincrad ke Floor 4 dan kalahkan Kepiting Karang di Karang Dangkal.", QuestType.KILL, "crab", 10, 110_000, 40_000, rewardBag = mapOf(BagItems.HP_POTION to 20)),
+        QuestDef("q22", "Cahaya di Laguna", "Bersihkan Ubur-ubur Arus dari Laguna Teratai.", QuestType.KILL, "jelly", 10, 120_000, 44_000, rewardBag = mapOf(BagItems.MP_POTION to 20)),
+        QuestDef("q23", "Harta yang Tenggelam", "Pukul mundur Prajurit Sahagin di Teluk Kapal Karam.", QuestType.KILL, "sahagin", 12, 135_000, 50_000),
+        QuestDef("q24", "Benteng Berjalan", "Kalahkan Kura-kura Karang di Lembah Mutiara.", QuestType.KILL, "turtle", 10, 150_000, 56_000),
+        QuestDef("q25", "Tarian Badai", "Taklukkan Ular Laut di Tebing Badai.", QuestType.KILL, "serpent", 12, 170_000, 64_000),
+        QuestDef("q26", "Ratu Pasang", "Kalahkan Thalassa, Ratu Pasang di Labirin Pasang.", QuestType.KILL, "thalassa", 1, 380_000, 180_000),
     ).map { it.copy(category = QuestCategory.MAIN) }
 
     fun get(index: Int): QuestDef? = main.getOrNull(index)

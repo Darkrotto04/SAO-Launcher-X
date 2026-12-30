@@ -496,7 +496,7 @@ data class CharacterState(
 
     /** Tingkat level di atas LV 100: Ascended, Mythic, God Tier (LV 200). */
     /** God Tier (job puncak) baru terbuka setelah semua misi utama Floor 7 selesai; sebelum itu LV 200 tetap Mythic. */
-    val godTierUnlocked: Boolean get() = LevelTier.F7_MAIN_DONE in 1..questIndex
+    val godTierUnlocked: Boolean get() = Fragment.complete(this) && LevelTier.F7_MAIN_DONE in 1..questIndex
 
     val levelTier: LevelTier get() = LevelTier.of(level).let { if (it == LevelTier.GOD && !godTierUnlocked) LevelTier.MYTHIC else it }
 

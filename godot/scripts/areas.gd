@@ -1,5 +1,5 @@
 extends RefCounted
-## Data Floor 1-3 untuk dunia 3D. Sama dengan FieldRegions.kt (2D): nama, level, sub-zona, mini boss,
+## Data Floor 1-4 untuk dunia 3D. Sama dengan FieldRegions.kt (2D): nama, level, sub-zona, mini boss,
 ## boss utama, kolam, posisi di peta dunia (arah gerbang) dan tetangga.
 
 const W := 420.0   # lebar area (m)
@@ -28,10 +28,16 @@ const MOBS := {
 	"dark_elf": {"name": "Peri Gelap", "f": 3, "lv": 54, "hp": 1700, "atk": 165, "def": 60, "exp": 2500, "col": 1250},
 	"golem": {"name": "Golem Kristal", "f": 3, "lv": 56, "hp": 2300, "atk": 160, "def": 85, "exp": 2700, "col": 1350},
 	"nerius": {"name": "Nerius, Raja Treant", "f": 3, "lv": 64, "hp": 6000, "atk": 210, "def": 90, "exp": 8000, "col": 6000},
+	"crab": {"name": "Kepiting Karang", "f": 4, "lv": 70, "hp": 3200, "atk": 215, "def": 105, "exp": 3600, "col": 1600},
+	"jelly": {"name": "Ubur-ubur Arus", "f": 4, "lv": 71, "hp": 2700, "atk": 240, "def": 75, "exp": 3700, "col": 1700},
+	"turtle": {"name": "Kura-kura Karang", "f": 4, "lv": 73, "hp": 4300, "atk": 215, "def": 140, "exp": 4100, "col": 1850},
+	"sahagin": {"name": "Prajurit Sahagin", "f": 4, "lv": 75, "hp": 3600, "atk": 260, "def": 105, "exp": 4500, "col": 2050},
+	"serpent": {"name": "Ular Laut", "f": 4, "lv": 78, "hp": 4200, "atk": 275, "def": 115, "exp": 5000, "col": 2300},
+	"thalassa": {"name": "Thalassa, Ratu Pasang", "f": 4, "lv": 86, "hp": 11000, "atk": 330, "def": 150, "exp": 15000, "col": 11000},
 }
 
 ## Pengali kesulitan per lantai: hp, atk, def, hadiah (sama dengan HARD_* di FieldEngine.kt).
-const HARD := {1: [1.0, 1.0, 1.0, 1.0], 2: [1.2, 1.15, 1.1, 1.2], 3: [1.45, 1.3, 1.2, 1.45]}
+const HARD := {1: [1.0, 1.0, 1.0, 1.0], 2: [1.2, 1.15, 1.1, 1.2], 3: [1.45, 1.3, 1.2, 1.45], 4: [1.7, 1.45, 1.3, 1.7]}
 
 ## Posisi di peta dunia (0..1) untuk arah gerbang.
 const MAP := {
@@ -42,6 +48,8 @@ const MAP := {
 	"MARSH": Vector2(0.80, 0.34), "VALLEY": Vector2(0.48, 0.38), "GORGE": Vector2(0.20, 0.30), "LABYRINTH2": Vector2(0.40, 0.12),
 	"ARCHOS": Vector2(0.50, 0.52), "GLADE": Vector2(0.50, 0.88), "FALLS": Vector2(0.84, 0.70), "MOOR": Vector2(0.16, 0.70),
 	"FROST": Vector2(0.84, 0.30), "HOLLOW": Vector2(0.18, 0.32), "ELFWOOD": Vector2(0.58, 0.18), "LABYRINTH3": Vector2(0.30, 0.10),
+	"TIDEWATER": Vector2(0.50, 0.52), "REEF": Vector2(0.50, 0.88), "LAGOON": Vector2(0.16, 0.70), "WRECK": Vector2(0.84, 0.70),
+	"MANGROVE": Vector2(0.18, 0.32), "PEARL": Vector2(0.84, 0.30), "STORM": Vector2(0.58, 0.18), "LABYRINTH4": Vector2(0.30, 0.10),
 }
 
 const CITY_NAMES := CITIES
@@ -50,6 +58,7 @@ const CITY_NAMES := CITIES
 const STAIRS := {
 	"LAIR>PASTURE": Vector2(0.28, -0.5), "PASTURE>LAIR": Vector2(-0.26, 0.5),
 	"GORGE>GLADE": Vector2(-0.16, -0.5), "GLADE>GORGE": Vector2(-0.20, 0.5),
+	"ELFWOOD>REEF": Vector2(0.10, -0.5), "REEF>ELFWOOD": Vector2(-0.20, 0.5),
 }
 
 const LINKS := [
@@ -60,6 +69,7 @@ const LINKS := [
 	["VALLEY", "MARSH"], ["VALLEY", "GORGE"], ["MESA", "GORGE"], ["GORGE", "LABYRINTH2"], ["GORGE", "GLADE"],
 	["ARCHOS", "GLADE"], ["ARCHOS", "FALLS"], ["ARCHOS", "MOOR"], ["GLADE", "FALLS"], ["GLADE", "MOOR"], ["FALLS", "FROST"],
 	["MOOR", "HOLLOW"], ["FROST", "ELFWOOD"], ["HOLLOW", "ELFWOOD"], ["ELFWOOD", "LABYRINTH3"],
+	["ELFWOOD", "REEF"], ["TIDEWATER", "REEF"], ["TIDEWATER", "LAGOON"], ["TIDEWATER", "WRECK"], ["REEF", "LAGOON"], ["REEF", "WRECK"], ["LAGOON", "MANGROVE"], ["WRECK", "PEARL"], ["MANGROVE", "STORM"], ["PEARL", "STORM"], ["STORM", "LABYRINTH4"],
 ]
 
 ## biome: meadow / lake / highland / forest / hive / lair / dungeon
@@ -219,6 +229,56 @@ const AREAS := {
 		"bosses": [["Penjaga Akar", "golem", 0.25, 0.75, 1, "u_root_helm"], ["Druid Peri Gelap", "dark_elf", 0.65, 0.55, 1, "u_druid_tome"], ["Golem Lumut Purba", "golem", 0.25, 0.35, 1, "u_moss_mail"], ["Nerius, Raja Treant", "nerius", 0.5, 0.08, 2, "u_nerius_staff"]],
 		"hub": [0.925, 0.85],
 	},
+	# ----------------------------------------------------------- Floor 4: Tidewater
+	"REEF": {
+		"name": "Karang Dangkal", "lv": [70, 75], "biome": "reef", "amp": 4.0, "trees": 0.35, "flowers": 0.3, "grass": 0.35,
+		"mood": "Pantai karang dangkal berair biru kehijauan, pohon kelapa, dan Tangga Aincrad dari Floor 3.",
+		"zones": [["Pantai Koral", 0.40, 0.74, "crab", 0.05], ["Laguna Biru", 0.74, 0.44, "jelly", 0.45], ["Gua Kerang", 0.26, 0.28, "crab", 0.9]],
+		"bosses": [["Kepiting Raja Koral", "crab", 0.18, 0.84, 1, "u_coral_shield"], ["Ubur-ubur Biru", "jelly", 0.88, 0.56, 1, "u_jelly_orb"], ["Cangkang Besi", "crab", 0.12, 0.14, 1, "u_ironshell_mail"]],
+		"pond": [0.62, 0.24, 46.0, 28.0], "hub": [0.52, 0.52],
+	},
+	"LAGOON": {
+		"name": "Laguna Teratai", "lv": [72, 78], "biome": "lagoon", "amp": 4.0, "trees": 0.8, "flowers": 0.9, "grass": 1.0,
+		"mood": "Laguna tenang penuh teratai raksasa, rumpun bambu, dan kuil air di atas panggung batu.",
+		"zones": [["Kolam Teratai", 0.64, 0.74, "jelly", 0.1], ["Tepian Bambu", 0.32, 0.64, "turtle", 0.5], ["Kuil Air", 0.64, 0.20, "sahagin", 0.9]],
+		"bosses": [["Penari Laguna", "jelly", 0.84, 0.84, 1, "u_lagoon_ring"], ["Kura-kura Teratai", "turtle", 0.14, 0.78, 1, "u_lotus_plate"], ["Pendeta Sahagin", "sahagin", 0.86, 0.14, 1, "u_tide_staff"]],
+		"pond": [0.36, 0.28, 50.0, 28.0], "hub": [0.52, 0.50],
+	},
+	"MANGROVE": {
+		"name": "Hutan Bakau", "lv": [75, 81], "biome": "mangrove", "amp": 3.0, "trees": 1.5, "flowers": 0.3, "grass": 0.8,
+		"mood": "Hutan bakau berakar tunjang, air payau gelap, dan kunang-kunang di antara kabut pasang.",
+		"zones": [["Akar Tunjang", 0.62, 0.72, "sahagin", 0.1], ["Lumpur Pasang", 0.30, 0.60, "crab", 0.5], ["Sarang Ular", 0.62, 0.24, "serpent", 0.9]],
+		"bosses": [["Penombak Bakau", "sahagin", 0.82, 0.84, 1, "u_mangrove_spear"], ["Capit Lumpur", "crab", 0.14, 0.76, 1, "u_mudclaw_mace"], ["Ular Akar Bakau", "serpent", 0.84, 0.12, 1, "u_mangrove_whip"]],
+		"pond": [0.36, 0.28, 44.0, 26.0], "hub": [0.50, 0.48],
+	},
+	"WRECK": {
+		"name": "Teluk Kapal Karam", "lv": [77, 83], "biome": "wreck", "amp": 5.0, "trees": 0.3, "flowers": 0.2, "grass": 0.5,
+		"mood": "Teluk berkabut tempat puluhan kapal karam. Harta mereka dijaga perompak sahagin.",
+		"zones": [["Pantai Bangkai", 0.38, 0.74, "sahagin", 0.1], ["Palka Tenggelam", 0.70, 0.66, "jelly", 0.5], ["Haluan Emas", 0.36, 0.26, "sahagin", 0.9]],
+		"bosses": [["Perompak Sisik", "sahagin", 0.16, 0.84, 1, "u_corsair_dagger"], ["Ubur-ubur Palka", "jelly", 0.88, 0.80, 1, "u_hold_core"], ["Juru Meriam Sahagin", "sahagin", 0.14, 0.14, 1, "u_cannoneer_helm"], ["Kapten Dagan", "sahagin", 0.82, 0.18, 2, "u_dagan_claymore"]],
+		"pond": [0.60, 0.30, 40.0, 24.0], "hub": [0.50, 0.50],
+	},
+	"PEARL": {
+		"name": "Lembah Mutiara", "lv": [79, 85], "biome": "pearl", "amp": 6.0, "trees": 0.0, "flowers": 0.3, "grass": 0.4,
+		"mood": "Dasar laut yang mengering: kerang raksasa bermutiara, menara koral, dan hutan rumput laut.",
+		"zones": [["Dasar Kering", 0.38, 0.72, "turtle", 0.1], ["Taman Koral", 0.72, 0.58, "crab", 0.5], ["Istana Kerang", 0.36, 0.24, "turtle", 0.9]],
+		"bosses": [["Penjaga Mutiara", "turtle", 0.16, 0.84, 1, "u_pearl_amulet"], ["Kepiting Mutiara", "crab", 0.90, 0.70, 1, "u_pearl_bow"], ["Kura-kura Purba", "turtle", 0.12, 0.14, 1, "u_ancient_shell"]],
+		"hub": [0.52, 0.50],
+	},
+	"STORM": {
+		"name": "Tebing Badai", "lv": [82, 88], "biome": "storm", "amp": 7.0, "trees": 0.3, "flowers": 0.0, "grass": 0.7,
+		"mood": "Tebing hitam disambar petir tanpa henti. Hujan deras, menara penangkal petir, dan ombak di kejauhan.",
+		"zones": [["Lereng Hujan", 0.40, 0.74, "serpent", 0.1], ["Menara Petir", 0.74, 0.50, "jelly", 0.5], ["Puncak Guntur", 0.36, 0.26, "serpent", 0.9]],
+		"bosses": [["Ular Petir", "serpent", 0.14, 0.86, 1, "u_thunder_dagger"], ["Ubur-ubur Badai", "jelly", 0.90, 0.62, 1, "u_storm_robe"], ["Ular Karang Hitam", "serpent", 0.16, 0.14, 1, "u_blackreef_boots"], ["Raijura, Naga Badai", "serpent", 0.80, 0.18, 2, "u_raijura_staff"]],
+		"hub": [0.52, 0.54],
+	},
+	"LABYRINTH4": {
+		"name": "Labirin Pasang", "lv": [86, 92], "biome": "dungeon", "tone": "tide", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
+		"mood": "Labirin karang biru yang bergema suara ombak. Thalassa menunggu di ruang utara.",
+		"zones": [["Lorong Luar", 0.55, 0.75, "turtle", 0.2], ["Lorong Tengah", 0.45, 0.55, "sahagin", 0.55], ["Ruang Penjaga", 0.55, 0.35, "serpent", 0.9]],
+		"bosses": [["Penjaga Pasang", "turtle", 0.25, 0.75, 1, "u_tideguard_shield"], ["Penyihir Pasang", "sahagin", 0.65, 0.55, 1, "u_tidemage_orb"], ["Ular Palung", "serpent", 0.25, 0.35, 1, "u_abyss_mail"], ["Thalassa, Ratu Pasang", "thalassa", 0.5, 0.08, 2, "u_thalassa_trident"]],
+		"hub": [0.925, 0.85],
+	},
 }
 
 static func is_field(id: String) -> bool:
@@ -227,7 +287,7 @@ static func is_field(id: String) -> bool:
 ## Kota yang punya versi 3D.
 const CITIES := {
 	"TOWN": "Kota Dawnhold", "PORT": "Pelabuhan Marisa", "FORTRESS": "Benteng Ironcrest", "SYLVARIA": "Desa Sylvaria",
-	"URBUS": "Kota Urbus", "ARCHOS": "Archos Citadel",
+	"URBUS": "Kota Urbus", "ARCHOS": "Archos Citadel", "TIDEWATER": "Kota Tidewater",
 }
 
 static func is_city(id: String) -> bool:
@@ -286,7 +346,7 @@ static func boss_stats(mob: String, name: String, level: int, rank: int, drop: S
 	if rank == 2:
 		s["hp"] *= 16; s["atk"] = int(s["atk"] * 1.8); s["def"] = int(s["def"] * 1.5); s["exp"] *= 15; s["col"] *= 15
 		s["dropChance"] = 0.35
-		if mob in ["taurus_king", "nerius"]:
+		if mob in ["taurus_king", "nerius", "thalassa"]:
 			s["final"] = 3 if mob == "taurus_king" else 4      # jumlah fase
 			s["hp"] = int(s["hp"] * 1.5)
 			s["atk"] = int(s["atk"] * 1.2)

@@ -13,6 +13,9 @@ const MOBS := {
 	"scorpion": ["scorpion", 1.80, "bug", 0.4, 0.4], "spider": ["spider", 1.35, "bug", 0.8, 0.5], "taurus": ["taurus", 2.20, "biped", 0.8, 0.4],
 	"taurus_king": ["taurus", 2.20, "biped", 0.8, 0.4], "nepenthes": ["nepenthes", 2.10, "plant", 0.45, 0.3], "wisp": ["wisp", 2.10, "ghost", 0.4, 0.0],
 	"gargoyle": ["gargoyle", 2.00, "biped", 0.95, 1.2], "golem": ["ice_golem", 2.45, "biped", 0.5, 1.0], "nerius": ["nerius", 3.55, "biped", 0.95, 0.8],
+	# Floor 4
+	"crab": ["crab", 1.05, "bug", 0.45, 0.6], "jelly": ["jelly", 2.10, "drift", 0.3, 0.0], "turtle": ["turtle", 1.55, "quad", 0.8, 0.8],
+	"sahagin": ["sahagin", 1.95, "biped", 0.4, 0.5], "serpent": ["serpent", 2.20, "serpent", 0.35, 0.5], "thalassa": ["thalassa", 3.70, "kraken", 0.4, 0.4],
 }
 ## Titik tempel zirah: kepala [tulang, puncak kepala, jari], bahu [tulang, posisi, jari, arah], punggung [[tulang, posisi, jari]...], tangan [tulang, posisi]
 const ANCHOR := {
@@ -26,6 +29,12 @@ const ANCHOR := {
 	"wisp": {"head": ["Head", Vector3(0, 1.68, 0.04), 0.14], "sh": ["Arm?", Vector3(0.26, 1.16, 0), 0.13, Vector3(0.8, 1, 0)], "back": [], "hand": Vector3(0.58, 0.74, 0.20)},
 	"gargoyle": {"head": ["Head", Vector3(0, 1.80, 0.26), 0.13], "sh": ["Arm?", Vector3(0.39, 1.49, 0.08), 0.16, Vector3(0.75, 1, 0)], "back": [], "hand": Vector3(0.56, 0.60, 0.32)},
 	"ice_golem": {"head": ["Head", Vector3(0, 2.27, 0.28), 0.20], "sh": ["Arm?", Vector3(0.78, 2.12, 0.0), 0.26, Vector3(0.6, 1, 0)], "back": [], "hand": Vector3(0.96, 0.52, 0.32)},
+	"crab": {"head": ["Head", Vector3(0, 0.98, 0.44), 0.17], "sh": ["Claw?", Vector3(0.80, 0.96, 1.05), 0.20, Vector3(0.4, 1, 0)], "back": [["Root", Vector3(0, 1.02, 0.12), 0.34], ["Root", Vector3(0, 0.98, -0.25), 0.30]]},
+	"jelly": {"head": ["Root", Vector3(0, 2.08, 0), 0.24], "sh": ["Root", Vector3(0.50, 1.80, 0), 0.20, Vector3(0.8, 1, 0)], "back": []},
+	"turtle": {"head": ["Head", Vector3(0, 1.00, 1.16), 0.15], "sh": ["LegF?", Vector3(0.66, 0.62, 0.58), 0.24, Vector3(1, 0.6, 0)], "back": [["Root", Vector3(0, 1.40, 0.05), 0.34], ["Root", Vector3(0, 1.36, -0.42), 0.32]]},
+	"sahagin": {"head": ["Head", Vector3(0, 1.84, 0.20), 0.15], "sh": ["Arm?", Vector3(0.38, 1.48, 0.03), 0.16, Vector3(0.75, 1, 0)], "back": [], "hand": Vector3(0.58, 0.62, 0.28)},
+	"serpent": {"head": ["Head", Vector3(0, 2.02, 0.32), 0.14], "sh": ["Chest", Vector3(0.24, 0.78, 0.30), 0.18, Vector3(1, 0.7, 0)], "back": []},
+	"thalassa": {"head": ["Head", Vector3(0, 3.38, 0.08), 0.24], "sh": ["Arm?", Vector3(0.50, 2.70, 0.02), 0.22, Vector3(0.75, 1, 0)], "back": [], "hand": Vector3(0.93, 1.42, 0.50)},
 	"nerius": {"head": ["Head", Vector3(0, 3.16, 0.14), 0.24], "sh": ["Arm?", Vector3(0.70, 2.62, 0.0), 0.30, Vector3(0.7, 1, 0)], "back": [], "hand": Vector3(1.22, 0.75, 0.42)},
 }
 ## nama boss → tint (pengali kulit), zirah, tema senjata, senjata kanan/kiri, tingkat zirah, mahkota, pendar
@@ -74,6 +83,31 @@ const BOSS := {
 	"Golem Penjaga Gerbang": {"tint": "c8b8d8", "armor": "4a3a6a", "th": "SHADOW", "pad": 3, "crown": 1, "glow": "9a5aff"},
 	"Penjaga Akar": {"tint": "b8c890", "armor": "5a4a2a", "th": "MOSS", "pad": 2, "crystal": "8aff6a"},
 	"Golem Lumut Purba": {"tint": "90b878", "armor": "4a5a2a", "th": "MOSS", "pad": 3, "crown": 2, "crystal": "aaff5a"},
+	# Floor 4
+	"Kepiting Raja Koral": {"tint": "ffb0a0", "armor": "c98a2e", "th": "GOLD", "pad": 2, "crown": 3},
+	"Ubur-ubur Biru": {"tint": "80c0ff", "armor": "3a6ab8", "th": "FROST", "pad": 1, "crown": 2, "glow": "5ab0ff"},
+	"Cangkang Besi": {"tint": "8a94a8", "armor": "5a6474", "th": "STEEL", "pad": 3},
+	"Penari Laguna": {"tint": "ffb0e8", "armor": "b86aa8", "th": "HOLY", "pad": 1, "crown": 3, "glow": "ff90dc"},
+	"Kura-kura Teratai": {"tint": "b8ffb0", "armor": "4a8a5a", "th": "MOSS", "pad": 2, "crown": 2},
+	"Pendeta Sahagin": {"tint": "c0a0ff", "armor": "5a3a8a", "th": "SHADOW", "r": "Scythe", "pad": 1, "crown": 2, "glow": "b070ff"},
+	"Penombak Bakau": {"tint": "a0d890", "armor": "4a5a2a", "th": "MOSS", "r": "Spear", "l": "Shield_Round", "pad": 2},
+	"Capit Lumpur": {"tint": "9a8868", "armor": "4a3a24", "th": "IRON", "pad": 2},
+	"Ular Akar Bakau": {"tint": "90c070", "armor": "4a5a2a", "th": "MOSS", "pad": 2, "crown": 1, "glow": "a0ff4a"},
+	"Perompak Sisik": {"tint": "d8c090", "armor": "6b4a2a", "th": "IRON", "r": "Axe_Small", "l": "Axe_Small", "pad": 1},
+	"Ubur-ubur Palka": {"tint": "a0ffb0", "armor": "3a8a5a", "th": "MOSS", "pad": 1, "glow": "5aff8a"},
+	"Juru Meriam Sahagin": {"tint": "b0b8c8", "armor": "4a5260", "th": "STEEL", "r": "Hammer_Double", "pad": 3},
+	"Kapten Dagan": {"tint": "ff9a80", "armor": "c98a1e", "th": "GOLD", "r": "Claymore", "l": "", "pad": 3, "crown": 3, "glow": "ff5a2a"},
+	"Penjaga Mutiara": {"tint": "f0e8ff", "armor": "b8b0d8", "th": "HOLY", "pad": 2, "crown": 2, "crystal": "f0e0ff"},
+	"Kepiting Mutiara": {"tint": "e8e0ff", "armor": "a8a0c8", "th": "HOLY", "pad": 2, "glow": "e0d0ff", "crystal": "e8d8ff"},
+	"Kura-kura Purba": {"tint": "b0a088", "armor": "6a5a3a", "th": "BRONZE", "pad": 3, "crown": 3},
+	"Ular Petir": {"tint": "ffe890", "armor": "b8932e", "th": "GOLD", "pad": 2, "crown": 2, "glow": "ffe03a"},
+	"Ubur-ubur Badai": {"tint": "b090ff", "armor": "5a3a9a", "th": "SHADOW", "pad": 1, "crown": 2, "glow": "b07aff"},
+	"Ular Karang Hitam": {"tint": "606a80", "armor": "2a2a3a", "th": "BLOOD", "pad": 3, "glow": "ff3a4a"},
+	"Raijura, Naga Badai": {"tint": "a0c8ff", "armor": "3a4a8a", "th": "FROST", "pad": 3, "crown": 3, "glow": "7ad0ff", "crystal": "8ae0ff"},
+	"Penjaga Pasang": {"tint": "80b8d8", "armor": "2a5a7a", "th": "FROST", "pad": 3, "crown": 1},
+	"Penyihir Pasang": {"tint": "90e0ff", "armor": "2a5a8a", "th": "FROST", "r": "Scythe", "pad": 1, "crown": 2, "glow": "5ae0ff"},
+	"Ular Palung": {"tint": "7080c0", "armor": "2a2a5a", "th": "SHADOW", "pad": 2, "crown": 2, "glow": "6a7aff"},
+	"Thalassa, Ratu Pasang": {"tint": "e8f8ff", "armor": "d8a02a", "th": "GOLD", "r": "Spear", "pad": 3, "glow": "5affee"},
 	"Nerius, Raja Treant": {"tint": "ffe8c8", "armor": "8a6a2a", "th": "GOLD", "pad": 2, "crown": 3, "glow": "b0ff4a"},
 }
 
@@ -167,16 +201,18 @@ func _make(id: String, height: float, o: Dictionary) -> void:
 	for i in mesh_node.mesh.get_surface_count():
 		var nm := str(mesh_node.mesh.surface_get_material(i).resource_name)
 		if nm == "Glow":
-			mesh_node.set_surface_override_material(i, _glow_mat(tint if id == "wisp" else gl, id == "wisp"))
+			mesh_node.set_surface_override_material(i, _glow_mat(tint if id in ["wisp", "jelly"] else gl, id in ["wisp", "jelly"]))
 		else:
 			mesh_node.set_surface_override_material(i, _skin(id, tint, nm == "Horn"))
-	if id == "wisp":
+	if id in ["wisp", "jelly"]:
 		lift = 0.35
 	if id == "nerius":
 		_foliage()
 	if o.is_empty():
 		if id == "taurus":
 			_weapon("R", "Axe", "IRON")
+		elif id == "sahagin":
+			_weapon("R", "Spear", "BRONZE")
 		return
 	_dress(str(d[0]), o)
 
@@ -396,7 +432,14 @@ func animate(t: float, cyc: float, w: float, wind: float) -> void:
 					var ph := cyc * 1.6 + i * PI * 0.5 + (0.0 if s == "L" else PI)
 					var lash := wind * 0.7 if mob == "spider" and i == 0 else 0.0
 					_r("Bug%d%s" % [i, s], Vector3(0, -sin(ph) * 0.30 * w * g - lash * g * 0.5, (maxf(0.0, cos(ph)) * 0.28 * w + sin(t * 1.5 + i) * 0.02 + lash) * g))
-			if mob == "scorpion":
+			if mob == "crab":
+				# kepiting berjalan menyamping sambil mengangkat capit
+				_r("Head", Vector3(sin(t * 1.3) * 0.08, sin(t * 0.8) * 0.12, 0))
+				for s in ["L", "R"]:
+					var g := 1.0 if s == "L" else -1.0
+					_r("Arm" + s, Vector3(-0.15 - wind * 0.9 + sin(t * 1.6 + g) * 0.08, -wind * 0.25 * g, 0))
+					_r("Claw" + s, Vector3(-0.20 + sin(t * 2.1 + g) * 0.10 + sin(wind * PI) * 0.7, sin(t * 1.4) * 0.12 * g - wind * 0.4 * g, 0))
+			elif mob == "scorpion":
 				for i in 4:
 					_r("Tail%d" % (i + 1), Vector3(sin(t * 1.6 - i * 0.5) * 0.06 + (-0.28 * sin(wind * PI) + 0.42 * wind) * (1.0 if i > 0 else 0.6), sin(t * 1.1 - i * 0.6) * 0.08, 0))
 				for s in ["L", "R"]:
@@ -406,6 +449,40 @@ func animate(t: float, cyc: float, w: float, wind: float) -> void:
 			else:
 				_r("Tail1", Vector3(sin(t * 1.8) * 0.06 - 0.08 * w + wind * 0.25, sin(cyc * 1.6) * 0.06 * w, 0))
 				_r("Head", Vector3(-wind * 0.4 + sin(t * 1.4) * 0.05, 0, 0))
+		"drift":
+			# ubur-ubur: payung berdenyut, tentakel tertinggal di belakang
+			var pulse := sin(t * 2.4)
+			_y(lift + sin(t * 1.2) * 0.18 + maxf(0.0, pulse) * 0.10 + wind * 0.25, wind * 0.4)
+			_r("Root", Vector3(0.30 * w + wind * 0.45, sin(t * 0.7) * 0.2, sin(t * 1.0) * 0.07))
+			sk.set_bone_pose_scale(_b["Root"], Vector3(1.0 - pulse * 0.07, 1.0 + pulse * 0.06, 1.0 - pulse * 0.07))
+			for i in 3:
+				_r("Tail%d" % (i + 1), Vector3(0.22 * w + sin(t * 2.0 - i * 0.8) * 0.14 - wind * 0.5, 0, sin(t * 1.5 - i * 0.9) * 0.16))
+		"serpent":
+			var sl := sin(cyc * 1.2)
+			_y(sin(t * 1.6) * 0.02, wind * 0.25)
+			_r("Root", Vector3(0, sl * 0.10 * w, 0))
+			_r("Chest", Vector3(0.18 * w + sin(t * 1.3) * 0.05 - sin(wind * PI) * 0.35 + wind * 0.35, -sl * 0.18 * w, sin(t * 0.9) * 0.10))
+			_r("Neck", Vector3(-0.10 * w + sin(t * 1.3 - 0.7) * 0.08 + wind * 0.55, sin(t * 0.8) * 0.12, sin(t * 0.9 - 0.8) * 0.12))
+			_r("Head", Vector3(-0.08 * w - sin(t * 1.3 - 1.2) * 0.10 - wind * 0.55, sin(t * 0.7) * 0.15 * (1.0 - w), 0))
+			for i in 6:
+				_r("Tail%d" % (i + 1), Vector3(0, sin(cyc * 1.2 - i * 0.9) * 0.34 * w + sin(t * 1.1 - i * 0.7) * 0.07, 0))
+		"kraken":
+			_y(sin(t * 1.3) * 0.06 + absf(sin(cyc * 0.6)) * 0.10 * w + wind * 0.15, wind * 0.2)
+			_r("Root", Vector3(0.05 * w, sin(cyc * 0.6) * 0.08 * w, 0))
+			_r("Chest", Vector3(sin(t * 1.3) * 0.03 + wind * 0.28 - sin(wind * PI) * 0.35, sin(t * 0.6) * 0.10 + wind * 0.3, 0))
+			_r("Head", Vector3(sin(t * 1.1) * 0.04 - wind * 0.1, sin(t * 0.5) * 0.16, 0))
+			for s in ["L", "R"]:
+				var g := 1.0 if s == "L" else -1.0
+				var hit := wind if s == "R" else wind * 0.6
+				_r("Arm" + s, Vector3(sin(t * 1.2 + g) * 0.08 - hit * 2.2, 0, g * (0.10 + sin(t * 1.4) * 0.05 + hit * 0.25)))
+				_r("Fore" + s, Vector3(-0.30 - hit * 0.7, 0, 0))
+			for i in 8:
+				var a := i * PI / 4.0 + PI / 8.0
+				var axis := Vector3(cos(a), 0, -sin(a))
+				var wave := sin(t * 1.6 + i * 1.1) * 0.12 + sin(cyc * 0.6 + i * PI) * 0.28 * w
+				var lash := maxf(0.0, cos(a)) * wind * 0.9
+				sk.set_bone_pose_rotation(_b["Ten%da" % i], Quaternion(axis, -maxf(wave, -0.05) - lash) * Quaternion(Vector3.UP, sin(t * 1.1 + i * 2.0) * 0.14))
+				sk.set_bone_pose_rotation(_b["Ten%db" % i], Quaternion(axis, sin(t * 1.9 + i * 1.7) * 0.16 - lash * 0.7) * Quaternion(Vector3.UP, sin(t * 1.4 + i) * 0.22))
 		"plant":
 			_y(sin(t * 1.4) * 0.03 + absf(sin(cyc)) * 0.06 * w)
 			_r("Root", Vector3(wind * 0.2, 0, sin(cyc) * 0.08 * w))

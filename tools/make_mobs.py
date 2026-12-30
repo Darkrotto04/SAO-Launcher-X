@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Monster Floor 2-3 (karya sendiri): badan organik dari gabungan halus elips/kapsul (SDF + marching cubes),
+"""Monster Floor 2-4 (karya sendiri): badan organik dari gabungan halus elips/kapsul (SDF + marching cubes),
 warna di vertex, rangka dan bobot kulit dihitung dari jarak ke tulang. Animasinya dibuat di mob_rig.gd.
 
 Pemakaian: make_mobs.py godot/monsters [nama ...]
@@ -751,7 +751,346 @@ def nerius():
     return m
 
 
-ALL = {f.__name__: f for f in (bull, toad, lizard, scorpion, spider, taurus, nepenthes, wisp, gargoyle, golem, nerius)}
+# ---------------------------------------------------------------- Floor 4
+
+def crab():
+    """Kepiting karang: tempurung lebar berkoral, capit besar, delapan kaki."""
+    m = Mob(0.05)
+    m.bone("Root", None, (0, 0.62, 0), (0, 0.62, -0.2), 0.5)
+    for s, sd in ((1, "L"), (-1, "R")):
+        m.bone("Arm" + sd, "Root", (s * 0.56, 0.62, 0.42), (s * 0.92, 0.72, 0.78), 0.12)
+        m.bone("Claw" + sd, "Arm" + sd, (s * 0.92, 0.72, 0.78), (s * 0.66, 0.74, 1.35), 0.2)
+    m.bone("Head", "Root", (0, 0.70, 0.52), (0, 0.80, 0.62), 0.12)
+
+    def body(P):
+        Q = ax(P)
+        d = ell(Q, (0, 0.66, 0.02), (0.82, 0.34, 0.60))
+        d = smin(d, ell(Q, (0, 0.50, 0.06), (0.66, 0.24, 0.50)), 0.10)
+        d = smin(d, ell(Q, (0, 0.62, 0.50), (0.36, 0.17, 0.16)), 0.08)
+        for i in range(5):                                                         # duri tepi tempurung
+            a = 0.35 + i * 0.38
+            d = smin(d, cap(Q, (0.76 * np.sin(a), 0.70, 0.52 * np.cos(a)), (0.94 * np.sin(a), 0.74, 0.66 * np.cos(a)), 0.07, 0.018), 0.05)
+        d = smin(d, union(cap(Q, (0.56, 0.60, 0.42), (0.92, 0.72, 0.76), 0.12, 0.11), cap(Q, (0.92, 0.72, 0.76), (0.84, 0.74, 0.98), 0.11, 0.16), k=0.05), 0.05)
+        d = smin(d, ell(Q, (0.76, 0.76, 1.10), (0.25, 0.22, 0.30)), 0.06)
+        lower = cap(Q, (0.66, 0.68, 1.28), (0.46, 0.68, 1.60), 0.10, 0.02)
+        upper = cap(Q, (0.84, 0.80, 1.30), (0.56, 0.80, 1.70), 0.14, 0.025)
+        d = smin(d, smin(lower, upper, 0.01), 0.05)
+        bump = np.maximum(noise(P, 11, 5) - 0.05, 0) * np.clip((P[..., 1] - 0.62) * 5, 0, 1)
+        return d - 0.09 * bump
+
+    def col(v, n):
+        c = lerp(np.tile([0.62, 0.16, 0.10], (len(v), 1)), [0.88, 0.36, 0.18], 0.5 + 0.5 * noise(v, 5, 4))
+        c = lerp(c, [0.18, 0.42, 0.46], np.clip((v[:, 1] - 0.80) * 5, 0, 1) * spots(v, 4, 3, -0.1, 0.35))
+        c = lerp(c, [0.95, 0.80, 0.62], np.clip((0.52 - v[:, 1]) * 5, 0, 1))
+        return lerp(c, [0.16, 0.05, 0.06], np.clip((v[:, 2] - 1.42) * 6, 0, 1))
+    m.skin(body, (-1.25, 0.1, -0.85), (1.25, 1.12, 1.80), col)
+    for i, (z, fz) in enumerate(((0.28, 0.62), (0.05, 0.16), (-0.20, -0.32), (-0.40, -0.80))):
+        bug_leg(m, "Bug%d" % i, (0.58, 0.56, z), (1.05, 0.86, (z + fz) * 0.55), (1.32, 0.02, fz), 0.075, (0.78, 0.30, 0.16))
+    rng = np.random.default_rng(4)
+    for x, z, h in ((0.30, -0.10, 0.44), (-0.22, 0.10, 0.34), (-0.42, -0.22, 0.40), (0.06, -0.32, 0.50)):   # koral di punggung
+        for k in range(5):
+            a, t = rng.uniform(0, 6.28), rng.uniform(0.15, 0.5)
+            q = V3([x, 0.92, z])
+            e = q + V3([np.sin(a) * t * h, h * rng.uniform(0.7, 1.1), np.cos(a) * t * h])
+            m.tube([q, (q + e) / 2 + V3([0, 0.03, 0]), e], [0.055, 0.042, 0.030], (0.98, 0.45, 0.55) if k % 2 else (0.98, 0.72, 0.40), 0, "Root", 6)
+    for s in (1, -1):
+        m.tube([(s * 0.13, 0.72, 0.56), (s * 0.17, 0.96, 0.66)], [0.035, 0.03], (0.80, 0.34, 0.20), 0, "Head", 6)
+    eyes(m, (0.175, 1.00, 0.67), 0.062, (0.25, 0.95, 1.0), "Head")
+    return m
+
+
+def jelly():
+    """Ubur-ubur arus: payung tembus cahaya, tepi berenda, tentakel panjang."""
+    m = Mob(0.045)
+    m.bone("Root", None, (0, 1.62, 0), (0, 1.85, 0), 0.5)
+    m.bone("Tail1", "Root", (0, 1.30, 0), (0, 0.95, 0), 0.22)
+    m.bone("Tail2", "Tail1", (0, 0.95, 0), (0, 0.45, 0), 0.16)
+    m.bone("Tail3", "Tail2", (0, 0.45, 0), (0, 0.05, 0), 0.10)
+
+    def bell(P):
+        r = np.sqrt(P[..., 0] ** 2 + P[..., 2] ** 2)
+        a = np.arctan2(P[..., 0], P[..., 2])
+        d = ell(P, (0, 1.50, 0), (0.66, 0.60, 0.66))
+        d = np.maximum(d, -ell(P, (0, 1.36, 0), (0.58, 0.50, 0.58)))
+        d = np.maximum(d, 1.36 + 0.05 * np.cos(a * 10) - P[..., 1])
+        return d + 0.012 * np.cos(a * 10) * np.clip(r * 2, 0, 1)
+    m.skin(bell, (-0.8, 1.2, -0.8), (0.8, 2.2, 0.8), lambda v, n: lerp(np.tile([0.16, 0.42, 0.95], (len(v), 1)), [0.75, 0.55, 1.0], np.clip((v[:, 1] - 1.35) * 1.4, 0, 1) * (0.7 + 0.3 * noise(v, 5, 2))))
+    m.parts[-1][4] = 2
+
+    def heart(P):
+        d = ell(P, (0, 1.52, 0), (0.26, 0.24, 0.26))
+        for k in range(4):
+            a = k * np.pi / 2 + 0.4
+            d = smin(d, ell(P, (0.20 * np.sin(a), 1.56, 0.20 * np.cos(a)), (0.14, 0.12, 0.14)), 0.05)
+        return d
+    m.skin(heart, (-0.5, 1.2, -0.5), (0.5, 1.85, 0.5), lambda v, n: np.tile([1.0, 0.62, 0.85], (len(v), 1)))
+    m.parts[-1][4] = 2
+    m.parts[-1][5] = "Root"
+    for k in range(12):                                                            # tentakel halus di tepi
+        a = k * np.pi / 6
+        x, z = np.sin(a), np.cos(a)
+        L = 1.05 + 0.25 * ((k * 7) % 3)
+        pts = [(x * (0.58 + 0.07 * np.sin(q * 5 + k)), 1.38 - q * L, z * (0.58 + 0.07 * np.sin(q * 5 + k))) for q in np.linspace(0, 1, 8)]
+        m.tube(pts, np.linspace(0.026, 0.006, 8), (0.45, 0.75, 1.0), 2, None, 5)
+    for k in range(4):                                                             # lengan mulut berenda
+        a = k * np.pi / 2 + 0.7
+        x, z = np.sin(a), np.cos(a)
+        pts = [(x * (0.16 + 0.05 * np.sin(q * 9 + k)), 1.40 - q * 1.18, z * (0.16 + 0.05 * np.cos(q * 8 + k))) for q in np.linspace(0, 1, 10)]
+        m.tube(pts, 0.075 * (1 - np.linspace(0, 1, 10) * 0.8) * (1 + 0.35 * np.sin(np.linspace(0, 22, 10))), (0.95, 0.60, 0.95), 2, None, 7)
+    return m
+
+
+def turtle():
+    """Kura-kura karang: tempurung gunung berlumut dan berkoral, paruh tajam."""
+    m = Mob(0.055)
+    m.bone("Root", None, (0, 0.72, -0.1), (0, 0.72, -0.5), 0.6)
+    m.bone("Head", "Root", (0, 0.70, 0.78), (0, 0.80, 1.35), 0.18)
+    m.bone("Tail1", "Root", (0, 0.45, -0.95), (0, 0.30, -1.35), 0.08)
+    for tag, z in (("F", 0.55), ("B", -0.62)):
+        for s, sd in ((1, "L"), (-1, "R")):
+            m.bone("Leg" + tag + sd, "Root", (s * 0.52, 0.50, z), (s * 0.78, 0.10, z + 0.10), 0.18)
+
+    def body(P):
+        Q = ax(P)
+        shell = ell(Q, (0, 0.78, -0.12), (0.86, 0.62, 0.98))
+        shell = np.maximum(shell, 0.52 - P[..., 1])
+        # sekat tempurung
+        cx = np.abs(np.sin(P[..., 0] * 4.4)) ; cz = np.abs(np.sin(P[..., 2] * 4.0 + 0.6 * np.round(P[..., 0] * 1.4)))
+        shell = shell + 0.045 * np.clip(0.22 - np.minimum(cx, cz), 0, 1) * 4 * np.clip((P[..., 1] - 0.6) * 5, 0, 1)
+        d = smin(shell, ell(Q, (0, 0.50, -0.10), (0.78, 0.22, 0.90)), 0.05)
+        d = smin(d, cap(Q, (0, 0.58, 0.70), (0, 0.74, 1.05), 0.21, 0.18), 0.06)
+        h = union(ell(Q, (0, 0.82, 1.20), (0.21, 0.20, 0.27)), cap(Q, (0, 0.80, 1.36), (0, 0.70, 1.56), 0.13, 0.045), ell(Q, (0.12, 0.93, 1.22), (0.09, 0.05, 0.12)), k=0.05)
+        d = smin(d, h, 0.07)
+        for z in (0.55, -0.62):
+            leg = cap(Q, (0.50, 0.50, z), (0.80, 0.13, z + 0.08), 0.21, 0.16)
+            for a in (-0.4, 0, 0.4):
+                leg = smin(leg, cap(Q, (0.80, 0.08, z + 0.12), (0.80 + 0.2 * np.sin(a), 0.045, z + 0.12 + 0.2 * np.cos(a)), 0.07, 0.03), 0.04)
+            d = smin(d, leg, 0.07)
+        d = smin(d, cap(P, (0, 0.48, -0.95), (0, 0.28, -1.40), 0.10, 0.02), 0.06)
+        return d + 0.014 * noise(P, 9, 3)
+
+    def col(v, n):
+        sh = np.clip((v[:, 1] - 0.55) * 8, 0, 1) * np.clip((0.88 - v[:, 2]) * 8, 0, 1)
+        c = lerp(np.tile([0.24, 0.40, 0.32], (len(v), 1)), [0.42, 0.56, 0.38], 0.5 + 0.5 * noise(v, 7, 4))
+        k = np.minimum(np.abs(np.sin(v[:, 0] * 4.4)), np.abs(np.sin(v[:, 2] * 4.0 + 0.6 * np.round(v[:, 0] * 1.4))))
+        shell = lerp(np.tile([0.13, 0.12, 0.12], (len(v), 1)), [0.44, 0.33, 0.22], np.clip(k * 3 - 0.3, 0, 1))
+        shell = lerp(shell, [0.20, 0.46, 0.30], np.clip(n[:, 1] * 1.6 - 0.6, 0, 1) * spots(v, 4, 6, -0.1, 0.3))
+        return lerp(c, [0, 0, 0], 0 * sh) * (1 - sh[:, None]) + shell * sh[:, None]
+    m.skin(body, (-1.12, -0.05, -1.5), (1.12, 1.50, 1.70), col)
+    rng = np.random.default_rng(8)
+    for x, z, h, c in ((0.28, -0.45, 0.60, (0.95, 0.42, 0.50)), (-0.34, -0.10, 0.52, (0.98, 0.70, 0.35)), (0.16, 0.22, 0.38, (0.55, 0.42, 0.85)), (-0.16, -0.66, 0.48, (0.95, 0.42, 0.50))):
+        for k in range(6):
+            a, t = rng.uniform(0, 6.28), rng.uniform(0.1, 0.5)
+            y = 1.26 - 0.25 * (x * x + z * z)
+            q = V3([x, y, z])
+            e = q + V3([np.sin(a) * t * h, h * rng.uniform(0.6, 1.1), np.cos(a) * t * h])
+            m.tube([q, (q + e) / 2 + V3([0, 0.04, 0]), e], [0.06, 0.048, 0.034], c, 0, "Root", 6)
+    for i in range(3):
+        m.tube([(0.80 + (i - 1) * 0.08, 0.06, 0.80), (0.82 + (i - 1) * 0.10, 0.03, 0.92)], [0.03, 0.004], (0.85, 0.80, 0.65), 1, "LegF?", 5, both=True)
+    eyes(m, (0.165, 0.875, 1.33), 0.035, (0.35, 1.0, 0.85), "Head")
+    return m
+
+
+def sahagin():
+    """Sahagin: prajurit ikan bersirip, rahang bergigi, tangan berselaput."""
+    m = Mob(0.05)
+    sh, el, wr = (0.34, 1.42, 0.04), (0.55, 1.05, 0.02), (0.58, 0.72, 0.22)
+    kn, an = (0.24, 0.48, 0.16), (0.25, 0.12, -0.02)
+    biped_bones(m, 0.86, (0, 1.50, 0.12), sh, el, wr, 0.16, kn, an, (0, 1.66, 0.42), 0.26, 0.09, 0.12)
+    m.bone("Tail1", "Root", (0, 0.80, -0.16), (0, 0.40, -0.62), 0.07)
+
+    def body(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 1.22, 0.02), (0.31, 0.32, 0.23)), ell(Q, (0, 0.92, 0.0), (0.22, 0.24, 0.18)), k=0.12)
+        d = smin(d, union(ell(Q, (0.35, 1.40, 0.03), (0.13, 0.12, 0.13)), cap(Q, sh, el, 0.10, 0.075), cap(Q, el, wr, 0.09, 0.055), ell(Q, (0.58, 0.64, 0.25), (0.06, 0.08, 0.09)), k=0.05), 0.05)
+        d = smin(d, union(cap(Q, (0.15, 0.84, 0), kn, 0.145, 0.09), cap(Q, kn, an, 0.095, 0.055), cap(Q, an, (0.28, 0.035, 0.24), 0.07, 0.05), k=0.04), 0.06)
+        h = union(ell(Q, (0, 1.66, 0.18), (0.20, 0.20, 0.27)), cap(Q, (0, 1.62, 0.34), (0, 1.56, 0.56), 0.15, 0.085), k=0.06)
+        mouth = np.maximum(np.abs(P[..., 1] - 1.535 - 0.10 * (P[..., 2] - 0.3)) - 0.016, 0.30 - P[..., 2])
+        h = np.maximum(h, -mouth)
+        d = smin(d, h, 0.07)
+        d = smin(d, cap(P, (0, 0.82, -0.14), (0, 0.42, -0.62), 0.09, 0.03), 0.06)
+        scale = np.abs(np.sin(P[..., 1] * 26 + np.sin(P[..., 0] * 20) * 0.8))
+        return d + 0.007 * scale
+
+    def col(v, n):
+        c = lerp(np.tile([0.05, 0.26, 0.34], (len(v), 1)), [0.12, 0.50, 0.50], 0.5 + 0.5 * noise(v, 6, 4))
+        c = lerp(c, [0.72, 0.82, 0.62], np.clip(n[:, 2] * 2 - 0.7, 0, 1) * np.clip(1 - np.abs(v[:, 0]) * 4.5, 0, 1) * ((v[:, 1] > 0.72) & (v[:, 1] < 1.5)))
+        return lerp(c, [0.95, 0.45, 0.20], np.clip((0.045 - np.abs(noise(v, 5, 9))) * 14, 0, 1) * 0.6 * np.clip(-n[:, 2] + 0.4, 0, 1))
+    m.skin(body, (-0.78, -0.05, -0.80), (0.78, 1.98, 0.78), col)
+    fin = np.array([0.95, 0.42, 0.22])
+    # sirip punggung dan kepala
+    rows, F = [], []
+    prof = [(1.78, 0.36, 0.05), (1.90, 0.10, 0.34), (1.72, -0.12, 0.42), (1.40, -0.20, 0.34), (1.10, -0.20, 0.24), (0.84, -0.18, 0.10)]
+    for y, z, L in prof:
+        dy = L * (0.75 if y > 1.6 else 0.35)
+        rows += [(0, y, z), (0, y + dy, z - L * 0.75)]
+    for i in range(len(prof) - 1):
+        F += [[2 * i, 2 * i + 1, 2 * i + 2], [2 * i + 1, 2 * i + 3, 2 * i + 2]]
+    C = np.array([fin * (0.55 if i % 2 == 0 else 1.0) for i in range(len(rows))])
+    m.sheet(rows[:6], F[:4], C[:6], "Head")
+    m.sheet(rows[4:], [[a - 4 for a in f] for f in F[4:]], C[4:], "Chest")
+    for s, sd in ((1, "L"), (-1, "R")):
+        m.sheet([(s * 0.18, 1.70, 0.16), (s * 0.44, 1.92, -0.02), (s * 0.50, 1.70, -0.06), (s * 0.40, 1.50, 0.0), (s * 0.17, 1.55, 0.16)], [[0, 1, 2], [0, 2, 3], [0, 3, 4]], [fin * 0.6, fin, fin, fin, fin * 0.6], "Head")
+        m.sheet([(s * 0.58, 1.02, 0.0), (s * 0.82, 0.98, -0.18), (s * 0.60, 0.74, 0.18)], [[0, 1, 2]], [fin * 0.6, fin, fin * 0.7], "Fore" + sd)
+        for k in (-1, 0, 1):
+            m.tube([(s * (0.58 + k * 0.035), 0.60, 0.29), (s * (0.58 + k * 0.05), 0.50, 0.36)], [0.022, 0.003], (0.9, 0.88, 0.75), 1, "Fore" + sd, 5)
+        for k in range(4):
+            z = 0.36 + k * 0.06
+            m.tube([(s * (0.125 - k * 0.018), 1.585, z), (s * (0.12 - k * 0.018), 1.525, z + 0.01)], [0.014, 0.002], (0.96, 0.94, 0.86), 1, "Head", 4)
+    m.sheet([(0, 0.50, -0.52), (0, 0.72, -0.98), (0, 0.42, -0.84), (0, 0.10, -0.96), (0, 0.34, -0.56)], [[0, 1, 2], [0, 2, 4], [4, 2, 3]], [fin * 0.6, fin, fin * 0.8, fin, fin * 0.6], "Tail1")
+    eyes(m, (0.165, 1.715, 0.33), 0.042, (1.0, 0.85, 0.15), "Head")
+    return m
+
+
+def serpent():
+    """Ular laut: leher tegak seperti kobra, badan melingkar di tanah, sirip layar."""
+    m = Mob(0.05)
+    m.bone("Root", None, (0, 0.30, 0.10), (0, 0.30, -0.3), 0.3)
+    m.bone("Chest", "Root", (0, 0.42, 0.30), (0, 1.00, 0.36), 0.22)
+    m.bone("Neck", "Chest", (0, 1.05, 0.34), (0, 1.65, 0.20), 0.20)
+    m.bone("Head", "Neck", (0, 1.78, 0.22), (0, 1.84, 0.80), 0.18)
+    path = [V3(p) for p in ((0, 0.26, 0.10), (0.42, 0.24, -0.30), (0.10, 0.22, -0.85), (-0.42, 0.19, -1.25), (-0.08, 0.15, -1.80), (0.36, 0.11, -2.20), (0.30, 0.10, -2.70))]
+    for i in range(1, len(path)):
+        m.bone("Tail%d" % i, "Root" if i == 1 else "Tail%d" % (i - 1), path[i - 1], path[i], 0.22 - i * 0.025)
+
+    def body(P):
+        d = cap(P, (0, 0.30, 0.12), (0, 0.55, 0.38), 0.27, 0.26)
+        d = smin(d, cap(P, (0, 0.55, 0.38), (0, 1.10, 0.36), 0.26, 0.23), 0.10)
+        d = smin(d, cap(P, (0, 1.10, 0.36), (0, 1.74, 0.20), 0.23, 0.17), 0.10)
+        r = 0.27
+        for i in range(1, len(path)):
+            r2 = max(0.04, 0.27 - i * 0.038)
+            d = smin(d, cap(P, path[i - 1], path[i], r, r2), 0.10)
+            r = r2
+        Q = ax(P)
+        h = union(ell(Q, (0, 1.86, 0.34), (0.20, 0.17, 0.26)), cap(Q, (0, 1.86, 0.46), (0, 1.80, 0.86), 0.15, 0.085), ell(Q, (0.11, 1.97, 0.42), (0.07, 0.05, 0.13)), k=0.05)
+        jaw = cap(Q, (0, 1.70, 0.36), (0, 1.62, 0.76), 0.10, 0.055)
+        h = smin(h, jaw, 0.03)
+        d = smin(d, h, 0.08)
+        ring = np.abs(np.sin(P[..., 1] * 13 + P[..., 2] * 9))
+        return d + 0.012 * ring + 0.006 * noise(P, 13, 3)
+
+    def col(v, n):
+        c = lerp(np.tile([0.04, 0.14, 0.36], (len(v), 1)), [0.06, 0.42, 0.62], 0.5 + 0.5 * noise(v, 5, 4))
+        c = lerp(c, [0.75, 0.88, 0.82], np.clip(n[:, 2] * 2 - 0.8, 0, 1) * (v[:, 1] > 0.35) * (v[:, 1] < 1.72) * np.clip(1 - np.abs(v[:, 0]) * 5, 0, 1))
+        return lerp(c, [0.20, 0.95, 0.95], np.clip((0.05 - np.abs(noise(v, 4, 9))) * 14, 0, 1) * 0.8)
+    m.skin(body, (-0.90, -0.03, -2.85), (0.90, 2.18, 1.02), col)
+    fin = np.array([0.20, 0.85, 0.90])
+    for s in (1, -1):
+        m.sheet([(s * 0.14, 1.92, 0.22), (s * 0.55, 2.22, 0.0), (s * 0.62, 1.92, -0.05), (s * 0.55, 1.62, 0.02), (s * 0.15, 1.70, 0.20)], [[0, 1, 2], [0, 2, 3], [0, 3, 4]], [fin * 0.4, fin, fin, fin, fin * 0.4], "Head")
+        for z in (0.80, 0.70, 0.60):
+            m.tube([(s * 0.075, 1.76, z), (s * 0.075, 1.68, z + 0.01)], [0.018, 0.003], (0.95, 0.95, 0.9), 1, "Head", 5)
+    back = [(1.96, 0.16, "Head"), (1.60, 0.00, "Neck"), (1.20, 0.10, "Neck"), (0.80, 0.12, "Chest")]
+    for (y, z, b), (y2, z2, _) in zip(back, back[1:]):
+        m.sheet([(0, y, z), (0, y + 0.16, z - 0.34), (0, y2, z2), (0, y2 + 0.14, z2 - 0.32)], [[0, 1, 2], [1, 3, 2]], [fin * 0.4, fin, fin * 0.4, fin], b)
+    for i in range(2, 6):
+        a, b = path[i - 1], path[i]
+        m.sheet([a + V3([0, 0.18, 0]), a + V3([0, 0.46 - i * 0.03, -0.1]), b + V3([0, 0.12, 0]), b + V3([0, 0.36 - i * 0.03, -0.1])], [[0, 1, 2], [1, 3, 2]], [fin * 0.4, fin, fin * 0.4, fin], "Tail%d" % i)
+    e = path[-1]
+    m.sheet([e, e + V3([0.0, 0.42, -0.45]), e + V3([0, 0.08, -0.30]), e + V3([0, -0.06, -0.55])], [[0, 1, 2], [0, 2, 3]], [fin * 0.5, fin, fin * 0.8, fin], "Tail6")
+    m.tube(curve((0.10, 2.0, 0.28), (0.18, 2.20, 0.12), (0.16, 2.34, -0.18), 6), np.linspace(0.042, 0.004, 6), (0.85, 0.90, 0.85), 1, "Head", both=True)
+    eyes(m, (0.145, 1.93, 0.52), 0.036, (1.0, 0.80, 0.15), "Head")
+    return m
+
+
+def thalassa():
+    """Thalassa, Ratu Pasang: ratu laut bertopeng karang di atas delapan tentakel. Tinggi ~3.7 m."""
+    m = Mob(0.07)
+    sh, el, wr = (0.46, 2.62, 0.02), (0.82, 2.10, 0.06), (0.92, 1.52, 0.42)
+    m.bone("Root", None, (0, 1.10, 0), (0, 1.30, 0), 0.55)
+    m.bone("Chest", "Root", (0, 1.80, 0), (0, 2.45, 0.02), 0.36)
+    m.bone("Head", "Chest", (0, 2.86, 0.06), (0, 3.25, 0.14), 0.24)
+    for s, sd in ((1, "L"), (-1, "R")):
+        k = V3([s, 1, 1])
+        m.bone("Arm" + sd, "Chest", V3(sh) * k, V3(el) * k, 0.13)
+        m.bone("Fore" + sd, "Arm" + sd, V3(el) * k, V3(wr) * k, 0.12)
+    legs = []
+    for i in range(8):
+        a = i * np.pi / 4 + np.pi / 8
+        dx, dz = np.sin(a), np.cos(a)
+        w = 0.35 if i % 2 else -0.35
+        pts = [V3([dx * 0.35, 1.00, dz * 0.35]), V3([dx * 0.95, 0.62, dz * 0.95]), V3([dx * 1.40 + dz * w * 0.4, 0.20, dz * 1.40 - dx * w * 0.4]), V3([dx * 1.90 + dz * w, 0.12, dz * 1.90 - dx * w]), V3([dx * 2.10 + dz * w * 2.0, 0.30, dz * 2.10 - dx * w * 2.0])]
+        legs.append(pts)
+        m.bone("Ten%da" % i, "Root", pts[0], pts[1], 0.20)
+        m.bone("Ten%db" % i, "Ten%da" % i, pts[1], pts[3], 0.13)
+
+    def body(P):
+        Q = ax(P)
+        d = ell(P, (0, 1.12, 0), (0.62, 0.42, 0.62))
+        d = smin(d, ell(Q, (0, 1.62, 0), (0.30, 0.42, 0.25)), 0.22)
+        d = smin(d, ell(Q, (0, 2.36, 0.0), (0.40, 0.42, 0.27)), 0.18)
+        d = smin(d, ell(Q, (0.17, 2.40, 0.20), (0.18, 0.16, 0.13)), 0.05)
+        d = smin(d, cap(Q, (0, 2.66, 0.0), (0, 2.92, 0.06), 0.14, 0.12), 0.07)
+        d = smin(d, ell(Q, (0, 3.10, 0.10), (0.22, 0.28, 0.24)), 0.06)
+        d = smin(d, union(cap(Q, sh, el, 0.14, 0.10), cap(Q, el, wr, 0.105, 0.075), ell(Q, (0.93, 1.44, 0.47), (0.08, 0.10, 0.10)), k=0.05), 0.07)
+        for pts in legs:
+            r = 0.27
+            t = None
+            for q in range(1, 5):
+                r2 = [0.27, 0.20, 0.145, 0.09, 0.03][q]
+                c = cap(P, pts[q - 1], pts[q], r, r2)
+                t = c if t is None else smin(t, c, 0.10)
+                r = r2
+            d = smin(d, t, 0.10)
+        return d + 0.010 * noise(P, 8, 3)
+
+    def col(v, n):
+        c = lerp(np.tile([0.06, 0.14, 0.34], (len(v), 1)), [0.10, 0.42, 0.56], 0.5 + 0.5 * noise(v, 3, 4))
+        up = np.clip((v[:, 1] - 1.55) * 3, 0, 1)
+        c = lerp(c, [0.52, 0.72, 0.78], up)
+        c = lerp(c, [0.92, 0.55, 0.62], np.clip(-n[:, 1] * 2 - 0.6, 0, 1) * (v[:, 1] < 1.0))
+        return lerp(c, [0.25, 1.0, 0.95], np.clip((0.045 - np.abs(noise(v, 3.2, 9))) * 14, 0, 1) * 0.7)
+    m.skin(body, (-2.65, -0.03, -2.65), (2.65, 3.50, 2.65), col)
+
+    def mask(P):
+        d = np.abs(ell(P, (0, 3.10, 0.11), (0.245, 0.31, 0.26))) - 0.022
+        d = np.maximum(d, -(P[..., 2] - 0.14))
+        return np.maximum(d, -ell(ax(P), (0.095, 3.13, 0.34), (0.065, 0.035, 0.2)))
+    m.skin(mask, (-0.4, 2.7, 0.08), (0.4, 3.5, 0.5), lambda v, n: lerp(np.tile([0.86, 0.80, 0.66], (len(v), 1)), [0.98, 0.94, 0.86], 0.5 + 0.5 * noise(v, 9, 2)), 0.032)
+    m.parts[-1][5] = "Head"
+    # rok pelat kerang tiga lapis menutup pangkal tentakel
+    for lay, (y0, r0, y1, r1, c0, c1) in enumerate(((1.30, 0.52, 0.66, 1.10, (0.05, 0.16, 0.32), (0.10, 0.36, 0.52)), (1.52, 0.42, 0.92, 0.92, (0.10, 0.34, 0.46), (0.24, 0.66, 0.72)), (1.74, 0.31, 1.22, 0.70, (0.80, 0.62, 0.26), (1.0, 0.86, 0.50)))):
+        N, V, F, C = 48, [], [], []
+        for i in range(N + 1):
+            a = i / N * 2 * np.pi
+            w = abs(np.sin(a * 6 + lay * np.pi / 2))
+            for q, (y, r) in enumerate(((y0, r0), ((y0 + y1) / 2 + 0.06, (r0 + r1) / 2 + 0.05), (y1 + 0.16 * (1 - w), r1 * (0.92 + 0.08 * w)))):
+                V.append((r * np.sin(a), y, r * np.cos(a)))
+                C.append(np.array(c0) * (1 - q / 2) + np.array(c1) * (q / 2) * (0.75 + 0.25 * w))
+        for i in range(N):
+            for q in range(2):
+                k = i * 3 + q
+                F += [[k, k + 1, k + 3], [k + 1, k + 4, k + 3]]
+        m.sheet(V, F, C, "Root")
+    # mahkota karang, rambut tentakel, kerah kerang, pelat dada
+    for i in range(9):
+        a = (i - 4) * 0.36
+        h = 0.62 - abs(i - 4) * 0.07
+        p0 = V3([0.23 * np.sin(a), 3.32, 0.10 + 0.21 * np.cos(a)])
+        m.tube([p0, p0 + V3([np.sin(a) * h * 0.25, h * 0.55, 0.0]), p0 + V3([np.sin(a) * h * 0.55, h, -0.05])], [0.055, 0.042, 0.008], (0.98, 0.50, 0.45) if i % 2 else (1.0, 0.80, 0.45), 1, "Head", 6)
+    for i in range(14):
+        a = np.pi * 0.42 + i * (np.pi * 1.16) / 13
+        p0 = V3([0.20 * np.sin(a), 3.22, 0.08 + 0.21 * np.cos(a)])
+        L = 1.15 + 0.3 * ((i * 5) % 3)
+        o = V3([np.sin(a), 0, np.cos(a)])
+        m.tube([p0, p0 + o * 0.16 - V3([0, L * 0.3, 0]), p0 + o * (0.22 + 0.05 * np.sin(i)) - V3([0, L * 0.7, 0]), p0 + o * 0.34 - V3([0, L, 0])], [0.085, 0.075, 0.05, 0.008], (0.10, 0.55, 0.62) if i % 2 else (0.16, 0.34, 0.66), 0, "Head", 6)
+    for i in range(11):
+        a = -1.9 + i * 0.38
+        p0 = V3([0.30 * np.sin(a), 2.70, 0.24 * np.cos(a)])
+        m.tube([p0, p0 + V3([np.sin(a) * 0.22, 0.24, np.cos(a) * 0.16]), p0 + V3([np.sin(a) * 0.42, 0.42, np.cos(a) * 0.30])], [0.10, 0.085, 0.01], (0.96, 0.86, 0.80), 1, "Chest", 5)
+    m.crystal((0, 2.42, 0.36), (0, 0.1, 1), 0.10, 0.16, (0.3, 1.0, 0.95), "Chest")
+    def plate(P):
+        Q = ax(P)
+        d = union(ell(Q, (0, 2.36, 0.0), (0.40, 0.42, 0.27)), ell(Q, (0.17, 2.40, 0.20), (0.18, 0.16, 0.13)), ell(Q, (0, 1.90, 0.0), (0.32, 0.30, 0.25)), k=0.10)
+        rib = np.abs(np.sin(np.arctan2(Q[..., 0], np.abs(P[..., 2]) + 0.05) * 7))
+        return np.maximum(np.abs(d - 0.035) - 0.03 - 0.012 * rib, np.maximum(P[..., 1] - 2.60, 1.70 - P[..., 1]))
+    m.skin(plate, (-0.6, 1.6, -0.5), (0.6, 2.7, 0.5), lambda v, n: lerp(np.tile([0.10, 0.40, 0.50], (len(v), 1)), [0.95, 0.78, 0.42], np.clip(np.abs(np.sin(np.arctan2(np.abs(v[:, 0]), np.abs(v[:, 2]) + 0.05) * 7)) * 1.6 - 0.8, 0, 1)), 0.04)
+    m.parts[-1][5] = "Chest"
+    eyes(m, (0.095, 3.13, 0.32), 0.038, (0.3, 1.0, 0.95), "Head")
+    return m
+
+
+ALL = {f.__name__: f for f in (bull, toad, lizard, scorpion, spider, taurus, nepenthes, wisp, gargoyle, golem, nerius, crab, jelly, turtle, sahagin, serpent, thalassa)}
 NAMES = {"golem": "ice_golem"}   # golem.glb sudah dipakai boss Floor 1
 
 if __name__ == "__main__":

@@ -295,6 +295,8 @@ func height(x: float, z: float) -> float:
 		if x > 60.0:
 			edge = 99.0
 	var mount := pow(1.0 - smoothstep(0.0, 26.0, edge), 2.0) * 24.0
+	if id == "TIDEWATER":
+		mount = 0.0      # kota pulau: laut di semua sisi
 	if mount > 0.0:
 		# lereng gunung dibuka di sekitar gerbang supaya lingkarannya bisa diinjak
 		for g in gate_pos:
@@ -1484,6 +1486,8 @@ func _pyramid(c: Vector3, b: Basis, size: Vector3, roof: Color) -> void:
 				st.add_vertex(v)
 		_pyr = st.commit()
 	var kind: String = "shingle" if id == "SYLVARIA" else Surf.guess("pyr", roof)
+	if kind == "":
+		kind = "shingle"
 	var key := "pyr%s" % roof
 	if not _batches.has(key):
 		var m: ArrayMesh = _pyr.duplicate()
@@ -1520,7 +1524,7 @@ func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant :
 		pl_list = [Color(0.62, 0.60, 0.57), Color(0.68, 0.62, 0.54)]
 	var plaster: Color = (pl_list[rng.randi() % pl_list.size()] as Color) * tint
 	var shut: Color = [Color(0.22, 0.34, 0.30), Color(0.42, 0.18, 0.15), Color(0.24, 0.30, 0.42), Color(0.36, 0.26, 0.17)][rng.randi() % 4]
-	var stone_skin: String = "fieldstone" if id in ["FORTRESS", "SYLVARIA"] else "sandstone"
+	var stone_skin: String = "plaster" if id == "TIDEWATER" else "fieldstone" if id in ["FORTRESS", "SYLVARIA"] else "sandstone"
 	var bw := rng.randf_range(8.0, 10.0)
 	var d := rng.randf_range(6.5, 7.5)
 	if variant >= 4:
@@ -1735,6 +1739,8 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 	var placed := 0
 	var tries := 0
 	var inner := wall_rect.grow(-9.0) if wall_rect.size.x > 0.0 else Rect2(-W * 0.5 + 30.0, -H * 0.5 + 30.0, W - 60.0 - (W * 0.5 - 40.0 if id == "PORT" else 0.0), H - 60.0)
+	if id == "TIDEWATER":
+		inner = Rect2(-174, -130, 348, 260)
 	while placed < count and tries < count * 25:
 		tries += 1
 		var st: Array = streets[rng.randi() % streets.size()]
@@ -1784,7 +1790,7 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 func build() -> void:
 	_units()
 	match id:
-		"URBUS", "ARCHOS": _build_custom()
+		"URBUS", "ARCHOS", "TIDEWATER": _build_custom()
 		"FORTRESS": _build_ironcrest()
 		"SYLVARIA": _build_sylvaria()
 		"PORT": _build_marisa()
