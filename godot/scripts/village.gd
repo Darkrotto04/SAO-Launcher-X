@@ -188,6 +188,7 @@ func _build_custom() -> void:
 	# --- Balai desa dan bangunan layanan menghadap alun-alun
 	var pz := P(0, -22).y
 	Nusa.pendopo(self, -93, pz, PI * 0.5, 16.0, 12.0)
+	_fields.append(Rect2(-101, pz - 10.0, 16, 20))
 	footpaths.append([Vector2(-93, 2.0 * signf(pz)), Vector2(-93, pz - 6.5 * signf(pz)), 1.3])
 	for e in [[-28.0, -21.0, "Balai Desa", "hall", {}], [28.0, -21.0, "Penginapan Desa", "inn", {"inn": 0}], [-28.0, 25.0, "Warung Kelontong", "shop", {}], [28.0, 25.0, "Bengkel Pandai Besi", "smith", {}]]:
 		var p := P(e[0], e[1])
@@ -227,7 +228,7 @@ func _build_custom() -> void:
 		tp.append(q)
 	trees(tp, 5.0, 8.0)
 	if str(v["look"]) == "ash":
-		Biomes.volcano(w, Vector2(-40 if v["gate"] != "LAVA" else 60, -H * 0.5 - 205.0), 200.0, 170.0, Color(0.60, 0.49, 0.38), 0.32)
+		Biomes.volcano(w, Vector2(-40 if v["gate"] != "LAVA" else 60, -H * 0.5 - 430.0), 290.0, 300.0, Color(0.80, 0.66, 0.54), 0.42)
 
 ## Isi halaman: sumur, kebun sayur berpagar, tumpukan kayu, gentong, dan jemuran kain.
 func _yards(count: int) -> void:
