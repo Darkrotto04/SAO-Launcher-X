@@ -32,7 +32,7 @@ const VILLAGES := {
 		"lore": "Raja Sanggar selamat dari letusan Tambora. Kesaksiannya tentang tiga tiang api yang bersatu di puncak gunung menjadi catatan mata yang paling dikenal."},
 	"DOMPU": {"gate": "TEMPLES", "f": 1, "look": "ash", "homes": [2, 0], "back": "corn", "left": "horses", "right": "corn", "center": "beringin",
 		"lore": "Dompu disebut dalam Sumpah Palapa Gajah Mada. Tanah ini terkenal dengan kudanya, dan menampung banyak pengungsi setelah Tambora meletus."},
-	# Floor 6
+	# Floor 5
 	"MAMENANG": {"gate": "GEARWOOD", "f": -1, "look": "lush", "homes": [0, 1], "back": "candi", "left": "bamboo", "right": "sawah", "center": "jam",
 		"lore": "Mamenang adalah nama lain Kediri dalam sastra Jawa. Di sinilah Raja Jayabaya dipercaya muksa, lenyap bersama raganya, setelah menuliskan ramalannya."},
 	"HANTANG": {"gate": "SANDS", "f": -1, "look": "dry", "homes": [1, 0], "back": "sawah", "left": "corn", "right": "river", "center": "prasasti",
@@ -156,7 +156,7 @@ func _layout_custom() -> void:
 			bridges.append([pr, 0.6])
 			_street(P(x, -44), P(x, -62), 4.0)
 	walk_points = [hub, P(0, 50)]
-	reserved = [P(-28, -21), P(28, -21), P(-28, 25), P(28, 25), P(-24, 70), Vector2(-92, P(0, -22).y)]
+	reserved = [P(-31, -23), P(-24, -32), P(-40, -16), P(28, -21), P(-28, 25), P(28, 25), P(-24, 70), Vector2(-92, P(0, -22).y)]
 	inner_rect = R(-80, -56, 160, 142)
 	flats = [R(-132, -112, 264, 52), R(-132, -50, 50, 100), R(82, -50, 50, 100), Rect2(-20, -20, 40, 40)]
 
@@ -199,7 +199,11 @@ func _build_custom() -> void:
 	Nusa.pendopo(self, -93, pz, PI * 0.5, 16.0, 12.0)
 	_fields.append(Rect2(-101, pz - 10.0, 16, 20))
 	footpaths.append([Vector2(-93, 2.0 * signf(pz)), Vector2(-93, pz - 6.5 * signf(pz)), 1.3])
-	for e in [[-28.0, -21.0, "Balai Desa", "hall", {}], [28.0, -21.0, "Penginapan Desa", "inn", {"inn": 0}], [-28.0, 25.0, "Warung Kelontong", "shop", {}], [28.0, 25.0, "Bengkel Pandai Besi", "smith", {}]]:
+	var lp := P(-31, -23)
+	var ld := Nusa.balai(self, lp.x, lp.y, atan2(-lp.x, -lp.y), red)
+	interact(ld.x, ld.y, "Rumah Kepala Desa", "enter", "hall")
+	footpaths.append([ld, hub + (lp - hub).normalized() * 16.0, 1.8])
+	for e in [[28.0, -21.0, "Penginapan Desa", "inn", {"inn": 0}], [-28.0, 25.0, "Warung Kelontong", "shop", {}], [28.0, 25.0, "Bengkel Pandai Besi", "smith", {}]]:
 		var p := P(e[0], e[1])
 		var d := big_house(p.x, p.y, atan2(-p.x, -p.y), Color(1, 1, 1), 0)
 		interact(d.x, d.y, str(e[2]), "enter", str(e[3]), true, e[4])

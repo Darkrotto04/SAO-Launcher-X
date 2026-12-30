@@ -1,5 +1,5 @@
 extends RefCounted
-## Kota 3D Floor 1 (Sundapura, Benteng Tumapel, Desa Tarik, Pelabuhan Hujung Galuh), mengikuti
+## Kota 3D Floor 1 (Sundaland, Benteng Tumapel, Desa Tarik, Pelabuhan Hujung Galuh), mengikuti
 ## concept art pemilik. Menyediakan bentuk tanah (teras, kanal, pantai), jalan berbatu, air,
 ## jembatan, dinding, lalu membangun bangunan, dekorasi, warga yang berjalan dan titik layanan.
 ##
@@ -13,6 +13,7 @@ const Chars = preload("res://scripts/chars.gd")
 const People = preload("res://scripts/people.gd")
 const Trees = preload("res://scripts/trees.gd")
 const Surf = preload("res://scripts/surf.gd")
+const Guards = preload("res://scripts/guards.gd")
 
 const CITY_DATA := {
 	"TOWN": {"W": 520.0, "H": 250.0, "hub": Vector2(0, 14)},
@@ -52,6 +53,7 @@ var spinners: Array = []      # [Node3D, speed]
 var flyers: Array = []        # {node, c: Vector3, r, speed, t}
 var villagers: Array = []     # {node, anim, target: Vector3, speed, wait}
 var walk_points: Array = []   # Vector2
+var guards: Guards = null     # penjaga gerbang dan regu patroli
 var rng := RandomNumberGenerator.new()
 var footpaths: Array = []     # [Vector2 a, Vector2 b, half_width] jalan setapak ke rumah
 var player_pos := Vector3(99999, 0, 99999)
@@ -182,7 +184,7 @@ func _layout_marisa() -> void:
 	gate_pos["LAKE"] = Vector2(-W * 0.5 + 14.0, 0.0)
 	terraces = [[Rect2(-170, -135, 105, 270), 6.0]]
 	sand_zone = Rect2(38, -100, 60, 235)
-	waters.append([Rect2(62, -200, 200, 400), -1.0])
+	waters.append([Rect2(62, -240, 200, 480), -1.0])
 	plazas = [[hub, 18.0], [Vector2(-110, -10), 12.0]]
 	_street(Vector2(-40, H * 0.5 - 14.0), Vector2(-40, 122), 6.0)
 	_street(Vector2(-40, 122), Vector2(-40, 60), 6.0)
@@ -342,7 +344,7 @@ func paved(x: float, z: float) -> float:
 func sand(x: float, z: float) -> float:
 	if sand_zone.size.x <= 0.0:
 		return 0.0
-	return 1.0 - smoothstep(0.0, 6.0, _rect_dist(Vector2(x, z), sand_zone))
+	return 1.0 - smoothstep(0.0, 7.0, _rect_dist(Vector2(x, z), sand_zone.grow(-5.0)) + _noise.get_noise_2d(x * 3.0, z * 3.0) * 11.0)
 
 func palette() -> Dictionary:
 	match id:
@@ -1710,6 +1712,90 @@ func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant :
 	return Vector2(front.x, front.z)
 
 ## Rumah berderet di sepanjang garis.
+## Lahan kosong terdekat dari alun-alun untuk gedung pemimpin kota (jari-jari rad bebas halangan, jalan, dan air).
+func leader_site(rad: float, rmin := 26.0, rmax := 80.0) -> Vector2:
+	var r := rmin
+	while r < rmax:
+		for i in 40:
+			var p := hub + Vector2.from_angle(i * TAU / 40.0 + r) * r
+			if absf(p.x) > W * 0.5 - 40.0 or absf(p.y) > H * 0.5 - 40.0 or w.call("blocked_by_solid", p, rad):
+				continue
+			var ok := true
+			var y0 := gy(p.x, p.y)
+			for k in 12:
+				for m in [0.55, 1.0]:
+					var q: Vector2 = p + Vector2.from_angle(k * TAU / 12.0) * rad * m
+					if paved(q.x, q.y) > 0.02 or w.call("in_water", q.x, q.y) or absf(gy(q.x, q.y) - y0) > 0.9:
+						ok = false
+				for rv in reserved:
+					if (rv as Vector2).distance_to(p) < rad + 7.0:
+						ok = false
+			if ok:
+				return p
+		r += 3.0
+	return Vector2.INF
+
+## Gedung walikota: dua lantai bertiang batu, menara jam di tengah, dan halaman berpanji. Menghadap alun-alun.
+func manor(label: String, wall_c: Color, roof: Color, trim: Color) -> void:
+	var p := leader_site(13.0)
+	if p == Vector2.INF:
+		push_warning("tidak ada lahan gedung walikota di " + id)
+		return
+	var rot := atan2(hub.x - p.x, hub.y - p.y)
+	var b := Basis(Vector3.UP, rot)
+	var o := Vector3(p.x, gy(p.x, p.y) - 0.4, p.y)
+	var L := func(x: float, y: float, z: float) -> Vector3:
+		return o + b * Vector3(x, y, z)
+	var stone := Color(0.74, 0.72, 0.68)
+	var gold := Color(0.95, 0.76, 0.30)
+	skin = "ashlar"
+	box(L.call(0, 0, 0), Vector3(21, 1.2, 14), stone, rot)
+	for i in 3:
+		box(L.call(0, 0, 7.3 + i * 0.5), Vector3(6.0, 1.0 - i * 0.3, 0.6), stone.lightened(0.08), rot)
+	skin = "plaster"
+	box(L.call(0, 1.2, -0.8), Vector3(18, 7.2, 10), wall_c, rot)
+	skin = "wood"
+	box(L.call(0, 4.6, -0.8), Vector3(18.3, 0.35, 10.3), trim, rot)
+	skin = "woodv"
+	for x in [-9.0, -4.6, 4.6, 9.0]:
+		box(L.call(x, 1.2, 4.25), Vector3(0.45, 7.2, 0.3), trim, rot)
+	skin = "ashlar"
+	for x in [-5.4, -1.9, 1.9, 5.4]:
+		cyl(L.call(x, 1.2, 6.2), 0.42, 5.2, stone.lightened(0.12))
+		box(L.call(x, 1.2, 6.2), Vector3(1.1, 0.4, 1.1), stone, rot)
+		box(L.call(x, 6.2, 6.2), Vector3(1.1, 0.35, 1.1), stone, rot)
+	box(L.call(0, 6.5, 5.4), Vector3(13.4, 0.5, 3.2), stone.lightened(0.05), rot)
+	skin = "plain"
+	box(L.call(0, 7.0, 6.9), Vector3(13.4, 0.9, 0.16), trim, rot)
+	for x in [-6.6, -3.3, 3.3, 6.6]:
+		for y in [2.3, 5.6]:
+			box(L.call(x, y, 4.25), Vector3(1.5, 1.7, 0.1), Color(1.0, 0.86, 0.56), rot, 0.6)
+			box(L.call(x, y - 0.15, 4.3), Vector3(1.8, 0.14, 0.2), trim, rot)
+	box(L.call(0, 1.2, 4.3), Vector3(2.4, 3.4, 0.16), Color(0.30, 0.18, 0.12), rot)
+	box(L.call(0, 4.55, 4.36), Vector3(3.0, 0.3, 0.2), gold, rot)
+	skin = ""
+	_pyramid(L.call(0, 8.4, -0.8), b, Vector3(20.5, 4.2, 12.4), roof)
+	# menara jam
+	skin = "plaster"
+	box(L.call(0, 8.0, 0.4), Vector3(4.4, 7.0, 4.4), wall_c.darkened(0.04), rot)
+	skin = "plain"
+	box(L.call(0, 14.9, 0.4), Vector3(5.0, 0.35, 5.0), trim, rot)
+	box(L.call(0, 12.0, 2.64), Vector3(2.4, 2.4, 0.12), Color(0.96, 0.93, 0.84), rot, 0.3)
+	box(L.call(0, 13.1, 2.74), Vector3(0.14, 1.0, 0.08), Color(0.1, 0.1, 0.12), rot)
+	box(L.call(0.35, 13.1, 2.74), Vector3(0.7, 0.14, 0.08), Color(0.1, 0.1, 0.12), rot)
+	skin = ""
+	_pyramid(L.call(0, 15.25, 0.4), b, Vector3(5.8, 5.0, 5.8), roof.darkened(0.08))
+	cone(L.call(0, 20.0, 0.4), 0.25, 1.4, gold)
+	w.call("add_solid", [p, 12.4, Vector2(10.5, 7.0), rot])
+	for s in [-1.0, 1.0]:
+		var q: Vector3 = L.call(s * 8.5, 0, 9.4)
+		banner(q.x, q.z, _banner_color(), 7.0)
+		q = L.call(s * 3.9, 0, 9.4)
+		lamp(q.x, q.z, s > 0.0)
+	var dr: Vector3 = L.call(0, 0, 10.2)
+	interact(dr.x, dr.z, label, "enter", "hall")
+	footpaths.append([Vector2(dr.x, dr.z), hub + (p - hub).normalized() * 14.0, 1.8])
+
 func houses(points: Array, tint := Color(1, 1, 1), s := KS) -> void:
 	for p in points:
 		var q: Vector3 = p   # x, z, rot
@@ -1821,6 +1907,8 @@ func build() -> void:
 		Trees.multi(w, k, xfs, int(w.get("quality")) >= 1)
 	_build_graph()
 	_spawn_villagers()
+	guards = Guards.new()
+	guards.setup(self)
 
 ## Semua kotak, tiang, dan benda satuan kota yang berdiri di tanah tidak bisa ditembus.
 func _auto_solids() -> void:
@@ -1994,7 +2082,7 @@ func _build_graph() -> void:
 				(graph_adj[j] as Array).append(i)
 
 # ---------------------------------------------------------------------------
-# Kota Sundapura: katedral putih-emas di teras utara, kanal & jembatan, air mancur,
+# Kota Sundaland: katedral putih-emas di teras utara, kanal & jembatan, air mancur,
 # Colosseum timur, pandai besi & kincir air barat, kandang & rumah kaca tenggara.
 # ---------------------------------------------------------------------------
 
@@ -2080,7 +2168,7 @@ func _build_dawnhold() -> void:
 	interact(40, 10, "Pasar · Toko", "enter", "shop")
 	interact(hub.x + 9.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(92, 52, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
-	interact(-82, -55, "Balai Kota", "enter", "hall")
+	interact(-82, -55, "Istana Walikota", "enter", "hall")
 	interact(-38, 6, "Penginapan Fajar", "enter", "inn", true, {"inn": 0})
 	interact(-29.5, -13.5, "Bar Besar · Kedai Naga Emas", "enter", "bar")
 	var d_inn2 := big_house(26, 40, 2.4, Color(1.08, 1.05, 1.0))
@@ -2161,7 +2249,7 @@ func _build_ironcrest() -> void:
 		var a := rng.randf() * TAU
 		pines.append(Vector2(cos(a) * rng.randf_range(138, 152), sin(a) * rng.randf_range(115, 128)))
 	trees(pines, 5.0, 8.0)
-	interact(0, -46, "Kastil Tumapel · Quest", "enter", "hall")
+	interact(0, -46, "Kastil Tumapel · Walikota", "enter", "hall")
 	interact(-82, 22, "Bengkel Tempa", "enter", "smith")
 	interact(-80, 55, "Pasar", "enter", "shop")
 	interact(hub.x + 8.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
@@ -2273,6 +2361,7 @@ func _build_sylvaria() -> void:
 	for i in 4:
 		stall(60 + i * 6.0, 40, 0.3, [Color(0.4, 0.6, 0.3), Color(0.85, 0.8, 0.55), Color(0.6, 0.4, 0.25)][i % 3])
 	model(B + "building_tower_A_blue.gltf", -108, -88, KS * 1.3, 0.0, 4.0, Color(0.8, 0.85, 0.75))
+	manor("Balai Kepala Suku", Color(0.86, 0.88, 0.76), Color(0.30, 0.46, 0.26), Color(0.36, 0.26, 0.16))
 	fill_streets(18, moss)
 	# Amfiteater batu
 	var ax := 80.0
@@ -2373,6 +2462,7 @@ func _build_marisa() -> void:
 		Vector3(-100, 80, 0.8), Vector3(-135, 90, 0.0), Vector3(0, -60, 2.8),
 		Vector3(20, -90, 0.2), Vector3(-60, -95, 0.5)], Color(1.05, 1.0, 0.95))
 	model(B + "building_tower_A_blue.gltf", -150, -40, KS * 1.1, 0.0, 4.0)
+	manor("Rumah Walikota", Color(0.96, 0.93, 0.86), Color(0.20, 0.42, 0.62), Color(0.28, 0.38, 0.50))
 	fill_streets(24, Color(1.05, 1.0, 0.95))
 	# kandang
 	model(B + "building_barracks_blue.gltf", -130, 110, KS * 0.8, 0.0, 5.0)
@@ -2465,6 +2555,8 @@ func _elf_ears(root: Node) -> void:
 
 func update(delta: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
+	if guards:
+		guards.update(delta, player_pos)
 	for s in spinners:
 		var n: Node3D = s[0]
 		if s.size() > 2 and s[2] == "z":

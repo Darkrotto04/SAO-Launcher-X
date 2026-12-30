@@ -1639,7 +1639,7 @@ class LauncherViewModel(
                 area == w.city && inField -> walkTo(area)
                 com.aincrad.launcher.ui.world.cityVisited(c, area) -> worldTeleport(area)
                 com.aincrad.launcher.ui.world.cityWalkable(c, area) -> walkTo(area)
-                else -> showInfo("${area.label} masih terkunci. Kota harus dibuka berurutan: Sundapura → Pelabuhan Hujung Galuh → Desa Tarik → Benteng Tumapel. Kunjungi ${com.aincrad.launcher.ui.world.cityPrev(area)?.label} dulu.")
+                else -> showInfo("${area.label} masih terkunci. Kota harus dibuka berurutan: Sundaland → Pelabuhan Hujung Galuh → Desa Tarik → Benteng Tumapel. Kunjungi ${com.aincrad.launcher.ui.world.cityPrev(area)?.label} dulu.")
             }
             return
         }

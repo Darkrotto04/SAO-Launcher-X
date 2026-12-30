@@ -1,5 +1,5 @@
 extends "res://scripts/town2.gd"
-## Kota Daha (Floor 6): ibu kota Kediri zaman Raja Jayabaya yang ditata seperti muka jam. Menara jam besar berdiri di
+## Kota Daha (Floor 5): ibu kota Kediri zaman Raja Jayabaya yang ditata seperti muka jam. Menara jam besar berdiri di
 ## pusat, kanal melingkar dengan kincir air, dua jalan lingkar, dua belas jalan jari-jari, dan keraton di arah jam 12.
 ## Sudut memakai derajat searah jarum jam dari utara: at(derajat, jari-jari).
 
@@ -276,7 +276,7 @@ func _keraton(teal: Color, _red: Color, gold: Color, stone: Color) -> void:
 	Nusa.joglo_roof(self, Vector3(0, y + 7.4, zz - 0.5), 0.0, 42.0, 24.0, Nusa.TERRA, 1.25)
 	Daha.dial(self, gears, Vector3(0, y + 11.6, zz + 8.2), Basis(Vector3.RIGHT, -0.35), 2.6)
 	w.call("add_solid", [Vector2(0, zz), 25.0, Vector2(22, 13), 0.0])
-	interact(0, zz + 16.5, "Keraton Ramalan · Quest Utama", "enter", "church")
+	interact(0, zz + 16.5, "Keraton Ramalan · Prabu Jayabaya", "enter", "palace")
 	interact(-27.0, z - 79.5, "Bank Aincrad", "npc", "", true, {"nid": "ROLE:BANK"})
 
 ## Rumah warga di kedua sisi jalan lingkar.

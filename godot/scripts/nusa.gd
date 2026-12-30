@@ -108,6 +108,58 @@ static func pendopo(t: RefCounted, x: float, z: float, rot: float, w: float, d: 
 	t.call("box", o + Vector3(0, 3.7, 0), Vector3(w * 0.84, 0.16, d * 0.84), TEAK.darkened(0.15), rot)
 	t.set("skin", "")
 
+## Rumah pemimpin desa: joglo agung bertumpuk di atas teras batu, serambi bertiang, kuncungan, dan pagar bata.
+## Hasil: titik pintu.
+static func balai(t: RefCounted, x: float, z: float, rot: float, flag: Color) -> Vector2:
+	var b := Basis(Vector3.UP, rot)
+	var o := Vector3(x, float(t.call("gy", x, z)) - 0.4, z)
+	var L := func(lx: float, ly: float, lz: float) -> Vector3:
+		return o + b * Vector3(lx, ly, lz)
+	t.set("skin", "ashlar")
+	t.call("box", L.call(0, 0, 0), Vector3(20, 1.2, 15), ANDESITE.lightened(0.10), rot)
+	t.call("box", L.call(0, 1.2, -0.6), Vector3(18, 0.35, 12.6), ANDESITE.lightened(0.20), rot)
+	for i in 3:
+		t.call("box", L.call(0, 0, 7.8 + i * 0.5), Vector3(5.6, 1.1 - i * 0.33, 0.6), ANDESITE.lightened(0.16), rot)
+	t.set("skin", "woodv")
+	t.call("box", L.call(0, 1.5, -2.2), Vector3(14, 3.9, 7.4), TEAK.lightened(0.08), rot)
+	for ix in 6:
+		var px := (ix - 2.5) * 3.3
+		for pz in [4.6, -6.4]:
+			t.call("box", L.call(px, 1.5, pz), Vector3(0.42, 3.9, 0.42), TEAK.darkened(0.08), rot)
+	t.set("skin", "plain")
+	for ix in 6:
+		var px := (ix - 2.5) * 3.3
+		t.call("box", L.call(px, 2.3, 4.6), Vector3(0.52, 0.18, 0.52), GOLD, rot)
+		t.call("box", L.call(px, 4.9, 4.6), Vector3(0.52, 0.18, 0.52), GOLD, rot)
+	for i in 5:
+		var px := (i - 2) * 2.7
+		if i == 2:
+			t.call("box", L.call(px, 1.55, 1.55), Vector3(2.0, 3.0, 0.14), Color(0.24, 0.14, 0.09), rot)
+			t.call("box", L.call(px, 4.5, 1.6), Vector3(2.5, 0.3, 0.2), GOLD, rot)
+		else:
+			t.call("box", L.call(px, 2.2, 1.55), Vector3(1.5, 2.0, 0.1), Color(1.0, 0.80, 0.46), rot, 0.6)
+	t.set("skin", "")
+	joglo_roof(t, L.call(0, 5.4, -0.6), rot, 21.0, 15.0, TERRA, 0.7)
+	# tingkat kedua: menara kecil di atas atap induk
+	t.set("skin", "woodv")
+	t.call("box", L.call(0, 9.6, -0.6), Vector3(5.4, 2.6, 4.2), TEAK.lightened(0.12), rot)
+	t.set("skin", "")
+	joglo_roof(t, L.call(0, 12.0, -0.6), rot, 8.6, 7.0, TERRA.darkened(0.08), 1.4)
+	# kuncungan: atap kecil di atas tangga
+	for s in [-1.0, 1.0]:
+		t.set("skin", "woodv")
+		t.call("box", L.call(s * 2.9, 0, 9.0), Vector3(0.34, 4.6, 0.34), TEAK, rot)
+		t.set("skin", "")
+	frust(t, L.call(0, 4.6, 7.8), b, Vector3(7.6, 2.0, 5.0), 0.10, 0.9, TERRA, "tile")
+	_solid(t, x, z, Vector2(10.0, 7.5), rot)
+	for s in [-1.0, 1.0]:
+		var q: Vector3 = L.call(s * 7.4, 0, 9.0)
+		umbul(t, q.x, q.z, flag, 7.5)
+		q = L.call(s * 4.4, 0, 10.0)
+		obor(t, q.x, q.z, s > 0.0)
+	var f: Vector3 = L.call(0, 0, 10.6)
+	return Vector2(f.x, f.z)
+
 ## Rumah kayu; kind 0 joglo, 1 limasan, 2 uma lengge (rumah panggung beratap ilalang). Hasil: titik pintu.
 static func house(t: RefCounted, x: float, z: float, rot: float, kind: int, big: bool, rng: RandomNumberGenerator) -> Vector2:
 	var y: float = float(t.call("gy", x, z)) - 0.35

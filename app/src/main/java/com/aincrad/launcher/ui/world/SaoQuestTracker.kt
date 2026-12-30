@@ -78,7 +78,7 @@ object CityHooks {
     const val TEMPLE_COST = 3_000L
 }
 
-/** Kota tempat NPC target quest TEMUI/ANTAR berada ("elder" = Sundapura). */
+/** Kota tempat NPC target quest TEMUI/ANTAR berada ("elder" = Sundaland). */
 fun questTargetCity(def: QuestDef): WorldArea? {
     if (def.type != QuestType.MEET && def.type != QuestType.DELIVER) return null
     if (def.targetId == "elder") return WorldArea.TOWN

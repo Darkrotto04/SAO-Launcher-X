@@ -174,7 +174,8 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
         WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda", "Navigator Ilsa", "Laksamana Bren")
         WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale", "Juru Kisah Orin", "Grandmaster Varr")
         WorldArea.URBUS -> listOf("Tetua Bram", "Empu Tauron", "Alkemis Selka", "Saudagar Haddo", "Pawang Banteng Rina", "Penjaga Tangga Orvo", "Pemandu Mesa Lin", "Guru Kelas Darius")
-        WorldArea.DAHA -> listOf("Prabu Jayabaya", "Empu Tan Akung", "Tabib Candra", "Saudagar Kameswara", "Pawang Dirgantara", "Senapati Sarwajala", "Juru Ramal Dewayani", "Resi Kanwa")
+        WorldArea.DAHA -> listOf("Tetua Amiluhur", "Empu Tan Akung", "Tabib Candra", "Saudagar Kameswara", "Pawang Dirgantara", "Senapati Sarwajala", "Juru Ramal Dewayani", "Resi Kanwa")
+        WorldArea.SARANJANA -> listOf("Tetua Sampuraga", "Empu Halimun", "Tabib Kencana", "Saudagar Intan", "Pawang Enggang", "Panglima Wening", "Juru Kunci Halus", "Resi Purnama")
         WorldArea.TAMBORA -> listOf("Tetua Wiraguna", "Empu Sengkala", "Tabib Melati", "Saudagar Rangga", "Pawang Turangga", "Senapati Braja", "Juru Gali Sekar", "Resi Wanabaya")
         WorldArea.TIDEWATER -> listOf("Tetua Marisol", "Empu Corvo", "Alkemis Naia", "Saudagar Luca", "Pawang Laut Sirio", "Kapten Dermaga Vito", "Pemandu Gondola Lira", "Guru Kelas Dorian")
         WorldArea.SYLVARIA -> listOf("Tetua Elowen", "Penempa Thalor", "Peracik Lyra", "Saudagar Fae", "Penunggang Griffin Sena", "Penjaga Akar", "Penjaga Pohon Aeris", "Arch-Druid Miren")
@@ -1019,7 +1020,8 @@ fun cityPrev(city: WorldArea): WorldArea? = CITY_CHAIN.indexOf(city).takeIf { it
 
 /** Boleh masuk lewat gerbang field: sudah pernah dikunjungi, atau kota sebelumnya sudah dikunjungi. */
 fun cityWalkable(c: CharacterState, city: WorldArea): Boolean =
-    if (city.floor >= 2) floorOpen(c, city.floor)
+    if (city == WorldArea.SARANJANA) saranjanaOpen(c)
+    else if (city.floor >= 2) floorOpen(c, city.floor)
     else cityVisited(c, city) || cityPrev(city)?.let { cityVisited(c, it) } == true
 
 /** Syarat level & biaya teleport ke kota. */
@@ -1030,23 +1032,24 @@ fun teleportReq(city: WorldArea): Pair<Int, Long> = when (city) {
     WorldArea.URBUS -> 30 to 3_000L
     WorldArea.ARCHOS -> 50 to 6_000L
     WorldArea.TIDEWATER -> 70 to 10_000L
-    WorldArea.TAMBORA -> 90 to 15_000L
-    WorldArea.DAHA -> 115 to 22_000L
-    WorldArea.MAMENANG -> 118 to 14_000L
-    WorldArea.HANTANG -> 127 to 15_000L
-    WorldArea.JARING -> 131 to 16_000L
+    WorldArea.TAMBORA -> 120 to 22_000L
+    WorldArea.DAHA -> 75 to 12_000L
+    WorldArea.MAMENANG -> 80 to 8_500L
+    WorldArea.HANTANG -> 93 to 9_500L
+    WorldArea.JARING -> 100 to 10_500L
+    WorldArea.SARANJANA -> 155 to 30_000L
     WorldArea.POHPITU -> 30 to 2_000L
     WorldArea.WATUGALUH -> 33 to 2_200L
     WorldArea.TAMWLANG -> 35 to 2_400L
     WorldArea.CANGGU -> 50 to 4_000L
     WorldArea.SIMPING -> 53 to 4_200L
     WorldArea.KUDADU -> 57 to 4_500L
-    WorldArea.MINANGA -> 70 to 7_000L
-    WorldArea.KOTAKAPUR -> 75 to 7_500L
-    WorldArea.MUARAJAMBI -> 79 to 8_000L
-    WorldArea.PEKAT -> 90 to 11_000L
-    WorldArea.SANGGAR -> 98 to 12_000L
-    WorldArea.DOMPU -> 103 to 13_000L
+    WorldArea.MINANGA -> 73 to 7_000L
+    WorldArea.KOTAKAPUR -> 81 to 7_500L
+    WorldArea.MUARAJAMBI -> 85 to 8_000L
+    WorldArea.PEKAT -> 125 to 14_000L
+    WorldArea.SANGGAR -> 136 to 15_000L
+    WorldArea.DOMPU -> 142 to 16_000L
     else -> 1 to 100L
 }
 
@@ -1078,6 +1081,6 @@ internal fun TeleportContent(current: WorldArea, character: CharacterState, onTe
                 Text(if (ok) "TELEPORT ›" else if (!found) "TERKUNCI" else if (character.level < lv) "LV KURANG" else "GOLD KURANG", style = SaoTypography.chip, color = if (ok) Color(0xFFB388FF) else Color.Gray)
             }
         }
-        Text("Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Sundapura → Hujung Galuh → Tarik → Tumapel. Kota Medang (Floor 2) terbuka setelah naik Tangga Aincrad.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+        Text("Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Sundaland → Hujung Galuh → Tarik → Tumapel. Kota Medang (Floor 2) terbuka setelah naik Tangga Aincrad.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
     }
 }

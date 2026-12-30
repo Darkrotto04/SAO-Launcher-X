@@ -7,6 +7,7 @@ extends Node3D
 const Village = preload("res://scripts/village.gd")
 const Chars = preload("res://scripts/chars.gd")
 const People = preload("res://scripts/people.gd")
+const Vroid = preload("res://scripts/vroid.gd")
 const Surf = preload("res://scripts/surf.gd")
 const I := "res://assets/interior/"
 const FS := 0.7          # skala perabot KayKit ke dunia chibi
@@ -14,13 +15,14 @@ const FS := 0.7          # skala perabot KayKit ke dunia chibi
 const SIZES := {
 	"home": Vector2(12, 9), "house2": Vector2(14, 11), "inn": Vector2(26, 18), "bar": Vector2(18, 12),
 	"inn_upper": Vector2(26, 11), "inn_room": Vector2(8, 7), "bar_small": Vector2(12, 9), "villa": Vector2(20, 14),
-	"shop": Vector2(12, 9), "smith": Vector2(14, 10), "church": Vector2(16, 20), "hall": Vector2(16, 12), "arena": Vector2(46, 38),
+	"shop": Vector2(12, 9), "smith": Vector2(14, 10), "church": Vector2(16, 20), "hall": Vector2(18, 14), "palace": Vector2(26, 24), "arena": Vector2(46, 38),
 }
 ## Petugas di dalam bangunan → id NPC di launcher
 const NIDS := {"shop": "ROLE:ALCHEMIST", "smith": "ROLE:SMITH", "church": "elder"}
+const PALACE_CITIES := ["URBUS", "ARCHOS", "TIDEWATER", "DAHA", "TAMBORA", "SARANJANA"]
 const TITLES := {
 	"home": "Rumah Warga", "house2": "Rumah Besar", "inn": "Penginapan", "bar": "Bar & Kedai",
-	"shop": "Toko", "smith": "Pandai Besi", "church": "Katedral", "hall": "Balai Kota",
+	"shop": "Toko", "smith": "Pandai Besi", "church": "Katedral", "hall": "Kediaman Pemimpin", "palace": "Istana",
 	"inn_upper": "Penginapan · Lantai 2", "inn_room": "Kamar Penginapan", "bar_small": "Bar Kecil", "villa": "Villa", "arena": "Colosseum",
 }
 
@@ -48,6 +50,7 @@ var stairs := Rect2()         # tangga (tinggi naik ke arah utara)
 const UPPER_Y := 3.0
 var spawn := Vector3.ZERO
 var npcs: Array = []
+var marks := {}               # id NPC -> Label3D tanda quest
 var rng := RandomNumberGenerator.new()
 var _scene_cache := {}
 var _mats := {}
@@ -80,6 +83,7 @@ func build(k: String, city_id: String, seed_v: int, q: int, room := 0) -> void:
 		"smith": _furnish_smith()
 		"church": _furnish_church()
 		"hall": _furnish_hall()
+		"palace": _furnish_palace()
 		"arena": _furnish_arena()
 		"house2": _furnish_house2()
 		_: _furnish_home()
@@ -198,6 +202,7 @@ func _palette() -> Dictionary:
 		"FORTRESS": return {"wall": Color(0.5, 0.48, 0.47), "trim": Color(0.28, 0.22, 0.18), "floor": Color(0.4, 0.3, 0.22)}
 		"SYLVARIA": return {"wall": Color(0.82, 0.86, 0.72), "trim": Color(0.4, 0.3, 0.18), "floor": Color(0.55, 0.42, 0.28)}
 		"URBUS": return {"wall": Color(0.88, 0.70, 0.50), "trim": Color(0.45, 0.28, 0.17), "floor": Color(0.74, 0.54, 0.36)}
+		"SARANJANA": return {"wall": Color(0.95, 0.92, 0.84), "trim": Color(0.72, 0.56, 0.24), "floor": Color(0.70, 0.62, 0.50)}
 		"DAHA": return {"wall": Color(0.72, 0.56, 0.42), "trim": Color(0.16, 0.34, 0.36), "floor": Color(0.50, 0.35, 0.24)}
 		"TAMBORA": return {"wall": Color(0.62, 0.44, 0.30), "trim": Color(0.36, 0.20, 0.12), "floor": Color(0.46, 0.32, 0.22)}
 		"TIDEWATER": return {"wall": Color(0.95, 0.90, 0.84), "trim": Color(0.22, 0.36, 0.46), "floor": Color(0.62, 0.50, 0.40)}
@@ -240,12 +245,12 @@ func _room() -> void:
 	var trim: Color = pal["trim"]
 	var floor_c: Color = pal["floor"]
 	var hgt := 5.5 if upper.size.x <= 0.0 else 7.8
-	if kind == "church":
+	if kind in ["church", "palace"]:
 		hgt = 9.0
 	# lantai papan / batu
-	if kind in ["church", "smith", "arena"] or city == "FORTRESS":
+	if kind in ["church", "palace", "smith", "arena"] or city == "FORTRESS":
 		var fl := box(Vector3(0, -0.2, 0), Vector3(W + 0.8, 0.2, H + 0.8), Color(0.55, 0.53, 0.5))
-		(fl.mesh as BoxMesh).material = Surf.mat("ashlar" if kind == "church" else "flag", Color(0.62, 0.6, 0.57))
+		(fl.mesh as BoxMesh).material = Surf.mat("ashlar" if kind in ["church", "palace"] else "flag", Color(0.62, 0.6, 0.57))
 	else:
 		var fw := box(Vector3(0, -0.2, 0), Vector3(W + 0.8, 0.2, H + 0.8), floor_c)
 		(fw.mesh as BoxMesh).material = Surf.mat("woodv", floor_c.darkened(0.12))
@@ -335,10 +340,29 @@ func put(model_name: String, x: float, z: float, rot := 0.0, s := 1.0, solid := 
 		add_solid([Vector2(x, z), solid])
 	return n
 
-func npc(model: String, x: float, z: float, rot: float, label: String, action: String, tint := Color(1, 1, 1), lift := 0.0) -> void:
+## Tokoh launcher (nama, jabatan, tampilan) dengan id nid di kota ini; kosong bila tidak ada.
+func _who(nid: String) -> Dictionary:
+	var all = Bridge.session.get("npcs", {})
+	for e in (all.get(city, []) if all is Dictionary else []):
+		if str(e.get("id", "")) == nid:
+			return e
+	return {}
+
+func npc(model: String, x: float, z: float, rot: float, label: String, action: String, tint := Color(1, 1, 1), lift := 0.0, nid := "") -> void:
+	var over := {}
+	var title := ""
+	if nid == "":
+		nid = str(NIDS.get(kind, ""))
+	var who := _who(nid) if nid.begins_with("mayor_") or kind == "hall" or (nid == "elder" and kind == "palace") else {}
+	if not who.is_empty():
+		label = str(who.get("name", label))
+		title = str(who.get("title", ""))
+		var lk = who.get("look", {})
+		if lk is Dictionary:
+			over = (lk as Dictionary).duplicate()
 	var d: Dictionary = People.load_person(label, model, ["1H_Sword", "2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield",
 		"2H_Staff", "1H_Wand", "Spellbook", "Spellbook_open", "1H_Crossbow", "2H_Crossbow", "Knife", "Knife_Offhand", "Throwable",
-		"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Knight_Helmet", "Mage_Hat", "Knight_Cape", "Mage_Cape", "Rogue_Cape", "Barbarian_Cape", "Mug"], 1.75)
+		"1H_Axe", "2H_Axe", "1H_Axe_Offhand", "Barbarian_Round_Shield", "Knight_Helmet", "Mage_Hat", "Knight_Cape", "Mage_Cape", "Rogue_Cape", "Barbarian_Cape", "Mug"], 1.75, over)
 	if d["root"] == null:
 		return
 	var root := Node3D.new()
@@ -350,9 +374,11 @@ func npc(model: String, x: float, z: float, rot: float, label: String, action: S
 		Chars.tint(d["meshes"], tint)
 	Chars.play_any(d["anim"], ["Idle", "Idle_B"])
 	npcs.append(root)
-	interacts.append({"pos": Vector3(root.position.x, 0, root.position.z) + Vector3(sin(rot), 0, cos(rot)) * 1.6, "label": label, "action": action, "who": label, "model": model, "nid": NIDS.get(kind, "") if kind != "hall" else "mayor_" + city.to_lower()})
+	interacts.append({"pos": Vector3(root.position.x, 0, root.position.z) + Vector3(sin(rot), 0, cos(rot)) * 1.6, "label": label, "action": action, "who": label, "model": model, "nid": nid})
+	if not who.is_empty():
+		interacts[-1]["ent"] = {"id": nid, "name": label, "title": title, "cls": str(who.get("cls", "KNIGHT")), "look": over, "board": false}
 	var l := Label3D.new()
-	l.text = Bridge.t(label)
+	l.text = Bridge.t(label) + ("\n" + title if title != "" else "")
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.fixed_size = true
 	l.pixel_size = 0.0008
@@ -361,6 +387,16 @@ func npc(model: String, x: float, z: float, rot: float, label: String, action: S
 	l.modulate = Color(1.0, 0.92, 0.6)
 	l.position = root.position + Vector3(0, 2.3, 0)
 	add_child(l)
+	if nid != "" and action == "npc":
+		var mk := Label3D.new()
+		mk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		mk.fixed_size = true
+		mk.pixel_size = 0.0008
+		mk.font_size = 120
+		mk.outline_size = 28
+		mk.position = root.position + Vector3(0, 3.4, 0)
+		add_child(mk)
+		marks[nid] = mk
 
 func candle_light(x: float, y: float, z: float, energy := 1.2) -> void:
 	var l := OmniLight3D.new()
@@ -665,15 +701,89 @@ func _furnish_church() -> void:
 	candle_light(0, 2.0, -H * 0.5 + 2.5, 2.0)
 	npc("Mage", 0.0, -H * 0.5 + 3.4, 0.0, "Pendeta · Quest", "npc", Color(1.15, 1.15, 1.1))
 
+## Prajurit pengawal di dalam gedung pemimpin.
+func _sentry(x: float, z: float, rot: float) -> void:
+	var d: Dictionary = Vroid.build({"model": "Knight", "hide": ["2H_Sword", "1H_Sword_Offhand", "Badge_Shield", "Round_Shield", "Spike_Shield"]}, "KNIGHT",
+		People.look_for("%s pengawal %d" % [city, int(x * 3.0 + z)], {"gender": "MALE", "body": "MUSCULAR", "style": "SHORT", "beard": "NONE", "expression": "NEUTRAL"}), 1.85)
+	if d["root"] == null:
+		return
+	var root := Node3D.new()
+	root.add_child(d["root"])
+	root.position = Vector3(x, 0, z)
+	root.rotation.y = rot
+	add_child(root)
+	var vr = Vroid.of(d["root"])
+	if vr:
+		vr.set("npc", true)
+		vr.call("set_gear", {"ARMOR": "EPIC", "BOOTS": "EPIC", "GLOVES": "EPIC", "HEAD": "EPIC"}, [], "KNIGHT")
+	Chars.play_any(d["anim"], ["Idle", "Idle_B"])
+	npcs.append(root)
+
+## Kursi kebesaran berundak untuk pemimpin. s = ukuran.
+func _throne(z: float, s: float, cloth: Color) -> void:
+	var gold := Color(0.95, 0.76, 0.30)
+	for i in 3:
+		box(Vector3(0, i * 0.2, z), Vector3(7.0 - i * 1.4, 0.2, 4.6 - i * 0.9) * Vector3(s, 1, s), Color(0.74, 0.70, 0.64).lightened(0.05 * i))
+	var y := 0.6
+	box(Vector3(0, y, z - 0.7 * s), Vector3(1.9, 0.6, 1.1) * s, gold.darkened(0.1), 0.1)
+	box(Vector3(0, y + 0.6 * s, z - 0.7 * s), Vector3(1.6, 0.18, 1.0) * s, cloth)
+	box(Vector3(0, y + 0.6 * s, z - 1.25 * s), Vector3(1.8, 2.3, 0.22) * s, gold.darkened(0.05), 0.1)
+	box(Vector3(0, y + 0.9 * s, z - 1.12 * s), Vector3(1.4, 1.7, 0.08) * s, cloth)
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.95 * s, y + 0.6 * s, z - 0.75 * s), Vector3(0.24, 0.5, 1.0) * s, gold)
+		box(Vector3(sx * 0.95 * s, y + 2.8 * s, z - 1.25 * s), Vector3(0.3, 0.5, 0.3) * s, gold, 0.3)
+	box(Vector3(0, y + 2.9 * s, z - 1.25 * s), Vector3(0.9, 0.7, 0.24) * s, gold, 0.3)
+
+## Rumah walikota atau kepala desa: ruang tamu besar, kursi pemimpin, meja musyawarah, dua pengawal.
 func _furnish_hall() -> void:
-	put("table_long_tablecloth_decorated_A", 0, -1.0, PI * 0.5, 1.0, 1.6)
-	for k in 4:
-		put("chair", -2.4 + k * 1.6, -2.2, 0.0, 1.0, 0.3)
-		put("chair", -2.4 + k * 1.6, 0.2, PI, 1.0, 0.3)
-	put("banner_patternB_blue", -3.0, -H * 0.5 + 0.3, 0.0, 0.7, 0.0, 1.0)
-	put("banner_patternA_red", 3.0, -H * 0.5 + 0.3, 0.0, 0.7, 0.0, 1.0)
-	put("shelves", -W * 0.5 + 0.4, 0.0, PI * 0.5, 0.8, 0.6)
-	npc("Knight", 0.0, -H * 0.5 + 1.6, 0.0, "Walikota · Quest", "npc", Color(1.1, 1.05, 0.95))
+	var cloth := Color(0.62, 0.12, 0.12)
+	_throne(-H * 0.5 + 2.6, 0.75, cloth)
+	block(Rect2(-2.7, -H * 0.5, 5.4, 3.6))
+	box(Vector3(0, 0, 1.4), Vector3(2.2, 0.02, H - 5.0), cloth)
+	for sx in [-1.0, 1.0]:
+		put("table_long_tablecloth_decorated_A", sx * 5.2, 1.0, 0.0, 0.8, 1.2)
+		for k in 3:
+			put("chair", sx * 6.5, -0.4 + k * 1.4, -sx * PI * 0.5, 1.0, 0.3)
+		put("banner_patternA_red", sx * 4.0, -H * 0.5 + 0.3, 0.0, 0.7, 0.0, 1.2)
+		put("shelf_B_large_decorated", sx * (W * 0.5 - 0.4), -2.6, -sx * PI * 0.5, 1.0, 0.5, 1.4)
+		put("candle_triple", sx * 2.4, -H * 0.5 + 1.4, 0.0, 1.0, 0.0, 0.4)
+		_sentry(sx * 3.6, -H * 0.5 + 3.4, 0.0)
+	candle_light(0, 2.4, -H * 0.5 + 3.4, 2.2)
+	put("trunk_large_A", W * 0.5 - 1.2, H * 0.5 - 1.6, 0.0, 0.7, 0.7)
+	put("cactus_medium_A", -W * 0.5 + 1.0, H * 0.5 - 1.4, 0.0, 1.0, 0.4)
+	# kota beristana: rajanya di istana, balai ini diurus juru tulis atau komandan guild
+	var nid := "mayor_" + city.to_lower()
+	if city in PALACE_CITIES:
+		nid = "ROLE:GUILD" if city == "ARCHOS" else "ROLE:MAIL"
+	npc("Knight", 0.0, -H * 0.5 + 4.2, 0.0, "Pemimpin", "npc", Color(1, 1, 1), 0.0, nid)
+
+## Balairung raja: karpet panjang, tiang bertingkat, singgasana emas, pengawal, dan Tetua di sisi kanan.
+func _furnish_palace() -> void:
+	var gold := Color(0.95, 0.76, 0.30)
+	var cloth: Color = {"DAHA": Color(0.10, 0.36, 0.38), "TIDEWATER": Color(0.14, 0.30, 0.56), "SARANJANA": Color(0.88, 0.80, 0.60), "TAMBORA": Color(0.40, 0.12, 0.10)}.get(city, Color(0.62, 0.12, 0.12))
+	var stone := Color(0.78, 0.75, 0.70) if city != "TAMBORA" else Color(0.50, 0.48, 0.47)
+	_throne(-H * 0.5 + 3.2, 1.25, cloth)
+	block(Rect2(-4.6, -H * 0.5, 9.2, 5.4))
+	box(Vector3(0, 0, 2.6), Vector3(3.2, 0.02, H - 7.0), cloth)
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 1.75, 0, 2.6), Vector3(0.18, 0.03, H - 7.0), gold, 0.2)
+		for k in 4:
+			var z := -H * 0.5 + 6.5 + k * 4.6
+			box(Vector3(sx * 6.4, 0, z), Vector3(1.5, 0.6, 1.5), stone.darkened(0.1))
+			box(Vector3(sx * 6.4, 0.6, z), Vector3(0.95, 7.0, 0.95), stone)
+			box(Vector3(sx * 6.4, 1.4, z), Vector3(1.05, 0.25, 1.05), gold, 0.2)
+			box(Vector3(sx * 6.4, 6.4, z), Vector3(1.15, 0.35, 1.15), gold, 0.2)
+			add_solid([Vector2(sx * 6.4, z), 0.85])
+			candle_light(sx * 5.6, 3.0, z, 0.9)
+			put("banner_patternA_red" if city != "TIDEWATER" else "banner_patternB_blue", sx * (W * 0.5 - 0.3), z, -sx * PI * 0.5, 0.8, 0.0, 1.6)
+		for k in 2:
+			_sentry(sx * 4.3, -H * 0.5 + 7.6 + k * 5.0, -sx * PI * 0.5)
+		put("chest_gold", sx * 3.2, -H * 0.5 + 1.4, 0.0, 0.8, 0.0, 0.2)
+	for k in 5:
+		box(Vector3((k - 2) * 2.2, 4.6, -H * 0.5 + 0.06), Vector3(1.5, 3.4, 0.06), [Color(1.0, 0.78, 0.40), cloth.lightened(0.3)][k % 2], 1.1)
+	candle_light(0, 3.4, -H * 0.5 + 5.0, 3.0)
+	npc("Knight", 0.0, -H * 0.5 + 6.0, 0.0, "Raja", "npc", Color(1, 1, 1), 0.0, "mayor_" + city.to_lower())
+	npc("Mage", 3.6, -H * 0.5 + 5.6, -0.35, "Tetua · Quest Utama", "npc", Color(1, 1, 1), 0.0, "elder")
 
 # ---------------------------------------------------------------------------
 

@@ -632,6 +632,9 @@ func _press(idx: int, p: Vector2) -> void:
 		return
 	if _panel_drag_press(idx, p):
 		return
+	if not _stor and _map_press(idx, p):
+		queue_redraw()
+		return
 	if _modal_press(p) or _panel_press(p):
 		queue_redraw()
 		return
@@ -646,7 +649,12 @@ func _press(idx: int, p: Vector2) -> void:
 		return
 	# ketuk minimap = peta area besar (ketuk lokasi untuk berjalan)
 	if _map_rect().has_point(p):
-		toggle_panel("lmap")
+		# ketuk = peta area besar; cubit dua jari = zoom minimap
+		_touch[idx] = {"role": "mini", "pos": p, "start": p, "multi": _has_role("mini")}
+		if _touch[idx]["multi"]:
+			for k in _touch:
+				if _touch[k]["role"] == "mini":
+					_touch[k]["multi"] = true
 		queue_redraw()
 		return
 	var b := _hit_button(p)
@@ -720,6 +728,7 @@ func _release(idx: int) -> void:
 	var tstart: Vector2 = _touch[idx].get("start", _touch[idx]["pos"])
 	var tpos: Vector2 = _touch[idx]["pos"]
 	var pinched: bool = _touch[idx].get("pinch", false)
+	var multi: bool = _touch[idx].get("multi", false)
 	_touch.erase(idx)
 	if role == "dlg":
 		if tstart.distance_to(tpos) < 14.0 and not dlg_busy and not _dlg.is_empty():
@@ -728,6 +737,15 @@ func _release(idx: int) -> void:
 				main.call("dialog_choice", row)
 		return
 	if role == "dlgt":
+		return
+	if role == "mini" or role == "map":
+		mapv.release()
+		if not pinched and not multi and tstart.distance_to(tpos) < 14.0:
+			if role == "mini":
+				toggle_panel("lmap")
+			elif panel in MAP_PANELS:
+				mapv.tap(tpos)
+		queue_redraw()
 		return
 	if role in ["hp", "mp", "mount_q", "pet_q"]:
 		main.call("on_button", role)
@@ -759,6 +777,16 @@ func _release(idx: int) -> void:
 	queue_redraw()
 
 func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
+	if _touch.has(idx) and str(_touch[idx]["role"]) in ["map", "mini"]:
+		_touch[idx]["pos"] = p
+		var role0 := str(_touch[idx]["role"])
+		var pts := _role_points(role0)
+		if role0 == "map":
+			mapv.drag(pts, rel)
+		elif pts.size() >= 2:
+			mapv.pinch_mini((pts[0] as Vector2).distance_to(pts[1]))
+		queue_redraw()
+		return
 	if _touch.has(idx) and str(_touch[idx]["role"]) in ["dlg", "dlgt", "plist"]:
 		_touch[idx]["pos"] = p
 		match str(_touch[idx]["role"]):
@@ -832,6 +860,10 @@ func _role_points(r: String) -> Array:
 func _process(delta: float) -> void:
 	if main and main.get("player"):
 		_layout()
+	if main and mapv.ctl == null:
+		mapv.setup(self, main)
+	if mapv.ctl and not (panel in MAP_PANELS):
+		mapv.show_panel("", Rect2())
 	if _q_ctrl:
 		_q_ctrl.visible = panel == "quest"
 	_tick_beast(delta)
@@ -2666,9 +2698,9 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		return
 	if panel in MAP_PANELS:
 		var fr := _bigmap_frame(s)
-		# PETA AREA dan PETA FLOOR tembus pandang supaya dunia tetap terlihat; WORLD MAP pekat
-		var solid := panel == "wmap"
-		_map_a = 1.0 if solid else 0.5
+		# PETA AREA tembus pandang supaya dunia tetap terlihat; peta bergambar pekat
+		var solid := panel != "lmap"
+		_map_a = 1.0
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.55 if solid else 0.08))
 		draw_rect(fr, Color(0.04, 0.07, 0.13, 0.98 if solid else 0.32))
 		draw_rect(fr, UI_LINE, false, 2.0)
@@ -2676,15 +2708,18 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 			_pill(_bigmap_tab(s, i), Bridge.t(["PETA AREA", "PETA FLOOR", "WORLD MAP"][i]), panel == MAP_PANELS[i])
 		var c := _panel_close(s)
 		_draw_x(c)
-		if panel == "lmap":
-			_draw_minimap(_bigmap_inner(s), true)
-			_txt(Vector2(fr.position.x, fr.end.y - 12), Bridge.t("Ketuk peta untuk berjalan ke titik itu"), 14, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, fr.size.x)
-		elif panel == "wmap":
-			_draw_aincrad(_bigmap_inner(s))
-			_txt(Vector2(fr.position.x, fr.end.y - 12), Bridge.t("Ketuk pulau untuk membuka peta lantainya"), 14, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, fr.size.x)
-		else:
-			_draw_floor_map(_bigmap_inner(s))
-			_txt(Vector2(fr.position.x, fr.end.y - 12), Bridge.t("Ketuk area untuk berjalan ke sana lewat gerbang"), 14, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, fr.size.x)
+		var inner := _bigmap_inner(s)
+		if panel == "fmap":
+			for n in range(1, 8):
+				var fb := _floor_btn(inner, n)
+				var on := n == map_floor
+				draw_rect(fb, GOLD if on else Color(0.08, 0.14, 0.24, 0.95))
+				draw_rect(fb, UI_LINE if n <= _open_floors() else Color(0.6, 0.6, 0.65, 0.5), false, 1.5)
+				draw_string(_font, Vector2(fb.position.x, fb.get_center().y + 7), "F%d" % n, HORIZONTAL_ALIGNMENT_CENTER, fb.size.x, 20, Color(0.1, 0.06, 0) if on else (Color(1, 1, 1) if n <= _open_floors() else Color(1, 1, 1, 0.45)))
+		if mapv.ctl:
+			mapv.show_panel(panel, _fmap_area(inner) if panel == "fmap" else inner)
+		var hint: String = {"lmap": "Cubit untuk zoom, geser untuk melihat, ketuk untuk berjalan ke titik itu", "wmap": "Cubit untuk zoom · ketuk wilayah untuk membuka peta lantainya", "fmap": "Cubit untuk zoom · ketuk area untuk berjalan ke sana"}[panel]
+		_txt(Vector2(fr.position.x, fr.end.y - 12), Bridge.t(hint), 14, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, fr.size.x)
 		return
 	var r := _panel_rect(s)
 	draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.35))
@@ -2896,8 +2931,6 @@ func _panel_press(p: Vector2) -> bool:
 		var c := _panel_close(s)
 		if c.has_point(p):
 			panel = ""
-		else:
-			_bigmap_press(s, p)
 		return true
 	if _panel_close(s).has_point(p):
 		panel = ""
@@ -3357,19 +3390,11 @@ func _bigmap_inner(s: Vector2) -> Rect2:
 	var fr := _bigmap_frame(s)
 	return Rect2(fr.position.x + 16, fr.position.y + 54, fr.size.x - 32, fr.size.y - 84)
 
-## Persegi peta di dalam bingkai r0 mengikuti perbandingan W:H area.
-func _fit_map(r0: Rect2) -> Rect2:
-	var wd: Node3D = main.get("world")
-	if wd == null:
-		return r0
-	var W: float = wd.get("W")
-	var H: float = wd.get("H")
-	var mh := minf(r0.size.x * H / W, r0.size.y)
-	var mw := mh * W / H
-	return Rect2(r0.position + Vector2((r0.size.x - mw) * 0.5, (r0.size.y - mh) * 0.5 if r0.size.y > 200 else 0.0), Vector2(mw, mh))
-
 const Floors = preload("res://scripts/floors.gd")
 const MAP_PANELS := ["lmap", "fmap", "wmap"]
+const MapView = preload("res://scripts/mapview.gd")
+var mapv := MapView.new()
+var _map_a := 1.0
 
 func _open_floors() -> int:
 	return clampi(int(Bridge.session.get("openFloors", 1)), 1, Floors.FLOORS.size())
@@ -3382,99 +3407,10 @@ func _floor_btn(r: Rect2, n: int) -> Rect2:
 func _fmap_area(r: Rect2) -> Rect2:
 	return Rect2(r.position.x + 88, r.position.y, r.size.x - 88, r.size.y)
 
-func _node_pos(r: Rect2, v: Vector2) -> Vector2:
-	return r.position + Vector2(0.10 + v.x * 0.80, 0.10 + v.y * 0.78) * r.size
-
-func _island(c: Vector2, rad: Vector2, n: int, land: Color, depth: float) -> void:
-	var pts := PackedVector2Array()
-	for q in Floors.coast(n):
-		pts.append(c + q * rad)
-	if depth > 0.0:
-		# tebing batu meruncing di bawah pulau melayang
-		var rock := PackedVector2Array()
-		var m := 18
-		for i in m + 1:
-			var a := PI * i / m
-			var k := 1.0 - 0.10 * absf(sin(a * 6.0 + n))
-			rock.append(c + Vector2(cos(a) * rad.x * 0.98, sin(a) * depth * k + rad.y * 0.25 * sin(a)))
-		draw_colored_polygon(rock, Color(0.30, 0.26, 0.25))
-		var inner := PackedVector2Array()
-		for q in rock:
-			inner.append(c + (q - c) * Vector2(0.72, 0.8))
-		draw_colored_polygon(inner, Color(0.38, 0.33, 0.31))
-	draw_colored_polygon(pts, Color(land.darkened(0.35), _map_a))
-	var top := PackedVector2Array()
-	var mid := PackedVector2Array()
-	for q in Floors.coast(n):
-		top.append(c + q * rad * 0.965 - Vector2(0, rad.y * 0.03))
-		mid.append(c + q * rad * 0.72 - Vector2(0, rad.y * 0.05))
-	draw_colored_polygon(top, Color(land, _map_a * (1.0 if _map_a >= 1.0 else 0.6)))
-	draw_colored_polygon(mid, Color(land.lightened(0.10), _map_a * (1.0 if _map_a >= 1.0 else 0.5)))
-	top.append(top[0])
-	draw_polyline(top, land.lightened(0.45), 2.0, true)
-
-var _map_a := 1.0
-
-func _draw_floor_map(r0: Rect2) -> void:
-	draw_rect(r0, Color(0.10, 0.17, 0.27, 0.95 * _map_a * 0.5))
-	var open := _open_floors()
-	for n in range(1, 8):
-		var b := _floor_btn(r0, n)
-		var on := n == map_floor
-		draw_rect(b, GOLD if on else Color(0.08, 0.14, 0.24, 0.95))
-		draw_rect(b, UI_LINE if n <= open else Color(0.6, 0.6, 0.65, 0.5), false, 1.5)
-		var col := Color(0.1, 0.06, 0) if on else (Color(1, 1, 1) if n <= open else Color(1, 1, 1, 0.45))
-		draw_string(_font, Vector2(b.position.x, b.get_center().y + 7), "F%d" % n, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 20, col)
-	var r := _fmap_area(r0)
-	var fl: Dictionary = Floors.FLOORS[map_floor - 1]
-	_island(r.get_center() + Vector2(0, 4), r.size * Vector2(0.455, 0.44), map_floor, fl["land"], 0.0)
-	_txt(r.position + Vector2(8, 26), "FLOOR %d · %s" % [map_floor, Bridge.t(str(fl["name"]))], 20, GOLD)
-	_txt(r.position + Vector2(8, 46), str(fl["lv"]), 14, Color(1, 1, 1, 0.8))
-	if not Floors.NODES.has(map_floor):
-		_txt(Vector2(r.position.x, r.get_center().y - 14), Bridge.t(str(fl["theme"])), 18, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		_txt(Vector2(r.position.x, r.get_center().y + 18), Bridge.t("Segera hadir"), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		return
-	var nodes: Dictionary = Floors.NODES[map_floor]
-	var locked: Array = Bridge.session.get("locked", [])
-	for l in Floors.LINKS:
-		if nodes.has(l[0]) and nodes.has(l[1]):
-			var a := _node_pos(r, nodes[l[0]][2])
-			var b2 := _node_pos(r, nodes[l[1]][2])
-			draw_line(a, b2, Color(0.25, 0.17, 0.08, 0.55), 7.0, true)
-			draw_line(a, b2, Color(0.95, 0.86, 0.62, 0.9), 3.5, true)
-	var cur := str(main.get("area_id"))
-	var goal := str(main.get("travel_goal"))
-	var t := Time.get_ticks_msec() / 1000.0
-	for id in nodes:
-		var nd: Array = nodes[id]
-		var p := _node_pos(r, nd[2])
-		var city: bool = nd[3]
-		var lk: bool = id in locked or map_floor > open
-		var rad := 15.0 if city else 11.0
-		draw_circle(p, rad + 3, Color(0, 0, 0, 0.55))
-		draw_circle(p, rad, Color(0.85, 0.32, 0.28) if lk else (GOLD if city else Color(0.45, 0.85, 1.0)))
-		if city:
-			draw_colored_polygon(PackedVector2Array([p + Vector2(-8, 7), p + Vector2(-8, -3), p + Vector2(0, -10), p + Vector2(8, -3), p + Vector2(8, 7)]), Color(0.25, 0.16, 0.05))
-		if id == cur:
-			draw_arc(p, rad + 8 + sin(t * 4.0) * 2.0, 0, TAU, 32, Color(1, 1, 1), 3.0)
-			_txt(p + Vector2(-60, -rad - 12), Bridge.t("KAMU"), 13, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 120)
-		if id == goal:
-			draw_arc(p, rad + 6, 0, TAU, 32, Color(0.4, 1.0, 0.5), 3.0)
-		_txt(p + Vector2(-110, rad + 18), Bridge.t(str(nd[0])), 14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 220)
-		var sub := Bridge.t("terkunci") if lk else str(nd[1])
-		if sub != "":
-			_txt(p + Vector2(-110, rad + 33), sub, 11, Color(1.0, 0.7, 0.65) if lk else Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 220)
-
-func _isle_at(r: Rect2, n: int) -> Vector2:
-	return r.position + (Floors.FLOORS[n - 1]["at"] as Vector2) * r.size
-
-func _isle_rad(r: Rect2, n: int) -> Vector2:
-	var u := minf(r.size.x * 0.105, r.size.y * 0.19) * float(Floors.FLOORS[n - 1]["r"])
-	return Vector2(u, u * 0.52)
-
-## WORLD MAP: gabungan semua lantai Aincrad sebagai pulau melayang, F1 di bawah sampai F7 di atas awan.
 ## Permata Fragment bersegi enam; have = bercahaya, selain itu hanya bingkai redup.
-func _gem(c: Vector2, rad: float, col: Color, have: bool) -> void:
+func _gem(c: Vector2, rad: float, col: Color, have: bool, ci: CanvasItem = null) -> void:
+	if ci == null:
+		ci = self
 	var pts := []
 	for i in 6:
 		var a := i * TAU / 6.0 - PI * 0.5
@@ -3483,15 +3419,15 @@ func _gem(c: Vector2, rad: float, col: Color, have: bool) -> void:
 	if have:
 		var t := Time.get_ticks_msec() / 1000.0
 		for g in 4:
-			draw_circle(c, rad * (1.15 + g * 0.18 + 0.05 * sin(t * 2.0)), Color(col.r, col.g, col.b, 0.09))
+			ci.draw_circle(c, rad * (1.15 + g * 0.18 + 0.05 * sin(t * 2.0)), Color(col.r, col.g, col.b, 0.09))
 	for i in 6:
 		var a: Vector2 = pts[i]
 		var b: Vector2 = pts[(i + 1) % 6]
 		var k: float = [0.95, 0.72, 0.50, 0.42, 0.60, 1.0][i]
 		var f := Color(col.r * k, col.g * k, col.b * k).lerp(Color(1, 1, 1), 0.25 if i in [0, 5] else 0.0) if have else Color(0.30, 0.34, 0.42, 0.35 + k * 0.25)
-		draw_colored_polygon(PackedVector2Array([top, a, b]), f)
+		ci.draw_colored_polygon(PackedVector2Array([top, a, b]), f)
 	pts.append(pts[0])
-	draw_polyline(PackedVector2Array(pts), Color(1, 1, 1, 0.9) if have else Color(0.7, 0.78, 0.9, 0.5), 2.0, true)
+	ci.draw_polyline(PackedVector2Array(pts), Color(1, 1, 1, 0.9) if have else Color(0.7, 0.78, 0.9, 0.5), 2.0, true)
 
 func _draw_fragments(r: Rect2) -> void:
 	var list: Array = main.call("fragments")
@@ -3525,232 +3461,50 @@ func _draw_fragments(r: Rect2) -> void:
 		_txt(Vector2(r.position.x, y), Bridge.t(t), 15, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		y += 26.0
 
-func _draw_aincrad(r: Rect2) -> void:
-	var t := Time.get_ticks_msec() / 1000.0
-	draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
-		PackedColorArray([Color("2b4f86"), Color("3c6aa5"), Color("9cc3dd"), Color("86b2d3")]))
-	for i in 9:
-		var x := fposmod(float(i) * 0.137 * r.size.x + t * (3.0 + i % 3), r.size.x * 1.1) - r.size.x * 0.05
-		var cp := Vector2(clampf(r.position.x + x, r.position.x + 50, r.end.x - 50), r.position.y + r.size.y * (0.10 + 0.105 * i))
-		for k in 4:
-			draw_circle(cp + Vector2(k * 17 - 26, 4 * sin(k * 2.0)), 9.0 + 4.0 * (k % 2), Color(1, 1, 1, 0.13))
-	var open := _open_floors()
-	for n in range(1, 7):
-		var a := _isle_at(r, n)
-		var b := _isle_at(r, n + 1)
-		var mid := (a + b) * 0.5 + Vector2(b.y - a.y, a.x - b.x) * 0.16
-		var prev := a
-		for k in range(1, 25):
-			var u := k / 24.0
-			var q := a.lerp(mid, u).lerp(mid.lerp(b, u), u)
-			if k % 2 == 0:
-				draw_line(prev, q, GOLD if n < open else Color(1, 1, 1, 0.45), 3.0, true)
-			prev = q
-	_draw_south_sea(r, t)
-	var cur := str(main.get("area_id"))
-	var cf := Floors.floor_of(cur)
-	for n in range(1, 8):
-		var fl: Dictionary = Floors.FLOORS[n - 1]
-		var c := _isle_at(r, n)
-		var rad := _isle_rad(r, n)
-		var lk := n > open
-		var land: Color = fl["land"]
-		if n == 7:
-			for g in 3:
-				draw_circle(c, rad.x * (1.05 + g * 0.16), Color(1.0, 0.92, 0.6, 0.10))
-		_island(c, rad, n, land.lerp(Color(0.5, 0.53, 0.58), 0.55) if lk else land, rad.y * 1.5)
-		if Floors.NODES.has(n):
-			var box := Rect2(c - rad * 0.86, rad * 1.72)
-			var nodes: Dictionary = Floors.NODES[n]
-			for l in Floors.LINKS:
-				if nodes.has(l[0]) and nodes.has(l[1]):
-					draw_line(box.position + (nodes[l[0]][2] as Vector2) * box.size, box.position + (nodes[l[1]][2] as Vector2) * box.size, Color(0.98, 0.9, 0.68, 0.7), 1.5, true)
-			for id in nodes:
-				var p: Vector2 = box.position + (nodes[id][2] as Vector2) * box.size
-				var city: bool = nodes[id][3]
-				draw_circle(p, 4.5 if city else 3.0, Color(0.1, 0.08, 0.05))
-				draw_circle(p, 3.5 if city else 2.0, GOLD if city else Color(0.75, 0.95, 1.0))
-				if id == cur:
-					draw_arc(p, 9.0 + sin(t * 4.0) * 1.5, 0, TAU, 24, Color(1, 1, 1), 2.0)
-		elif n == 7:
-			for k in 3:
-				var w := rad.x * (0.34 - k * 0.09)
-				draw_rect(Rect2(c.x - w, c.y - rad.y * (0.25 + k * 0.32), w * 2.0, rad.y * 0.30), GOLD.darkened(0.1 * k))
-			draw_colored_polygon(PackedVector2Array([c + Vector2(-rad.x * 0.2, -rad.y * 0.88), c + Vector2(0, -rad.y * 1.45), c + Vector2(rad.x * 0.2, -rad.y * 0.88)]), Color("ffe9a8"))
-		var ty := c.y + rad.y + 34.0
-		var fr: Array = main.call("fragments")
-		if fr.size() >= n:
-			_gem(Vector2(c.x - rad.x * 0.92, c.y - rad.y * 0.9), 13.0, Color.html("#" + str(fr[n - 1].get("col", "ffffff"))), bool(fr[n - 1].get("have", false)))
-		_txt(Vector2(c.x - 130, ty), "F%d · %s" % [n, Bridge.t(str(fl["name"]))], 16, GOLD if n == cf else Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 260)
-		var sub := str(fl["lv"]) + ((" · " + Bridge.t("terkunci")) if lk else "")
-		if n == cf:
-			sub = Bridge.t("KAMU DI SINI")
-		_txt(Vector2(c.x - 130, ty + 17), sub, 12, Color(1.0, 0.75, 0.7) if lk else Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 260)
-
-func _sea_at(r: Rect2) -> Vector2:
-	return r.position + (Floors.SEA["at"] as Vector2) * r.size
-
-## Laut Selatan: laut lepas berpusar dengan istana di tengahnya, bertaut ke Floor 5 dan 7.
-func _draw_south_sea(r: Rect2, t: float) -> void:
-	var c := _sea_at(r)
-	var rad: Vector2 = _isle_rad(r, 4) * float(Floors.SEA["r"])
-	var teal := Color("35e0c8")
-	for n in [5, 7]:
-		var a := _isle_at(r, n)
-		var prev := a
-		for k in range(1, 25):
-			var q := a.lerp(c, k / 24.0) + Vector2(0, sin(k / 24.0 * PI) * -16.0)
-			if k % 2 == 0:
-				draw_line(prev, q, Color(teal.r, teal.g, teal.b, 0.55), 2.5, true)
-			prev = q
-	for g in 5:
-		var pts := PackedVector2Array()
-		var k0 := 1.0 - g * 0.17
-		for i in 48:
-			var an := i * TAU / 48.0
-			var wv := 1.0 + 0.035 * sin(an * 7.0 + t * 1.4 + g * 1.7)
-			pts.append(c + Vector2(cos(an) * rad.x, sin(an) * rad.y) * k0 * wv)
-		draw_colored_polygon(pts, Color("0a3a5c").lerp(Color("22b8b4"), g * 0.2))
-		pts.append(pts[0])
-		draw_polyline(pts, Color(1, 1, 1, 0.22 + 0.06 * g), 1.5, true)
-	# istana dasar laut
-	for i in 5:
-		var x := (i - 2) * rad.x * 0.15
-		var h := rad.y * (0.95 - absf(i - 2) * 0.24)
-		var w := rad.x * 0.055
-		var b := c + Vector2(x, rad.y * 0.18)
-		draw_colored_polygon(PackedVector2Array([b + Vector2(-w, 0), b + Vector2(-w, -h * 0.6), b + Vector2(0, -h), b + Vector2(w, -h * 0.6), b + Vector2(w, 0)]), Color("0d6b62").lerp(GOLD, 0.28 if i == 2 else 0.1))
-	draw_circle(c + Vector2(0, rad.y * 0.18 - rad.y * 0.95), 3.0, GOLD)
-	var ty := c.y + rad.y + 18.0
-	_txt(Vector2(c.x - 130, ty), Bridge.t(str(Floors.SEA["name"])), 16, Color(0.75, 1.0, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 260)
-	_txt(Vector2(c.x - 130, ty + 17), "%s · %s" % [str(Floors.SEA["boss"]), Bridge.t("Segera hadir")], 12, Color(1.0, 0.82, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 260)
-
-## Ketuk di peta besar: area = berjalan ke titik, dunia = perjalanan ke area.
-func _bigmap_press(s: Vector2, p: Vector2) -> void:
+## Sentuhan di panel peta: tab, tombol lantai, lalu kanvas peta (geser, cubit, ketuk).
+func _map_press(idx: int, p: Vector2) -> bool:
+	if not (panel in MAP_PANELS) or _panel_close(_sz()).has_point(p):
+		return false
+	var s := _sz()
 	for i in 3:
 		if _bigmap_tab(s, i).has_point(p):
 			panel = MAP_PANELS[i]
-			return
+			return true
 	var inner := _bigmap_inner(s)
-	if panel == "wmap":
-		if p.distance_to(_sea_at(inner)) < _isle_rad(inner, 4).x * 0.9:
-			toast(Bridge.t("Laut Selatan belum dibuka. Hadiahnya item langka dan scroll skill Mythos."))
-			return
-		for n in range(1, 8):
-			var q := (p - _isle_at(inner, n)) / _isle_rad(inner, n)
-			if absf(q.x) < 1.15 and q.y > -1.6 and q.y < 2.4:
-				map_floor = n
-				panel = "fmap"
-				return
-		return
 	if panel == "fmap":
 		for n in range(1, 8):
 			if _floor_btn(inner, n).has_point(p):
 				map_floor = n
-				return
-		var best := ""
-		var bd := 40.0
-		var nodes: Dictionary = Floors.NODES.get(map_floor, {})
-		for id in nodes:
-			var d := _node_pos(_fmap_area(inner), nodes[id][2]).distance_to(p)
-			if d < bd:
-				bd = d
-				best = id
-		if best == "":
-			return
-		if map_floor > _open_floors():
-			toast(Bridge.t("Lantai ini masih terkunci"))
-		elif not (map_floor in Floors.READY_3D):
-			toast(Bridge.t("Lantai ini baru bisa dimainkan di mode 2D"))
-		else:
-			panel = ""
-			main.call("world_travel", best)
-		return
-	var r := _fit_map(inner)
-	if not r.has_point(p):
-		return
-	var wd: Node3D = main.get("world")
-	var W: float = wd.get("W")
-	var H: float = wd.get("H")
-	var wp := Vector3(((p.x - r.position.x) / r.size.x - 0.5) * W, 0, ((p.y - r.position.y) / r.size.y - 0.5) * H)
-	panel = ""
-	main.call("walk_to", wp)
+				return true
+	if not mapv.ctl.visible or not Rect2(mapv.ctl.position, mapv.ctl.size).has_point(p):
+		return true
+	if not mapv.press(p):
+		_touch[idx] = {"role": "map", "pos": p, "start": p, "multi": _has_role("map")}
+		for k in _touch:
+			if _touch[k]["role"] == "map" and _has_two("map"):
+				_touch[k]["multi"] = true
+	return true
 
-func _draw_minimap(r0: Rect2, big := false) -> void:
+func _has_two(r: String) -> bool:
+	return _role_points(r).size() >= 2
+
+func _draw_lock_on(ci: CanvasItem, c: Vector2) -> void:
+	ci.draw_arc(c + Vector2(0, -5), 5.0, PI, TAU, 14, Color(1, 0.85, 0.8), 2.5, true)
+	ci.draw_rect(Rect2(c.x - 7, c.y - 5, 14, 11), Color(0.86, 0.36, 0.30))
+	ci.draw_rect(Rect2(c.x - 1.5, c.y - 2, 3, 5), Color(1, 1, 1))
+
+func _draw_minimap(r0: Rect2) -> void:
 	var wd: Node3D = main.get("world")
 	if wd == null:
 		return
+	draw_rect(r0.grow(3.0), Color(0.02, 0.05, 0.1, 0.45))
+	if mapv.ctl:
+		mapv.draw_mini(self, r0)
+	draw_rect(r0, UI_LINE, false, 1.5)
+	var p: Node3D = main.get("player")
 	var W: float = wd.get("W")
 	var H: float = wd.get("H")
-	var r := _fit_map(r0)
-	var tex: Texture2D = wd.get("minimap_tex")
-	draw_rect(r.grow(3.0), Color(0.02, 0.05, 0.1, 0.12 if big else 0.45))
-	if tex:
-		draw_texture_rect(tex, r, false, Color(1, 1, 1, 0.62 if big else 0.88))
-	else:
-		draw_rect(r, Color(0.02, 0.06, 0.1, 0.6))
-	draw_rect(r, UI_LINE, false, 1.5)
-	var to_map := func(p: Vector3) -> Vector2:
-		return r.position + Vector2((p.x / W + 0.5) * r.size.x, (p.z / H + 0.5) * r.size.y)
-	var hub: Vector3 = wd.get("hub")
-	draw_circle(to_map.call(hub), 3.0, Color(0.6, 1.0, 0.7))
-	var tw = wd.get("town")
-	if tw != null:
-		for it in tw.interacts:
-			draw_circle(to_map.call(it["pos"]), 2.5, Color(0.45, 0.9, 1.0))
-		for v in tw.villagers:
-			draw_circle(to_map.call((v["node"] as Node3D).position), 1.5, Color(1.0, 1.0, 0.85))
-	# NPC & tanda quest: "!" belum diambil, "?" berjalan, "?" hijau siap dilaporkan
-	var nm: Node = main.get("npcs")
-	if nm and nm.get("world") == wd:
-		for e in nm.get("entries"):
-			var ep: Vector2 = to_map.call(e["pos"])
-			var mk := str(e["mark"])
-			if mk == "":
-				draw_circle(ep, 2.5 if big else 1.8, Color(1.0, 0.9, 0.6, 0.9))
-				continue
-			var mc: Color = nm.MARK_COL.get(mk, Color(1, 1, 1))
-			var ms := 26 if big else 20
-			draw_circle(ep, ms * 0.5, Color(0.02, 0.04, 0.08, 0.8))
-			draw_arc(ep, ms * 0.5, 0, TAU, 20, mc, 1.5, true)
-			_txt(ep + Vector2(-20, ms * 0.32), "!" if mk == "!" else "?", int(ms * 0.85), mc, HORIZONTAL_ALIGNMENT_CENTER, 40)
-			if big and mk != "!":
-				_txt(ep + Vector2(-100, -ms * 0.75), str(e["name"]), 14, mc.lightened(0.4), HORIZONTAL_ALIGNMENT_CENTER, 200)
-		for f in nm.get("pillars"):
-			draw_circle(to_map.call(f["pos"]), 6.0 if big else 4.0, Color(1.0, 0.85, 0.3))
-		for f in nm.get("nodes"):
-			if float(f["back"]) <= 0.0:
-				draw_circle(to_map.call(f["pos"]), 2.4, Color(0.5, 1.0, 0.55) if f["kind"] == "herb" else Color(1.0, 0.6, 0.3))
-	for g in wd.get("gates"):
-		var gc := Color(1.0, 0.3, 0.3) if g["locked"] else (GOLD if g["city"] else Color(0.35, 0.85, 1.0))
-		draw_circle(to_map.call(g["pos"]), 5.0, gc)
-	for m in main.get("monsters"):
-		var mn: Node3D = m
-		if not mn.get("alive"):
-			continue
-		var rk: int = mn.get("rank")
-		draw_circle(to_map.call(mn.position), 2.0 if rk == 0 else 4.0, Color(1.0, 0.3, 0.25) if rk == 0 else Color(1.0, 0.6, 0.1))
-	var p: Node3D = main.get("player")
-	var pp: Vector2 = to_map.call(p.position)
-	var y: float = p.get("yaw")
-	var f := Vector2(sin(y), cos(y))
-	var side := Vector2(f.y, -f.x)
-	var k := 2.0 if big else 1.0
-	draw_colored_polygon(PackedVector2Array([pp + f * 8.0 * k, pp - f * 5.0 * k + side * 5.0 * k, pp - f * 5.0 * k - side * 5.0 * k]), Color(1, 1, 1))
-	# tujuan jalan otomatis
-	var ng: Vector3 = main.get("nav_goal")
-	if ng != Vector3.INF:
-		var gpos: Vector2 = to_map.call(ng)
-		var prev := pp
-		for q in p.get("nav_path"):
-			var qp: Vector2 = to_map.call(q)
-			draw_line(prev, qp, Color(0.4, 1.0, 0.6, 0.8), 2.5 * k)
-			prev = qp
-		draw_circle(gpos, 4.0 * k, Color(0.4, 1.0, 0.6))
-	if big:
-		for g in wd.get("gates"):
-			_txt(to_map.call(g["pos"]) + Vector2(-80, -10), Areas.display_name(str(g["id"])), 13, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 160)
-		return
 	# nama area di pita bawah peta, koordinat dan FPS di bawahnya
-	draw_rect(Rect2(r.position.x, r.end.y - 24, r.size.x, 24), Color(0.02, 0.04, 0.09, 0.72))
-	_txt(Vector2(r.position.x, r.end.y - 6), "%s  ·  %d , %d  ·  FPS %d" % [Bridge.t(str(wd.get("area").get("name", ""))), int(p.position.x + W * 0.5), int(p.position.z + H * 0.5), Engine.get_frames_per_second()], 12, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	draw_rect(Rect2(r0.position.x, r0.end.y - 24, r0.size.x, 24), Color(0.02, 0.04, 0.09, 0.72))
+	_txt(Vector2(r0.position.x, r0.end.y - 6), "%s  ·  %d , %d  ·  FPS %d" % [Bridge.t(str(wd.get("area").get("name", ""))), int(p.position.x + W * 0.5), int(p.position.z + H * 0.5), Engine.get_frames_per_second()], 12, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, r0.size.x)
+

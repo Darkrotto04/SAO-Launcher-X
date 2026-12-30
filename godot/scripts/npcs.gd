@@ -77,8 +77,19 @@ func _place_city(list: Array) -> void:
 		var d: float = (g as Vector2).distance_to(hub)
 		if d > 26.0 and d < 120.0:
 			pts.append(g)
+	# pemimpin (dan Tetua di kota beristana) tinggal di dalam gedungnya: tandanya muncul di pintu
+	var inside := {}
+	for it in tw.interacts:
+		if str(it.get("kind", "")) in ["hall", "palace"]:
+			if str(it["kind"]) == "palace" or not inside.has("mayor_" + area.to_lower()):
+				inside["mayor_" + area.to_lower()] = it
+			if str(it["kind"]) == "palace":
+				inside["elder"] = it
 	for e in list:
 		var id := str(e.get("id", ""))
+		if inside.has(id):
+			_add_door(e, inside[id])
+			continue
 		var service := id == "elder" or id.begins_with("ROLE:") or bool(e.get("board", false)) or id.begins_with("mayor_")
 		var spot := Vector2.INF
 		if service or pts.is_empty():
@@ -144,6 +155,20 @@ func _add(e: Dictionary, spot: Vector2, rot: float) -> void:
 	var front := spot + Vector2(sin(rot), cos(rot)) * 1.5
 	interacts.append({"pos": Vector3(front.x, p.y, front.y), "label": ent["name"], "action": "npc", "nid": ent["id"], "ent": ent})
 
+## Tokoh yang tinggal di dalam gedung: hanya tanda quest di atas pintunya.
+func _add_door(e: Dictionary, it: Dictionary) -> void:
+	var h := Node3D.new()
+	h.position = it["pos"]
+	_root.add_child(h)
+	var mk := _label("", 120, Color(1, 0.85, 0.2))
+	mk.outline_size = 28
+	mk.position = Vector3(0.0 if str(e.get("id", "")) != "elder" else 0.9, 5.6, 0)
+	h.add_child(mk)
+	var ent := {"id": str(e.get("id", "")), "name": str(e.get("name", "")), "title": str(e.get("title", "")), "pos": it["pos"], "holder": h, "node": h,
+		"mark": "", "label": _label("", 8, Color(1, 1, 1)), "mk": mk, "look": {}, "cls": "KNIGHT", "board": true, "door": true}
+	h.add_child(ent["label"])
+	entries.append(ent)
+
 func _label(t: String, size: int, col: Color) -> Label3D:
 	var l := Label3D.new()
 	l.text = t
@@ -197,12 +222,22 @@ func refresh() -> void:
 		var mk: Label3D = e["mk"]
 		mk.text = "?" if k == "ok" else k
 		mk.modulate = MARK_COL.get(k, Color(1, 1, 1))
+	# tanda di atas NPC dalam ruangan yang sedang dimasuki
+	var wd = main.get("world")
+	if wd != null and is_instance_valid(wd) and wd.get("is_interior") == true:
+		for id in wd.marks:
+			var k2 := str(marks.get(id, ""))
+			(wd.marks[id] as Label3D).text = "?" if k2 == "ok" else k2
+			(wd.marks[id] as Label3D).modulate = MARK_COL.get(k2, Color(1, 1, 1))
 	_sync_pillars()
 
 func pos_of(id: String) -> Vector3:
 	for i in interacts:
 		if str(i.get("nid", "")) == id:
 			return i["pos"]
+	for e in entries:
+		if e["id"] == id:
+			return e["pos"]
 	return Vector3.INF
 
 # ---------------------------------------------------------------- titik petik & cahaya pencarian

@@ -288,7 +288,7 @@ func _build_urbus() -> void:
 	for i in 9:
 		banner(-120 + i * 30.0, 58.0, Color(0.72, 0.24, 0.14), 6.0)
 	# layanan
-	interact(0, 97, "Istana Medang · Quest Utama", "enter", "hall")
+	interact(0, 97, "Istana Medang · Raja Balitung", "enter", "palace")
 	interact(sm.x, sm.y, "Pandai Besi", "enter", "smith")
 	var shop := big_house(-104, 28, PI * 0.5, Color(1, 1, 1), 0)
 	interact(shop.x, shop.y, "Pasar · Toko", "enter", "shop")
@@ -522,7 +522,7 @@ func _build_archos() -> void:
 		tp.append(Vector2(rng.randf_range(-195, 195), rng.randf_range(-50, 150)))
 	trees(tp, 5.5, 8.5)
 	# --- layanan
-	interact(0, -104, "Istana Kerajaan · Quest Utama", "enter", "church")
+	interact(0, -104, "Istana Wilwatikta · Raja Hayam Wuruk", "enter", "palace")
 	interact(-150, -108, "Guild Citadel", "enter", "hall")
 	interact(hub.x + 13.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(-160, 23, "Bank Aincrad", "npc", "", true, {"nid": "ROLE:BANK"})
@@ -1008,7 +1008,7 @@ func _build_tide() -> void:
 		g.position = Vector3(p.x, SEA, p.y)
 		gondolas.append({"node": g, "pts": pts, "i": 1, "speed": rng.randf_range(2.2, 3.2)})
 	# --- layanan
-	interact(0, -103.5, "Istana Pasang · Quest Utama", "enter", "church")
+	interact(0, -103.5, "Istana Pasang · Dapunta Hyang", "enter", "palace")
 	interact(32, 63, "Basilika Mutiara", "npc", "", true, {"nid": "ROLE:TEMPLE"})
 	interact(hub.x + 12.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(156, -87, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
@@ -1224,7 +1224,7 @@ func _build_tambora() -> void:
 	# --- Gelanggang dan bengkel empu di timur laut
 	colosseum(150, -110, 21.0, 18.0, Nusa.ANDESITE.lightened(0.05))
 	# --- layanan
-	interact(0, -98.0, "Candi Agung · Quest Utama", "enter", "church")
+	interact(0, -98.0, "Istana Candi Agung · Raja Muda", "enter", "palace")
 	interact(32, 80.5, "Candi Tabib", "npc", "", true, {"nid": "ROLE:TEMPLE"})
 	interact(hub.x + 14.0, hub.y + 4.0, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(150, -84, "Gelanggang", "npc", "", true, {"nid": "ROLE:GUARD"})

@@ -44,7 +44,7 @@ var _smoke_order := ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "PLAINS", "LAKE", "
 	"TIDEWATER", "REEF", "LAGOON", "MANGROVE", "WRECK", "PEARL", "STORM", "LABYRINTH4",
 	"TAMBORA", "ASHLAND", "SULFUR", "BURIED", "LAVA", "TEMPLES", "CALDERA", "LABYRINTH5",
 	"POHPITU", "WATUGALUH", "TAMWLANG", "CANGGU", "SIMPING", "KUDADU", "MINANGA", "KOTAKAPUR", "MUARAJAMBI", "PEKAT", "SANGGAR", "DOMPU",
-	"DAHA", "MAMENANG", "HANTANG", "JARING", "SUNDIAL", "GEARWOOD", "KAMANDANU", "SANDS", "LIBRARY", "CLOCKS", "LABYRINTH6"]
+	"SARANJANA", "DAHA", "MAMENANG", "HANTANG", "JARING", "SUNDIAL", "GEARWOOD", "KAMANDANU", "SANDS", "LIBRARY", "CLOCKS", "LABYRINTH6"]
 var interact_label := ""
 var interact_button := "MASUK"
 var _interact_item: Dictionary = {}
@@ -94,6 +94,10 @@ var _smoke_kills := 0
 
 func _ready() -> void:
 	get_tree().root.get_window().title = "SAO Launcher X · Aincrad 3D"
+	if "--maps" in OS.get_cmdline_user_args():
+		set_process(false)
+		add_child(load("res://scripts/mapshot.gd").new())
+		return
 	if Bridge.bake:
 		set_process(false)
 		add_child(load("res://scripts/bake.gd").new())
@@ -670,7 +674,13 @@ func _collect_bodies() -> void:
 		if tw != null:
 			for v in tw.villagers:
 				add.call(v["node"], 0.4)
+			if tw.guards:
+				for g in tw.guards.list:
+					if not g["post"]:
+						add.call(g["node"], 0.4)
 		for e in npcs.entries:
+			if e.has("door"):
+				continue
 			var ep: Vector3 = e["pos"]
 			out.append([Vector2(ep.x, ep.z), 0.8 if e["board"] else 0.42, null])
 	world.set("bodies", out)
@@ -1535,10 +1545,11 @@ func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> voi
 	cam.call("snap", player.position, PI)
 	cam.set("dist", 6.0 if kind == "inn_room" else (12.0 if kind == "arena" else 7.5))
 	cam.set("pitch", 0.8)
-	var title := Bridge.t(label) if kind in ["inn", "bar", "bar_small", "villa"] else Bridge.t(str(it.get("area")["name"]))
+	var title := Bridge.t(label) if kind in ["inn", "bar", "bar_small", "villa", "hall", "palace"] else Bridge.t(str(it.get("area")["name"]))
 	if kind == "inn_room":
 		title = Bridge.t("Kamar") + " %d" % room
 	hud.banner(title, Bridge.t(Areas.display_name(area_id)))
+	npcs.refresh()
 	hud.loading = false
 	_loading = false
 

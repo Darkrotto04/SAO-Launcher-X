@@ -112,7 +112,7 @@ internal object NpcScripts {
         })
         F1_CITIES.forEach { put(it.name, npcsFor(it) + extraNpcs(it)) }
         // Medang sudah punya kedai sendiri; Wilwatikta sudah lengkap. Satu petugas per layanan, jadi layanan yang kurang diambil dari kota lain.
-        listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER, WorldArea.TAMBORA, WorldArea.DAHA).forEach { city ->
+        listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER, WorldArea.TAMBORA, WorldArea.DAHA, WorldArea.SARANJANA).forEach { city ->
             val own = npcsFor(city)
             val roles = own.map { it.role }.toSet()
             put(city.name, own + (extraNpcs(city) + npcsFor(WorldArea.TOWN)).filter { it.role != NpcRole.SIDE && it.role !in roles }.distinctBy { it.role })
@@ -132,7 +132,7 @@ internal object NpcScripts {
     }
 
     private fun available(q: QuestDef, c: CharacterState) = q.id !in c.sideDone && q.id !in c.sideQuests && c.level >= q.minLevel &&
-        (q.requires == null || q.requires in c.sideDone)
+        (q.requires == null || q.requires in c.sideDone) && (q.needsFloor == 0 || c.floorDone(q.needsFloor))
 
     /** Tanda di atas kepala NPC: "!" ada quest baru, "?" sedang berjalan, "ok" siap dilaporkan. */
     fun marks(c: CharacterState): JSONObject {
@@ -193,7 +193,7 @@ internal object NpcScripts {
         val arg = pick.substringAfter(":", "")
         val r = when {
             op == "bye" || npc == "SYNC" -> Reply(close = true)
-            npc == "elder" -> elder(repo, op)
+            npc == "elder" -> elder(repo, op, arg)
             npc.startsWith("ROLE:") -> role(repo, NpcRole.entries.firstOrNull { it.name == npc.removePrefix("ROLE:") } ?: NpcRole.GUIDE, city, op, arg, input)
             else -> giver(repo, npc, op, arg)
         }
@@ -206,22 +206,46 @@ internal object NpcScripts {
 
     // ---------------------------------------------------------------- quest utama
 
-    private suspend fun elder(repo: CharacterRepository, op: String): Reply {
+    private suspend fun elder(repo: CharacterRepository, op: String, arg: String): Reply {
         var toast = ""
-        if (op == "claim") toast = repo.now().currentQuest?.takeIf { !repo.now().roomFor(listOfNotNull(it.rewardItemId), it.rewardBag.keys) }?.let { rewardFull() }
-            ?: repo.claimQuest()?.let { doneText(it) } ?: ln("Target quest belum tercapai.", "The quest goal is not met yet.")
+        if (op == "claim") {
+            val now = repo.now()
+            val q = now.mainQuests.firstOrNull { it.def.id == arg } ?: now.mainQuests.firstOrNull { it.ready }
+            toast = when {
+                q == null || !q.ready -> ln("Target quest belum tercapai.", "The quest goal is not met yet.")
+                !now.roomFor(listOfNotNull(q.def.rewardItemId), q.def.rewardBag.keys) -> rewardFull()
+                else -> repo.claimQuest(q.def.id)?.let { doneText(it) + unlocked(now, repo.now()) }.orEmpty()
+            }
+        }
         val c = repo.now()
-        val q = c.currentQuest ?: return Reply(
+        val list = c.mainQuests
+        if (list.isEmpty()) return Reply(
             ln("Kau telah menyelesaikan semua tugas utama. Aincrad bangga padamu, ${c.name}!", "You have finished every main quest. Aincrad is proud of you, ${c.name}!"), toast = toast,
         )
-        val a = ActiveQuest(q, c.questProgress, true)
-        if (op == "go") return Reply(close = true, cmd = go(goal(a), q.id))
-        val opts = if (c.questReady) listOf(Opt(ln("Terima hadiah", "Claim reward"), "claim", reward(q), col = GREEN))
-        else listOf(Opt(ln("Berangkat ke ${tr(goal(a).label)}", "Travel to ${tr(goal(a).label)}"), "go", "${tr(q.title)} · ${c.questProgress}/${q.count}", col = BLUE))
-        val text = if (c.questReady) ln("Luar biasa, ${c.name}! \"${tr(q.title)}\" selesai. Terimalah hadiahmu.", "Splendid, ${c.name}! \"${tr(q.title)}\" is done. Take your reward.")
-        else ln("Tugasmu: ${tr(q.title)}. ${tr(q.description)}", "Your task: ${tr(q.title)}. ${tr(q.description)}")
+        if (op == "go") (list.firstOrNull { it.def.id == arg } ?: list.first()).let { return Reply(close = true, cmd = go(goal(it), it.def.id)) }
+        val opts = list.map { a ->
+            if (a.ready) Opt(ln("Terima hadiah: ", "Claim reward: ") + tr(a.def.title), "claim:${a.def.id}", reward(a.def), col = GREEN)
+            else Opt(ln("Berangkat ke ${tr(goal(a).label)}", "Travel to ${tr(goal(a).label)}"), "go:${a.def.id}", "F${goal(a).floor} · ${tr(a.def.title)} · ${a.progress}/${a.def.count}", col = BLUE)
+        }
+        val head = if (list.size > 1) ln("Dua jalan terbuka bersamaan, ${c.name}. Pilih mana yang kau tempuh lebih dulu.\n", "Two roads lie open at once, ${c.name}. Choose which one to walk first.\n") else ""
+        val text = head + list.joinToString("\n") { a ->
+            if (a.ready) ln("Luar biasa! \"${tr(a.def.title)}\" selesai. Terimalah hadiahmu.", "Splendid! \"${tr(a.def.title)}\" is done. Take your reward.")
+            else ln("Tugasmu: ${tr(a.def.title)}. ${tr(a.def.description)}", "Your task: ${tr(a.def.title)}. ${tr(a.def.description)}")
+        }
         return Reply(text, opts, toast)
     }
+
+    /** Kabar wilayah yang baru terbuka karena quest utama lantai selesai. */
+    private fun unlocked(old: CharacterState, now: CharacterState): String = when {
+        !old.floorDone(3) && now.floorDone(3) -> ln(" · FLOOR 4 dan FLOOR 5 terbuka!", " · FLOOR 4 and FLOOR 5 are open!")
+        !old.floorDone(6) && now.floorDone(6) -> ln(" · Kota gaib SARANJANA terbuka dan misi Kunci Lantai dimulai!", " · The hidden city SARANJANA is open and the Floor Key missions begin!")
+        !old.floor6Open && now.floor6Open -> ln(" · FLOOR 6, kota yang hilang, terbuka!", " · FLOOR 6, the lost city, is open!")
+        else -> ""
+    }
+
+    private fun keyText(id: String, c: CharacterState): String = if (!id.startsWith("key_")) "" else
+        ln(" · Kunci Lantai ${c.floorKeys.size}/${CharacterState.KEYS_NEEDED}", " · Floor Keys ${c.floorKeys.size}/${CharacterState.KEYS_NEEDED}") +
+            if (c.floorKeys.size >= CharacterState.KEYS_NEEDED) ln(" · FLOOR 7 terbuka!", " · FLOOR 7 is open!") else ""
 
     private fun rewardFull() = ln("Tas penuh. Kosongkan tas dulu, lalu ambil hadiahnya.", "Bag full. Free some space first, then take the reward.")
 
@@ -238,7 +262,7 @@ internal object NpcScripts {
             "q" -> return questPage(repo.now(), arg)
             "take" -> toast = repo.acceptSide(arg)?.let { tr(it) } ?: (ln("Quest diterima: ", "Quest accepted: ") + tr(SideQuests.get(arg)?.title ?: ""))
             "claim" -> toast = SideQuests.get(arg)?.takeIf { !repo.now().roomFor(emptyList(), it.rewardBag.keys) }?.let { rewardFull() }
-                ?: repo.claimSide(arg)?.let { doneText(it) } ?: ln("Target belum tercapai.", "The goal is not met yet.")
+                ?: repo.claimSide(arg)?.let { doneText(it) + keyText(arg, repo.now()) } ?: ln("Target belum tercapai.", "The goal is not met yet.")
             "drop" -> { repo.abandonSide(arg); toast = ln("Quest dibatalkan.", "Quest abandoned.") }
             "go" -> {
                 val c = repo.now()
@@ -270,6 +294,7 @@ internal object NpcScripts {
         }
         all.filter { it.id !in c.sideQuests && it.id !in c.sideDone }.forEach { q ->
             val lock = when {
+                q.needsFloor > 0 && !c.floorDone(q.needsFloor) -> ln("Terbuka setelah quest utama Floor ${q.needsFloor} selesai", "Opens after the Floor ${q.needsFloor} main quests")
                 c.level < q.minLevel -> ln("Butuh LV ${q.minLevel}", "Needs LV ${q.minLevel}")
                 q.requires != null && q.requires !in c.sideDone -> ln("Selesaikan dulu: ", "Finish first: ") + tr(SideQuests.get(q.requires)?.title ?: "")
                 else -> ""
@@ -552,8 +577,8 @@ internal object NpcScripts {
         2 -> WorldArea.LABYRINTH2
         3 -> WorldArea.LABYRINTH3
         4 -> WorldArea.LABYRINTH4
-        5 -> WorldArea.LABYRINTH5
-        6 -> WorldArea.LABYRINTH6
+        5 -> WorldArea.LABYRINTH6
+        6 -> WorldArea.LABYRINTH5
         else -> WorldArea.DUNGEON
     }
 
@@ -584,7 +609,7 @@ internal object NpcScripts {
         val c = repo.now()
         // tujuan dikelompokkan per lantai supaya daftarnya pendek; lantai sendiri tampil lebih dulu
         val shown = if (op == "floor") arg.toIntOrNull() ?: city.floor else city.floor
-        val list = WorldArea.entries.filter { it.city && it.floor == shown && it != city }.map { d ->
+        val list = WorldArea.entries.filter { it.city && it.floor == shown && it != city && (it != WorldArea.SARANJANA || c.floorDone(6)) }.map { d ->
             val (lv, cost) = teleportReq(d)
             val seen = cityVisited(c, d)
             Opt("✦ " + tr(d.label), "warp:${d.name}", if (seen) "LV $lv · ${g(cost)} Gold" else ln("Belum ditemukan · datangi lewat gerbang", "Not discovered · walk through the gate"), on = seen && c.level >= lv && c.col >= cost, col = VIOLET)

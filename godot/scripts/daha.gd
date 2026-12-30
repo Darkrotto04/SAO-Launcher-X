@@ -1,5 +1,5 @@
 extends RefCounted
-## Floor 6 Daha: perkakas bertema waktu (roda gigi berputar, menara jam, jam pasir raksasa, gunungan wayang, gong,
+## Floor 5 Daha: perkakas bertema waktu (roda gigi berputar, menara jam, jam pasir raksasa, gunungan wayang, gong,
 ## rak lontar, jam matahari) dan bangunan khas enam area openworld-nya. `t` = pembantu kota (town.gd) seperti di nusa.gd.
 ## `g` = kantong benda berputar: diisi gear()/dial() lalu digambar sekali oleh flush().
 

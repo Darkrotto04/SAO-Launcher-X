@@ -329,7 +329,12 @@ data class CharacterState(
     /** Isi tas: id → jumlah (potion & material). */
     val bag: Map<String, Int> = BagItems.starter,
     val questIndex: Int = 0,
-    val questProgress: Int = 0,
+    /** Progres quest utama Floor 1-3 yang sedang berjalan ([questIndex] < [QuestBook.LINE]). */
+    val lineProgress: Int = 0,
+    /** Kemajuan quest utama Floor 4, 5, dan 6 (jalur bercabang). */
+    val tracks: Map<Int, TrackState> = emptyMap(),
+    /** Simpanan lama yang sudah masuk Tambora sebelum lantai ditukar tetap boleh masuk. */
+    val oldF6: Boolean = false,
     val ownedMounts: Set<String> = emptySet(),
     /** Tunggangan aktif (null = jalan kaki). */
     val mount: String? = null,
@@ -410,7 +415,7 @@ data class CharacterState(
     /** Semua quest berjalan (utama + sampingan), maksimal [SideQuests.MAX_ACTIVE]. */
     val activeQuests: List<ActiveQuest>
         get() = buildList {
-            currentQuest?.let { add(ActiveQuest(it, questProgress, main = true)) }
+            addAll(mainQuests)
             sideQuests.forEach { (id, p) -> SideQuests.get(id)?.let { add(ActiveQuest(it, p, main = false)) } }
         }
 
@@ -469,7 +474,7 @@ data class CharacterState(
     /** Slot buff yang bisa aktif bersamaan. */
     val buffSlots: Int get() = (2 + level / 10).coerceAtMost(8)
 
-    val questReady: Boolean get() = currentQuest?.let { questProgress >= it.count } ?: false
+    val questReady: Boolean get() = mainQuests.any { it.ready }
 
     fun skillUnlocked(skill: SkillUnlock): Boolean = level >= skill.level
 
@@ -485,7 +490,33 @@ data class CharacterState(
             if (dailyBonusClaimedToday) add(BuffInfo("Berkah Harian", "Bonus login hari ini sudah diklaim", 0xFFFFF176))
         }.take(buffSlots)
 
-    val currentQuest: QuestDef? get() = QuestBook.get(questIndex)
+    val currentQuest: QuestDef? get() = currentMain?.def
+    val questProgress: Int get() = currentMain?.progress ?: 0
+
+    private val currentMain: ActiveQuest? get() = mainQuests.let { l -> l.firstOrNull { it.ready } ?: l.firstOrNull() }
+
+    /** Semua quest utama yang berjalan. Setelah Floor 3 bisa dua sekaligus: Floor 4 dan Floor 5. */
+    val mainQuests: List<ActiveQuest>
+        get() = if (questIndex < QuestBook.LINE) listOfNotNull(QuestBook.get(questIndex)?.let { ActiveQuest(it, lineProgress, main = true) })
+        else QuestBook.openTracks(questIndex, tracks, oldF6).mapNotNull { f ->
+            val t = tracks[f] ?: TrackState()
+            QuestBook.track(f).getOrNull(t.done)?.let { ActiveQuest(it, t.progress, main = true) }
+        }
+
+    /** Seluruh quest utama lantai [n] sudah selesai? */
+    fun floorDone(n: Int): Boolean = when (n) {
+        1 -> questIndex >= 8
+        2 -> questIndex >= 14
+        3 -> questIndex >= QuestBook.LINE
+        4, 5, 6 -> (tracks[n]?.done ?: 0) >= QuestBook.track(n).size
+        else -> false
+    }
+
+    /** Floor 6 (kota yang hilang) terbuka setelah Floor 4 dan Floor 5 selesai. */
+    val floor6Open: Boolean get() = questIndex >= QuestBook.LINE && (oldF6 || (floorDone(4) && floorDone(5)))
+
+    /** Kunci Lantai yang sudah didapat dari pemimpin kerajaan (misi terbuka setelah Floor 6 selesai). */
+    val floorKeys: Set<Int> get() = (1..KEYS_NEEDED).filter { "key_$it" in sideDone }.toSet()
 
     val race: Race get() = look.race
     val charClass: CharClass get() = look.charClass
@@ -601,6 +632,9 @@ data class CharacterState(
         /** Jumlah "kenaikan level" untuk rumus HP/MP: level di atas 100 dihitung 2×. */
         fun levelGrowth(level: Int): Int =
             (level.coerceAtMost(DOUBLE_GROWTH_LEVEL) - 1) + 2 * (level - DOUBLE_GROWTH_LEVEL).coerceAtLeast(0)
+
+        /** Jumlah Kunci Lantai untuk membuka Floor 7. */
+        const val KEYS_NEEDED = 6
 
         /** Stat point saat naik ke [newLevel]. */
         fun pointsFor(newLevel: Int): Int = if (newLevel > DOUBLE_GROWTH_LEVEL) POINTS_PER_LEVEL * 2 else POINTS_PER_LEVEL

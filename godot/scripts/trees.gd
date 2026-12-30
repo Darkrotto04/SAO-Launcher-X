@@ -160,6 +160,7 @@ static func multi(parent: Node, kind: String, xforms: Array, shadows: bool) -> v
 			near_node.visibility_range_end = NEAR
 			var fnode := _cell(parent, mesh(kind, nm + "_far"), cells[key], false)
 			fnode.visibility_range_begin = NEAR
+			fnode.set_meta("far", true)
 		elif kind == "bush":
 			near_node.visibility_range_end = 90.0
 
@@ -181,6 +182,7 @@ static func _cell(parent: Node, m: Mesh, xfs: Array, shadows: bool) -> MultiMesh
 	mmi.position = o
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mmi)
+	mmi.set_meta("kind", "tree")
 	return mmi
 
 ## Batu besar bertekstur; satu MultiMesh per bentuk.

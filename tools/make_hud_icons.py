@@ -741,6 +741,52 @@ def twig(d, c, sil):
             d.ellipse([C + x - 40, C + y - 30, C + x + 40, C + y + 30], fill=rgba("#6ac060"))
 
 
+# --- lambang bangunan untuk peta
+def anvil(d, c, sil):
+    k = c if c else rgba("#d8e2ee")
+    P(d, [(C - 230, C - 70), (C - 90, C - 110), (C + 200, C - 110), (C + 200, C - 40), (C + 80, C - 10), (C + 60, C + 70), (C + 130, C + 120), (C + 130, C + 170), (C - 110, C + 170), (C - 110, C + 120), (C - 40, C + 70), (C - 60, C)], c, k)
+
+
+def bed(d, c, sil):
+    k = lambda h: c if c else rgba(h)
+    d.rounded_rectangle([C - 220, C - 10, C + 220, C + 90], 24, fill=k("#7fa8e0"))
+    d.rounded_rectangle([C - 220, C - 90, C - 60, C + 10], 24, fill=k("#f4f4f4"))
+    d.rectangle([C - 240, C - 150, C - 205, C + 160], fill=k("#c08a50"))
+    d.rectangle([C + 205, C - 40, C + 240, C + 160], fill=k("#c08a50"))
+    d.rectangle([C - 220, C + 85, C + 220, C + 115], fill=k("#c08a50"))
+
+
+def mug(d, c, sil):
+    k = lambda h: c if c else rgba(h)
+    d.arc([C + 60, C - 60, C + 220, C + 110], -90, 90, fill=k("#d09850"), width=40)
+    d.rounded_rectangle([C - 150, C - 90, C + 110, C + 170], 30, fill=k("#d09850"))
+    for i, x in enumerate((-110, -30, 50)):
+        d.ellipse([C + x - 60, C - 160 - (i % 2) * 20, C + x + 60, C - 50], fill=k("#fff6e0"))
+
+
+def anchor(d, c, sil):
+    k = c if c else rgba("#d8f0ff")
+    d.ellipse([C - 50, C - 210, C + 50, C - 110], outline=k, width=28)
+    d.rectangle([C - 18, C - 115, C + 18, C + 170], fill=k)
+    d.rectangle([C - 110, C - 70, C + 110, C - 36], fill=k)
+    d.arc([C - 190, C - 130, C + 190, C + 190], 15, 165, fill=k, width=36)
+
+
+def temple(d, c, sil):
+    k = lambda h: c if c else rgba(h)
+    P(d, [(C - 210, C - 40), (C, C - 200), (C + 210, C - 40)], c, k("#ffe9a8"))
+    for x in (-150, -50, 50, 150):
+        d.rectangle([C + x - 22, C - 30, C + x + 22, C + 120], fill=k("#fff6da"))
+    d.rectangle([C - 210, C + 120, C + 210, C + 165], fill=k("#ffe9a8"))
+
+
+def house_i(d, c, sil):
+    k = lambda h: c if c else rgba(h)
+    P(d, [(C - 220, C - 10), (C, C - 190), (C + 220, C - 10)], c, k("#e08060"))
+    d.rectangle([C - 150, C - 10, C + 150, C + 165], fill=k("#f4e6cc"))
+    d.rectangle([C - 40, C + 50, C + 40, C + 165], fill=k("#805030"))
+
+
 GLYPHS = {
     # name: (fn, badge colour, glow)
     "crossed_swords": (crossed_swords, "#3b4f6e", "#cfe6ff"),
@@ -827,6 +873,23 @@ MENU = {
     "item_twig": (twig, "#2a2a14", "#e0ffb0"),
     "item_misc": (bag, "#3a3024", "#ffe0b0"),
 }
+
+MENU.update({
+    "map_leader": (crown, "#7a5a10", "#ffe08a"),
+    "map_smith": (anvil, "#3a4656", "#e0e8f0"),
+    "map_shop": (bag, "#5a3a18", "#ffd8a0"),
+    "map_inn": (bed, "#22406a", "#c8dcff"),
+    "map_bar": (mug, "#5a3410", "#ffe0b0"),
+    "map_temple": (temple, "#6a5418", "#fff0a0"),
+    "map_bank": (coins, "#4a4a10", "#ffe08a"),
+    "map_teleport": (gem, "#1a3a78", "#c8f0ff"),
+    "map_arena": (crossed_swords, "#6a1a1a", "#ffb0a0"),
+    "map_stable": (horse, "#4a3018", "#ffd8a0"),
+    "map_dock": (anchor, "#104a6a", "#c0f0ff"),
+    "map_lore": (scroll, "#4a3a20", "#ffe8b0"),
+    "map_guild": (group, "#2a3a6a", "#d8ecff"),
+    "map_villa": (house_i, "#2e4a2e", "#d8ffd0"),
+})
 
 # Ikon tanpa lencana (hanya gambar + glow) untuk tombol kaca transparan di klaster tempur.
 GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "potion_elixir", "potion_tonic", "dodge", "jump", "fly", "fly_up", "fly_down", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"]

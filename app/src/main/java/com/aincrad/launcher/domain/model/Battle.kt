@@ -63,24 +63,24 @@ object Bestiary {
         MonsterDef("thalassa", "Thalassa, Ratu Pasang", 86, 11000, 330, 150, 15000, 11000, isBoss = true),
     )
 
-    /** Monster Floor 5 (Tambora). */
-    val floor5 = listOf(
-        MonsterDef("komodo", "Komodo Bara", 90, 5400, 330, 150, 6300, 2900),
-        MonsterDef("arwah", "Arwah Abu", 92, 4700, 355, 120, 6700, 3050),
-        MonsterDef("banaspati", "Banaspati", 95, 5000, 380, 125, 7200, 3300),
-        MonsterDef("magma", "Raksasa Lava", 98, 7000, 365, 195, 8100, 3650),
-        MonsterDef("dwarapala", "Dwarapala", 101, 7700, 385, 220, 8900, 3950),
-        MonsterDef("malvegar", "Malvegar, Raja Abu", 108, 16000, 445, 210, 27000, 20000, isBoss = true),
+    /** Monster Floor 6 (Tambora). */
+    val floor6 = listOf(
+        MonsterDef("komodo", "Komodo Bara", 120, 9300, 530, 220, 12000, 5600),
+        MonsterDef("arwah", "Arwah Abu", 124, 8300, 580, 180, 13000, 6000),
+        MonsterDef("banaspati", "Banaspati", 126, 8600, 600, 185, 13500, 6200),
+        MonsterDef("magma", "Raksasa Lava", 136, 13000, 620, 300, 17000, 7700),
+        MonsterDef("dwarapala", "Dwarapala", 142, 14500, 670, 350, 19000, 8500),
+        MonsterDef("malvegar", "Malvegar, Raja Abu", 158, 33000, 820, 350, 63500, 47500, isBoss = true),
     )
 
-    /** Monster Floor 6 (Daha). */
-    val floor6 = listOf(
-        MonsterDef("wayang", "Prajurit Wayang", 115, 8200, 480, 205, 11000, 4900),
-        MonsterDef("garuda", "Garuda Tembaga", 118, 8600, 515, 195, 11900, 5200),
-        MonsterDef("lontar", "Kitab Lontar", 122, 7600, 560, 175, 12900, 5700),
-        MonsterDef("pasir", "Golem Jam Pasir", 126, 11500, 520, 290, 14400, 6300),
-        MonsterDef("buto", "Buto Roda", 131, 12400, 570, 275, 16200, 7000),
-        MonsterDef("kala", "Batara Kala, Penelan Waktu", 140, 26000, 650, 310, 48000, 35000, isBoss = true),
+    /** Monster Floor 5 (Daha). */
+    val floor5 = listOf(
+        MonsterDef("wayang", "Prajurit Wayang", 75, 3600, 240, 115, 4200, 1900),
+        MonsterDef("garuda", "Garuda Tembaga", 80, 4100, 275, 115, 5000, 2200),
+        MonsterDef("lontar", "Kitab Lontar", 86, 3900, 320, 110, 5900, 2600),
+        MonsterDef("pasir", "Golem Jam Pasir", 93, 6500, 320, 190, 7300, 3200),
+        MonsterDef("buto", "Buto Roda", 100, 7400, 370, 190, 8800, 3800),
+        MonsterDef("kala", "Batara Kala, Penelan Waktu", 118, 19000, 490, 245, 32500, 24000, isBoss = true),
     )
 
     val all: List<MonsterDef> get() = floor1 + floor2 + floor3 + floor4 + floor5 + floor6

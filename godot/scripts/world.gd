@@ -62,7 +62,7 @@ func build(id: String, q: int) -> void:
 	area_id = id
 	town = null
 	if Areas.is_city(id):
-		town = (Village if Village.has(id) else load("res://scripts/kota_daha.gd") if id == "DAHA" else Town2 if id in ["URBUS", "ARCHOS", "TIDEWATER", "TAMBORA"] else TownScript).new(self, id)
+		town = (Village if Village.has(id) else load("res://scripts/kota_daha.gd") if id == "DAHA" else load("res://scripts/kota_saranjana.gd") if id == "SARANJANA" else Town2 if id in ["URBUS", "ARCHOS", "TIDEWATER", "TAMBORA"] else TownScript).new(self, id)
 		area = Areas.city_area(id)
 	else:
 		area = Areas.AREAS[id]

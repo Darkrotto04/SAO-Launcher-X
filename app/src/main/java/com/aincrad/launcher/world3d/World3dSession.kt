@@ -58,6 +58,8 @@ object World3dSession {
                         .put("have", f.ownedBy(c)).put("ready", f.quests > 0).put("col", String.format("%06X", f.color and 0xFFFFFF)))
                 }
             })
+            .put("floorKeys", org.json.JSONArray(c.floorKeys.sorted()))
+            .put("floorsDone", org.json.JSONArray((1..6).filter { c.floorDone(it) }))
             .put("skillMul", c.skillPower.toDouble())
             .put("basicMul", com.aincrad.launcher.domain.model.ClassRanks.basicMul(c.classRank).toDouble())
             .put("basicName", com.aincrad.launcher.ui.i18n.tr(c.basicSkillName))

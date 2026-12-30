@@ -67,7 +67,7 @@ private val TOPICS = listOf(
         "Setiap kota punya:\n• Tetua: quest & hadiah.\n• Pandai Besi: senjata & armor.\n• Alkemis: potion.\n" +
             "• Saudagar: jual barang, premium, kode kupon.\n• Kandang: tunggangan sampai Naga.\n" +
             "• Guru Kelas: naik kelas.\n• Penjaga Gerbang: Colosseum, Floor Boss, field.\n\n" +
-            "Kota: Sundapura (awal), Pelabuhan Hujung Galuh (timur), Desa Tarik (hutan utara), Benteng Tumapel (barat)."
+            "Kota: Sundaland (awal), Pelabuhan Hujung Galuh (timur), Desa Tarik (hutan utara), Benteng Tumapel (barat)."
     },
     GuideTopic("Perjalanan") { _, _ ->
         "Floor 1 terbagi menjadi 8 area open world terpisah. Tiap area punya 3 mini boss (drop item unik), " +

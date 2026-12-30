@@ -525,7 +525,7 @@ const EN := {
 	"Sarang Tawon": "Hornet Nest",
 	"Dataran Kobold": "Kobold Lair",
 	"Labirin Kobold": "Kobold Labyrinth",
-	"Kota Sundapura": "Sundapura City",
+	"Kota Sundaland": "Sundaland",
 	"Pelabuhan Hujung Galuh": "Hujung Galuh Harbor",
 	"Benteng Tumapel": "Tumapel Fortress",
 	"Desa Tarik": "Tarik Village",
@@ -927,6 +927,41 @@ const EN := {
 	"Warna rambut": "Hair colour",
 	"Warna pakaian (jubah)": "Outfit colour (cape)",
 	"Bentuk zirah, helm dan senjata mengikuti perlengkapan yang dipakai.": "Armour, helmet and weapon shapes follow the equipped gear.",
+	"Terbuka setelah quest utama Floor 1 selesai": "Opens after the Floor 1 main quests",
+	"Terbuka setelah quest utama Floor 2 selesai": "Opens after the Floor 2 main quests",
+	"Terbuka setelah quest utama Floor 3 selesai": "Opens after the Floor 3 main quests",
+	"Terbuka setelah quest utama Floor 4 dan Floor 5 selesai": "Opens after the Floor 4 and Floor 5 main quests",
+	"Selesaikan Floor 6, lalu kumpulkan 6 Kunci Lantai dari pemimpin kerajaan": "Finish Floor 6, then collect the 6 Floor Keys from the rulers",
+	"Pembaruan Floor 7 menyusul": "The Floor 7 update is on its way",
+	"Terbuka setelah Daha selesai": "Opens after Daha is finished",
+	"Kunci": "Keys",
+	"Laut Selatan segera hadir. Hadiahnya item langka dan scroll skill Mythos.": "The South Sea is coming soon. Its rewards are rare items and Mythos skill scrolls.",
+	"Laut Selatan terbuka setelah quest utama Daha selesai.": "The South Sea opens after the Daha main quests.",
+	"Orang bilang ada kota bercahaya di sana. Belum ada jalan untuk mencapainya.": "They say a city of light lies there. No road leads to it yet.",
+	"Cubit untuk zoom, geser untuk melihat, ketuk untuk berjalan ke titik itu": "Pinch to zoom, drag to look around, tap to walk there",
+	"Cubit untuk zoom · ketuk wilayah untuk membuka peta lantainya": "Pinch to zoom · tap a region to open its floor map",
+	"Cubit untuk zoom · ketuk area untuk berjalan ke sana": "Pinch to zoom · tap an area to walk there",
+	"Istana Walikota": "Mayor's Palace",
+	"Kastil Tumapel · Walikota": "Tumapel Castle · Mayor",
+	"Balai Kepala Suku": "Chieftain's Hall",
+	"Rumah Walikota": "Mayor's House",
+	"Rumah Kepala Desa": "Village Chief's House",
+	"Istana Medang · Raja Balitung": "Medang Palace · King Balitung",
+	"Istana Wilwatikta · Raja Hayam Wuruk": "Wilwatikta Palace · King Hayam Wuruk",
+	"Istana Pasang · Dapunta Hyang": "Tide Palace · Dapunta Hyang",
+	"Istana Candi Agung · Raja Muda": "Great Temple Palace · Young King",
+	"Keraton Ramalan · Prabu Jayabaya": "Palace of Prophecy · King Jayabaya",
+	"Istana Saranjana · Sang Ratu": "Saranjana Palace · The Queen",
+	"Orang pesisir Kalimantan Selatan bercerita tentang Saranjana, kota gemerlap yang tidak ada di peta. Kadang cahayanya tampak dari laut, lalu lenyap saat fajar.": "Coastal people of South Kalimantan tell of Saranjana, a glittering city found on no map. Its lights are sometimes seen from the sea, then gone at dawn.",
+	"Bengkel Emas Halus": "Fine Gold Smithy",
+	"Penginapan Selubung": "Veil Inn",
+	"Penginapan Embun": "Dew Inn",
+	"Kedai Besar · Wadai Emas": "Grand Tavern · Golden Cakes",
+	"Kedai Kecil · Teh Cahaya": "Small Tavern · Light Tea",
+	"Kediaman Pemimpin": "Ruler's Residence",
+	"Istana": "Palace",
+	"Padang rumput dengan jam matahari raksasa. Bayangannya bergerak mundur, dan jalan darat dari Floor 3 berakhir di sini.": "Grassland with a giant sundial. Its shadow moves backwards, and the land road from Floor 3 ends here.",
+	"Kota yang hilang di bawah abu, 3 desa, 6 area open world, dan Labirin Kenangan.": "A city lost beneath the ash, 3 villages, 6 open world areas, and the Labyrinth of Memories.",
 	"BATAL": "CANCEL",
 	"MENYIMPAN…": "SAVING…",
 	"SIMPAN": "SAVE",
@@ -1196,10 +1231,11 @@ func _demo_npcs() -> Dictionary:
 		["ROLE:GUARD", "Penjaga Gerbang", "KNIGHT"], ["ROLE:GUIDE", "Pemandu Yui", "CLERIC"], ["ROLE:CLASS", "Guru Kelas Heath", "KNIGHT"], ["ROLE:TELEPORT", "Penjaga Kristal", "MAGE"], ["ROLE:TAVERN", "Greta", "CLERIC"],
 		["ROLE:BANK", "Matron Clara", "CLERIC"], ["ROLE:MAIL", "Kurir Pip", "ARCHER"], ["ROLE:TEMPLE", "Aurelia", "CLERIC"], ["farmer", "Petani Rowan", "ARCHER"], ["hunter", "Pemburu Kael", "SWORDSMAN"], ["mayor_town", "Walikota Aldo", "ARCHER"], ["master_swordsman", "Garran", "SWORDSMAN"], ["board_town", "Papan Quest", "ARCHER"]]
 	var looks := [{"hair": "E8C66A", "gender": "FEMALE", "style": "LONG", "outfit": "2E5E3A"}, {"hair": "5D3A1A", "gender": "MALE", "style": "SHORT", "outfit": "8E1B1B"}, {"hair": "2F6FD6", "gender": "FEMALE", "style": "TWIN_TAILS", "outfit": "5B2A86"}, {"hair": "C9CED6", "gender": "MALE", "style": "SPIKY", "outfit": "1E3A6B"}]
-	for c in ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "URBUS", "ARCHOS", "TIDEWATER", "TAMBORA", "DAHA"] + Array(load("res://scripts/village.gd").VILLAGES.keys()):
+	for c in ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "URBUS", "ARCHOS", "TIDEWATER", "TAMBORA", "DAHA", "SARANJANA"] + Array(load("res://scripts/village.gd").VILLAGES.keys()):
 		var l := []
 		for i in roles.size():
-			l.append({"id": roles[i][0], "name": roles[i][1], "title": "Layanan", "cls": roles[i][2], "look": looks[i % 4], "board": str(roles[i][0]).begins_with("board")})
+			var rid: String = roles[i][0]
+			l.append({"id": "mayor_" + str(c).to_lower() if rid == "mayor_town" else rid, "name": roles[i][1], "title": "Layanan", "cls": roles[i][2], "look": looks[i % 4], "board": str(roles[i][0]).begins_with("board")})
 		out[c] = l
 	out["PLAINS"] = [{"id": "camp_plains", "name": "Mira", "title": "Penjaga Kemah", "cls": "ARCHER", "look": looks[0], "board": false}]
 	return out

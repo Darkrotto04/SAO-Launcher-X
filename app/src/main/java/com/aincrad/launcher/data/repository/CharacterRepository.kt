@@ -21,6 +21,7 @@ import com.aincrad.launcher.domain.model.SecretClass
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.QuestBook
+import com.aincrad.launcher.domain.model.TrackState
 import com.aincrad.launcher.domain.model.SideQuests
 import com.aincrad.launcher.domain.model.PetProgress
 import com.aincrad.launcher.domain.model.Pets
@@ -424,16 +425,51 @@ class CharacterRepository(context: Context) {
 
     private fun encodeSide(map: Map<String, Int>) = map.entries.joinToString(";") { "${it.key}:${it.value}" }
 
+    /**
+     * Kemajuan quest utama Floor 4-6 ("selesai.progres" per lantai). Simpanan lama memakai satu nomor urut
+     * dengan Tambora sebelum Daha; nomor itu diterjemahkan agar kemajuan dan Fragment tidak hilang.
+     */
+    private fun decodeTracks(prefs: Preferences): Map<Int, TrackState> {
+        prefs[KEY_TRACKS]?.split(",")?.mapNotNull { e -> e.split(".").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } }
+            ?.takeIf { it.size == 3 }?.let { l -> return l.mapIndexed { i, (d, p) -> (i + 4) to TrackState(d, p) }.toMap() }
+        val line = prefs[KEY_QUEST_INDEX] ?: 0
+        val now = prefs[KEY_QUEST_PROGRESS] ?: 0
+        return when {
+            line < 20 -> emptyMap()
+            line < 26 -> mapOf(4 to TrackState(line - 20, now))
+            line < 32 -> mapOf(4 to TrackState(6), 6 to TrackState(line - 26, now))
+            else -> mapOf(4 to TrackState(6), 6 to TrackState(6), 5 to TrackState((line - 32).coerceAtMost(6), now))
+        }
+    }
+
+    private fun encodeTracks(t: Map<Int, TrackState>) = listOf(4, 5, 6).joinToString(",") { f -> (t[f] ?: TrackState()).let { "${it.done}.${it.progress}" } }
+
+    private fun mainCount(prefs: Preferences): Int {
+        val line = prefs[KEY_QUEST_INDEX] ?: 0
+        return if (line < QuestBook.LINE) 1 else QuestBook.openTracks(line, decodeTracks(prefs), line >= OLD_F6).size
+    }
+
     /** Progres quest utama & semua quest sampingan yang cocok. */
     suspend fun reportQuestAction(type: QuestType, targetId: String): List<QuestUpdate> {
         val updates = ArrayList<QuestUpdate>()
         store.edit { prefs ->
-            QuestBook.get(prefs[KEY_QUEST_INDEX] ?: 0)?.let { quest ->
+            val line = prefs[KEY_QUEST_INDEX] ?: 0
+            if (line < QuestBook.LINE) QuestBook.get(line)?.let { quest ->
                 val current = prefs[KEY_QUEST_PROGRESS] ?: 0
                 if (quest.type == type && quest.targetId == targetId && current < quest.count) {
                     val progress = current + 1
                     prefs[KEY_QUEST_PROGRESS] = progress
                     updates += QuestUpdate(quest, progress, completed = false, ready = progress >= quest.count)
+                }
+            } else {
+                val tracks = decodeTracks(prefs).toMutableMap()
+                QuestBook.openTracks(line, tracks, line >= OLD_F6).forEach { f ->
+                    val t = tracks[f] ?: TrackState()
+                    val quest = QuestBook.track(f).getOrNull(t.done) ?: return@forEach
+                    if (quest.type != type || quest.targetId != targetId || t.progress >= quest.count) return@forEach
+                    tracks[f] = t.copy(progress = t.progress + 1)
+                    prefs[KEY_TRACKS] = encodeTracks(tracks)
+                    updates += QuestUpdate(quest, t.progress + 1, completed = false, ready = t.progress + 1 >= quest.count)
                 }
             }
             val side = decodeSide(prefs).toMutableMap()
@@ -875,12 +911,13 @@ class CharacterRepository(context: Context) {
         store.edit { prefs ->
             val side = decodeSide(prefs).toMutableMap()
             val done = prefs[KEY_SIDE_DONE]?.split(",") ?: emptyList()
-            val mainActive = if (QuestBook.get(prefs[KEY_QUEST_INDEX] ?: 0) != null) 1 else 0
+            val mainActive = mainCount(prefs)
             when {
                 id in side -> error = "Quest ini sudah berjalan."
                 id in done -> error = "Quest ini sudah selesai."
                 (prefs[KEY_LEVEL] ?: 1) < q.minLevel -> error = "Butuh LV ${q.minLevel}."
                 q.requires != null && q.requires !in done -> error = "Selesaikan quest sebelumnya dulu."
+                q.needsFloor > 3 && (decodeTracks(prefs)[q.needsFloor]?.done ?: 0) < QuestBook.track(q.needsFloor).size -> error = "Selesaikan quest utama Floor ${q.needsFloor} dulu."
                 side.size + mainActive >= SideQuests.MAX_ACTIVE -> error = "Maksimal ${SideQuests.MAX_ACTIVE} quest berjalan."
                 else -> {
                     side[id] = 0
@@ -923,14 +960,27 @@ class CharacterRepository(context: Context) {
     }
 
     /** Lapor ke NPC quest: berikan hadiah bila target tercapai, lalu aktifkan quest berikutnya. */
-    suspend fun claimQuest(): QuestUpdate? {
+    suspend fun claimQuest(id: String? = null): QuestUpdate? {
         var update: QuestUpdate? = null
         store.edit { prefs ->
             val index = prefs[KEY_QUEST_INDEX] ?: 0
-            val quest = QuestBook.get(index) ?: return@edit
-            if ((prefs[KEY_QUEST_PROGRESS] ?: 0) < quest.count) return@edit
-            prefs[KEY_QUEST_INDEX] = index + 1
-            prefs[KEY_QUEST_PROGRESS] = 0
+            val quest: com.aincrad.launcher.domain.model.QuestDef
+            if (index < QuestBook.LINE) {
+                quest = QuestBook.get(index) ?: return@edit
+                if ((prefs[KEY_QUEST_PROGRESS] ?: 0) < quest.count) return@edit
+                prefs[KEY_QUEST_INDEX] = index + 1
+                prefs[KEY_QUEST_PROGRESS] = 0
+            } else {
+                val tracks = decodeTracks(prefs).toMutableMap()
+                val f = QuestBook.openTracks(index, tracks, index >= OLD_F6).firstOrNull { f ->
+                    val t = tracks[f] ?: TrackState()
+                    QuestBook.track(f).getOrNull(t.done)?.let { t.progress >= it.count && (id == null || it.id == id) } == true
+                } ?: return@edit
+                val t = tracks.getValue(f)
+                quest = QuestBook.track(f)[t.done]
+                tracks[f] = TrackState(t.done + 1)
+                prefs[KEY_TRACKS] = encodeTracks(tracks)
+            }
             prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + quest.rewardCol
             if (quest.rewardBag.isNotEmpty()) {
                 val bag = decodeBag(prefs).toMutableMap()
@@ -1237,8 +1287,10 @@ class CharacterRepository(context: Context) {
             ),
             hasCreatedCharacter = prefs[KEY_CREATED] ?: false,
             bag = decodeBag(prefs),
-            questIndex = prefs[KEY_QUEST_INDEX] ?: 0,
-            questProgress = prefs[KEY_QUEST_PROGRESS] ?: 0,
+            questIndex = (prefs[KEY_QUEST_INDEX] ?: 0).coerceAtMost(QuestBook.LINE),
+            lineProgress = prefs[KEY_QUEST_PROGRESS] ?: 0,
+            tracks = decodeTracks(prefs),
+            oldF6 = (prefs[KEY_QUEST_INDEX] ?: 0) >= OLD_F6,
             diamond = prefs[KEY_DIAMOND] ?: 0L,
             ownedMounts = prefs[KEY_MOUNTS]?.split(",")?.filter { it.isNotBlank() }?.toSet().orEmpty(),
             classRank = (prefs[KEY_CLASS_RANK] ?: 1).coerceIn(1, ClassRanks.MAX_RANK),
@@ -1371,6 +1423,10 @@ class CharacterRepository(context: Context) {
         val KEY_NAME = stringPreferencesKey("character_name")
         val KEY_QUEST_INDEX = intPreferencesKey("quest_index")
         val KEY_QUEST_PROGRESS = intPreferencesKey("quest_progress")
+        val KEY_TRACKS = stringPreferencesKey("quest_tracks")
+
+        /** Nomor quest lama mulai masuk Tambora (sebelum Floor 5 dan 6 ditukar). */
+        const val OLD_F6 = 26
         val KEY_CREATED = booleanPreferencesKey("character_created")
         val KEY_MOUNTS = stringPreferencesKey("owned_mounts")
         val KEY_EYE_COLOR = intPreferencesKey("eye_color")
