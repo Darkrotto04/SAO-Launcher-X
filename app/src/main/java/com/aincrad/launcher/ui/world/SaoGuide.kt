@@ -78,11 +78,18 @@ private val TOPICS = listOf(
     GuideTopic("Quest") { _, _ ->
         "Quest dibagi 3:\n" +
             "• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n" +
-            "• Side Story (tanda ! biru): dari warga kota, maks 10 quest aktif.\n" +
+            "• Side Story (tanda ! biru): dari warga kota, maks 20 quest aktif.\n" +
             "• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Hujung Galuh, mulai LV 15.\n\n" +
             "Selesaikan 3 Special Story (Kobold, Serigala, Kobold Overlord), lalu jawab ujian Zarek untuk membuka Secret Job DARK KNIGHT " +
             "(LV 30, 100K Gold): gabungan sampai 3 kelas dengan skill rahasia Dark Requiem.\n\n" +
             "Save point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir."
+    },
+    GuideTopic("Jual Beli") { _, _ ->
+        "Toko NPC: barang mereka di kiri, tasmu di kanan. Ketuk barang di tas untuk menjual. Salah jual? Tab BELI KEMBALI.\n\n" +
+            "Mall: beli potion, paket hemat, dan barang Diamond dari mana saja.\n\n" +
+            "Dagang: jual isi tas dari mana saja. Di luar kota ada ongkos kurir 20%, di dalam kota tidak.\n\n" +
+            "Balai Lelang: harga lebih tinggi, tetapi menunggu pembeli 12 sampai 48 jam. Potongan 5% saat laku. Hasilnya diambil di tab HASIL.\n\n" +
+            "Gudang Kota: simpan barang dan Gold untuk semua karakter di akunmu. Slot dan batas Gold bisa ditingkatkan."
     },
     GuideTopic("Kelas") { c, _ ->
         val en = com.aincrad.launcher.ui.i18n.L.isEn

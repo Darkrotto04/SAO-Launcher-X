@@ -1626,7 +1626,7 @@ func _draw_left(s: Vector2) -> void:
 	var qs := _quests_sorted()
 	_q_left_rects.clear()
 	if not qs.is_empty():
-		_section(Vector2(x, y), w, "QUEST  (%d)" % qs.size(), GOLD)
+		_section(Vector2(x, y), w, "QUEST  (%d / %d)" % [qs.size(), int(Bridge.session.get("questMax", 20))], GOLD)
 		y += 27
 		var last_cat := ""
 		for q in qs:
@@ -1701,7 +1701,7 @@ func _quest_press(s: Vector2, p: Vector2) -> void:
 
 func _draw_quests(s: Vector2, r: Rect2) -> void:
 	var qs := _quests_sorted()
-	_txt(r.position + Vector2(20, 38), "QUEST  (%d)" % qs.size(), 22, GOLD)
+	_txt(r.position + Vector2(20, 38), "QUEST  (%d / %d)" % [qs.size(), int(Bridge.session.get("questMax", 20))], 22, GOLD)
 	if _q_ctrl == null:
 		_q_ctrl = _clip(_draw_q_list)
 	var lr := _q_list_rect(s)

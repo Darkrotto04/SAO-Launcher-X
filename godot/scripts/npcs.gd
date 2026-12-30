@@ -152,6 +152,8 @@ func _add(e: Dictionary, spot: Vector2, rot: float) -> void:
 	holder.add_child(mk)
 	if board:
 		_board(holder)
+	if str(e.get("id", "")) in ["ROLE:AUCTION", "ROLE:BANK"]:
+		_booth(holder, str(e["id"]) == "ROLE:AUCTION")
 	var ent := {"id": str(e.get("id", "")), "name": str(e.get("name", "")), "title": str(e.get("title", "")), "pos": p, "holder": holder, "node": holder if board else null,
 		"mark": "", "label": lab, "mk": mk, "look": e.get("look", {}), "cls": str(e.get("cls", "KNIGHT")), "board": board}
 	entries.append(ent)
@@ -190,6 +192,35 @@ func _board(h: Node3D) -> void:
 	paper.albedo_color = Color(0.95, 0.9, 0.76)
 	for d in [[Vector3(-1.0, 1.1, 0), Vector3(0.14, 2.2, 0.14), wood], [Vector3(1.0, 1.1, 0), Vector3(0.14, 2.2, 0.14), wood], [Vector3(0, 1.45, 0), Vector3(2.1, 1.2, 0.1), wood],
 			[Vector3(0, 2.25, 0), Vector3(2.5, 0.12, 0.6), wood], [Vector3(-0.6, 1.5, 0.07), Vector3(0.5, 0.7, 0.02), paper], [Vector3(0.05, 1.4, 0.07), Vector3(0.55, 0.8, 0.02), paper], [Vector3(0.7, 1.55, 0.07), Vector3(0.45, 0.55, 0.02), paper]]:
+		var mi := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = d[1]
+		b.material = d[2]
+		mi.mesh = b
+		mi.position = d[0]
+		h.add_child(mi)
+
+## Lapak di belakang juru lelang (panji merah, podium, peti barang) atau petugas gudang (panji biru, peti besi, emas).
+func _booth(h: Node3D, auction: bool) -> void:
+	var Surf = load("res://scripts/surf.gd")
+	var wood: Material = Surf.mat("wood", Color(0.46, 0.31, 0.19))
+	var dark: Material = Surf.mat("wood", Color(0.30, 0.20, 0.13))
+	var iron := _m(Color(0.30, 0.32, 0.36), 0.0, 0.4)
+	iron.metallic = 0.6
+	var gold := _m(Color(0.95, 0.74, 0.28), 0.0, 0.28)
+	gold.metallic = 0.7
+	var cloth := _m(Color(0.62, 0.10, 0.12) if auction else Color(0.12, 0.26, 0.52), 0.0, 0.9)
+	var list: Array = [[Vector3(-1.35, 1.5, -0.95), Vector3(0.12, 3.0, 0.12), dark], [Vector3(1.35, 1.5, -0.95), Vector3(0.12, 3.0, 0.12), dark], [Vector3(0, 2.95, -0.95), Vector3(3.1, 0.13, 0.13), dark],
+		[Vector3(0, 1.95, -0.95), Vector3(2.3, 1.85, 0.05), cloth], [Vector3(0, 1.08, -0.93), Vector3(2.3, 0.10, 0.06), gold], [Vector3(0, 2.80, -0.93), Vector3(2.3, 0.06, 0.06), gold]]
+	if auction:
+		list += [[Vector3(1.2, 0.55, 0.15), Vector3(0.75, 1.1, 0.6), wood], [Vector3(1.2, 1.13, 0.15), Vector3(0.9, 0.08, 0.72), dark], [Vector3(1.12, 1.21, 0.15), Vector3(0.16, 0.08, 0.16), dark], [Vector3(1.36, 1.26, 0.2), Vector3(0.10, 0.10, 0.26), dark],
+			[Vector3(-1.25, 0.32, 0.0), Vector3(0.75, 0.64, 0.75), wood], [Vector3(-1.3, 0.88, -0.05), Vector3(0.5, 0.48, 0.5), wood], [Vector3(-1.25, 0.66, 0.0), Vector3(0.80, 0.05, 0.80), dark]]
+	else:
+		list += [[Vector3(1.2, 0.34, 0.05), Vector3(1.05, 0.62, 0.7), dark], [Vector3(1.2, 0.74, 0.05), Vector3(1.10, 0.20, 0.75), wood], [Vector3(0.85, 0.42, 0.06), Vector3(0.09, 0.86, 0.80), iron], [Vector3(1.55, 0.42, 0.06), Vector3(0.09, 0.86, 0.80), iron], [Vector3(1.2, 0.58, 0.43), Vector3(0.18, 0.22, 0.06), gold],
+			[Vector3(-1.2, 0.45, 0.0), Vector3(0.95, 0.90, 0.6), wood], [Vector3(-1.2, 0.93, 0.0), Vector3(1.05, 0.07, 0.7), dark]]
+		for i in 6:
+			list.append([Vector3(-1.45 + (i % 3) * 0.24, 1.0 + (i / 3) * 0.07, 0.05 - (i / 3) * 0.06), Vector3(0.20, 0.07 + 0.05 * (i % 2), 0.12), gold])
+	for d in list:
 		var mi := MeshInstance3D.new()
 		var b := BoxMesh.new()
 		b.size = d[1]

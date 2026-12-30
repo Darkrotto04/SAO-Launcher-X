@@ -747,6 +747,13 @@ def anvil(d, c, sil):
     P(d, [(C - 230, C - 70), (C - 90, C - 110), (C + 200, C - 110), (C + 200, C - 40), (C + 80, C - 10), (C + 60, C + 70), (C + 130, C + 120), (C + 130, C + 170), (C - 110, C + 170), (C - 110, C + 120), (C - 40, C + 70), (C - 60, C)], c, k)
 
 
+def gavel(d, c, sil):
+    k = lambda h: c if c else rgba(h)
+    P(d, [(C - 40, C - 20), (C + 5, C - 65), (C + 215, C + 145), (C + 170, C + 190)], c, k("#c08a50"))
+    P(d, [(C - 190, C - 60), (C - 20, C - 230), (C + 60, C - 150), (C - 110, C + 20)], c, k("#ffd9a0"))
+    d.rounded_rectangle([C - 220, C + 130, C + 60, C + 190], 18, fill=k("#c08a50"))
+
+
 def bed(d, c, sil):
     k = lambda h: c if c else rgba(h)
     d.rounded_rectangle([C - 220, C - 10, C + 220, C + 90], 24, fill=k("#7fa8e0"))
@@ -881,6 +888,7 @@ MENU.update({
     "map_inn": (bed, "#22406a", "#c8dcff"),
     "map_bar": (mug, "#5a3410", "#ffe0b0"),
     "map_temple": (temple, "#6a5418", "#fff0a0"),
+    "map_auction": (gavel, "#6a1a2a", "#ffd0c0"),
     "map_bank": (coins, "#4a4a10", "#ffe08a"),
     "map_teleport": (gem, "#1a3a78", "#c8f0ff"),
     "map_arena": (crossed_swords, "#6a1a1a", "#ffb0a0"),

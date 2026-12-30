@@ -1399,9 +1399,9 @@ func _make_minimap() -> void:
 			col.a = 0.95
 		for dy in range(-rp, rp + 1):
 			for dx in range(-rp, rp + 1):
-				if so.size() < 3 and dx * dx + dy * dy > rp * rp:
+				if (so.size() < 3 or so[2] == null) and dx * dx + dy * dy > rp * rp:
 					continue
-				if so.size() > 2 and solid_push(so, p + Vector2(dx / sx, dy / sz), 0.0) == p + Vector2(dx / sx, dy / sz):
+				if so.size() > 2 and so[2] != null and solid_push(so, p + Vector2(dx / sx, dy / sz), 0.0) == p + Vector2(dx / sx, dy / sz):
 					continue
 				var qx := cx + dx
 				var qy := cy + dy

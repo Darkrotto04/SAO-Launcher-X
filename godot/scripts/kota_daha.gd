@@ -275,7 +275,7 @@ func _keraton(teal: Color, _red: Color, gold: Color, stone: Color) -> void:
 	Daha.dial(self, gears, Vector3(0, y + 11.6, zz + 8.2), Basis(Vector3.RIGHT, -0.35), 2.6)
 	w.call("add_solid", [Vector2(0, zz), 25.0, Vector2(22, 13), 0.0])
 	interact(0, zz + 16.5, "Keraton Ramalan · Prabu Jayabaya", "enter", "palace")
-	interact(-27.0, z - 79.5, "Bank Aincrad", "npc", "", true, {"nid": "ROLE:BANK"})
+	interact(-27.0, z - 79.5, "Gudang Kota", "npc", "", true, {"nid": "ROLE:BANK"})
 
 ## Rumah warga di kedua sisi jalan lingkar.
 func _ring_houses() -> void:

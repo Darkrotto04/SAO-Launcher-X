@@ -510,8 +510,9 @@ func _tint(n: Node, c: Color) -> void:
 	for ch in n.get_children():
 		_tint(ch, c)
 
-func solid(x: float, z: float, r: float) -> void:
-	w.call("add_solid", [Vector2(x, z), r])
+## tall > 0 = tinggi rintangan dari tanah; yang rendah bisa dilompati pemain.
+func solid(x: float, z: float, r: float, tall := 0.0) -> void:
+	w.call("add_solid", [Vector2(x, z), r] if tall <= 0.0 else [Vector2(x, z), r, null, 0.0, gy(x, z) + tall])
 
 func block(r: Rect2) -> void:
 	(w.get("dungeon_walls") as Array).append(r)
@@ -788,7 +789,7 @@ func stall(x: float, z: float, rot: float, awning: Color) -> void:
 	box(Vector3(x, y + 1.1, z), Vector3(2.6, 0.5, 1.4), [Color(0.85, 0.3, 0.2), Color(0.95, 0.75, 0.2), Color(0.4, 0.7, 0.3), Color(0.6, 0.4, 0.8)][rng.randi() % 4], -rot)
 	box(Vector3(x, y + 2.6, z), Vector3(3.6, 0.15, 2.6), awning, -rot)
 	box(Vector3(x, y + 2.75, z), Vector3(3.6, 0.15, 0.8), awning.lightened(0.35), -rot)
-	solid(x, z, 1.8)
+	solid(x, z, 1.8, 2.9)
 
 func lamp(x: float, z: float, light := false) -> void:
 	var y := gy(x, z)

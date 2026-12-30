@@ -1668,7 +1668,7 @@ object L {
         m["Skill rahasia Dark Knight: gelombang kegelapan menebas semua musuh di sekitar."] = "Dark Knight secret skill: a wave of darkness slashes all nearby enemies."
         m["Aura Dark Knight"] = "Dark Knight Aura"
         m["TITIK SIMPAN"] = "SAVE POINT"
-        m["Quest dibagi 3:\n• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n• Side Story (tanda ! biru): dari warga kota, maks 10 quest aktif.\n• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Hujung Galuh, mulai LV 15.\n\nSelesaikan 3 Special Story (Kobold, Serigala, Kobold Overlord), lalu jawab ujian Zarek untuk membuka Secret Job DARK KNIGHT (LV 30, 100K Gold): gabungan sampai 3 kelas dengan skill rahasia Dark Requiem.\n\nSave point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir."] = "Quests come in 3 groups:\n• Main Story (gold !): from the Elder in any city.\n• Side Story (blue !): from townsfolk, max 10 active.\n• Special Story (purple !): from Black Knight Zarek in Hujung Galuh Port, from LV 15.\n\nFinish the 3 Special Stories (Kobolds, Wolves, Kobold Overlord), then pass Zarek's trial to unlock the Secret Job DARK KNIGHT (LV 30, 100K Gold): up to 3 classes combined with the secret skill Dark Requiem.\n\nSave point: touch the glowing altar in a city or field area. When you log in again, you appear at the last altar."
+        m["Quest dibagi 3:\n• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n• Side Story (tanda ! biru): dari warga kota, maks 20 quest aktif.\n• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Hujung Galuh, mulai LV 15.\n\nSelesaikan 3 Special Story (Kobold, Serigala, Kobold Overlord), lalu jawab ujian Zarek untuk membuka Secret Job DARK KNIGHT (LV 30, 100K Gold): gabungan sampai 3 kelas dengan skill rahasia Dark Requiem.\n\nSave point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir."] = "Quests come in 3 groups:\n• Main Story (gold !): from the Elder in any city.\n• Side Story (blue !): from townsfolk, max 10 active.\n• Special Story (purple !): from Black Knight Zarek in Hujung Galuh Port, from LV 15.\n\nFinish the 3 Special Stories (Kobolds, Wolves, Kobold Overlord), then pass Zarek's trial to unlock the Secret Job DARK KNIGHT (LV 30, 100K Gold): up to 3 classes combined with the secret skill Dark Requiem.\n\nSave point: touch the glowing altar in a city or field area. When you log in again, you appear at the last altar."
         m["Ahli kombo cepat: serangan beruntun tanpa jeda."] = "Fast combo master: relentless strikes without pause."
         m["Kecepatan serang +25%. Tiap pukulan ke-4 menebas dua kali."] = "Attack speed +25%. Every 4th hit strikes twice."
         m["8 tebasan beruntun ke target (0.6x tiap tebasan) + kecepatan +20% 5 dtk."] = "8 rapid slashes on the target (0.6x each) + speed +20% for 5 s."
@@ -3551,6 +3551,18 @@ object L {
         m["Resi Purnama"] = "Sage Purnama"
         m["UNIK · Tongkat kekuasaan Malvegar. Boss lantai Floor 6."] = "UNIQUE · Malvegar's staff of power. Floor 6 floor boss."
         m["UNIK · Bilah yang pernah menelan matahari. Boss lantai Floor 5."] = "UNIQUE · A blade that once swallowed the sun. Floor 5 floor boss."
+        m["Paket Petualang"] = "Adventurer Pack"
+        m["25 HP Potion dan 25 Ether, hemat 20%."] = "25 HP Potions and 25 Ethers, 20% off."
+        m["Paket Pemburu"] = "Hunter Pack"
+        m["20 Hi-Potion, 10 Hi-Ether, dan 3 Tonik Kekuatan, hemat 20%."] = "20 Hi-Potions, 10 Hi-Ethers and 3 Power Tonics, 20% off."
+        m["Paket Penakluk Boss"] = "Boss Slayer Pack"
+        m["10 X-Potion, 10 Elixir, dan 5 Tonik tiap jenis, hemat 25%."] = "10 X-Potions, 10 Elixirs and 5 Tonics of each kind, 25% off."
+        m["Juru Lelang Arya"] = "Auctioneer Arya"
+        m["Balai Lelang"] = "Auction House"
+        m["Gudang Kota & Simpanan Gold"] = "City Warehouse & Gold Vault"
+        m["Lelang dibuka di dunia 3D."] = "Auctions are held in the 3D world."
+        m["Jual Beli"] = "Buying & Selling"
+        m["Toko NPC: barang mereka di kiri, tasmu di kanan. Ketuk barang di tas untuk menjual. Salah jual? Tab BELI KEMBALI.\n\nMall: beli potion, paket hemat, dan barang Diamond dari mana saja.\n\nDagang: jual isi tas dari mana saja. Di luar kota ada ongkos kurir 20%, di dalam kota tidak.\n\nBalai Lelang: harga lebih tinggi, tetapi menunggu pembeli 12 sampai 48 jam. Potongan 5% saat laku. Hasilnya diambil di tab HASIL.\n\nGudang Kota: simpan barang dan Gold untuk semua karakter di akunmu. Slot dan batas Gold bisa ditingkatkan."] = "NPC shops: their goods on the left, your bag on the right. Tap a bag item to sell it. Sold by mistake? Use the BUY BACK tab.\n\nMall: buy potions, discount packs and Diamond goods from anywhere.\n\nTrade: sell your bag from anywhere. Outside a city there is a 20% courier fee, inside a city there is none.\n\nAuction House: better prices, but you wait 12 to 48 hours for a buyer. 5% cut when sold. Take the proceeds in the RESULTS tab.\n\nCity Warehouse: store items and Gold for all characters on your account. Slots and the Gold limit can be upgraded."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

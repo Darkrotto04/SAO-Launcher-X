@@ -154,6 +154,7 @@ object World3dSession {
                 }
             })
             .put("quests", org.json.JSONArray().also { arr -> c.activeQuests.forEach { arr.put(NpcScripts.questJson(it, c)) } })
+            .put("questMax", com.aincrad.launcher.domain.model.SideQuests.MAX_ACTIVE)
             .put("marks", NpcScripts.marks(c))
             .put("npcs", NpcScripts.npcs3d())
             .put("w3d", c.w3dState.ifBlank { "{}" })

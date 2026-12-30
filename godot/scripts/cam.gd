@@ -92,7 +92,7 @@ func _wall_t(world: Node, a: Vector3, b: Vector3) -> float:
 	var best := 1.0
 	if dd > 0.01:
 		for c in _houses:
-			if (c as Array).size() > 2:
+			if (c as Array).size() > 2 and c[2] != null:
 				var tb := _box_t(a2, d, c)
 				if tb < best and lerpf(a.y, b.y, tb) < float(world.call("height_at", c[0].x, c[0].y)) + 9.0:
 					best = tb

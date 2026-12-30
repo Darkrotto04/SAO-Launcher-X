@@ -9,9 +9,11 @@ const DIR := "res://maps/"
 const GOLD := Color(1.0, 0.82, 0.36)
 const KIND := {
 	"leader": [Color(1.0, 0.76, 0.22), 0], "teleport": [Color(0.42, 0.76, 1.0), 1], "smith": [Color(0.72, 0.80, 0.90), 1], "shop": [Color(1.0, 0.66, 0.34), 1],
-	"inn": [Color(0.46, 0.66, 1.0), 1], "bank": [Color(0.92, 0.88, 0.34), 1], "temple": [Color(1.0, 0.94, 0.66), 1], "arena": [Color(1.0, 0.42, 0.38), 1],
+	"inn": [Color(0.46, 0.66, 1.0), 1], "bank": [Color(0.92, 0.88, 0.34), 1], "auction": [Color(1.0, 0.45, 0.40), 1], "temple": [Color(1.0, 0.94, 0.66), 1], "arena": [Color(1.0, 0.42, 0.38), 1],
 	"bar": [Color(0.90, 0.58, 0.28), 2], "stable": [Color(0.78, 0.56, 0.34), 2], "guild": [Color(0.60, 0.70, 1.0), 2], "dock": [Color(0.34, 0.82, 0.92), 2],
 	"villa": [Color(0.62, 0.88, 0.56), 4], "lore": [Color(0.92, 0.84, 0.66), 3], "home": [Color(1, 1, 1, 0.0), 6], "": [Color(1, 1, 1, 0.0), 9]}
+const STAND := {"ROLE:BANK": "bank", "ROLE:AUCTION": "auction", "ROLE:MERCHANT": "shop"}
+const STAND_NAME := {"ROLE:BANK": "Gudang Kota", "ROLE:AUCTION": "Balai Lelang", "ROLE:MERCHANT": "Saudagar"}
 const ZMAX := {"mini": 6.0, "lmap": 8.0, "fmap": 5.0, "wmap": 4.0}
 
 var hud: Control
@@ -294,6 +296,14 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 				ci.draw_polyline(q, col.lightened(0.35) if col.a > 0.0 else Color(1.0, 0.97, 0.88, 0.85), 1.2 + minf(z, 4.0) * 0.2, true)
 			if int(info[1]) < 6 and area_clip.has_point(c):
 				badges.append([int(info[1]), c, b])
+		# petugas yang melayani di alun-alun, bukan di dalam gedung
+		var np: Node = main.get("npcs")
+		if np and np.get("world") == wd:
+			for e in np.get("entries"):
+				var sk := str(STAND.get(str(e["id"]), ""))
+				var c: Vector2 = at.call(e["pos"])
+				if sk != "" and area_clip.has_point(c):
+					badges.append([int(KIND[sk][1]), c, {"n": STAND_NAME.get(str(e["id"]), str(e["name"])), "k": sk}])
 		badges.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		var rad := clampf(7.0 + z * 1.6, 8.0, 15.0) if big else clampf(4.0 + z * 1.4, 6.0, 10.0)
 		var placed := []

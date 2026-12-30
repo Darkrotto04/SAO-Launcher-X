@@ -125,9 +125,9 @@ data class ActiveQuest(val def: QuestDef, val progress: Int, val main: Boolean) 
 /** [indoor] = tinggal di dalam rumah (temui dengan masuk ke rumahnya). */
 data class QuestGiver(val key: String, val name: String, val city: String, val title: String, val indoor: Boolean = false)
 
-/** Quest sampingan dari banyak NPC; satu NPC memberi beberapa quest. Maksimal 10 quest aktif. */
+/** Quest sampingan dari banyak NPC; satu NPC memberi beberapa quest. Maksimal 20 quest aktif. */
 object SideQuests {
-    const val MAX_ACTIVE = 10
+    const val MAX_ACTIVE = 20
 
     val givers = listOf(
         QuestGiver("farmer", "Petani Rowan", "TOWN", "Petani"),
