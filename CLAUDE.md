@@ -335,7 +335,7 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 
 ## Last released
 
-- v1.0.180 (not released yet at the time of writing): **Illustrated zoomable maps, new floor order (F4 + F5 together), Floor Keys, Saranjana, rulers' palaces, gate guards and patrols.** See the sections above.
+- v1.0.180 (2026-12-30): **Illustrated zoomable maps, new floor order (F4 + F5 together), Floor Keys, Saranjana, rulers' palaces, gate guards and patrols.** See the sections above.
 
 - v1.0.179 (2026-12-30): **Floor 6 Daha in 3D.** See the section above.
 
