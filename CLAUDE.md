@@ -307,7 +307,7 @@ New cities, city buildings and floors must follow this theme.
 
 ## Last released
 
-- v1.0.179 (not released yet, on `dev/vroid-char`): **Floor 6 Daha in 3D.** See the section above.
+- v1.0.179 (2026-12-30): **Floor 6 Daha in 3D.** See the section above.
 
 - v1.0.178 (2026-12-30): **Floor 5 Tambora in 3D, Nusantara buildings, volcano and lava, South Sea teaser on the World Map, 12 villages on Floors 2-5, mount and pet shortcuts, Pegasus fix.** See the sections above.
 
