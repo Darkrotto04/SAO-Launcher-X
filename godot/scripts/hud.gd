@@ -3429,6 +3429,12 @@ func _gem(c: Vector2, rad: float, col: Color, have: bool, ci: CanvasItem = null)
 	pts.append(pts[0])
 	ci.draw_polyline(PackedVector2Array(pts), Color(1, 1, 1, 0.9) if have else Color(0.7, 0.78, 0.9, 0.5), 2.0, true)
 
+func _draw_key(c: Vector2, col: Color) -> void:
+	draw_arc(c + Vector2(-13, 0), 8.0, 0, TAU, 24, col, 4.5, true)
+	draw_line(c + Vector2(-5, 0), c + Vector2(20, 0), col, 4.5, true)
+	draw_line(c + Vector2(18, 0), c + Vector2(18, 9), col, 4.0, true)
+	draw_line(c + Vector2(10, 0), c + Vector2(10, 7), col, 4.0, true)
+
 func _draw_fragments(r: Rect2) -> void:
 	var list: Array = main.call("fragments")
 	var n := 0
@@ -3438,7 +3444,7 @@ func _draw_fragments(r: Rect2) -> void:
 	_txt(r.position + Vector2(20, 34), Bridge.t("FRAGMENT AINCRAD"), 22, GOLD)
 	_txt(Vector2(r.position.x, r.position.y + 34), "%d / 7" % n, 22, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	var cw := (r.size.x - 40.0) / 7.0
-	var gy := r.position.y + r.size.y * 0.33
+	var gy := r.position.y + r.size.y * 0.27
 	for i in list.size():
 		var f: Dictionary = list[i]
 		var have := bool(f.get("have", false))
@@ -3454,10 +3460,21 @@ func _draw_fragments(r: Rect2) -> void:
 			_txt(Vector2(x, gy + 120 + k * 17), boss[k], 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, cw)
 		var st := "DIMILIKI" if have else ("KALAHKAN BOSS LANTAI" if bool(f.get("ready", false)) else "SEGERA HADIR")
 		_txt(Vector2(x, gy + 164), Bridge.t(st), 12, Color(0.55, 1.0, 0.65) if have else Color(1.0, 0.82, 0.45), HORIZONTAL_ALIGNMENT_CENTER, cw)
+	# enam Kunci Lantai dari pemimpin kerajaan: pembuka Floor 7
+	var keys: Array = Bridge.session.get("floorKeys", [])
+	var ky := r.end.y - 158.0
+	_txt(r.position + Vector2(20, r.size.y - 152.0), Bridge.t("KUNCI LANTAI") + "  %d / 6" % keys.size(), 17, GOLD)
+	for n2 in range(1, 7):
+		var got := false
+		for v in keys:
+			got = got or int(v) == n2
+		var kc := Vector2(r.get_center().x - 175.0 + n2 * 78.0, ky)
+		_draw_key(kc, GOLD if got else Color(0.45, 0.50, 0.60, 0.75))
+		_txt(kc + Vector2(-30, 28), "F%d" % n2, 12, Color(1, 1, 1, 0.95 if got else 0.55), HORIZONTAL_ALIGNMENT_CENTER, 60)
 	var y := r.end.y - 92.0
 	for t in ["Selesaikan quest utama tiap lantai sampai boss lantainya kalah untuk mendapat Fragment.",
 		"Terikat pada karaktermu: tidak bisa dijual, dibuang, atau diberikan ke pemain lain.",
-		"Tujuh Fragment membuka misi final Floor 7 menuju God Tier (LV 200)."]:
+		"Setelah Floor 6 selesai, enam pemimpin kerajaan Floor 1-6 memberi misi Kunci Lantai untuk membuka Floor 7."]:
 		_txt(Vector2(r.position.x, y), Bridge.t(t), 15, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		y += 26.0
 

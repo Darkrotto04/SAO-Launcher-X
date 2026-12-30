@@ -18,7 +18,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.environ.get("SAO_MAPS", "/tmp/maps")
 OUT = os.path.join(ROOT, "godot", "maps")
-KIND = {"hall": "leader", "palace": "leader", "smith": "smith", "shop": "shop", "inn": "inn", "bar": "bar", "bar_small": "bar", "church": "temple", "home": "home", "house2": "home"}
+KIND = {"hall": "leader", "guildhall": "guild", "palace": "leader", "smith": "smith", "shop": "shop", "inn": "inn", "bar": "bar", "bar_small": "bar", "church": "temple", "home": "home", "house2": "home"}
 ROLE = {"TELEPORT": "teleport", "GUARD": "arena", "STABLE": "stable", "BANK": "bank", "TEMPLE": "temple", "AIRSHIP": "dock", "GUILD": "guild"}
 
 
@@ -42,27 +42,50 @@ def noise(h, w, cell, seed):
     return out / tot * 2 - 1
 
 
-def buildings(aid, info):
-    m = cv2.imread(f"{SRC}/{aid}_m.png", 0)
-    if m is None:
+def buildings(aid, info, img):
+    if not os.path.exists(f"{SRC}/{aid}_m.png"):
         return [], [], []
+    m = cv2.imread(f"{SRC}/{aid}_m.png", 0)
     k = m.shape[1] / info["w"]
     m = (m > 100).astype(np.uint8) * 255
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((int(1.6 * k) | 1,) * 2, np.uint8))
-    cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    # tembok kota menyatu dengan istana yang menempel padanya: kikis bagian tipisnya saja
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    thick = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((int(6.0 * k) | 1,) * 2, np.uint8))
+    for i in range(1, n):
+        w, h, a = st[i, 2] / k, st[i, 3] / k, st[i, 4] / k / k
+        if max(w, h) > 60 and a / (w * h) < 0.3:
+            m = np.where(lab == i, thick, m)
+    # rumah di dalam tembok kota berada di dalam "lubang" kontur tembok, jadi ambil kontur luar di semua tingkat
+    cs, hier = cv2.findContours(m, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
     polys = []
-    for c in cs:
+    for c, hr in zip(cs, hier[0]):
+        if hr[3] >= 0:
+            continue
         a = cv2.contourArea(c) / k / k
         x, y, w, h = cv2.boundingRect(c)
+        ch = hr[2]
+        while ch >= 0:
+            if max(w, h) / k > 80:
+                a -= cv2.contourArea(cs[ch]) / k / k
+            ch = hier[0][ch][0]
         if a < 14 or (max(w, h) / k > 48 and a / (w * h / k / k) < 0.5) or min(w, h) / k < 2.6:
             continue
         p = cv2.approxPolyDP(c, 0.7 * k, True)[:, 0, :].astype(np.float32)
         if len(p) < 3:
             continue
-        polys.append([(p + 0.5) / k - np.array([info["w"], info["h"]]) / 2, a, "", ""])
+        # petak sawah dan kolam bukan bangunan
+        box = np.zeros(m.shape, np.uint8)
+        cv2.drawContours(box, [c], -1, 255, -1)
+        bb, gg, rr = cv2.mean(img, box)[:3]
+        if aid not in ("TOWN", "FORTRESS", "PORT", "SYLVARIA", "ARCHOS", "TIDEWATER", "SARANJANA") and a > 60 and (bb > rr + 12 and gg > rr + 4 and gg > 150):
+            continue
+        polys.append([((p + 0.5) / k - np.array([info["w"], info["h"]]) / 2).astype(np.float32), a, "", ""])
     pts = []
     for x, z, label, action, kind, nid in info["pts"]:
+        if kind == "hall" and any(q[4] == "palace" for q in info["pts"]):
+            kind = "guildhall"      # kota beristana: balai kota bukan kediaman raja
         kd = KIND.get(kind, "") if action == "enter" else ROLE.get(nid.replace("ROLE:", ""), "")
         if action in ("villa", "villa_desk"):
             kd = "villa"
@@ -79,7 +102,7 @@ def buildings(aid, info):
         best, bd = None, 11.0
         for q in polys:
             d = -cv2.pointPolygonTest(q[0].reshape(-1, 1, 2), (float(x), float(z)), True)
-            d -= min(q[1], 400) * 0.006
+            d -= min(q[1], 400) * (0.05 if kd == "leader" else 0.006)
             if d < bd and (q[2] in ("", "home") or kd == "home"):
                 best, bd = q, d
         if kd in ("teleport", "lore", "dock") or best is None or (kd == "home" and best[2]):
@@ -97,13 +120,13 @@ def area_images():
         aid = os.path.basename(j)[:-5]
         info = json.load(open(j))
         img = tone(cv2.imread(f"{SRC}/{aid}.png"))
-        b, pts, polys = buildings(aid, info)
+        b, pts, polys = buildings(aid, info, img)
         k = img.shape[1] / info["w"]
         for p in polys:
             q = ((p + np.array([info["w"], info["h"]]) / 2) * k).round().astype(np.int32).reshape(-1, 1, 2)
             cv2.polylines(img, [q], True, (16, 24, 34), 3, cv2.LINE_AA)
             cv2.polylines(img, [q], True, (210, 236, 250), 1, cv2.LINE_AA)
-        cv2.imwrite(f"{OUT}/{aid}.webp", img, [cv2.IMWRITE_WEBP_QUALITY, 78])
+        cv2.imwrite(f"{OUT}/{aid}.webp", img, [cv2.IMWRITE_WEBP_QUALITY, 70])
         db[aid] = {"w": info["w"], "h": info["h"], "b": b, "s": pts, "img": img, "gates": {g[0]: (g[1], g[2]) for g in info["gates"]}}
     return db
 
@@ -176,7 +199,7 @@ def compose_floor(n, nd, links, db):
         p[1] = H / 2 + (p[1] - (y0 + y1) / 2) * k
         p[2] *= k
         p[3] *= k
-    n1, n2 = noise(H, W, 130, n * 7 + 1), noise(H, W, 130, n * 7 + 2)
+    n1, n2 = noise(H, W, 130, n * 7 + 1) + 0.35 * noise(H, W, 22, n * 7 + 5), noise(H, W, 130, n * 7 + 2) + 0.35 * noise(H, W, 22, n * 7 + 6)
     wob = noise(H, W, 60, n * 7 + 3)
     D = []
     for i in ks:
@@ -184,7 +207,7 @@ def compose_floor(n, nd, links, db):
         D.append(dist_field(cx, cy, hw, hh, X + n1 * 34, Y + n2 * 34))
     D = np.stack(D)
     dm = D.min(0)
-    wts = np.exp(-(D - dm) * 26)
+    wts = np.exp(-(D - dm) * 15)
     wts /= wts.sum(0)
     out = np.zeros((H, W, 3), np.float32)
     for c, i in enumerate(ks):
@@ -209,7 +232,20 @@ def compose_floor(n, nd, links, db):
     ff = np.pad(1 - mask, 1, constant_values=1)
     nh, lh = cv2.connectedComponents(ff)
     mask = (lh[1:-1, 1:-1] != lh[0, 0]).astype(np.float32)
-    soft = cv2.GaussianBlur(mask, (0, 0), 5)
+    # air laut milik area pantai yang bersambung ke luar pulau dijadikan laut sungguhan
+    b, g, r = (cv2.GaussianBlur(out, (0, 0), 1.5)[..., i] for i in range(3))
+    wet = ((b > r + 45) & (b > g + 8) & (b > 110)).astype(np.uint8)
+    wet = cv2.morphologyEx(wet, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
+    outer = ((mask < 0.5) | (wet > 0)).astype(np.uint8)
+    near = cv2.dilate((mask < 0.5).astype(np.uint8), np.ones((61, 61), np.uint8))
+    link = np.pad(((outer > 0) | ((near > 0) & (cv2.dilate(wet, np.ones((41, 41), np.uint8)) > 0) & (r < 190) & (b > r))).astype(np.uint8), 1, constant_values=1)
+    _, lo = cv2.connectedComponents(link)
+    mask = np.where(lo[1:-1, 1:-1] == lo[0, 0], 0, mask).astype(np.float32)
+    keep = cv2.connectedComponentsWithStats((mask > 0.5).astype(np.uint8))
+    for c in range(1, keep[0]):
+        if keep[2][c, 4] < 1500:
+            mask[keep[1] == c] = 0
+    soft = cv2.GaussianBlur(mask, (0, 0), 5 if n != 4 else 3)
     mask = np.clip((soft - 0.45) * 12, 0, 1)
     # pegunungan tipis di batas area supaya sambungan terlihat alami
     srt = np.sort(D, 0)
@@ -231,8 +267,8 @@ def compose_floor(n, nd, links, db):
         p, q = at(a, ga), at(b, gb)
         ca, cb = np.array(pos[a][:2]), np.array(pos[b][:2])
         L = np.linalg.norm(q - p)
-        c1 = p + (p - ca) / (np.linalg.norm(p - ca) + 1e-6) * L * 0.35
-        c2 = q + (q - cb) / (np.linalg.norm(q - cb) + 1e-6) * L * 0.35
+        c1 = p + (p - ca) / (np.linalg.norm(p - ca) + 1e-6) * min(L * 0.35, 22)
+        c2 = q + (q - cb) / (np.linalg.norm(q - cb) + 1e-6) * min(L * 0.35, 22)
         t = np.linspace(0, 1, 40)[:, None]
         crv = (1 - t) ** 3 * p + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t ** 2 * c2 + t ** 3 * q
         cv2.polylines(road, [(crv * 2).round().astype(np.int32).reshape(-1, 1, 2)], False, 255, 13, cv2.LINE_AA)
@@ -258,7 +294,7 @@ def compose_floor(n, nd, links, db):
 def compose_world(fl):
     W, H = 1900, 1150
     # pusat (0..1) dan lebar relatif tiap lantai; Floor 1, 2, 3, dan 5 menyatu di daratan selatan
-    place = {1: (0.135, 0.66, 0.235), 2: (0.335, 0.70, 0.235), 3: (0.555, 0.655, 0.30), 5: (0.80, 0.69, 0.25), 4: (0.20, 0.235, 0.215), 6: (0.745, 0.245, 0.205)}
+    place = {1: (0.150, 0.665, 0.235), 2: (0.345, 0.70, 0.235), 3: (0.555, 0.655, 0.30), 5: (0.795, 0.69, 0.25), 4: (0.20, 0.235, 0.215), 6: (0.745, 0.245, 0.205)}
     base = np.zeros((H, W, 3), np.float32)
     mask = np.zeros((H, W), np.float32)
     core = np.zeros((H, W), np.float32)
@@ -272,7 +308,7 @@ def compose_world(fl):
         mm = cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA)
         # buang garis pantai masing-masing lantai supaya menyatu dengan daratan
         inner = cv2.distanceTransform((mm > 0.5).astype(np.uint8), cv2.DIST_L2, 5)
-        a = np.clip((inner - 5) / 7, 0, 1) if n in (1, 2, 3, 5) else np.clip(mm * 1.2, 0, 1)
+        a = np.clip((inner - 7 + 9 * noise(h, w, 24, n + 50)) / 16, 0, 1) if n in (1, 2, 3, 5) else np.clip(mm * 1.2, 0, 1)
         x0, y0 = int(cx * W - w / 2), int(cy * H - h / 2)
         sl = (slice(max(y0, 0), min(y0 + h, H)), slice(max(x0, 0), min(x0 + w, W)))
         cs = (slice(sl[0].start - y0, sl[0].stop - y0), slice(sl[1].start - x0, sl[1].stop - x0))
@@ -284,7 +320,7 @@ def compose_world(fl):
     south = mask.copy()
     south[: int(H * 0.44)] = 0
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (151, 151))
-    hull = cv2.erode(cv2.dilate((south > 0.5).astype(np.uint8), k), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (111, 111))).astype(np.float32)
+    hull = cv2.erode(cv2.dilate((south > 0.5).astype(np.uint8), k), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (125, 125))).astype(np.float32)
     hull = cv2.GaussianBlur(hull, (0, 0), 9)
     wob = noise(H, W, 90, 5)
     hull = np.clip((hull + wob * 0.22 - 0.5) * 9 + 0.5, 0, 1)

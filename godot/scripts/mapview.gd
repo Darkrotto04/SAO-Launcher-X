@@ -24,6 +24,7 @@ var _tex := {}
 var _poly := {}                       # id area -> [{n, k, p: PackedVector2Array, c, a}]
 var _shown := ""                      # panel dan area yang sedang ditampilkan
 var _pinch := 0.0
+var _bound := Rect2()                 # label harus muat di sini (minimap)
 var _taken: Array = []                # kotak label yang sudah dipakai
 
 func setup(h: Control, m: Node) -> void:
@@ -207,6 +208,8 @@ func _label(ci: CanvasItem, p: Vector2, t: String, size: int, col: Color, force 
 	var font: Font = hud.get("_font")
 	var sz := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
 	var r := Rect2(p.x - sz.x * 0.5 - 3, p.y - size, sz.x + 6, size + 5)
+	if _bound.size.x > 0.0 and not _bound.encloses(r):
+		return false
 	if not force:
 		for q in _taken:
 			if (q as Rect2).intersects(r):
@@ -242,7 +245,9 @@ func draw_mini(ci: CanvasItem, r: Rect2) -> void:
 	var pos := r.get_center() - Vector2(pp.x / W + 0.5, pp.z / H + 0.5) * fsz
 	for ax in 2:
 		pos[ax] = clampf(pos[ax], r.end[ax] - fsz[ax], r.position[ax])
+	_bound = r.grow_side(SIDE_BOTTOM, -24.0)
 	_area(ci, wd, Rect2(pos, fsz), r, false, z)
+	_bound = Rect2()
 
 ## Peta area aktif: gambar, bangunan, tanda quest, monster, dan pemain. clip = bagian yang boleh digambar.
 func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: float) -> void:
@@ -409,6 +414,8 @@ func _draw_ctl() -> void:
 	var f := full(p)
 	var z: float = views[p][0]
 	_taken.clear()
+	if p != "lmap":
+		ctl.draw_rect(clip, Color("14426f"))
 	match p:
 		"lmap":
 			var wd: Node3D = main.get("world")
@@ -512,16 +519,26 @@ func _floor(f: Rect2, clip: Rect2, z: float) -> void:
 			var s := 10.0 if village else 14.0
 			_castle(c, s, Color(0.80, 0.34, 0.30) if lk else (Color(0.70, 0.90, 0.60) if village else GOLD), village)
 			_taken.append(Rect2(c - Vector2(s, s), Vector2(s, s) * 2.0))
-			y = s + 15.0
+			y = s + 17.0
 		elif lk:
 			hud.call("_draw_lock_on", ctl, c + Vector2(0, -16))
 		if id == goal:
 			ctl.draw_arc(c, 20.0, 0, TAU, 32, Color(0.4, 1.0, 0.5), 3.0, true)
 		var col := Color(1.0, 0.72, 0.68) if lk else (GOLD.lightened(0.3) if city else Color(1, 1, 1))
-		_label(ctl, c + Vector2(0, y), Bridge.t(str(names[id][0])), 15 if city and not village else 13, col, true)
+		# geser label ke tempat kosong terdekat bila bertumpuk
+		var nm := Bridge.t(str(names[id][0]))
+		var fs := 18 if city and not village else 16
+		var done := false
+		for dy in [0.0, 20.0, -34.0 if city else -20.0, 38.0]:
+			if _label(ctl, c + Vector2(0, y + dy), nm, fs, col):
+				y += dy
+				done = true
+				break
+		if not done:
+			_label(ctl, c + Vector2(0, y), nm, fs, col, true)
 		var sub := Bridge.t("terkunci") if lk else Bridge.t(str(names[id][1]))
 		if sub != "" and (not lk_all or z > 1.5):
-			_label(ctl, c + Vector2(0, y + 15), sub, 11, Color(1.0, 0.75, 0.7) if lk else Color(0.88, 0.96, 1.0), true)
+			_label(ctl, c + Vector2(0, y + 16), sub, 13, Color(1.0, 0.75, 0.7) if lk else Color(0.88, 0.96, 1.0), true)
 	_title(Rect2(8, 8, 330, 46), "FLOOR %d · %s" % [n, Bridge.t(str(fl["name"]))], str(fl["lv"]) + ((" · " + Bridge.t("terkunci")) if lk_all else ""))
 	if lk_all:
 		_banner_lock(clip, n)
@@ -631,13 +648,13 @@ func _world(f: Rect2, clip: Rect2, z: float) -> void:
 					var p := c + (Vector2(q[0], q[1]) - Vector2(0.5, 0.5)) * 2.0 * Vector2(float(fr[k][2]), float(fr[k][3])) * f.size
 					_castle(p, 5.0 + z, GOLD, Areas.is_village(id))
 					if z > 2.2:
-						_label(ctl, p + Vector2(0, 20 + z), Areas.display_name(id), 12, Color(1, 1, 1))
+						_label(ctl, p + Vector2(0, 21 + z), Areas.display_name(id), 14, Color(1, 1, 1))
 		var ty := c.y + float(fr[k][3]) * f.size.y * 0.62
 		if frag.size() >= n:
 			hud.call("_gem", c + Vector2(0, -float(fr[k][3]) * f.size.y * 0.62), 12.0, Color.html("#" + str(frag[n - 1].get("col", "ffffff"))), bool(frag[n - 1].get("have", false)), ctl)
 		var lk := n > open
-		_label(ctl, Vector2(c.x, ty), "F%d · %s" % [n, Bridge.t(str(fl["name"]))], 17, GOLD if n == cf else Color(1, 1, 1), true)
-		_label(ctl, Vector2(c.x, ty + 16), str(fl["lv"]) + ((" · " + Bridge.t("terkunci")) if lk else ""), 12, Color(1.0, 0.78, 0.72) if lk else Color(1, 1, 1, 0.95), true)
+		_label(ctl, Vector2(c.x, ty), "F%d · %s" % [n, Bridge.t(str(fl["name"]))], 19, GOLD if n == cf else Color(1, 1, 1), true)
+		_label(ctl, Vector2(c.x, ty + 17), str(fl["lv"]) + ((" · " + Bridge.t("terkunci")) if lk else ""), 14, Color(1.0, 0.78, 0.72) if lk else Color(1, 1, 1, 0.95), true)
 		if n == cf:
 			var me := _me((meta["floors"] as Dictionary).get(k, {}))
 			if me != Vector2.INF:

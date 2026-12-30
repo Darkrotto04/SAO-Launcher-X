@@ -257,15 +257,16 @@ Older notes below use the old names. Ids in code and saves (`TOWN`, `PORT`, `URB
 
 | Floor | Id | Name now | Old name | Why |
 | --- | --- | --- | --- | --- |
-| 1 | `TOWN` | Kota Sundapura | Dawnhold | capital of Tarumanagara, known for its canals |
+| 1 | `TOWN` | Kota Sundaland | Dawnhold (Sundapura until v1.0.179) | the lost land mass of ancient Nusantara (owner choice) |
 | 1 | `PORT` | Pelabuhan Hujung Galuh | Marisa | old trading port of East Java (Airlangga's time) |
 | 1 | `SYLVARIA` | Desa Tarik | Sylvaria | forest settlement that grew into Majapahit |
 | 1 | `FORTRESS` | Benteng Tumapel | Ironcrest | origin of Singhasari, home of the smith Mpu Gandring |
 | 2 | `URBUS` | Kota Medang | Urbus | capital of old Mataram, stone temples with the bull Nandi |
 | 3 | `ARCHOS` | Wilwatikta | Archos Citadel | Majapahit, the great capital |
 | 4 | `TIDEWATER` | Kota Sriwijaya | Tidewater | maritime power, city on the water |
-| 5 | `TAMBORA` | Kota Tambora | Ashenreach | kingdom buried by the 1815 eruption (ash) |
-| 6 | `DAHA` | Daha | Cogspire | capital of Kediri, King Jayabaya's prophecies (time) |
+| 6 | `TAMBORA` | Kota Tambora | Ashenreach | kingdom buried by the 1815 eruption (ash) |
+| 5 | `DAHA` | Daha | Cogspire | capital of Kediri, King Jayabaya's prophecies (time) |
+| 6 | `SARANJANA` | Kota Saranjana | - | hidden golden city of Borneo legend, opens after Floor 6 |
 | 7 | - | Kahyangan Dihyang | Kahyangan Nirvana | Dieng, "abode of the gods" above the clouds, last city |
 
 New cities, city buildings and floors must follow this theme.
@@ -299,13 +300,42 @@ New cities, city buildings and floors must follow this theme.
 - Rice terraces `_sawah` live in `town2.gd` and are shared by the villages and Daha.
 - Monsters: wayang, garuda, lontar (rig style "book"), pasir, buto, kala (`tools/make_mobs.py`, helper `gear`).
 
+## Floor order, unlocks and keys (since v1.0.180)
+
+This section overrides the floor numbers of Tambora and Daha in the older sections above.
+
+- Order: F4 `TIDEWATER` (LV 70-102) and F5 `DAHA` (LV 75-122) open together after the F3 main quests; F6 `TAMBORA` (LV 120-162) opens after both; Saranjana (LV 155+) after F6; F7 planned LV 160-200.
+  Stairs: HOLLOW ↔ SUNDIAL (F3-F5), STORM ↔ ASHLAND (F4-F6), CALDERA → SARANJANA.
+- Quest ids kept their old numbers. `CharacterState.tracks` holds one index per main line (pref `quest_tracks`; `decodeTracks` migrates old saves), so F4 and F5 quests run in parallel. Use `floorDone(n)`, never `questIndex`, for unlocks.
+  Fragments: TIME = F5, MEMORY = F6.
+- Floor Keys (`key_1..6`, `floorKeys`, `KEYS_NEEDED` 6): missions of the six rulers after F6 is done (LV 140+, beat each floor boss again). All six open F7. They are not Fragments.
+- Rulers live in a building near the plaza that can be entered: interior kinds `palace` (URBUS, ARCHOS, TIDEWATER, DAHA, TAMBORA, SARANJANA) and `hall` (mayors, tribe chief, village heads). Their quests are `r_*` (MAIN).
+- `guards.gd`: two guards at every city gate and patrol squads on the street graph; they have collision.
+
+## Illustrated maps (since v1.0.180)
+
+- `mapview.gd` draws minimap, area, floor and world map: pinch zoom, pan, +/- buttons, building outlines, service icons, names when zoomed. NPC dots only for quest givers.
+- Pipeline: `godot -- --maps` (`mapshot.gd`, env `SAO_MAPS` = output folder, `SAO_MAP_IDS` = areas) takes a top-down picture, a building mask and a JSON per area; `tools/make_maps.py` turns them into
+  `godot/maps/` (committed: area pictures, `f1..f6.webp` islands, `world.webp`, `maps.json` with building polygons and points).
+- **Rebuild an area's shot and rerun `make_maps.py` whenever its layout changes**, otherwise the map no longer matches the field. `make_maps.py` needs the raw shots of all areas.
+
+## 3D assets from the owner (requested 2026-12-30, not started)
+
+- Owner's Google Drive folder "3D" (60 zips, about 3 GB, mostly Sketchfab): weapons, helmets, shields, bosses, dragons, realistic warriors, animation packs. The Drive connector only downloads files under 10 MB;
+  larger ones need `drive.usercontent.google.com` in the owner's allowed domains.
+- Check the licence of every model before use (Sketchfab API `api.sketchfab.com/v3/search`). CC Attribution is fine with a line in a `CREDITS.txt`. Do not use NonCommercial/NoDerivs models or models taken from other games (Lineage II, Dark Souls, Warcraft, ...).
+  PolyMate (Alstra Infinite) forbids redistribution, so it must not be committed to this public repo.
+- Most of these models are single static meshes with 0.5-2.4 million faces and no rig: they need decimation, smaller textures and a rig before they can be used as monsters.
+
 ## Laut Selatan (owner request 2026-12-30, next after Floor 5)
 
-- An open sea world between Floor 5 and Floor 7, already drawn (locked, "Segera hadir") on the 3D World Map (`Floors.SEA`, `hud._draw_south_sea`).
+- An open sea world south of the mainland, opens after the Daha (F5) main quests, already drawn (locked, "Segera hadir") on the 3D World Map (`Floors.SEA`, `hud._draw_south_sea`).
 - Final boss: Nyi Roro Kidul (dignified queen, a respected figure in Javanese tradition). It gives **no Fragment**; the rewards are high-quality items or skill scrolls of rank **Mythos**
   (scroll ranks do not exist yet).
 
 ## Last released
+
+- v1.0.180 (not released yet at the time of writing): **Illustrated zoomable maps, new floor order (F4 + F5 together), Floor Keys, Saranjana, rulers' palaces, gate guards and patrols.** See the sections above.
 
 - v1.0.179 (2026-12-30): **Floor 6 Daha in 3D.** See the section above.
 

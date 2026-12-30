@@ -143,7 +143,7 @@ func _layout_custom() -> void:
 	_street(Vector2(118, -78), Vector2(160, -78), 5.0)
 	walk_points = [hub, Vector2(0, 104)]
 	reserved = [Vector2(-44, 62), Vector2(44, 62), Vector2(-88, 14), Vector2(88, 14), Vector2(-88, 58), Vector2(88, 58), Vector2(-94, -44), Vector2(94, -44),
-		Vector2(-34, 84), Vector2(34, 84), Vector2(-140, -120), Vector2(140, -112), Vector2(-60, -124), Vector2(60, -124)]
+		Vector2(-34, 84), Vector2(34, 84), Vector2(-140, -120), Vector2(140, -112), Vector2(140, -84), Vector2(140, -70), Vector2(128, -74), Vector2(-60, -124), Vector2(60, -124)]
 	# pandangan dari gerbang ke istana tetap terbuka
 	for i in 9:
 		for s in [-1.0, 1.0]:
