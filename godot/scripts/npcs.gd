@@ -18,7 +18,8 @@ const GATHER := {"PLAINS": ["herb", 12], "LAKE": ["herb", 10], "WOODS": ["herb",
 	"PASTURE": ["herb", 12], "MESA": ["ore", 12], "MARSH": ["herb", 10], "VALLEY": ["herb", 12], "GORGE": ["ore", 12],
 	"GLADE": ["herb", 12], "FALLS": ["herb", 10], "FROST": ["ore", 12], "ELFWOOD": ["herb", 10],
 	"REEF": ["herb", 10], "LAGOON": ["herb", 14], "MANGROVE": ["herb", 12], "WRECK": ["ore", 12], "PEARL": ["ore", 12], "STORM": ["ore", 14],
-	"ASHLAND": ["herb", 10], "SULFUR": ["ore", 14], "BURIED": ["herb", 12], "LAVA": ["ore", 14], "TEMPLES": ["herb", 12], "CALDERA": ["ore", 14]}
+	"ASHLAND": ["herb", 10], "SULFUR": ["ore", 14], "BURIED": ["herb", 12], "LAVA": ["ore", 14], "TEMPLES": ["herb", 12], "CALDERA": ["ore", 14],
+	"SUNDIAL": ["herb", 12], "GEARWOOD": ["ore", 14], "KAMANDANU": ["herb", 14], "SANDS": ["ore", 14], "LIBRARY": ["herb", 12], "CLOCKS": ["ore", 14]}
 const RESPAWN := 40.0
 
 var main: Node

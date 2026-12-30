@@ -9,7 +9,7 @@ const FLOORS := [
 	{"name": "Wilwatikta", "theme": "Wilwatikta, 3 desa, 6 area open world, dan Labirin Akar.", "lv": "LV 50-72", "land": Color("3f8a4a"), "at": Vector2(0.62, 0.72), "r": 0.94},
 	{"name": "Sriwijaya", "theme": "Kota kanal bergondola, 3 kampung, 6 area open world, dan Labirin Pasang.", "lv": "LV 70-92", "land": Color("4fa9cf"), "at": Vector2(0.40, 0.47), "r": 0.88},
 	{"name": "Tambora", "theme": "Kerajaan yang terkubur abu, 3 desa, 6 area open world, dan Labirin Kenangan.", "lv": "LV 90-115", "land": Color("a08f86"), "at": Vector2(0.13, 0.37), "r": 0.84},
-	{"name": "Daha", "theme": "Kastel teka-teki dan mesin jam raksasa.", "lv": "LV 115-145", "land": Color("8fa0ab"), "at": Vector2(0.37, 0.19), "r": 0.80},
+	{"name": "Daha", "theme": "Kota waktu Raja Jayabaya, 3 desa, 6 area open world, dan Labirin Roda Waktu.", "lv": "LV 115-145", "land": Color("8fa0ab"), "at": Vector2(0.37, 0.19), "r": 0.80},
 	{"name": "Kahyangan Dihyang", "theme": "Pulau di atas awan: kuil emas, taman surga, dan Gerbang Dihyang.", "lv": "LV 145-200", "land": Color("f0dca0"), "at": Vector2(0.77, 0.30), "r": 1.35},
 ]
 
@@ -71,6 +71,19 @@ const NODES := {
 		"SANGGAR": ["Desa Sanggar", "", Vector2(0.78, 0.90), true],
 		"DOMPU": ["Desa Dompu", "", Vector2(0.80, 0.13), true],
 	},
+	6: {
+		"DAHA": ["Kota Daha", "", Vector2(0.50, 0.52), true],
+		"SUNDIAL": ["Padang Bayang", "LV 115-120", Vector2(0.50, 0.88), false],
+		"GEARWOOD": ["Hutan Roda Gigi", "LV 118-125", Vector2(0.16, 0.70), false],
+		"KAMANDANU": ["Telaga Kamandanu", "LV 122-129", Vector2(0.18, 0.32), false],
+		"SANDS": ["Gurun Waktu", "LV 126-133", Vector2(0.84, 0.70), false],
+		"LIBRARY": ["Pustaka Ramalan", "LV 130-137", Vector2(0.84, 0.30), false],
+		"CLOCKS": ["Menara Candrasengkala", "LV 134-141", Vector2(0.58, 0.18), false],
+		"LABYRINTH6": ["Labirin Roda Waktu", "LV 138-145", Vector2(0.30, 0.10), false],
+		"MAMENANG": ["Desa Mamenang", "", Vector2(0.18, 0.90), true],
+		"HANTANG": ["Desa Hantang", "", Vector2(0.78, 0.90), true],
+		"JARING": ["Desa Jaring", "", Vector2(0.80, 0.13), true],
+	},
 }
 
 const LINKS := [
@@ -86,10 +99,11 @@ const LINKS := [
 	["CANGGU", "FALLS"], ["SIMPING", "MOOR"], ["KUDADU", "FROST"],
 	["MINANGA", "LAGOON"], ["KOTAKAPUR", "WRECK"], ["MUARAJAMBI", "PEARL"],
 	["PEKAT", "SULFUR"], ["SANGGAR", "LAVA"], ["DOMPU", "TEMPLES"],
+	["DAHA", "SUNDIAL"], ["DAHA", "GEARWOOD"], ["DAHA", "SANDS"], ["SUNDIAL", "GEARWOOD"], ["SUNDIAL", "SANDS"], ["GEARWOOD", "KAMANDANU"], ["SANDS", "LIBRARY"], ["KAMANDANU", "CLOCKS"], ["LIBRARY", "CLOCKS"], ["CLOCKS", "LABYRINTH6"], ["MAMENANG", "GEARWOOD"], ["HANTANG", "SANDS"], ["JARING", "LIBRARY"],
 ]
 
 ## Lantai yang sudah punya dunia 3D.
-const READY_3D := [1, 2, 3, 4, 5]
+const READY_3D := [1, 2, 3, 4, 5, 6]
 
 static func floor_of(id: String) -> int:
 	for f in NODES:

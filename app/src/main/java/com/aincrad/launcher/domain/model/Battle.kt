@@ -73,10 +73,20 @@ object Bestiary {
         MonsterDef("malvegar", "Malvegar, Raja Abu", 108, 16000, 445, 210, 27000, 20000, isBoss = true),
     )
 
-    val all: List<MonsterDef> get() = floor1 + floor2 + floor3 + floor4 + floor5
+    /** Monster Floor 6 (Daha). */
+    val floor6 = listOf(
+        MonsterDef("wayang", "Prajurit Wayang", 115, 8200, 480, 205, 11000, 4900),
+        MonsterDef("garuda", "Garuda Tembaga", 118, 8600, 515, 195, 11900, 5200),
+        MonsterDef("lontar", "Kitab Lontar", 122, 7600, 560, 175, 12900, 5700),
+        MonsterDef("pasir", "Golem Jam Pasir", 126, 11500, 520, 290, 14400, 6300),
+        MonsterDef("buto", "Buto Roda", 131, 12400, 570, 275, 16200, 7000),
+        MonsterDef("kala", "Batara Kala, Penelan Waktu", 140, 26000, 650, 310, 48000, 35000, isBoss = true),
+    )
+
+    val all: List<MonsterDef> get() = floor1 + floor2 + floor3 + floor4 + floor5 + floor6
 
     /** Cari definisi monster dari id di Floor 1 maupun Floor 2. */
-    fun find(id: String): MonsterDef? = floor1.firstOrNull { it.id == id } ?: floor2.firstOrNull { it.id == id } ?: floor3.firstOrNull { it.id == id } ?: floor4.firstOrNull { it.id == id } ?: floor5.firstOrNull { it.id == id }
+    fun find(id: String): MonsterDef? = floor1.firstOrNull { it.id == id } ?: floor2.firstOrNull { it.id == id } ?: floor3.firstOrNull { it.id == id } ?: floor4.firstOrNull { it.id == id } ?: floor5.firstOrNull { it.id == id } ?: floor6.firstOrNull { it.id == id }
 
     /** Monster acak yang sesuai level pemain (tanpa boss). */
     fun randomFor(level: Int, random: Random = Random): MonsterDef {

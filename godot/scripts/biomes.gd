@@ -1,5 +1,5 @@
 extends RefCounted
-## Bioma Floor 2-5: warna langit & tanah, bentuk tebing, pohon, dan bangunan khas tiap area.
+## Bioma Floor 2-6: warna langit & tanah, bentuk tebing, pohon, dan bangunan khas tiap area.
 ## Dipakai world.gd; semua fungsi menerima dunia (w) yang sedang dibangun.
 
 const TownScript = preload("res://scripts/town.gd")
@@ -94,6 +94,28 @@ static func palette(b: String) -> Dictionary:
 		"caldera":
 			return {"top": Color(0.22, 0.18, 0.24), "hor": Color(0.80, 0.40, 0.26), "sun": Color(1.0, 0.76, 0.58), "fog": Color(0.42, 0.25, 0.22), "fogd": 0.007,
 				"ga": Color(0.31, 0.28, 0.30), "gb": Color(0.42, 0.37, 0.37), "dirt": Color(0.40, 0.31, 0.28), "rock": Color(0.29, 0.26, 0.28), "sand": Color(0.48, 0.40, 0.37), "ground": "sand", "sune": 1.6, "amb": 1.7}
+		"sundial":
+			return {"top": Color(0.26, 0.46, 0.88), "hor": Color(1.0, 0.86, 0.66), "sun": Color(1.0, 0.90, 0.68), "fog": Color(0.92, 0.84, 0.72), "fogd": 0.0035,
+				"ga": Color(0.40, 0.56, 0.20), "gb": Color(0.62, 0.68, 0.28), "dirt": Color(0.64, 0.50, 0.34), "rock": Color(0.60, 0.55, 0.48), "sand": Color(0.82, 0.72, 0.52), "gh": 1.15}
+		"gearwood":
+			return {"top": Color(0.24, 0.42, 0.56), "hor": Color(0.84, 0.80, 0.60), "sun": Color(1.0, 0.88, 0.62), "fog": Color(0.60, 0.64, 0.48), "fogd": 0.009,
+				"ga": Color(0.24, 0.40, 0.16), "gb": Color(0.40, 0.50, 0.20), "dirt": Color(0.44, 0.31, 0.20), "rock": Color(0.44, 0.38, 0.32), "sand": Color(0.56, 0.44, 0.30), "ground": "forest", "sune": 1.1}
+		"kamandanu":
+			return {"top": Color(0.34, 0.44, 0.78), "hor": Color(1.0, 0.78, 0.80), "sun": Color(1.0, 0.86, 0.80), "fog": Color(0.80, 0.78, 0.90), "fogd": 0.007,
+				"ga": Color(0.28, 0.52, 0.30), "gb": Color(0.46, 0.66, 0.40), "dirt": Color(0.56, 0.48, 0.42), "rock": Color(0.56, 0.56, 0.60), "sand": Color(0.80, 0.76, 0.72),
+				"deep": Color(0.05, 0.20, 0.44), "shallow": Color(0.36, 0.78, 0.88)}
+		"sands":
+			return {"top": Color(0.30, 0.54, 0.88), "hor": Color(1.0, 0.86, 0.60), "sun": Color(1.0, 0.92, 0.70), "fog": Color(0.98, 0.84, 0.58), "fogd": 0.0050,
+				"ga": Color(0.88, 0.68, 0.38), "gb": Color(0.98, 0.82, 0.52), "dirt": Color(0.76, 0.56, 0.34), "rock": Color(0.76, 0.56, 0.38), "sand": Color(0.98, 0.84, 0.54), "ground": "sand",
+				"ta": Color(0.48, 0.52, 0.22), "tb": Color(0.70, 0.66, 0.32)}
+		"library":
+			return {"top": Color(0.26, 0.24, 0.50), "hor": Color(1.0, 0.66, 0.48), "sun": Color(1.0, 0.78, 0.56), "fog": Color(0.66, 0.52, 0.58), "fogd": 0.007,
+				"ga": Color(0.34, 0.38, 0.24), "gb": Color(0.52, 0.48, 0.30), "dirt": Color(0.52, 0.42, 0.34), "rock": Color(0.50, 0.46, 0.48), "sand": Color(0.74, 0.64, 0.52), "sune": 1.1, "amb": 1.15,
+				"ta": Color(0.50, 0.30, 0.14), "tb": Color(0.76, 0.50, 0.20)}
+		"clocks":
+			return {"top": Color(0.10, 0.18, 0.38), "hor": Color(0.70, 0.52, 0.60), "sun": Color(1.0, 0.90, 0.84), "fog": Color(0.38, 0.37, 0.48), "fogd": 0.005, "sat": 0.78,
+				"ga": Color(0.28, 0.36, 0.28), "gb": Color(0.42, 0.48, 0.36), "dirt": Color(0.44, 0.37, 0.32), "rock": Color(0.46, 0.43, 0.42), "sand": Color(0.56, 0.52, 0.48), "sune": 1.1, "amb": 1.4, "night": true,
+				"ta": Color(0.16, 0.30, 0.34), "tb": Color(0.28, 0.44, 0.50)}
 	return {}
 
 ## Tebing: [tinggi teras 1, tinggi teras 2, frekuensi, ambang 1, ambang 2]
@@ -101,6 +123,7 @@ const RELIEF := {
 	"mesa": [15.0, 11.0, 1.15, 0.56, 0.68], "crystal": [11.0, 12.0, 1.5, 0.57, 0.68], "falls": [12.0, 12.0, 1.2, 0.55, 0.67],
 	"snow": [7.0, 9.0, 1.1, 0.60, 0.70], "web": [8.0, 6.0, 1.4, 0.60, 0.70], "pearl": [9.0, 8.0, 1.3, 0.60, 0.70], "storm": [16.0, 13.0, 1.2, 0.56, 0.68],
 	"lava": [8.0, 9.0, 1.3, 0.58, 0.69], "caldera": [15.0, 14.0, 1.2, 0.56, 0.67], "sulfur": [9.0, 9.0, 1.2, 0.60, 0.70],
+	"clocks": [13.0, 12.0, 1.2, 0.57, 0.68], "sundial": [6.0, 6.0, 1.1, 0.62, 0.72], "library": [6.0, 6.0, 1.2, 0.62, 0.72],
 }
 
 static func relief(b: String, noise: FastNoiseLite, x: float, z: float) -> float:
@@ -130,6 +153,12 @@ static func tree_kind(b: String, r: float) -> String:
 		"ash", "lava", "caldera": return "dead"
 		"sulfur": return "dead" if r < 0.7 else "acacia"
 		"buried": return "dead" if r < 0.7 else "willow"
+		"sundial": return "oak" if r < 0.45 else ("acacia" if r < 0.8 else "cherry")
+		"gearwood": return "dark" if r < 0.35 else ("oak" if r < 0.75 else "autumn")
+		"kamandanu": return "cherry" if r < 0.4 else ("willow" if r < 0.8 else "silver")
+		"sands": return "palm" if r < 0.6 else "dead"
+		"library": return "autumn" if r < 0.6 else ("cherry" if r < 0.75 else "willow")
+		"clocks": return "silver" if r < 0.5 else "pine"
 		"temples": return "acacia" if r < 0.5 else ("willow" if r < 0.75 else "dead")
 	return "oak"
 
@@ -432,6 +461,7 @@ static func landmarks(w: Node3D) -> void:
 		"LAVA": _lava(w, rng, h)
 		"TEMPLES": _temples(w, rng, h)
 		"CALDERA": _caldera(w, rng, h)
+		"SUNDIAL", "GEARWOOD", "KAMANDANU", "SANDS", "LIBRARY", "CLOCKS": load("res://scripts/daha.gd").landmarks(w, id, rng, h)
 
 static func _hay(w: Node3D, pts: Array) -> void:
 	var rng: RandomNumberGenerator = w.get("rng")
@@ -1859,12 +1889,12 @@ static func weather(w: Node3D) -> CPUParticles3D:
 			p.initial_velocity_max = 2.0
 			p.gravity = Vector3(0, 0.3, 0)
 			p.position.y = -1.0
-		"giantwood", "elfwood", "web", "marsh", "moon", "crystal", "mangrove", "lagoon", "pearl":
+		"giantwood", "elfwood", "web", "marsh", "moon", "crystal", "mangrove", "lagoon", "pearl", "gearwood", "kamandanu", "library", "clocks":
 			p.amount = 60
 			add = true
 			size = 0.13
 			c = {"giantwood": Color(1.0, 0.95, 0.5), "elfwood": Color(0.85, 0.5, 1.0), "web": Color(0.4, 0.75, 1.0), "marsh": Color(0.8, 1.0, 0.4), "moon": Color(0.8, 0.9, 1.0), "crystal": Color(0.8, 0.6, 1.0),
-				"mangrove": Color(0.75, 1.0, 0.45), "lagoon": Color(1.0, 0.80, 0.88), "pearl": Color(0.85, 0.95, 1.0)}[b]
+				"mangrove": Color(0.75, 1.0, 0.45), "lagoon": Color(1.0, 0.80, 0.88), "pearl": Color(0.85, 0.95, 1.0), "gearwood": Color(1.0, 0.72, 0.32), "kamandanu": Color(0.75, 0.90, 1.0), "library": Color(1.0, 0.80, 0.42), "clocks": Color(0.40, 1.0, 0.92)}[b]
 			p.emission_box_extents = Vector3(20, 4, 20)
 			p.spread = 180.0
 			p.initial_velocity_min = 0.2
@@ -1876,8 +1906,8 @@ static func weather(w: Node3D) -> CPUParticles3D:
 			g.set_color(1, Color(1, 1, 1, 0))
 			g.add_point(0.5, Color(1, 1, 1, 1))
 			p.color_ramp = g
-		"mesa", "steppe":
-			p.amount = 50
+		"mesa", "steppe", "sundial", "sands":
+			p.amount = 50 if b != "sands" else 120
 			c = Color(1.0, 0.86, 0.6, 0.5)
 			size = 0.07
 			p.emission_box_extents = Vector3(22, 5, 22)

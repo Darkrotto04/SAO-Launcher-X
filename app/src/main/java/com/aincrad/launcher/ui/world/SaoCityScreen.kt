@@ -162,6 +162,9 @@ private val VILLAGE_NPCS: Map<WorldArea, List<String>> = mapOf(
     WorldArea.MUARAJAMBI to listOf("Tetua Dharmakirti", "Empu Tembaga", "Tabib Melur", "Saudagar Batang Hari", "Pawang Gajah Sena"),
     WorldArea.PEKAT to listOf("Tetua Abdul Kasim", "Empu Bara", "Tabib Arum", "Saudagar Kawa", "Pawang Kuda Lere"),
     WorldArea.SANGGAR to listOf("Tetua Ismail", "Empu Lahar", "Tabib Dahlia", "Saudagar Moyo", "Pawang Kerbau Loka"),
+    WorldArea.MAMENANG to listOf("Tetua Sedah", "Empu Panuluh", "Tabib Sekartaji", "Saudagar Galuh", "Pawang Kuda Panji"),
+    WorldArea.HANTANG to listOf("Tetua Ngantang", "Empu Sela", "Tabib Kili Suci", "Saudagar Wara", "Pawang Sapi Tunggul"),
+    WorldArea.JARING to listOf("Tetua Gandra", "Empu Lembu", "Tabib Kirana", "Saudagar Kebo", "Pawang Macan Kumbang"),
     WorldArea.DOMPU to listOf("Tetua Sirajuddin", "Empu Parang", "Tabib Cempaka", "Saudagar Sape", "Pawang Kuda Sumba"),
 )
 
@@ -171,6 +174,7 @@ internal fun npcsFor(city: WorldArea): List<CityNpc> {
         WorldArea.PORT -> listOf("Tetua Maren", "Pandai Besi Odo", "Alkemis Sela", "Saudagar Rafi", "Pawang Liora", "Kapten Garda", "Navigator Ilsa", "Laksamana Bren")
         WorldArea.FORTRESS -> listOf("Tetua Valen", "Empu Grom", "Alkemis Nyx", "Saudagar Kael", "Penjinak Drakon", "Komandan Hale", "Juru Kisah Orin", "Grandmaster Varr")
         WorldArea.URBUS -> listOf("Tetua Bram", "Empu Tauron", "Alkemis Selka", "Saudagar Haddo", "Pawang Banteng Rina", "Penjaga Tangga Orvo", "Pemandu Mesa Lin", "Guru Kelas Darius")
+        WorldArea.DAHA -> listOf("Prabu Jayabaya", "Empu Tan Akung", "Tabib Candra", "Saudagar Kameswara", "Pawang Dirgantara", "Senapati Sarwajala", "Juru Ramal Dewayani", "Resi Kanwa")
         WorldArea.TAMBORA -> listOf("Tetua Wiraguna", "Empu Sengkala", "Tabib Melati", "Saudagar Rangga", "Pawang Turangga", "Senapati Braja", "Juru Gali Sekar", "Resi Wanabaya")
         WorldArea.TIDEWATER -> listOf("Tetua Marisol", "Empu Corvo", "Alkemis Naia", "Saudagar Luca", "Pawang Laut Sirio", "Kapten Dermaga Vito", "Pemandu Gondola Lira", "Guru Kelas Dorian")
         WorldArea.SYLVARIA -> listOf("Tetua Elowen", "Penempa Thalor", "Peracik Lyra", "Saudagar Fae", "Penunggang Griffin Sena", "Penjaga Akar", "Penjaga Pohon Aeris", "Arch-Druid Miren")
@@ -248,6 +252,12 @@ fun questArea(targetId: String, type: QuestType): WorldArea = when {
     targetId == "magma" -> WorldArea.LAVA
     targetId == "dwarapala" -> WorldArea.TEMPLES
     targetId == "malvegar" -> WorldArea.LABYRINTH5
+    targetId == "wayang" -> WorldArea.SUNDIAL
+    targetId == "garuda" -> WorldArea.GEARWOOD
+    targetId == "lontar" -> WorldArea.KAMANDANU
+    targetId == "pasir" -> WorldArea.SANDS
+    targetId == "buto" -> WorldArea.CLOCKS
+    targetId == "kala" -> WorldArea.LABYRINTH6
     else -> WorldArea.PLAINS
 }
 
@@ -1021,6 +1031,10 @@ fun teleportReq(city: WorldArea): Pair<Int, Long> = when (city) {
     WorldArea.ARCHOS -> 50 to 6_000L
     WorldArea.TIDEWATER -> 70 to 10_000L
     WorldArea.TAMBORA -> 90 to 15_000L
+    WorldArea.DAHA -> 115 to 22_000L
+    WorldArea.MAMENANG -> 118 to 14_000L
+    WorldArea.HANTANG -> 127 to 15_000L
+    WorldArea.JARING -> 131 to 16_000L
     WorldArea.POHPITU -> 30 to 2_000L
     WorldArea.WATUGALUH -> 33 to 2_200L
     WorldArea.TAMWLANG -> 35 to 2_400L

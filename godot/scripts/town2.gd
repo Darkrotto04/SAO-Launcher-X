@@ -1250,3 +1250,86 @@ func _build_tambora() -> void:
 		tp.append(Vector2(rng.randf_range(-182, 182), rng.randf_range(-164, 154)))
 	trees(tp, 5.0, 7.5)
 	Biomes.volcano(w, Vector2(-30, -H * 0.5 - 205.0), 210.0, 190.0, Color(0.92, 0.68, 0.50), 0.38)
+
+# ===========================================================================
+# Lahan garapan (dipakai desa dan pinggiran kota Daha)
+# ===========================================================================
+
+var _fields: Array = []
+
+func _in_field(p: Vector2, m: float) -> bool:
+	for r in _fields:
+		if (r as Rect2).grow(m).has_point(p):
+			return true
+	return false
+
+## Rumpun padi: bilah daun yang mekar ke luar.
+var _tufts := {}
+
+func _tuft(c: Color) -> Mesh:
+	var key := c.to_html()
+	if _tufts.has(key):
+		return _tufts[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:
+		var a := i * 2.4
+		var d := Vector3(cos(a), 0, sin(a))
+		var sd := Vector3(-sin(a), 0, cos(a)) * 0.045
+		var out := 0.14 + 0.05 * (i % 4)
+		var b0 := d * 0.05
+		var m := d * out * 0.7 + Vector3(0, 0.62, 0)
+		var t := d * out * 2.1 + Vector3(0, 0.96 - 0.10 * (i % 3), 0)
+		for q in [[b0 - sd, 0.62], [m - sd, 0.9], [b0 + sd, 0.62], [b0 + sd, 0.62], [m - sd, 0.9], [m + sd, 0.9], [m - sd, 0.9], [t, 1.2], [m + sd, 0.9]]:
+			st.set_normal((Vector3.UP + d * 0.4).normalized())
+			st.set_color(Color(c.r * q[1], c.g * q[1], c.b * q[1]))
+			st.add_vertex(q[0])
+	var mt := StandardMaterial3D.new()
+	mt.vertex_color_use_as_albedo = true
+	mt.vertex_color_is_srgb = true
+	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mt.roughness = 0.9
+	st.set_material(mt)
+	_tufts[key] = st.commit()
+	return _tufts[key]
+
+## Sawah berteras: tiap teras lebih tinggi ke arah belakang (dir), berpematang tanah, berair, dan ditanami padi.
+func _sawah(r: Rect2, dir: Vector2, levels: int) -> void:
+	_fields.append(r)
+	var along_x := absf(dir.y) > 0.5
+	var depth: float = (r.size.y if along_x else r.size.x) / levels
+	var length: float = r.size.x if along_x else r.size.y
+	var mud := Color(0.42, 0.32, 0.22)
+	var cols := maxi(2, int(length / 17.0))
+	for k in levels:
+		var h := 0.5 + k * 0.72
+		for c in cols:
+			var t := (c + 0.5) / cols
+			var ctr: Vector2
+			if along_x:
+				ctr = Vector2(r.position.x + length * t, (r.position.y if dir.y > 0.0 else r.end.y) + signf(dir.y) * depth * (k + 0.5))
+			else:
+				ctr = Vector2((r.position.x if dir.x > 0.0 else r.end.x) + signf(dir.x) * depth * (k + 0.5), r.position.y + length * t)
+			var sz := Vector2(length / cols, depth) if along_x else Vector2(depth, length / cols)
+			var y := -0.9
+			skin = "plain"
+			box(Vector3(ctr.x, y, ctr.y), Vector3(sz.x, h - y - 0.06, sz.y), mud.lightened(0.04 * ((k + c) % 3)))
+			skin = "glass"
+			var ripe := (c * 3 + k * 5) % 4 == 0
+			box(Vector3(ctr.x, h - 0.06, ctr.y), Vector3(sz.x - 0.9, 0.05, sz.y - 0.9), Color(0.40, 0.55, 0.60) if not ripe else Color(0.56, 0.50, 0.30))
+			skin = "plain"
+			# pematang
+			for s in [-1.0, 1.0]:
+				box(Vector3(ctr.x, h - 0.2, ctr.y + s * (sz.y * 0.5 - 0.22)), Vector3(sz.x, 0.38, 0.45), Color(0.40, 0.46, 0.22))
+				box(Vector3(ctr.x + s * (sz.x * 0.5 - 0.22), h - 0.2, ctr.y), Vector3(0.45, 0.38, sz.y), Color(0.40, 0.46, 0.22))
+			var green: Color = Color(0.86, 0.74, 0.28) if ripe else [Color(0.42, 0.72, 0.22), Color(0.52, 0.78, 0.28), Color(0.34, 0.64, 0.24)][(c + k) % 3]
+			var step := 1.15 if int(w.get("quality")) >= 1 else 1.7
+			var nx := int((sz.x - 1.4) / step)
+			var nz := int((sz.y - 1.2) / step)
+			for i in nx + 1:
+				for j in nz + 1:
+					var px := ctr.x - (sz.x - 1.4) * 0.5 + i * (sz.x - 1.4) / maxi(nx, 1)
+					var pz := ctr.y - (sz.y - 1.2) * 0.5 + j * (sz.y - 1.2) / maxi(nz, 1)
+					var hh := rng.randf_range(0.55, 0.85) * (1.2 if ripe else 1.0)
+					_batch("tuft" + green.to_html(), _tuft(green), Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis().scaled(Vector3(1.0, hh * 1.25, 1.0)), Vector3(px, h - 0.05, pz)))
+			skin = ""

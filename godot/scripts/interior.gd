@@ -198,6 +198,7 @@ func _palette() -> Dictionary:
 		"FORTRESS": return {"wall": Color(0.5, 0.48, 0.47), "trim": Color(0.28, 0.22, 0.18), "floor": Color(0.4, 0.3, 0.22)}
 		"SYLVARIA": return {"wall": Color(0.82, 0.86, 0.72), "trim": Color(0.4, 0.3, 0.18), "floor": Color(0.55, 0.42, 0.28)}
 		"URBUS": return {"wall": Color(0.88, 0.70, 0.50), "trim": Color(0.45, 0.28, 0.17), "floor": Color(0.74, 0.54, 0.36)}
+		"DAHA": return {"wall": Color(0.72, 0.56, 0.42), "trim": Color(0.16, 0.34, 0.36), "floor": Color(0.50, 0.35, 0.24)}
 		"TAMBORA": return {"wall": Color(0.62, 0.44, 0.30), "trim": Color(0.36, 0.20, 0.12), "floor": Color(0.46, 0.32, 0.22)}
 		"TIDEWATER": return {"wall": Color(0.95, 0.90, 0.84), "trim": Color(0.22, 0.36, 0.46), "floor": Color(0.62, 0.50, 0.40)}
 		"ARCHOS": return {"wall": Color(0.92, 0.91, 0.90), "trim": Color(0.30, 0.34, 0.50), "floor": Color(0.60, 0.52, 0.46)}

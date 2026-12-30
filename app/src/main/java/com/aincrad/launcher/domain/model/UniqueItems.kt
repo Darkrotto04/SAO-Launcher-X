@@ -195,6 +195,38 @@ object UniqueItems {
         u("u_weeping_orb", "Orb Tangis Tambora", EquipSlot.SHIELD, Rarity.MYTH, 113, mapOf(StatType.INT to 26), "Terdengar tangis bila didekatkan ke telinga."),
         u("u_primal_mail", "Zirah Rantai Purba", EquipSlot.ARMOR, Rarity.MYTH, 114, mapOf(StatType.VIT to 23, StatType.STR to 6), "Sisik komodo pertama."),
         u("u_malvegar_staff", "Tongkat Raja Abu", EquipSlot.WEAPON, Rarity.GOD, 115, mapOf(StatType.INT to 30, StatType.VIT to 13), "Tongkat kekuasaan Malvegar. Boss lantai Floor 5."),
+        // ================= Floor 6: Daha =================
+        // ---------------- Padang Bayang ----------------
+        u("u_shadow_ring", "Cincin Bayang Mundur", EquipSlot.ACCESSORY, Rarity.MYTH, 117, mapOf(StatType.AGI to 12, StatType.LUK to 11), "Bayangannya selalu satu langkah di belakang."),
+        u("u_noon_sword", "Pedang Tengah Hari", EquipSlot.WEAPON, Rarity.MYTH, 119, mapOf(StatType.STR to 26, StatType.AGI to 7), "Tidak punya bayangan saat matahari tegak."),
+        u("u_dalang_vest", "Rompi Dalang", EquipSlot.ARMOR, Rarity.MYTH, 120, mapOf(StatType.AGI to 25, StatType.VIT to 5), "Tali-tali halus menarik gerak pemakainya."),
+        // ---------------- Hutan Roda Gigi ----------------
+        u("u_feller_axe", "Kapak Penebang Jati", EquipSlot.WEAPON, Rarity.MYTH, 121, mapOf(StatType.STR to 27, StatType.VIT to 8), "Mata kapaknya bergerigi seperti roda."),
+        u("u_rust_bow", "Busur Tembaga Karat", EquipSlot.WEAPON, Rarity.MYTH, 123, mapOf(StatType.DEX to 28, StatType.AGI to 8), "Ditekuk dari tulang sayap garuda."),
+        u("u_kelir_helm", "Helm Senapati Kelir", EquipSlot.HEAD, Rarity.MYTH, 125, mapOf(StatType.VIT to 22, StatType.STR to 8), "Gelung perang seorang senapati wayang."),
+        // ---------------- Telaga Kamandanu ----------------
+        u("u_holy_orb", "Orb Air Suci", EquipSlot.SHIELD, Rarity.MYTH, 125, mapOf(StatType.INT to 28), "Air telaga yang tidak pernah tumpah."),
+        u("u_lake_dagger", "Belati Telaga", EquipSlot.WEAPON, Rarity.MYTH, 127, mapOf(StatType.AGI to 28, StatType.DEX to 8), "Bilahnya memantulkan wajah esok hari."),
+        u("u_tirta_shield", "Perisai Penjaga Tirta", EquipSlot.SHIELD, Rarity.MYTH, 129, mapOf(StatType.VIT to 30), "Dipahat dari batu pancuran."),
+        // ---------------- Gurun Waktu ----------------
+        u("u_sandking_plate", "Zirah Raja Pasir", EquipSlot.ARMOR, Rarity.MYTH, 129, mapOf(StatType.VIT to 30), "Pasir emas mengalir di sela pelatnya."),
+        u("u_dune_whip", "Cambuk Garuda Gurun", EquipSlot.WEAPON, Rarity.MYTH, 131, mapOf(StatType.AGI to 29, StatType.DEX to 9), "Berdesis seperti pasir jatuh."),
+        u("u_dune_mace", "Gada Buto Gurun", EquipSlot.WEAPON, Rarity.MYTH, 132, mapOf(StatType.STR to 27, StatType.VIT to 11), "Berat seperti seribu tahun."),
+        u("u_candrakala_mace", "Gada Candrakala", EquipSlot.WEAPON, Rarity.GOD, 133, mapOf(StatType.STR to 34, StatType.VIT to 15), "Menghentikan detak jantung lawan sekejap. Boss utama Gurun Waktu."),
+        // ---------------- Pustaka Ramalan ----------------
+        u("u_forbidden_staff", "Tongkat Jilid Terlarang", EquipSlot.WEAPON, Rarity.MYTH, 133, mapOf(StatType.INT to 31, StatType.VIT to 8), "Halamannya terbuka sendiri saat merapal."),
+        u("u_scribe_robe", "Jubah Juru Tulis", EquipSlot.ARMOR, Rarity.MYTH, 135, mapOf(StatType.INT to 31), "Tintanya belum pernah kering."),
+        u("u_prophecy_amulet", "Jimat Ramalan Ketujuh", EquipSlot.ACCESSORY, Rarity.MYTH, 137, mapOf(StatType.INT to 15, StatType.LUK to 13), "Tertulis nama pemakainya sejak seribu tahun lalu."),
+        // ---------------- Menara Candrasengkala ----------------
+        u("u_bell_shield", "Perisai Lonceng", EquipSlot.SHIELD, Rarity.MYTH, 137, mapOf(StatType.VIT to 33), "Berdentang tiap menahan pukulan."),
+        u("u_lever_greatsword", "Pedang Besar Pengungkit", EquipSlot.WEAPON, Rarity.MYTH, 139, mapOf(StatType.STR to 32, StatType.VIT to 9), "Dulu tuas penggerak menara jam."),
+        u("u_tower_boots", "Sepatu Penjaga Menara", EquipSlot.BOOTS, Rarity.MYTH, 140, mapOf(StatType.AGI to 25, StatType.VIT to 9), "Langkahnya tepat satu detik."),
+        u("u_mahapatih_axe", "Kapak Mahapatih Jam", EquipSlot.WEAPON, Rarity.GOD, 141, mapOf(StatType.STR to 36, StatType.VIT to 16), "Bilah bandul menara jam besar. Boss utama Menara Candrasengkala."),
+        // ---------------- Labirin Roda Waktu ----------------
+        u("u_second_dagger", "Belati Detik", EquipSlot.WEAPON, Rarity.MYTH, 140, mapOf(StatType.AGI to 33, StatType.DEX to 10), "Menusuk sebelum ditarik."),
+        u("u_minute_mail", "Zirah Rantai Menit", EquipSlot.ARMOR, Rarity.MYTH, 142, mapOf(StatType.VIT to 31, StatType.DEX to 8), "Enam puluh mata rantai, satu untuk tiap detik."),
+        u("u_century_ring", "Cincin Abad", EquipSlot.ACCESSORY, Rarity.MYTH, 144, mapOf(StatType.STR to 16, StatType.VIT to 13), "Seratus tahun dalam satu lingkaran."),
+        u("u_kala_greatsword", "Pedang Besar Batara Kala", EquipSlot.WEAPON, Rarity.GOD, 145, mapOf(StatType.STR to 38, StatType.VIT to 18), "Bilah yang pernah menelan matahari. Boss lantai Floor 6."),
         // ---------------- Colosseum ----------------
         u("u_champion_belt", "Sabuk Juara Colosseum", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 15, mapOf(StatType.STR to 4, StatType.AGI to 4, StatType.VIT to 4), "Hadiah juara arena."),
     )

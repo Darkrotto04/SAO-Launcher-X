@@ -747,7 +747,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
     private fun scaledTo(def: MonsterDef, level: Int): MonsterDef {
         val s = scaledRaw(def, level)
         // Monster Floor 2/3: lebih tebal, lebih keras memukul, hadiah lebih besar (Floor 3 paling keras)
-        val f3 = (Bestiary.floor3 + Bestiary.floor4 + Bestiary.floor5).any { it.id == def.id }
+        val f3 = (Bestiary.floor3 + Bestiary.floor4 + Bestiary.floor5 + Bestiary.floor6).any { it.id == def.id }
         if (!f3 && Bestiary.floor2.none { it.id == def.id }) return s
         val hp = if (f3) HARD3_HP else HARD_HP
         val atk = if (f3) HARD3_ATK else HARD_ATK

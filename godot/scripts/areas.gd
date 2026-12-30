@@ -1,5 +1,5 @@
 extends RefCounted
-## Data Floor 1-5 untuk dunia 3D. Sama dengan FieldRegions.kt (2D): nama, level, sub-zona, mini boss,
+## Data Floor 1-6 untuk dunia 3D. Sama dengan FieldRegions.kt (2D): nama, level, sub-zona, mini boss,
 ## boss utama, kolam, posisi di peta dunia (arah gerbang) dan tetangga.
 
 const W := 420.0   # lebar area (m)
@@ -40,10 +40,16 @@ const MOBS := {
 	"magma": {"name": "Raksasa Lava", "f": 5, "lv": 98, "hp": 7000, "atk": 365, "def": 195, "exp": 8100, "col": 3650},
 	"dwarapala": {"name": "Dwarapala", "f": 5, "lv": 101, "hp": 7700, "atk": 385, "def": 220, "exp": 8900, "col": 3950},
 	"malvegar": {"name": "Malvegar, Raja Abu", "f": 5, "lv": 108, "hp": 16000, "atk": 445, "def": 210, "exp": 27000, "col": 20000},
+	"wayang": {"name": "Prajurit Wayang", "f": 6, "lv": 115, "hp": 8200, "atk": 480, "def": 205, "exp": 11000, "col": 4900},
+	"garuda": {"name": "Garuda Tembaga", "f": 6, "lv": 118, "hp": 8600, "atk": 515, "def": 195, "exp": 11900, "col": 5200},
+	"lontar": {"name": "Kitab Lontar", "f": 6, "lv": 122, "hp": 7600, "atk": 560, "def": 175, "exp": 12900, "col": 5700},
+	"pasir": {"name": "Golem Jam Pasir", "f": 6, "lv": 126, "hp": 11500, "atk": 520, "def": 290, "exp": 14400, "col": 6300},
+	"buto": {"name": "Buto Roda", "f": 6, "lv": 131, "hp": 12400, "atk": 570, "def": 275, "exp": 16200, "col": 7000},
+	"kala": {"name": "Batara Kala, Penelan Waktu", "f": 6, "lv": 140, "hp": 26000, "atk": 650, "def": 310, "exp": 48000, "col": 35000},
 }
 
 ## Pengali kesulitan per lantai: hp, atk, def, hadiah (sama dengan HARD_* di FieldEngine.kt).
-const HARD := {1: [1.0, 1.0, 1.0, 1.0], 2: [1.2, 1.15, 1.1, 1.2], 3: [1.45, 1.3, 1.2, 1.45], 4: [1.7, 1.45, 1.3, 1.7], 5: [1.95, 1.6, 1.4, 1.95]}
+const HARD := {1: [1.0, 1.0, 1.0, 1.0], 2: [1.2, 1.15, 1.1, 1.2], 3: [1.45, 1.3, 1.2, 1.45], 4: [1.7, 1.45, 1.3, 1.7], 5: [1.95, 1.6, 1.4, 1.95], 6: [2.25, 1.75, 1.5, 2.25]}
 
 ## Posisi di peta dunia (0..1) untuk arah gerbang.
 const MAP := {
@@ -57,6 +63,7 @@ const MAP := {
 	"TIDEWATER": Vector2(0.50, 0.52), "REEF": Vector2(0.50, 0.88), "LAGOON": Vector2(0.16, 0.70), "WRECK": Vector2(0.84, 0.70),
 	"MANGROVE": Vector2(0.18, 0.32), "PEARL": Vector2(0.84, 0.30), "STORM": Vector2(0.58, 0.18), "LABYRINTH4": Vector2(0.30, 0.10),
 	"TAMBORA": Vector2(0.50, 0.52), "ASHLAND": Vector2(0.50, 0.88), "SULFUR": Vector2(0.16, 0.70), "LAVA": Vector2(0.84, 0.70), "BURIED": Vector2(0.18, 0.32), "TEMPLES": Vector2(0.84, 0.30), "CALDERA": Vector2(0.58, 0.18), "LABYRINTH5": Vector2(0.30, 0.10),
+	"DAHA": Vector2(0.50, 0.52), "SUNDIAL": Vector2(0.50, 0.88), "GEARWOOD": Vector2(0.16, 0.70), "SANDS": Vector2(0.84, 0.70), "KAMANDANU": Vector2(0.18, 0.32), "LIBRARY": Vector2(0.84, 0.30), "CLOCKS": Vector2(0.58, 0.18), "LABYRINTH6": Vector2(0.30, 0.10), "MAMENANG": Vector2(0.18, 0.90), "HANTANG": Vector2(0.78, 0.90), "JARING": Vector2(0.80, 0.13),
 	# desa Floor 2-5
 	"POHPITU": Vector2(0.16, 0.84),
 	"WATUGALUH": Vector2(0.80, 0.88),
@@ -80,6 +87,7 @@ const STAIRS := {
 	"GORGE>GLADE": Vector2(-0.16, -0.5), "GLADE>GORGE": Vector2(-0.20, 0.5),
 	"ELFWOOD>REEF": Vector2(0.10, -0.5), "REEF>ELFWOOD": Vector2(-0.20, 0.5),
 	"STORM>ASHLAND": Vector2(0.10, -0.5), "ASHLAND>STORM": Vector2(-0.20, 0.5),
+	"CALDERA>SUNDIAL": Vector2(0.10, -0.5), "SUNDIAL>CALDERA": Vector2(-0.20, 0.5),
 }
 
 const LINKS := [
@@ -96,6 +104,7 @@ const LINKS := [
 	["CANGGU", "FALLS"], ["SIMPING", "MOOR"], ["KUDADU", "FROST"],
 	["MINANGA", "LAGOON"], ["KOTAKAPUR", "WRECK"], ["MUARAJAMBI", "PEARL"],
 	["PEKAT", "SULFUR"], ["SANGGAR", "LAVA"], ["DOMPU", "TEMPLES"],
+	["CALDERA", "SUNDIAL"], ["DAHA", "SUNDIAL"], ["DAHA", "GEARWOOD"], ["DAHA", "SANDS"], ["SUNDIAL", "GEARWOOD"], ["SUNDIAL", "SANDS"], ["GEARWOOD", "KAMANDANU"], ["SANDS", "LIBRARY"], ["KAMANDANU", "CLOCKS"], ["LIBRARY", "CLOCKS"], ["CLOCKS", "LABYRINTH6"], ["MAMENANG", "GEARWOOD"], ["HANTANG", "SANDS"], ["JARING", "LIBRARY"],
 ]
 
 ## biome: meadow / lake / highland / forest / hive / lair / dungeon
@@ -355,6 +364,56 @@ const AREAS := {
 		"bosses": [["Penjaga Kenangan", "dwarapala", 0.25, 0.75, 1, "u_memory_shield"], ["Tangis Tambora", "arwah", 0.65, 0.55, 1, "u_weeping_orb"], ["Komodo Purba", "komodo", 0.25, 0.35, 1, "u_primal_mail"], ["Malvegar, Raja Abu", "malvegar", 0.5, 0.08, 2, "u_malvegar_staff"]],
 		"hub": [0.925, 0.85],
 	},
+	# ----------------------------------------------------------- Floor 6: Daha
+	"SUNDIAL": {
+		"name": "Padang Bayang", "lv": [115, 120], "biome": "sundial", "amp": 5.0, "trees": 0.6, "flowers": 0.5, "grass": 0.8,
+		"mood": "Padang rumput dengan jam matahari raksasa. Bayangannya bergerak mundur, dan Tangga Aincrad dari Floor 5 berakhir di sini.",
+		"zones": [["Lingkar Jam", 0.40, 0.74, "wayang", 0.05], ["Batu Penunjuk", 0.74, 0.46, "garuda", 0.45], ["Panggung Kelir", 0.26, 0.28, "wayang", 0.9]],
+		"bosses": [["Penjaga Bayang", "wayang", 0.18, 0.84, 1, "u_shadow_ring"], ["Golem Tengah Hari", "pasir", 0.88, 0.58, 1, "u_noon_sword"], ["Dalang Tanpa Wajah", "wayang", 0.12, 0.14, 1, "u_dalang_vest"]],
+		"hub": [0.52, 0.52],
+	},
+	"GEARWOOD": {
+		"name": "Hutan Roda Gigi", "lv": [118, 125], "biome": "gearwood", "amp": 5.0, "trees": 1.0, "flowers": 0.4, "grass": 1.0,
+		"mood": "Hutan jati yang tumbuh menembus mesin tua. Roda gigi raksasa masih berputar di antara akar.",
+		"zones": [["Akar Berputar", 0.64, 0.74, "garuda", 0.1], ["Poros Tua", 0.32, 0.64, "buto", 0.5], ["Sarang Tembaga", 0.64, 0.20, "garuda", 0.9]],
+		"bosses": [["Buto Penebang", "buto", 0.84, 0.84, 1, "u_feller_axe"], ["Garuda Karat", "garuda", 0.14, 0.78, 1, "u_rust_bow"], ["Senapati Kelir", "wayang", 0.86, 0.14, 1, "u_kelir_helm"]],
+		"hub": [0.52, 0.50],
+	},
+	"KAMANDANU": {
+		"name": "Telaga Kamandanu", "lv": [122, 129], "biome": "kamandanu", "amp": 3.0, "trees": 0.8, "flowers": 0.9, "grass": 1.0,
+		"mood": "Telaga suci tempat Raja Jayabaya bersemadi. Airnya memantulkan hari yang belum terjadi.",
+		"zones": [["Tepi Telaga", 0.62, 0.74, "lontar", 0.1], ["Taman Teratai", 0.30, 0.66, "garuda", 0.5], ["Undakan Semadi", 0.64, 0.20, "lontar", 0.9]],
+		"bosses": [["Kitab Air Suci", "lontar", 0.84, 0.84, 1, "u_holy_orb"], ["Garuda Telaga", "garuda", 0.14, 0.78, 1, "u_lake_dagger"], ["Penjaga Tirta", "pasir", 0.86, 0.14, 1, "u_tirta_shield"]],
+		"pond": [0.36, 0.30, 52.0, 30.0], "hub": [0.52, 0.50],
+	},
+	"SANDS": {
+		"name": "Gurun Waktu", "lv": [126, 133], "biome": "sands", "amp": 7.0, "trees": 0.15, "flowers": 0.0, "grass": 0.0,
+		"mood": "Gurun dari pasir jam yang tumpah. Jam pasir raksasa berdiri miring dan kota lama terkubur di bawahnya.",
+		"zones": [["Bukit Pasir Emas", 0.38, 0.74, "pasir", 0.1], ["Kaca Pecah", 0.70, 0.62, "buto", 0.5], ["Leher Jam", 0.36, 0.26, "pasir", 0.9]],
+		"bosses": [["Raja Pasir", "pasir", 0.16, 0.84, 1, "u_sandking_plate"], ["Garuda Gurun", "garuda", 0.88, 0.80, 1, "u_dune_whip"], ["Buto Gurun", "buto", 0.14, 0.14, 1, "u_dune_mace"], ["Candrakala, Patih Pasir Waktu", "pasir", 0.82, 0.18, 2, "u_candrakala_mace"]],
+		"hub": [0.50, 0.50],
+	},
+	"LIBRARY": {
+		"name": "Pustaka Ramalan", "lv": [130, 137], "biome": "library", "amp": 4.0, "trees": 0.7, "flowers": 0.3, "grass": 0.6,
+		"mood": "Perpustakaan lontar yang runtuh. Kitab ramalan Jayabaya terbang keluar dari rak dan memburu pembacanya.",
+		"zones": [["Rak Luar", 0.38, 0.72, "lontar", 0.1], ["Lorong Naskah", 0.72, 0.58, "wayang", 0.5], ["Ruang Baca Raja", 0.36, 0.24, "lontar", 0.9]],
+		"bosses": [["Jilid Terlarang", "lontar", 0.16, 0.84, 1, "u_forbidden_staff"], ["Juru Tulis Bisu", "wayang", 0.90, 0.70, 1, "u_scribe_robe"], ["Ramalan Ketujuh", "lontar", 0.12, 0.14, 1, "u_prophecy_amulet"]],
+		"hub": [0.52, 0.50],
+	},
+	"CLOCKS": {
+		"name": "Menara Candrasengkala", "lv": [134, 141], "biome": "clocks", "amp": 8.0, "trees": 0.3, "flowers": 0.0, "grass": 0.2,
+		"mood": "Dataran tinggi berisi menara jam. Loncengnya berdentang tiap kali seseorang di Aincrad naik tingkat.",
+		"zones": [["Halaman Lonceng", 0.40, 0.74, "buto", 0.1], ["Jembatan Jarum", 0.74, 0.50, "wayang", 0.5], ["Puncak Bandul", 0.36, 0.26, "buto", 0.9]],
+		"bosses": [["Lonceng Berjalan", "pasir", 0.14, 0.86, 1, "u_bell_shield"], ["Buto Pengungkit", "buto", 0.90, 0.62, 1, "u_lever_greatsword"], ["Garuda Penjaga Menara", "garuda", 0.16, 0.14, 1, "u_tower_boots"], ["Kalamakara, Mahapatih Jam", "buto", 0.80, 0.18, 2, "u_mahapatih_axe"]],
+		"hub": [0.52, 0.54],
+	},
+	"LABYRINTH6": {
+		"name": "Labirin Roda Waktu", "lv": [138, 145], "biome": "dungeon", "tone": "clock", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
+		"mood": "Lorong di dalam jam semesta. Batara Kala menunggu di ruang utara, menelan detik demi detik.",
+		"zones": [["Lorong Detik", 0.55, 0.75, "wayang", 0.2], ["Lorong Menit", 0.45, 0.55, "lontar", 0.55], ["Lorong Abad", 0.55, 0.35, "buto", 0.9]],
+		"bosses": [["Penjaga Detik", "wayang", 0.25, 0.75, 1, "u_second_dagger"], ["Penjaga Menit", "pasir", 0.65, 0.55, 1, "u_minute_mail"], ["Penjaga Abad", "buto", 0.25, 0.35, 1, "u_century_ring"], ["Batara Kala, Penelan Waktu", "kala", 0.5, 0.08, 2, "u_kala_greatsword"]],
+		"hub": [0.925, 0.85],
+	},
 }
 
 static func is_field(id: String) -> bool:
@@ -363,11 +422,12 @@ static func is_field(id: String) -> bool:
 ## Kota yang punya versi 3D.
 const CITIES := {
 	"TOWN": "Kota Sundapura", "PORT": "Pelabuhan Hujung Galuh", "FORTRESS": "Benteng Tumapel", "SYLVARIA": "Desa Tarik",
-	"URBUS": "Kota Medang", "ARCHOS": "Wilwatikta", "TIDEWATER": "Kota Sriwijaya", "TAMBORA": "Kota Tambora",
+	"URBUS": "Kota Medang", "ARCHOS": "Wilwatikta", "TIDEWATER": "Kota Sriwijaya", "TAMBORA": "Kota Tambora", "DAHA": "Kota Daha",
 	"POHPITU": "Desa Poh Pitu", "WATUGALUH": "Desa Watugaluh", "TAMWLANG": "Desa Tamwlang",
 	"CANGGU": "Desa Canggu", "SIMPING": "Desa Simping", "KUDADU": "Desa Kudadu",
 	"MINANGA": "Kampung Minanga", "KOTAKAPUR": "Kampung Kota Kapur", "MUARAJAMBI": "Kampung Muara Jambi",
 	"PEKAT": "Desa Pekat", "SANGGAR": "Desa Sanggar", "DOMPU": "Desa Dompu",
+	"MAMENANG": "Desa Mamenang", "HANTANG": "Desa Hantang", "JARING": "Desa Jaring",
 }
 
 ## Desa kecil (bukan kota utama).
@@ -431,7 +491,7 @@ static func boss_stats(mob: String, name: String, level: int, rank: int, drop: S
 	if rank == 2:
 		s["hp"] *= 16; s["atk"] = int(s["atk"] * 1.8); s["def"] = int(s["def"] * 1.5); s["exp"] *= 15; s["col"] *= 15
 		s["dropChance"] = 0.35
-		if mob in ["taurus_king", "nerius", "thalassa", "malvegar"]:
+		if mob in ["taurus_king", "nerius", "thalassa", "malvegar", "kala"]:
 			s["final"] = 3 if mob == "taurus_king" else 4      # jumlah fase
 			s["hp"] = int(s["hp"] * 1.5)
 			s["atk"] = int(s["atk"] * 1.2)

@@ -112,7 +112,7 @@ internal object NpcScripts {
         })
         F1_CITIES.forEach { put(it.name, npcsFor(it) + extraNpcs(it)) }
         // Medang sudah punya kedai sendiri; Wilwatikta sudah lengkap. Satu petugas per layanan, jadi layanan yang kurang diambil dari kota lain.
-        listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER, WorldArea.TAMBORA).forEach { city ->
+        listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER, WorldArea.TAMBORA, WorldArea.DAHA).forEach { city ->
             val own = npcsFor(city)
             val roles = own.map { it.role }.toSet()
             put(city.name, own + (extraNpcs(city) + npcsFor(WorldArea.TOWN)).filter { it.role != NpcRole.SIDE && it.role !in roles }.distinctBy { it.role })
@@ -553,6 +553,7 @@ internal object NpcScripts {
         3 -> WorldArea.LABYRINTH3
         4 -> WorldArea.LABYRINTH4
         5 -> WorldArea.LABYRINTH5
+        6 -> WorldArea.LABYRINTH6
         else -> WorldArea.DUNGEON
     }
 
