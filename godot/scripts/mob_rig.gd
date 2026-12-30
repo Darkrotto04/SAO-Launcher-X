@@ -16,6 +16,9 @@ const MOBS := {
 	# Floor 4
 	"crab": ["crab", 1.05, "bug", 0.45, 0.6], "jelly": ["jelly", 2.10, "drift", 0.3, 0.0], "turtle": ["turtle", 1.55, "quad", 0.8, 0.8],
 	"sahagin": ["sahagin", 1.95, "biped", 0.4, 0.5], "serpent": ["serpent", 2.20, "serpent", 0.35, 0.5], "thalassa": ["thalassa", 3.70, "kraken", 0.4, 0.4],
+	# Floor 5
+	"komodo": ["komodo", 1.40, "crawl", 0.75, 1.0], "banaspati": ["banaspati", 2.05, "ghost", 0.7, 0.3], "arwah": ["arwah", 2.10, "ghost", 0.95, 0.4],
+	"dwarapala": ["dwarapala", 2.45, "biped", 0.95, 1.2], "magma": ["magma", 2.40, "biped", 0.95, 1.2], "malvegar": ["malvegar", 3.90, "biped", 0.6, 0.4],
 }
 ## Titik tempel zirah: kepala [tulang, puncak kepala, jari], bahu [tulang, posisi, jari, arah], punggung [[tulang, posisi, jari]...], tangan [tulang, posisi]
 const ANCHOR := {
@@ -35,6 +38,12 @@ const ANCHOR := {
 	"sahagin": {"head": ["Head", Vector3(0, 1.84, 0.20), 0.15], "sh": ["Arm?", Vector3(0.38, 1.48, 0.03), 0.16, Vector3(0.75, 1, 0)], "back": [], "hand": Vector3(0.58, 0.62, 0.28)},
 	"serpent": {"head": ["Head", Vector3(0, 2.02, 0.32), 0.14], "sh": ["Chest", Vector3(0.24, 0.78, 0.30), 0.18, Vector3(1, 0.7, 0)], "back": []},
 	"thalassa": {"head": ["Head", Vector3(0, 3.38, 0.08), 0.24], "sh": ["Arm?", Vector3(0.50, 2.70, 0.02), 0.22, Vector3(0.75, 1, 0)], "back": [], "hand": Vector3(0.93, 1.42, 0.50)},
+	"komodo": {"head": ["Head", Vector3(0, 1.28, 1.42), 0.17], "sh": ["LegF?", Vector3(0.44, 0.86, 0.58), 0.26, Vector3(1, 0.8, 0)], "back": [["Chest", Vector3(0, 1.10, 0.45), 0.30], ["Root", Vector3(0, 1.04, -0.15), 0.34], ["Root", Vector3(0, 1.02, -0.70), 0.30]]},
+	"banaspati": {"head": ["Head", Vector3(0, 1.72, 0.10), 0.34], "sh": ["Head", Vector3(0.48, 1.40, 0.0), 0.18, Vector3(1, 0.6, 0)], "back": []},
+	"arwah": {"head": ["Head", Vector3(0, 2.04, 0.02), 0.20], "sh": ["Root", Vector3(0.36, 1.60, 0.0), 0.18, Vector3(0.75, 1, 0)], "back": [], "hand": Vector3(0.77, 0.94, 0.50)},
+	"dwarapala": {"head": ["Head", Vector3(0, 2.18, 0.10), 0.30], "sh": ["Arm?", Vector3(0.60, 1.66, 0.03), 0.22, Vector3(0.75, 1, 0)], "back": [], "hand": Vector3(0.83, 0.66, 0.38)},
+	"magma": {"head": ["Head", Vector3(0, 2.18, 0.42), 0.20], "sh": ["Arm?", Vector3(0.80, 2.14, 0.06), 0.28, Vector3(0.6, 1, 0)], "back": [], "hand": Vector3(1.03, 0.56, 0.46)},
+	"malvegar": {"head": ["Head", Vector3(0, 3.40, 0.05), 0.26], "sh": ["Arm?", Vector3(0.56, 2.74, 0.0), 0.20, Vector3(0.75, 1, 0)], "back": [], "hand": Vector3(0.92, 1.56, 0.50)},
 	"nerius": {"head": ["Head", Vector3(0, 3.16, 0.14), 0.24], "sh": ["Arm?", Vector3(0.70, 2.62, 0.0), 0.30, Vector3(0.7, 1, 0)], "back": [], "hand": Vector3(1.22, 0.75, 0.42)},
 }
 ## nama boss → tint (pengali kulit), zirah, tema senjata, senjata kanan/kiri, tingkat zirah, mahkota, pendar
@@ -108,6 +117,31 @@ const BOSS := {
 	"Penyihir Pasang": {"tint": "90e0ff", "armor": "2a5a8a", "th": "FROST", "r": "Scythe", "pad": 1, "crown": 2, "glow": "5ae0ff"},
 	"Ular Palung": {"tint": "7080c0", "armor": "2a2a5a", "th": "SHADOW", "pad": 2, "crown": 2, "glow": "6a7aff"},
 	"Thalassa, Ratu Pasang": {"tint": "e8f8ff", "armor": "d8a02a", "th": "GOLD", "r": "Spear", "pad": 3, "glow": "5affee"},
+	# Floor 5
+	"Komodo Penjaga Desa": {"tint": "e0c8a8", "armor": "8a5a2a", "th": "BRONZE", "pad": 2},
+	"Arwah Prajurit": {"tint": "d8d0ff", "armor": "5a5a7a", "th": "STEEL", "r": "Claymore", "pad": 2, "crown": 1, "glow": "b8a0ff"},
+	"Moncong Arang": {"tint": "8a8088", "armor": "3a3438", "th": "BLOOD", "pad": 3, "glow": "ff4a1e"},
+	"Banaspati Kuning": {"tint": "fff0a0", "armor": "c9a02e", "th": "GOLD", "pad": 1, "crown": 2, "glow": "ffe03a"},
+	"Raksasa Belerang": {"tint": "ffe860", "armor": "a88a1e", "th": "GOLD", "pad": 2, "crystal": "fff04a", "glow": "e8ff3a"},
+	"Komodo Belerang": {"tint": "f0e080", "armor": "9a8a2a", "th": "MOSS", "pad": 2, "glow": "d8ff3a", "crystal": "f4ff5a"},
+	"Juru Kunci Makam": {"tint": "b8c8b0", "armor": "5a6a3a", "th": "MOSS", "r": "Scythe", "pad": 1, "crown": 2, "glow": "8aff6a"},
+	"Arca Terkubur": {"tint": "e8c8a0", "armor": "8a6a3a", "th": "BRONZE", "r": "Hammer_Double", "pad": 2, "crown": 1},
+	"Banaspati Sumur": {"tint": "a8e0ff", "armor": "3a6a8a", "th": "FROST", "pad": 1, "crown": 2, "glow": "4ab8ff"},
+	"Mulut Kawah": {"tint": "ff9070", "armor": "5a2018", "th": "BLOOD", "pad": 2, "glow": "ff6a1e"},
+	"Komodo Obsidian": {"tint": "706880", "armor": "2a2434", "th": "SHADOW", "pad": 3, "glow": "b44aff", "crystal": "8a5aff"},
+	"Lidah Api": {"tint": "ffb090", "armor": "8a2a1a", "th": "GOLD", "pad": 1, "crown": 3, "glow": "ff7a1e"},
+	"Agnirana, Raksasa Lahar": {"tint": "ffa080", "armor": "7a2a1a", "th": "GOLD", "r": "Hammer_Double", "l": "", "pad": 3, "crown": 3, "glow": "ff8a2a", "crystal": "ff6a2a"},
+	"Dwarapala Kiri": {"tint": "d8e0e8", "armor": "6a7a8a", "th": "STEEL", "r": "Hammer_Double", "pad": 2, "crown": 2},
+	"Dwarapala Kanan": {"tint": "f0d8b8", "armor": "a8782e", "th": "GOLD", "r": "Hammer_Double", "pad": 2, "crown": 2},
+	"Pendeta Abu": {"tint": "e8d8c8", "armor": "8a3a2a", "th": "BLOOD", "r": "Scythe", "pad": 1, "crown": 3, "glow": "ff5a2a"},
+	"Naga Kawah": {"tint": "d89070", "armor": "6a2a1a", "th": "BLOOD", "pad": 3, "crown": 3, "glow": "ff5a1e"},
+	"Panglima Letusan": {"tint": "e8a890", "armor": "4a3a3a", "th": "IRON", "r": "Axe_Double", "pad": 3, "crown": 1, "glow": "ffa02a"},
+	"Arwah Panglima": {"tint": "c8b8b8", "armor": "7a1a1a", "th": "GOLD", "r": "Claymore", "pad": 3, "crown": 3, "glow": "ff3a2a"},
+	"Rangga Wesi, Senapati Kaldera": {"tint": "b8b0b8", "armor": "b8862e", "th": "GOLD", "r": "Claymore", "l": "Shield_Heater", "pad": 3, "crown": 3, "glow": "ff6a1e", "crystal": "ff5a1e"},
+	"Penjaga Kenangan": {"tint": "c0b8d0", "armor": "4a4a6a", "th": "STEEL", "r": "Hammer_Double", "pad": 3, "crown": 1},
+	"Tangis Tambora": {"tint": "c8c0e0", "armor": "3a3a5a", "th": "SHADOW", "r": "Scythe", "pad": 1, "crown": 2, "glow": "9a7aff"},
+	"Komodo Purba": {"tint": "a89078", "armor": "5a4a3a", "th": "BRONZE", "pad": 3, "crown": 3, "glow": "ffb03a"},
+	"Malvegar, Raja Abu": {"tint": "fff0e0", "armor": "c8902a", "th": "GOLD", "r": "Claymore", "pad": 2, "glow": "ff7a2a"},
 	"Nerius, Raja Treant": {"tint": "ffe8c8", "armor": "8a6a2a", "th": "GOLD", "pad": 2, "crown": 3, "glow": "b0ff4a"},
 }
 
@@ -174,7 +208,7 @@ static func _skin(id: String, tint: Color, horn: bool) -> StandardMaterial3D:
 	m.rim_tint = 0.7
 	if not horn and float(d[4]) > 0.0 and Surf.detail:
 		m.normal_enabled = true
-		m.normal_texture = Surf.tex("rock_n" if id in ["lizard", "gargoyle", "golem", "scorpion"] else "bark_n")
+		m.normal_texture = Surf.tex("rock_n" if id in ["lizard", "gargoyle", "golem", "scorpion", "dwarapala", "magma", "komodo"] else "bark_n")
 		m.normal_scale = float(d[4])
 		m.uv1_scale = Vector3(1.4, 1.4, 1.4)
 	_mats[key] = m
@@ -204,7 +238,7 @@ func _make(id: String, height: float, o: Dictionary) -> void:
 			mesh_node.set_surface_override_material(i, _glow_mat(tint if id in ["wisp", "jelly"] else gl, id in ["wisp", "jelly"]))
 		else:
 			mesh_node.set_surface_override_material(i, _skin(id, tint, nm == "Horn"))
-	if id in ["wisp", "jelly"]:
+	if id in ["wisp", "jelly", "arwah", "banaspati"]:
 		lift = 0.35
 	if id == "nerius":
 		_foliage()
@@ -213,6 +247,8 @@ func _make(id: String, height: float, o: Dictionary) -> void:
 			_weapon("R", "Axe", "IRON")
 		elif id == "sahagin":
 			_weapon("R", "Spear", "BRONZE")
+		elif id == "dwarapala":
+			_weapon("R", "Hammer_Double", "IRON")
 		return
 	_dress(str(d[0]), o)
 
@@ -507,7 +543,7 @@ func animate(t: float, cyc: float, w: float, wind: float) -> void:
 			_biped(t, cyc, w, wind)
 
 func _biped(t: float, cyc: float, w: float, wind: float) -> void:
-	var heavy := mob in ["golem", "nerius"]
+	var heavy := mob in ["golem", "nerius", "magma", "dwarapala"]
 	var c := cyc * (0.55 if heavy else 0.75)
 	var amp := (0.42 if heavy else 0.62) * w
 	_y(absf(sin(c)) * 0.05 * w - 0.02 * w + sin(t * 1.5) * 0.008 - wind * 0.05, wind * 0.15)

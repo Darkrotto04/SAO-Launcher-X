@@ -111,7 +111,7 @@ internal object NpcScripts {
         })
         F1_CITIES.forEach { put(it.name, npcsFor(it) + extraNpcs(it)) }
         // Medang sudah punya kedai sendiri; Wilwatikta sudah lengkap. Satu petugas per layanan, jadi layanan yang kurang diambil dari kota lain.
-        listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER).forEach { city ->
+        listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER, WorldArea.TAMBORA).forEach { city ->
             val own = npcsFor(city)
             val roles = own.map { it.role }.toSet()
             put(city.name, own + (extraNpcs(city) + npcsFor(WorldArea.TOWN)).filter { it.role != NpcRole.SIDE && it.role !in roles }.distinctBy { it.role })
@@ -549,6 +549,7 @@ internal object NpcScripts {
         2 -> WorldArea.LABYRINTH2
         3 -> WorldArea.LABYRINTH3
         4 -> WorldArea.LABYRINTH4
+        5 -> WorldArea.LABYRINTH5
         else -> WorldArea.DUNGEON
     }
 
@@ -577,7 +578,7 @@ internal object NpcScripts {
             toast = ln("Belum bisa ke sana.", "You cannot go there yet.")
         }
         val c = repo.now()
-        return Reply(ln("Kristal ini menghubungkan semua kota yang pernah kau kunjungi.", "This crystal links every city you have visited."), (CITY_CHAIN + listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER).filter { floorOpen(c, it.floor) }).filter { it != city }.map { d ->
+        return Reply(ln("Kristal ini menghubungkan semua kota yang pernah kau kunjungi.", "This crystal links every city you have visited."), (CITY_CHAIN + listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER, WorldArea.TAMBORA).filter { floorOpen(c, it.floor) }).filter { it != city }.map { d ->
             val (lv, cost) = teleportReq(d)
             val seen = cityVisited(c, d)
             Opt("✦ " + tr(d.label), "warp:${d.name}", if (seen) "LV $lv · ${g(cost)} Gold" else ln("Belum ditemukan · datangi lewat gerbang", "Not discovered · walk through the gate"), on = seen && c.level >= lv && c.col >= cost, col = VIOLET)

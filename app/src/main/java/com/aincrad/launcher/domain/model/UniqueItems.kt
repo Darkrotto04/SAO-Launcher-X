@@ -163,6 +163,38 @@ object UniqueItems {
         u("u_tidemage_orb", "Orb Penyihir Pasang", EquipSlot.SHIELD, Rarity.MYTH, 90, mapOf(StatType.INT to 20), "Berisi laut mini."),
         u("u_abyss_mail", "Zirah Rantai Palung", EquipSlot.ARMOR, Rarity.MYTH, 91, mapOf(StatType.VIT to 19, StatType.DEX to 4), "Ditempa di dasar palung."),
         u("u_thalassa_greatsword", "Pedang Besar Ratu Pasang", EquipSlot.WEAPON, Rarity.GOD, 92, mapOf(StatType.STR to 24, StatType.VIT to 12), "Senjata Ratu Pasang. Boss lantai Floor 4."),
+        // ================= Floor 5: Tambora =================
+        // ---------------- Padang Abu ----------------
+        u("u_ash_ring", "Cincin Abu", EquipSlot.ACCESSORY, Rarity.MYTH, 92, mapOf(StatType.VIT to 10, StatType.LUK to 9), "Hangat seperti bara yang tertimbun."),
+        u("u_ghost_sword", "Pedang Arwah Prajurit", EquipSlot.WEAPON, Rarity.MYTH, 94, mapOf(StatType.STR to 21, StatType.AGI to 5), "Dingin di tangan, berat oleh sumpah."),
+        u("u_charhide_vest", "Rompi Kulit Arang", EquipSlot.ARMOR, Rarity.MYTH, 95, mapOf(StatType.AGI to 20, StatType.VIT to 4), "Sisik komodo yang tidak bisa terbakar."),
+        // ---------------- Kawah Belerang ----------------
+        u("u_sulfur_orb", "Orb Belerang", EquipSlot.SHIELD, Rarity.MYTH, 95, mapOf(StatType.INT to 21), "Kristal kuning yang berasap."),
+        u("u_acid_dagger", "Belati Asam", EquipSlot.WEAPON, Rarity.MYTH, 97, mapOf(StatType.AGI to 22, StatType.DEX to 6), "Meneteskan air danau kawah."),
+        u("u_brimstone_mace", "Gada Belerang", EquipSlot.WEAPON, Rarity.MYTH, 99, mapOf(StatType.STR to 20, StatType.VIT to 9), "Meledakkan percikan kuning tiap pukulan."),
+        // ---------------- Desa Terkubur ----------------
+        u("u_gravekeeper_staff", "Tongkat Juru Kunci", EquipSlot.WEAPON, Rarity.MYTH, 98, mapOf(StatType.INT to 23, StatType.VIT to 6), "Membuka pintu yang lama terkubur."),
+        u("u_buried_shield", "Perisai Arca Terkubur", EquipSlot.SHIELD, Rarity.MYTH, 100, mapOf(StatType.VIT to 23), "Serpihan arca berusia ratusan tahun."),
+        u("u_well_amulet", "Jimat Sumur Tua", EquipSlot.ACCESSORY, Rarity.MYTH, 102, mapOf(StatType.INT to 11, StatType.LUK to 9), "Api biru menyala di dalamnya."),
+        // ---------------- Sungai Lahar ----------------
+        u("u_crater_plate", "Zirah Mulut Kawah", EquipSlot.ARMOR, Rarity.MYTH, 102, mapOf(StatType.VIT to 23), "Pelat basal yang masih panas."),
+        u("u_flame_bow", "Busur Lidah Api", EquipSlot.WEAPON, Rarity.MYTH, 104, mapOf(StatType.DEX to 23, StatType.AGI to 7), "Anak panahnya menyala sendiri."),
+        u("u_obsidian_boots", "Sepatu Obsidian", EquipSlot.BOOTS, Rarity.MYTH, 105, mapOf(StatType.AGI to 18, StatType.VIT to 7), "Bisa menginjak lahar yang membeku."),
+        u("u_agnirana_mace", "Gada Agnirana", EquipSlot.WEAPON, Rarity.GOD, 106, mapOf(StatType.STR to 26, StatType.VIT to 11), "Jantung raksasa lahar. Boss utama Sungai Lahar."),
+        // ---------------- Candi Seribu Arca ----------------
+        u("u_left_guard_helm", "Helm Dwarapala Kiri", EquipSlot.HEAD, Rarity.MYTH, 105, mapOf(StatType.VIT to 18, StatType.STR to 7), "Penjaga sisi matahari terbenam."),
+        u("u_ashpriest_robe", "Jubah Pendeta Abu", EquipSlot.ARMOR, Rarity.MYTH, 107, mapOf(StatType.INT to 24), "Ditenun dari doa dan abu."),
+        u("u_right_guard_mail", "Zirah Rantai Dwarapala Kanan", EquipSlot.ARMOR, Rarity.MYTH, 109, mapOf(StatType.VIT to 21, StatType.DEX to 5), "Penjaga sisi matahari terbit."),
+        // ---------------- Kaldera Tambora ----------------
+        u("u_kawah_whip", "Cambuk Naga Kawah", EquipSlot.WEAPON, Rarity.MYTH, 109, mapOf(StatType.AGI to 24, StatType.DEX to 7), "Ekor naga kawah yang tidak pernah padam."),
+        u("u_eruption_axe", "Kapak Letusan", EquipSlot.WEAPON, Rarity.MYTH, 111, mapOf(StatType.STR to 25, StatType.VIT to 7), "Bergemuruh sebelum menghantam."),
+        u("u_warlord_ring", "Cincin Arwah Panglima", EquipSlot.ACCESSORY, Rarity.MYTH, 112, mapOf(StatType.STR to 12, StatType.VIT to 9), "Seribu prajurit berbisik di dalamnya."),
+        u("u_ranggawesi_greatsword", "Pedang Besar Rangga Wesi", EquipSlot.WEAPON, Rarity.GOD, 113, mapOf(StatType.STR to 28, StatType.VIT to 12), "Pedang senapati terakhir Tambora. Boss utama Kaldera Tambora."),
+        // ---------------- Labirin Kenangan ----------------
+        u("u_memory_shield", "Perisai Kenangan", EquipSlot.SHIELD, Rarity.MYTH, 112, mapOf(StatType.VIT to 26), "Permukaannya memantulkan masa lalu."),
+        u("u_weeping_orb", "Orb Tangis Tambora", EquipSlot.SHIELD, Rarity.MYTH, 113, mapOf(StatType.INT to 26), "Terdengar tangis bila didekatkan ke telinga."),
+        u("u_primal_mail", "Zirah Rantai Purba", EquipSlot.ARMOR, Rarity.MYTH, 114, mapOf(StatType.VIT to 23, StatType.STR to 6), "Sisik komodo pertama."),
+        u("u_malvegar_staff", "Tongkat Raja Abu", EquipSlot.WEAPON, Rarity.GOD, 115, mapOf(StatType.INT to 30, StatType.VIT to 13), "Tongkat kekuasaan Malvegar. Boss lantai Floor 5."),
         // ---------------- Colosseum ----------------
         u("u_champion_belt", "Sabuk Juara Colosseum", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 15, mapOf(StatType.STR to 4, StatType.AGI to 4, StatType.VIT to 4), "Hadiah juara arena."),
     )

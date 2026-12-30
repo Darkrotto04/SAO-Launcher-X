@@ -160,6 +160,8 @@ object SideQuests {
         QuestGiver("board_fortress", "Papan Quest", "FORTRESS", "Papan Quest"),
         QuestGiver("board_archos", "Papan Pengumuman & Party", "ARCHOS", "Papan Quest"),
         QuestGiver("bounty_archos", "Penjaga Gerbang Brom", "ARCHOS", "Papan Buruan"),
+        QuestGiver("board_tambora", "Papan Balai Kota", "TAMBORA", "Papan Quest"),
+        QuestGiver("bounty_tambora", "Pemburu Abu Lintang", "TAMBORA", "Papan Buruan"),
         QuestGiver("board_tide", "Papan Dermaga", "TIDEWATER", "Papan Quest"),
         QuestGiver("bounty_tide", "Pemburu Laut Marek", "TIDEWATER", "Papan Buruan"),
         // NPC kemah di open world (zona aman di sekitar pusat area)
@@ -264,6 +266,13 @@ object SideQuests {
         q("h_tide2", "bounty_tide", "Buruan: Ubur-ubur", "Hadiah untuk 20 Ubur-ubur Arus.", QuestType.KILL, "jelly", 20, 66_000, 31_000, lv = 73, req = "h_tide1"),
         q("h_tide3", "bounty_tide", "Buruan: Sahagin", "Hadiah untuk 20 Prajurit Sahagin.", QuestType.KILL, "sahagin", 20, 76_000, 35_000, lv = 77, req = "h_tide2"),
         q("h_tide4", "bounty_tide", "Buruan: Ular Laut", "Hadiah untuk 15 Ular Laut.", QuestType.KILL, "serpent", 15, 90_000, 42_000, lv = 82, req = "h_tide3"),
+        q("b_tam1", "board_tambora", "Kabar dari Abu", "Antar surat Raja muda kepada Tetua lewat kristal teleport.", QuestType.DELIVER, "elder", 1, 55_000, 26_000, lv = 90),
+        q("b_tam2", "board_tambora", "Ramuan Paru-paru", "Tabib Melati butuh 18 herbal dari Floor 5 untuk warga yang sesak oleh abu.", QuestType.GATHER, "herb", 18, 60_000, 28_000, lv = 90, bag = mapOf(BagItems.HP_POTION to 20)),
+        q("b_tam3", "board_tambora", "Pamor Keris", "Empu Sengkala butuh 18 bijih untuk keris pusaka.", QuestType.GATHER, "ore", 18, 64_000, 30_000, lv = 93),
+        q("h_tam1", "bounty_tambora", "Buruan: Komodo", "Hadiah untuk 25 Komodo Bara.", QuestType.KILL, "komodo", 25, 105_000, 48_000, lv = 90),
+        q("h_tam2", "bounty_tambora", "Buruan: Banaspati", "Hadiah untuk 25 Banaspati.", QuestType.KILL, "banaspati", 25, 118_000, 54_000, lv = 94, req = "h_tam1"),
+        q("h_tam3", "bounty_tambora", "Buruan: Raksasa Lava", "Hadiah untuk 20 Raksasa Lava.", QuestType.KILL, "magma", 20, 135_000, 62_000, lv = 100, req = "h_tam2"),
+        q("h_tam4", "bounty_tambora", "Buruan: Dwarapala", "Hadiah untuk 20 Dwarapala.", QuestType.KILL, "dwarapala", 20, 155_000, 72_000, lv = 104, req = "h_tam3"),
         // ---------------- NPC kemah open world: cari barang, antar, temui ----------------
         q("c_pl1", "camp_plains", "Tas yang Hilang", "Tasku jatuh saat dikejar babi hutan. Cari di padang (titik bercahaya).", QuestType.FIND, "find_plains", 1, 140, 160),
         q("c_pl2", "camp_plains", "Kabar untuk Rowan", "Antar kabar panen dari padang kepada Petani Rowan di Sundapura.", QuestType.DELIVER, "farmer", 1, 160, 180, req = "c_pl1"),
@@ -327,6 +336,13 @@ object QuestBook {
         QuestDef("q24", "Benteng Berjalan", "Kalahkan Kura-kura Karang di Lembah Mutiara.", QuestType.KILL, "turtle", 10, 150_000, 56_000),
         QuestDef("q25", "Tarian Badai", "Taklukkan Ular Laut di Tebing Badai.", QuestType.KILL, "serpent", 12, 170_000, 64_000),
         QuestDef("q26", "Ratu Pasang", "Kalahkan Thalassa, Ratu Pasang di Labirin Pasang.", QuestType.KILL, "thalassa", 1, 380_000, 180_000),
+        // ---------------- Floor 5: Tambora ----------------
+        QuestDef("q27", "Jejak di Atas Abu", "Naik Tangga Aincrad ke Floor 5 dan kalahkan Komodo Bara di Padang Abu.", QuestType.KILL, "komodo", 12, 210_000, 75_000, rewardBag = mapOf(BagItems.HP_POTION to 25)),
+        QuestDef("q28", "Api yang Tertawa", "Padamkan Banaspati di Kawah Belerang.", QuestType.KILL, "banaspati", 12, 230_000, 82_000, rewardBag = mapOf(BagItems.MP_POTION to 25)),
+        QuestDef("q29", "Mereka yang Tertinggal", "Tenangkan Arwah Abu di Desa Terkubur.", QuestType.KILL, "arwah", 14, 255_000, 90_000),
+        QuestDef("q30", "Bendung Lahar", "Hancurkan Raksasa Lava di Sungai Lahar.", QuestType.KILL, "magma", 12, 280_000, 100_000),
+        QuestDef("q31", "Arca yang Terbangun", "Kalahkan Dwarapala di Candi Seribu Arca.", QuestType.KILL, "dwarapala", 14, 310_000, 112_000),
+        QuestDef("q32", "Raja Abu", "Kalahkan Malvegar, Raja Abu di Labirin Kenangan.", QuestType.KILL, "malvegar", 1, 680_000, 320_000),
     ).map { it.copy(category = QuestCategory.MAIN) }
 
     fun get(index: Int): QuestDef? = main.getOrNull(index)

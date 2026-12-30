@@ -1,5 +1,5 @@
 extends RefCounted
-## Data Floor 1-4 untuk dunia 3D. Sama dengan FieldRegions.kt (2D): nama, level, sub-zona, mini boss,
+## Data Floor 1-5 untuk dunia 3D. Sama dengan FieldRegions.kt (2D): nama, level, sub-zona, mini boss,
 ## boss utama, kolam, posisi di peta dunia (arah gerbang) dan tetangga.
 
 const W := 420.0   # lebar area (m)
@@ -34,10 +34,16 @@ const MOBS := {
 	"sahagin": {"name": "Prajurit Sahagin", "f": 4, "lv": 75, "hp": 3600, "atk": 260, "def": 105, "exp": 4500, "col": 2050},
 	"serpent": {"name": "Ular Laut", "f": 4, "lv": 78, "hp": 4200, "atk": 275, "def": 115, "exp": 5000, "col": 2300},
 	"thalassa": {"name": "Thalassa, Ratu Pasang", "f": 4, "lv": 86, "hp": 11000, "atk": 330, "def": 150, "exp": 15000, "col": 11000},
+	"komodo": {"name": "Komodo Bara", "f": 5, "lv": 90, "hp": 5400, "atk": 330, "def": 150, "exp": 6300, "col": 2900},
+	"arwah": {"name": "Arwah Abu", "f": 5, "lv": 92, "hp": 4700, "atk": 355, "def": 120, "exp": 6700, "col": 3050},
+	"banaspati": {"name": "Banaspati", "f": 5, "lv": 95, "hp": 5000, "atk": 380, "def": 125, "exp": 7200, "col": 3300},
+	"magma": {"name": "Raksasa Lava", "f": 5, "lv": 98, "hp": 7000, "atk": 365, "def": 195, "exp": 8100, "col": 3650},
+	"dwarapala": {"name": "Dwarapala", "f": 5, "lv": 101, "hp": 7700, "atk": 385, "def": 220, "exp": 8900, "col": 3950},
+	"malvegar": {"name": "Malvegar, Raja Abu", "f": 5, "lv": 108, "hp": 16000, "atk": 445, "def": 210, "exp": 27000, "col": 20000},
 }
 
 ## Pengali kesulitan per lantai: hp, atk, def, hadiah (sama dengan HARD_* di FieldEngine.kt).
-const HARD := {1: [1.0, 1.0, 1.0, 1.0], 2: [1.2, 1.15, 1.1, 1.2], 3: [1.45, 1.3, 1.2, 1.45], 4: [1.7, 1.45, 1.3, 1.7]}
+const HARD := {1: [1.0, 1.0, 1.0, 1.0], 2: [1.2, 1.15, 1.1, 1.2], 3: [1.45, 1.3, 1.2, 1.45], 4: [1.7, 1.45, 1.3, 1.7], 5: [1.95, 1.6, 1.4, 1.95]}
 
 ## Posisi di peta dunia (0..1) untuk arah gerbang.
 const MAP := {
@@ -50,6 +56,7 @@ const MAP := {
 	"FROST": Vector2(0.84, 0.30), "HOLLOW": Vector2(0.18, 0.32), "ELFWOOD": Vector2(0.58, 0.18), "LABYRINTH3": Vector2(0.30, 0.10),
 	"TIDEWATER": Vector2(0.50, 0.52), "REEF": Vector2(0.50, 0.88), "LAGOON": Vector2(0.16, 0.70), "WRECK": Vector2(0.84, 0.70),
 	"MANGROVE": Vector2(0.18, 0.32), "PEARL": Vector2(0.84, 0.30), "STORM": Vector2(0.58, 0.18), "LABYRINTH4": Vector2(0.30, 0.10),
+	"TAMBORA": Vector2(0.50, 0.52), "ASHLAND": Vector2(0.50, 0.88), "SULFUR": Vector2(0.16, 0.70), "LAVA": Vector2(0.84, 0.70), "BURIED": Vector2(0.18, 0.32), "TEMPLES": Vector2(0.84, 0.30), "CALDERA": Vector2(0.58, 0.18), "LABYRINTH5": Vector2(0.30, 0.10),
 }
 
 const CITY_NAMES := CITIES
@@ -59,6 +66,7 @@ const STAIRS := {
 	"LAIR>PASTURE": Vector2(0.28, -0.5), "PASTURE>LAIR": Vector2(-0.26, 0.5),
 	"GORGE>GLADE": Vector2(-0.16, -0.5), "GLADE>GORGE": Vector2(-0.20, 0.5),
 	"ELFWOOD>REEF": Vector2(0.10, -0.5), "REEF>ELFWOOD": Vector2(-0.20, 0.5),
+	"STORM>ASHLAND": Vector2(0.10, -0.5), "ASHLAND>STORM": Vector2(-0.20, 0.5),
 }
 
 const LINKS := [
@@ -70,6 +78,7 @@ const LINKS := [
 	["ARCHOS", "GLADE"], ["ARCHOS", "FALLS"], ["ARCHOS", "MOOR"], ["GLADE", "FALLS"], ["GLADE", "MOOR"], ["FALLS", "FROST"],
 	["MOOR", "HOLLOW"], ["FROST", "ELFWOOD"], ["HOLLOW", "ELFWOOD"], ["ELFWOOD", "LABYRINTH3"],
 	["ELFWOOD", "REEF"], ["TIDEWATER", "REEF"], ["TIDEWATER", "LAGOON"], ["TIDEWATER", "WRECK"], ["REEF", "LAGOON"], ["REEF", "WRECK"], ["LAGOON", "MANGROVE"], ["WRECK", "PEARL"], ["MANGROVE", "STORM"], ["PEARL", "STORM"], ["STORM", "LABYRINTH4"],
+	["STORM", "ASHLAND"], ["TAMBORA", "ASHLAND"], ["TAMBORA", "SULFUR"], ["TAMBORA", "LAVA"], ["ASHLAND", "SULFUR"], ["ASHLAND", "LAVA"], ["SULFUR", "BURIED"], ["LAVA", "TEMPLES"], ["BURIED", "CALDERA"], ["TEMPLES", "CALDERA"], ["CALDERA", "LABYRINTH5"],
 ]
 
 ## biome: meadow / lake / highland / forest / hive / lair / dungeon
@@ -279,6 +288,56 @@ const AREAS := {
 		"bosses": [["Penjaga Pasang", "turtle", 0.25, 0.75, 1, "u_tideguard_shield"], ["Penyihir Pasang", "sahagin", 0.65, 0.55, 1, "u_tidemage_orb"], ["Ular Palung", "serpent", 0.25, 0.35, 1, "u_abyss_mail"], ["Thalassa, Ratu Pasang", "thalassa", 0.5, 0.08, 2, "u_thalassa_greatsword"]],
 		"hub": [0.925, 0.85],
 	},
+	# ----------------------------------------------------------- Floor 5: Tambora
+	"ASHLAND": {
+		"name": "Padang Abu", "lv": [90, 95], "biome": "ash", "amp": 5.0, "trees": 0.5, "flowers": 0.0, "grass": 0.15,
+		"mood": "Dataran abu kelabu di kaki gunung. Atap rumah tersembul dari timbunan, Tangga Aincrad dari Floor 4 berakhir di sini.",
+		"zones": [["Bukit Abu", 0.40, 0.74, "komodo", 0.05], ["Atap Terpendam", 0.74, 0.46, "arwah", 0.45], ["Ladang Arang", 0.26, 0.28, "komodo", 0.9]],
+		"bosses": [["Komodo Penjaga Desa", "komodo", 0.18, 0.84, 1, "u_ash_ring"], ["Arwah Prajurit", "arwah", 0.88, 0.58, 1, "u_ghost_sword"], ["Moncong Arang", "komodo", 0.12, 0.14, 1, "u_charhide_vest"]],
+		"hub": [0.52, 0.52],
+	},
+	"SULFUR": {
+		"name": "Kawah Belerang", "lv": [93, 99], "biome": "sulfur", "amp": 6.0, "trees": 0.25, "flowers": 0.0, "grass": 0.1,
+		"mood": "Danau asam biru kehijauan di tengah tambang belerang. Uap kuning mengepul dari celah batu.",
+		"zones": [["Tepi Danau Asam", 0.64, 0.74, "banaspati", 0.1], ["Tambang Belerang", 0.32, 0.64, "komodo", 0.5], ["Cerobong Asap", 0.64, 0.20, "banaspati", 0.9]],
+		"bosses": [["Banaspati Kuning", "banaspati", 0.84, 0.84, 1, "u_sulfur_orb"], ["Komodo Belerang", "komodo", 0.14, 0.78, 1, "u_acid_dagger"], ["Raksasa Belerang", "magma", 0.86, 0.14, 1, "u_brimstone_mace"]],
+		"pond": [0.36, 0.28, 50.0, 28.0], "hub": [0.52, 0.50],
+	},
+	"BURIED": {
+		"name": "Desa Terkubur", "lv": [96, 102], "biome": "buried", "amp": 3.0, "trees": 0.35, "flowers": 0.0, "grass": 0.2,
+		"mood": "Desa yang tertimbun letusan dan baru tergali separuh. Penghuninya masih menjaga rumah mereka.",
+		"zones": [["Gang Terpendam", 0.62, 0.72, "arwah", 0.1], ["Balai Runtuh", 0.30, 0.60, "dwarapala", 0.5], ["Makam Kampung", 0.62, 0.24, "arwah", 0.9]],
+		"bosses": [["Juru Kunci Makam", "arwah", 0.82, 0.84, 1, "u_gravekeeper_staff"], ["Arca Terkubur", "dwarapala", 0.14, 0.76, 1, "u_buried_shield"], ["Banaspati Sumur", "banaspati", 0.84, 0.12, 1, "u_well_amulet"]],
+		"hub": [0.50, 0.48],
+	},
+	"LAVA": {
+		"name": "Sungai Lahar", "lv": [100, 106], "biome": "lava", "amp": 5.0, "trees": 0.2, "flowers": 0.0, "grass": 0.0,
+		"mood": "Aliran lahar membelah tiang-tiang basal hitam. Panasnya membuat udara bergetar.",
+		"zones": [["Tepi Lahar", 0.38, 0.74, "magma", 0.1], ["Batu Apung", 0.70, 0.66, "banaspati", 0.5], ["Tiang Basal", 0.36, 0.26, "magma", 0.9]],
+		"bosses": [["Mulut Kawah", "magma", 0.16, 0.84, 1, "u_crater_plate"], ["Lidah Api", "banaspati", 0.88, 0.80, 1, "u_flame_bow"], ["Komodo Obsidian", "komodo", 0.14, 0.14, 1, "u_obsidian_boots"], ["Agnirana, Raksasa Lahar", "magma", 0.82, 0.18, 2, "u_agnirana_mace"]],
+		"pond": [0.60, 0.30, 40.0, 24.0], "hub": [0.50, 0.50],
+	},
+	"TEMPLES": {
+		"name": "Candi Seribu Arca", "lv": [103, 109], "biome": "temples", "amp": 4.0, "trees": 0.25, "flowers": 0.0, "grass": 0.3,
+		"mood": "Ratusan candi kecil mengelilingi candi induk. Arca penjaganya hidup kembali oleh abu.",
+		"zones": [["Halaman Luar", 0.38, 0.72, "dwarapala", 0.1], ["Taman Arca", 0.72, 0.58, "arwah", 0.5], ["Pelataran Agung", 0.36, 0.24, "dwarapala", 0.9]],
+		"bosses": [["Dwarapala Kiri", "dwarapala", 0.16, 0.84, 1, "u_left_guard_helm"], ["Pendeta Abu", "arwah", 0.90, 0.70, 1, "u_ashpriest_robe"], ["Dwarapala Kanan", "dwarapala", 0.12, 0.14, 1, "u_right_guard_mail"]],
+		"hub": [0.52, 0.50],
+	},
+	"CALDERA": {
+		"name": "Kaldera Tambora", "lv": [107, 113], "biome": "caldera", "amp": 8.0, "trees": 0.1, "flowers": 0.0, "grass": 0.0,
+		"mood": "Bibir kaldera yang masih menyala. Pasukan Raja Abu berkemah di atas kawah.",
+		"zones": [["Bibir Kawah", 0.40, 0.74, "magma", 0.1], ["Kolam Api", 0.74, 0.50, "komodo", 0.5], ["Takhta Letusan", 0.36, 0.26, "magma", 0.9]],
+		"bosses": [["Naga Kawah", "komodo", 0.14, 0.86, 1, "u_kawah_whip"], ["Panglima Letusan", "magma", 0.90, 0.62, 1, "u_eruption_axe"], ["Arwah Panglima", "arwah", 0.16, 0.14, 1, "u_warlord_ring"], ["Rangga Wesi, Senapati Kaldera", "dwarapala", 0.80, 0.18, 2, "u_ranggawesi_greatsword"]],
+		"pond": [0.57, 0.32, 34.0, 20.0], "hub": [0.52, 0.54],
+	},
+	"LABYRINTH5": {
+		"name": "Labirin Kenangan", "lv": [110, 115], "biome": "dungeon", "tone": "ash", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
+		"mood": "Lorong candi yang menyimpan ingatan kerajaan. Malvegar menunggu di ruang utara.",
+		"zones": [["Lorong Luar", 0.55, 0.75, "arwah", 0.2], ["Lorong Tengah", 0.45, 0.55, "dwarapala", 0.55], ["Ruang Penjaga", 0.55, 0.35, "magma", 0.9]],
+		"bosses": [["Penjaga Kenangan", "dwarapala", 0.25, 0.75, 1, "u_memory_shield"], ["Tangis Tambora", "arwah", 0.65, 0.55, 1, "u_weeping_orb"], ["Komodo Purba", "komodo", 0.25, 0.35, 1, "u_primal_mail"], ["Malvegar, Raja Abu", "malvegar", 0.5, 0.08, 2, "u_malvegar_staff"]],
+		"hub": [0.925, 0.85],
+	},
 }
 
 static func is_field(id: String) -> bool:
@@ -287,7 +346,7 @@ static func is_field(id: String) -> bool:
 ## Kota yang punya versi 3D.
 const CITIES := {
 	"TOWN": "Kota Sundapura", "PORT": "Pelabuhan Hujung Galuh", "FORTRESS": "Benteng Tumapel", "SYLVARIA": "Desa Tarik",
-	"URBUS": "Kota Medang", "ARCHOS": "Wilwatikta", "TIDEWATER": "Kota Sriwijaya",
+	"URBUS": "Kota Medang", "ARCHOS": "Wilwatikta", "TIDEWATER": "Kota Sriwijaya", "TAMBORA": "Kota Tambora",
 }
 
 static func is_city(id: String) -> bool:
@@ -346,7 +405,7 @@ static func boss_stats(mob: String, name: String, level: int, rank: int, drop: S
 	if rank == 2:
 		s["hp"] *= 16; s["atk"] = int(s["atk"] * 1.8); s["def"] = int(s["def"] * 1.5); s["exp"] *= 15; s["col"] *= 15
 		s["dropChance"] = 0.35
-		if mob in ["taurus_king", "nerius", "thalassa"]:
+		if mob in ["taurus_king", "nerius", "thalassa", "malvegar"]:
 			s["final"] = 3 if mob == "taurus_king" else 4      # jumlah fase
 			s["hp"] = int(s["hp"] * 1.5)
 			s["atk"] = int(s["atk"] * 1.2)

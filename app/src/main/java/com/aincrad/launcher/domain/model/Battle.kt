@@ -63,10 +63,20 @@ object Bestiary {
         MonsterDef("thalassa", "Thalassa, Ratu Pasang", 86, 11000, 330, 150, 15000, 11000, isBoss = true),
     )
 
-    val all: List<MonsterDef> get() = floor1 + floor2 + floor3 + floor4
+    /** Monster Floor 5 (Tambora). */
+    val floor5 = listOf(
+        MonsterDef("komodo", "Komodo Bara", 90, 5400, 330, 150, 6300, 2900),
+        MonsterDef("arwah", "Arwah Abu", 92, 4700, 355, 120, 6700, 3050),
+        MonsterDef("banaspati", "Banaspati", 95, 5000, 380, 125, 7200, 3300),
+        MonsterDef("magma", "Raksasa Lava", 98, 7000, 365, 195, 8100, 3650),
+        MonsterDef("dwarapala", "Dwarapala", 101, 7700, 385, 220, 8900, 3950),
+        MonsterDef("malvegar", "Malvegar, Raja Abu", 108, 16000, 445, 210, 27000, 20000, isBoss = true),
+    )
+
+    val all: List<MonsterDef> get() = floor1 + floor2 + floor3 + floor4 + floor5
 
     /** Cari definisi monster dari id di Floor 1 maupun Floor 2. */
-    fun find(id: String): MonsterDef? = floor1.firstOrNull { it.id == id } ?: floor2.firstOrNull { it.id == id } ?: floor3.firstOrNull { it.id == id } ?: floor4.firstOrNull { it.id == id }
+    fun find(id: String): MonsterDef? = floor1.firstOrNull { it.id == id } ?: floor2.firstOrNull { it.id == id } ?: floor3.firstOrNull { it.id == id } ?: floor4.firstOrNull { it.id == id } ?: floor5.firstOrNull { it.id == id }
 
     /** Monster acak yang sesuai level pemain (tanpa boss). */
     fun randomFor(level: Int, random: Random = Random): MonsterDef {

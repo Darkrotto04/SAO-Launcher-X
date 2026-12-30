@@ -78,7 +78,7 @@ build and release, and the rules the owner has set.
 
 ## SAO World state
 
-- Floors: F1 (4 cities), F2 (Urbus), F3 (Archos Citadel, the first great city), F4 (Tidewater, canal city, 3D only). F3 opens after q14 (Asterion); stairs GORGE → GLADE.
+- Floors: F1 (4 cities), F2 (Urbus), F3 (Archos Citadel, the first great city), F4 (Tidewater, canal city, 3D only), F5 (Tambora, 3D only). F3 opens after q14 (Asterion); stairs GORGE → GLADE.
 - 4 cities on Floor 1, each with its own layout in `TownLayout` (`ui/world/SaoTownScreen.kt`):
   - Dawnhold (starter): canals, Crystal Tower, Monument.
   - Pelabuhan Marisa: open sea to the east, piers, ships, lighthouse, fish market.
@@ -264,13 +264,28 @@ Older notes below use the old names. Ids in code and saves (`TOWN`, `PORT`, `URB
 | 2 | `URBUS` | Kota Medang | Urbus | capital of old Mataram, stone temples with the bull Nandi |
 | 3 | `ARCHOS` | Wilwatikta | Archos Citadel | Majapahit, the great capital |
 | 4 | `TIDEWATER` | Kota Sriwijaya | Tidewater | maritime power, city on the water |
-| 5 | - | Tambora | Ashenreach | kingdom buried by the 1815 eruption (ash) |
+| 5 | `TAMBORA` | Kota Tambora | Ashenreach | kingdom buried by the 1815 eruption (ash) |
 | 6 | - | Daha | Cogspire | capital of Kediri, King Jayabaya's prophecies (time) |
 | 7 | - | Kahyangan Dihyang | Kahyangan Nirvana | Dieng, "abode of the gods" above the clouds, last city |
 
 New cities, city buildings and floors must follow this theme.
 
+## Floor 5 Tambora (since v1.0.178)
+
+- City `TAMBORA` + fields ASHLAND, SULFUR, BURIED, LAVA, TEMPLES, CALDERA + LABYRINTH5 (LV 90-115, final boss Malvegar, 4 phases). Opens after q26 (`floor5Open`), main quests q27-q32, Fragment Ingatan. 3D only. Stairs STORM ↔ ASHLAND.
+- `godot/scripts/nusa.gd` (`Nusa`): Nusantara building kit shared by cities and biomes: `candi`, `stupa`, `bentar` (split gate), `pendopo`, `house` (joglo / limasan / uma lengge), `beringin`, `umbul`, `obor`, `keris`, `buried`. Use it for Floors 6-7 too.
+- `Biomes.volcano` (mountain with lava streams outside the north edge), `_plume` (smoke), `basalt`, `arca` (dwarapala statue from the monster mesh). `world._is_lava()` switches water to `LAVA_SHADER` (city canals, LAVA and CALDERA ponds).
+- Monsters: komodo, banaspati, arwah, dwarapala, magma, malvegar (`tools/make_mobs.py`).
+
+## Laut Selatan (owner request 2026-12-30, next after Floor 5)
+
+- An open sea world between Floor 5 and Floor 7, already drawn (locked, "Segera hadir") on the 3D World Map (`Floors.SEA`, `hud._draw_south_sea`).
+- Final boss: Nyi Roro Kidul (dignified queen, a respected figure in Javanese tradition). It gives **no Fragment**; the rewards are high-quality items or skill scrolls of rank **Mythos**
+  (scroll ranks do not exist yet).
+
 ## Last released
+
+- v1.0.178 (2026-12-30): **Floor 5 Tambora in 3D, Nusantara buildings, volcano and lava, South Sea teaser on the World Map.** See the sections above.
 
 - v1.0.177 (2026-12-30): **Cities renamed after ancient cities of Java and Nusantara.** See the table above.
 

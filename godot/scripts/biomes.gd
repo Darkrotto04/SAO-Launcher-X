@@ -1,10 +1,12 @@
 extends RefCounted
-## Bioma Floor 2-4: warna langit & tanah, bentuk tebing, pohon, dan bangunan khas tiap area.
+## Bioma Floor 2-5: warna langit & tanah, bentuk tebing, pohon, dan bangunan khas tiap area.
 ## Dipakai world.gd; semua fungsi menerima dunia (w) yang sedang dibangun.
 
 const TownScript = preload("res://scripts/town.gd")
 const Trees = preload("res://scripts/trees.gd")
 const Surf = preload("res://scripts/surf.gd")
+const Nusa = preload("res://scripts/nusa.gd")
+const MobRig = preload("res://scripts/mob_rig.gd")
 
 const B := "res://assets/props/buildings/"
 const PR := "res://assets/props/props/"
@@ -70,12 +72,35 @@ static func palette(b: String) -> Dictionary:
 		"storm":
 			return {"top": Color(0.10, 0.13, 0.20), "hor": Color(0.32, 0.38, 0.46), "sun": Color(0.72, 0.82, 1.0), "fog": Color(0.26, 0.32, 0.40), "fogd": 0.012, "sat": 0.82,
 				"ga": Color(0.22, 0.28, 0.26), "gb": Color(0.32, 0.38, 0.34), "dirt": Color(0.30, 0.28, 0.30), "rock": Color(0.26, 0.28, 0.34), "sand": Color(0.40, 0.40, 0.42), "ground": "forest", "sune": 0.8, "exp": 0.85, "amb": 1.4, "night": true}
+		"ash":
+			return {"top": Color(0.42, 0.46, 0.54), "hor": Color(0.86, 0.72, 0.60), "sun": Color(1.0, 0.82, 0.62), "fog": Color(0.68, 0.61, 0.56), "fogd": 0.006, "sat": 0.86,
+				"ga": Color(0.42, 0.40, 0.39), "gb": Color(0.55, 0.52, 0.50), "dirt": Color(0.36, 0.32, 0.30), "rock": Color(0.34, 0.31, 0.31), "sand": Color(0.62, 0.58, 0.55), "ground": "sand", "sune": 1.15,
+				"ta": Color(0.36, 0.33, 0.24), "tb": Color(0.52, 0.47, 0.34)}
+		"sulfur":
+			return {"top": Color(0.46, 0.56, 0.68), "hor": Color(0.96, 0.88, 0.72), "sun": Color(1.0, 0.94, 0.72), "fog": Color(0.82, 0.82, 0.62), "fogd": 0.008,
+				"ga": Color(0.66, 0.58, 0.44), "gb": Color(0.82, 0.72, 0.48), "dirt": Color(0.56, 0.48, 0.32), "rock": Color(0.58, 0.52, 0.42), "sand": Color(0.90, 0.84, 0.44), "ground": "sand",
+				"ta": Color(0.44, 0.46, 0.20), "tb": Color(0.62, 0.62, 0.28), "deep": Color(0.08, 0.56, 0.58), "shallow": Color(0.55, 0.95, 0.86)}
+		"buried":
+			return {"top": Color(0.36, 0.40, 0.50), "hor": Color(0.82, 0.68, 0.58), "sun": Color(1.0, 0.80, 0.58), "fog": Color(0.58, 0.52, 0.50), "fogd": 0.010, "sat": 0.86,
+				"ga": Color(0.46, 0.42, 0.38), "gb": Color(0.58, 0.52, 0.46), "dirt": Color(0.42, 0.34, 0.27), "rock": Color(0.38, 0.35, 0.33), "sand": Color(0.60, 0.54, 0.48), "ground": "sand", "sune": 1.05,
+				"ta": Color(0.34, 0.33, 0.22), "tb": Color(0.50, 0.46, 0.30)}
+		"lava":
+			return {"top": Color(0.30, 0.27, 0.33), "hor": Color(0.90, 0.56, 0.38), "sun": Color(1.0, 0.84, 0.68), "fog": Color(0.52, 0.36, 0.30), "fogd": 0.006,
+				"ga": Color(0.33, 0.31, 0.32), "gb": Color(0.44, 0.41, 0.41), "dirt": Color(0.42, 0.33, 0.29), "rock": Color(0.32, 0.29, 0.31), "sand": Color(0.52, 0.44, 0.40), "ground": "sand", "sune": 1.7, "amb": 1.6}
+		"temples":
+			return {"top": Color(0.34, 0.42, 0.62), "hor": Color(1.0, 0.76, 0.54), "sun": Color(1.0, 0.80, 0.54), "fog": Color(0.80, 0.66, 0.56), "fogd": 0.006,
+				"ga": Color(0.40, 0.40, 0.30), "gb": Color(0.54, 0.52, 0.38), "dirt": Color(0.50, 0.44, 0.38), "rock": Color(0.42, 0.40, 0.40), "sand": Color(0.64, 0.58, 0.50), "ground": "sand",
+				"ta": Color(0.34, 0.38, 0.18), "tb": Color(0.54, 0.54, 0.26)}
+		"caldera":
+			return {"top": Color(0.22, 0.18, 0.24), "hor": Color(0.80, 0.40, 0.26), "sun": Color(1.0, 0.76, 0.58), "fog": Color(0.42, 0.25, 0.22), "fogd": 0.007,
+				"ga": Color(0.31, 0.28, 0.30), "gb": Color(0.42, 0.37, 0.37), "dirt": Color(0.40, 0.31, 0.28), "rock": Color(0.29, 0.26, 0.28), "sand": Color(0.48, 0.40, 0.37), "ground": "sand", "sune": 1.6, "amb": 1.7}
 	return {}
 
 ## Tebing: [tinggi teras 1, tinggi teras 2, frekuensi, ambang 1, ambang 2]
 const RELIEF := {
 	"mesa": [15.0, 11.0, 1.15, 0.56, 0.68], "crystal": [11.0, 12.0, 1.5, 0.57, 0.68], "falls": [12.0, 12.0, 1.2, 0.55, 0.67],
 	"snow": [7.0, 9.0, 1.1, 0.60, 0.70], "web": [8.0, 6.0, 1.4, 0.60, 0.70], "pearl": [9.0, 8.0, 1.3, 0.60, 0.70], "storm": [16.0, 13.0, 1.2, 0.56, 0.68],
+	"lava": [8.0, 9.0, 1.3, 0.58, 0.69], "caldera": [15.0, 14.0, 1.2, 0.56, 0.67], "sulfur": [9.0, 9.0, 1.2, 0.60, 0.70],
 }
 
 static func relief(b: String, noise: FastNoiseLite, x: float, z: float) -> float:
@@ -102,6 +127,10 @@ static func tree_kind(b: String, r: float) -> String:
 		"mangrove": return "willow" if r < 0.7 else "dark"
 		"wreck": return "dead" if r < 0.6 else "palm"
 		"storm": return "dead" if r < 0.7 else "pine"
+		"ash", "lava", "caldera": return "dead"
+		"sulfur": return "dead" if r < 0.7 else "acacia"
+		"buried": return "dead" if r < 0.7 else "willow"
+		"temples": return "acacia" if r < 0.5 else ("willow" if r < 0.75 else "dead")
 	return "oak"
 
 # ---------------------------------------------------------------------------
@@ -397,6 +426,12 @@ static func landmarks(w: Node3D) -> void:
 		"WRECK": _wreck(w, rng, h)
 		"PEARL": _pearl(w, rng, h)
 		"STORM": _storm(w, rng, h)
+		"ASHLAND": _ashland(w, rng, h)
+		"SULFUR": _sulfur(w, rng, h)
+		"BURIED": _buried(w, rng, h)
+		"LAVA": _lava(w, rng, h)
+		"TEMPLES": _temples(w, rng, h)
+		"CALDERA": _caldera(w, rng, h)
 
 static func _hay(w: Node3D, pts: Array) -> void:
 	var rng: RandomNumberGenerator = w.get("rng")
@@ -1363,6 +1398,370 @@ static func storm_tick(w: Node3D, delta: float) -> void:
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
 	tw.tween_callback(mi.queue_free)
 
+# --- Floor 5: abu, belerang, lahar, dan candi
+
+const VOLCANO_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, fog_disabled;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform vec3 haze : source_color = vec3(0.6);
+uniform float haze_k = 0.45;
+varying vec2 q;
+void vertex() { q = UV; }
+void fragment() {
+	float n = texture(noise_tex, vec2(q.x * 7.0, q.y * 0.55)).r;
+	float m = texture(noise_tex, vec2(q.x * 19.0, q.y * 1.7)).r;
+	vec3 rock = mix(vec3(0.09, 0.08, 0.085), vec3(0.27, 0.24, 0.24), m) * (0.55 + 0.65 * n);
+	float flow = smoothstep(0.64, 0.72, texture(noise_tex, vec2(q.x * 5.0, q.y * 0.22 - TIME * 0.006)).r) * smoothstep(0.98, 0.25, q.y);
+	float rim = smoothstep(0.10, 0.0, abs(q.y - 0.02));
+	float heat = clamp(flow + rim * 0.9, 0.0, 1.0);
+	float hz = mix(haze_k * 0.5, 1.0, smoothstep(0.12, 0.62, q.y));
+	EMISSION = mix(vec3(1.0, 0.20, 0.03), vec3(1.0, 0.62, 0.16), m) * heat * 1.5 * (1.0 - hz * 0.7);
+	ALBEDO = mix(rock, vec3(0.0), hz) * (1.0 - heat);
+	EMISSION += haze * hz * (1.0 - heat) * 0.9;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}
+"""
+
+## Gunung Tambora di kejauhan: kerucut terpancung beralur, sungai lahar menyala, dan kepulan asap.
+static func volcano(w: Node3D, c: Vector2, r: float, h: float, haze: Color, haze_k := 0.45) -> void:
+	var nz := FastNoiseLite.new()
+	nz.seed = 1815
+	nz.frequency = 0.9
+	var na := 72
+	var nr := 16
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in nr + 1:
+		var u := float(j) / nr
+		for i in na + 1:
+			var a := TAU * i / na
+			var g := nz.get_noise_2d(cos(a) * 4.0, sin(a) * 4.0) * 0.6 + nz.get_noise_2d(cos(a) * 11.0 + 9.0, sin(a) * 11.0) * 0.4
+			var rr := lerpf(0.17, 1.0, pow(u, 1.25)) * r * (1.0 + g * 0.16 * smoothstep(0.0, 0.5, u))
+			var y := h * (1.0 - pow(u, 0.72)) + g * h * 0.05 * (1.0 - u) - 34.0 * u
+			st.set_uv(Vector2(float(i) / na, u))
+			st.add_vertex(Vector3(c.x + cos(a) * rr, y, c.y + sin(a) * rr))
+	for j in nr:
+		for i in na:
+			var k := j * (na + 1) + i
+			for v in [k, k + 1, k + na + 1, k + 1, k + na + 2, k + na + 1]:
+				st.add_index(v)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "Volcano"
+	mi.set_meta("solid", true)
+	mi.mesh = st.commit()
+	var sh := Shader.new()
+	sh.code = VOLCANO_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("noise_tex", w.call("_noise_texture", 0.03, 11))
+	m.set_shader_parameter("haze", haze)
+	m.set_shader_parameter("haze_k", haze_k)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.add_child(mi)
+	_plume(w, Vector3(c.x, h - 4.0, c.y), r * 0.30, Color(0.20, 0.18, 0.19).lerp(haze, 0.25), 26)
+
+## Kepulan asap lembut (papan menghadap kamera).
+static func _plume(w: Node3D, at: Vector3, size: float, c: Color, n: int) -> void:
+	if int(w.get("quality")) < 1:
+		n = n / 2
+	var p := CPUParticles3D.new()
+	p.amount = maxi(n, 4)
+	p.lifetime = 16.0 if size > 10.0 else 5.0
+	p.preprocess = p.lifetime
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.35
+	p.direction = Vector3(0.25, 1, 0)
+	p.spread = 9.0
+	p.initial_velocity_min = size * 0.16 if size > 10.0 else 0.9
+	p.initial_velocity_max = size * 0.24 if size > 10.0 else 1.6
+	p.gravity = Vector3(size * 0.012, 0, 0)
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.5
+	var cu := Curve.new()
+	cu.add_point(Vector2(0, 0.35))
+	cu.add_point(Vector2(1, 1.0))
+	p.scale_amount_curve = cu
+	var g := Gradient.new()
+	g.set_color(0, Color(c.r, c.g, c.b, 0.0))
+	g.set_color(1, Color(c.r, c.g, c.b, 0.0))
+	g.add_point(0.12, Color(c.r, c.g, c.b, 0.75))
+	g.add_point(0.6, Color(c.r, c.g, c.b, 0.5))
+	p.color_ramp = g
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size) * 1.6
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.disable_fog = true
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 64
+	gt.height = 64
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 1))
+	gr.set_color(1, Color(1, 1, 1, 0))
+	gt.gradient = gr
+	m.albedo_texture = gt
+	q.material = m
+	p.mesh = q
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.add_child(p)
+
+static func _far_volcano(w: Node3D, k := 0.45) -> void:
+	var pal := palette(str(w.get("area")["biome"]))
+	volcano(w, Vector2(-40.0, -float(w.get("H")) * 0.5 - 215.0), 215.0, 185.0, pal["fog"], k)
+
+## Tiang basal bersegi enam yang berjajar rapat.
+static func basalt(w: Node3D, pts: Array, s0: float, s1: float, c: Color) -> void:
+	var rng: RandomNumberGenerator = w.get("rng")
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.56
+	cm.bottom_radius = 0.58
+	cm.height = 1.0
+	cm.radial_segments = 6
+	cm.rings = 1
+	cm.material = Surf.mat("rock", c)
+	var xfs := []
+	for p in pts:
+		var s := rng.randf_range(s0, s1)
+		var rows := 2 if s < 2.5 else 3
+		for i in range(-rows, rows + 1):
+			for k in range(-rows, rows + 1):
+				if absi(i + k) > rows:
+					continue
+				var o := Vector2(i + k * 0.5, k * 0.866)
+				var d := o.length() / (rows + 0.6)
+				var hh := s * (2.6 * (1.0 - d * d * 0.75) + rng.randf_range(-0.35, 0.35))
+				var q: Vector2 = p + o
+				xfs.append(Transform3D(Basis().scaled(Vector3(1, hh + 1.0, 1)), Vector3(q.x, gy(w, q.x, q.y) + (hh + 1.0) * 0.5 - 1.0, q.y)))
+		w.call("add_solid", [p, rows + 0.7])
+	many(w, cm, xfs)
+
+## Arca dwarapala diam sebagai hiasan (kulit batu yang sama dengan monsternya).
+static func arca(w: Node3D, x: float, z: float, rot: float, h: float) -> void:
+	if not MobRig.has("dwarapala"):
+		return
+	var r: Node3D = MobRig.build("dwarapala", h)
+	r.position = Vector3(x, gy(w, x, z) + 0.7, z)
+	r.rotation.y = rot
+	w.add_child(r)
+	r.set_meta("solid", true)
+	w.call("add_solid", [Vector2(x, z), h * 0.42])
+
+static func _arca_base(w: Node3D, t: RefCounted, x: float, z: float, rot: float, h: float) -> void:
+	t.set("skin", "ashlar")
+	t.call("box", Vector3(x, gy(w, x, z) - 0.4, z), Vector3(h * 0.72, 1.12, h * 0.66), Nusa.ANDESITE.lightened(0.08), rot)
+	t.set("skin", "")
+	arca(w, x, z, rot, h)
+
+static func _ashland(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var ash := Color(0.52, 0.49, 0.47)
+	for p in spots(w, 42, 4.2):
+		Nusa.buried(t, p.x, p.y, rng.randf() * TAU, rng.randi() % 2, ash)
+	Nusa.bentar(t, h.x, h.z + 30.0, 0.0, 0.9, Nusa.BRICK.darkened(0.2), 9.0)
+	for q in [Vector2(h.x + 24, h.z + 14), Vector2(h.x - 24, h.z + 12)]:
+		Nusa.house(t, q.x, q.y, atan2(h.x - q.x, h.z - q.y), 2, true, rng)
+	for i in 6:
+		var a := i * TAU / 6.0 + 0.5
+		Nusa.umbul(t, h.x + cos(a) * 17.0, h.z + sin(a) * 17.0, Color(0.70, 0.16, 0.12))
+	lanterns(w, t, roadside(w, 28.0, 4.8), Color(1.0, 0.55, 0.22), Color(0.24, 0.19, 0.17))
+	_done(w, t)
+	crystals(w, spots(w, 12, 1.6), Color(1.0, 0.36, 0.10), 0.6, 0.4, 1.0, 3)
+	_far_volcano(w)
+
+static func _sulfur(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	crystals(w, spots(w, 46, 1.8), Color(1.0, 0.90, 0.20), 0.25, 0.5, 2.2, 3)
+	var t := _town(w)
+	var yel := Color(0.96, 0.86, 0.24)
+	# gundukan belerang, pipa keramik, dan pikulan penambang
+	t.set("skin", "plain")
+	for p in spots(w, 30, 1.8):
+		var y := gy(w, p.x, p.y)
+		for i in 4:
+			var a := rng.randf() * TAU
+			var s := rng.randf_range(0.6, 1.5)
+			t.call("sph", Vector3(p.x + cos(a) * 0.9, y - 0.1, p.y + sin(a) * 0.9), Vector3(s, s * 0.45, s), yel.darkened(rng.randf() * 0.2))
+	var bamboo := Color(0.74, 0.62, 0.34)
+	for p in spots(w, 9, 2.0):
+		var y := gy(w, p.x, p.y)
+		var rot := rng.randf() * TAU
+		var d := Vector3(cos(rot), 0, -sin(rot))
+		for s in [-1.0, 1.0]:
+			var q: Vector3 = Vector3(p.x, y, p.y) + d * s * 1.0
+			t.call("cyl", q, 0.42, 0.62, bamboo)
+			t.call("sph", q + Vector3(0, 0.66, 0), Vector3(0.40, 0.30, 0.40), yel)
+			t.call("rope", q + Vector3(0, 0.6, 0), q + Vector3(0, 1.25, 0) - d * s * 0.1, 0.03, bamboo)
+		t.call("rope", Vector3(p.x, y + 1.3, p.y) - d * 1.3, Vector3(p.x, y + 1.3, p.y) + d * 1.3, 0.05, bamboo.darkened(0.15))
+	t.set("skin", "")
+	Nusa.pendopo(t, h.x + 24.0, h.z + 10.0, -PI * 0.5, 13.0, 10.0, Nusa.THATCH.darkened(0.1))
+	Nusa.house(t, h.x - 24.0, h.z + 12.0, PI * 0.5, 2, false, rng)
+	lanterns(w, t, roadside(w, 26.0, 4.8), Color(0.45, 0.75, 1.0), bamboo.darkened(0.3))
+	_done(w, t)
+	var k := 0
+	for p in spots(w, 11, 2.0):
+		_plume(w, Vector3(p.x, gy(w, p.x, p.y) + 0.2, p.y), 2.2, Color(0.98, 0.96, 0.70), 10)
+		if k < 4 and int(w.get("quality")) >= 1:
+			_light(w, Vector3(p.x, gy(w, p.x, p.y) + 1.0, p.y), Color(0.35, 0.6, 1.0), 1.8, 8.0)
+		k += 1
+	_far_volcano(w, 0.55)
+
+static func _buried(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	var ash := Color(0.55, 0.50, 0.46)
+	for p in spots(w, 38, 4.2):
+		Nusa.buried(t, p.x, p.y, rng.randf() * TAU, 0 if rng.randf() < 0.6 else 1, ash)
+	# rumah yang sudah tergali di sekeliling alun-alun
+	for i in 5:
+		var a := 0.6 + i * TAU / 5.0
+		var q := Vector2(h.x + cos(a) * 30.0, h.z + sin(a) * 30.0)
+		if w.call("_free_spot", q.x, q.y, 5.0):
+			Nusa.house(t, q.x, q.y, atan2(h.x - q.x, h.z - q.y), i % 3, i % 2 == 0, rng)
+	# balai runtuh: umpak dan tiang patah
+	var b := Vector2((0.30 - 0.5) * W, (0.60 - 0.5) * H)
+	for i in 5:
+		for k in 4:
+			var q := b + Vector2((i - 2) * 6.0, (k - 1.5) * 6.0)
+			var y := gy(w, q.x, q.y)
+			t.set("skin", "ashlar")
+			t.call("box", Vector3(q.x, y - 0.2, q.y), Vector3(1.2, 0.8, 1.2), Nusa.ANDESITE, 0.0)
+			t.set("skin", "woodv")
+			if (i * 3 + k) % 4 != 0:
+				t.call("box", Vector3(q.x, y + 0.6, q.y), Vector3(0.45, 1.0 + ((i * 7 + k * 5) % 5) * 0.8, 0.45), Color(0.20, 0.15, 0.12), 0.0)
+			t.set("skin", "")
+	# makam: nisan berukir di utara
+	var m := Vector2((0.62 - 0.5) * W, (0.24 - 0.5) * H)
+	for i in 6:
+		for k in 4:
+			var q := m + Vector2((i - 2.5) * 4.6, (k - 1.5) * 5.4) + Vector2(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5))
+			var y := gy(w, q.x, q.y)
+			t.set("skin", "ashlar")
+			t.call("box", Vector3(q.x, y - 0.2, q.y), Vector3(1.1, 0.5, 2.3), Nusa.ANDESITE.lightened(0.06), 0.0)
+			for s in [-1.0, 1.0]:
+				t.call("box", Vector3(q.x, y + 0.2, q.y + s * 0.95), Vector3(0.5, 0.9, 0.18), Nusa.ANDESITE.lightened(0.14), 0.0)
+			t.set("skin", "plain")
+			for s in [-1.0, 1.0]:
+				t.call("sph", Vector3(q.x, y + 1.12, q.y + s * 0.95), Vector3(0.25, 0.26, 0.10), Nusa.ANDESITE.lightened(0.14))
+			t.set("skin", "")
+	Nusa.bentar(t, m.x, m.y + 17.0, 0.0, 0.6, Nusa.BRICK.darkened(0.15), 7.0)
+	# sumur tua dan perancah bambu penggali
+	var bamboo := Color(0.72, 0.60, 0.34)
+	for p in spots(w, 8, 2.6):
+		var y := gy(w, p.x, p.y)
+		t.set("skin", "plain")
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				t.call("cyl", Vector3(p.x + sx * 1.5, y - 0.2, p.y + sz * 1.1), 0.07, 4.2, bamboo)
+		for k in 2:
+			for s in [-1.0, 1.0]:
+				t.call("box", Vector3(p.x, y + 1.8 + k * 1.9, p.y + s * 1.1), Vector3(3.6, 0.1, 0.1), bamboo)
+				t.call("box", Vector3(p.x + s * 1.5, y + 1.8 + k * 1.9, p.y), Vector3(0.1, 0.1, 2.8), bamboo)
+		t.call("box", Vector3(p.x, y + 1.88, p.y), Vector3(3.2, 0.08, 2.2), bamboo.darkened(0.2))
+		t.set("skin", "")
+	for p in spots(w, 5, 2.0):
+		var y := gy(w, p.x, p.y)
+		t.set("skin", "ashlar")
+		t.call("cyl", Vector3(p.x, y - 0.3, p.y), 1.2, 1.2, Nusa.ANDESITE)
+		t.set("skin", "plain")
+		t.call("cyl", Vector3(p.x, y + 0.86, p.y), 0.92, 0.06, Color(0.20, 0.55, 0.95), 1.6)
+		t.set("skin", "")
+	lanterns(w, t, roadside(w, 24.0, 4.8), Color(1.0, 0.62, 0.30), Color(0.26, 0.20, 0.16))
+	_done(w, t)
+	_far_volcano(w, 0.55)
+
+static func _lava(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	basalt(w, spots(w, 44, 4.2), 1.2, 4.2, Color(0.32, 0.30, 0.32))
+	crystals(w, spots(w, 16, 1.8), Color(0.34, 0.26, 0.44), 0.0, 0.8, 2.6, 0)
+	crystals(w, spots(w, 20, 1.6), Color(1.0, 0.34, 0.08), 0.9, 0.5, 1.4, 4)
+	var pond: Dictionary = w.get("pond")
+	var c: Vector2 = pond["c"]
+	for i in 4:
+		var a := i * TAU / 4.0 + 0.4
+		_light(w, Vector3(c.x + cos(a) * float(pond["rx"]) * 0.6, float(w.get("water_level")) + 3.0, c.y + sin(a) * float(pond["rz"]) * 0.6), Color(1.0, 0.42, 0.14), 3.0, 26.0)
+	var t := _town(w)
+	Nusa.bentar(t, h.x, h.z + 28.0, 0.0, 0.85, Color(0.34, 0.24, 0.22), 9.0)
+	for q in [Vector2(h.x - 20, h.z - 8), Vector2(h.x + 20, h.z - 8), Vector2(h.x - 20, h.z + 12), Vector2(h.x + 20, h.z + 12)]:
+		Nusa.obor(t, q.x, q.y, true)
+	lanterns(w, t, roadside(w, 28.0, 5.0), Color(1.0, 0.45, 0.16), Color(0.18, 0.15, 0.15))
+	_done(w, t)
+	for p in spots(w, 7, 2.0):
+		_plume(w, Vector3(p.x, gy(w, p.x, p.y) + 0.2, p.y), 2.4, Color(0.34, 0.30, 0.30), 9)
+	_far_volcano(w, 0.25)
+
+static func _temples(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	# candi induk di ujung utara pelataran agung
+	var c := Vector2((0.36 - 0.5) * W, (0.24 - 0.5) * H - 26.0)
+	c.y = maxf(c.y, -H * 0.5 + 28.0)
+	Nusa.candi(t, c.x, c.y, 19.0, 0.0, Nusa.ANDESITE, 6)
+	for s in [-1.0, 1.0]:
+		Nusa.candi(t, c.x + s * 24.0, c.y + 4.0, 11.0, 0.0, Nusa.ANDESITE.lightened(0.04), 5)
+		_arca_base(w, t, c.x + s * 7.5, c.y + 21.0, 0.0, 3.4)
+	# ratusan candi perwara: berbaris di lahan yang kosong
+	var n := 0
+	var gx := int(W / 13.0)
+	var gz := int(H / 13.0)
+	for i in gx:
+		for k in gz:
+			if n >= 120:
+				break
+			var p := Vector2(-W * 0.5 + 24.0 + i * 13.0, -H * 0.5 + 24.0 + k * 13.0)
+			if absf(p.x) > W * 0.5 - 20.0 or absf(p.y) > H * 0.5 - 20.0 or not w.call("_free_spot", p.x, p.y, 3.4) or rng.randf() < 0.45:
+				continue
+			if p.distance_to(c) < 34.0:
+				continue
+			if (i + k) % 5 == 0:
+				Nusa.stupa(t, p.x, p.y, rng.randf_range(1.5, 2.3))
+			else:
+				Nusa.candi(t, p.x, p.y, rng.randf_range(4.2, 6.0), PI * 0.5 * (rng.randi() % 4), Nusa.ANDESITE.lightened(rng.randf() * 0.1), 3)
+			n += 1
+	Nusa.bentar(t, h.x, h.z + 30.0, 0.0, 1.0, Color(0.52, 0.48, 0.46), 9.0)
+	for s in [-1.0, 1.0]:
+		_arca_base(w, t, h.x + s * 9.0, h.z + 34.5, 0.0, 3.0)
+	lanterns(w, t, roadside(w, 22.0, 4.8), Color(1.0, 0.66, 0.30), Color(0.30, 0.26, 0.24))
+	_done(w, t)
+	_far_volcano(w, 0.6)
+
+static func _caldera(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
+	basalt(w, spots(w, 26, 4.2), 1.6, 4.8, Color(0.26, 0.23, 0.25))
+	crystals(w, spots(w, 34, 1.8), Color(1.0, 0.30, 0.07), 1.0, 0.6, 2.4, 5)
+	crystals(w, spots(w, 16, 2.0), Color(0.30, 0.22, 0.36), 0.0, 1.2, 3.4, 0)
+	var pond: Dictionary = w.get("pond")
+	var c: Vector2 = pond["c"]
+	for i in 4:
+		var a := i * TAU / 4.0 + 0.4
+		_light(w, Vector3(c.x + cos(a) * float(pond["rx"]) * 0.6, float(w.get("water_level")) + 3.0, c.y + sin(a) * float(pond["rz"]) * 0.6), Color(1.0, 0.38, 0.12), 3.0, 26.0)
+	var t := _town(w)
+	var W: float = w.get("W")
+	var H: float = w.get("H")
+	# perkemahan pasukan abu: gapura gelap, panji, dan takhta senapati
+	Nusa.bentar(t, h.x, h.z + 28.0, 0.0, 1.1, Color(0.24, 0.17, 0.17), 9.0)
+	var b := Vector2((0.80 - 0.5) * W, (0.18 - 0.5) * H)
+	for i in 8:
+		var a := i * TAU / 8.0
+		var q := b + Vector2(cos(a), sin(a)) * 17.0
+		Nusa.umbul(t, q.x, q.y, Color(0.60, 0.08, 0.06), 8.0)
+	for q in [Vector2(h.x - 20, h.z - 8), Vector2(h.x + 20, h.z - 8), Vector2(h.x - 20, h.z + 12), Vector2(h.x + 20, h.z + 12)]:
+		Nusa.obor(t, q.x, q.y, true)
+	lanterns(w, t, roadside(w, 28.0, 5.0), Color(1.0, 0.36, 0.12), Color(0.16, 0.12, 0.12))
+	_done(w, t)
+	for p in spots(w, 9, 2.0):
+		_plume(w, Vector3(p.x, gy(w, p.x, p.y) + 0.2, p.y), 2.8, Color(0.26, 0.22, 0.22), 9)
+	volcano(w, Vector2(30.0, -H * 0.5 - 165.0), 190.0, 200.0, Color(0.42, 0.14, 0.09), 0.18)
+
 ## Tangga Aincrad di gerbang antar lantai: gapura putih-emas, anak tangga naik, dan berkas cahaya.
 static func stair_gate(w: Node3D, g: Dictionary) -> void:
 	var t := _town(w)
@@ -1407,7 +1806,7 @@ static func stair_gate(w: Node3D, g: Dictionary) -> void:
 static func weather(w: Node3D) -> CPUParticles3D:
 	if int(w.get("quality")) < 1:
 		return null
-	var b := str(w.get("area")["biome"])
+	var b := "tambora" if str(w.get("area_id")) == "TAMBORA" else str(w.get("area")["biome"])
 	var p := CPUParticles3D.new()
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.local_coords = false
@@ -1436,6 +1835,30 @@ static func weather(w: Node3D) -> CPUParticles3D:
 			p.gravity = Vector3.ZERO
 			p.position.y = 11.0
 			c = Color(0.75, 0.86, 1.0, 0.45)
+		"ash", "buried", "temples", "tambora":
+			# serpih abu melayang turun
+			p.amount = 130 if b in ["ash", "buried"] else 60
+			p.lifetime = 7.0
+			p.emission_box_extents = Vector3(22, 1, 22)
+			p.initial_velocity_min = 0.8
+			p.initial_velocity_max = 1.6
+			p.gravity = Vector3(0.25, -0.12, 0)
+			p.position.y = 9.0
+			size = 0.08
+			c = Color(0.80, 0.76, 0.72, 0.8)
+		"lava", "caldera", "sulfur":
+			# percik bara naik
+			p.amount = 70
+			add = true
+			size = 0.10
+			c = Color(1.0, 0.86, 0.30) if b == "sulfur" else Color(1.0, 0.45, 0.12)
+			p.emission_box_extents = Vector3(20, 2, 20)
+			p.direction = Vector3(0.2, 1, 0)
+			p.spread = 40.0
+			p.initial_velocity_min = 0.6
+			p.initial_velocity_max = 2.0
+			p.gravity = Vector3(0, 0.3, 0)
+			p.position.y = -1.0
 		"giantwood", "elfwood", "web", "marsh", "moon", "crystal", "mangrove", "lagoon", "pearl":
 			p.amount = 60
 			add = true

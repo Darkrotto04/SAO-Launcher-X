@@ -41,7 +41,8 @@ var _kills := 0
 # mode uji
 var _smoke_order := ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "PLAINS", "LAKE", "MINES", "RUINS", "WOODS", "HIVE", "LAIR", "DUNGEON",
 	"URBUS", "PASTURE", "MESA", "CANYON", "MARSH", "VALLEY", "GORGE", "LABYRINTH2", "ARCHOS", "GLADE", "FALLS", "MOOR", "FROST", "HOLLOW", "ELFWOOD", "LABYRINTH3",
-	"TIDEWATER", "REEF", "LAGOON", "MANGROVE", "WRECK", "PEARL", "STORM", "LABYRINTH4"]
+	"TIDEWATER", "REEF", "LAGOON", "MANGROVE", "WRECK", "PEARL", "STORM", "LABYRINTH4",
+	"TAMBORA", "ASHLAND", "SULFUR", "BURIED", "LAVA", "TEMPLES", "CALDERA", "LABYRINTH5"]
 var interact_label := ""
 var interact_button := "MASUK"
 var _interact_item: Dictionary = {}

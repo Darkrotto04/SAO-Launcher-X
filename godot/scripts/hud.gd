@@ -3517,6 +3517,7 @@ func _draw_aincrad(r: Rect2) -> void:
 			if k % 2 == 0:
 				draw_line(prev, q, GOLD if n < open else Color(1, 1, 1, 0.45), 3.0, true)
 			prev = q
+	_draw_south_sea(r, t)
 	var cur := str(main.get("area_id"))
 	var cf := Floors.floor_of(cur)
 	for n in range(1, 8):
@@ -3557,6 +3558,44 @@ func _draw_aincrad(r: Rect2) -> void:
 			sub = Bridge.t("KAMU DI SINI")
 		_txt(Vector2(c.x - 130, ty + 17), sub, 12, Color(1.0, 0.75, 0.7) if lk else Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 260)
 
+func _sea_at(r: Rect2) -> Vector2:
+	return r.position + (Floors.SEA["at"] as Vector2) * r.size
+
+## Laut Selatan: laut lepas berpusar dengan istana di tengahnya, bertaut ke Floor 5 dan 7.
+func _draw_south_sea(r: Rect2, t: float) -> void:
+	var c := _sea_at(r)
+	var rad: Vector2 = _isle_rad(r, 4) * float(Floors.SEA["r"])
+	var teal := Color("35e0c8")
+	for n in [5, 7]:
+		var a := _isle_at(r, n)
+		var prev := a
+		for k in range(1, 25):
+			var q := a.lerp(c, k / 24.0) + Vector2(0, sin(k / 24.0 * PI) * -16.0)
+			if k % 2 == 0:
+				draw_line(prev, q, Color(teal.r, teal.g, teal.b, 0.55), 2.5, true)
+			prev = q
+	for g in 5:
+		var pts := PackedVector2Array()
+		var k0 := 1.0 - g * 0.17
+		for i in 48:
+			var an := i * TAU / 48.0
+			var wv := 1.0 + 0.035 * sin(an * 7.0 + t * 1.4 + g * 1.7)
+			pts.append(c + Vector2(cos(an) * rad.x, sin(an) * rad.y) * k0 * wv)
+		draw_colored_polygon(pts, Color("0a3a5c").lerp(Color("22b8b4"), g * 0.2))
+		pts.append(pts[0])
+		draw_polyline(pts, Color(1, 1, 1, 0.22 + 0.06 * g), 1.5, true)
+	# istana dasar laut
+	for i in 5:
+		var x := (i - 2) * rad.x * 0.15
+		var h := rad.y * (0.95 - absf(i - 2) * 0.24)
+		var w := rad.x * 0.055
+		var b := c + Vector2(x, rad.y * 0.18)
+		draw_colored_polygon(PackedVector2Array([b + Vector2(-w, 0), b + Vector2(-w, -h * 0.6), b + Vector2(0, -h), b + Vector2(w, -h * 0.6), b + Vector2(w, 0)]), Color("0d6b62").lerp(GOLD, 0.28 if i == 2 else 0.1))
+	draw_circle(c + Vector2(0, rad.y * 0.18 - rad.y * 0.95), 3.0, GOLD)
+	var ty := c.y + rad.y + 18.0
+	_txt(Vector2(c.x - 130, ty), Bridge.t(str(Floors.SEA["name"])), 16, Color(0.75, 1.0, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 260)
+	_txt(Vector2(c.x - 130, ty + 17), "%s · %s" % [str(Floors.SEA["boss"]), Bridge.t("Segera hadir")], 12, Color(1.0, 0.82, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 260)
+
 ## Ketuk di peta besar: area = berjalan ke titik, dunia = perjalanan ke area.
 func _bigmap_press(s: Vector2, p: Vector2) -> void:
 	for i in 3:
@@ -3565,6 +3604,9 @@ func _bigmap_press(s: Vector2, p: Vector2) -> void:
 			return
 	var inner := _bigmap_inner(s)
 	if panel == "wmap":
+		if p.distance_to(_sea_at(inner)) < _isle_rad(inner, 4).x * 0.9:
+			toast(Bridge.t("Laut Selatan belum dibuka. Hadiahnya item langka dan scroll skill Mythos."))
+			return
 		for n in range(1, 8):
 			var q := (p - _isle_at(inner, n)) / _isle_rad(inner, n)
 			if absf(q.x) < 1.15 and q.y > -1.6 and q.y < 2.4:

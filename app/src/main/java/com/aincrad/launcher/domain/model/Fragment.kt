@@ -10,7 +10,7 @@ enum class Fragment(val floor: Int, val label: String, val boss: String, /** Jum
     MIGHT(2, "Kekuatan", "Asterion, Raja Taurus", 14, 0xFFFFB02E),
     LIFE(3, "Kehidupan", "Nerius, Raja Treant", 20, 0xFF66D84A),
     TIDE(4, "Arus", "Thalassa, Ratu Pasang", 26, 0xFF35C8F0),
-    MEMORY(5, "Ingatan", "Malvegar, Raja Abu", 0, 0xFFB7A79C),
+    MEMORY(5, "Ingatan", "Malvegar, Raja Abu", 32, 0xFFB7A79C),
     TIME(6, "Waktu", "Chronarch, Jam Abadi", 0, 0xFF9A7BFF),
     LIGHT(7, "Cahaya", "Penjaga Gerbang Dihyang", 0, 0xFFFFF0A8);
 

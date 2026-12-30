@@ -1,7 +1,11 @@
 extends "res://scripts/town.gd"
-## Kota Floor 2-4: Medang (kota batu pasir di dalam meja batu raksasa) Wilwatikta
+## Kota Floor 2-5: Medang (kota batu pasir di dalam meja batu raksasa) Wilwatikta
 ## (kota besar dengan kanal melingkar, istana di teras utara, distrik niaga, arcane, dan pelabuhan),
-## dan Sriwijaya (kota kanal di atas pulau dengan gondola yang bisa dinaiki).
+## Sriwijaya (kota kanal di atas pulau dengan gondola yang bisa dinaiki),
+## dan Tambora (kerajaan bertembok bata yang bangkit dari abu, dengan sungai lahar dan candi agung).
+
+const Nusa = preload("res://scripts/nusa.gd")
+const Biomes = preload("res://scripts/biomes.gd")
 
 const RING_IN := 34.0       # kanal melingkar Wilwatikta: jari-jari dalam & luar
 const RING_OUT := 42.0
@@ -10,6 +14,8 @@ func _custom() -> bool:
 	return true
 
 func _data() -> Dictionary:
+	if id == "TAMBORA":
+		return {"W": 480.0, "H": 400.0, "hub": Vector2(0, 40)}
 	if id == "TIDEWATER":
 		return {"W": 480.0, "H": 380.0, "hub": Vector2(0, 20)}
 	if id == "ARCHOS":
@@ -17,7 +23,9 @@ func _data() -> Dictionary:
 	return {"W": 430.0, "H": 330.0, "hub": Vector2(0, 6)}
 
 func _layout_custom() -> void:
-	if id == "TIDEWATER":
+	if id == "TAMBORA":
+		_layout_tambora()
+	elif id == "TIDEWATER":
 		_layout_tide()
 	elif id == "ARCHOS":
 		_layout_archos()
@@ -25,7 +33,9 @@ func _layout_custom() -> void:
 		_layout_urbus()
 
 func _build_custom() -> void:
-	if id == "TIDEWATER":
+	if id == "TAMBORA":
+		_build_tambora()
+	elif id == "TIDEWATER":
 		_build_tide()
 	elif id == "ARCHOS":
 		_build_archos()
@@ -33,6 +43,10 @@ func _build_custom() -> void:
 		_build_urbus()
 
 func palette() -> Dictionary:
+	if id == "TAMBORA":
+		return {"top": Color(0.36, 0.42, 0.56), "hor": Color(0.98, 0.72, 0.50), "sun": Color(1.0, 0.82, 0.58), "fog": Color(0.78, 0.62, 0.52), "fogd": 0.0032,
+			"ga": Color(0.40, 0.38, 0.34), "gb": Color(0.54, 0.50, 0.44), "dirt": Color(0.50, 0.43, 0.38), "rock": Color(0.36, 0.33, 0.33), "sand": Color(0.60, 0.55, 0.50),
+			"ta": Color(0.34, 0.38, 0.18), "tb": Color(0.54, 0.54, 0.26)}
 	if id == "TIDEWATER":
 		return {"top": Color(0.18, 0.50, 0.92), "hor": Color(0.80, 0.93, 0.96), "sun": Color(1.0, 0.93, 0.80), "fog": Color(0.78, 0.90, 0.95), "fogd": 0.0025,
 			"ga": Color(0.34, 0.56, 0.26), "gb": Color(0.50, 0.68, 0.34), "dirt": Color(0.80, 0.74, 0.64), "rock": Color(0.72, 0.68, 0.62), "sand": Color(0.94, 0.86, 0.68)}
@@ -44,26 +58,36 @@ func palette() -> Dictionary:
 		"ta": Color(0.50, 0.50, 0.20), "tb": Color(0.72, 0.62, 0.28)}
 
 func cobble() -> Color:
+	if id == "TAMBORA":
+		return Color(0.60, 0.55, 0.51)
 	if id == "TIDEWATER":
 		return Color(0.90, 0.83, 0.74)
 	return Color(0.84, 0.82, 0.80) if id == "ARCHOS" else Color(0.88, 0.70, 0.50)
 
 func _banner_color() -> Color:
+	if id == "TAMBORA":
+		return Color(0.66, 0.12, 0.10)
 	if id == "TIDEWATER":
 		return Color(0.08, 0.50, 0.58)
 	return Color(0.16, 0.30, 0.66) if id == "ARCHOS" else Color(0.72, 0.24, 0.14)
 
 func _roof_color() -> Color:
+	if id == "TAMBORA":
+		return Nusa.TERRA
 	if id == "TIDEWATER":
 		return Color(0.80, 0.42, 0.26)
 	return Color(0.20, 0.34, 0.58) if id == "ARCHOS" else Color(0.70, 0.36, 0.22)
 
 func _base_color() -> Color:
+	if id == "TAMBORA":
+		return Nusa.ANDESITE
 	if id == "TIDEWATER":
 		return Color(0.88, 0.82, 0.74)
 	return Color(0.88, 0.87, 0.85) if id == "ARCHOS" else Color(0.86, 0.68, 0.48)
 
 func _city_tree_kind() -> String:
+	if id == "TAMBORA":
+		return ["willow", "acacia", "palm", "dead"][rng.randi() % 4]
 	if id == "TIDEWATER":
 		return ["cypress", "oak", "palm", "cherry"][rng.randi() % 4]
 	if id == "ARCHOS":
@@ -125,6 +149,10 @@ func _layout_urbus() -> void:
 
 ## Rumah batu pasir beratap datar bertingkat (menggantikan big_house di Medang).
 func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant := -1) -> Vector2:
+	if id == "TAMBORA":
+		if variant < 0:
+			variant = rng.randi() % 6
+		return Nusa.house(self, x, z, rot, rng.randi() % 3 if variant >= 4 else variant % 2, variant < 4, rng)
 	if id == "TIDEWATER":
 		# rumah pastel kota kanal
 		tint = [Color(1.30, 0.62, 0.52), Color(1.30, 0.98, 0.45), Color(0.62, 0.95, 1.25), Color(1.25, 0.72, 0.90), Color(0.70, 1.15, 0.85), Color(1.2, 1.15, 1.05)][rng.randi() % 6]
@@ -1014,3 +1042,206 @@ func _raft(x: float, z: float, i: int) -> void:
 		var fc: Color = [Color(0.95, 0.55, 0.15), Color(0.85, 0.18, 0.16), Color(0.50, 0.72, 0.24)][(k + i) % 3]
 		sph(Vector3(x - 1.6 + (k % 3) * 1.6, SEA + 0.62, z - 0.7 + (k / 3) * 1.4), Vector3(0.55, 0.35, 0.42), fc)
 	skin = ""
+
+# ===========================================================================
+# TAMBORA
+# ===========================================================================
+
+const LAHAR := -1.5
+
+func lamp(x: float, z: float, light := false) -> void:
+	if id == "TAMBORA":
+		Nusa.obor(self, x, z, light)
+	else:
+		super(x, z, light)
+
+func banner(x: float, z: float, c: Color, hgt := 6.0) -> void:
+	if id == "TAMBORA":
+		Nusa.umbul(self, x, z, c, hgt + 1.5)
+	else:
+		super(x, z, c, hgt)
+
+func _layout_tambora() -> void:
+	gate_pos["ASHLAND"] = Vector2(0, H * 0.5 - 16.0)
+	gate_pos["SULFUR"] = Vector2(-W * 0.5 + 16.0, 40.0)
+	gate_pos["LAVA"] = Vector2(W * 0.5 - 16.0, 40.0)
+	# dua sungai lahar turun dari gunung di utara
+	canals = [Rect2(-113, -200, 11, 400), Rect2(102, -200, 11, 400)]
+	for c in canals:
+		var r: Rect2 = c
+		waters.append([r.grow(1.5), LAHAR])
+	wall_rect = Rect2(-190, -172, 380, 334)
+	plazas = [[hub, 30.0], [Vector2(0, -72), 20.0], [Vector2(-60, 40), 9.0], [Vector2(60, 40), 9.0], [Vector2(150, -76), 9.0]]
+	_street(gate_pos["ASHLAND"], Vector2(0, -88), 8.5)
+	_street(gate_pos["SULFUR"], gate_pos["LAVA"], 8.0)
+	_street(Vector2(-172, -40), Vector2(172, -40), 6.0)
+	_street(Vector2(-172, 110), Vector2(172, 110), 6.0)
+	_street(Vector2(-60, -60), Vector2(-60, 146), 6.0)
+	_street(Vector2(60, -60), Vector2(60, 146), 6.0)
+	_street(Vector2(-150, -150), Vector2(-150, 146), 5.5)
+	_street(Vector2(150, -72), Vector2(150, 146), 5.5)
+	for st in streets:
+		var a: Vector2 = st[0]
+		var b: Vector2 = st[1]
+		if absf(a.y - b.y) > 0.1:
+			continue
+		for c in canals:
+			var r: Rect2 = c
+			if minf(a.x, b.x) < r.position.x - 3.0 and maxf(a.x, b.x) > r.end.x + 3.0:
+				var hw: float = float(st[2]) + 0.6
+				bridges.append([Rect2(r.position.x - 4.0, a.y - hw, r.size.x + 8.0, hw * 2.0), 0.05, 1.8, "x"])
+	walk_points = [hub, Vector2(0, 110)]
+	reserved = [Vector2(-82, 8), Vector2(82, 72), Vector2(-82, 72), Vector2(82, 8), Vector2(-30, 126), Vector2(30, 126), Vector2(-82, -16), Vector2(-30, -14), Vector2(30, -14), Vector2(-32, 86), Vector2(32, 86), Vector2(150, -108), Vector2(-172, -100), Vector2(-130, -100), Vector2(0, -130), Vector2(-50, -110), Vector2(50, -110)]
+
+func _brick_wall(a: Vector2, b: Vector2) -> void:
+	var d := (b - a).normalized()
+	var n := maxi(1, int(a.distance_to(b) / 12.0))
+	wall(a, b, 6.5, 2.4, Nusa.BRICK)
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		var y := gy(p.x, p.y)
+		var rot := atan2(d.x, d.y)
+		skin = "ashlar"
+		box(Vector3(p.x, y - 0.4, p.y), Vector3(3.2, 7.8, 2.2), Nusa.ANDESITE.lightened(0.12), rot)
+		box(Vector3(p.x, y + 7.4, p.y), Vector3(3.7, 0.4, 2.7), Nusa.ANDESITE.lightened(0.24), rot)
+		skin = ""
+		Nusa.ratna(self, Vector3(p.x, y + 7.8, p.y), 0.75, Nusa.ANDESITE.lightened(0.2))
+
+func _build_tambora() -> void:
+	var red := Color(0.66, 0.12, 0.10)
+	var stone := Nusa.ANDESITE.lightened(0.12)
+	for br in bridges:
+		_arch(br, stone)
+	for c in canals:
+		var r: Rect2 = (c as Rect2)
+		_quay(Rect2(r.position.x - 1.3, r.position.y, 1.3, r.size.y), Nusa.ANDESITE.darkened(0.15))
+		_quay(Rect2(r.end.x, r.position.y, 1.3, r.size.y), Nusa.ANDESITE.darkened(0.15))
+		if int(w.get("quality")) >= 1:
+			for i in 6:
+				var l := OmniLight3D.new()
+				l.light_color = Color(1.0, 0.42, 0.14)
+				l.light_energy = 2.2
+				l.omni_range = 20.0
+				l.position = Vector3(r.get_center().x, 2.2, -150.0 + i * 60.0)
+				w.add_child(l)
+	# --- Tembok bata dengan gapura belah di tiga gerbang
+	var x0 := wall_rect.position.x
+	var x1 := wall_rect.end.x
+	var z0 := wall_rect.position.y
+	var z1 := wall_rect.end.y
+	for zz in [z0, z1]:
+		var cuts := [x0, -116.0, -99.0, 99.0, 116.0, x1]
+		if zz == z1:
+			cuts = [x0, -116.0, -99.0, -9.5, 9.5, 99.0, 116.0, x1]
+		for i in range(0, cuts.size(), 2):
+			_brick_wall(Vector2(cuts[i], zz), Vector2(cuts[i + 1], zz))
+	for xx in [x0, x1]:
+		_brick_wall(Vector2(xx, z0), Vector2(xx, 30.5))
+		_brick_wall(Vector2(xx, 49.5), Vector2(xx, z1))
+	Nusa.bentar(self, 0, z1, 0.0, 1.45, Nusa.BRICK, 10.0)
+	Nusa.bentar(self, x0, 40, PI * 0.5, 1.45, Nusa.BRICK, 10.0)
+	Nusa.bentar(self, x1, 40, PI * 0.5, 1.45, Nusa.BRICK, 10.0)
+	for s in [-1.0, 1.0]:
+		Biomes._arca_base(w, self, s * 9.5, z1 + 7.0, 0.0, 3.6)
+	for zz in [z0, z1]:
+		for xx in [x0, x1]:
+			Nusa.candi(self, xx, zz, 7.5, PI if zz == z0 else 0.0, Nusa.ANDESITE.lightened(0.06), 4)
+	# --- Alun-alun: keris raksasa, beringin kembar, umbul-umbul
+	Nusa.keris(self, hub.x, hub.y, 17.0)
+	for s in [-1.0, 1.0]:
+		Nusa.beringin(self, s * 21.0, hub.y - 15.0, 4.2)
+	for i in 12:
+		var a := i * TAU / 12.0 + 0.26
+		var p: Vector2 = hub + Vector2(cos(a), sin(a)) * 27.0
+		if i % 3 == 0:
+			lamp(p.x, p.y, true)
+		else:
+			banner(p.x, p.y, red if i % 2 == 0 else Color(0.92, 0.70, 0.24), 7.0)
+	# --- Pendopo kembar di depan keraton
+	Nusa.pendopo(self, -30, -14, 0.0, 22.0, 16.0)
+	Nusa.pendopo(self, 30, -14, 0.0, 22.0, 16.0)
+	# --- Candi agung berteras dengan empat candi pendamping
+	Nusa.bentar(self, 0, -56, 0.0, 1.1, Nusa.BRICK, 12.0)
+	var y := gy(0, -130) - 0.6
+	skin = "ashlar"
+	for i in 3:
+		box(Vector3(0, y, -134), Vector3(66.0 - i * 8.0, 1.0 + i * 0.9, 52.0 - i * 8.0), Nusa.ANDESITE.lightened(0.04 * i))
+	skin = ""
+	block(Rect2(-33, -160, 66, 52))
+	for i in 9:
+		skin = "ashlar"
+		box(Vector3(0, y, -107.4 - (8 - i) * 0.75 + 5.0), Vector3(9.0, 0.35 + (8 - i) * 0.32, 0.8), Nusa.ANDESITE.lightened(0.16))
+		skin = ""
+	block(Rect2(-5, -110, 10, 8.5))
+	var lift_c := func(cx: float, cz: float, s: float, tiers: int) -> void:
+		# candi berdiri di atas teras setinggi 2,8 m
+		var before := {}
+		for k in _batches:
+			before[k] = (_batches[k]["xf"] as Array).size()
+		Nusa.candi(self, cx, cz, s, 0.0, Nusa.ANDESITE, tiers)
+		for k in _batches:
+			var xf: Array = _batches[k]["xf"]
+			for q in range(int(before.get(k, 0)), xf.size()):
+				var tr: Transform3D = xf[q]
+				tr.origin.y += 2.5
+				xf[q] = tr
+	lift_c.call(0.0, -138.0, 24.0, 7)
+	for s in [-1.0, 1.0]:
+		lift_c.call(s * 21.0, -122.0, 9.0, 4)
+		lift_c.call(s * 21.0, -148.0, 9.0, 4)
+		Biomes._arca_base(w, self, s * 8.5, -99.0, 0.0, 4.2)
+		Nusa.candi(self, s * 50.0, -110.0, 12.0, 0.0, Nusa.ANDESITE.lightened(0.05), 5)
+		for i in 4:
+			Nusa.stupa(self, s * (44.0 + i * 8.0), -148.0, 2.6)
+	for i in 6:
+		for s in [-1.0, 1.0]:
+			lamp(s * 13.0, -62.0 - i * 7.0, i % 3 == 0)
+	# --- Pasar di barat daya, padepokan tabib dan resi di tenggara
+	for i in 10:
+		stall(-46 + (i % 5) * 7.2, 80 + (i / 5) * 9.0, 0.0, [red, Color(0.92, 0.70, 0.24), Color(0.36, 0.22, 0.14), Color(0.90, 0.86, 0.76), Color(0.28, 0.40, 0.30)][i % 5])
+	Nusa.candi(self, 32, 88, 9.0, PI, Nusa.ANDESITE.lightened(0.1), 4)
+	for i in 4:
+		Nusa.stupa(self, 18.0 + i * 9.0, 100.0 if i in [0, 3] else 76.0, 1.5)
+	# --- Kampung galian di barat laut: rumah tertimbun, gundukan abu, perancah
+	var ash := Color(0.54, 0.50, 0.47)
+	for q in [Vector2(-174, -128), Vector2(-170, -100), Vector2(-176, -72), Vector2(-132, -136), Vector2(-129, -112), Vector2(-133, -84), Vector2(-128, -62)]:
+		Nusa.buried(self, q.x, q.y, rng.randf() * TAU, rng.randi() % 2, ash)
+	for q in [Vector2(-162, -114), Vector2(-138, -98), Vector2(-164, -84)]:
+		var yy := gy(q.x, q.y)
+		skin = "plain"
+		var bam := Color(0.72, 0.60, 0.34)
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				cyl(Vector3(q.x + sx * 1.6, yy - 0.2, q.y + sz * 1.2), 0.07, 4.6, bam)
+		for k in 2:
+			box(Vector3(q.x, yy + 1.9 + k * 2.0, q.y), Vector3(3.8, 0.1, 2.8), bam.darkened(0.15))
+		skin = ""
+	# --- Gelanggang dan bengkel empu di timur laut
+	colosseum(150, -110, 21.0, 18.0, Nusa.ANDESITE.lightened(0.05))
+	# --- layanan
+	interact(0, -98.0, "Candi Agung · Quest Utama", "enter", "church")
+	interact(32, 80.5, "Candi Tabib", "npc", "", true, {"nid": "ROLE:TEMPLE"})
+	interact(hub.x + 14.0, hub.y + 4.0, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
+	interact(150, -84, "Gelanggang", "npc", "", true, {"nid": "ROLE:GUARD"})
+	interact(-30, -3.5, "Bank Aincrad", "npc", "", true, {"nid": "ROLE:BANK"})
+	var hl := big_house(-82, 8, PI * 0.5, Color(1, 1, 1), 0)
+	interact(hl.x, hl.y, "Balai Kota", "enter", "hall")
+	var s1 := big_house(82, 72, -PI * 0.5, Color(1, 1, 1), 1)
+	interact(s1.x, s1.y, "Besalen Empu Keris", "enter", "smith")
+	smoke(Vector3(86, 8.5, 72))
+	var s2 := big_house(-82, 72, PI * 0.5, Color(1, 1, 1), 1)
+	interact(s2.x, s2.y, "Pasar · Toko", "enter", "shop")
+	var i1 := big_house(82, 8, -PI * 0.5, Color(1, 1, 1), 0)
+	interact(i1.x, i1.y, "Penginapan Beringin", "enter", "inn", true, {"inn": 0})
+	var i2 := big_house(-30, 126, PI, Color(1, 1, 1), 0)
+	interact(i2.x, i2.y, "Penginapan Kaki Gunung", "enter", "inn", true, {"inn": 1})
+	var b1 := big_house(30, 126, PI, Color(1, 1, 1), 1)
+	interact(b1.x, b1.y, "Kedai Besar · Wedang Bara", "enter", "bar")
+	var b2 := big_house(-82, -16, PI * 0.5, Color(1, 1, 1), 5)
+	interact(b2.x, b2.y, "Kedai Kecil · Kopi Abu", "enter", "bar_small")
+	fill_streets(112, Color(1, 1, 1))
+	var tp := []
+	for i in 64:
+		tp.append(Vector2(rng.randf_range(-182, 182), rng.randf_range(-164, 154)))
+	trees(tp, 5.0, 7.5)
+	Biomes.volcano(w, Vector2(-30, -H * 0.5 - 205.0), 210.0, 190.0, Color(0.92, 0.68, 0.50), 0.38)

@@ -295,7 +295,7 @@ func height(x: float, z: float) -> float:
 		if x > 60.0:
 			edge = 99.0
 	var mount := pow(1.0 - smoothstep(0.0, 26.0, edge), 2.0) * 24.0
-	if id == "TIDEWATER":
+	if id in ["TIDEWATER"]:
 		mount = 0.0      # kota pulau: laut di semua sisi
 	if mount > 0.0:
 		# lereng gunung dibuka di sekitar gerbang supaya lingkarannya bisa diinjak
@@ -1790,7 +1790,7 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 func build() -> void:
 	_units()
 	match id:
-		"URBUS", "ARCHOS", "TIDEWATER": _build_custom()
+		"URBUS", "ARCHOS", "TIDEWATER", "TAMBORA": _build_custom()
 		"FORTRESS": _build_ironcrest()
 		"SYLVARIA": _build_sylvaria()
 		"PORT": _build_marisa()
