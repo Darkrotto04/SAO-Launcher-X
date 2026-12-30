@@ -13,6 +13,7 @@ const Chars = preload("res://scripts/chars.gd")
 const People = preload("res://scripts/people.gd")
 const Trees = preload("res://scripts/trees.gd")
 const Surf = preload("res://scripts/surf.gd")
+const Monument = preload("res://scripts/monument.gd")
 const Guards = preload("res://scripts/guards.gd")
 
 const CITY_DATA := {
@@ -38,7 +39,7 @@ var W := 320.0
 var H := 250.0
 var hub := Vector2.ZERO
 var waters: Array = []        # [Rect2, level]
-var bridges: Array = []       # [Rect2, deck_y]
+var bridges: Array = []       # lengkung: [Rect2, tinggi ujung, tinggi lengkung, arah jalan "x"/"z"]; dermaga datar: [Rect2, tinggi lantai]
 var streets: Array = []       # [Vector2 a, Vector2 b, half_width]
 var plazas: Array = []        # [Vector2 c, radius]
 var terraces: Array = []      # [Rect2, height]  (tepi: dinding penahan, kecuali celah tangga)
@@ -140,7 +141,7 @@ func _layout_dawnhold() -> void:
 	_street(Vector2(-22, 52), Vector2(-95, 60), 5.0)
 	_street(Vector2(40, 14), Vector2(70, 50), 5.0)
 	_street(Vector2(-80, -48), Vector2(85, -48), 5.0)   # jalan teras
-	bridges = [[Rect2(-6, -26, 12, 12), 0.6], [Rect2(-56, 8, 12, 12), 0.6], [Rect2(-56, 50, 12, 14), 0.6], [Rect2(-84, -26, 8, 12), 0.6]]
+	bridges = [[Rect2(-6, -28, 12, 16), 0.05, 0.9, "z"], [Rect2(-58, 8, 16, 12), 0.05, 0.9, "x"], [Rect2(-58, 49, 16, 14), 0.05, 0.9, "x"], [Rect2(-84.5, -28, 9, 16), 0.05, 0.9, "z"]]
 	walk_points = [Vector2(0, 80), Vector2(0, 30), Vector2(-40, 14), Vector2(60, 14), Vector2(100, 14), Vector2(-22, 52),
 		Vector2(-90, 58), Vector2(55, 40), Vector2(20, -2), Vector2(-20, -2), Vector2(-100, 14)]
 
@@ -174,7 +175,7 @@ func _layout_sylvaria() -> void:
 	_street(Vector2(-110, 12), Vector2(110, 12), 5.0)
 	_street(hub, Vector2(78, 62), 4.5)
 	_street(Vector2(40, -30), Vector2(80, -62), 4.5)
-	bridges = [[Rect2(-48, -36, 16, 12), 0.7], [Rect2(-48, 6, 16, 12), 0.7], [Rect2(-48, 56, 16, 10), 0.7]]
+	bridges = [[Rect2(-51, -36, 22, 12), 0.05, 1.0, "x"], [Rect2(-51, 6, 22, 12), 0.05, 1.0, "x"], [Rect2(-51, 56, 22, 10), 0.05, 1.0, "x"]]
 	walk_points = [Vector2(0, 85), Vector2(10, 18), Vector2(-80, 12), Vector2(80, 12), Vector2(10, -25), Vector2(-90, -30),
 		Vector2(70, 55), Vector2(60, -50), Vector2(-20, 12), Vector2(30, 40)]
 
@@ -332,6 +333,8 @@ func _seg_paved(p: Vector2, list: Array, best: float) -> float:
 
 func paved(x: float, z: float) -> float:
 	var p := Vector2(x, z)
+	if _on_court(p):
+		return 1.0
 	var best := _seg_paved(p, streets, 0.0)
 	if best >= 1.0:
 		return 1.0
@@ -712,50 +715,66 @@ func _stairs(p: Vector2, th: float, horizontal: bool, c: Color) -> void:
 		box(Vector3(q.x, gy(q.x, q.y) - 0.35, q.y), sz, c.lightened(0.05))
 
 func fountain(x: float, z: float, r: float, stone: Color, crystal := false) -> void:
-	var y := gy(x, z)
-	cyl(Vector3(x, y - 0.3, z), r, 1.2, stone)
-	cyl(Vector3(x, y + 0.85, z), r * 0.92, 0.12, Color(0.3, 0.6, 0.85, 0.85), 0.3)
-	cyl(Vector3(x, y, z), r * 0.18, 3.0, stone.lightened(0.05))
-	cyl(Vector3(x, y + 3.0, z), r * 0.42, 0.5, stone)
-	if crystal:
-		var mi := MeshInstance3D.new()
-		var pm := PrismMesh.new()
-		pm.size = Vector3(1.6, 3.6, 1.6)
-		pm.material = _mat(Color(0.45, 0.8, 1.0, 0.9), 0.1, 2.5)
-		mi.mesh = pm
-		mi.position = Vector3(x, y + 5.6, z)
-		w.add_child(mi)
-		spinners.append([mi, 0.6])
-		var l := OmniLight3D.new()
-		l.light_color = Color(0.5, 0.85, 1.0)
-		l.light_energy = 2.5
-		l.omni_range = 16.0
-		l.position = Vector3(x, y + 6.0, z)
-		w.add_child(l)
-	else:
-		cyl(Vector3(x, y + 3.5, z), r * 0.08, 1.6, stone)
-	# semburan air
-	if w.get("quality") >= 1:
-		var p := CPUParticles3D.new()
-		p.amount = 60 if w.get("quality") >= 2 else 30
-		p.lifetime = 1.2
-		p.direction = Vector3.UP
-		p.spread = 14.0
-		p.initial_velocity_min = 4.0
-		p.initial_velocity_max = 5.5
-		p.gravity = Vector3(0, -9.8, 0)
-		p.scale_amount_min = 0.12
-		p.scale_amount_max = 0.22
-		var sm := SphereMesh.new()
-		sm.radius = 0.5
-		sm.height = 1.0
-		sm.radial_segments = 6
-		sm.rings = 3
-		sm.material = _mat(Color(0.75, 0.9, 1.0, 0.7), 0.1, 0.4)
-		p.mesh = sm
-		p.position = Vector3(x, y + (5.0 if not crystal else 3.6), z)
-		w.add_child(p)
+	var n := Monument.fountain(w, x, z, gy(x, z), r, stone, crystal)
+	if n.has_meta("spin"):
+		spinners.append([n.get_meta("spin"), 0.6])
 	solid(x, z, r + 0.3)
+
+## Letak Pelataran Teleport tiap kota & desa: lahan kosong di dekat alun-alun (dicari dengan uji ruang, lihat CLAUDE.md).
+const TELE := {
+	"TOWN": Vector2(-31, 25), "PORT": Vector2(-35, 31), "FORTRESS": Vector2(24, 37), "SYLVARIA": Vector2(-14, -2), "URBUS": Vector2(25, 31), "ARCHOS": Vector2(41, 74),
+	"TIDEWATER": Vector2(32, 35), "TAMBORA": Vector2(35, -2), "DAHA": Vector2(22, 11), "SARANJANA": Vector2(21, 64),
+	"POHPITU": Vector2(36, 10), "WATUGALUH": Vector2(-33, -12), "TAMWLANG": Vector2(35, 13), "CANGGU": Vector2(-13, 22), "SIMPING": Vector2(-12, -22), "KUDADU": Vector2(-12, -22),
+	"MINANGA": Vector2(13, 23), "KOTAKAPUR": Vector2(-12, -22), "MUARAJAMBI": Vector2(14, -20), "PEKAT": Vector2(-12, -22), "SANGGAR": Vector2(-13, 22), "DOMPU": Vector2(31, 11),
+	"MAMENANG": Vector2(-12, -22), "HANTANG": Vector2(17, 30), "JARING": Vector2(-12, -22)}
+var tele := {}      # {p, dir, r}: pelataran teleport; juga titik login dan bangkit
+
+func _teleport_court() -> void:
+	if not TELE.has(id):
+		return
+	var p: Vector2 = TELE[id]
+	var r := 7.0 if load("res://scripts/village.gd").has(id) else 9.0
+	var dir := (hub - p).normalized()
+	tele = {"p": p, "dir": dir, "r": r}
+	w.call("flatten", p, r + 1.2, 4.0)
+	var y := gy(p.x, p.y)
+	(w.get("pads") as Array).append([p, r + 0.4, y + Monument.PAD])
+	Monument.court(w, p, y, dir, r, Color(0.80, 0.78, 0.73), Color(1.0, 0.62, 0.26) if lava else Color(0.34, 0.76, 1.0))
+	footpaths.append([p + dir * r, hub - dir * 9.0, 2.0])
+	var q := p - dir * 0.6
+	interact(q.x, q.y, "Pelataran Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
+
+## Tempat pemain muncul saat login, teleport, atau bangkit: di pelataran, menghadap alun-alun.
+func spawn_at() -> Vector2:
+	return tele["p"] + tele["dir"] * float(tele["r"]) * 0.62 if not tele.is_empty() else hub + Vector2(0, 30)
+
+## Ujung jembatan mengikuti tinggi tanah di kedua sisinya, dan dermaga datar diberi titian landai dari darat.
+func fit_bridges() -> void:
+	var ramps := []
+	for br in bridges:
+		var r: Rect2 = br[0]
+		var ax: bool = str(br[3]) == "x" if br.size() > 3 else r.size.x > r.size.y
+		var ends: Array = []
+		for e in [0.0, 1.0]:
+			ends.append(Vector2(r.position.x - 0.5 + e * (r.size.x + 1.0), r.get_center().y) if ax else Vector2(r.get_center().x, r.position.y - 0.5 + e * (r.size.y + 1.0)))
+		if br.size() > 3:
+			br[1] = gy(ends[0].x, ends[0].y) + 0.03
+			br.append(gy(ends[1].x, ends[1].y) + 0.03)
+			continue
+		for e in 2:
+			var q: Vector2 = ends[e]
+			var on_other := false
+			for o in bridges:
+				on_other = on_other or o != br and (o[0] as Rect2).grow(1.0).has_point(q)
+			if on_other or w.call("in_water", q.x, q.y):
+				continue
+			var ln := 3.2
+			var sgn := -1.0 if e == 0 else 1.0
+			var far := q + (Vector2(ln, 0) if ax else Vector2(0, ln)) * sgn
+			var h := gy(far.x, far.y) + 0.03
+			var rr := Rect2(r.end.x if e == 1 else r.position.x - ln, r.position.y, ln, r.size.y) if ax else Rect2(r.position.x, r.end.y if e == 1 else r.position.y - ln, r.size.x, ln)
+			ramps.append([rr, float(br[1]) if e == 1 else h, 0.0, "x" if ax else "z", h if e == 1 else float(br[1])])
+	bridges.append_array(ramps)
 
 func stall(x: float, z: float, rot: float, awning: Color) -> void:
 	var y := gy(x, z)
@@ -1209,6 +1228,22 @@ func lighthouse(x: float, z: float) -> void:
 
 ## Dermaga: papan kayu, tiang pancang di bawah papan, pagar setinggi pinggang chibi
 ## (tiang tiap 3 m) dengan dua tali tambang; tidak ada pagar di sambungan antar dermaga.
+func _on_court(p: Vector2, m := 0.0) -> bool:
+	return not tele.is_empty() and p.distance_to(tele["p"]) < float(tele["r"]) + 1.0 + m
+
+## Titian papan dari darat naik ke dermaga.
+func _ramp(br: Array) -> void:
+	var r: Rect2 = br[0]
+	var ax: bool = br[3] == "x"
+	var ln: float = r.size.x if ax else r.size.y
+	var ang := atan2(float(br[4]) - float(br[1]), ln)
+	var b := Basis(Vector3(0, 0, 1), ang) if ax else Basis(Vector3(1, 0, 0), -ang)
+	for i in 3:
+		var t := (i + 0.5) / 3.0
+		var o := Vector3(r.position.x + ln * t, lerpf(br[1], br[4], t) - 0.12, r.get_center().y) if ax else Vector3(r.get_center().x, lerpf(br[1], br[4], t) - 0.12, r.position.y + ln * t)
+		var sz := Vector3(ln / 3.0 - 0.05, 0.22, r.size.y) if ax else Vector3(r.size.x, 0.22, ln / 3.0 - 0.05)
+		_prim_batch("box", _unit_box, Color(0.55, 0.4, 0.25).darkened(0.08 * (i % 2)), Transform3D(b * Basis().scaled(sz), o))
+
 func pier(r: Rect2) -> void:
 	var deck := Color(0.55, 0.4, 0.25)
 	var deck_y := 0.6
@@ -1883,6 +1918,8 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 
 func build() -> void:
 	_units()
+	fit_bridges()
+	_teleport_court()
 	match "" if _custom() else id:
 		"": _build_custom()
 		"FORTRESS": _build_ironcrest()
@@ -1898,7 +1935,7 @@ func build() -> void:
 			var tx: float = t[0]
 			var tz: float = t[1]
 			var sc: float = t[2]
-			if paved(tx, tz) > 0.02 or w.call("in_water", tx, tz) or w.call("blocked_by_solid", Vector2(tx, tz), 0.8 * sc):
+			if _on_court(Vector2(tx, tz), 2.5) or paved(tx, tz) > 0.02 or w.call("in_water", tx, tz) or w.call("blocked_by_solid", Vector2(tx, tz), 0.8 * sc):
 				continue
 			if _near_path(Vector2(tx, tz), 2.0 + sc):
 				continue
@@ -2120,12 +2157,13 @@ func _build_dawnhold() -> void:
 	# kanal: tepi batu
 	for c in canals:
 		var r: Rect2 = c
+		var bank := stone.darkened(0.12)
 		if r.size.x > r.size.y:
-			box(Vector3(r.get_center().x, -1.6, r.position.y - 0.5), Vector3(r.size.x, 2.4, 1.0), stone.darkened(0.12))
-			box(Vector3(r.get_center().x, -1.6, r.end.y + 0.5), Vector3(r.size.x, 2.4, 1.0), stone.darkened(0.12))
+			_curb(Rect2(r.position.x, r.position.y - 1.0, r.size.x, 1.0), bank)
+			_curb(Rect2(r.position.x, r.end.y, r.size.x, 1.0), bank)
 		else:
-			box(Vector3(r.position.x - 0.5, -1.6, r.get_center().y), Vector3(1.0, 2.4, r.size.y), stone.darkened(0.12))
-			box(Vector3(r.end.x + 0.5, -1.6, r.get_center().y), Vector3(1.0, 2.4, r.size.y), stone.darkened(0.12))
+			_curb(Rect2(r.position.x - 1.0, r.position.y, 1.0, r.size.y), bank)
+			_curb(Rect2(r.end.x, r.position.y, 1.0, r.size.y), bank)
 	_bridge_decks(stone)
 	# Pandai besi + kincir air di kanal
 	model(B + "building_blacksmith_blue.gltf", -96, 30, KS * 1.3, PI * 0.5, 6.0)
@@ -2166,7 +2204,6 @@ func _build_dawnhold() -> void:
 	interact(0, -50, "Katedral · Quest Utama", "enter", "church")
 	interact(-96, 20, "Pandai Besi", "enter", "smith")
 	interact(40, 10, "Pasar · Toko", "enter", "shop")
-	interact(hub.x + 9.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(92, 52, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
 	interact(-82, -55, "Istana Walikota", "enter", "hall")
 	interact(-38, 6, "Penginapan Fajar", "enter", "inn", true, {"inn": 0})
@@ -2178,15 +2215,65 @@ func _build_dawnhold() -> void:
 
 func _bridge_decks(c: Color) -> void:
 	for br in bridges:
-		var r: Rect2 = br[0]
-		var y: float = br[1]
-		box(Vector3(r.get_center().x, y - 0.6, r.get_center().y), Vector3(r.size.x, 0.6, r.size.y), c)
-		var horizontal := r.size.x > r.size.y
-		for s in [0.0, 1.0]:
-			if horizontal:
-				box(Vector3(r.get_center().x, y, r.position.y + r.size.y * s), Vector3(r.size.x, 1.0, 0.4), c.darkened(0.08))
-			else:
-				box(Vector3(r.position.x + r.size.x * s, y, r.get_center().y), Vector3(0.4, 1.0, r.size.y), c.darkened(0.08))
+		if br.size() > 3:
+			_arch(br, c)
+
+## Jembatan batu melengkung; tinggi pijakan dihitung sama di world.height_at.
+func _arch(br: Array, c: Color) -> void:
+	var r: Rect2 = br[0]
+	var along_x: bool = br[3] == "x"
+	var L: float = r.size.x if along_x else r.size.y
+	var wd: float = r.size.y if along_x else r.size.x
+	var m := r.get_center()
+	var n := 14
+	for i in n:
+		var u0 := float(i) / n
+		var u1 := float(i + 1) / n
+		var y0 := lerpf(br[1], br[4], u0) + float(br[2]) * sin(PI * u0)
+		var y1 := lerpf(br[1], br[4], u1) + float(br[2]) * sin(PI * u1)
+		var at := (u0 + u1) * 0.5 * L - L * 0.5
+		var ang := atan2(y1 - y0, L / n)
+		var sl := L / n / cos(ang) + 0.08
+		var ym := (y0 + y1) * 0.5
+		var b := Basis(Vector3(0, 0, 1), ang) if along_x else Basis(Vector3(1, 0, 0), -ang)
+		var add := func(side: float, y: float, w2: float, h2: float, col: Color) -> void:
+			var o := Vector3(m.x + at, y, m.y + side) if along_x else Vector3(m.x + side, y, m.y + at)
+			var sz := Vector3(sl, h2, w2) if along_x else Vector3(w2, h2, sl)
+			_prim_batch("box", _unit_box, col, Transform3D(b * Basis().scaled(sz), o + Vector3(0, h2 * 0.5, 0)))
+		skin = "flag"
+		add.call(0.0, ym - 0.5, wd, 0.5, c.darkened(0.16))
+		skin = "ashlar"
+		for s in [-1.0, 1.0]:
+			add.call(s * (wd * 0.5 - 0.2), ym - 0.75, 0.42, 1.65, c.lightened(0.05))
+			skin = "plain"
+			add.call(s * (wd * 0.5 - 0.2), ym + 0.9, 0.6, 0.14, c.lightened(0.18))
+			skin = ""
+	for s in [-1.0, 1.0]:
+		for e in [-1.0, 1.0]:
+			var p := m + (Vector2(e * (L * 0.5 - 0.3), s * (wd * 0.5 - 0.2)) if along_x else Vector2(s * (wd * 0.5 - 0.2), e * (L * 0.5 - 0.3)))
+			var yb: float = br[1] if e < 0.0 else br[4]
+			box(Vector3(p.x, yb - 0.5, p.y), Vector3(0.7, 1.9, 0.7), c.lightened(0.05))
+			sph(Vector3(p.x, yb + 1.62, p.y), Vector3(0.34, 0.34, 0.34), c.lightened(0.18))
+
+## Tepi batu kanal setinggi pinggang, terputus di jembatan dan persilangan kanal.
+func _curb(strip: Rect2, c: Color) -> void:
+	var along_x := strip.size.x > strip.size.y
+	var iv: Array = []
+	for q in canals + bridges.map(func(b: Array) -> Rect2: return (b[0] as Rect2).grow(-0.4)):
+		var r: Rect2 = q
+		if r.grow(-0.1).intersects(strip):
+			iv.append(Vector2(r.position.x, r.end.x) if along_x else Vector2(r.position.y, r.end.y))
+	iv.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var hi: float = strip.end.x if along_x else strip.end.y
+	iv.append(Vector2(hi, hi))
+	var cur: float = strip.position.x if along_x else strip.position.y
+	for v in iv:
+		var ln: float = minf(v.x, hi) - cur
+		if ln > 0.4:
+			var m := cur + ln * 0.5
+			var sc := strip.get_center()
+			box(Vector3(m, -1.6, sc.y) if along_x else Vector3(sc.x, -1.6, m), Vector3(ln, 2.3, strip.size.y) if along_x else Vector3(strip.size.x, 2.3, ln), c)
+		cur = maxf(cur, v.y)
 
 # ---------------------------------------------------------------------------
 # Benteng Tumapel: batu gelap, kastil di tebing utara, alun-alun kristal biru,
@@ -2252,7 +2339,6 @@ func _build_ironcrest() -> void:
 	interact(0, -46, "Kastil Tumapel · Walikota", "enter", "hall")
 	interact(-82, 22, "Bengkel Tempa", "enter", "smith")
 	interact(-80, 55, "Pasar", "enter", "shop")
-	interact(hub.x + 8.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(88, 68, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
 	interact(80, -48, "Sarang Naga · Kandang", "npc", "", true, {"nid": "ROLE:STABLE"})
 	interact(-30, 52, "Bar Besar · Palu Besi", "enter", "bar")
@@ -2337,14 +2423,7 @@ func _build_sylvaria() -> void:
 		var z := -120.0 + i * 10.0
 		for sx in [-48.0, -32.0]:
 			sph(Vector3(sx + rng.randf_range(-1, 1), gy(sx, z) - 0.2, z), Vector3(1.8, 1.0, 2.6), Color(0.5, 0.5, 0.48))
-	for br in bridges:
-		var rr: Rect2 = br[0]
-		var y: float = br[1]
-		var n := int(rr.size.x / 1.0)
-		for k in n:
-			box(Vector3(rr.position.x + 0.5 + k, y - 0.4, rr.get_center().y), Vector3(0.9, 0.3, rr.size.y), wood.darkened(0.06 * (k % 2)))
-		for s in [0.0, 1.0]:
-			box(Vector3(rr.get_center().x, y + 0.8, rr.position.y + rr.size.y * s), Vector3(rr.size.x, 0.15, 0.15), wood)
+	_bridge_decks(wood)
 	# Plaza air mancur
 	fountain(hub.x, hub.y, 4.5, Color(0.6, 0.6, 0.56))
 	for k in 6:
@@ -2421,7 +2500,6 @@ func _build_sylvaria() -> void:
 	interact(s_inn2.x, s_inn2.y, "Penginapan Akar Tua", "enter", "inn", true, {"inn": 1})
 	var s_bar2 := big_house(-15, 60, 1.2, moss)
 	interact(s_bar2.x, s_bar2.y, "Bar Kecil · Kunang", "enter", "bar_small")
-	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(ax, az + 4.0, "Amfiteater", "npc", "", true, {"nid": "ROLE:GUARD"})
 
 # ---------------------------------------------------------------------------
@@ -2441,7 +2519,10 @@ func _build_marisa() -> void:
 	for i in 10:
 		palm(rng.randf_range(42, 60), rng.randf_range(-90, 120), rng.randf_range(0.8, 1.2))
 	for br in bridges:
-		pier(br[0])
+		if br.size() > 3:
+			_ramp(br)
+		else:
+			pier(br[0])
 	boat(112, 48, 0.0, 1.0, Color(0.96, 0.94, 0.86), 2)
 	boat(84, 54, PI * 0.5, 1.0, Color(0.9, 0.5, 0.4), 0)
 	boat(142, 14, 0.0, 1.6, Color(0.96, 0.94, 0.86), 2)
@@ -2484,7 +2565,6 @@ func _build_marisa() -> void:
 	interact(m_inn2.x, m_inn2.y, "Penginapan Mercusuar", "enter", "inn", true, {"inn": 1})
 	var m_bar2 := big_house(-20, 90, 0.4, Color(1.05, 1.0, 0.95))
 	interact(m_bar2.x, m_bar2.y, "Bar Kecil · Ombak", "enter", "bar_small")
-	interact(hub.x + 6.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(70, 28, "Dermaga · Kapal", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(118, -92, "Mercusuar", "rumor")
 

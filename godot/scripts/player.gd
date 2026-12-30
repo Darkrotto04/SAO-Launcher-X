@@ -450,7 +450,7 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 			var lz: float = float(world.get("H")) * 0.5 - 8.0
 			np = Vector2(clampf(np.x, -lx, lx), clampf(np.y, -lz, lz))
 		else:
-			np = world.call("push_out", np, 0.8 if mount_node else radius)
+			np = world.call("push_out", np, 0.8 if mount_node else radius, position.y if airborne or _perched else -INF)
 			np = world.call("push_dynamic", np, 0.9 if mount_node else radius, self)
 		if not high and not _can_go(np):
 			# meluncur di sepanjang dinding / tebing
@@ -468,6 +468,9 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		if dodge_t <= 0.0 and busy <= 0.0:
 			yaw = lerp_angle(yaw, atan2(move.x, move.z), clampf(delta * 14.0, 0.0, 1.0))
 	var gy := _ground(position.x, position.z)
+	if _has_steps():
+		var top: float = world.call("perch_at", position.x, position.z, position.y)
+		_perched = not flying and top > float(world.call("ground_at", position.x, position.z)) + 0.05 and top >= gy - 0.01
 	if not flying and not airborne and position.y - gy > 0.45 and _has_steps() and not world.call("easy_at", position.x, position.z):
 		# melangkah keluar dari tepi tinggi: jatuh
 		airborne = true
@@ -501,12 +504,16 @@ const SLOPE := 1.0        # kemiringan tertinggi yang bisa dijalani (tinggi / ja
 const PROBE := 0.6        # jarak periksa di depan kaki (m)
 var _step_say := 0
 var _step_block := false
+var _perched := false     # berdiri di atas rintangan rendah (tembok, pagar, peti)
 
 func _has_steps() -> bool:
 	return world.has_method("ground_at")
 
 func _ground(x: float, z: float) -> float:
-	return world.call("ground_at" if _has_steps() else "height_at", x, z)
+	var h: float = world.call("ground_at" if _has_steps() else "height_at", x, z)
+	if (airborne or _perched) and _has_steps():
+		h = maxf(h, world.call("perch_at", x, z, position.y))
+	return h
 
 func _can_go(np: Vector2) -> bool:
 	_step_block = false

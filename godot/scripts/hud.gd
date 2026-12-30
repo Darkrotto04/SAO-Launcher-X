@@ -190,8 +190,20 @@ var _sel_skill := ""       # skill di daftar yang dipilih untuk dipasang
 var _view_drag := -1
 var _chat: Array = []      # log [text, warna, umur]
 
+func open_desk(mode: String, shop := "") -> void:
+	if panel == "char":
+		_close_window()
+	panel = "desk"
+	move = Vector2.ZERO
+	attack_held = false
+	_touch.clear()
+	desk.call("open", mode, shop)
+
 func toggle_panel(id: String) -> void:
 	_slot_pick = -1
+	if id in ["mall", "trade"]:
+		open_desk("SHOP", "MALL" if id == "mall" else "SELL")
+		return
 	if id == "map":
 		id = "fmap"
 	if id == "fmap" and panel != "fmap":
@@ -626,6 +638,9 @@ func _draw_modals() -> void:
 		_draw_x(lay2["close"])
 
 func _press(idx: int, p: Vector2) -> void:
+	if panel == "desk" and _dlg.is_empty():
+		desk.call("press", idx, p)
+		return
 	if not _dlg.is_empty():
 		_dlg_press(idx, p)
 		queue_redraw()
@@ -722,6 +737,9 @@ func _try_pinch(idx: int, p: Vector2) -> bool:
 	return false
 
 func _release(idx: int) -> void:
+	if desk and desk.visible:
+		desk.call("release", idx)
+		return
 	if not _touch.has(idx):
 		return
 	var role: String = _touch[idx]["role"]
@@ -777,6 +795,9 @@ func _release(idx: int) -> void:
 	queue_redraw()
 
 func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
+	if desk and desk.visible:
+		desk.call("drag", idx, p, rel)
+		return
 	if _touch.has(idx) and str(_touch[idx]["role"]) in ["map", "mini"]:
 		_touch[idx]["pos"] = p
 		var role0 := str(_touch[idx]["role"])
@@ -862,6 +883,9 @@ func _process(delta: float) -> void:
 		_layout()
 	if main and mapv.ctl == null:
 		mapv.setup(self, main)
+		desk = Desk.new()
+		add_child(desk)
+		desk.call("setup", self, main)
 	if mapv.ctl and not (panel in MAP_PANELS):
 		mapv.show_panel("", Rect2())
 	if _q_ctrl:
@@ -1618,7 +1642,7 @@ func _draw_left(s: Vector2) -> void:
 			draw_rect(Rect2(x, y, 4, 40), cc)
 			_q_left_rects.append([Rect2(x, y, w, 42), str(q.get("id", ""))])
 			_txt(Vector2(x + 12, y + 17), str(q.get("title", "")), 14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_LEFT, w + 20)
-			_txt(Vector2(x + 12, y + 37), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d" % [int(q.get("prog", 0)), int(q.get("count", 1))], 12, Color(0.7, 1.0, 0.7) if done else Color(1, 1, 1, 0.75))
+			_txt(Vector2(x + 12, y + 37), ("✔ " + report_to(q)) if done else "%d / %d" % [int(q.get("prog", 0)), int(q.get("count", 1))], 12, Color(0.7, 1.0, 0.7) if done else Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, 345.0 if done else -1.0)
 			y += 45
 
 # --- panel QUEST: daftar di kiri (geser), rincian + tombol di kanan
@@ -1699,13 +1723,28 @@ func _draw_quests(s: Vector2, r: Rect2) -> void:
 	draw_multiline_string(_font, Vector2(x, r.position.y + 144), str(q.get("desc", "")), HORIZONTAL_ALIGNMENT_LEFT, w, _fs(16), 5, Color(1, 1, 1, 0.85))
 	var y := r.position.y + 262.0
 	_bar(Rect2(x, y, w, 16), float(prog) / float(cnt), Color(0.45, 0.9, 0.5) if prog >= cnt else cc, "%d / %d" % [prog, cnt])
-	for row in [["Pemberi", str(q.get("giverName", ""))], ["Tujuan", str(q.get("areaName", "")) + ("  (Floor %d)" % int(q["floor"]) if int(q.get("floor", 1)) > 1 else "")], ["Hadiah", str(q.get("reward", ""))]]:
+	var ready := prog >= cnt
+	for row in [["Pemberi", giver_place(q)], ["Lapor ke" if ready else "Tujuan", giver_place(q) if ready else str(q.get("areaName", "")) + "  (Floor %d)" % int(q.get("floor", 1))], ["Hadiah", str(q.get("reward", ""))]]:
 		y += 38.0
 		_txt(Vector2(x, y), Bridge.t(row[0]), 14, Color(0.7, 0.85, 1.0, 0.85))
-		draw_multiline_string(_font, Vector2(x + 100, y), row[1], HORIZONTAL_ALIGNMENT_LEFT, w - 100, _fs(15), 2, Color(1, 1, 1))
+		draw_multiline_string(_font, Vector2(x + 100, y), row[1], HORIZONTAL_ALIGNMENT_LEFT, w - 100, _fs(15), 2, Color(0.6, 1.0, 0.65) if row[0] == "Lapor ke" else Color(1, 1, 1))
 	_pill(_q_btn(s, 0), Bridge.t("LAPOR KE NPC") if prog >= cnt else Bridge.t("JALAN KE TUJUAN"), true)
 	if not bool(q.get("main", false)):
 		_pill(_q_btn(s, 1), Bridge.t("BATALKAN QUEST"), false)
+
+## "Petani Rowan · Kota Sundaland (Floor 1)". Tetua ada di setiap kota, jadi kota yang sedang dikunjungi pun bisa.
+func giver_place(q: Dictionary) -> String:
+	var city := str(q.get("giverCity", ""))
+	var fl := int(q.get("giverFloor", 1))
+	if str(q.get("giver", "")) == "elder":
+		var here := str(main.get("area_id"))
+		if main.call("in_city") and Bridge.session.get("npcs", {}).has(here):
+			return "%s · %s" % [str(q.get("giverName", "")), Areas.display_name(here)]
+		return "%s · %s %s" % [str(q.get("giverName", "")), city, Bridge.t("(atau kota mana pun)")]
+	return str(q.get("giverName", "")) + (" · %s (Floor %d)" % [city, fl] if city != "" else "")
+
+func report_to(q: Dictionary) -> String:
+	return Bridge.t("Lapor ke %s") % giver_place(q).split(" (")[0]
 
 func _draw_q_list() -> void:
 	if panel != "quest":
@@ -1721,7 +1760,7 @@ func _draw_q_list() -> void:
 		_round(_q_ctrl, Rect2(0, y, _q_ctrl.size.x - 4, 54), Color(cc.r * 0.3, cc.g * 0.3, cc.b * 0.35, 0.95) if on else Color(0.08, 0.13, 0.21, 0.9), Color(cc.r, cc.g, cc.b, 0.7 if on else 0.25), 9)
 		_round(_q_ctrl, Rect2(5, y + 11, 4, 32), cc, Color(0, 0, 0, 0), 2)
 		_q_ctrl.draw_string(_font, Vector2(20, y + 24), str(q.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, _q_ctrl.size.x - 34, _fs(17), Color(1, 1, 1))
-		_q_ctrl.draw_string(_font, Vector2(20, y + 44), ("✔ " + Bridge.t("Selesai · lapor ke NPC")) if done else "%d / %d · %s" % [int(q.get("prog", 0)), int(q.get("count", 1)), str(q.get("areaName", ""))], HORIZONTAL_ALIGNMENT_LEFT, _q_ctrl.size.x - 34, _fs(11), Color(0.6, 1.0, 0.65) if done else Color(1, 1, 1, 0.7))
+		_q_ctrl.draw_string(_font, Vector2(20, y + 44), ("✔ " + report_to(q)) if done else "%d / %d · %s" % [int(q.get("prog", 0)), int(q.get("count", 1)), str(q.get("areaName", ""))], HORIZONTAL_ALIGNMENT_LEFT, _q_ctrl.size.x - 34, _fs(11), Color(0.6, 1.0, 0.65) if done else Color(1, 1, 1, 0.7))
 
 func _section(p: Vector2, w: float, title: String, col: Color) -> void:
 	draw_rect(Rect2(p, Vector2(w, 25)), Color(0.02, 0.04, 0.08, 0.35))
@@ -2691,7 +2730,7 @@ func _fmt_num(v: int) -> String:
 	return ("-" if v < 0 else "") + t + out
 
 func _draw_panel(s: Vector2, p: Node3D) -> void:
-	if panel == "":
+	if panel == "" or panel == "desk":
 		return
 	if panel == "char":
 		_draw_window(s, p)
@@ -2770,33 +2809,6 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		_txt(Vector2(r.position.x + 24, r.end.y - 38), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
 		# kredit aset (wajib untuk CC BY)
 		_txt(Vector2(r.position.x + 24, r.end.y - 16), "Credits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0) · Creatures: Grab3D (CC0) · Characters: VRoid samples (CC0)", 11, Color(1, 1, 1, 0.45))
-	elif panel == "mall":
-		_txt(r.position + Vector2(20, 34), Bridge.t("MALL") + "  ·  Gold %d" % int(main.get("gold")), 22, GOLD)
-		var offers: Array = main.call("mall_offers")
-		for i in offers.size():
-			var o: Dictionary = offers[i]
-			var cell := _grid_cell(s, i, 2, 92)
-			_card(cell)
-			var t2 := _icon(str(o.get("icon", "plus")))
-			if t2:
-				draw_texture_rect(t2, Rect2(cell.position + Vector2(10, 12), Vector2(64, 64)), false)
-			_txt(cell.position + Vector2(86, 30), str(o["name"]), 17, Color(1, 1, 1))
-			_txt(cell.position + Vector2(86, 52), str(o.get("desc", "")), 12, Color(1, 1, 1, 0.65))
-			var buy := _buy_rect(cell)
-			_pill(buy, "%d G" % int(o["price"]), int(main.get("gold")) >= int(o["price"]))
-	elif panel == "trade":
-		_txt(r.position + Vector2(20, 34), Bridge.t("DAGANG · jual barang ke pedagang") + "  ·  Gold %d" % int(main.get("gold")), 20, GOLD)
-		var ids2: Array = main.call("sellable_ids")
-		if ids2.is_empty():
-			_txt(r.position + Vector2(24, 90), Bridge.t("Tidak ada barang yang bisa dijual."), 15, Color(1, 1, 1, 0.6))
-		for i in ids2.size():
-			var id2: String = ids2[i]
-			var cell2 := _grid_cell(s, i, 2, 64)
-			_card(cell2)
-			_txt(cell2.position + Vector2(14, 26), "%s  ×%d" % [Bridge.item_name(id2), _bag_n(id2)], 16, Color(1, 1, 1))
-			_txt(cell2.position + Vector2(14, 48), "%s %d G" % [Bridge.t("Harga jual"), int(main.call("sell_price", id2))], 12, Color(1, 0.9, 0.6))
-			_pill(_sell_rect(cell2, 0), Bridge.t("JUAL 1"), true)
-			_pill(_sell_rect(cell2, 1), Bridge.t("SEMUA"), true)
 	elif panel == "event":
 		_txt(r.position + Vector2(20, 34), Bridge.t("EVENT · Hadiah Login Harian"), 22, GOLD)
 		var ev: Dictionary = main.call("event_state")
@@ -2893,12 +2905,6 @@ func _grid_cell(s: Vector2, i: int, cols: int, h: float) -> Rect2:
 	var cw := (r.size.x - 40.0 - (cols - 1) * 12.0) / cols
 	return Rect2(r.position.x + 20 + (i % cols) * (cw + 12.0), r.position.y + 60 + (i / cols) * (h + 10.0), cw, h)
 
-func _buy_rect(cell: Rect2) -> Rect2:
-	return Rect2(cell.end.x - 112, cell.position.y + cell.size.y * 0.5 - 20, 100, 40)
-
-func _sell_rect(cell: Rect2, k: int) -> Rect2:
-	return Rect2(cell.end.x - 196 + k * 96, cell.position.y + cell.size.y * 0.5 - 18, 88, 36)
-
 func _event_cell(s: Vector2, i: int) -> Rect2:
 	var r := _panel_rect(s)
 	var cw := (r.size.x - 40.0 - 6 * 8.0) / 7.0
@@ -2943,24 +2949,6 @@ func _panel_press(p: Vector2) -> bool:
 				if _opt_rect(s, row, k, opts.size()).has_point(p):
 					main.call("apply_setting", def[0], opts[k][0])
 					return true
-		return true
-	if panel == "mall":
-		var offers: Array = main.call("mall_offers")
-		for i in offers.size():
-			if _buy_rect(_grid_cell(s, i, 2, 92)).has_point(p):
-				main.call("mall_buy", i)
-				return true
-		return true
-	if panel == "trade":
-		var ids2: Array = main.call("sellable_ids")
-		for i in ids2.size():
-			var cell2 := _grid_cell(s, i, 2, 64)
-			if _sell_rect(cell2, 0).has_point(p):
-				main.call("sell_item", ids2[i], 1)
-				return true
-			if _sell_rect(cell2, 1).has_point(p):
-				main.call("sell_item", ids2[i], _bag_n(ids2[i]))
-				return true
 		return true
 	if panel == "event":
 		if _claim_rect(s).has_point(p):
@@ -3394,6 +3382,8 @@ const Floors = preload("res://scripts/floors.gd")
 const MAP_PANELS := ["lmap", "fmap", "wmap"]
 const MapView = preload("res://scripts/mapview.gd")
 var mapv := MapView.new()
+const Desk = preload("res://scripts/desk.gd")
+var desk: Control = null       # jendela toko, gudang, dan lelang
 var _map_a := 1.0
 
 func _open_floors() -> int:

@@ -3,15 +3,16 @@ package com.aincrad.launcher.world3d
 import com.aincrad.launcher.data.repository.CharacterRepository
 import com.aincrad.launcher.data.repository.QuestUpdate
 import com.aincrad.launcher.domain.model.ActiveQuest
+import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.ClassBranch
 import com.aincrad.launcher.domain.model.ClassRanks
 import com.aincrad.launcher.domain.model.Companions
-import com.aincrad.launcher.domain.model.EquipSlot
+import com.aincrad.launcher.domain.model.Gender
+import com.aincrad.launcher.domain.model.HairStyle
 import com.aincrad.launcher.domain.model.ItemCatalog
-import com.aincrad.launcher.domain.model.ItemDef
 import com.aincrad.launcher.domain.model.JobTrials
 import com.aincrad.launcher.domain.model.Mounts
 import com.aincrad.launcher.domain.model.PetGears
@@ -19,14 +20,13 @@ import com.aincrad.launcher.domain.model.PetProgress
 import com.aincrad.launcher.domain.model.Pets
 import com.aincrad.launcher.domain.model.QuestDef
 import com.aincrad.launcher.domain.model.QuestType
+import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.Rarity
 import com.aincrad.launcher.domain.model.RedeemKind
 import com.aincrad.launcher.domain.model.ScrollSkill
 import com.aincrad.launcher.domain.model.SecretClass
 import com.aincrad.launcher.domain.model.SideQuests
-import com.aincrad.launcher.domain.model.canUse
 import com.aincrad.launcher.domain.model.formatAmount
-import com.aincrad.launcher.domain.model.jobLabel
 import com.aincrad.launcher.ui.i18n.ln
 import com.aincrad.launcher.ui.i18n.tr
 import com.aincrad.launcher.ui.world.CITY_CHAIN
@@ -58,10 +58,12 @@ internal object NpcScripts {
         /** Perintah untuk dunia 3D: go (jalan ke area), warp (teleport), arena, heal, map. */
         val cmd: JSONObject? = null, /** Kotak isian teks (kode kupon); isinya dikirim sebagai input. */ val input: String = "",
         val close: Boolean = false,
+        /** Isi jendela transaksi (toko, gudang, lelang); lihat [EconomyDesk]. */ val desk: JSONObject? = null,
     ) {
         fun json(): JSONObject {
             val o = JSONObject().put("toast", toast)
             cmd?.let { o.put("cmd", it) }
+            desk?.let { o.put("desk", it) }
             if (!close) o.put("page", JSONObject().put("text", text).put("input", input).put("opts", JSONArray().also { a ->
                 opts.forEach { a.put(JSONObject().put("l", it.label).put("p", it.pick).put("s", it.sub).put("on", it.on).put("c", String.format("%06X", it.col and 0xFFFFFF))) }
             }))
@@ -88,7 +90,9 @@ internal object NpcScripts {
 
     /** Layanan yang di mode 2D hanya ada di Floor 2-3; di dunia 3D tersedia di setiap kota Floor 1. */
     private fun extraNpcs(city: WorldArea): List<CityNpc> = npcsFor(WorldArea.ARCHOS).filter { it.role in setOf(NpcRole.BANK, NpcRole.MAIL, NpcRole.TEMPLE) } +
-        npcsFor(WorldArea.URBUS).filter { it.role == NpcRole.TAVERN }
+        npcsFor(WorldArea.URBUS).filter { it.role == NpcRole.TAVERN } + AUCTIONEER
+
+    private val AUCTIONEER = CityNpc(NpcRole.AUCTION, "Juru Lelang Arya", AvatarLook(Race.HUMAN, CharClass.ARCHER, Gender.MALE, hairColor = 0, outfitColor = 6, skinTone = 1, hairStyle = HairStyle.PONYTAIL), 0f, 0f)
 
     fun idOf(n: CityNpc): String = when {
         n.role == NpcRole.QUEST -> "elder"
@@ -155,9 +159,12 @@ internal object NpcScripts {
     private fun giverName(key: String) = tr(if (key == "elder") "Tetua" else SideQuests.giver(key)?.name ?: "Tetua")
     private fun areaOf(name: String) = WorldArea.entries.firstOrNull { it.name == name }
 
+    /** Tempat pemberi quest (Tetua ada di semua kota; kota utamanya Sundaland). */
+    private fun giverArea(key: String): WorldArea = areaOf(SideQuests.giver(key)?.city ?: "TOWN") ?: WorldArea.TOWN
+
     /** Area tujuan quest (tempat berburu, mencari, atau NPC tujuan; bila siap = tempat pemberi quest). */
     private fun goal(q: ActiveQuest): WorldArea = when {
-        q.ready -> areaOf(SideQuests.giver(q.def.giver)?.city ?: "TOWN") ?: WorldArea.TOWN
+        q.ready -> giverArea(q.def.giver)
         q.def.type == QuestType.MEET || q.def.type == QuestType.DELIVER -> areaOf(SideQuests.giver(q.def.targetId)?.city ?: "TOWN") ?: WorldArea.TOWN
         q.def.type == QuestType.FIND -> FieldRegions.findSpots[q.def.targetId]?.first ?: WorldArea.PLAINS
         else -> questArea(q.def.targetId, q.def.type)
@@ -169,6 +176,7 @@ internal object NpcScripts {
         return JSONObject().put("sx", (spot?.x ?: 0.5f).toDouble()).put("sy", (spot?.y ?: 0.5f).toDouble()).put("id", q.def.id).put("title", tr(q.def.title)).put("desc", tr(q.def.description)).put("type", q.def.type.name)
             .put("target", q.def.targetId).put("prog", q.progress).put("count", q.def.count).put("cat", q.category.name).put("ready", q.ready)
             .put("giver", q.def.giver).put("giverName", giverName(q.def.giver)).put("area", a.name).put("areaName", tr(a.label)).put("floor", a.floor)
+            .put("giverArea", giverArea(q.def.giver).name).put("giverCity", tr(giverArea(q.def.giver).label)).put("giverFloor", giverArea(q.def.giver).floor)
             .put("reward", reward(q.def)).put("lv", q.def.minLevel).put("main", q.main).put("lvNow", c.level)
     }
 
@@ -187,12 +195,13 @@ internal object NpcScripts {
         if (first) {
             // berbicara memajukan quest TEMUI / ANTAR yang menuju NPC ini
             val up = repo.reportQuestAction(QuestType.MEET, npc) + repo.reportQuestAction(QuestType.DELIVER, npc)
-            up.lastOrNull { it.ready }?.let { toast = ln("Target \"${tr(it.quest.title)}\" tercapai! Lapor ke ${giverName(it.quest.giver)}.", "\"${tr(it.quest.title)}\" done! Report to ${giverName(it.quest.giver)}.") }
+            up.lastOrNull { it.ready }?.let { toast = ln("Target \"${tr(it.quest.title)}\" tercapai! Lapor ke ${giverName(it.quest.giver)} di ${tr(giverArea(it.quest.giver).label)}.", "\"${tr(it.quest.title)}\" done! Report to ${giverName(it.quest.giver)} in ${tr(giverArea(it.quest.giver).label)}.") }
         }
         val op = pick.substringBefore(":").ifBlank { "root" }
         val arg = pick.substringAfter(":", "")
         val r = when {
             op == "bye" || npc == "SYNC" -> Reply(close = true)
+            npc == "DESK" -> EconomyDesk.run(repo, city, areaOf(areaName)?.city == true, pick, input)
             npc == "elder" -> elder(repo, op, arg)
             npc.startsWith("ROLE:") -> role(repo, NpcRole.entries.firstOrNull { it.name == npc.removePrefix("ROLE:") } ?: NpcRole.GUIDE, city, op, arg, input)
             else -> giver(repo, npc, op, arg)
@@ -423,116 +432,36 @@ internal object NpcScripts {
     // ---------------------------------------------------------------- layanan kota
 
     private suspend fun role(repo: CharacterRepository, role: NpcRole, city: WorldArea, op: String, arg: String, input: String): Reply = when (role) {
-        NpcRole.SMITH -> smith(repo, city, op, arg)
-        NpcRole.ALCHEMIST -> goodsShop(repo, op, arg)
+        NpcRole.SMITH -> desk("SHOP", "SMITH")
+        NpcRole.ALCHEMIST -> desk("SHOP", "ALCHEMIST")
         NpcRole.MERCHANT -> merchant(repo, op, arg, input)
         NpcRole.STABLE, NpcRole.PET -> stable(repo, op, arg)
         NpcRole.GUARD -> guard(op, arg, repo.now(), city)
         NpcRole.CLASS -> classMaster(repo, if (op == "root") "class" else op, arg).let { r -> if (op == "root" || op == "class") Reply(r.text, r.opts.filter { it.pick != "root" }, r.toast) else r }
         NpcRole.TELEPORT, NpcRole.AIRSHIP -> teleport(repo, city, op, arg)
         NpcRole.TAVERN -> tavern(repo, op, arg)
-        NpcRole.BANK -> bank(repo, op, arg)
+        NpcRole.BANK -> desk("STORE")
+        NpcRole.AUCTION -> desk("AUCTION")
         NpcRole.MAIL -> mail(repo, op)
         NpcRole.TEMPLE -> temple(repo, op)
         else -> Reply(ln("Senang bertemu denganmu!", "Nice to meet you!"))
     }
 
-    private fun stats(i: ItemDef) = buildList {
-        if (i.attack > 0) add("ATK +${i.attack}")
-        if (i.defense > 0) add("DEF +${i.defense}")
-        i.bonus.forEach { (s, v) -> add("${s.name} ${if (v > 0) "+" else ""}$v") }
-    }.joinToString(" · ")
-
-    private fun price(i: ItemDef) = if (i.price <= 0 && i.diamondPrice > 0) "${g(i.diamondPrice)} Diamond" else "${g(i.price)} Gold"
-    private fun canPay(i: ItemDef, c: CharacterState) = if (i.price <= 0 && i.diamondPrice > 0) c.diamond >= i.diamondPrice else c.col >= i.price
-
-    private suspend fun smith(repo: CharacterRepository, city: WorldArea, op: String, arg: String): Reply {
-        var toast = ""
-        when (op) {
-            "buyok" -> {
-                val i = ItemCatalog.get(arg)
-                toast = repo.buyEquipment(arg, (i?.price ?: 0) <= 0)?.let { tr(it) } ?: (ln("Dibeli: ", "Bought: ") + tr(i?.name ?: ""))
-                if (i != null) return itemPage(repo.now(), i, "buy:${i.slot.name}", toast)
-            }
-            "wear" -> {
-                toast = repo.equip(arg)?.let { tr(it) } ?: (ln("Dipakai: ", "Equipped: ") + tr(ItemCatalog.get(arg)?.name ?: ""))
-                ItemCatalog.get(arg)?.let { return itemPage(repo.now(), it, "buy:${it.slot.name}", toast) }
-            }
-            "item" -> ItemCatalog.get(arg)?.let { return itemPage(repo.now(), it, "buy:${it.slot.name}", "") }
-            "buy" -> {
-                val c = repo.now()
-                val slot = EquipSlot.entries.firstOrNull { it.name == arg } ?: EquipSlot.WEAPON
-                val l = (city.tiers.flatMap { ItemCatalog.tierItems(it) } + ItemCatalog.goldShop).filter { it.slot == slot }.distinctBy { it.id }
-                    .sortedWith(compareBy({ !c.canUse(it) }, { it.requiredLevel > c.level }, { it.requiredLevel }, { it.rarity.ordinal })).take(60)
-                return Reply(ln("Pilih barang. Yang cocok untuk job-mu ada di atas.", "Pick an item. Those that fit your job come first."), l.map {
-                    Opt(tr(it.name), "item:${it.id}", (if (it.id in c.ownedItems) ln("Dimiliki", "Owned") else price(it)) + " · LV ${it.requiredLevel} · " + stats(it) + if (c.canUse(it)) "" else " · " + tr(it.jobLabel()), col = it.rarity.hex())
-                } + back())
-            }
-            "bulk" -> return Reply(close = true, cmd = JSONObject().put("sell", true))
-        }
-        val c = repo.now()
-        return Reply(
-            ln("Hei ${c.name}! Butuh pedang yang lebih tajam? Tier ${city.tiers.first}-${city.tiers.last} tersedia di sini.", "Hey ${c.name}! Need a sharper blade? Tier ${city.tiers.first}-${city.tiers.last} in stock.") + "\nGold ${g(c.col)}",
-            EquipSlot.entries.map { Opt(ln("Beli ", "Buy ") + tr(it.label), "buy:${it.name}", c.equipped[it]?.let { id -> ln("Dipakai: ", "Wearing: ") + tr(ItemCatalog.get(id)?.name ?: "-") } ?: ln("Slot kosong", "Empty slot"), col = BLUE) } +
-                Opt(ln("Jual perlengkapan", "Sell equipment"), "bulk", ln("Pilih banyak sekaligus, ada filter kualitas", "Pick many at once, with a quality filter"), col = AMBER), toast,
-        )
-    }
-
-    private fun itemPage(c: CharacterState, i: ItemDef, from: String, toast: String): Reply {
-        val cur = c.equipped[i.slot]?.let { ItemCatalog.get(it) }
-        val owned = i.id in c.ownedItems
-        val worn = cur?.id == i.id
-        val text = "${tr(i.name)} · ${i.rarity.label} · LV ${i.requiredLevel}\n${stats(i)}\n" + (if (cur != null && !worn) ln("Dipakai sekarang: ", "Wearing now: ") + "${tr(cur.name)} (${stats(cur)})\n" else "") + tr(i.description)
-        val o = ArrayList<Opt>()
-        if (!owned) o += Opt(ln("Beli", "Buy"), "buyok:${i.id}", price(i), on = canPay(i, c), col = GREEN)
-        else if (!worn) o += Opt(ln("Pakai", "Equip"), "wear:${i.id}", on = c.canUse(i) && c.level >= i.requiredLevel, col = GREEN)
-        o += back(from)
-        return Reply(text, o, toast)
-    }
-
-    private suspend fun goodsShop(repo: CharacterRepository, op: String, arg: String): Reply {
-        var toast = ""
-        if (op == "buyok") {
-            val (id, n) = arg.split("*")
-            toast = repo.buyGood(id, n.toInt())?.let { tr(it) } ?: "+$n ${tr(BagItems.names[id] ?: id)}"
-        }
-        val c = repo.now()
-        val pick = if (op == "good") arg else if (op == "buyok") arg.substringBefore("*") else ""
-        BagItems.get(pick)?.let { gd ->
-            return Reply(
-                "${tr(gd.name)}\n${tr(gd.description)}\n" + ln("Di tas: ${c.bag[pick] ?: 0} · Gold ${g(c.col)}", "In bag: ${c.bag[pick] ?: 0} · Gold ${g(c.col)}"),
-                listOf(1, 10, 50, 100).map { n -> Opt(ln("Beli $n", "Buy $n"), "buyok:$pick*$n", "${g(gd.buyPrice * n)} Gold", on = c.col >= gd.buyPrice * n, col = GREEN) } + back(), toast,
-            )
-        }
-        return Reply(ln("Selamat datang, ${c.name}. Ramuan segar, dari Potion sampai Elixir.", "Welcome, ${c.name}. Fresh brews, from Potions to Elixirs.") + "\nGold ${g(c.col)}",
-            BagItems.goods.filter { it.buyPrice > 0 }.map { gd -> Opt(tr(gd.name), "good:${gd.id}", "${g(gd.buyPrice)} Gold · LV ${gd.minLevel} · ${tr(gd.description)}", on = c.level >= gd.minLevel, col = gd.color) }, toast)
-    }
+    /** Buka jendela transaksi 3D (toko, gudang, lelang) menggantikan dialog. */
+    private fun desk(mode: String, shop: String = "") = Reply(close = true, cmd = JSONObject().put("desk", mode).put("shop", shop))
 
     private suspend fun merchant(repo: CharacterRepository, op: String, arg: String, input: String): Reply {
         var toast = ""
         when (op) {
-            "bulk" -> return Reply(close = true, cmd = JSONObject().put("sell", true))
-            "matok" -> { val (id, n) = arg.split("*"); toast = repo.sellGood(id, n.toInt())?.let { "+${g(it)} Gold" } ?: ln("Stok kurang.", "Not enough stock.") }
-            "premok" -> toast = repo.buyEquipment(arg, true)?.let { tr(it) } ?: (ln("Dibeli: ", "Bought: ") + tr(ItemCatalog.get(arg)?.name ?: ""))
-            "dia" -> toast = if (repo.exchangeDiamond(arg.toLong())) "+${g(arg.toLong() * 1000)} Gold" else ln("Diamond tidak cukup.", "Not enough Diamond.")
+            "shop" -> return desk("SHOP", "MERCHANT")
+            "auction" -> return desk("AUCTION")
             "code" -> return Reply(ln("Ketik kode kupon, lalu pilih jenisnya.", "Type a coupon code, then pick its kind."), RedeemKind.entries.map { Opt(ln("Tukar kode ${it.label}", "Redeem ${it.label} code"), "redeem:${it.name}", col = AMBER) } + back(), input = ln("Kode kupon", "Coupon code"))
             "redeem" -> toast = tr(repo.redeem(input, RedeemKind.entries.first { it.name == arg }))
         }
         val c = repo.now()
-        if (op == "mats" || op == "matok") {
-            val l = c.bag.filter { it.value > 0 }.mapNotNull { (id, n) -> BagItems.get(id)?.let { it to n } }.sortedBy { it.first.kind.ordinal }
-            return Reply(if (l.isEmpty()) ln("Tasmu kosong.", "Your bag is empty.") else ln("Jual barang tas. Potion ikut terdaftar, hati-hati.", "Sell bag items. Potions are listed too, be careful."), l.flatMap { (gd, n) ->
-                listOfNotNull(Opt(ln("Jual 1 ", "Sell 1 ") + tr(gd.name), "matok:${gd.id}*1", "+${g(gd.sellPrice)} Gold · " + ln("punya $n", "have $n"), col = AMBER),
-                    if (n > 1) Opt(ln("Jual semua ", "Sell all ") + tr(gd.name), "matok:${gd.id}*$n", "+${g(gd.sellPrice * n)} Gold", col = AMBER) else null)
-            } + back(), toast)
-        }
-        if (op == "prem" || op == "premok") return Reply(ln("Barang premium. ", "Premium goods. ") + "Diamond ${g(c.diamond)}", ItemCatalog.premiumShop.map {
-            Opt(tr(it.name), "premok:${it.id}", (if (it.id in c.ownedItems) ln("Dimiliki", "Owned") else "${g(it.diamondPrice)} Diamond") + " · LV ${it.requiredLevel} · ${stats(it)}", on = it.id !in c.ownedItems && c.diamond >= it.diamondPrice, col = it.rarity.hex())
-        } + back(), toast)
-        if (op == "change" || op == "dia") return Reply("1 Diamond = ${g(1000)} Gold\nDiamond ${g(c.diamond)} · Gold ${g(c.col)}", listOf(1L, 10L, 100L, 1000L).map { Opt(ln("Tukar $it Diamond", "Exchange $it Diamond"), "dia:$it", "+${g(it * 1000)} Gold", on = c.diamond >= it, col = AMBER) } + back(), toast)
         return Reply(ln("Wah, ${c.name}! Mau jual hasil buruan atau lihat barang langka?", "Ah, ${c.name}! Selling your haul, or after something rare?"), listOf(
-            Opt(ln("Jual bahan & barang tas", "Sell materials & bag items"), "mats", col = AMBER), Opt(ln("Jual perlengkapan", "Sell equipment"), "bulk", ln("Pilih banyak sekaligus, ada filter kualitas", "Pick many at once, with a quality filter"), col = AMBER),
-            Opt(ln("Barang premium", "Premium goods"), "prem", "Diamond ${g(c.diamond)}", col = BLUE), Opt(ln("Tukar Diamond ke Gold", "Exchange Diamond for Gold"), "change", col = BLUE),
+            Opt(ln("Beli & jual", "Buy & sell"), "shop", ln("Harga pedagang, langsung jadi Gold", "Merchant prices, paid at once"), col = AMBER),
+            Opt(ln("Balai Lelang", "Auction House"), "auction", ln("Harga lebih tinggi, menunggu pembeli", "Better prices, but you wait for a buyer"), col = BLUE),
             Opt(ln("Tukar kode kupon", "Redeem a coupon code"), "code", col = VIOLET),
         ), toast)
     }
@@ -658,18 +587,6 @@ internal object NpcScripts {
         }
         return Reply(ln("Selamat datang di Kedai Petualang, ${c.name}! Party ${active.size}/${Companions.MAX}.", "Welcome to the Adventurers' Tavern, ${c.name}! Party ${active.size}/${Companions.MAX}.") + if (c.level < Companions.MIN_LEVEL) ln("\nButuh LV ${Companions.MIN_LEVEL} untuk merekrut.", "\nLV ${Companions.MIN_LEVEL} needed to recruit.") else "",
             Companions.all.map { x -> Opt(x.name + " · " + tr(x.role.label), "see:${x.id}", when { x.id in active -> ln("Di party", "In the party"); x.id in c.ownedCompanions -> ln("Pengawal tetap", "Permanent guard"); else -> tr(x.title) }, col = if (x.id in active) GREEN else BLUE) }, toast)
-    }
-
-    private suspend fun bank(repo: CharacterRepository, op: String, arg: String): Reply {
-        var toast = ""
-        if (op == "in") toast = repo.bankDeposit(arg.toLong())?.let { tr(it) } ?: ln("Disetor ", "Deposited ") + g(arg.toLong()) + " Gold"
-        if (op == "out") toast = repo.bankWithdraw(arg.toLong())?.let { tr(it) } ?: ln("Ditarik ", "Withdrew ") + g(arg.toLong()) + " Gold"
-        val c = repo.now()
-        val b = repo.bankGold.first()
-        val sizes = listOf(1_000L, 10_000L, 100_000L, 1_000_000L)
-        return Reply(ln("Brankas akun dipakai bersama semua karaktermu.", "The account vault is shared by all your characters.") + ln("\nBrankas ${g(b)} · Tas ${g(c.col)} Gold", "\nVault ${g(b)} · Bag ${g(c.col)} Gold"),
-            sizes.filter { it <= c.col }.map { Opt(ln("Setor ", "Deposit ") + g(it), "in:$it", col = GREEN) } + (if (c.col > 0) listOf(Opt(ln("Setor semua", "Deposit all"), "in:${c.col}", g(c.col), col = GREEN)) else emptyList()) +
-                sizes.filter { it <= b }.map { Opt(ln("Tarik ", "Withdraw ") + g(it), "out:$it", col = BLUE) } + (if (b > 0) listOf(Opt(ln("Tarik semua", "Withdraw all"), "out:$b", g(b), col = BLUE)) else emptyList()), toast)
     }
 
     private suspend fun mail(repo: CharacterRepository, op: String): Reply {

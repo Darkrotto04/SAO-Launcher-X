@@ -117,11 +117,12 @@ enum class NpcRole(val title: String) {
     TELEPORT("Teleport Antar Kota"),
     TAVERN("Kedai Petualang · Rekrut Party"),
     MAIL("Kotak Surat & Kurir"),
-    BANK("Bank & Brankas Akun"),
+    BANK("Gudang Kota & Simpanan Gold"),
     TEMPLE("Kuil Cahaya · Berkat"),
     PET("Pet & Roh Pendamping"),
     AIRSHIP("Kapal Udara & Pelayaran"),
     GUILD("Guild & Perang Wilayah"),
+    AUCTION("Balai Lelang"),
 }
 
 internal data class CityNpc(val role: NpcRole, val name: String, val look: AvatarLook, val x: Float, val y: Float, val key: String = "", val title: String? = null) {
@@ -623,6 +624,7 @@ internal fun NpcDialog(
             NpcRole.PET -> "Halo $who! Telur roh dan pet kecil di taman ini menunggu tuan baru."
             NpcRole.AIRSHIP -> "Ahoy, $who! Kapal udaraku terbang ke kota mana pun yang sudah kau temukan, termasuk lantai bawah."
             NpcRole.GUILD -> "Salam, $who. Benteng Guild ini pusat aliansi dan perang wilayah Wilwatikta."
+            NpcRole.AUCTION -> "Selamat datang di Balai Lelang, $who."
         }
         Text(greet, style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
         Spacer(Modifier.height(4.dp))
@@ -706,6 +708,7 @@ internal fun NpcDialog(
                 TeleportContent(city, character, onTeleport)
             }
             NpcRole.GUILD -> GuildContent(character, onArena)
+            NpcRole.AUCTION -> DialogText("Lelang dibuka di dunia 3D.")
         }
     }
 }

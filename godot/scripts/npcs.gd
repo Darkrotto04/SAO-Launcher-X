@@ -92,7 +92,10 @@ func _place_city(list: Array) -> void:
 			continue
 		var service := id == "elder" or id.begins_with("ROLE:") or bool(e.get("board", false)) or id.begins_with("mayor_")
 		var spot := Vector2.INF
-		if service or pts.is_empty():
+		if id == "ROLE:TELEPORT" and not (tw.tele as Dictionary).is_empty():
+			# penjaga kristal berdiri di pelatarannya sendiri
+			spot = tw.Monument._g(tw.tele["p"], tw.tele["dir"], Vector2(0.44, 0.30) * float(tw.tele["r"]))
+		elif service or pts.is_empty():
 			# petugas layanan mengelilingi alun-alun
 			for tries in 90:
 				var r := 13.0 + float(tries / 14) * 4.5

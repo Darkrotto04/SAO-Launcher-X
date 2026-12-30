@@ -717,6 +717,42 @@ class CharacterRepository(context: Context) {
         return error
     }
 
+    // ---------------- Gudang & Balai Lelang (tingkat akun) ----------------
+
+    /** Data akun (JSON) yang dipakai bersama semua slot karakter. [key]: "store" (gudang) atau "auction". */
+    suspend fun account(key: String): org.json.JSONObject =
+        runCatching { org.json.JSONObject(ctx.slotStore.data.first()[stringPreferencesKey("acct_$key")] ?: "{}") }.getOrDefault(org.json.JSONObject())
+
+    suspend fun setAccount(key: String, data: org.json.JSONObject) {
+        ctx.slotStore.edit { it[stringPreferencesKey("acct_$key")] = data.toString() }
+    }
+
+    /** Bayar [amount] Gold. false = Gold kurang, tidak ada yang berubah. */
+    suspend fun pay(amount: Long): Boolean {
+        var ok = false
+        store.edit { prefs ->
+            val bal = prefs[KEY_COL] ?: 0L
+            if (amount >= 0L && bal >= amount) { prefs[KEY_COL] = bal - amount; ok = true }
+        }
+        return ok
+    }
+
+    /** Keluarkan [n] barang tumpukan dari tas. */
+    suspend fun takeGood(id: String, n: Int): Boolean = n > 0 && changeBag(id, -n) >= 0
+
+    /** Keluarkan perlengkapan dari tas; yang sedang dipakai tidak bisa. */
+    suspend fun takeGear(id: String): Boolean {
+        var ok = false
+        store.edit { prefs ->
+            val owned = decodeOwned(prefs)
+            if (id in owned && id !in decodeEquipped(prefs).values) {
+                prefs[KEY_OWNED] = (owned - id).joinToString(",")
+                ok = true
+            }
+        }
+        return ok
+    }
+
     // ---------------- Layanan Wilwatikta ----------------
 
     /** Gold di Brankas Akun (bersama untuk semua slot karakter). */
@@ -1415,10 +1451,10 @@ class CharacterRepository(context: Context) {
         val KEY_HAIRSTYLE = stringPreferencesKey("hair_style")
         val KEY_BAG = stringPreferencesKey("bag")
         val KEY_BAG_UP = intPreferencesKey("bag_up")
-        const val BAG_FULL = "Tas penuh. Jual, buang, atau perluas tas dulu."
+        const val BAG_FULL = com.aincrad.launcher.domain.model.BagRules.FULL
         val KEY_DIAMOND = longPreferencesKey("diamond")
         val KEY_REDEEMED = stringPreferencesKey("redeemed_codes")
-        const val DIAMOND_TO_GOLD = 1_000L
+        const val DIAMOND_TO_GOLD = ItemCatalog.DIAMOND_TO_GOLD
         const val SLOT_COUNT = 3
         val KEY_NAME = stringPreferencesKey("character_name")
         val KEY_QUEST_INDEX = intPreferencesKey("quest_index")

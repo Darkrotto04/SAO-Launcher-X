@@ -159,6 +159,7 @@ func _ready() -> void:
 		start = _smoke_order[0]
 	if not Areas.is_field(start) and not Areas.is_city(start):
 		start = "PLAINS"
+	save_area = str(Bridge.session.get("save", ""))
 	load_area(start, "")
 	var note := str(Bridge.session.get("notice", ""))
 	if note != "":
@@ -226,11 +227,8 @@ func load_area(id: String, from: String) -> void:
 	npcs.enter(world, id)
 	# posisi awal: di gerbang asal (masuk dari area tetangga) atau alun-alun
 	var hub: Vector3 = world.get("hub")
-	var at := hub
-	if world.get("town") != null:
-		at = hub + Vector3(0, 0, 30.0)   # di depan air mancur alun-alun
-		at.y = world.call("height_at", at.x, at.z)
-	var face := 0.0
+	var at: Vector3 = world.call("spawn_at")      # titik simpan: pelataran teleport / altar
+	var face := atan2(hub.x - at.x, hub.z - at.z)
 	for g in world.get("gates"):
 		if g["id"] == from:
 			var gp: Vector3 = g["pos"]
@@ -239,13 +237,6 @@ func load_area(id: String, from: String) -> void:
 			inward = inward.normalized()
 			at = gp + inward * (GATE_R + 5.0)
 			face = atan2(inward.x, inward.z)
-	if from == "":
-		var g0: Array = world.get("gates")
-		if not g0.is_empty():
-			var d: Vector3 = g0[0]["pos"] - hub
-			face = atan2(d.x, d.z)
-	if from == "" and world.get("town") != null:
-		face = PI
 	player.call("place_at", world.call("standable", at), face)
 	if not player.get("alive"):
 		player.call("revive", at)
@@ -265,6 +256,7 @@ func load_area(id: String, from: String) -> void:
 	world.call("update_grass", player.position)
 	if Areas.is_city(id):
 		hud.banner(Areas.display_name(id), Bridge.t("Desa · Zona aman" if Areas.is_village(id) else "Kota · Zona aman"))
+		save_here(false)
 		_visit_city(id)
 	else:
 		var a: Dictionary = Areas.AREAS[id]
@@ -283,6 +275,35 @@ func load_area(id: String, from: String) -> void:
 		else:
 			await get_tree().create_timer(0.6).timeout
 			world_travel(travel_goal)
+
+## Area titik simpan terakhir: tempat login dan bangkit (kota = pelataran teleport, lapangan = altar).
+var save_area := ""
+
+func save_here(tell := true) -> void:
+	if save_area == area_id:
+		return
+	save_area = area_id
+	Bridge.report_event({"save": area_id})
+	if tell:
+		player.set("hp", player.get("max_hp"))
+		player.set("mp", player.get("max_mp"))
+		fx.call("ring", player.position, Color(0.5, 0.9, 1.0), 3.0, 0.6)
+		Bridge.vibrate(30)
+		hud.toast(Bridge.t("Titik simpan: %s · HP & MP penuh") % Areas.display_name(area_id))
+		hud.feed(Bridge.t("Kamu akan login dan bangkit di sini"))
+
+## Bangkit di titik simpan terakhir, walau itu di area lain.
+func _revive() -> void:
+	if not _stack.is_empty():
+		# kalah di dalam gelanggang: bangkit di pintu gelanggang
+		player.call("revive", world.get("hub"))
+	elif save_area != "" and save_area != area_id and (Areas.AREAS.has(save_area) or Areas.is_city(save_area)):
+		player.call("revive", player.position)
+		load_area(save_area, "")
+		return
+	else:
+		player.call("revive", world.call("standable", world.call("spawn_at")))
+	cam.call("snap", player.position, player.get("yaw"))
 
 ## Kota dikunjungi: buka kota berikutnya di rantai dan laporkan ke launcher.
 func _visit_city(id: String) -> void:
@@ -1084,61 +1105,9 @@ func pick_potion(b: String) -> void:
 	open_dialog(ttl, Bridge.t("Pilih barang untuk tombol cepat ini.") if not opts.is_empty() else Bridge.t("Tas kosong. Beli di Alkemis."), opts,
 		func(id: String): apply_setting("pot_" + b, id), {"name": ttl, "title": Bridge.t("Potion · Ether · Elixir"), "board": true, "icon": "potion_" + b, "who": "potion"})
 
-func mall_offers() -> Array:
-	var hp := int(_good("hp_potion").get("buy", 10))
-	var mpp := int(_good("mp_potion").get("buy", 12))
-	var out := [
-		{"id": "pack", "n": 1, "price": int((hp + mpp) * 25 * 0.8), "name": Bridge.t("Paket Petualang"), "desc": Bridge.t("25 HP + 25 MP · hemat 20%."), "icon": "menu_bag"},
-		{"id": "hp_potion", "n": 10, "price": hp * 9, "name": Bridge.item_name("hp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_hp"},
-		{"id": "mp_potion", "n": 10, "price": mpp * 9, "name": Bridge.item_name("mp_potion") + " ×10", "desc": Bridge.t("Hemat 10%."), "icon": "potion_mp"},
-	]
-	for g in Bridge.session.get("goods", []):
-		if out.size() >= 8:
-			break
-		if g is Dictionary and int(g.get("buy", 0)) > 0 and int(g.get("lv", 1)) <= int(player.get("level")) and not (str(g["id"]) in ["hp_potion", "mp_potion"]):
-			out.append({"id": str(g["id"]), "n": 1, "price": int(g["buy"]), "name": str(g["name"]), "desc": str(g.get("desc", "")), "icon": hud.call("_bag_icon", str(g["id"]), str(g["kind"]))})
-	return out
-
-func mall_buy(i: int) -> void:
-	var offers := mall_offers()
-	if i < 0 or i >= offers.size():
-		return
-	var o: Dictionary = offers[i]
-	var price := int(o["price"])
-	var need: Array = ["hp_potion", "mp_potion"] if o["id"] == "pack" else [str(o["id"])]
-	need = need.filter(func(x: String) -> bool: return not Bridge.bag.has(x))
-	if not need.is_empty() and bag_used() + need.size() > bag_cap():
-		hud.toast(Bridge.t("Tas penuh"))
-		return
-	if gold < price:
-		hud.toast(Bridge.t("Gold tidak cukup") + " (%d Gold)" % price)
-		return
-	gold -= price
-	Bridge.report_event({"spend": price})
-	if o["id"] == "pack":
-		Bridge.bag_add("hp_potion", 25)
-		Bridge.bag_add("mp_potion", 25)
-	else:
-		Bridge.bag_add(str(o["id"]), int(o["n"]))
-	hud.feed("🛒 " + str(o["name"]) + "  -%d G" % price)
-
+## Harga jual ke pedagang (sama dengan EconomyDesk di launcher).
 func sell_price(id: String) -> int:
-	var g := _good(id)
-	if g.is_empty():
-		return 0
-	var sp := int(g.get("sell", 0))
-	if str(g.get("kind", "")) == "POTION":
-		sp = maxi(1, int(int(g.get("buy", sp)) / 2))
-	return sp
-
-func sellable_ids() -> Array:
-	var out := []
-	var ks: Array = Bridge.bag.keys()
-	ks.sort()
-	for id in ks:
-		if sell_price(str(id)) > 0 and int(Bridge.bag[id]["n"]) > 0:
-			out.append(str(id))
-	return out.slice(0, 10)
+	return int(_good(id).get("sell", 0))
 
 func sell_item(id: String, n: int) -> void:
 	n = mini(n, int(Bridge.bag.get(id, {}).get("n", 0)))
@@ -1738,6 +1707,11 @@ func quest_action(q: Dictionary, op: String) -> void:
 	_svc_quiet = true
 	Bridge.service({"npc": str(q.get("giver", "")), "pick": "%s:%s" % [op, str(q.get("id", ""))], "input": "", "area": area_id})
 
+## Aksi jendela toko, gudang, dan lelang (desk.gd).
+func desk_send(op: String, args: Dictionary) -> void:
+	_svc_quiet = true
+	Bridge.service({"npc": "DESK", "pick": op, "input": JSON.stringify(args), "area": area_id})
+
 func _poll_service() -> void:
 	var r := Bridge.service_poll()
 	if r.is_empty():
@@ -1752,6 +1726,10 @@ func _poll_service() -> void:
 	if t != "":
 		hud.toast(t)
 		hud.feed(t)
+	if r.get("desk") is Dictionary:
+		gold = int(r["desk"].get("gold", gold))
+		hud.desk.apply(r["desk"])
+		return
 	var page = r.get("page")
 	if _svc_quiet or _npc.is_empty():
 		pass
@@ -1768,8 +1746,8 @@ func _run_cmd(c: Dictionary) -> void:
 	if c.has("heal"):
 		player.set("hp", player.get("max_hp"))
 		player.set("mp", player.get("max_mp"))
-	if c.has("sell"):
-		hud.call("open_bag_sell")
+	if c.has("desk"):
+		hud.call("open_desk", str(c["desk"]), str(c.get("shop", "")))
 	if c.has("map"):
 		hud.call("toggle_panel", "fmap")
 	if c.has("warp"):
@@ -2192,11 +2170,11 @@ func _process(delta: float) -> void:
 	if not player.get("alive"):
 		revive_t -= delta
 		if revive_t <= 0.0:
-			var rp: Vector3 = world.get("hub")
-			if world.get("town") != null:
-				rp += Vector3(0, 0, 30.0)
-			player.call("revive", rp)
-			cam.call("snap", player.position, player.get("yaw"))
+			_revive()
+			return
+	var alt: Vector3 = world.get("altar") if _stack.is_empty() else Vector3.INF
+	if alt != Vector3.INF and save_area != area_id and player.get("alive") and Vector2(alt.x - player.position.x, alt.z - player.position.z).length() < 3.6:
+		save_here()
 	safe = in_safe_zone(player.position)
 	# target HUD
 	var t: Node3D = pick_target(player.position, player.get("yaw"), 24.0)
@@ -2505,10 +2483,9 @@ func _smoke_step() -> void:
 				apply_setting("auto_target", false)
 				hud.call("toggle_panel", "settings")
 				hud.call("toggle_panel", "mall")
-				mall_buy(0)
 			elif _smoke_f == 49:
 				_shot("HUD_mall")
-				hud.call("toggle_panel", "mall")
+				hud.set("panel", "")
 				hud.call("toggle_panel", "event")
 				event_claim()
 				sell_item("herb", 2)

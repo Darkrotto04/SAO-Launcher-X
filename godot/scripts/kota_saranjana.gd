@@ -211,7 +211,6 @@ func _build_custom() -> void:
 		if str(e[3]) == "smith":
 			smoke(Vector3(p.x, 10.5, p.y))
 	interact(-30.0, hub.y + 7.0, "Bank Aincrad", "npc", "", true, {"nid": "ROLE:BANK"})
-	interact(hub.x + 12.0, hub.y + 6.0, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(hub.x - 9.0, hub.y + 10.0, "Prasasti", "lore", "", false, {"text": "Orang pesisir Kalimantan Selatan bercerita tentang Saranjana, kota gemerlap yang tidak ada di peta. Kadang cahayanya tampak dari laut, lalu lenyap saat fajar."})
 	fill_streets(86, Color(1, 1, 1))
 	var tp := []

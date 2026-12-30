@@ -292,7 +292,6 @@ func _build_urbus() -> void:
 	interact(sm.x, sm.y, "Pandai Besi", "enter", "smith")
 	var shop := big_house(-104, 28, PI * 0.5, Color(1, 1, 1), 0)
 	interact(shop.x, shop.y, "Pasar · Toko", "enter", "shop")
-	interact(hub.x + 10.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(112, 18, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
 	interact(98, -42, "Kandang Banteng", "npc", "", true, {"nid": "ROLE:STABLE"})
 	var i1 := big_house(-46, -44, PI, Color(1, 1, 1), 2)
@@ -357,9 +356,9 @@ func _layout_archos() -> void:
 	_street(Vector2(66, -44), Vector2(66, 92), 5.0)
 	_street(Vector2(-100, -56), Vector2(-100, -84), 6.0)
 	_street(Vector2(100, -56), Vector2(100, -84), 6.0)
-	var a := RING_IN - 2.5
-	var l := RING_OUT - RING_IN + 5.0
-	bridges = [[Rect2(-7, hub.y - a - l, 14, l), 0.7], [Rect2(-7, hub.y + a, 14, l), 0.7], [Rect2(hub.x - a - l, 34, l, 12), 0.7], [Rect2(hub.x + a, 34, l, 12), 0.7]]
+	var a := RING_IN - 4.5
+	var l := RING_OUT - RING_IN + 9.0
+	bridges = [[Rect2(-7, hub.y - a - l, 14, l), 0.05, 1.0, "z"], [Rect2(-7, hub.y + a, 14, l), 0.05, 1.0, "z"], [Rect2(hub.x - a - l, 34, l, 12), 0.05, 1.0, "x"], [Rect2(hub.x + a, 34, l, 12), 0.05, 1.0, "x"]]
 	walk_points = [hub, Vector2(0, 100)]
 	reserved = [Vector2(-160, 12), Vector2(-160, 66), Vector2(-98, 12), Vector2(-98, 68), Vector2(160, 8), Vector2(160, 70), Vector2(98, 12), Vector2(98, 70), Vector2(-36, 116), Vector2(36, 116), Vector2(-160, -24), Vector2(160, -24), Vector2(-40, -26), Vector2(40, -26)]
 
@@ -524,7 +523,6 @@ func _build_archos() -> void:
 	# --- layanan
 	interact(0, -104, "Istana Wilwatikta · Raja Hayam Wuruk", "enter", "palace")
 	interact(-150, -108, "Guild Citadel", "enter", "hall")
-	interact(hub.x + 13.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(-160, 23, "Bank Aincrad", "npc", "", true, {"nid": "ROLE:BANK"})
 	interact(160, 58, "Kuil Cahaya", "npc", "", true, {"nid": "ROLE:TEMPLE"})
 	interact(150, 105, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
@@ -641,40 +639,6 @@ func _layout_tide() -> void:
 					bridges.append([Rect2(a.x - hw, r.position.y - 4.0, hw * 2.0, r.size.y + 8.0), 0.05, 2.1, "z"])
 	walk_points = [hub, Vector2(0, 100)]
 	reserved = [Vector2(-32, 70), Vector2(32, 72), Vector2(26, -56), Vector2(-28, -56), Vector2(-112, -8), Vector2(-112, 44), Vector2(112, -8), Vector2(112, 44), Vector2(-80, 72), Vector2(80, 72), Vector2(-144, 4), Vector2(144, 4), Vector2(156, -108), Vector2(-150, -104), Vector2(36, 114), Vector2(-36, 114)]
-
-## Jembatan batu melengkung; tinggi pijakan dihitung sama di world.height_at.
-func _arch(br: Array, c: Color) -> void:
-	var r: Rect2 = br[0]
-	var along_x: bool = br[3] == "x"
-	var L: float = r.size.x if along_x else r.size.y
-	var wd: float = r.size.y if along_x else r.size.x
-	var m := r.get_center()
-	var n := 14
-	for i in n:
-		var u0 := float(i) / n
-		var u1 := float(i + 1) / n
-		var y0 := float(br[1]) + float(br[2]) * sin(PI * u0)
-		var y1 := float(br[1]) + float(br[2]) * sin(PI * u1)
-		var at := (u0 + u1) * 0.5 * L - L * 0.5
-		var ang := atan2(y1 - y0, L / n)
-		var sl := L / n / cos(ang) + 0.08
-		var ym := (y0 + y1) * 0.5
-		var b := Basis(Vector3(0, 0, 1), ang) if along_x else Basis(Vector3(1, 0, 0), -ang)
-		var add := func(side: float, y: float, w2: float, h2: float, col: Color) -> void:
-			var o := Vector3(m.x + at, y, m.y + side) if along_x else Vector3(m.x + side, y, m.y + at)
-			var sz := Vector3(sl, h2, w2) if along_x else Vector3(w2, h2, sl)
-			_prim_batch("box", _unit_box, col, Transform3D(b * Basis().scaled(sz), o + Vector3(0, h2 * 0.5, 0)))
-		add.call(0.0, ym - 0.5, wd, 0.5, c)
-		for s in [-1.0, 1.0]:
-			add.call(s * (wd * 0.5 - 0.2), ym - 0.75, 0.42, 1.65, c.lightened(0.05))
-			skin = "plain"
-			add.call(s * (wd * 0.5 - 0.2), ym + 0.9, 0.6, 0.14, c.lightened(0.18))
-			skin = ""
-	for s in [-1.0, 1.0]:
-		for e in [-1.0, 1.0]:
-			var p := m + (Vector2(e * (L * 0.5 - 0.3), s * (wd * 0.5 - 0.2)) if along_x else Vector2(s * (wd * 0.5 - 0.2), e * (L * 0.5 - 0.3)))
-			box(Vector3(p.x, -0.3, p.y), Vector3(0.7, 1.9, 0.7), c.lightened(0.05))
-			sph(Vector3(p.x, 1.85, p.y), Vector3(0.34, 0.34, 0.34), c.lightened(0.18))
 
 ## Tembok dermaga sepanjang satu garis, terputus di jembatan, kanal lain, dan jalan tembok.
 func _quay(strip: Rect2, c: Color) -> void:
@@ -1010,7 +974,6 @@ func _build_tide() -> void:
 	# --- layanan
 	interact(0, -103.5, "Istana Pasang · Dapunta Hyang", "enter", "palace")
 	interact(32, 63, "Basilika Mutiara", "npc", "", true, {"nid": "ROLE:TEMPLE"})
-	interact(hub.x + 12.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(156, -87, "Colosseum", "npc", "", true, {"nid": "ROLE:GUARD"})
 	interact(-34, 61, "Bank Aincrad", "npc", "", true, {"nid": "ROLE:BANK"})
 	var hl := big_house(-112, -8, PI * 0.5, Color(1, 1, 1), 1)
@@ -1094,7 +1057,7 @@ func _layout_tambora() -> void:
 			var r: Rect2 = c
 			if minf(a.x, b.x) < r.position.x - 3.0 and maxf(a.x, b.x) > r.end.x + 3.0:
 				var hw: float = float(st[2]) + 0.6
-				bridges.append([Rect2(r.position.x - 4.0, a.y - hw, r.size.x + 8.0, hw * 2.0), 0.05, 1.8, "x"])
+				bridges.append([Rect2(r.position.x - 4.0, a.y - hw, r.size.x + 8.0, hw * 2.0), 0.05, 1.2, "x"])
 	walk_points = [hub, Vector2(0, 110)]
 	reserved = [Vector2(-82, 8), Vector2(82, 72), Vector2(-82, 72), Vector2(82, 8), Vector2(-30, 126), Vector2(30, 126), Vector2(-82, -16), Vector2(-30, -14), Vector2(30, -14), Vector2(-32, 86), Vector2(32, 86), Vector2(150, -108), Vector2(-172, -100), Vector2(-130, -100), Vector2(0, -130), Vector2(-50, -110), Vector2(50, -110)]
 
@@ -1226,7 +1189,6 @@ func _build_tambora() -> void:
 	# --- layanan
 	interact(0, -98.0, "Istana Candi Agung · Raja Muda", "enter", "palace")
 	interact(32, 80.5, "Candi Tabib", "npc", "", true, {"nid": "ROLE:TEMPLE"})
-	interact(hub.x + 14.0, hub.y + 4.0, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	interact(150, -84, "Gelanggang", "npc", "", true, {"nid": "ROLE:GUARD"})
 	interact(-30, -3.5, "Bank Aincrad", "npc", "", true, {"nid": "ROLE:BANK"})
 	var hl := big_house(-82, 8, PI * 0.5, Color(1, 1, 1), 0)

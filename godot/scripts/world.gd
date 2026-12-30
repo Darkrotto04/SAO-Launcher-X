@@ -33,6 +33,8 @@ var spawn_points: Array = [] # {mob, level, pos, zone}
 var boss_points: Array = []  # {stats, pos}
 var solid_circles: Array = [] # [Vector2 pos, radius] rintangan untuk pemain & monster
 var dungeon_walls: Array = []  # Rect2 (x,z) untuk labirin
+var pads: Array = []           # [Vector2 pusat, jari-jari, tinggi]: lantai bundar di atas tanah (pelataran, altar)
+var altar := Vector3.INF       # Altar Simpan di lapangan
 var low_walls: Array = []      # [Rect2, tinggi puncak]: dinding teras yang bisa dilompati pemain
 var quality := 1
 var rng := RandomNumberGenerator.new()
@@ -122,6 +124,8 @@ func build(id: String, q: int) -> void:
 	if area["biome"] == "dungeon":
 		_scan_solids()
 	_build_gates()
+	if town == null:
+		_build_altar()
 	finalize_solids()
 	_nav_begin()
 	if town == null:
@@ -135,6 +139,49 @@ func build(id: String, q: int) -> void:
 
 var _weather: CPUParticles3D = null
 var _weather_y := 0.0
+
+const Monument = preload("res://scripts/monument.gd")
+
+## Altar Simpan di dekat kemah / pintu masuk area: tempat datar dan lapang yang paling dekat.
+func _build_altar() -> void:
+	var c := Vector2(hub.x, hub.z)
+	for need in [2.9, 2.0]:
+		for i in 260:
+			var p := c + Vector2.from_angle(0.7 + i * 0.61) * (9.0 + i * 0.12)
+			if not walkable(p.x, p.y) or in_water(p.x, p.y) or blocked_by_solid(p, need) or path_at(p.x, p.y) > 0.3:
+				continue
+			var lo := INF
+			var hi := -INF
+			for k in 8:
+				var q := p + Vector2.from_angle(k * TAU / 8.0) * 2.6
+				var h := height_at(q.x, q.y)
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+				if not walkable(q.x, q.y):
+					hi = INF
+			if hi - lo > 0.7:
+				continue
+			altar = Vector3(p.x, hi - 0.1, p.y)
+			var n := Monument.altar(self, p, altar.y)
+			pads.append([p, 2.5, altar.y + 0.2])
+			# rumput tidak tumbuh menembus lantai altar
+			for iz in range(maxi(0, int((p.y - 3.4 + H * 0.5) / RES)), mini(nz - 1, int((p.y + 3.4 + H * 0.5) / RES) + 1) + 1):
+				for ix in range(maxi(0, int((p.x - 3.4 + W * 0.5) / RES)), mini(nx - 1, int((p.x + 3.4 + W * 0.5) / RES) + 1) + 1):
+					if Vector2(-W * 0.5 + ix * RES, -H * 0.5 + iz * RES).distance_to(p) < 3.4:
+						path_mask[iz * nx + ix] = 1.0
+			_spin = n.get_meta("spin")
+			return
+
+var _spin: Node3D = null
+
+## Tempat pemain muncul: pelataran teleport di kota, di depan Altar Simpan di lapangan.
+func spawn_at() -> Vector3:
+	var p := Vector2(hub.x, hub.z)
+	if town != null:
+		p = town.spawn_at()
+	elif altar != Vector3.INF:
+		p = Vector2(altar.x, altar.z) + (p - Vector2(altar.x, altar.z)).normalized() * 3.4
+	return Vector3(p.x, height_at(p.x, p.y), p.y)
 
 func _setup_pond() -> void:
 	pond = {}
@@ -330,11 +377,24 @@ func height_at(x: float, z: float) -> float:
 			if (br[0] as Rect2).has_point(p):
 				var dy: float = br[1]
 				if br.size() > 3:
-					# jembatan lengkung [rect, tinggi ujung, tinggi lengkung, arah]
+					# jembatan lengkung [rect, tinggi ujung awal, tinggi lengkung, arah, tinggi ujung akhir]
 					var r: Rect2 = br[0]
-					dy += float(br[2]) * sin(PI * ((x - r.position.x) / r.size.x if br[3] == "x" else (z - r.position.y) / r.size.y))
+					var u: float = (x - r.position.x) / r.size.x if br[3] == "x" else (z - r.position.y) / r.size.y
+					dy = lerpf(dy, br[4] if br.size() > 4 else dy, u) + float(br[2]) * sin(PI * u)
 				h = maxf(h, dy)
+	for pd in pads:
+		if (pd[0] as Vector2).distance_squared_to(Vector2(x, z)) < float(pd[1]) * float(pd[1]):
+			h = maxf(h, pd[2])
 	return h
+
+## Ratakan tanah di sekitar p (jari-jari r, memudar sejauh `fade`) setinggi titik pusatnya. Dipanggil sebelum mesh tanah dibuat.
+func flatten(p: Vector2, r: float, fade: float) -> void:
+	var y := height_at(p.x, p.y)
+	for iz in range(maxi(0, int((p.y - r - fade + H * 0.5) / RES)), mini(nz - 1, int((p.y + r + fade + H * 0.5) / RES) + 1) + 1):
+		for ix in range(maxi(0, int((p.x - r - fade + W * 0.5) / RES)), mini(nx - 1, int((p.x + r + fade + W * 0.5) / RES) + 1) + 1):
+			var d := Vector2(-W * 0.5 + ix * RES, -H * 0.5 + iz * RES).distance_to(p)
+			var i := iz * nx + ix
+			heights[i] = lerpf(y, heights[i], smoothstep(r, r + fade, d))
 
 func path_at(x: float, z: float) -> float:
 	var ix := clampi(int(round((x + W * 0.5) / RES)), 0, nx - 1)
@@ -386,6 +446,15 @@ func ground_at(x: float, z: float) -> float:
 			h = maxf(h, float(lw[1]))
 	return h
 
+## Puncak rintangan rendah tepat di bawah titik ini yang bisa dipijak dari ketinggian `feet` (-INF bila tidak ada).
+func perch_at(x: float, z: float, feet: float) -> float:
+	var best := -INF
+	var p := Vector2(x, z)
+	for c in _solid_grid.get(Vector2i(int(floor(x / SOLID_CELL)), int(floor(z / SOLID_CELL))), []):
+		if c.size() > 4 and float(c[4]) <= feet + 0.3 and float(c[4]) > best and solid_push(c, p, 0.12) != p:
+			best = c[4]
+	return best
+
 ## Seperti walkable, tetapi dinding teras tidak dihitung (diatur lewat beda tinggi di ground_at).
 func open_for_player(x: float, z: float) -> bool:
 	if walkable(x, z):
@@ -421,7 +490,7 @@ func add_solid(c: Array, listed := true) -> void:
 		solid_circles.append(c)
 	var p: Vector2 = c[0]
 	var e := Vector2(c[1], c[1])
-	if c.size() > 2:
+	if c.size() > 2 and c[2] != null:
 		var cs := absf(cos(c[3]))
 		var sn := absf(sin(c[3]))
 		var hf: Vector2 = c[2]
@@ -440,7 +509,7 @@ func finalize_solids() -> void:
 static func solid_push(c: Array, p: Vector2, radius: float) -> Vector2:
 	var cp: Vector2 = c[0]
 	var v := p - cp
-	if c.size() < 3:
+	if c.size() < 3 or c[2] == null:
 		var d := v.length()
 		var minr: float = c[1] + radius
 		return cp + v / d * minr if d < minr and d > 0.001 else p
@@ -477,7 +546,8 @@ func blocked_by_solid(p: Vector2, radius: float) -> bool:
 	return false
 
 ## Dorong titik keluar dari rintangan (meluncur di sepanjang tepi, bukan berhenti total).
-func push_out(p: Vector2, radius: float) -> Vector2:
+## feet = tinggi kaki: rintangan yang puncaknya sudah di bawah kaki tidak menghalangi (sedang dilompati).
+func push_out(p: Vector2, radius: float, feet := -INF) -> Vector2:
 	var out := p
 	for gz in range(int(floor((p.y - radius) / SOLID_CELL)), int(floor((p.y + radius) / SOLID_CELL)) + 1):
 		for gx in range(int(floor((p.x - radius) / SOLID_CELL)), int(floor((p.x + radius) / SOLID_CELL)) + 1):
@@ -485,6 +555,8 @@ func push_out(p: Vector2, radius: float) -> Vector2:
 			if lst == null:
 				continue
 			for c in lst:
+				if c.size() > 4 and feet > float(c[4]) - 0.3:
+					continue
 				out = solid_push(c, out, radius)
 	return out
 
@@ -508,7 +580,7 @@ func auto_solid(bb: AABB, xf: Transform3D, round_ := false) -> void:
 	var pc := Vector2(c.x, c.z)
 	var up := xf.basis.y.normalized()
 	if round_ and up.y > 0.98:
-		add_solid([pc, maxf(hx, hz)], false)
+		add_solid([pc, maxf(hx, hz), null, 0.0, top], false)
 		return
 	var half := Vector2(hx, hz)
 	var rot := 0.0
@@ -516,7 +588,7 @@ func auto_solid(bb: AABB, xf: Transform3D, round_ := false) -> void:
 		var bx := xf.basis.x
 		half = Vector2(bx.length() * bb.size.x, xf.basis.z.length() * bb.size.z) * 0.5
 		rot = atan2(-bx.z, bx.x)
-	add_solid([pc, half.length(), half, rot], false)
+	add_solid([pc, half.length(), half, rot, top], false)
 
 ## Telusuri benda satuan di bawah dunia (bukan MultiMesh) yang belum punya rintangan.
 func _scan_solids() -> void:
@@ -1516,6 +1588,8 @@ func _build_clouds() -> void:
 	add_child(mi)
 
 func _process(delta: float) -> void:
+	if _spin:
+		_spin.rotate_y(0.8 * get_process_delta_time())
 	if _weather:
 		var vc := get_viewport().get_camera_3d()
 		if vc:

@@ -48,6 +48,7 @@ object World3dSession {
             .put("def", c.defense)
             .put("gold", c.col)
             .put("area", area.name)
+            .put("save", c.savePoint)
             .put("gfx", gfx)
             .put("lang", com.aincrad.launcher.ui.i18n.L.lang.code)
             .put("locked", locked)

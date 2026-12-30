@@ -69,6 +69,9 @@ data class ItemDef(
 
 /** Katalog item. Mini game cukup memanggil CharacterRepository.grantItem(id). */
 object ItemCatalog {
+    /** Nilai tukar 1 Diamond. */
+    const val DIAMOND_TO_GOLD = 1_000L
+
     private val classic: List<ItemDef> = listOf(
         // ---------------- Weapon ----------------
         ItemDef("iron_sword", "Iron Sword", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 8, description = "Pedang besi standar untuk petualang pemula.", price = 200),
@@ -305,6 +308,7 @@ object BagRules {
         1_500_000, 2_000_000, 3_000_000, 4_000_000, 5_000_000, 7_500_000, 10_000_000,
     )
     val MAX_UP = COSTS.size
+    const val FULL = "Tas penuh. Jual, buang, atau perluas tas dulu."
     fun cap(up: Int) = BASE + up.coerceIn(0, MAX_UP) * STEP
     /** Harga perluasan berikutnya (Gold); 0 = sudah maksimal. */
     fun cost(up: Int): Long = COSTS.getOrElse(up) { 0L }

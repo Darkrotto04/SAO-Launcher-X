@@ -83,8 +83,8 @@ func _layout_custom() -> void:
 	var l := C_OUT - C_IN + 8.0
 	var m := (C_IN + C_OUT) * 0.5
 	for s in [-1.0, 1.0]:
-		bridges.append([Rect2(hub.x - 4.9, hub.y + s * m - l * 0.5, 9.8, l), 0.05, 1.9, "z"])
-		bridges.append([Rect2(hub.x + s * m - l * 0.5, hub.y - 4.9, l, 9.8), 0.05, 1.9, "x"])
+		bridges.append([Rect2(hub.x - 4.9, hub.y + s * m - l * 0.5, 9.8, l), 0.05, 1.2, "z"])
+		bridges.append([Rect2(hub.x + s * m - l * 0.5, hub.y - 4.9, l, 9.8), 0.05, 1.2, "x"])
 	walk_points = [hub, at(180, 90)]
 	reserved = []
 
@@ -209,8 +209,6 @@ func _build_custom() -> void:
 	Nusa.candi(self, tp.x, tp.y, 9.5, atan2(hub.x - tp.x, hub.y - tp.y), Nusa.ANDESITE.lightened(0.1), 4)
 	var ti := at(75, 78)
 	interact(ti.x, ti.y, "Candi Tabib", "npc", "", true, {"nid": "ROLE:TEMPLE"})
-	var kp := at(200, 19.0)
-	interact(kp.x, kp.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 	for i in 12:
 		var q := at(188.0 + (i % 6) * 5.4, 71.0 + (i / 6) * 24.0)
 		if not _near_path(q, 1.5) and not w.call("blocked_by_solid", q, 2.0):

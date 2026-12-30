@@ -1104,7 +1104,55 @@ func service_poll() -> Dictionary:
 	var r = JSON.parse_string(raw)
 	return r if r is Dictionary else {"error": "json"}
 
+## Balasan contoh jendela transaksi untuk uji di desktop / CI.
+func _demo_desk(req: Dictionary) -> Dictionary:
+	var a: Dictionary = JSON.parse_string(str(req.get("input", "{}")))
+	var out := {"mode": a.get("mode"), "shop": a.get("shop"), "op": req.get("pick"), "ok": true, "gold": 48250, "dia": 120, "rate": 100, "box": 2}
+	var gear := [["Epic Steel Sword", "WEAPON", "EPIC", 24, 58, 0, 19200, true], ["Rare Steel Axe", "WEAPON", "RARE", 22, 49, 0, 7200, true], ["Legendary Mithril Armor", "ARMOR", "LEGENDARY", 41, 0, 66, 192000, false], ["Rare Iron Helm", "HEAD", "RARE", 12, 0, 9, 1800, true],
+		["Common Steel Shield", "SHIELD", "COMMON", 20, 0, 14, 2400, true], ["Epic Iron Boots", "BOOTS", "EPIC", 14, 0, 8, 4800, true], ["Rare Steel Ring", "ACCESSORY", "RARE", 22, 0, 0, 7200, true], ["Myth Adamant Sword", "WEAPON", "MYTH", 58, 140, 0, 1450000, false]]
+	var pots := [["hp_potion", "HP Potion", "POTION", 40, "Memulihkan 40% HP."], ["hi_potion", "Hi-Potion", "POTION", 180, "Memulihkan 60% HP."], ["mp_potion", "Ether", "ETHER", 50, "Memulihkan 50% MP."], ["elixir", "Elixir", "ELIXIR", 2500, "Memulihkan 50% HP dan MP."], ["tonic_atk", "Tonik Kekuatan", "TONIC", 800, "ATK +12% selama 5 menit."]]
+	var stock := []
+	if str(a.get("shop")) in ["SMITH", "MALL", "MERCHANT"] or a.get("mode") != "SHOP":
+		for i in gear.size():
+			var g: Array = gear[i]
+			stock.append({"k": "GEAR", "id": "d%d" % i, "n": 1, "name": g[0], "slot": g[1], "rarity": g[2], "lv": g[3], "atk": g[4], "def": g[5], "bonus": "STR +4", "price": g[6], "usable": g[7], "owned": i == 3, "job": "" if i != 7 else "Swordsman", "sell": int(g[6]) / 4})
+	if str(a.get("shop")) in ["ALCHEMIST", "MALL", "MERCHANT"] or a.get("mode") != "SHOP":
+		for p in pots:
+			stock.append({"k": "BAG", "id": p[0], "n": 1, "name": p[1], "kind": p[2], "price": p[3], "desc": p[4], "have": 5, "usable": true, "lv": 1, "sell": int(p[3]) / 4})
+	if a.get("shop") == "MALL":
+		stock.push_front({"k": "PACK", "id": "pack_adv", "name": "Paket Petualang", "desc": "25 HP Potion dan 25 Ether, hemat 20%.", "icon": "menu_bag", "price": 1800})
+		stock.append({"k": "DIA", "id": "10", "name": "10.000 Gold", "desc": "Tukar Diamond menjadi Gold.", "icon": "menu_mall", "dia": 10})
+	match str(a.get("mode")):
+		"SHOP":
+			out["stock"] = stock if a.get("shop") != "SELL" else []
+			out["back"] = [{"k": "BAG", "id": "herb", "n": 12, "name": "Herbal", "kind": "MATERIAL", "price": 180, "i": 0, "desc": "Tanaman obat dari padang."}]
+		"STORE":
+			var it := stock.duplicate(true)
+			for e in it:
+				e["n"] = 1 if e["k"] == "GEAR" else 40
+			out.merge({"items": it, "used": it.size(), "cap": 40, "step": 20, "upCost": 30000, "vault": 640000, "vaultCap": 1000000, "vaultNext": 5000000, "vaultCost": 50000})
+		"AUCTION":
+			var lots := []
+			for i in stock.size():
+				var e: Dictionary = stock[i].duplicate()
+				if e["k"] == "BAG":
+					e["n"] = 20
+				var v := int(e["price"]) * int(e["n"]) * 6 / 10
+				e.merge({"lot": "l%d" % i, "by": ["Kinanti", "Bagas", "Ki Sentanu", "Laras"][i % 4], "price": int(v * 0.7), "bids": i % 5, "next": int(v * 0.74), "buy": int(v * 1.2), "left": 340 + i * 2900, "val": v, "mine": i == 1, "my": int(v * 0.7) if i in [1, 4] else 0}, true)
+				lots.append(e)
+			var vals := {}
+			for id in bag:
+				vals[id] = 33
+			for g in session.get("gear", []):
+				vals[str(g["id"])] = 5200
+			var mine := lots.filter(func(e): return int(e["my"]) > 0)
+			var sales := lots.slice(4, 7).map(func(e): return {"k": e["k"], "id": e["id"], "n": e["n"], "name": e["name"], "slot": e.get("slot", ""), "rarity": e.get("rarity", ""), "kind": e.get("kind", ""), "lv": e["lv"], "sale": e["lot"], "price": e["price"], "bids": e["bids"], "buy": e["buy"], "left": e["left"], "by": "Darkrotto"})
+			out.merge({"lots": lots, "mine": mine, "sales": sales, "maxSales": 10, "tax": 5, "val": vals, "results": [{"k": "GOLD", "g": 18200, "name": "18.200 Gold", "why": "Laku: Epic Iron Helm · pembeli Kinanti"}, {"k": "GEAR", "id": "d1", "n": 1, "name": "Rare Steel Axe", "slot": "WEAPON", "rarity": "RARE", "why": "Menang lelang"}]})
+	return {"toast": "", "desk": out}
+
 func _demo_page(req: Dictionary) -> Dictionary:
+	if str(req.get("npc", "")) == "DESK":
+		return _demo_desk(req)
 	if str(req.get("pick", "")) == "bye":
 		return {"toast": "Demo"}
 	var opts := [{"l": "! Babi Perusak Ladang", "p": "root", "s": "450 EXP · 300 Gold", "on": true, "c": "FFD54F"}, {"l": "? Tanaman Obat", "p": "root", "s": "Berjalan 1/3", "on": true, "c": "4FC3F7"}]
@@ -1231,7 +1279,7 @@ func _demo_npcs() -> Dictionary:
 	var out := {}
 	var roles := [["elder", "Tetua Aldric", "CLERIC"], ["ROLE:SMITH", "Pandai Besi Brom", "KNIGHT"], ["ROLE:ALCHEMIST", "Alkemis Mira", "MAGE"], ["ROLE:MERCHANT", "Saudagar Fenn", "ARCHER"], ["ROLE:STABLE", "Tara", "ARCHER"],
 		["ROLE:GUARD", "Penjaga Gerbang", "KNIGHT"], ["ROLE:GUIDE", "Pemandu Yui", "CLERIC"], ["ROLE:CLASS", "Guru Kelas Heath", "KNIGHT"], ["ROLE:TELEPORT", "Penjaga Kristal", "MAGE"], ["ROLE:TAVERN", "Greta", "CLERIC"],
-		["ROLE:BANK", "Matron Clara", "CLERIC"], ["ROLE:MAIL", "Kurir Pip", "ARCHER"], ["ROLE:TEMPLE", "Aurelia", "CLERIC"], ["farmer", "Petani Rowan", "ARCHER"], ["hunter", "Pemburu Kael", "SWORDSMAN"], ["mayor_town", "Walikota Aldo", "ARCHER"], ["master_swordsman", "Garran", "SWORDSMAN"], ["board_town", "Papan Quest", "ARCHER"]]
+		["ROLE:BANK", "Matron Clara", "CLERIC"], ["ROLE:AUCTION", "Juru Lelang Arya", "ARCHER"], ["ROLE:MAIL", "Kurir Pip", "ARCHER"], ["ROLE:TEMPLE", "Aurelia", "CLERIC"], ["farmer", "Petani Rowan", "ARCHER"], ["hunter", "Pemburu Kael", "SWORDSMAN"], ["mayor_town", "Walikota Aldo", "ARCHER"], ["master_swordsman", "Garran", "SWORDSMAN"], ["board_town", "Papan Quest", "ARCHER"]]
 	var looks := [{"hair": "E8C66A", "gender": "FEMALE", "style": "LONG", "outfit": "2E5E3A"}, {"hair": "5D3A1A", "gender": "MALE", "style": "SHORT", "outfit": "8E1B1B"}, {"hair": "2F6FD6", "gender": "FEMALE", "style": "TWIN_TAILS", "outfit": "5B2A86"}, {"hair": "C9CED6", "gender": "MALE", "style": "SPIKY", "outfit": "1E3A6B"}]
 	for c in ["TOWN", "PORT", "SYLVARIA", "FORTRESS", "URBUS", "ARCHOS", "TIDEWATER", "TAMBORA", "DAHA", "SARANJANA"] + Array(load("res://scripts/village.gd").VILLAGES.keys()):
 		var l := []

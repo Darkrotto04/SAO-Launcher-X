@@ -149,7 +149,7 @@ func _layout_custom() -> void:
 	_street(P(-62 + jx, -46), P(-62 - jx, 56), 4.4)
 	_street(P(62 + jx, -46), P(62 - jx, 56), 4.4)
 	if _river():
-		bridges.append([Rect2(RIVER.position.x - 4.0, -3.7, RIVER.size.x + 8.0, 7.4), 0.05, 1.7, "x"])
+		bridges.append([Rect2(RIVER.position.x - 4.0, -3.7, RIVER.size.x + 8.0, 7.4), 0.05, 1.1, "x"])
 	if _sea():
 		for x in [-34.0, 34.0]:
 			var pr := R(x - 2.2, -112, 4.4, 50)
@@ -214,9 +214,6 @@ func _build_custom() -> void:
 	var bp := P(-24, 70)
 	var bd := big_house(bp.x, bp.y, PI * 0.5, Color(1, 1, 1), 5)
 	interact(bd.x, bd.y, "Warung Kopi", "enter", "bar_small")
-	var kp := P(10, -7)
-	interact(kp.x, kp.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
-	_teleport_crystal(kp)
 	for i in 5:
 		var q := P(9.0 + i * 0.0, 26.0 + i * 5.6) if i % 2 == 0 else P(-9.0, 26.0 + i * 5.6)
 		stall(q.x, q.y, PI * 0.5, [red, Color(0.92, 0.72, 0.26), Color(0.30, 0.48, 0.34), Color(0.90, 0.86, 0.76), Color(0.26, 0.40, 0.56)][i])
@@ -358,13 +355,6 @@ func _beam(a: Vector3, b: Vector3, r: float, c: Color) -> void:
 	var x := up.cross(Vector3(0.3, 0.1, 1.0)).normalized()
 	var bs := Basis(x, up, x.cross(up))
 	_prim_batch("cyl", _unit_cyl, c, Transform3D(bs * Basis().scaled(Vector3(r * 2.0, d.length(), r * 2.0)), (a + b) * 0.5))
-
-func _teleport_crystal(p: Vector2) -> void:
-	var y := gy(p.x, p.y)
-	skin = "ashlar"
-	cyl(Vector3(p.x, y - 0.3, p.y), 1.5, 0.6, Nusa.ANDESITE.lightened(0.15))
-	cyl(Vector3(p.x, y + 0.3, p.y), 1.0, 0.35, Nusa.ANDESITE.lightened(0.25))
-	skin = ""
 
 func _center(red: Color, stone: Color) -> void:
 	var y := gy(0, 0)
@@ -635,7 +625,10 @@ func _back(kind: String, stone: Color) -> void:
 				lamp(q.x, q.y, i % 3 == 0)
 		"sea":
 			for br in bridges:
-				pier(br[0])
+				if br.size() > 3:
+					_ramp(br)
+				else:
+					pier(br[0])
 			for s in [-1.0, 1.0]:
 				for i in 3:
 					var b := P(s * 34.0 + (8.0 if i % 2 == 0 else -8.0), -84.0 - i * 9.0)
