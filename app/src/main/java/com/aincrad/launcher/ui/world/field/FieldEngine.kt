@@ -43,7 +43,7 @@ interface FieldEvents {
     fun onSavePoint(area: com.aincrad.launcher.ui.world.WorldArea) {}
 }
 
-/** Jenis sekutu: summon Summoner, anggota party NPC (Kedai Kiskenda), dan unit tim biru PvP Arena. */
+/** Jenis sekutu: summon Summoner, anggota party NPC (Kedai Medang), dan unit tim biru PvP Arena. */
 enum class AllyKind(val label: String, val color: Color, val speed: Float, val reach: Float, val cd: Float, val taunt: Boolean, val hpMul: Float, val atkMul: Float) {
     SPIRIT("Roh Api", Color(0xFFFF8A50), 200f, 210f, 1.0f, false, 0.45f, 0.7f),
     GOLEM("Golem Batu", Color(0xFF9E9E9E), 140f, 85f, 1.5f, true, 1.6f, 0.6f),
@@ -1174,7 +1174,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
     }
     private var blessCheck = 0f
 
-    /** Berkat kota Astina (tersimpan di karakter) jadi buff field selama masih aktif. */
+    /** Berkat kota Wilwatikta (tersimpan di karakter) jadi buff field selama masih aktif. */
     private fun syncBlessings() {
         val now = System.currentTimeMillis()
         val royal = (character.royalUntil - now) / 1000f
@@ -1285,7 +1285,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
     }
 
     /**
-     * Anggota party NPC (disewa di Kedai Kiskenda) mengikuti pemain di field biasa.
+     * Anggota party NPC (disewa di Kedai Medang) mengikuti pemain di field biasa.
      * Tidak ikut ke Colosseum / PvP Arena. Stat dihitung ulang saat pemain naik level.
      */
     private fun syncCompanions() {

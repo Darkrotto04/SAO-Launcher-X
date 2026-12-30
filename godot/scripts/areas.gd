@@ -130,7 +130,7 @@ const AREAS := {
 		"bosses": [["Kobold Overlord", "chief", 0.5, 0.08, 2, "u_overlord_cleaver"]],
 		"hub": [0.925, 0.85],
 	},
-	# ----------------------------------------------------------- Floor 2: Kiskenda
+	# ----------------------------------------------------------- Floor 2: Medang
 	"PASTURE": {
 		"name": "Padang Banteng", "lv": [30, 35], "biome": "steppe", "amp": 6.0, "trees": 0.45, "flowers": 0.9, "grass": 1.0,
 		"mood": "Padang ilalang emas berangin, peternakan tua dan Tangga Aincrad dari Floor 1.",
@@ -229,7 +229,7 @@ const AREAS := {
 		"bosses": [["Penjaga Akar", "golem", 0.25, 0.75, 1, "u_root_helm"], ["Druid Peri Gelap", "dark_elf", 0.65, 0.55, 1, "u_druid_tome"], ["Golem Lumut Purba", "golem", 0.25, 0.35, 1, "u_moss_mail"], ["Nerius, Raja Treant", "nerius", 0.5, 0.08, 2, "u_nerius_staff"]],
 		"hub": [0.925, 0.85],
 	},
-	# ----------------------------------------------------------- Floor 4: Dwarawati
+	# ----------------------------------------------------------- Floor 4: Sriwijaya
 	"REEF": {
 		"name": "Karang Dangkal", "lv": [70, 75], "biome": "reef", "amp": 4.0, "trees": 0.35, "flowers": 0.3, "grass": 0.35,
 		"mood": "Pantai karang dangkal berair biru kehijauan, pohon kelapa, dan Tangga Aincrad dari Floor 3.",
@@ -286,8 +286,8 @@ static func is_field(id: String) -> bool:
 
 ## Kota yang punya versi 3D.
 const CITIES := {
-	"TOWN": "Kota Amarta", "PORT": "Pelabuhan Banakeling", "FORTRESS": "Benteng Awangga", "SYLVARIA": "Desa Pringgandani",
-	"URBUS": "Kota Kiskenda", "ARCHOS": "Astina", "TIDEWATER": "Kota Dwarawati",
+	"TOWN": "Kota Sundapura", "PORT": "Pelabuhan Hujung Galuh", "FORTRESS": "Benteng Tumapel", "SYLVARIA": "Desa Tarik",
+	"URBUS": "Kota Medang", "ARCHOS": "Wilwatikta", "TIDEWATER": "Kota Sriwijaya",
 }
 
 static func is_city(id: String) -> bool:

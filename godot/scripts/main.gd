@@ -75,13 +75,13 @@ const RUMORS := [
 	"Konon tangga ke Floor 2 dijaga raksasa bertanduk.",
 	"Lingkaran merah di tanah? Tekan HINDAR tepat waktu!",
 	"Istirahat di penginapan memberi EXP lebih banyak setelahnya.",
-	"Pedagang Banakeling membeli ikan segar dengan harga bagus.",
-	"Para elf Pringgandani menjaga Pohon Dunia sejak awal Aincrad.",
+	"Pedagang Hujung Galuh membeli ikan segar dengan harga bagus.",
+	"Para elf Tarik menjaga Pohon Dunia sejak awal Aincrad.",
 ]
 const SONGS := [
 	"♪ Lagu para pendekar yang menembus lantai demi lantai…",
-	"♪ Balada sang naga Awangga dan ksatria pemberani…",
-	"♪ Nyanyian ombak Banakeling di bawah cahaya mercusuar…",
+	"♪ Balada sang naga Tumapel dan ksatria pemberani…",
+	"♪ Nyanyian ombak Hujung Galuh di bawah cahaya mercusuar…",
 ]
 var _interact_action := ""
 const CITY_CHAIN := ["TOWN", "PORT", "SYLVARIA", "FORTRESS"]
@@ -1544,7 +1544,7 @@ var _dialog_opts: Array = []
 
 ## opts = [[label, nilai], ...]; menutup dialog cukup lewat tanda ✕, jadi pilihan "Tutup" dibuang.
 # ---------------------------------------------------------------------------
-# Gondola Dwarawati
+# Gondola Sriwijaya
 # ---------------------------------------------------------------------------
 
 const GONDOLA_FEE := 50

@@ -106,10 +106,10 @@ enum class WorldArea(
     /** Lantai Aincrad tempat lokasi ini berada. */
     val floor: Int = 1,
 ) {
-    TOWN("Kota Amarta", "Kota awal. Di dalamnya: Tetua (quest & hadiah), pandai besi, alkemis, pasar, kandang tunggangan, gerbang Colosseum.", "Kota · Safe Zone", Icons.Filled.Castle, 0.50f, 0.84f, city = true, tiers = 1..3, mountGrades = 1..2),
-    PORT("Pelabuhan Banakeling", "Kota pelabuhan. Equipment tier 2-4 sampai kualitas Myth. Kandang menjual Serigala Bayangan & Griffin.", "Kota · disarankan LV 10+", Icons.Filled.Anchor, 0.86f, 0.42f, city = true, tiers = 2..4, mountGrades = 1..4),
-    FORTRESS("Benteng Awangga", "Kota benteng di barat. Equipment tier 4-6 termasuk kualitas God. Kandang menjual Naga.", "Kota · disarankan LV 25+", Icons.Filled.Castle, 0.14f, 0.50f, city = true, tiers = 4..6, mountGrades = 1..5),
-    SYLVARIA("Desa Pringgandani", "Desa elf di dalam hutan raksasa, dijaga Pohon Dunia. Equipment tier 3-5 sampai Myth. Kandang menjual Griffin.", "Kota · disarankan LV 18+", Icons.Filled.Park, 0.54f, 0.26f, city = true, tiers = 3..5, mountGrades = 1..4),
+    TOWN("Kota Sundapura", "Kota awal. Di dalamnya: Tetua (quest & hadiah), pandai besi, alkemis, pasar, kandang tunggangan, gerbang Colosseum.", "Kota · Safe Zone", Icons.Filled.Castle, 0.50f, 0.84f, city = true, tiers = 1..3, mountGrades = 1..2),
+    PORT("Pelabuhan Hujung Galuh", "Kota pelabuhan. Equipment tier 2-4 sampai kualitas Myth. Kandang menjual Serigala Bayangan & Griffin.", "Kota · disarankan LV 10+", Icons.Filled.Anchor, 0.86f, 0.42f, city = true, tiers = 2..4, mountGrades = 1..4),
+    FORTRESS("Benteng Tumapel", "Kota benteng di barat. Equipment tier 4-6 termasuk kualitas God. Kandang menjual Naga.", "Kota · disarankan LV 25+", Icons.Filled.Castle, 0.14f, 0.50f, city = true, tiers = 4..6, mountGrades = 1..5),
+    SYLVARIA("Desa Tarik", "Desa elf di dalam hutan raksasa, dijaga Pohon Dunia. Equipment tier 3-5 sampai Myth. Kandang menjual Griffin.", "Kota · disarankan LV 18+", Icons.Filled.Park, 0.54f, 0.26f, city = true, tiers = 3..5, mountGrades = 1..4),
     PLAINS("Verdant Plains", "Padang hijau berangin: babi hutan, slime, serigala padang. 3 mini boss.", "LV 1-6", Icons.Filled.Grass, 0.48f, 0.62f),
     MINES("Copper Hills", "Bukit tembaga: kobold penambang & serigala. Boss utama: Bronzefang.", "LV 8-16", Icons.Filled.Whatshot, 0.80f, 0.70f),
     RUINS("Reruntuhan Kuno", "Pilar runtuh & kristal liar. Boss utama: Eldroot, Treant Purba.", "LV 10-18", Icons.Filled.AccountBalance, 0.30f, 0.64f),
@@ -119,8 +119,8 @@ enum class WorldArea(
     DUNGEON("Labirin Kobold", "Dungeon berdinding batu. Boss utama: Kobold Overlord di ruang utara.", "LV 26-36", Icons.Filled.AccountBalance, 0.14f, 0.14f),
     LAIR("Kobold Lair", "Dataran kobold: kemah, kandang serigala & tebing salju.", "LV 20-30", Icons.Filled.Whatshot, 0.26f, 0.20f),
     ARENA("Colosseum", "Arena real-time: lawan boss, NPC petarung; PvP & party segera.", "All LV", Icons.Filled.SportsKabaddi, 0.30f, 0.80f),
-    // ---------------- Floor 2: Kiskenda ----------------
-    URBUS("Kota Kiskenda", "Kota Floor 2 yang dipahat di dalam meja batu raksasa. Equipment tier 4-6, kandang menjual semua tunggangan.", "Kota · Floor 2 · LV 30+", Icons.Filled.Castle, 0.52f, 0.84f, city = true, tiers = 4..6, mountGrades = 1..5, floor = 2),
+    // ---------------- Floor 2: Medang ----------------
+    URBUS("Kota Medang", "Kota Floor 2 yang dipahat di dalam meja batu raksasa. Equipment tier 4-6, kandang menjual semua tunggangan.", "Kota · Floor 2 · LV 30+", Icons.Filled.Castle, 0.52f, 0.84f, city = true, tiers = 4..6, mountGrades = 1..5, floor = 2),
     PASTURE("Padang Banteng", "Padang ilalang emas tempat Tangga Aincrad tiba: banteng, katak kolam. 3 mini boss.", "LV 30-35", Icons.Filled.Grass, 0.50f, 0.60f, floor = 2),
     MESA("Dataran Meja Batu", "Bukit-bukit meja merah: kadal batu & kalajengking. Boss utama: Gargantua.", "LV 32-38", Icons.Filled.Terrain, 0.22f, 0.62f, floor = 2),
     CANYON("Ngarai Angin", "Ngarai berangin dengan lengkung batu dan jembatan tali. Kalajengking & prajurit taurus.", "LV 35-41", Icons.Filled.Landscape, 0.80f, 0.66f, floor = 2),
@@ -128,8 +128,8 @@ enum class WorldArea(
     VALLEY("Lembah Taran", "Ladang dan kincir desa Taran yang diduduki pasukan taurus.", "LV 39-45", Icons.Filled.Forest, 0.48f, 0.38f, floor = 2),
     GORGE("Jurang Kristal", "Jurang penuh kristal raksasa dan benteng tanduk. Boss utama: Nerakhan.", "LV 42-48", Icons.Filled.Diamond, 0.20f, 0.30f, floor = 2),
     LABYRINTH2("Labirin Taurus", "Labirin batu merah. Boss lantai: Asterion, Raja Taurus.", "LV 46-52", Icons.Filled.AccountBalance, 0.40f, 0.12f, floor = 2),
-    // ---------------- Floor 3: Astina ----------------
-    ARCHOS("Astina", "Kota besar pertama Aincrad: Alun-alun Agung, Distrik Kerajaan (utara), Niaga (barat), Arcane & Iman (timur), Gerbang & Pelabuhan (selatan). Semua tier equipment & tunggangan.", "Kota Besar · Floor 3 · LV 50+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 3),
+    // ---------------- Floor 3: Wilwatikta ----------------
+    ARCHOS("Wilwatikta", "Kota besar pertama Aincrad: Alun-alun Agung, Distrik Kerajaan (utara), Niaga (barat), Arcane & Iman (timur), Gerbang & Pelabuhan (selatan). Semua tier equipment & tunggangan.", "Kota Besar · Floor 3 · LV 50+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 3),
     GLADE("Rimba Menara", "Hutan pohon setinggi menara tempat Tangga Aincrad tiba: nepenthes & roh hutan. 3 mini boss.", "LV 50-55", Icons.Filled.Forest, 0.50f, 0.88f, floor = 3),
     FALLS("Tebing Air Terjun", "Tebing bertingkat dan air terjun raksasa: gargoyle & laba-laba tebing.", "LV 52-58", Icons.Filled.Water, 0.84f, 0.70f, floor = 3),
     MOOR("Padang Bulan", "Padang berkabut dengan lingkaran batu bulan: roh & peri gelap. Boss utama: Selenaria.", "LV 55-61", Icons.Filled.Grass, 0.16f, 0.70f, floor = 3),
@@ -137,8 +137,8 @@ enum class WorldArea(
     HOLLOW("Lembah Laba-laba", "Lembah gelap penuh jaring raksasa dan jamur bercahaya.", "LV 59-65", Icons.Filled.Whatshot, 0.18f, 0.32f, floor = 3),
     ELFWOOD("Hutan Peri Gelap", "Benteng peri gelap di hutan ungu abadi. Boss utama: Komandan Kalvorn.", "LV 61-67", Icons.Filled.Park, 0.58f, 0.18f, floor = 3),
     LABYRINTH3("Labirin Akar", "Labirin batu berlumut yang dililit akar raksasa. Boss lantai: Nerius, Raja Treant.", "LV 66-72", Icons.Filled.AccountBalance, 0.30f, 0.10f, floor = 3),
-    // ---------------- Floor 4: Dwarawati ----------------
-    TIDEWATER("Kota Dwarawati", "Kota kanal di atas laguna: istana pasang, pasar terapung, dan gondola antar dermaga. Semua tier equipment & tunggangan.", "Kota · Floor 4 · LV 70+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 4),
+    // ---------------- Floor 4: Sriwijaya ----------------
+    TIDEWATER("Kota Sriwijaya", "Kota kanal di atas laguna: istana pasang, pasar terapung, dan gondola antar dermaga. Semua tier equipment & tunggangan.", "Kota · Floor 4 · LV 70+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 4),
     REEF("Karang Dangkal", "Pantai karang tempat Tangga Aincrad tiba: kepiting & ubur-ubur. 3 mini boss.", "LV 70-75", Icons.Filled.Water, 0.50f, 0.88f, floor = 4),
     LAGOON("Laguna Teratai", "Laguna teratai dan kuil air: ubur-ubur, kura-kura & sahagin.", "LV 72-78", Icons.Filled.Water, 0.16f, 0.70f, floor = 4),
     MANGROVE("Hutan Bakau", "Hutan bakau gelap: sahagin, kepiting lumpur & ular laut.", "LV 75-81", Icons.Filled.Forest, 0.18f, 0.32f, floor = 4),
@@ -240,12 +240,12 @@ private data class FloorInfo(val n: Int, val name: String, val theme: String, va
 
 private val AINCRAD_FLOORS = listOf(
     FloorInfo(1, "Padang Awal", "4 kota, 8 area open world, 24 mini boss, 3 boss utama & Labirin Kobold.", "LV 1-36", Color(0xFF8BC34A)),
-    FloorInfo(2, "Kiskenda", "Kota Kiskenda, 6 area open world (padang banteng, bukit meja, ngarai, rawa kabut, lembah Taran, jurang kristal), 18 mini boss, 2 boss utama & Labirin Taurus.", "LV 30-52", Color(0xFFE0A070)),
-    FloorInfo(3, "Astina", "Astina (kota besar 5 distrik), 6 area open world (rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba, hutan peri gelap), 18 mini boss, 2 boss utama & Labirin Akar.", "LV 50-72", Color(0xFF2E7D32)),
-    FloorInfo(4, "Dwarawati", "Kota kanal bergondola, 6 area open world, 18 mini boss, 2 boss utama & Labirin Pasang.", "LV 70-92", Color(0xFF4FC3F7)),
-    FloorInfo(5, "Alengka", "Reruntuhan kota batu penuh relik kuno.", "LV 90-115", Color(0xFFBCAAA4)),
-    FloorInfo(6, "Tripura", "Kastel teka-teki dan mesin jam raksasa.", "LV 115-145", Color(0xFFB0BEC5)),
-    FloorInfo(7, "Kahyangan Suralaya", "Pulau melayang di atas awan: kuil emas, taman surga dan Gerbang Suralaya. Lantai terakhir Aincrad.", "LV 145-200", Color(0xFFFFF3C4)),
+    FloorInfo(2, "Medang", "Kota Medang, 6 area open world (padang banteng, bukit meja, ngarai, rawa kabut, lembah Taran, jurang kristal), 18 mini boss, 2 boss utama & Labirin Taurus.", "LV 30-52", Color(0xFFE0A070)),
+    FloorInfo(3, "Wilwatikta", "Wilwatikta (kota besar 5 distrik), 6 area open world (rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba, hutan peri gelap), 18 mini boss, 2 boss utama & Labirin Akar.", "LV 50-72", Color(0xFF2E7D32)),
+    FloorInfo(4, "Sriwijaya", "Kota kanal bergondola, 6 area open world, 18 mini boss, 2 boss utama & Labirin Pasang.", "LV 70-92", Color(0xFF4FC3F7)),
+    FloorInfo(5, "Tambora", "Reruntuhan kota batu penuh relik kuno.", "LV 90-115", Color(0xFFBCAAA4)),
+    FloorInfo(6, "Daha", "Kastel teka-teki dan mesin jam raksasa.", "LV 115-145", Color(0xFFB0BEC5)),
+    FloorInfo(7, "Kahyangan Dihyang", "Pulau melayang di atas awan: kuil emas, taman surga dan Gerbang Dihyang. Lantai terakhir Aincrad.", "LV 145-200", Color(0xFFFFF3C4)),
 )
 
 @Composable
@@ -664,7 +664,7 @@ private fun Floor1Canvas(route: List<WorldArea>, selected: WorldArea, pulse: Flo
     }
 }
 
-/** Peta perkamen Floor 2 (Kiskenda): pulau bukit meja merah, padang emas, rawa, ngarai & jurang kristal. */
+/** Peta perkamen Floor 2 (Medang): pulau bukit meja merah, padang emas, rawa, ngarai & jurang kristal. */
 @Composable
 private fun Floor2Canvas(route: List<WorldArea>, selected: WorldArea, pulse: Float) {
     Canvas(Modifier.fillMaxSize()) {
@@ -697,7 +697,7 @@ private fun Floor2Canvas(route: List<WorldArea>, selected: WorldArea, pulse: Flo
         clipPath(top) {
             fun region(x: Float, y: Float, r: Float, c: Color) = drawCircle(c, radius = W * r, center = Offset(W * x, H * y))
             region(0.50f, 0.62f, 0.17f, Color(0xFFE3C86E)) // padang banteng
-            region(0.52f, 0.86f, 0.08f, Color(0xFFF1D9B0)) // Kiskenda
+            region(0.52f, 0.86f, 0.08f, Color(0xFFF1D9B0)) // Medang
             region(0.22f, 0.62f, 0.13f, Color(0xFFD08048)) // meja batu
             region(0.80f, 0.66f, 0.12f, Color(0xFFC86A3C)) // ngarai
             region(0.80f, 0.34f, 0.12f, Color(0xFF6E8A62)) // rawa
@@ -747,7 +747,7 @@ private fun Floor2Canvas(route: List<WorldArea>, selected: WorldArea, pulse: Flo
     }
 }
 
-/** Peta perkamen Floor 3 (Astina): kota besar dikelilingi sungai, rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba & hutan peri gelap. */
+/** Peta perkamen Floor 3 (Wilwatikta): kota besar dikelilingi sungai, rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba & hutan peri gelap. */
 @Composable
 private fun Floor3Canvas(route: List<WorldArea>, selected: WorldArea, pulse: Float) {
     Canvas(Modifier.fillMaxSize()) {
@@ -786,7 +786,7 @@ private fun Floor3Canvas(route: List<WorldArea>, selected: WorldArea, pulse: Flo
             region(0.18f, 0.32f, 0.13f, Color(0xFF3E5A50)) // lembah laba-laba
             region(0.58f, 0.18f, 0.13f, Color(0xFF7E5AA8)) // hutan peri gelap
             region(0.30f, 0.10f, 0.07f, Color(0xFF5E7A4E)) // labirin akar
-            // Sungai cincin mengelilingi Astina + aliran ke laut timur-selatan
+            // Sungai cincin mengelilingi Wilwatikta + aliran ke laut timur-selatan
             val c = Offset(W * 0.50f, H * 0.52f)
             drawOval(Color(0xFF64B5F6), topLeft = Offset(c.x - W * 0.11f, c.y - H * 0.13f), size = Size(W * 0.22f, H * 0.26f), style = Stroke(W * 0.014f))
             drawPath(Path().apply { moveTo(W * 0.60f, H * 0.58f); cubicTo(W * 0.70f, H * 0.62f, W * 0.76f, H * 0.78f, W * 0.98f, H * 0.86f) }, Color(0xFF64B5F6), style = Stroke(W * 0.010f))
@@ -849,7 +849,7 @@ private val ISLAND_POS = listOf(
     0.12f to 0.78f, 0.34f to 0.84f, 0.56f to 0.68f, 0.33f to 0.54f, 0.12f to 0.41f, 0.37f to 0.27f, 0.74f to 0.36f,
 )
 
-/** Aincrad: peta perkamen pulau-pulau melayang F1..F7; F7 = Kahyangan Suralaya. Ketuk pulau untuk info. */
+/** Aincrad: peta perkamen pulau-pulau melayang F1..F7; F7 = Kahyangan Dihyang. Ketuk pulau untuk info. */
 @Composable
 private fun AincradCanvas(selected: Int, pulse: Float, opened: Int, current: Int, onSelect: (Int) -> Unit) {
     val tm = androidx.compose.ui.text.rememberTextMeasurer()

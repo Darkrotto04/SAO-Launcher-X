@@ -251,28 +251,28 @@ build and release, and the rules the owner has set.
   All 7 are required for the final Floor 7 mission and God Tier (`CharacterState.godTierUnlocked`). `quests = 0` = floor not built yet; set it when a floor is added. 3D: session `fragments`, tile FRAGMENT, `hud._draw_fragments`, gems on the World Map.
 - Online plan (concept doc given to the owner 2026-12-30): authoritative server, Nakama recommended over Firebase. Open owner decisions: server choice, and whether offline Fragments carry over to online accounts.
 
-## City names (owner request 2026-12-30: wayang kingdoms, ending in the abode of the gods)
+## City names (owner request 2026-12-30: ancient cities of Java and Nusantara)
 
 Older notes below use the old names. Ids in code and saves (`TOWN`, `PORT`, `URBUS`, ...) are unchanged; only the shown text changed.
 
 | Floor | Id | Name now | Old name | Why |
 | --- | --- | --- | --- | --- |
-| 1 | `TOWN` | Kota Amarta | Dawnhold | kingdom founded by the Pandawa |
-| 1 | `PORT` | Pelabuhan Banakeling | Marisa | Jayadrata's realm (Sindhu) |
-| 1 | `SYLVARIA` | Desa Pringgandani | Sylvaria | Gatotkaca's home |
-| 1 | `FORTRESS` | Benteng Awangga | Ironcrest | Karna's realm |
-| 2 | `URBUS` | Kota Kiskenda | Urbus | cave realm of Mahesasura and Lembusura (bull heads) |
-| 3 | `ARCHOS` | Astina | Archos Citadel | the great capital |
-| 4 | `TIDEWATER` | Kota Dwarawati | Tidewater | Kresna's city in the sea |
-| 5 | - | Alengka | Ashenreach | Rahwana's city, burned by Anoman |
-| 6 | - | Tripura | Cogspire | Mayasura's three built cities |
-| 7 | - | Kahyangan Suralaya | Kahyangan Nirvana | abode of Batara Guru, last city |
+| 1 | `TOWN` | Kota Sundapura | Dawnhold | capital of Tarumanagara, known for its canals |
+| 1 | `PORT` | Pelabuhan Hujung Galuh | Marisa | old trading port of East Java (Airlangga's time) |
+| 1 | `SYLVARIA` | Desa Tarik | Sylvaria | forest settlement that grew into Majapahit |
+| 1 | `FORTRESS` | Benteng Tumapel | Ironcrest | origin of Singhasari, home of the smith Mpu Gandring |
+| 2 | `URBUS` | Kota Medang | Urbus | capital of old Mataram, stone temples with the bull Nandi |
+| 3 | `ARCHOS` | Wilwatikta | Archos Citadel | Majapahit, the great capital |
+| 4 | `TIDEWATER` | Kota Sriwijaya | Tidewater | maritime power, city on the water |
+| 5 | - | Tambora | Ashenreach | kingdom buried by the 1815 eruption (ash) |
+| 6 | - | Daha | Cogspire | capital of Kediri, King Jayabaya's prophecies (time) |
+| 7 | - | Kahyangan Dihyang | Kahyangan Nirvana | Dieng, "abode of the gods" above the clouds, last city |
 
 New cities, city buildings and floors must follow this theme.
 
 ## Last released
 
-- v1.0.177 (2026-12-30): **Cities renamed after wayang kingdoms.** See the table above.
+- v1.0.177 (2026-12-30): **Cities renamed after ancient cities of Java and Nusantara.** See the table above.
 
 - v1.0.176 (2026-12-30): **Floor 4 Tidewater in 3D, gondolas, 7 Fragments.** See the section above.
 

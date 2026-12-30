@@ -1003,7 +1003,7 @@ func _build_town_water() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
-## Laut lepas di luar peta Pelabuhan Banakeling.
+## Laut lepas di luar peta Pelabuhan Hujung Galuh.
 func _build_open_sea() -> void:
 	var level := sea_level
 	var best := 1.0 if town == null else 0.0

@@ -528,7 +528,7 @@ class CharacterRepository(context: Context) {
         store.edit { prefs -> prefs[KEY_SAVE_POINT] = name }
     }
 
-    /** Sewa anggota party NPC di Kedai Kiskenda. null = berhasil, selain itu pesan gagal. */
+    /** Sewa anggota party NPC di Kedai Medang. null = berhasil, selain itu pesan gagal. */
     private fun decodeLongMap(raw: String?): Map<String, Long> = raw?.split(",")?.mapNotNull {
         val kv = it.split(":"); if (kv.size == 2) kv[1].toLongOrNull()?.let { v -> kv[0] to v } else null
     }?.toMap() ?: emptyMap()
@@ -681,7 +681,7 @@ class CharacterRepository(context: Context) {
         return error
     }
 
-    // ---------------- Layanan Astina ----------------
+    // ---------------- Layanan Wilwatikta ----------------
 
     /** Gold di Brankas Akun (bersama untuk semua slot karakter). */
     val bankGold: Flow<Long> = ctx.slotStore.data

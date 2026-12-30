@@ -1,9 +1,9 @@
 extends "res://scripts/town.gd"
-## Kota Floor 2-4: Kiskenda (kota batu pasir di dalam meja batu raksasa) Astina
+## Kota Floor 2-4: Medang (kota batu pasir di dalam meja batu raksasa) Wilwatikta
 ## (kota besar dengan kanal melingkar, istana di teras utara, distrik niaga, arcane, dan pelabuhan),
-## dan Dwarawati (kota kanal di atas pulau dengan gondola yang bisa dinaiki).
+## dan Sriwijaya (kota kanal di atas pulau dengan gondola yang bisa dinaiki).
 
-const RING_IN := 34.0       # kanal melingkar Astina: jari-jari dalam & luar
+const RING_IN := 34.0       # kanal melingkar Wilwatikta: jari-jari dalam & luar
 const RING_OUT := 42.0
 
 func _custom() -> bool:
@@ -90,7 +90,7 @@ func _shape(p: Vector2, h: float) -> float:
 		if p.x > 0.0:
 			cliff *= smoothstep(10.0, 18.0, absf(p.y - 10.0))
 		return h + cliff
-	# Astina: kanal melingkar mengitari Alun-alun Agung
+	# Wilwatikta: kanal melingkar mengitari Alun-alun Agung
 	var r := p.distance_to(hub)
 	var ring := smoothstep(RING_IN - 1.2, RING_IN, r) * (1.0 - smoothstep(RING_OUT, RING_OUT + 1.2, r))
 	return lerpf(h, -3.6, ring)
@@ -123,7 +123,7 @@ func _layout_urbus() -> void:
 	walk_points = [Vector2(0, -60), hub]
 	reserved = [Vector2(-104, 28), Vector2(-104, -30), Vector2(100, -30), Vector2(-30, -78), Vector2(40, -44), Vector2(-46, -44), Vector2(100, 34), Vector2(40, 60), Vector2(40, 30)]
 
-## Rumah batu pasir beratap datar bertingkat (menggantikan big_house di Kiskenda).
+## Rumah batu pasir beratap datar bertingkat (menggantikan big_house di Medang).
 func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant := -1) -> Vector2:
 	if id == "TIDEWATER":
 		# rumah pastel kota kanal
@@ -185,7 +185,7 @@ func _build_urbus() -> void:
 	var gold := Color(0.95, 0.74, 0.28)
 	city_walls(stone, Color(0, 0, 0, 0), 10.0, true)
 	terrace_edges(stone.darkened(0.08), [])
-	# terrace_edges hanya untuk teras utara; teras Kiskenda di selatan: tepi menghadap utara
+	# terrace_edges hanya untuk teras utara; teras Medang di selatan: tepi menghadap utara
 	_south_edge(Rect2(-150, 62, 300, 58), 5.0, stone.darkened(0.08), [0.0, -86.0])
 	# alun-alun mosaik matahari
 	var y := gy(hub.x, hub.y)
@@ -259,7 +259,7 @@ func _build_urbus() -> void:
 	for i in 9:
 		banner(-120 + i * 30.0, 58.0, Color(0.72, 0.24, 0.14), 6.0)
 	# layanan
-	interact(0, 97, "Istana Kiskenda · Quest Utama", "enter", "hall")
+	interact(0, 97, "Istana Medang · Quest Utama", "enter", "hall")
 	interact(sm.x, sm.y, "Pandai Besi", "enter", "smith")
 	var shop := big_house(-104, 28, PI * 0.5, Color(1, 1, 1), 0)
 	interact(shop.x, shop.y, "Pasar · Toko", "enter", "shop")

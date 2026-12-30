@@ -1,4 +1,4 @@
-Astina	Astina
+Wilwatikta	Wilwatikta
 Kota besar pertama Aincrad: Alun-alun Agung, Distrik Kerajaan (utara), Niaga (barat), Arcane & Iman (timur), Gerbang & Pelabuhan (selatan). Semua tier equipment & tunggangan.	Aincrad's first great city: Grand Plaza, Royal District (north), Commerce (west), Arcane & Faith (east), Gateway & Harbor (south). Every equipment tier & mount.
 Kota Besar · Floor 3 · LV 50+	Great City · Floor 3 · LV 50+
 Rimba Menara	Tower Grove
@@ -23,8 +23,8 @@ LV 59-65	LV 59-65
 LV 61-67	LV 61-67
 LV 66-72	LV 66-72
 LV 50-72	LV 50-72
-Astina	Astina
-Astina (kota besar 5 distrik), 6 area open world (rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba, hutan peri gelap), 18 mini boss, 2 boss utama & Labirin Akar.	Astina (great city, 5 districts), 6 open world areas (tower grove, waterfall cliffs, moon moor, frozen peak, spider hollow, dark elf wood), 18 mini bosses, 2 main bosses & the Root Labyrinth.
+Wilwatikta	Wilwatikta
+Wilwatikta (kota besar 5 distrik), 6 area open world (rimba menara, tebing air terjun, padang bulan, puncak beku, lembah laba-laba, hutan peri gelap), 18 mini boss, 2 boss utama & Labirin Akar.	Wilwatikta (great city, 5 districts), 6 open world areas (tower grove, waterfall cliffs, moon moor, frozen peak, spider hollow, dark elf wood), 18 mini bosses, 2 main bosses & the Root Labyrinth.
 Kalahkan Kobold Overlord di Labirin Kobold dan selesaikan quest utama Floor 1, lalu naik Tangga Aincrad di utara Kobold Lair.	Defeat the Kobold Overlord in the Kobold Labyrinth and finish the Floor 1 main quests, then climb the Aincrad Stairs north of Kobold Lair.
 Kalahkan Asterion di Labirin Taurus dan selesaikan quest utama Floor 2, lalu naik Tangga Aincrad di Jurang Kristal.	Defeat Asterion in the Taurus Labyrinth and finish the Floor 2 main quests, then climb the Aincrad Stairs in the Crystal Gorge.
 Floor {0} terkunci. {1}	Floor {0} locked. {1}
@@ -37,7 +37,7 @@ FLOOR 3 🔒	FLOOR 3 🔒
 AINCRAD	AINCRAD
 TERBUKA · naik Tangga Aincrad dari Jurang Kristal. Buka tab FLOOR 3.	OPEN · climb the Aincrad Stairs from the Crystal Gorge. Open the FLOOR 3 tab.
 Terkunci · kalahkan Asterion di Labirin Taurus.	Locked · defeat Asterion in the Taurus Labyrinth.
-✦ FLOOR {0} · ASTINA\nMonster jauh lebih kuat, Elite lebih sering, skill area lebih cepat. Ajak party NPC. {1} disarankan {2}.	✦ FLOOR {0} · ASTINA\nMonsters are much stronger, Elites appear more often, area skills are faster. Bring an NPC party. {1} is recommended for {2}.
+✦ FLOOR {0} · WILWATIKTA\nMonster jauh lebih kuat, Elite lebih sering, skill area lebih cepat. Ajak party NPC. {1} disarankan {2}.	✦ FLOOR {0} · WILWATIKTA\nMonsters are much stronger, Elites appear more often, area skills are faster. Bring an NPC party. {1} is recommended for {2}.
 Kota besar ditemukan: {0}! Selamat datang di Floor 3. Alun-alun Agung, 4 distrik, bank akun, kuil & dermaga kapal udara kini terbuka.	Great city discovered: {0}! Welcome to Floor 3. The Grand Plaza, 4 districts, account bank, temple & airship dock are now open.
 Nepenthes Raksasa	Giant Nepenthes
 Roh Hutan	Forest Wisp
@@ -126,8 +126,8 @@ Kalahkan Nerius, Raja Treant di Labirin Akar.	Defeat Nerius, the Treant King, in
 Papan Pengumuman & Party	Notice & Party Board
 Penjaga Gerbang Brom	Gatekeeper Brom
 Papan Buruan	Bounty Board
-Surat untuk Kiskenda	Letter to Kiskenda
-Antar dokumen dewan kota kepada Tetua Kiskenda lewat kristal teleport.	Deliver the city council's documents to the Kiskenda Elder via the teleport crystal.
+Surat untuk Medang	Letter to Medang
+Antar dokumen dewan kota kepada Tetua Medang lewat kristal teleport.	Deliver the city council's documents to the Medang Elder via the teleport crystal.
 Ramuan Rimba	Grove Brew
 Herbalist Sera butuh 12 herbal dari Floor 3.	Herbalist Sera needs 12 herbs from Floor 3.
 Pemburu Roh	Spirit Hunter
@@ -174,15 +174,15 @@ Kapten Sterling	Captain Sterling
 Komandan Gareth	Commander Gareth
 {0}! Kapten Vane, koordinator party & raid. Nerius di Labirin Akar tidak bisa dikalahkan sendirian. Bentuk party di sini.	{0}! Captain Vane, party & raid coordinator. Nerius in the Root Labyrinth can't be beaten alone. Form your party here.
 Pip di sini! Ada surat untukmu, {0}. Setiap hari aku membawa kiriman dari dewan kota.	Pip here! There's a letter for you, {0}. Every day I bring a delivery from the city council.
-Selamat datang di Brankas Astina, {0}. Gold di brankas bisa diambil oleh semua karaktermu.	Welcome to the Astina Vault, {0}. Gold in the vault can be withdrawn by all your characters.
+Selamat datang di Brankas Wilwatikta, {0}. Gold di brankas bisa diambil oleh semua karaktermu.	Welcome to the Wilwatikta Vault, {0}. Gold in the vault can be withdrawn by all your characters.
 Cahaya menyertaimu, {0}. Terimalah berkat sebelum menghadapi kegelapan lantai ini.	May the light be with you, {0}. Receive a blessing before facing this floor's darkness.
 Halo {0}! Telur roh dan pet kecil di taman ini menunggu tuan baru.	Hello {0}! The spirit eggs and little pets in this garden are waiting for a new master.
 Ahoy, {0}! Kapal udaraku terbang ke kota mana pun yang sudah kau temukan, termasuk lantai bawah.	Ahoy, {0}! My airship flies to any city you've discovered, including the lower floors.
-Salam, {0}. Benteng Guild ini pusat aliansi dan perang wilayah Astina.	Greetings, {0}. This Guild Citadel is the heart of Astina's alliances and territory wars.
+Salam, {0}. Benteng Guild ini pusat aliansi dan perang wilayah Wilwatikta.	Greetings, {0}. This Guild Citadel is the heart of Wilwatikta's alliances and territory wars.
 BERANGKAT RAID · LABIRIN AKAR	DEPART ON RAID · ROOT LABYRINTH
 Rute kapal udara ke kota yang sudah ditemukan (biaya & syarat level sama dengan kristal teleport).	Airship routes to discovered cities (same cost & level requirement as the teleport crystal).
 Surat hari ini sudah kau buka. Kiriman berikutnya datang besok pagi.	You've already opened today's letter. The next delivery arrives tomorrow morning.
-Surat hari ini: {0} Gold, 5 HP Potion dan 3 MP Potion dari dewan kota Astina.	Today's letter: {0} Gold, 5 HP Potions and 3 MP Potions from the Astina city council.
+Surat hari ini: {0} Gold, 5 HP Potion dan 3 MP Potion dari dewan kota Wilwatikta.	Today's letter: {0} Gold, 5 HP Potions and 3 MP Potions from the Wilwatikta city council.
 SUDAH DIAMBIL	ALREADY CLAIMED
 BUKA SURAT HARIAN	OPEN DAILY LETTER
 Kiriman antar pemain & lelang lintas server butuh mode online (belum ada).	Player-to-player mail & cross-server auctions need online mode (not available yet).
