@@ -568,6 +568,16 @@ func _nav_free(id: Vector2i) -> Vector2i:
 			return best
 	return id
 
+## Titik berdiri yang sah terdekat (titik muncul tidak boleh di dalam tembok atau benda).
+func standable(p: Vector3) -> Vector3:
+	if walkable(p.x, p.z) and not blocked_by_solid(Vector2(p.x, p.z), 0.3):
+		return p
+	if _nav == null:
+		_nav_begin()
+	_nav_fill(100000)
+	var q := _nav.get_point_position(_nav_free(_nav_id(Vector2(p.x, p.z))))
+	return Vector3(q.x, p.y, q.y)
+
 func _nav_clear(a: Vector2, b: Vector2) -> bool:
 	var n := int(a.distance_to(b) / 0.8) + 1
 	for i in n + 1:

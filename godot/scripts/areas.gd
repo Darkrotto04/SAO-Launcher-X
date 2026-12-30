@@ -118,7 +118,7 @@ const AREAS := {
 		"mood": "Labirin batu. Kobold Overlord menunggu di ruang utara.",
 		"zones": [["Lorong Luar", 0.50, 0.75, "kobold", 0.2], ["Lorong Tengah", 0.45, 0.55, "kobold", 0.55], ["Ruang Penjaga", 0.50, 0.38, "kobold", 0.9]],
 		"bosses": [["Kobold Overlord", "chief", 0.5, 0.08, 2, "u_overlord_cleaver"]],
-		"hub": [0.9, 0.85],
+		"hub": [0.925, 0.85],
 	},
 	# ----------------------------------------------------------- Floor 2: Urbus
 	"PASTURE": {
@@ -168,7 +168,7 @@ const AREAS := {
 		"mood": "Labirin batu merah bergema derap kaki. Asterion menunggu di ruang utara.",
 		"zones": [["Lorong Luar", 0.55, 0.75, "taurus", 0.2], ["Lorong Tengah", 0.45, 0.55, "taurus", 0.55], ["Ruang Penjaga", 0.55, 0.35, "taurus", 0.9]],
 		"bosses": [["Penjaga Gerbang Taurus", "taurus", 0.25, 0.75, 1, "u_gatekeeper_helm"], ["Taurus Berzirah", "taurus", 0.65, 0.55, 1, "u_bull_plate"], ["Dukun Taurus", "taurus", 0.25, 0.35, 1, "u_taurus_tome"], ["Asterion, Raja Taurus", "taurus_king", 0.5, 0.08, 2, "u_asterion_axe"]],
-		"hub": [0.9, 0.85],
+		"hub": [0.925, 0.85],
 	},
 	"GLADE": {
 		"name": "Rimba Menara", "lv": [50, 55], "biome": "giantwood", "amp": 6.0, "trees": 1.6, "flowers": 0.7, "grass": 1.0,
@@ -217,7 +217,7 @@ const AREAS := {
 		"mood": "Labirin batu berlumut dililit akar raksasa. Nerius menunggu di ruang utara.",
 		"zones": [["Lorong Luar", 0.55, 0.75, "golem", 0.2], ["Lorong Tengah", 0.45, 0.55, "dark_elf", 0.55], ["Ruang Penjaga", 0.55, 0.35, "golem", 0.9]],
 		"bosses": [["Penjaga Akar", "golem", 0.25, 0.75, 1, "u_root_helm"], ["Druid Peri Gelap", "dark_elf", 0.65, 0.55, 1, "u_druid_tome"], ["Golem Lumut Purba", "golem", 0.25, 0.35, 1, "u_moss_mail"], ["Nerius, Raja Treant", "nerius", 0.5, 0.08, 2, "u_nerius_staff"]],
-		"hub": [0.9, 0.85],
+		"hub": [0.925, 0.85],
 	},
 }
 

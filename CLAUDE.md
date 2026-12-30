@@ -233,6 +233,7 @@ build and release, and the rules the owner has set.
 - Cities: `town2.gd` extends `town.gd` (`_custom`, `_layout_custom`, `_build_custom`, `_shape`, `_data`): Urbus and Archos Citadel. No villa hill there. NPCs come from `NpcScripts.npcs3d` (missing services are filled from Dawnhold / other cities).
 - Monsters: `tools/make_mobs.py` generates the skinned meshes; `mob_rig.gd` builds and animates them, with boss variants by boss name (`BOSS`). Dark elves are VRoid models (`monster._build_elf`).
 - Floor bosses (`stats.final` phases: Asterion 3, Nerius 4) summon guards through `main.summon` (queued, added after the monster loop; never add inside the loop). Summoned monsters do not respawn.
+- AUTO without a quest walks to the nearest pack when none is within `AUTO_R`, and keeps its target (`_auto_prev`). Spawn points are moved out of walls by `world.standable`.
 - Smoke test for some areas only: `-- --smoke --areas=URBUS,LABYRINTH2`.
 - `town.gd` unit cylinder/cone height must stay 1.0 (Godot default 2.0 made every tower and post twice as tall until v1.0.173).
 

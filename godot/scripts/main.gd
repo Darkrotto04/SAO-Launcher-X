@@ -237,7 +237,7 @@ func load_area(id: String, from: String) -> void:
 			face = atan2(d.x, d.z)
 	if from == "" and world.get("town") != null:
 		face = PI
-	player.call("place_at", at, face)
+	player.call("place_at", world.call("standable", at), face)
 	if not player.get("alive"):
 		player.call("revive", at)
 	cam.call("snap", player.position, face)
@@ -449,6 +449,7 @@ var _tick := 0
 var _auto_pause := 0.0
 var _auto_anchor := Vector3.ZERO
 var _auto_dodge := 0.0
+var _auto_prev: Node3D = null
 const AUTO_R := 48.0        # jarak berburu dari titik mulai
 
 func set_auto(on: bool) -> void:
@@ -520,6 +521,8 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 	var want := str(q.get("target", ""))
 	var best: Node3D = null
 	var bd := INF
+	if not is_instance_valid(_auto_prev):
+		_auto_prev = null
 	for m in monsters:
 		var mn: Node3D = m
 		if not mn.get("alive"):
@@ -533,15 +536,29 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 			continue
 		if in_safe_zone(mn.position):
 			continue
-		var score := d - (30.0 if eng else 0.0)
+		# target lama dipertahankan supaya tidak bolak-balik di antara dua kawanan yang terpisah tembok
+		var score := d - (60.0 if eng else 0.0) - (40.0 if mn == _auto_prev else 0.0)
 		if score < bd:
 			bd = score
 			best = mn
+	if best == null and want == "" and str(world.get("kind")) != "arena":
+		# tidak ada monster di sekitar titik mulai: pindah berburu ke kawanan terdekat
+		for m in monsters:
+			var mn: Node3D = m
+			if not mn.get("alive") or int(mn.get("rank")) > 0 or in_safe_zone(mn.position):
+				continue
+			var d := mn.position.distance_to(player.position)
+			if d < bd:
+				bd = d
+				best = mn
+		if best:
+			_auto_anchor = best.position
 	if best == null:
 		if (player.get("nav_path") as Array).is_empty() and player.position.distance_to(_auto_anchor) > 6.0 and want == "":
 			walk_to(_auto_anchor, true)
 		_auto_t = 0.6
 		return
+	_auto_prev = best
 	var gap := Vector2(best.position.x - player.position.x, best.position.z - player.position.z).length() - float(best.get("radius"))
 	var reach: float = float(player.get("cdata")["range"])
 	target = best
