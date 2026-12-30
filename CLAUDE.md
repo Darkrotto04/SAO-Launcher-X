@@ -265,14 +265,14 @@ Older notes below use the old names. Ids in code and saves (`TOWN`, `PORT`, `URB
 | 3 | `ARCHOS` | Wilwatikta | Archos Citadel | Majapahit, the great capital |
 | 4 | `TIDEWATER` | Kota Sriwijaya | Tidewater | maritime power, city on the water |
 | 5 | `TAMBORA` | Kota Tambora | Ashenreach | kingdom buried by the 1815 eruption (ash) |
-| 6 | - | Daha | Cogspire | capital of Kediri, King Jayabaya's prophecies (time) |
+| 6 | `DAHA` | Daha | Cogspire | capital of Kediri, King Jayabaya's prophecies (time) |
 | 7 | - | Kahyangan Dihyang | Kahyangan Nirvana | Dieng, "abode of the gods" above the clouds, last city |
 
 New cities, city buildings and floors must follow this theme.
 
 ## Villages (since v1.0.178, owner rule 2026-12-30: every floor has at least 4 settlements, normally 1 main city + 3 villages)
 
-- F2 `POHPITU` (MESA), `WATUGALUH` (CANYON), `TAMWLANG` (MARSH) · F3 `CANGGU` (FALLS), `SIMPING` (MOOR), `KUDADU` (FROST) · F4 `MINANGA` (LAGOON), `KOTAKAPUR` (WRECK), `MUARAJAMBI` (PEARL) · F5 `PEKAT` (SULFUR), `SANGGAR` (LAVA), `DOMPU` (TEMPLES). In brackets: the field with the gate. Floor 1 already has 4 cities. Floors 6-7 need the same.
+- F2 `POHPITU` (MESA), `WATUGALUH` (CANYON), `TAMWLANG` (MARSH) · F3 `CANGGU` (FALLS), `SIMPING` (MOOR), `KUDADU` (FROST) · F4 `MINANGA` (LAGOON), `KOTAKAPUR` (WRECK), `MUARAJAMBI` (PEARL) · F5 `PEKAT` (SULFUR), `SANGGAR` (LAVA), `DOMPU` (TEMPLES) · F6 `MAMENANG` (GEARWOOD), `HANTANG` (SANDS), `JARING` (LIBRARY). In brackets: the field with the gate. Floor 1 already has 4 cities. Floor 7 needs the same.
 - `godot/scripts/village.gd` builds them all from `VILLAGES` (gate side `f`, `look` palette, house kinds, `back`/`left`/`right` features, plaza centre, `lore` text of the stone inscription). A new village = one entry there
   + `areas.gd` (MAP, LINKS, CITIES), `floors.gd` (NODES, LINKS), `main._smoke_order`, `WorldArea` (`village = true`), `VILLAGE_NPCS` and `teleportReq` in `SaoCityScreen.kt`, giver `mayor_<id>` + quests `v_<id>1..3`, TSV and `EN`.
 - Villages are 3D only (`WorldArea.village` hides them from the 2D map) and are not in the Kotlin `WORLD_LINKS`. The teleport crystal groups destinations by floor.
@@ -291,6 +291,14 @@ New cities, city buildings and floors must follow this theme.
 - `Biomes.volcano` (mountain with lava streams outside the north edge), `_plume` (smoke), `basalt`, `arca` (dwarapala statue from the monster mesh). `world._is_lava()` switches water to `LAVA_SHADER` (city canals, LAVA and CALDERA ponds).
 - Monsters: komodo, banaspati, arwah, dwarapala, magma, malvegar (`tools/make_mobs.py`).
 
+## Floor 6 Daha (since v1.0.179)
+
+- City `DAHA` + fields SUNDIAL, GEARWOOD, KAMANDANU, SANDS, LIBRARY, CLOCKS + LABYRINTH6 (LV 115-145, final boss Batara Kala, 4 phases). Opens after q32 (`floor6Open`), main quests q33-q38, Fragment Waktu. 3D only. Stairs CALDERA ↔ SUNDIAL. Theme: time and King Jayabaya's prophecies.
+- `godot/scripts/daha.gd` (`Daha`): time kit and the six field landmarks. `gear`/`dial`/`spin` collect turning parts in a dictionary, `flush` draws them (rotation in the shader, one MultiMesh per kind); also `tower` (clock tower with meru roof), `hourglass`, `gunungan`, `stage` (shadow puppet screen), `gong`, `shelf`, `sundial`, `dungeon` (tone "clock").
+- `godot/scripts/kota_daha.gd`: round city laid out like a clock face (`at(degrees, radius)`), ring canal with water wheels, two ring roads painted analytically in `paved`, palace at 12 o'clock.
+- Rice terraces `_sawah` live in `town2.gd` and are shared by the villages and Daha.
+- Monsters: wayang, garuda, lontar (rig style "book"), pasir, buto, kala (`tools/make_mobs.py`, helper `gear`).
+
 ## Laut Selatan (owner request 2026-12-30, next after Floor 5)
 
 - An open sea world between Floor 5 and Floor 7, already drawn (locked, "Segera hadir") on the 3D World Map (`Floors.SEA`, `hud._draw_south_sea`).
@@ -298,6 +306,8 @@ New cities, city buildings and floors must follow this theme.
   (scroll ranks do not exist yet).
 
 ## Last released
+
+- v1.0.179 (not released yet, on `dev/vroid-char`): **Floor 6 Daha in 3D.** See the section above.
 
 - v1.0.178 (2026-12-30): **Floor 5 Tambora in 3D, Nusantara buildings, volcano and lava, South Sea teaser on the World Map, 12 villages on Floors 2-5, mount and pet shortcuts, Pegasus fix.** See the sections above.
 
