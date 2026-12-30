@@ -43,7 +43,7 @@ private val TOPICS = listOf(
     GuideTopic("Dunia SAO") { _, city ->
         "Selamat datang di Aincrad, kastil melayang dengan 100 lantai. Kamu sekarang di ${city.label}, lantai 1.\n\n" +
             "Setiap lantai punya kota, padang, hutan dan sarang monster. Kalahkan Floor Boss di sarang terdalam untuk membuka tangga ke lantai berikutnya. " +
-            "Dunia ini terus bertambah: lantai 2 Urbus terbuka setelah Kobold Chieftain jatuh."
+            "Dunia ini terus bertambah: lantai 2 Kiskenda terbuka setelah Kobold Chieftain jatuh."
     },
     GuideTopic("Kontrol") { _, _ ->
         "• Geser joystick kiri atau ketuk tanah untuk berjalan.\n" +
@@ -59,7 +59,7 @@ private val TOPICS = listOf(
     },
     GuideTopic("Equipment") { _, _ ->
         "Equipment punya tier material (Bronze → Iron → Steel → Mithril → Adamant → Celestial) dan kualitas " +
-            "Common, Rare, Epic, Legendary, Myth, God. Kualitas God hanya ada di tier 5–6 (Benteng Ironcrest).\n\n" +
+            "Common, Rare, Epic, Legendary, Myth, God. Kualitas God hanya ada di tier 5–6 (Benteng Awangga).\n\n" +
             "Di Inventori, ketuk kotak item untuk melihat perbandingan: ▲ hijau = lebih kuat dari yang kamu pakai, ▼ merah = lebih lemah. " +
             "Tombol OPTIMIZE memakai item terbaik secara otomatis."
     },
@@ -67,7 +67,7 @@ private val TOPICS = listOf(
         "Setiap kota punya:\n• Tetua: quest & hadiah.\n• Pandai Besi: senjata & armor.\n• Alkemis: potion.\n" +
             "• Saudagar: jual barang, premium, kode kupon.\n• Kandang: tunggangan sampai Naga.\n" +
             "• Guru Kelas: naik kelas.\n• Penjaga Gerbang: Colosseum, Floor Boss, field.\n\n" +
-            "Kota: Dawnhold (awal), Pelabuhan Marisa (timur), Desa Sylvaria (hutan utara), Benteng Ironcrest (barat)."
+            "Kota: Amarta (awal), Pelabuhan Banakeling (timur), Desa Pringgandani (hutan utara), Benteng Awangga (barat)."
     },
     GuideTopic("Perjalanan") { _, _ ->
         "Floor 1 terbagi menjadi 8 area open world terpisah. Tiap area punya 3 mini boss (drop item unik), " +
@@ -79,7 +79,7 @@ private val TOPICS = listOf(
         "Quest dibagi 3:\n" +
             "• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n" +
             "• Side Story (tanda ! biru): dari warga kota, maks 10 quest aktif.\n" +
-            "• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Marisa, mulai LV 15.\n\n" +
+            "• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Banakeling, mulai LV 15.\n\n" +
             "Selesaikan 3 Special Story (Kobold, Serigala, Kobold Overlord), lalu jawab ujian Zarek untuk membuka Secret Job DARK KNIGHT " +
             "(LV 30, 100K Gold): gabungan sampai 3 kelas dengan skill rahasia Dark Requiem.\n\n" +
             "Save point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir."
@@ -345,7 +345,7 @@ internal fun ClassMasterTabs(character: CharacterState, onAdvance: () -> Unit, a
 }
 
 /**
- * Secret Job Dark Knight di dialog Ksatria Hitam Zarek (Pelabuhan Marisa):
+ * Secret Job Dark Knight di dialog Ksatria Hitam Zarek (Pelabuhan Banakeling):
  * selesaikan 3 Special Story → ujian ingatan (kuis) → bangkit sebagai Dark Knight (hybrid maks 3 kelas).
  */
 @Composable

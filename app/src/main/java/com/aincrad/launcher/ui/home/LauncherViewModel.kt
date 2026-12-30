@@ -288,7 +288,7 @@ class LauncherViewModel(
                 if (c.companions.any { it !in c.ownedCompanions && it !in c.companionUntil }) characterRepo.migrateLegacyCompanions(System.currentTimeMillis())
             }
         }
-        // Layanan Archos Citadel
+        // Layanan Astina
         viewModelScope.launch { characterRepo.bankGold.collect { com.aincrad.launcher.ui.world.CityHooks.bankGold = it } }
         com.aincrad.launcher.ui.world.CityHooks.deposit = { amt ->
             viewModelScope.launch {
@@ -1639,7 +1639,7 @@ class LauncherViewModel(
                 area == w.city && inField -> walkTo(area)
                 com.aincrad.launcher.ui.world.cityVisited(c, area) -> worldTeleport(area)
                 com.aincrad.launcher.ui.world.cityWalkable(c, area) -> walkTo(area)
-                else -> showInfo("${area.label} masih terkunci. Kota harus dibuka berurutan: Dawnhold → Pelabuhan Marisa → Desa Sylvaria → Benteng Ironcrest. Kunjungi ${com.aincrad.launcher.ui.world.cityPrev(area)?.label} dulu.")
+                else -> showInfo("${area.label} masih terkunci. Kota harus dibuka berurutan: Amarta → Pelabuhan Banakeling → Desa Pringgandani → Benteng Awangga. Kunjungi ${com.aincrad.launcher.ui.world.cityPrev(area)?.label} dulu.")
             }
             return
         }
@@ -1820,9 +1820,9 @@ class LauncherViewModel(
         updateWorld { it.copy(fieldArea = area, location = area) }
         val c = uiState.value.character
         if (r.floor != com.aincrad.launcher.ui.world.field.FieldRegions.of(prev)?.floor && r.floor >= 3)
-            fieldNotice("✦ FLOOR ${r.floor} · ARCHOS\nMonster jauh lebih kuat, Elite lebih sering, skill area lebih cepat. Ajak party NPC. ${r.name} disarankan ${r.levels}.")
+            fieldNotice("✦ FLOOR ${r.floor} · ASTINA\nMonster jauh lebih kuat, Elite lebih sering, skill area lebih cepat. Ajak party NPC. ${r.name} disarankan ${r.levels}.")
         else if (r.floor != com.aincrad.launcher.ui.world.field.FieldRegions.of(prev)?.floor && r.floor >= 2)
-            fieldNotice("✦ FLOOR ${r.floor} · URBUS\nMonster lebih kuat & agresif, ada monster Elite dan skill area. ${r.name} disarankan ${r.levels}.")
+            fieldNotice("✦ FLOOR ${r.floor} · KISKENDA\nMonster lebih kuat & agresif, ada monster Elite dan skill area. ${r.name} disarankan ${r.levels}.")
         else if (c.level + 4 < r.minLv) fieldNotice("Hati-hati! ${r.name} disarankan ${r.levels}.")
     }
 

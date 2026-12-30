@@ -12,7 +12,7 @@ enum class Fragment(val floor: Int, val label: String, val boss: String, /** Jum
     TIDE(4, "Arus", "Thalassa, Ratu Pasang", 26, 0xFF35C8F0),
     MEMORY(5, "Ingatan", "Malvegar, Raja Abu", 0, 0xFFB7A79C),
     TIME(6, "Waktu", "Chronarch, Jam Abadi", 0, 0xFF9A7BFF),
-    LIGHT(7, "Cahaya", "Penjaga Gerbang Nirvana", 0, 0xFFFFF0A8);
+    LIGHT(7, "Cahaya", "Penjaga Gerbang Suralaya", 0, 0xFFFFF0A8);
 
     fun ownedBy(c: CharacterState): Boolean = quests > 0 && c.questIndex >= quests
 

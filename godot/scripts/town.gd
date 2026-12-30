@@ -1,5 +1,5 @@
 extends RefCounted
-## Kota 3D Floor 1 (Dawnhold, Benteng Ironcrest, Desa Sylvaria, Pelabuhan Marisa), mengikuti
+## Kota 3D Floor 1 (Amarta, Benteng Awangga, Desa Pringgandani, Pelabuhan Banakeling), mengikuti
 ## concept art pemilik. Menyediakan bentuk tanah (teras, kanal, pantai), jalan berbatu, air,
 ## jembatan, dinding, lalu membangun bangunan, dekorasi, warga yang berjalan dan titik layanan.
 ##
@@ -288,7 +288,7 @@ func height(x: float, z: float) -> float:
 		var r2: Rect2 = c
 		var dc := _rect_dist(p, r2)
 		h = lerpf(h, -3.6, 1.0 - smoothstep(0.0, 1.2, dc))
-	# gunung di tepi peta (kecuali laut Marisa di timur)
+	# gunung di tepi peta (kecuali laut Banakeling di timur)
 	var edge: float = minf(minf(x + W * 0.5, W * 0.5 - x), minf(z + H * 0.5, H * 0.5 - z))
 	if id == "PORT":
 		edge = minf(minf(x + W * 0.5, z + H * 0.5), H * 0.5 - z)
@@ -1321,7 +1321,7 @@ func _horse(x: float, z: float, rot: float, _c: Color) -> void:
 	n.rotation.y = rot
 	n.call("animate", 0.05, false)
 
-## Naga sederhana yang terbang memutar di langit (Ironcrest).
+## Naga sederhana yang terbang memutar di langit (Awangga).
 func dragon_flyer(center: Vector3, radius: float, speed: float, c: Color) -> void:
 	var root := Node3D.new()
 	w.add_child(root)
@@ -1986,7 +1986,7 @@ func _build_graph() -> void:
 				(graph_adj[j] as Array).append(i)
 
 # ---------------------------------------------------------------------------
-# Kota Dawnhold: katedral putih-emas di teras utara, kanal & jembatan, air mancur,
+# Kota Amarta: katedral putih-emas di teras utara, kanal & jembatan, air mancur,
 # Colosseum timur, pandai besi & kincir air barat, kandang & rumah kaca tenggara.
 # ---------------------------------------------------------------------------
 
@@ -2093,7 +2093,7 @@ func _bridge_decks(c: Color) -> void:
 				box(Vector3(r.position.x + r.size.x * s, y, r.get_center().y), Vector3(0.4, 1.0, r.size.y), c.darkened(0.08))
 
 # ---------------------------------------------------------------------------
-# Benteng Ironcrest: batu gelap, kastil di tebing utara, alun-alun kristal biru,
+# Benteng Awangga: batu gelap, kastil di tebing utara, alun-alun kristal biru,
 # bengkel tempa barat, Colosseum batu timur, sarang naga, obor di menara, naga terbang.
 # ---------------------------------------------------------------------------
 
@@ -2153,7 +2153,7 @@ func _build_ironcrest() -> void:
 		var a := rng.randf() * TAU
 		pines.append(Vector2(cos(a) * rng.randf_range(138, 152), sin(a) * rng.randf_range(115, 128)))
 	trees(pines, 5.0, 8.0)
-	interact(0, -46, "Kastil Ironcrest · Quest", "enter", "hall")
+	interact(0, -46, "Kastil Awangga · Quest", "enter", "hall")
 	interact(-82, 22, "Bengkel Tempa", "enter", "smith")
 	interact(-80, 55, "Pasar", "enter", "shop")
 	interact(hub.x + 8.0, hub.y, "Kristal Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
@@ -2181,7 +2181,7 @@ func _dragon_statue(x: float, z: float) -> void:
 	solid(x, z, 2.6)
 
 # ---------------------------------------------------------------------------
-# Desa Sylvaria: Pohon Dunia raksasa, sungai + air terjun di utara, jembatan kayu,
+# Desa Pringgandani: Pohon Dunia raksasa, sungai + air terjun di utara, jembatan kayu,
 # pagar kayu runcing, menara jaga, rumah berlumut, amfiteater batu, kandang.
 # ---------------------------------------------------------------------------
 
@@ -2328,7 +2328,7 @@ func _build_sylvaria() -> void:
 	interact(ax, az + 4.0, "Amfiteater", "npc", "", true, {"nid": "ROLE:GUARD"})
 
 # ---------------------------------------------------------------------------
-# Pelabuhan Marisa: kota bertingkat di barat, pantai & laut timur, dermaga kayu dan
+# Pelabuhan Banakeling: kota bertingkat di barat, pantai & laut timur, dermaga kayu dan
 # kapal, mercusuar di tanjung, pasar ikan, palem, air terjun kecil di tebing.
 # ---------------------------------------------------------------------------
 
@@ -2399,7 +2399,7 @@ func _spawn_villagers() -> void:
 	var models := ["Knight", "Barbarian", "Mage", "Rogue", "Rogue_Hooded"]
 	var elves := id == "SYLVARIA"
 	if elves:
-		# penduduk asli Sylvaria: elf (telinga runcing, pakaian hijau-krem hutan)
+		# penduduk asli Pringgandani: elf (telinga runcing, pakaian hijau-krem hutan)
 		models = ["Rogue", "Mage", "Rogue", "Mage"]
 	for i in count:
 		var mname: String = models[i % models.size()]

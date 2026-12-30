@@ -32,7 +32,7 @@ object Bestiary {
         MonsterDef("chief", "Kobold Chieftain", 9, 380, 32, 14, 260, 180, "iron_helm", 0.35f, isBoss = true),
     )
 
-    /** Floor 2 (Urbus): monster lebih kuat, agresif, dan punya skill area sendiri. */
+    /** Floor 2 (Kiskenda): monster lebih kuat, agresif, dan punya skill area sendiri. */
     val floor2 = listOf(
         MonsterDef("bull", "Thunder Bull", 28, 800, 78, 28, 820, 420),
         MonsterDef("toad", "Mire Toad", 28, 700, 70, 22, 760, 380),
@@ -42,7 +42,7 @@ object Bestiary {
         MonsterDef("taurus_king", "Taurus King", 40, 3000, 130, 55, 3500, 2500, isBoss = true),
     )
 
-    /** Monster Floor 3 (Archos): jauh lebih kuat dari Floor 2. */
+    /** Monster Floor 3 (Astina): jauh lebih kuat dari Floor 2. */
     val floor3 = listOf(
         MonsterDef("nepenthes", "Nepenthes Raksasa", 48, 1500, 125, 48, 1900, 900),
         MonsterDef("wisp", "Roh Hutan", 49, 1250, 140, 40, 1950, 950),
@@ -53,7 +53,7 @@ object Bestiary {
         MonsterDef("nerius", "Nerius, Raja Treant", 64, 6000, 210, 90, 8000, 6000, isBoss = true),
     )
 
-    /** Monster Floor 4 (Tidewater). */
+    /** Monster Floor 4 (Dwarawati). */
     val floor4 = listOf(
         MonsterDef("crab", "Kepiting Karang", 70, 3200, 215, 105, 3600, 1600),
         MonsterDef("jelly", "Ubur-ubur Arus", 71, 2700, 240, 75, 3700, 1700),

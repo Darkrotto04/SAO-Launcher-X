@@ -98,7 +98,7 @@ object UniqueItems {
         u("u_bull_plate", "Zirah Banteng", EquipSlot.ARMOR, Rarity.MYTH, 49, mapOf(StatType.VIT to 12), "Pelat tebal taurus berzirah."),
         u("u_taurus_tome", "Buku Rune Taurus", EquipSlot.SHIELD, Rarity.MYTH, 50, mapOf(StatType.INT to 12), "Rune perang dukun taurus."),
         u("u_asterion_axe", "Kapak Asterion", EquipSlot.WEAPON, Rarity.GOD, 52, mapOf(StatType.STR to 16, StatType.VIT to 8), "Kapak kembar Raja Taurus. Boss lantai Floor 2."),
-        // ================= Floor 3: Archos =================
+        // ================= Floor 3: Astina =================
         // ---------------- Rimba Menara ----------------
         u("u_nectar_charm", "Jimat Nektar Nepenthes", EquipSlot.ACCESSORY, Rarity.MYTH, 51, mapOf(StatType.VIT to 8, StatType.INT to 5), "Nektar manis yang membekukan waktu sesaat."),
         u("u_wisp_lantern", "Inti Lentera Roh", EquipSlot.SHIELD, Rarity.MYTH, 53, mapOf(StatType.INT to 13), "Roh hutan yang terkurung di kaca."),
@@ -131,7 +131,7 @@ object UniqueItems {
         u("u_druid_tome", "Buku Druid Terlarang", EquipSlot.SHIELD, Rarity.MYTH, 70, mapOf(StatType.INT to 15), "Mantra yang membangunkan pohon."),
         u("u_nerius_staff", "Tongkat Nerius", EquipSlot.WEAPON, Rarity.GOD, 72, mapOf(StatType.INT to 19, StatType.VIT to 9), "Ranting jantung Raja Treant. Boss lantai Floor 3."),
         u("u_nerius_greatsword", "Pedang Akar Nerius", EquipSlot.WEAPON, Rarity.GOD, 72, mapOf(StatType.STR to 19, StatType.VIT to 9), "Pedang dari akar jantung Raja Treant. Boss lantai Floor 3."),
-        // ================= Floor 4: Tidewater =================
+        // ================= Floor 4: Dwarawati =================
         // ---------------- Karang Dangkal ----------------
         u("u_coral_shield", "Perisai Koral Raja", EquipSlot.SHIELD, Rarity.MYTH, 71, mapOf(StatType.VIT to 16), "Tumbuh sendiri bila retak."),
         u("u_jelly_orb", "Orb Ubur-ubur", EquipSlot.SHIELD, Rarity.MYTH, 73, mapOf(StatType.INT to 16), "Berdenyut mengikuti arus."),

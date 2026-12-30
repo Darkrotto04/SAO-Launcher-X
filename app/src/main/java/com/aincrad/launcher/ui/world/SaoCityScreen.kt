@@ -129,7 +129,7 @@ internal data class CityNpc(val role: NpcRole, val name: String, val look: Avata
     val titleText: String get() = title ?: role.title
 }
 
-/** NPC layanan Archos Citadel: 16 NPC di Alun-alun Agung dan 4 distrik. */
+/** NPC layanan Astina: 16 NPC di Alun-alun Agung dan 4 distrik. */
 private fun archosNpcs(): List<CityNpc> = listOf(
     CityNpc(NpcRole.QUEST, "Kanselir Agung Aldric", AvatarLook(Race.HUMAN, CharClass.CLERIC, Gender.MALE, hairColor = 7, outfitColor = 4, skinTone = 0, hairStyle = HairStyle.LONG), 0f, 0f, title = "Quest Utama & Reputasi"),
     CityNpc(NpcRole.SMITH, "Master Torin", AvatarLook(Race.DWARF, CharClass.KNIGHT, Gender.MALE, hairColor = 2, outfitColor = 0, skinTone = 1, hairStyle = HairStyle.SHORT), 0f, 0f, title = "Pandai Besi Agung"),
@@ -584,11 +584,11 @@ internal fun NpcDialog(
             NpcRole.TAVERN -> if (city == WorldArea.ARCHOS) "$who! Kapten Vane, koordinator party & raid. Nerius di Labirin Akar tidak bisa dikalahkan sendirian. Bentuk party di sini."
                 else "Selamat datang di Kedai Petualang, $who! Boss Floor 2 terlalu berat dilawan sendirian. Sewa teman seperjalanan di sini."
             NpcRole.MAIL -> "Pip di sini! Ada surat untukmu, $who. Setiap hari aku membawa kiriman dari dewan kota."
-            NpcRole.BANK -> "Selamat datang di Brankas Archos, $who. Gold di brankas bisa diambil oleh semua karaktermu."
+            NpcRole.BANK -> "Selamat datang di Brankas Astina, $who. Gold di brankas bisa diambil oleh semua karaktermu."
             NpcRole.TEMPLE -> "Cahaya menyertaimu, $who. Terimalah berkat sebelum menghadapi kegelapan lantai ini."
             NpcRole.PET -> "Halo $who! Telur roh dan pet kecil di taman ini menunggu tuan baru."
             NpcRole.AIRSHIP -> "Ahoy, $who! Kapal udaraku terbang ke kota mana pun yang sudah kau temukan, termasuk lantai bawah."
-            NpcRole.GUILD -> "Salam, $who. Benteng Guild ini pusat aliansi dan perang wilayah Archos."
+            NpcRole.GUILD -> "Salam, $who. Benteng Guild ini pusat aliansi dan perang wilayah Astina."
         }
         Text(greet, style = SaoTypography.itemCaption, color = Color(0xFFFFF59D))
         Spacer(Modifier.height(4.dp))
@@ -683,7 +683,7 @@ private fun MailContent(character: CharacterState) {
     val claimed = character.mailDay == today
     DialogText(
         if (claimed) "Surat hari ini sudah kau buka. Kiriman berikutnya datang besok pagi."
-        else "Surat hari ini: ${formatAmount(2_000L + character.level * 60L)} Gold, 5 HP Potion dan 3 MP Potion dari dewan kota Archos."
+        else "Surat hari ini: ${formatAmount(2_000L + character.level * 60L)} Gold, 5 HP Potion dan 3 MP Potion dari dewan kota Astina."
     )
     DialogButton(if (claimed) "SUDAH DIAMBIL" else "BUKA SURAT HARIAN", if (claimed) Color.DarkGray else Color(0xFFFFD54F), Modifier.fillMaxWidth()) {
         if (!claimed) CityHooks.claimMail?.invoke()
@@ -1028,6 +1028,6 @@ internal fun TeleportContent(current: WorldArea, character: CharacterState, onTe
                 Text(if (ok) "TELEPORT ›" else if (!found) "TERKUNCI" else if (character.level < lv) "LV KURANG" else "GOLD KURANG", style = SaoTypography.chip, color = if (ok) Color(0xFFB388FF) else Color.Gray)
             }
         }
-        Text("Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Dawnhold → Marisa → Sylvaria → Ironcrest. Kota Urbus (Floor 2) terbuka setelah naik Tangga Aincrad.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+        Text("Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Amarta → Banakeling → Pringgandani → Awangga. Kota Kiskenda (Floor 2) terbuka setelah naik Tangga Aincrad.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
     }
 }

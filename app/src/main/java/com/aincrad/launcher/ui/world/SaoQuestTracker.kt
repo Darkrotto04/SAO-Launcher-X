@@ -54,7 +54,7 @@ object QuestHooks {
     @Volatile var find: ((String) -> Unit)? = null
 }
 
-/** Rekrut / berhentikan anggota party NPC (Kedai Urbus); diisi ViewModel. */
+/** Rekrut / berhentikan anggota party NPC (Kedai Kiskenda); diisi ViewModel. */
 object PartyHooks {
     /** Sewa / perpanjang (id, jam). */
     @Volatile var hire: ((String, Int) -> Unit)? = null
@@ -65,7 +65,7 @@ object PartyHooks {
     @Volatile var upgrade: ((String, Int) -> Unit)? = null
 }
 
-/** Layanan NPC Archos Citadel (bank akun, surat harian, berkat kerajaan & kuil). Diisi ViewModel. */
+/** Layanan NPC Astina (bank akun, surat harian, berkat kerajaan & kuil). Diisi ViewModel. */
 object CityHooks {
     /** Saldo Brankas Akun (state Compose, diperbarui ViewModel). */
     var bankGold by androidx.compose.runtime.mutableLongStateOf(0L)
@@ -78,7 +78,7 @@ object CityHooks {
     const val TEMPLE_COST = 3_000L
 }
 
-/** Kota tempat NPC target quest TEMUI/ANTAR berada ("elder" = Dawnhold). */
+/** Kota tempat NPC target quest TEMUI/ANTAR berada ("elder" = Amarta). */
 fun questTargetCity(def: QuestDef): WorldArea? {
     if (def.type != QuestType.MEET && def.type != QuestType.DELIVER) return null
     if (def.targetId == "elder") return WorldArea.TOWN

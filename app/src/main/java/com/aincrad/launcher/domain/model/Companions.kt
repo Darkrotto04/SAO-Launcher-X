@@ -9,7 +9,7 @@ enum class CompanionRole(val label: String, val desc: String) {
     FIGHTER("Petarung", "Petarung jarak dekat dengan serangan cepat."),
 }
 
-/** Petualang bayaran yang bisa direkrut di Kedai Petualang Kota Urbus (Floor 2). */
+/** Petualang bayaran yang bisa direkrut di Kedai Petualang Kota Kiskenda (Floor 2). */
 data class CompanionDef(
     val id: String,
     val name: String,
@@ -26,19 +26,19 @@ object Companions {
 
     val all: List<CompanionDef> = listOf(
         CompanionDef("brann", "Brann", CompanionRole.TANK,
-            AvatarLook(Race.DWARF, CharClass.KNIGHT, Gender.MALE, hairColor = 1, outfitColor = 1, skinTone = 1, hairStyle = HairStyle.SHORT), "Perisai Tua dari Ironcrest"),
+            AvatarLook(Race.DWARF, CharClass.KNIGHT, Gender.MALE, hairColor = 1, outfitColor = 1, skinTone = 1, hairStyle = HairStyle.SHORT), "Perisai Tua dari Awangga"),
         CompanionDef("hilde", "Hilde", CompanionRole.TANK,
             AvatarLook(Race.HUMAN, CharClass.KNIGHT, Gender.FEMALE, hairColor = 5, outfitColor = 0, skinTone = 0, hairStyle = HairStyle.PONYTAIL), "Ksatria Pengembara"),
         CompanionDef("selene", "Selene", CompanionRole.HEALER,
             AvatarLook(Race.ANGEL, CharClass.CLERIC, Gender.FEMALE, hairColor = 0, outfitColor = 7, skinTone = 0, hairStyle = HairStyle.LONG), "Pendeta Menara Kristal"),
         CompanionDef("tovin", "Tovin", CompanionRole.HEALER,
-            AvatarLook(Race.ELF, CharClass.CLERIC, Gender.MALE, hairColor = 6, outfitColor = 4, skinTone = 0, hairStyle = HairStyle.MEDIUM), "Tabib Hutan Sylvaria"),
+            AvatarLook(Race.ELF, CharClass.CLERIC, Gender.MALE, hairColor = 6, outfitColor = 4, skinTone = 0, hairStyle = HairStyle.MEDIUM), "Tabib Hutan Pringgandani"),
         CompanionDef("ryuu", "Ryuu", CompanionRole.RANGER,
             AvatarLook(Race.BEASTKIN, CharClass.ARCHER, Gender.MALE, hairColor = 2, outfitColor = 3, skinTone = 2, hairStyle = HairStyle.SPIKY), "Pemburu Padang Banteng"),
         CompanionDef("mira", "Mira", CompanionRole.RANGER,
             AvatarLook(Race.ELF, CharClass.ARCHER, Gender.FEMALE, hairColor = 3, outfitColor = 2, skinTone = 0, hairStyle = HairStyle.TWIN_TAILS), "Pemanah Angin Ngarai"),
         CompanionDef("asha", "Asha", CompanionRole.CASTER,
-            AvatarLook(Race.HUMAN, CharClass.MAGE, Gender.FEMALE, hairColor = 7, outfitColor = 5, skinTone = 1, hairStyle = HairStyle.SHOULDER), "Penyihir Api Urbus"),
+            AvatarLook(Race.HUMAN, CharClass.MAGE, Gender.FEMALE, hairColor = 7, outfitColor = 5, skinTone = 1, hairStyle = HairStyle.SHOULDER), "Penyihir Api Kiskenda"),
         CompanionDef("kael", "Kael", CompanionRole.FIGHTER,
             AvatarLook(Race.HUMAN, CharClass.SWORDSMAN, Gender.MALE, hairColor = 0, outfitColor = 6, skinTone = 0, hairStyle = HairStyle.SPIKY), "Pendekar Pedang Bayaran"),
     )

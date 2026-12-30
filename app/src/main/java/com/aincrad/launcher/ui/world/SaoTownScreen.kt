@@ -120,16 +120,16 @@ private var TOWN_H = 1800f
 private const val CORE_W = 2400f
 private const val CORE_H = 1800f
 
-/** Ukuran kota diperluas: 4× luas kota lama (Ironcrest 6×). */
+/** Ukuran kota diperluas: 4× luas kota lama (Awangga 6×). */
 private fun citySize(city: WorldArea): Pair<Float, Float> = when (city) {
     WorldArea.FORTRESS -> 5880f to 4400f
     WorldArea.ARCHOS -> ARCHOS_W to ARCHOS_H
     else -> 4800f to 3600f
 }
-/** Geser inti kota lama ke tengah kota baru (Archos dirancang utuh, tanpa geser). */
+/** Geser inti kota lama ke tengah kota baru (Astina dirancang utuh, tanpa geser). */
 private fun cityOffset(city: WorldArea): Offset = if (city == WorldArea.ARCHOS) Offset.Zero else citySize(city).let { (w, h) -> Offset((w - CORE_W) / 2f, (h - CORE_H) / 2f) }
 
-/** Archos Citadel (Floor 3): kota besar pertama, 7200 × 5600. */
+/** Astina (Floor 3): kota besar pertama, 7200 × 5600. */
 private const val ARCHOS_W = 7200f
 private const val ARCHOS_H = 5600f
 /** Kanal cincin Alun-alun Agung: jari-jari luar & lebar air. */
@@ -192,7 +192,7 @@ private enum class PropKind(val solid: Float) {
     FOUNTAIN(95f), QUEST_BOARD(34f), BENCH(38f), STATUE(40f), COLOSSEUM(430f), HEDGE(48f),
     /** Distrik modern: pot tanaman, halte, kios kecil, tiang bendera, papan iklan. */
     PLANTER(30f), KIOSK(46f), FLAGPOLE(14f), BILLBOARD(40f), CART(40f),
-    /** Archos Citadel. */
+    /** Astina. */
     CELESTIAL(130f), SPIRE(70f), CASTLE(0f), WATERFALL(0f), AIRSHIP(90f), WIZARD_TOWER(120f), MANA_CRYSTAL(80f),
     FORGE(70f), PET_PEN(0f), GOLD_STATUE(40f), CATAPULT(50f), TENT(60f), CLOCK_TOWER(70f), COLONNADE(0f),
     LAUNCHPAD(0f), MAILBOX(18f), PALISADE_BACK(0f), PALISADE_FRONT(0f), TEMPLE_SPIRE(50f), DOME(0f),
@@ -204,19 +204,19 @@ private class TownLayout(val city: WorldArea) {
     val theme = townTheme(city)
     /** Kota Awal (desain paket 3D): Menara Kristal, distrik kanal, Katedral & Monumen Kehidupan. */
     val starter = city == WorldArea.TOWN
-    /** Pelabuhan Marisa: kota pantai, dermaga, kapal, pasar ikan, mercusuar. */
+    /** Pelabuhan Banakeling: kota pantai, dermaga, kapal, pasar ikan, mercusuar. */
     val port = city == WorldArea.PORT
-    /** Benteng Ironcrest: benteng berlapis, parit lava, Api Abadi, tambang & Sarang Naga. */
+    /** Benteng Awangga: benteng berlapis, parit lava, Api Abadi, tambang & Sarang Naga. */
     val fortress = city == WorldArea.FORTRESS
-    /** Desa Sylvaria: desa elf di hutan, Pohon Dunia, sungai, rumah pohon. */
+    /** Desa Pringgandani: desa elf di hutan, Pohon Dunia, sungai, rumah pohon. */
     val sylvan = city == WorldArea.SYLVARIA
-    /** Kota Urbus (Floor 2): kota batu pasir di dalam bukit meja, menara batu merah, kandang banteng. */
+    /** Kota Kiskenda (Floor 2): kota batu pasir di dalam bukit meja, menara batu merah, kandang banteng. */
     val urbus = city == WorldArea.URBUS
-    /** Archos Citadel (Floor 3): kota besar 5 distrik. */
+    /** Astina (Floor 3): kota besar 5 distrik. */
     val archos = city == WorldArea.ARCHOS
     val landmark = starter || fortress || sylvan || urbus
 
-    /** Archos: tebing teras utara, tangga, area padat (kastel), posisi NPC layanan, pusat arena latihan. */
+    /** Astina: tebing teras utara, tangga, area padat (kastel), posisi NPC layanan, pusat arena latihan. */
     val cliffs = ArrayList<Rect>()
     val stairs = ArrayList<Rect>()
     val solidRects = ArrayList<Rect>()
@@ -289,7 +289,7 @@ private class TownLayout(val city: WorldArea) {
         var sideSpots = listOf(Offset(1000f, 745f), Offset(1400f, 1060f), Offset(1400f, 745f), Offset(1000f, 1060f))
         when (city) {
             WorldArea.PORT -> {
-                // ---------------- Pelabuhan Marisa ----------------
+                // ---------------- Pelabuhan Banakeling ----------------
                 openEast = true
                 plaza = Offset(890f, 1040f); plazaR = 200f
                 spawn = Offset(890f, 1590f)
@@ -347,7 +347,7 @@ private class TownLayout(val city: WorldArea) {
                 sideSpots = listOf(Offset(600f, 1050f), Offset(1250f, 1150f), Offset(640f, 700f), Offset(1560f, 1300f))
             }
             WorldArea.SYLVARIA -> {
-                // ---------------- Desa Sylvaria ----------------
+                // ---------------- Desa Pringgandani ----------------
                 tiles = false
                 wallStyle = WallStyle.PALISADE
                 plaza = Offset(1100f, 900f); plazaR = 250f
@@ -405,7 +405,7 @@ private class TownLayout(val city: WorldArea) {
                 sideSpots = listOf(Offset(700f, 760f), Offset(1480f, 700f), Offset(760f, 1300f), Offset(1460f, 1180f))
             }
             WorldArea.FORTRESS -> {
-                // ---------------- Benteng Ironcrest ----------------
+                // ---------------- Benteng Awangga ----------------
                 wallStyle = WallStyle.FORTRESS
                 plaza = Offset(1200f, 1000f); plazaR = 240f
                 spawn = Offset(1200f, 1600f)
@@ -458,7 +458,7 @@ private class TownLayout(val city: WorldArea) {
                 sideSpots = listOf(Offset(700f, 800f), Offset(1560f, 800f), Offset(860f, 1380f), Offset(1600f, 1380f))
             }
             WorldArea.URBUS -> {
-                // ---------------- Kota Urbus (Floor 2) ----------------
+                // ---------------- Kota Kiskenda (Floor 2) ----------------
                 plaza = Offset(1200f, 960f); plazaR = 250f
                 spawn = Offset(1200f, 1600f)
                 rings += plaza to 330f
@@ -510,7 +510,7 @@ private class TownLayout(val city: WorldArea) {
                 sideSpots = listOf(Offset(3250f, 5140f), Offset(3250f, 5140f))
             }
             else -> {
-                // ---------------- Kota Awal Dawnhold (desain asli) ----------------
+                // ---------------- Kota Awal Amarta (desain asli) ----------------
                 monument = Rect(1140f, 430f, 1260f, 470f)
                 water += Rect(430f, 380f, 500f, 1380f)
                 water += Rect(1900f, 380f, 1970f, 1380f)
@@ -636,7 +636,7 @@ private class TownLayout(val city: WorldArea) {
     }
 
     /**
-     * Archos Citadel: Alun-alun Agung berkanal cincin & 4 jembatan, Distrik Utara (teras tebing:
+     * Astina: Alun-alun Agung berkanal cincin & 4 jembatan, Distrik Utara (teras tebing:
      * Istana, Benteng Guild, Aula Juara, air terjun kerajaan), Barat (bank, rumah lelang, pasar, bengkel tempa,
      * alkemis), Timur (menara akademi, suaka kristal, Kuil Cahaya, taman pet), Selatan (gerbang agung,
      * arena latihan, papan buruan, pelabuhan & dermaga kapal udara).
@@ -818,7 +818,7 @@ private class TownLayout(val city: WorldArea) {
 
     /**
      * Distrik baru di sekeliling inti kota: alun-alun besar (air mancur, papan quest, bangku),
-     * balai walikota, Colosseum dalam kota, istana (Ironcrest), blok perumahan, taman & pasar.
+     * balai walikota, Colosseum dalam kota, istana (Awangga), blok perumahan, taman & pasar.
      */
     private fun buildDistricts(bl: ArrayList<Building>, gl: ArrayList<Gate>, nw: Float, nh: Float, off: Offset) {
         pendingBuildings = bl
@@ -847,11 +847,11 @@ private class TownLayout(val city: WorldArea) {
         roads += Rect(0f, plaza2.y - 70f, nw, plaza2.y + 70f)
         reserved += Rect(plaza2.x - pr - 280f, plaza2.y - pr - 60f, plaza2.x + pr + 280f, plaza2.y + pr + 40f)
         repeat(14) { i -> val a = i * 0.449f; walkSpots += plaza2 + Offset(cos(a) * (pr - 60f), sin(a) * (pr - 60f) * 0.7f) }
-        // --- Balai walikota (utara) atau istana kerajaan (Ironcrest) ---
+        // --- Balai walikota (utara) atau istana kerajaan (Awangga) ---
         val northMid = 300f + (off.y + 230f - 300f) / 2f
         if (fortress) {
             val pal = Rect(nw / 2f - 560f, 420f, nw / 2f + 560f, 820f)
-            bl += Building("Istana Ironcrest", pal, 330f, Color(0xFF6A1B1B), Color(0xFFCFC6B8), "ROYAL", big = true, style = BStyle.STONE)
+            bl += Building("Istana Awangga", pal, 330f, Color(0xFF6A1B1B), Color(0xFFCFC6B8), "ROYAL", big = true, style = BStyle.STONE)
             parks += Rect(pal.left - 360f, pal.bottom + 60f, pal.left - 60f, pal.bottom + 380f)
             parks += Rect(pal.right + 60f, pal.bottom + 60f, pal.right + 360f, pal.bottom + 380f)
             roads += Rect(nw / 2f - 110f, pal.bottom, nw / 2f + 110f, off.y + 260f)
@@ -1148,9 +1148,9 @@ private fun townTheme(city: WorldArea) = when (city) {
     WorldArea.PORT -> TownTheme(listOf(Color(0xFF1565C0), Color(0xFF00838F), Color(0xFFEF6C00)), Color(0xFFF5EBDD), Color(0xFFE6D8B8), Color(0xFFD9C8A0), Color(0xFF8BC34A))
     WorldArea.FORTRESS -> TownTheme(listOf(Color(0xFF4E342E), Color(0xFF37474F), Color(0xFF8E1B1B)), Color(0xFFB0A89E), Color(0xFF9A9186), Color(0xFF857B70), Color(0xFF6E8B4A))
     WorldArea.SYLVARIA -> TownTheme(listOf(Color(0xFF4E7D3A), Color(0xFF6D4C41), Color(0xFF2E7D6B)), Color(0xFFEFE6D0), Color(0xFFC9D2A8), Color(0xFFB9B08A), Color(0xFF5E9E43))
-    // Urbus: atap tanah liat merah, dinding batu pasir, paving bata hangat, rumput kering di luar
+    // Kiskenda: atap tanah liat merah, dinding batu pasir, paving bata hangat, rumput kering di luar
     WorldArea.URBUS -> TownTheme(listOf(Color(0xFFB4532A), Color(0xFF8D5A3B), Color(0xFF6B7D3A)), Color(0xFFEBD3B0), Color(0xFFDDB98C), Color(0xFFC9A27A), Color(0xFFB8A04E))
-    // Archos: atap terakota, biru kerajaan & emas, dinding marmer krem, paving batu kapur terang
+    // Astina: atap terakota, biru kerajaan & emas, dinding marmer krem, paving batu kapur terang
     WorldArea.ARCHOS -> TownTheme(listOf(Color(0xFFC0502E), Color(0xFF2F5D9C), Color(0xFFB8860B)), Color(0xFFF2EDE2), Color(0xFFDAD3C4), Color(0xFFC9BFAE), Color(0xFF7CB342))
     // Kota Awal: atap terakota & kobalt, plester krem, paving batu kapur (palet paket 3D)
     else -> TownTheme(listOf(Color(0xFFC8553D), Color(0xFF2F5D8C), Color(0xFFA8432F)), Color(0xFFEADBC3), Color(0xFFD8CCB6), Color(0xFFC9BBA0), Color(0xFF7DBE55))
@@ -1301,7 +1301,7 @@ fun SaoTownScreen(
                 val dt = ((now - last) / 1e9f).coerceIn(0f, 0.05f)
                 last = now
                 walker.time += dt
-                // Archos: City Sprint +25% di dalam kota besar
+                // Astina: City Sprint +25% di dalam kota besar
                 val speed = 260f * (1f + (currentCharacter.mountDef?.speedBonus ?: 0f)) * (if (walker.running) 1.6f else 1f) * (if (layout.archos) 1.25f else 1f)
                 var dx = 0f
                 var dy = 0f
@@ -1865,8 +1865,8 @@ private val VILLAGER_LINES = listOf(
     listOf("Aku sedang menabung untuk beli kuda.", "Kandang di dekat gerbang selatan."),
     listOf("Pandai besi baru dapat bijih Mithril!", "Pedang Kristal itu cantik ya."),
     listOf("Anak-anak suka main di air mancur.", "Hari ini pasar ramai."),
-    listOf("Teleport ke kota lain ada di Aula Utama.", "Sylvaria indah saat malam."),
-    listOf("Pernah lihat naga? Aku pernah… dalam mimpi.", "Benteng Ironcrest dijaga ketat."),
+    listOf("Teleport ke kota lain ada di Aula Utama.", "Pringgandani indah saat malam."),
+    listOf("Pernah lihat naga? Aku pernah… dalam mimpi.", "Benteng Awangga dijaga ketat."),
 )
 
 private fun makeVillagers(city: WorldArea, layout: TownLayout): List<Villager> {
@@ -2014,7 +2014,7 @@ private fun DrawScope.renderTown(
                 for (i in 0 until n) drawCircle(listOf(Color(0xFFF48FB1), Color(0xFFFFF176), Color.White)[i % 3], radius = 6f, center = Offset(it.left + 30f + i * 60f, it.center.y + if (i % 2 == 0) -18f else 18f))
             }
         }
-        // Archos: teras utara, tebing, tangga, lantai arena latihan
+        // Astina: teras utara, tebing, tangga, lantai arena latihan
         if (layout.archos) drawArchosGround(layout, w.time, left, top, left + halfW * 2f, top + halfH * 2f)
         // Alun-alun & landmark lantai
         val pr = layout.plazaR
@@ -2497,7 +2497,7 @@ private fun DrawScope.drawCrystalTower(c: Offset, time: Float) {
     }
 }
 
-/** Api Abadi Ironcrest: obelisk besi dengan api di puncak. */
+/** Api Abadi Awangga: obelisk besi dengan api di puncak. */
 private fun DrawScope.drawEternalFlame(c: Offset, time: Float) {
     drawRect(Brush.horizontalGradient(listOf(Color(0xFF8A847C), Color(0xFF4A4642)), startX = c.x - 90f, endX = c.x + 90f), topLeft = Offset(c.x - 90f, c.y - 50f), size = Size(180f, 70f))
     drawOval(Color(0xFF9E978D), topLeft = Offset(c.x - 90f, c.y - 70f), size = Size(180f, 40f))
@@ -2515,7 +2515,7 @@ private fun DrawScope.drawEternalFlame(c: Offset, time: Float) {
     }
 }
 
-/** Pohon Dunia Sylvaria: batang raksasa, tajuk berlapis, kunang-kunang. */
+/** Pohon Dunia Pringgandani: batang raksasa, tajuk berlapis, kunang-kunang. */
 private fun DrawScope.drawWorldTree(c: Offset, time: Float) {
     drawOval(Color(0x44000000), topLeft = Offset(c.x - 170f, c.y - 30f), size = Size(340f, 70f))
     drawPath(Path().apply {
@@ -2535,7 +2535,7 @@ private fun DrawScope.drawWorldTree(c: Offset, time: Float) {
     }
 }
 
-/** Mercusuar Pelabuhan Marisa di pulau batu kecil. */
+/** Mercusuar Pelabuhan Banakeling di pulau batu kecil. */
 private fun DrawScope.drawLighthouse(p: Offset, time: Float) {
     drawOval(Color(0xFF7B7266), topLeft = Offset(p.x - 70f, p.y - 30f), size = Size(140f, 60f))
     drawPath(Path().apply { moveTo(p.x - 36f, p.y - 10f); lineTo(p.x + 36f, p.y - 10f); lineTo(p.x + 22f, p.y - 300f); lineTo(p.x - 22f, p.y - 300f); close() }, Color.White)
@@ -3154,7 +3154,7 @@ private fun DrawScope.drawProp(pr: Prop, time: Float) {
 }
 
 // ---------------------------------------------------------------------------
-// Archos Citadel: tanah, alun-alun berkanal & landmark
+// Astina: tanah, alun-alun berkanal & landmark
 // ---------------------------------------------------------------------------
 
 /** Teras marmer distrik utara, tebing batu + pagar, tangga agung, lantai arena latihan, tepi dermaga. */
@@ -3270,7 +3270,7 @@ private fun DrawScope.drawArchosPlaza(layout: TownLayout, t: Float) {
     bridge(Rect(c.x + irx - 20f, c.y - 85f, c.x + CANAL_RX + 20f, c.y + 85f), true)
 }
 
-/** Landmark & properti khas Archos Citadel. */
+/** Landmark & properti khas Astina. */
 private fun DrawScope.drawArchosProp(pr: Prop, time: Float) {
     val p = pr.p
     val fx = if (pr.flip) -1f else 1f
@@ -3562,7 +3562,7 @@ private fun DrawScope.drawArchosProp(pr: Prop, time: Float) {
     }
 }
 
-/** Istana Kerajaan Archos: menara tengah berpuncak emas, dua sayap, menara sudut, panji biru, gerbang. */
+/** Istana Kerajaan Astina: menara tengah berpuncak emas, dua sayap, menara sudut, panji biru, gerbang. */
 private fun DrawScope.drawRoyalCastle(p: Offset, t: Float) {
     val marble = Color(0xFFF2EDE2)
     val shade = Color(0xFFC9BFAE)

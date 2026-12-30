@@ -17,7 +17,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /*
- * Seni Floor 2 (Urbus) + peningkatan grafis semua field:
+ * Seni Floor 2 (Kiskenda) + peningkatan grafis semua field:
  * tekstur & palet tanah per bioma, dekorasi baru (bukit meja, kaktus, pohon mati, alang-alang,
  * kristal, jerami, ilalang), landmark tiap area, cakrawala mesa, partikel suasana,
  * kabut rawa, bayangan arah matahari, dan color grading atmosfer per area.

@@ -16,7 +16,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /*
- * Seni Floor 3 (Archos): pohon menara, air terjun bertingkat, lingkaran batu bulan,
+ * Seni Floor 3 (Astina): pohon menara, air terjun bertingkat, lingkaran batu bulan,
  * menara es runtuh, jaring raksasa, benteng peri gelap, cakrawala per area dan
  * aula takhta akar Nerius di Labirin Akar.
  */

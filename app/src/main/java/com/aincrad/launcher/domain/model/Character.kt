@@ -371,7 +371,7 @@ data class CharacterState(
     val petGearEquip: Map<String, List<String>> = emptyMap(),
     /** Skill terpasang: id pet → id skill per slot ("" = kosong). */
     val petSkillEquip: Map<String, List<String>> = emptyMap(),
-    /** Anggota party NPC yang disewa di Kedai Urbus (id CompanionDef, maks 3). */
+    /** Anggota party NPC yang disewa di Kedai Kiskenda (id CompanionDef, maks 3). */
     val companions: List<String> = emptyList(),
     /** Kontrak sewa anggota party: id -> habis (epoch ms). */
     val companionUntil: Map<String, Long> = emptyMap(),
@@ -379,7 +379,7 @@ data class CharacterState(
     val ownedCompanions: Set<String> = emptySet(),
     /** Tingkat perlengkapan anggota party: id -> [senjata, zirah, jimat]. */
     val companionGear: Map<String, List<Int>> = emptyMap(),
-    /** Berkat Kerajaan Archos aktif sampai (epoch ms) & hari klaim terakhir (epoch day). */
+    /** Berkat Kerajaan Astina aktif sampai (epoch ms) & hari klaim terakhir (epoch day). */
     val royalUntil: Long = 0L,
     val royalDay: Long = -1L,
     /** Berkat Kuil Cahaya aktif sampai (epoch ms). */

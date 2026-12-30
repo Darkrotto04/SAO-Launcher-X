@@ -110,7 +110,7 @@ enum class ScrollSkill(
 /** Efek tambahan skill job. */
 enum class JobEffect { NONE, STUN, POISON, SLOW, HEAL, ATK_UP, DEF_UP, BLESS, GUARD, DASH, DASH_STUN, LIFESTEAL, TAUNT_DEF }
 
-/** Secret Job "Dark Knight": gabungan sampai 3 kelas. Dibuka lewat Special Story Ksatria Hitam Zarek (Pelabuhan Marisa). */
+/** Secret Job "Dark Knight": gabungan sampai 3 kelas. Dibuka lewat Special Story Ksatria Hitam Zarek (Pelabuhan Banakeling). */
 object SecretClass {
     /** Kode internal untuk memulai ujian (dipakai dialog Ksatria Hitam). */
     const val CODE = "dark knight"
@@ -129,8 +129,8 @@ object SecretClass {
     val quiz = listOf(
         Question("Berapa jumlah lantai kastil melayang Aincrad?", listOf("10", "50", "100", "75"), 2),
         Question("Siapa penguasa lantai 1 yang harus dikalahkan untuk membuka lantai 2?", listOf("Kobold Overlord", "Dire Wolf", "Little Treant", "Giant Hornet"), 0),
-        Question("Desa elf yang dijaga Pohon Dunia bernama…", listOf("Marisa", "Ironcrest", "Sylvaria", "Dawnhold"), 2),
-        Question("Apa yang tercatat di Monumen Kehidupan Dawnhold?", listOf("Harga barang", "Nama para pemain", "Peta lantai", "Daftar monster"), 1),
+        Question("Desa elf yang dijaga Pohon Dunia bernama…", listOf("Banakeling", "Awangga", "Pringgandani", "Amarta"), 2),
+        Question("Apa yang tercatat di Monumen Kehidupan Amarta?", listOf("Harga barang", "Nama para pemain", "Peta lantai", "Daftar monster"), 1),
         Question("Apa nama Secret Job yang ditawarkan Ksatria Hitam?", listOf("Paladin", "Dark Knight", "Sword Saint", "Nightlord"), 1),
     )
 

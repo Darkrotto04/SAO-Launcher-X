@@ -110,7 +110,7 @@ internal object NpcScripts {
             }
         })
         F1_CITIES.forEach { put(it.name, npcsFor(it) + extraNpcs(it)) }
-        // Urbus sudah punya kedai sendiri; Archos sudah lengkap. Satu petugas per layanan, jadi layanan yang kurang diambil dari kota lain.
+        // Kiskenda sudah punya kedai sendiri; Astina sudah lengkap. Satu petugas per layanan, jadi layanan yang kurang diambil dari kota lain.
         listOf(WorldArea.URBUS, WorldArea.ARCHOS, WorldArea.TIDEWATER).forEach { city ->
             val own = npcsFor(city)
             val roles = own.map { it.role }.toSet()
