@@ -95,7 +95,7 @@ private val TOPICS = listOf(
             else "\n\nTemui Guru Kelas di kota untuk naik kelas. Ras dan kelas dasar tidak bisa diganti; untuk mencoba yang lain, buat karakter di slot baru.")
     },
     GuideTopic("Tas & Buff") { c, _ ->
-        "Tas mulai 16 slot dan bertambah 4 slot tiap 5 level (sekarang ${c.bagCapacity}). Tab tas baru terbuka tiap 24 slot.\n\n" +
+        "Tas mulai 60 slot dan bisa diperluas 20 slot sekali beli dari panel TAS (sekarang ${c.bagCapacity}). Tab tas baru terbuka tiap 24 slot.\n\n" +
             "Slot buff aktif: ${c.buffSlots} (bertambah tiap 10 level). Buff datang dari ras, kelas, tunggangan dan berkah harian."
     },
 )

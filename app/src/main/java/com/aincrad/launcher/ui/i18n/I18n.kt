@@ -3010,7 +3010,7 @@ object L {
         m["Pembelian {0} Diamond ({1}) belum tersedia: pembayaran dalam aplikasi belum dipasang di versi ini.\n\nGunakan kode kupon di bagian atas tab Top Up."] = "Buying {0} Diamonds ({1}) isn't available yet: in-app payment isn't built into this version.\n\nUse a coupon code at the top of the Top Up tab."
         m["Selamat datang di Aincrad, kastil melayang dengan 100 lantai. Kamu sekarang di {0}, lantai 1.\n\nSetiap lantai punya kota, padang, hutan dan sarang monster. Kalahkan Floor Boss di sarang terdalam untuk membuka tangga ke lantai berikutnya. Dunia ini terus bertambah: lantai 2 Urbus terbuka setelah Kobold Chieftain jatuh."] = "Welcome to Aincrad, a floating castle with 100 floors. You are now in {0}, floor 1.\n\nEvery floor has towns, plains, forests and monster lairs. Defeat the Floor Boss in the deepest lair to open the stairs to the next floor. This world keeps growing: floor 2 Urbus opens after the Kobold Chieftain falls."
         m["EXP didapat dari monster, quest, bonus login harian, dan membuka aplikasi di HP (+2, maks 100/hari).\n\nTiap naik level kamu dapat 3 poin atribut (sekarang: {0} poin).\n• STR: serangan fisik.  • AGI: kecepatan & pertahanan.\n• VIT: HP & pertahanan.  • INT: MP & sihir.\n• DEX: kritikal & serangan.  • LUK: peluang drop."] = "EXP comes from monsters, quests, the daily login bonus, and opening apps on the phone (+2, max 100/day).\n\nEach level up gives 3 attribute points (now: {0} points).\n• STR: physical attack.  • AGI: speed & defense.\n• VIT: HP & defense.  • INT: MP & magic.\n• DEX: critical & attack.  • LUK: drop chance."
-        m["Tas mulai 16 slot dan bertambah 4 slot tiap 5 level (sekarang {0}). Tab tas baru terbuka tiap 24 slot.\n\nSlot buff aktif: {1} (bertambah tiap 10 level). Buff datang dari ras, kelas, tunggangan dan berkah harian."] = "The bag starts at 16 slots and grows by 4 slots every 5 levels (now {0}). A new bag tab opens every 24 slots.\n\nActive buff slots: {1} (more every 10 levels). Buffs come from race, class, mounts and daily blessings."
+        m["Tas mulai 60 slot dan bisa diperluas 20 slot sekali beli dari panel TAS (sekarang {0}). Tab tas baru terbuka tiap 24 slot.\n\nSlot buff aktif: {1} (bertambah tiap 10 level). Buff datang dari ras, kelas, tunggangan dan berkah harian."] = "The bag starts at 60 slots and can be expanded by 20 slots at a time in the BAG panel (now {0}). A new bag tab opens every 24 slots.\n\nActive buff slots: {1} (more every 10 levels). Buffs come from race, class, mounts and daily blessings."
         m["Tingkat berikutnya: {0}.\nSyarat: LV {1} (kamu LV {2}) dan {3} Gold (kamu {4}).\nHadiah: {5}."] = "Next rank: {0}.\nRequirements: LV {1} (you LV {2}) and {3} Gold (you {4}).\nReward: {5}."
         m["Belum ditemukan · jalan kaki dari {0} lewat field"] = "Not discovered · walk from {0} through the field"
         m["Gerbang {0} terkunci · kunjungi {1} dulu"] = "{0} gate locked · visit {1} first"
@@ -3155,6 +3155,7 @@ object L {
         m["{0} sudah maksimal."] = "{0} is already maxed."
         m["Party penuh (maks {0} NPC)."] = "Party full (max {0} NPCs)."
         m["AKUN {0}"] = "ACCOUNT {0}"
+        m["Tas penuh! {0} menunggu di dunia 3D: ambil atau abaikan."] = "Bag full! {0} is waiting in the 3D world: take or ignore it."
     }
 
     private fun pre0(m: LinkedHashMap<String, String>) {

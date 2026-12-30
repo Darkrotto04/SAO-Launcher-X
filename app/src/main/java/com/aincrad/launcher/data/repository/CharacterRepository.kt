@@ -185,18 +185,38 @@ class CharacterRepository(context: Context) {
         }
     }
 
-    /** @return true bila item masuk tas; false bila sudah dimiliki atau tas penuh (pemanggil menjualnya). */
-    suspend fun grantItem(itemId: String): Boolean {
-        if (ItemCatalog.get(itemId) == null) return false
-        var added = false
+    /**
+     * Masukkan perlengkapan ke tas. [force] = tetap masuk walau penuh (dunia 3D sudah memeriksa ruangnya sendiri).
+     * Bila tas penuh, item menunggu di daftar "loot" dunia 3D sampai pemain memilih ambil atau abaikan.
+     */
+    suspend fun grant(itemId: String, force: Boolean = false): Grant {
+        if (ItemCatalog.get(itemId) == null) return Grant.OWNED
+        var r = Grant.OWNED
         store.edit { prefs ->
             val owned = decodeOwned(prefs)
-            if (itemId !in owned && bagRoom(prefs)) {
+            if (itemId in owned) return@edit
+            if (force || bagRoom(prefs)) {
                 prefs[KEY_OWNED] = (owned + itemId).joinToString(",")
-                added = true
+                r = Grant.ADDED
+            } else {
+                addLoot(prefs, itemId, "GEAR")
+                r = Grant.FULL
             }
         }
-        return added
+        return r
+    }
+
+    /** @return true bila item masuk tas. */
+    suspend fun grantItem(itemId: String): Boolean = grant(itemId) == Grant.ADDED
+
+    enum class Grant { ADDED, OWNED, FULL }
+
+    private fun addLoot(prefs: androidx.datastore.preferences.core.MutablePreferences, id: String, kind: String) {
+        val st = runCatching { org.json.JSONObject(prefs[KEY_W3D] ?: "{}") }.getOrDefault(org.json.JSONObject())
+        val loot = st.optJSONObject("loot") ?: org.json.JSONObject()
+        val n = if (kind == "GEAR") 1 else (loot.optJSONObject(id)?.optInt("n") ?: 0) + 1
+        st.put("loot", loot.put(id, org.json.JSONObject().put("k", kind).put("n", n)))
+        prefs[KEY_W3D] = st.toString()
     }
 
     suspend fun allocateStat(stat: StatType): Boolean {
@@ -377,7 +397,10 @@ class CharacterRepository(context: Context) {
         store.edit { prefs ->
             val bag = decodeBag(prefs).toMutableMap()
             val next = (bag[itemId] ?: 0) + delta
-            if (delta > 0 && (bag[itemId] ?: 0) <= 0 && !bagRoom(prefs)) return@edit // tas penuh
+            if (delta > 0 && (bag[itemId] ?: 0) <= 0 && !bagRoom(prefs)) {
+                repeat(delta) { addLoot(prefs, itemId, "BAG") } // tas penuh: menunggu keputusan pemain
+                return@edit
+            }
             if (next >= 0) {
                 if (next == 0) bag.remove(itemId) else bag[itemId] = next
                 prefs[KEY_BAG] = encodeBag(bag)

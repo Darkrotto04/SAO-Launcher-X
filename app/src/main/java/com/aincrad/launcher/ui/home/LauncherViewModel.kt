@@ -1856,8 +1856,11 @@ class LauncherViewModel(
             val exp = characterRepo.addExp((monster.exp * uiState.value.character.blessingExpMul()).toLong())
             if (dropItemId != null) {
                 val item = ItemCatalog.get(dropItemId)
-                if (characterRepo.grantItem(dropItemId)) {
+                val got = characterRepo.grant(dropItemId)
+                if (got == CharacterRepository.Grant.ADDED) {
                     fieldNotice("Item drop: ${item?.name}! Pasang di Status.")
+                } else if (got == CharacterRepository.Grant.FULL) {
+                    fieldNotice("Tas penuh! ${item?.name} menunggu di dunia 3D: ambil atau abaikan.")
                 } else if (item != null) {
                     // Sudah dimiliki: otomatis dijual
                     characterRepo.addCol(item.sellPrice)

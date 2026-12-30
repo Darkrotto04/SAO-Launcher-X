@@ -402,6 +402,9 @@ func take(id: String, n: int) -> void:
 	n = mini(n, have)
 	if n <= 0:
 		return
+	if not Bridge.bag_fits(id):
+		main.call("toast", Bridge.t("Tas penuh"))
+		return
 	if have - n <= 0:
 		st["items"].erase(id)
 	else:

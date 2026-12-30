@@ -306,8 +306,8 @@ func gather(g: Dictionary) -> void:
 	interacts.erase(g["it"])
 	main.get("fx").call("burst", (g["pos"] as Vector3) + Vector3(0, 0.6, 0), Color(0.6, 1.0, 0.6) if g["kind"] == "herb" else Color(1.0, 0.65, 0.3), 18, 4.0)
 	Bridge.report_event({"gather": g["kind"]})
-	Bridge.bag_local("herb" if g["kind"] == "herb" else "copper_ore", 1)
-	main.call("feed", "+1 " + Bridge.t("Herbal" if g["kind"] == "herb" else "Bijih Tembaga"))
+	if Bridge.bag_add("herb" if g["kind"] == "herb" else "copper_ore", 1):
+		main.call("feed", "+1 " + Bridge.t("Herbal" if g["kind"] == "herb" else "Bijih Tembaga"))
 	main.call("quest_progress", "GATHER", str(g["kind"]))
 
 func _sync_pillars() -> void:

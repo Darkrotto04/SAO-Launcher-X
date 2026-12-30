@@ -205,7 +205,8 @@ internal object NpcScripts {
 
     private suspend fun elder(repo: CharacterRepository, op: String): Reply {
         var toast = ""
-        if (op == "claim") toast = repo.claimQuest()?.let { doneText(it) } ?: ln("Target quest belum tercapai.", "The quest goal is not met yet.")
+        if (op == "claim") toast = repo.now().currentQuest?.takeIf { !repo.now().roomFor(listOfNotNull(it.rewardItemId), it.rewardBag.keys) }?.let { rewardFull() }
+            ?: repo.claimQuest()?.let { doneText(it) } ?: ln("Target quest belum tercapai.", "The quest goal is not met yet.")
         val c = repo.now()
         val q = c.currentQuest ?: return Reply(
             ln("Kau telah menyelesaikan semua tugas utama. Aincrad bangga padamu, ${c.name}!", "You have finished every main quest. Aincrad is proud of you, ${c.name}!"), toast = toast,
@@ -219,6 +220,8 @@ internal object NpcScripts {
         return Reply(text, opts, toast)
     }
 
+    private fun rewardFull() = ln("Tas penuh. Kosongkan tas dulu, lalu ambil hadiahnya.", "Bag full. Free some space first, then take the reward.")
+
     private fun doneText(u: QuestUpdate): String {
         val lv = u.exp?.takeIf { it.levelsGained > 0 }?.let { " · LEVEL UP! LV ${it.newLevel}" }.orEmpty()
         return ln("Quest selesai: ", "Quest complete: ") + tr(u.quest.title) + " · " + reward(u.quest) + lv
@@ -231,7 +234,8 @@ internal object NpcScripts {
         when (op) {
             "q" -> return questPage(repo.now(), arg)
             "take" -> toast = repo.acceptSide(arg)?.let { tr(it) } ?: (ln("Quest diterima: ", "Quest accepted: ") + tr(SideQuests.get(arg)?.title ?: ""))
-            "claim" -> toast = repo.claimSide(arg)?.let { doneText(it) } ?: ln("Target belum tercapai.", "The goal is not met yet.")
+            "claim" -> toast = SideQuests.get(arg)?.takeIf { !repo.now().roomFor(emptyList(), it.rewardBag.keys) }?.let { rewardFull() }
+                ?: repo.claimSide(arg)?.let { doneText(it) } ?: ln("Target belum tercapai.", "The goal is not met yet.")
             "drop" -> { repo.abandonSide(arg); toast = ln("Quest dibatalkan.", "Quest abandoned.") }
             "go" -> {
                 val c = repo.now()
@@ -634,7 +638,7 @@ internal object NpcScripts {
     private suspend fun mail(repo: CharacterRepository, op: String): Reply {
         val day = java.time.LocalDate.now().toEpochDay()
         var toast = ""
-        if (op == "open") toast = repo.claimDailyMail(day)?.let { "+${g(it)} Gold · 5 HP Potion · 3 Ether" } ?: ln("Surat hari ini sudah diambil.", "Today's letter is already taken.")
+        if (op == "open") toast = if (!repo.now().roomFor(emptyList(), listOf(BagItems.HP_POTION, BagItems.MP_POTION))) rewardFull() else repo.claimDailyMail(day)?.let { "+${g(it)} Gold · 5 HP Potion · 3 Ether" } ?: ln("Surat hari ini sudah diambil.", "Today's letter is already taken.")
         val c = repo.now()
         val got = c.mailDay == day
         return Reply(if (got) ln("Surat hari ini sudah kau buka. Kiriman berikutnya datang besok.", "You opened today's letter. The next one comes tomorrow.") else ln("Ada surat untukmu, ${c.name}!", "There is a letter for you, ${c.name}!"),

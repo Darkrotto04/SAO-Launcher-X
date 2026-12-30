@@ -1044,7 +1044,9 @@ func mall_buy(i: int) -> void:
 		return
 	var o: Dictionary = offers[i]
 	var price := int(o["price"])
-	if o["id"] != "pack" and int(Bridge.bag.get(str(o["id"]), {}).get("n", 0)) <= 0 and bag_used() >= bag_cap():
+	var need: Array = ["hp_potion", "mp_potion"] if o["id"] == "pack" else [str(o["id"])]
+	need = need.filter(func(x: String) -> bool: return not Bridge.bag.has(x))
+	if not need.is_empty() and bag_used() + need.size() > bag_cap():
 		hud.toast(Bridge.t("Tas penuh"))
 		return
 	if gold < price:
@@ -1790,9 +1792,15 @@ func on_kill(m: Node3D) -> void:
 	if str(st.get("drop", "")) != "" and randf() < chance:
 		drop = str(st["drop"])
 	var exp_mul := 1.1 if _now() < rested_until else 1.0
+	# drop yang tidak muat tidak dikirim ke launcher: menunggu pilihan ambil / abaikan
+	var full := false
+	var owned := drop != "" and (_owns_gear(drop) or Bridge.loot().has(drop))
+	if drop != "" and not owned and not Bridge.bag_fits(drop, "GEAR"):
+		full = true
+		Bridge.loot_add(drop, "GEAR")
 	var rep := {
 		"mob": st.get("id", "boar"), "name": st.get("name", ""), "level": int(st.get("level", 1)),
-		"exp": int(int(st.get("exp", 0)) * exp_mul), "col": int(st.get("col", 0)), "drop": drop, "boss": int(st.get("boss", 0)), "area": area_id,
+		"exp": int(int(st.get("exp", 0)) * exp_mul), "col": int(st.get("col", 0)), "drop": "" if full else drop, "boss": int(st.get("boss", 0)), "area": area_id,
 	}
 	Bridge.report_kill(rep)
 	_kills += 1
@@ -1801,29 +1809,66 @@ func on_kill(m: Node3D) -> void:
 	exp_now += int(rep["exp"])
 	quest_progress("KILL", str(rep["mob"]))
 	hud.feed("+%d EXP   +%d Gold" % [rep["exp"], rep["col"]])
-	if drop != "":
-		if not _owns_gear(drop) and bag_used() >= bag_cap():
-			hud.feed(Bridge.t("Tas penuh: drop dijual otomatis"))
+	if drop != "" and not full:
+		var d = (Bridge.session.get("drops", {}) as Dictionary).get(drop)
+		var info: Dictionary = (d as Dictionary).duplicate() if d is Dictionary else {"id": drop, "name": drop.replace("u_", "").replace("_", " ").capitalize(), "slot": "", "rarity": "COMMON"}
+		if owned:
+			hud.feed("%s: %s" % [Bridge.t("Sudah punya, dijual"), info["name"]])
+		else:
+			_gear_local(info)
+			hud.feed("%s: %s" % [Bridge.t("Dapat"), info["name"]])
 		_sync_t = 1.5
-		hud.feed("%s: %s" % [Bridge.t("Dapat"), drop.replace("u_", "").replace("_", " ").capitalize()])
+	var mt = (Bridge.session.get("mats", {}) as Dictionary).get(str(rep["mob"]))
+	if mt is Dictionary and randf() < float(mt["chance"]):
+		if Bridge.bag_add(str(mt["id"]), 1):
+			hud.feed("+1 " + str(mt["name"]))
 	fx.call("number", m.position + Vector3(0, float(m.get("height")) + 1.0, 0), "+%d EXP" % rep["exp"], 4)
 	if target == m:
 		target = null
 
-## Slot tas terpakai: perlengkapan yang tidak dipakai + tumpukan barang.
 func bag_used() -> int:
-	var worn: Array = (Bridge.session.get("equipped", {}) as Dictionary).values()
-	var n := 0
-	for it in Bridge.session.get("gear", []):
-		if it is Dictionary and not worn.has(str(it.get("id", ""))):
-			n += 1
-	for id in Bridge.bag:
-		if int(Bridge.bag[id].get("n", 0)) > 0:
-			n += 1
-	return n
+	return Bridge.bag_used()
 
 func bag_cap() -> int:
-	return int(Bridge.session.get("bagCap", 100))
+	return Bridge.bag_cap()
+
+## Data tampilan barang tertunda: nama, kualitas, slot.
+func loot_info(id: String) -> Dictionary:
+	var l: Dictionary = Bridge.loot().get(id, {})
+	if str(l.get("k", "")) == "GEAR":
+		var d = (Bridge.session.get("drops", {}) as Dictionary).get(id)
+		var out: Dictionary = (d as Dictionary).duplicate() if d is Dictionary else {"id": id, "name": id.replace("u_", "").replace("_", " ").capitalize(), "slot": "", "rarity": "COMMON"}
+		out["n"] = 1
+		out["kind"] = "GEAR"
+		return out
+	return {"id": id, "name": Bridge.item_name(id), "slot": "", "rarity": "", "n": int(l.get("n", 1)), "kind": str(_good(id).get("kind", "MATERIAL"))}
+
+## Ambil barang tertunda. false = tas masih penuh.
+func loot_take(id: String) -> bool:
+	var l: Dictionary = Bridge.loot().get(id, {})
+	if l.is_empty():
+		return true
+	var kind := str(l["k"])
+	if not Bridge.bag_fits(id, kind):
+		return false
+	var info := loot_info(id)
+	Bridge.loot_drop(id)
+	if kind == "GEAR":
+		if not _owns_gear(id):
+			_gear_local(info)
+		Bridge.report_event({"take": id})
+		_sync_t = 0.5
+	else:
+		Bridge.bag_add(id, int(l["n"]))
+	hud.toast("%s: %s" % [Bridge.t("Dapat"), info["name"]])
+	hud.feed("%s: %s" % [Bridge.t("Dapat"), info["name"]])
+	return true
+
+## Catat perlengkapan baru di tas lokal sampai data lengkap datang dari launcher.
+func _gear_local(info: Dictionary) -> void:
+	if not (Bridge.session.get("gear") is Array):
+		Bridge.session["gear"] = []
+	(Bridge.session["gear"] as Array).append(info)
 
 func _owns_gear(id: String) -> bool:
 	for it in Bridge.session.get("gear", []):
@@ -1831,8 +1876,14 @@ func _owns_gear(id: String) -> bool:
 			return true
 	return false
 
+## Harga perluasan berikutnya (daftar harga BagRules.COSTS dari launcher); 0 = sudah maksimal.
+func bag_up_cost() -> int:
+	var costs: Array = Bridge.session.get("bagCosts", [])
+	var up := int(Bridge.session.get("bagUp", 0))
+	return int(costs[up]) if up < costs.size() else 0
+
 func bag_upgrade() -> void:
-	var cost := int(Bridge.session.get("bagUpCost", 0))
+	var cost := bag_up_cost()
 	if cost <= 0 or gold < cost:
 		hud.toast(Bridge.t("Gold tidak cukup") if cost > 0 else Bridge.t("Kapasitas tas sudah maksimal"))
 		return
@@ -1840,9 +1891,7 @@ func bag_upgrade() -> void:
 	var step := int(Bridge.session.get("bagStep", 20))
 	var cap := bag_cap() + step
 	Bridge.session["bagCap"] = cap
-	# harga berikutnya mengikuti BagRules.cost (Kotlin): 20.000 × tingkat²
-	var up := (cap - 100) / step
-	Bridge.session["bagUpCost"] = 0 if up >= 15 else 20000 * (up + 1) * (up + 1)
+	Bridge.session["bagUp"] = int(Bridge.session.get("bagUp", 0)) + 1
 	Bridge.report_event({"bagUp": 1})
 	hud.toast(Bridge.t("Kapasitas tas") + ": %d" % cap)
 

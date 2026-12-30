@@ -441,7 +441,8 @@ const EN := {
 	"Menjual hanya bisa di kota": "Selling is only possible in a city", "JUAL YANG DIPILIH": "SELL SELECTED", "BUANG": "DISCARD", "JUAL": "SELL",
 	"YA": "YES", "Jual": "Sell", "Buang": "Discard", "barang": "item(s)", "Tidak bisa dikembalikan.": "This cannot be undone.",
 	"Termasuk Legendary ke atas": "Includes Legendary or better", "Perluas tas": "Expand the bag", "Kapasitas tas": "Bag capacity",
-	"Kapasitas tas sudah maksimal": "The bag is already at its largest size", "Tas penuh": "Bag full", "Tas penuh: drop dijual otomatis": "Bag full: the drop was sold",
+	"Kapasitas tas sudah maksimal": "The bag is already at its largest size", "Tas penuh": "Bag full", "Tas penuh! Ambil atau abaikan?": "Bag full! Take it or leave it?", "AMBIL ITEM": "TAKE", "ABAIKAN": "IGNORE", "ABAIKAN SEMUA": "IGNORE ALL", "YAKIN?": "SURE?", "Diabaikan": "Ignored",
+	"Buang barang untuk mengambil": "Discard items to take", "Perlu kosongkan": "Slots to free", "BUANG & AMBIL": "DISCARD & TAKE", "Sudah punya, dijual": "Already owned, sold",
 	"Terjual": "Sold", "Dibuang": "Discarded", "Sedang dipakai": "Currently equipped",
 	"BADAN": "BUILD",
 	"Bentuk badan": "Body type",
@@ -782,6 +783,8 @@ func _ready() -> void:
 	var st = JSON.parse_string(str(session.get("w3d", "{}")))
 	if typeof(st) == TYPE_DICTIONARY:
 		state = st
+	for m in (session.get("mats", {}) as Dictionary).values():
+		names[str(m["id"])] = str(m["name"])
 	for g in session.get("goods", []):
 		if g is Dictionary:
 			names[str(g.get("id", ""))] = str(g.get("name", ""))
@@ -852,6 +855,8 @@ func refresh_session() -> bool:
 	_session_raw = raw
 	session = s
 	bag.clear()
+	for m in (session.get("mats", {}) as Dictionary).values():
+		names[str(m["id"])] = str(m["name"])
 	for g in session.get("goods", []):
 		if g is Dictionary:
 			names[str(g.get("id", ""))] = str(g.get("name", ""))
@@ -880,14 +885,58 @@ func bag_remove(id: String, n: int) -> bool:
 	report_event({"bag": {"id": id, "n": -n}})
 	return true
 
-func bag_add(id: String, n: int) -> void:
-	if n <= 0:
+## Slot tas terpakai: perlengkapan yang tidak dipakai + tumpukan barang.
+func bag_used() -> int:
+	var worn: Array = (session.get("equipped", {}) as Dictionary).values()
+	var n := 0
+	for it in session.get("gear", []):
+		if it is Dictionary and not worn.has(str(it.get("id", ""))):
+			n += 1
+	for id in bag:
+		if int(bag[id].get("n", 0)) > 0:
+			n += 1
+	return n
+
+func bag_cap() -> int:
+	return int(session.get("bagCap", 60))
+
+## Barang tertunda karena tas penuh: {id: {"k": "GEAR"|"BAG", "n"}}. Tersimpan sampai diambil atau diabaikan.
+var loot_new := ""
+
+func loot() -> Dictionary:
+	if not (state.get("loot") is Dictionary):
+		state["loot"] = {}
+	return state["loot"]
+
+func loot_add(id: String, kind: String, n := 1) -> void:
+	var l := loot()
+	if kind == "GEAR" and l.has(id):
 		return
+	l[id] = {"k": kind, "n": int(l.get(id, {}).get("n", 0)) + n}
+	loot_new = id
+	save_state()
+
+func loot_drop(id: String) -> void:
+	loot().erase(id)
+	save_state()
+
+## Muat di tas? Tumpukan yang sudah ada tidak memakan slot baru.
+func bag_fits(id: String, kind := "BAG") -> bool:
+	return kind == "BAG" and bag.has(id) or bag_used() < bag_cap()
+
+## false = tas penuh, barang masuk daftar tertunda.
+func bag_add(id: String, n: int) -> bool:
+	if n <= 0:
+		return true
+	if not bag_fits(id):
+		loot_add(id, "BAG", n)
+		return false
 	if bag.has(id):
 		bag[id]["n"] = int(bag[id]["n"]) + n
 	else:
 		bag[id] = {"name": item_name(id), "n": n}
 	report_event({"bag": {"id": id, "n": n}})
+	return true
 
 func t(s: String) -> String:
 	if lang == "en" and not EN.has(s) and s.begins_with("Villa ") and s.substr(6).is_valid_int():

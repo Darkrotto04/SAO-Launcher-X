@@ -619,6 +619,9 @@ func _press(idx: int, p: Vector2) -> void:
 	if _slot_pick_press(p):
 		queue_redraw()
 		return
+	if _loot_press(p):
+		queue_redraw()
+		return
 	if _left_press(p):
 		queue_redraw()
 		return
@@ -935,6 +938,7 @@ func _draw() -> void:
 	_draw_minimap(mr)
 	for id in MENU_ROW1 + MENU_ROW2 + MENU_ROW3:
 		_draw_tile(id, Bridge.t(MENU_LABEL[id]))
+	_draw_loot(s)
 	# --- toast & banner
 	if _toast_t > 0.0:
 		var a := clampf(_toast_t * 2.0, 0.0, 1.0)
@@ -1687,6 +1691,104 @@ var bag_sel := ""
 var bag_page := 0
 var bag_pick := false            # mode pilih banyak
 var bag_marks := {}              # id terpilih
+## Kartu "tas penuh": barang tertunda satu per satu, AMBIL / ABAIKAN / ABAIKAN SEMUA.
+var loot_i := 0
+var bag_swap := ""               # barang tertunda yang sedang dicarikan tempat di panel TAS
+var _loot_sure := ""             # tombol yang menunggu ketukan kedua
+var _loot_sure_at := 0
+
+func _loot_rect(s: Vector2) -> Rect2:
+	return Rect2(s.x * 0.5 - 350.0, 108, 380, 122)
+
+func _loot_btn(s: Vector2, k: int) -> Rect2:
+	var r := _loot_rect(s)
+	if k == 3:
+		return Rect2(r.end.x - 92, r.position.y + 8, 84, 32)
+	var n := 3 if Bridge.loot().size() > 1 else 2
+	var w := (r.size.x - 16 - (n - 1) * 8.0) / n
+	return Rect2(r.position.x + 8 + k * (w + 8), r.end.y - 48, w, 40)
+
+func _loot_id() -> String:
+	var ks: Array = Bridge.loot().keys()
+	if ks.is_empty():
+		return ""
+	loot_i = posmod(loot_i, ks.size())
+	return str(ks[loot_i])
+
+func _loot_asked(k: String) -> bool:
+	return _loot_sure == k and Time.get_ticks_msec() - _loot_sure_at < 3000
+
+func _draw_loot(s: Vector2) -> void:
+	if Bridge.loot_new != "":
+		loot_i = Bridge.loot().keys().find(Bridge.loot_new)
+		Bridge.loot_new = ""
+		toast(Bridge.t("Tas penuh! Ambil atau abaikan?"))
+		Bridge.vibrate(30)
+	var id := _loot_id()
+	if id == "" or panel != "":
+		return
+	var info: Dictionary = main.call("loot_info", id)
+	var c: Color = RARITY_COL.get(str(info["rarity"]), Color(0.85, 0.92, 1.0))
+	var r := _loot_rect(s)
+	_round(self, r, Color(0.04, 0.07, 0.13, 0.92), Color(c.r, c.g, c.b, 0.9), 12)
+	var ic := _icon(_bag_icon(id, str(info["kind"]), str(info["slot"])))
+	if ic:
+		draw_texture_rect(ic, Rect2(r.position + Vector2(10, 10), Vector2(54, 54)), false)
+	var many := Bridge.loot().size()
+	var nm := str(info["name"]) + (" ×%d" % int(info["n"]) if int(info["n"]) > 1 else "")
+	_txt(r.position + Vector2(74, 32), nm, 16, c.lightened(0.25), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - (176.0 if many > 1 else 84.0))
+	_txt(r.position + Vector2(74, 58), "%s · %d/%d" % [Bridge.t("Tas penuh"), Bridge.bag_used(), Bridge.bag_cap()], 14, Color(1.0, 0.62, 0.5), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 84)
+	_pill(_loot_btn(s, 0), Bridge.t("AMBIL ITEM"), true)
+	_pill(_loot_btn(s, 1), Bridge.t("YAKIN?") if _loot_asked(id) else Bridge.t("ABAIKAN"), _loot_asked(id))
+	if many > 1:
+		_pill(_loot_btn(s, 2), Bridge.t("YAKIN?") if _loot_asked("*") else Bridge.t("ABAIKAN SEMUA"), _loot_asked("*"))
+		_pill(_loot_btn(s, 3), "%d/%d ›" % [loot_i + 1, many], false)
+
+func _loot_press(p: Vector2) -> bool:
+	var s := _sz()
+	var id := _loot_id()
+	if id == "" or not _loot_rect(s).has_point(p):
+		return false
+	var many := Bridge.loot().size()
+	if _loot_btn(s, 0).has_point(p):
+		if not bool(main.call("loot_take", id)):
+			_open_bag_swap(id)
+	elif _loot_btn(s, 1).has_point(p):
+		# Legendary ke atas butuh ketukan kedua
+		if str((main.call("loot_info", id) as Dictionary)["rarity"]) in ["LEGENDARY", "MYTH", "GOD"] and not _loot_asked(id):
+			_loot_sure = id
+			_loot_sure_at = Time.get_ticks_msec()
+		else:
+			toast("%s: %s" % [Bridge.t("Diabaikan"), str((main.call("loot_info", id) as Dictionary)["name"])])
+			Bridge.loot_drop(id)
+	elif many > 1 and _loot_btn(s, 2).has_point(p):
+		if _loot_asked("*"):
+			Bridge.loot().clear()
+			Bridge.save_state()
+			toast("%s: %d" % [Bridge.t("Diabaikan"), many])
+			_loot_sure = ""
+		else:
+			_loot_sure = "*"
+			_loot_sure_at = Time.get_ticks_msec()
+	elif many > 1 and _loot_btn(s, 3).has_point(p):
+		loot_i += 1
+	return true
+
+## Tas masih penuh: buka TAS dalam mode pilih, barang yang ditandai dibuang lalu barang baru masuk.
+func _open_bag_swap(id: String) -> void:
+	open_bag_sell()
+	bag_tab = "all"
+	bag_swap = id
+
+func _bag_need() -> int:
+	return maxi(1, Bridge.bag_used() - Bridge.bag_cap() + 1)
+
+func _bag_swap_done() -> void:
+	if bag_swap != "" and bool(main.call("loot_take", bag_swap)):
+		bag_swap = ""
+		bag_pick = false
+		panel = ""
+
 var bag_ask := {}                # konfirmasi: {text, act}
 const BAG_FILTERS := [["COMMON", "Common"], ["RARE", "Rare"], ["EPIC", "Epic"], ["LEGENDARY", "Legendary"], ["MYTH", "Myth"], ["GOD", "God"], ["", "Bahan"]]
 
@@ -1698,6 +1800,7 @@ func open_bag_sell() -> void:
 	bag_marks.clear()
 	bag_ask = {}
 	bag_pick = true
+	bag_swap = ""
 
 func _bag_cap_rect(s: Vector2) -> Rect2:
 	var r := _panel_rect(s)
@@ -1840,7 +1943,7 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 	draw_rect(cr, Color(0.08, 0.13, 0.22, 0.95))
 	draw_rect(Rect2(cr.position, Vector2(cr.size.x * clampf(float(used) / float(maxi(cap, 1)), 0.0, 1.0), cr.size.y)), Color(0.75, 0.22, 0.2, 0.55) if used >= cap else Color(0.25, 0.55, 0.85, 0.45))
 	draw_rect(cr, Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.6), false, 1.2)
-	_txt(cr.position + Vector2(0, 24), "%d/%d  ＋" % [used, cap] if int(Bridge.session.get("bagUpCost", 0)) > 0 else "%d/%d" % [used, cap], 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+	_txt(cr.position + Vector2(0, 24), "%d/%d  ＋" % [used, cap] if int(main.call("bag_up_cost")) > 0 else "%d/%d" % [used, cap], 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
 	_pill(_bag_pick_rect(s), Bridge.t("PILIH BANYAK"), bag_pick)
 	for i in BAG_TABS.size():
 		_pill(_bag_tab_rect(s, i), Bridge.t(str(BAG_TABS[i][1])), bag_tab == str(BAG_TABS[i][0]))
@@ -1961,10 +2064,14 @@ func _draw_bag_pick(s: Vector2, d: Rect2, list: Array) -> void:
 	var y := d.position.y + 44 + 4 * 44 + 24
 	_txt(Vector2(d.position.x + 14, y), Bridge.t("Terpilih") + ": %d" % pk.size(), 18, Color.WHITE)
 	_txt(Vector2(d.position.x + 14, y + 28), Bridge.t("Harga jual") + ": " + _fmt_num(v) + " G", 16, Color(1, 0.9, 0.55), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28)
-	if not bool(main.call("in_city")):
+	if bag_swap != "" and Bridge.loot().has(bag_swap):
+		_txt(Vector2(d.position.x + 14, y + 54), Bridge.t("Buang barang untuk mengambil") + ":", 14, Color(1, 0.85, 0.5), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28)
+		_txt(Vector2(d.position.x + 14, y + 76), str((main.call("loot_info", bag_swap) as Dictionary)["name"]), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28)
+		_txt(Vector2(d.position.x + 14, y + 98), Bridge.t("Perlu kosongkan") + ": %d" % _bag_need(), 14, Color(1, 0.85, 0.5))
+	elif not bool(main.call("in_city")):
 		_txt(Vector2(d.position.x + 14, y + 54), Bridge.t("Menjual hanya bisa di kota"), 14, Color(1, 0.6, 0.5), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28)
 	_pill(_bag_btn(s, 0), Bridge.t("JUAL YANG DIPILIH"), not pk.is_empty() and v > 0 and bool(main.call("in_city")))
-	_pill(_bag_btn(s, 1), Bridge.t("BUANG"), false)
+	_pill(_bag_btn(s, 1), Bridge.t("BUANG & AMBIL" if bag_swap != "" and pk.size() >= _bag_need() else "BUANG"), bag_swap != "" and pk.size() >= _bag_need())
 	_pill(_bag_btn(s, 2), Bridge.t("BATAL PILIH"), false)
 
 func _draw_bag_ask(s: Vector2) -> void:
@@ -2000,7 +2107,8 @@ func _bag_request(list: Array, sell: bool) -> void:
 		t += "\n⚠ " + Bridge.t("Termasuk Legendary ke atas") + ": %d" % top
 	bag_ask = {"text": t, "do": func():
 		main.call("bag_remove_many", list, sell)
-		bag_marks.clear()}
+		bag_marks.clear()
+		_bag_swap_done()}
 
 func _bag_press(s: Vector2, p: Vector2) -> void:
 	if not bag_ask.is_empty():
@@ -2012,14 +2120,17 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 			bag_ask = {}
 		return
 	if _bag_cap_rect(s).has_point(p):
-		var cost := int(Bridge.session.get("bagUpCost", 0))
+		var cost := int(main.call("bag_up_cost"))
 		if cost <= 0:
 			toast(Bridge.t("Kapasitas tas sudah maksimal"))
 		else:
-			bag_ask = {"text": "%s +%d slot?\n%s G" % [Bridge.t("Perluas tas"), int(Bridge.session.get("bagStep", 20)), _fmt_num(cost)], "do": func(): main.call("bag_upgrade")}
+			bag_ask = {"text": "%s +%d slot?\n%s G" % [Bridge.t("Perluas tas"), int(Bridge.session.get("bagStep", 20)), _fmt_num(cost)], "do": func():
+				main.call("bag_upgrade")
+				_bag_swap_done()}
 		return
 	if _bag_pick_rect(s).has_point(p):
 		bag_pick = not bag_pick
+		bag_swap = ""
 		bag_marks.clear()
 		return
 	for i in BAG_TABS.size():

@@ -50,6 +50,7 @@ object World3dSync {
                     k.has("pet") -> repo.setActivePet(k.optString("pet").ifBlank { null })
                     k.has("bag") -> k.getJSONObject("bag").let { repo.adjustBag(it.optString("id"), it.optInt("n", 0)) }
                     k.has("bagUp") -> repo.upgradeBag()
+                    k.has("take") -> repo.grant(k.getString("take"), force = true)
                     k.has("trash") -> repo.discardEquipment(k.getJSONArray("trash").let { a -> List(a.length()) { a.getString(it) } })
                     k.has("sellGear") -> k.getJSONArray("sellGear").let { a -> for (i in 0 until a.length()) repo.sellEquipment(a.getString(i)) }
                     k.has("equip") -> repo.equip(k.getString("equip"))
@@ -63,7 +64,6 @@ object World3dSync {
                     k.has("visit") -> k.getString("visit").takeIf { c -> WorldArea.entries.any { it.name == c && it.city } }?.let { repo.markCityVisited(it) }
                     k.has("gather") -> {
                         val node = k.getString("gather")
-                        repo.changeBag(if (node == "herb") BagItems.HERB else BagItems.COPPER_ORE, 1)
                         notices += ready(repo.reportQuestAction(QuestType.GATHER, node))
                     }
                     k.has("find") -> notices += ready(repo.reportQuestAction(QuestType.FIND, k.getString("find")))
@@ -74,9 +74,9 @@ object World3dSync {
                         val lv = repo.addExp((e * repo.character.first().blessingExpMul()).toLong())
                         if (lv.levelsGained > 0) level = ExpResult((level?.levelsGained ?: 0) + lv.levelsGained, lv.newLevel, (level?.points ?: 0) + lv.points)
                         ItemCatalog.get(k.optString("drop"))?.let { item ->
-                            if (!repo.grantItem(item.id)) repo.addCol(item.sellPrice) // sudah dimiliki atau tas penuh: otomatis dijual
+                            // dunia 3D hanya mengirim drop yang muat di tas; yang sudah dimiliki tidak bisa disimpan dua kali, jadi dijual
+                            if (repo.grant(item.id, force = true) == CharacterRepository.Grant.OWNED) repo.addCol(item.sellPrice)
                         }
-                        BagItems.monsterMaterial[base.id]?.let { (id, chance) -> if (kotlin.random.Random.nextFloat() < chance) repo.changeBag(id, 1) }
                         notices += ready(repo.reportQuestAction(QuestType.KILL, base.id))
                         repo.addPetExp((e / 2).toInt().coerceAtLeast(1))
                         kills++

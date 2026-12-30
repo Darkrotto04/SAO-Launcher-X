@@ -297,12 +297,17 @@ fun ItemDef.helmKind(): HelmKind {
 @Immutable
 /** Kapasitas tas: perlengkapan yang tidak dipakai + tumpukan barang masing-masing memakai 1 slot. */
 object BagRules {
-    const val BASE = 100
+    const val BASE = 60
     const val STEP = 20
-    const val MAX_UP = 15
+    /** Harga tiap tingkat (+20 slot), berurutan. */
+    val COSTS = longArrayOf(
+        20_000, 50_000, 100_000, 200_000, 350_000, 500_000, 750_000, 1_000_000,
+        1_500_000, 2_000_000, 3_000_000, 4_000_000, 5_000_000, 7_500_000, 10_000_000,
+    )
+    val MAX_UP = COSTS.size
     fun cap(up: Int) = BASE + up.coerceIn(0, MAX_UP) * STEP
     /** Harga perluasan berikutnya (Gold); 0 = sudah maksimal. */
-    fun cost(up: Int): Long = if (up >= MAX_UP) 0L else 20_000L * (up + 1) * (up + 1)
+    fun cost(up: Int): Long = COSTS.getOrElse(up) { 0L }
 }
 
 data class CharacterState(
@@ -446,8 +451,17 @@ data class CharacterState(
 
     val mountDef: MountDef? get() = Mounts.get(mount)
 
-    /** Kapasitas tas tumbuh bertahap: 16 slot + 4 tiap 5 level (maks 96). */
-    val bagCapacity: Int get() = (16 + 4 * (level / 5)).coerceAtMost(96)
+    /** Kapasitas tas: 60 slot, ditambah 20 slot tiap perluasan (lihat [BagRules]). */
+    val bagCapacity: Int get() = BagRules.cap(bagUp)
+
+    /** Slot terpakai: perlengkapan yang tidak dipakai + tumpukan barang. */
+    val bagUsed: Int get() = equipped.values.toSet().let { worn -> ownedItems.distinct().count { it !in worn } } + bag.count { it.value > 0 }
+
+    /** Cukup tempat untuk hadiah ini? Tumpukan yang sudah ada tidak memakan slot baru. */
+    fun roomFor(items: Collection<String>, goods: Collection<String>): Boolean {
+        val need = items.distinct().count { it !in ownedItems } + goods.distinct().count { (bag[it] ?: 0) <= 0 }
+        return need == 0 || bagUsed + need <= bagCapacity
+    }
 
     /** Tab tas yang terbuka (24 slot per tab). */
     val bagTabs: Int get() = (bagCapacity + 23) / 24

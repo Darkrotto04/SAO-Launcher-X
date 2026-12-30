@@ -156,7 +156,19 @@ object World3dSession {
             })
             .put("bagCap", com.aincrad.launcher.domain.model.BagRules.cap(c.bagUp))
             .put("bagStep", com.aincrad.launcher.domain.model.BagRules.STEP)
-            .put("bagUpCost", com.aincrad.launcher.domain.model.BagRules.cost(c.bagUp))
+            .put("bagUp", c.bagUp)
+            .put("bagCosts", org.json.JSONArray(com.aincrad.launcher.domain.model.BagRules.COSTS.toList()))
+            .put("mats", org.json.JSONObject().also { o ->
+                BagItems.monsterMaterial.forEach { (mob, m) -> o.put(mob, org.json.JSONObject().put("id", m.first).put("name", com.aincrad.launcher.ui.i18n.tr(BagItems.names[m.first] ?: m.first)).put("chance", m.second.toDouble())) }
+            })
+            .put("drops", org.json.JSONObject().also { o ->
+                // nama & kualitas semua kemungkinan drop, untuk kartu "tas penuh"
+                val ids = com.aincrad.launcher.domain.model.Bestiary.all.mapNotNull { it.dropItemId } + com.aincrad.launcher.domain.model.UniqueItems.all.map { it.id }
+                ids.distinct().mapNotNull { ItemCatalog.get(it) }.forEach { d ->
+                    o.put(d.id, org.json.JSONObject().put("id", d.id).put("name", com.aincrad.launcher.ui.i18n.tr(d.name)).put("slot", d.slot.name).put("rarity", d.rarity.name)
+                        .put("lv", d.requiredLevel).put("atk", d.attack).put("def", d.defense).put("sell", d.sellPrice).put("usable", c.canUse(d) && c.level >= d.requiredLevel))
+                }
+            })
             .put("look", look3d(c.look))
             .put("mounts", org.json.JSONArray().also { arr ->
                 com.aincrad.launcher.domain.model.Mounts.all.filter { it.id in c.ownedMounts }.forEach { m ->

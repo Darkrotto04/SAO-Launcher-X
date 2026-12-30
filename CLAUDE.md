@@ -226,8 +226,11 @@ build and release, and the rules the owner has set.
 ## Login, bag, Floors 2-3 in 3D (since v1.0.174)
 
 - Login: `LauncherViewModel.worldLinked` starts the 3D world at the save point (or Dawnhold); LOGIN waits behind it. New characters also go straight to 3D. The 2D city is no longer opened after login.
-- Bag: `BagRules` (`Character.kt`): 100 slots, +20 per upgrade (max 15), cost 20,000 x (n+1)^2 Gold. `CharacterState.bagUp`, repo `upgradeBag`, `discardEquipment`; `grantItem` returns false when full.
-  Events `bagUp`, `trash` [ids], `sellGear` [ids]. HUD bag: capacity bar with +, multi-select with quality chips, SELL only in cities, DISCARD anywhere, both with confirmation.
+- Bag: `BagRules` (`Character.kt`): 60 slots, +20 per upgrade, fixed price list `COSTS` (15 steps, up to 360). `CharacterState.bagUp/bagCapacity/bagUsed/roomFor`, repo `upgradeBag`, `discardEquipment`, `grant(id, force)` → ADDED/OWNED/FULL.
+  HUD bag: capacity bar with +, multi-select with quality chips, SELL only in cities, DISCARD anywhere, both with confirmation. Events `bagUp`, `trash` [ids], `sellGear` [ids], `take` id.
+- Bag full (owner rule: never sell automatically): anything that does not fit waits in `Bridge.state["loot"]` {id: {k: GEAR/BAG, n}} (saved in `w3d_state`) and the HUD card (`_draw_loot`) asks AMBIL / ABAIKAN / ABAIKAN SEMUA; AMBIL with a full bag opens the bag in swap mode (`bag_swap`: discard, then the item goes in).
+  Every item source must use `Bridge.bag_add` or `Bridge.bag_fits` + `loot_add`. Monster materials are rolled in Godot (session `mats`); drop names come from session `drops`. Quest and mail rewards refuse to be claimed while there is no room (`rewardFull`).
+  Gear the player already owns cannot be kept twice (owned gear is a set of ids), so duplicates are still sold, with a message.
 - Data: `areas.gd` holds all areas of floors 1-3 (`MOBS` with `f` = floor, `HARD`, `make_elite`, `STAIRS` for gates between floors, `CITIES`); `floors.gd` `READY_3D`. Same numbers as the Kotlin `Bestiary` / `FieldRegions`.
 - Biomes: `biomes.gd` = palette, cliffs (`RELIEF`, kept away from roads, zones, gates, boss camps), tree kinds, landmarks per area, stair monument (`stair_gate`), weather particles that follow the camera. `world.gd` calls it; Floor 1 biomes stay in `world.gd`.
 - Cities: `town2.gd` extends `town.gd` (`_custom`, `_layout_custom`, `_build_custom`, `_shape`, `_data`): Urbus and Archos Citadel. No villa hill there. NPCs come from `NpcScripts.npcs3d` (missing services are filled from Dawnhold / other cities).
@@ -238,6 +241,8 @@ build and release, and the rules the owner has set.
 - `town.gd` unit cylinder/cone height must stay 1.0 (Godot default 2.0 made every tower and post twice as tall until v1.0.173).
 
 ## Last released
+
+- v1.0.175 (2026-12-30): **Bag of 60 slots with a price list for upgrades; full bag asks to take or ignore instead of selling.**
 
 - v1.0.174 (2026-12-30): **Direct login to 3D, limited bag, Floor 2 and Floor 3 in 3D.** See the section above.
 
