@@ -671,6 +671,7 @@ func _quay(strip: Rect2, c: Color) -> void:
 			else:
 				box(Vector3(sc.x, -3.4, m), Vector3(1.3, 3.7, ln), c)
 				block(Rect2(strip.position.x, cur, strip.size.x, ln))
+			_apron(strip, cur, e, along_x, c)
 			# tiang tambat
 			for k in int(ln / 9.0):
 				var t := cur + 4.5 + k * 9.0

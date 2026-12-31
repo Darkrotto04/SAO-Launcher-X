@@ -724,6 +724,20 @@ def badge_icon(d, c, sil):
         d.polygon(star, fill=rgba("#ffe08a"))
 
 
+def revive(d, c, sil):
+    """Gulungan dengan sayap dan nyala kehidupan."""
+    col = c if c else rgba("#f6e3b0")
+    for m in (-1, 1):
+        for k in range(3):
+            d.polygon([(C + m * 90, C + 40 - k * 46), (C + m * (225 - k * 22), C - 50 - k * 52), (C + m * (200 - k * 20), C + 26 - k * 46), (C + m * 100, C + 70 - k * 40)], fill=c if c else rgba("#ffffff", 235))
+    d.rounded_rectangle([C - 100, C - 150, C + 100, C + 160], 14, fill=col)
+    d.rounded_rectangle([C - 130, C - 190, C + 130, C - 135], 26, fill=c if c else rgba("#d9a441"))
+    d.rounded_rectangle([C - 130, C + 140, C + 130, C + 195], 26, fill=c if c else rgba("#d9a441"))
+    if not sil:
+        d.polygon([(C, C - 105), (C + 58, C + 10), (C + 44, C + 78), (C, C + 104), (C - 44, C + 78), (C - 58, C + 10)], fill=rgba("#ff7a3c"))
+        d.polygon([(C, C - 20), (C + 28, C + 40), (C, C + 88), (C - 28, C + 40)], fill=rgba("#ffe27a"))
+
+
 def crown(d, c, sil):
     col = c if c else rgba("#f2c443")
     d.polygon([(C - 190, C - 120), (C - 100, C), (C, C - 170), (C + 100, C), (C + 190, C - 120), (C + 160, C + 130), (C - 160, C + 130)], fill=col)
@@ -871,6 +885,7 @@ MENU = {
     "fly_up": (lambda d, c, s: chevrons(d, c, s, True), "#1e4a3a", "#d0ffe0"),
     "fly_down": (lambda d, c, s: chevrons(d, c, s, False), "#1e3a5a", "#c8e8ff"),
     "menu_mount": (horse, "#3a2a1a", "#ffd8a0"),
+    "item_revive": (revive, "#3a2408", "#ffe6a0"),
     "item_herb": (herb, "#1e3a1e", "#c0ffb0"),
     "item_ore": (ore, "#3a2a1a", "#ffd0a0"),
     "item_gem": (gem, "#1a2e48", "#c8f0ff"),

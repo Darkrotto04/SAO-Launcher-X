@@ -25,7 +25,6 @@ const STRAIGHT := {
 const PET_H := {"DRAGON": 0.85, "PHOENIX": 1.05, "WOLF": 0.85, "FOX": 0.75}
 ## warna ulang bahan Quaternius per makhluk
 const RECOLOR := {
-	"WOLF": {"Main": Color("2b3242"), "Main_Light": Color("8d9bb5"), "Nose": Color("0b0d12"), "Eyes_Black": Color("59d8ff")},
 	"PONY": {"Main": Color("a9713f"), "Main_Dark": Color("7d4f2a"), "Main_Light": Color("e6c79c"), "Hair": Color("f0dcb4")},
 }
 
@@ -53,6 +52,7 @@ var _look_to := 0.0
 var _look_t := 1.5
 var wings: Array = []     # [Node3D, sisi] untuk makhluk rakitan
 var tail: Node3D
+var pixie: Node3D = null      # peri bermodel anime (pixie.gd)
 
 static func can_fly(k: String) -> bool:
 	return k in ["DRAGON", "WYVERN", "GRIFFIN", "PEGASUS"]
@@ -213,6 +213,8 @@ func _build_real(k: String, pet: bool) -> bool:
 					m.emission = cols[m.resource_name]
 					m.emission_energy_multiplier = 1.6
 				mi.set_surface_override_material(s, m)
+	if k == "WOLF":
+		load("res://scripts/wolf.gd").dress(inst, "STORM" if pet else "SHADOW")
 	var h: float = float(PET_H.get(k, r[1])) if pet else float(r[1])
 	var sc := h / maxf(aabb.size.y, 0.01)
 	inst.scale = Vector3.ONE * sc
@@ -235,6 +237,14 @@ func _real_play(a: String) -> void:
 func _build_small(k: String) -> void:
 	match k:
 		"FAIRY":
+			hover = 0.85
+			pixie = load("res://scripts/pixie.gd").new()
+			body.add_child(pixie)
+			if pixie.call("build"):
+				return
+			body.remove_child(pixie)
+			pixie.free()
+			pixie = null
 			hover = 1.25
 			body.scale = Vector3.ONE * 0.62
 			var skin := _m(Color("ffe3d0"), 0.12)
@@ -430,6 +440,12 @@ func _pose_small(is_moving: bool, fast: float) -> void:
 		var sq := 1.0 + (h - 0.12) * 0.5 * moving + sin(_t * 3.0) * 0.03 + st * 0.2
 		body.position.y = h
 		body.scale = Vector3(1.0 / sqrt(sq), sq, 1.0 / sqrt(sq)) * 0.8
+		return
+	if pixie:
+		# mengayun pelan membentuk angka 8, miring ke arah gerak
+		pixie.call("pose", get_process_delta_time(), moving, st)
+		body.position = Vector3(sin(_t * 0.9) * 0.07 * (1.0 - moving), hover + sin(_t * 1.8) * 0.06, st * 0.35)
+		body.rotation = Vector3(0.0, 0.0, -cos(_t * 0.9) * 0.05 * (1.0 - moving))
 		return
 	var speed := 26.0 if kind == "FAIRY" else 10.0
 	var flap := sin(_t * speed)

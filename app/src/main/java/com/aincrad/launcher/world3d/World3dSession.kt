@@ -181,7 +181,7 @@ object World3dSession {
                 com.aincrad.launcher.domain.model.BagItems.goods.forEach { g ->
                     arr.put(org.json.JSONObject().put("id", g.id).put("name", com.aincrad.launcher.ui.i18n.tr(g.name))
                         .put("kind", g.kind.name).put("buy", g.buyPrice).put("sell", g.sellPrice).put("lv", g.minLevel)
-                        .put("hp", g.hp.toDouble()).put("mp", g.mp.toDouble()).put("atk", g.atk.toDouble()).put("def", g.def.toDouble()).put("col", String.format("%06X", g.color and 0xFFFFFF)).put("desc", com.aincrad.launcher.ui.i18n.tr(g.description)))
+                        .put("hp", g.hp.toDouble()).put("mp", g.mp.toDouble()).put("atk", g.atk.toDouble()).put("def", g.def.toDouble()).put("t", g.secs).put("col", String.format("%06X", g.color and 0xFFFFFF)).put("desc", com.aincrad.launcher.ui.i18n.tr(g.description)))
                 }
             })
             .put("party", org.json.JSONArray().also { arr ->

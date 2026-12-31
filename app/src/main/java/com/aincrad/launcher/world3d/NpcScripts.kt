@@ -58,13 +58,14 @@ internal object NpcScripts {
         /** Perintah untuk dunia 3D: go (jalan ke area), warp (teleport), arena, heal, map. */
         val cmd: JSONObject? = null, /** Kotak isian teks (kode kupon); isinya dikirim sebagai input. */ val input: String = "",
         val close: Boolean = false,
+        /** Pilihan tersembunyi: panah kecil samar di pojok dialog mengirim nilai ini. */ val hint: String = "",
         /** Isi jendela transaksi (toko, gudang, lelang); lihat [EconomyDesk]. */ val desk: JSONObject? = null,
     ) {
         fun json(): JSONObject {
             val o = JSONObject().put("toast", toast)
             cmd?.let { o.put("cmd", it) }
             desk?.let { o.put("desk", it) }
-            if (!close) o.put("page", JSONObject().put("text", text).put("input", input).put("opts", JSONArray().also { a ->
+            if (!close) o.put("page", JSONObject().put("text", text).put("input", input).put("hint", hint).put("opts", JSONArray().also { a ->
                 opts.forEach { a.put(JSONObject().put("l", it.label).put("p", it.pick).put("s", it.sub).put("on", it.on).put("c", String.format("%06X", it.col and 0xFFFFFF))) }
             }))
             return o
@@ -156,6 +157,7 @@ internal object NpcScripts {
             val run = qs.filter { it.id in c.sideQuests }
             when {
                 run.any { (c.sideQuests[it.id] ?: 0) >= it.count } -> o.put(gv.key, "ok")
+                gv.key == SideQuests.DARK_KNIGHT && !secretFound(c) -> {}
                 qs.any { available(it, c) } -> o.put(gv.key, "!")
                 run.isNotEmpty() -> o.put(gv.key, "?")
             }
@@ -169,7 +171,7 @@ internal object NpcScripts {
     private fun giverName(key: String) = tr(if (key == "elder") "Tetua" else SideQuests.giver(key)?.name ?: "Tetua")
     private fun areaOf(name: String) = WorldArea.entries.firstOrNull { it.name == name }
 
-    /** Tempat pemberi quest (Tetua ada di semua kota; kota utamanya Sundaland). */
+    /** Tempat pemberi quest (Tetua ada di semua kota; kota utamanya Sunda Land). */
     private fun giverArea(key: String): WorldArea = areaOf(SideQuests.giver(key)?.city ?: "TOWN") ?: WorldArea.TOWN
 
     /** Area tujuan quest (tempat berburu, mencari, atau NPC tujuan; bila siap = tempat pemberi quest). */
@@ -304,6 +306,7 @@ internal object NpcScripts {
         if (master != null && op in CLASS_OPS) return classMaster(repo, op, arg)
         if (key == SideQuests.DARK_KNIGHT && op.startsWith("dk")) return darkKnight(repo, op, arg)
         val c = repo.now()
+        if (key == SideQuests.DARK_KNIGHT && !secretFound(c)) return wanderer(c, op, arg)
         val board = key.startsWith("board_")
         if (master != null && master.cls != c.charClass) {
             val own = JobTrials.master(c.charClass)
@@ -358,6 +361,63 @@ internal object NpcScripts {
         }
         opts += back()
         return Reply(head, opts)
+    }
+
+    /** Jalur kelas rahasia sudah pernah dipicu (quest pertama diterima, selesai, atau ujian sudah dimulai). */
+    private fun secretFound(c: CharacterState) = c.secretStage > SecretClass.STAGE_NONE ||
+        SideQuests.of(SideQuests.DARK_KNIGHT).any { it.id in c.sideQuests || it.id in c.sideDone }
+
+    /**
+     * Zarek sebagai pengembara biasa: obrolan tentang para pahlawan dan legenda para dewa. Tidak ada tanda atau pilihan yang
+     * menyebut quest. Di akhir obrolan hanya ada panah kecil samar ([Reply.hint]) yang membuka pertanyaan rahasia.
+     */
+    private fun wanderer(c: CharacterState, op: String, arg: String): Reply {
+        val bye = Opt(ln("Selamat tinggal", "Farewell"), "bye")
+        val more = Opt(ln("Ceritakan yang lain", "Tell me something else"), "root")
+        fun talk(id: String, text: String, vararg o: Opt) = if (arg == id) Reply(text, o.toList()) else null
+        if (op == "bye") return Reply(close = true)
+        if (op == "talk") {
+            talk("hero", ln("\"Dulu ada panglima yang bersumpah tidak akan menikmati hidup sebelum Nusantara bersatu. Menurutmu, apa yang membuat namanya abadi?\"",
+                "\"There was once a commander who swore to taste no pleasure until Nusantara was one. What do you think made his name eternal?\""),
+                Opt(ln("Pedangnya", "His blade"), "talk:hero_a"), Opt(ln("Sumpahnya", "His oath"), "talk:hero_b"))?.let { return it }
+            talk("hero_a", ln("\"Pedang bisa berkarat. Yang tersisa hanya janji yang ditepati. Banyak pahlawan jatuh karena lupa hal itu.\"",
+                "\"Blades rust. Only a kept promise remains. Many heroes fell because they forgot that.\""), more, Opt(ln("Lalu siapa pahlawan terkuat?", "Then who was the strongest hero?"), "talk:hero_c"))?.let { return it }
+            talk("hero_b", ln("\"Benar. Janji lebih tajam daripada baja. Kau mendengarkan dengan baik.\"", "\"Indeed. A promise is sharper than steel. You listen well.\""),
+                more, Opt(ln("Lalu siapa pahlawan terkuat?", "Then who was the strongest hero?"), "talk:hero_c"))?.let { return it }
+            talk("hero_c", ln("\"Yang terkuat tidak pernah tercatat. Ia menguasai lebih dari satu jalan, lalu menghilang bersama malam. Orang hanya ingat zirahnya yang hitam.\"",
+                "\"The strongest was never written down. He mastered more than one path, then vanished with the night. People only recall his black armour.\""),
+                Opt(ln("Ceritakan legenda para dewa", "Tell me the legends of the gods"), "talk:god"), Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
+            talk("god", ln("\"Di atas awan ada Kahyangan Dihyang. Para dewa memegang tujuh pecahan dunia: waktu, ingatan, dan lainnya. Apa yang akan kau minta kalau bertemu mereka?\"",
+                "\"Above the clouds lies Kahyangan Dihyang. The gods hold seven fragments of the world: time, memory and more. What would you ask of them?\""),
+                Opt(ln("Kekuatan", "Power"), "talk:god_a"), Opt(ln("Jawaban", "Answers"), "talk:god_b"), Opt(ln("Tidak ada", "Nothing"), "talk:god_c"))?.let { return it }
+            talk("god_a", ln("\"Semua orang memintanya. Batara Kala menelan mereka lebih dulu, karena kekuatan tanpa waktu tidak ada gunanya.\"",
+                "\"Everyone asks for that. Batara Kala swallows them first, for power without time is worthless.\""), more, Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
+            talk("god_b", ln("\"Bijak. Bima pun menyelam ke dasar samudra hanya untuk bertemu dirinya sendiri. Jawaban sering sekecil itu.\"",
+                "\"Wise. Even Bima dived to the ocean floor only to meet himself. Answers are often that small.\""), more, Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
+            talk("god_c", ln("\"Ha! Itu jawaban yang paling ditakuti para dewa.\"", "\"Ha! That is the answer the gods fear most.\""), more, Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
+            talk("sea", ln("\"Laut menyimpan nama orang yang tidak pulang. Aku hanya memastikan ada yang masih mengingat mereka.\"",
+                "\"The sea keeps the names of those who never came home. I only make sure someone still remembers them.\""), more, Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
+            if (arg == "end") return Reply(ln("\"Terima kasih sudah menemani pengembara ini bicara, ${c.name}. Jalanmu masih panjang. Selamat jalan.\"",
+                "\"Thank you for keeping a wanderer company, ${c.name}. Your road is still long. Safe travels.\""), listOf(bye), hint = "whisper")
+        }
+        if (op == "whisper") return Reply(ln("Zarek menahan langkahmu. Suaranya berubah pelan.\n\"Tunggu. Cahaya yang terlalu terang membuat orang buta. Kalau satu-satunya jalan ke depan adalah kegelapan, apa yang kau lakukan?\"",
+            "Zarek stops you. His voice drops low.\n\"Wait. Light that is too bright blinds people. If the only way forward is darkness, what do you do?\""),
+            listOf(Opt(ln("Mencari obor", "Look for a torch"), "whisper_no"), Opt(ln("Berjalan bersamanya", "Walk with it"), "whisper_yes"), Opt(ln("Berbalik pulang", "Turn back home"), "whisper_no")))
+        if (op == "whisper_no") return Reply(ln("\"Hm. Lupakan saja. Hanya ocehan pengembara.\"", "\"Hm. Never mind. Just a wanderer rambling.\""), listOf(bye))
+        val first = SideQuests.of(SideQuests.DARK_KNIGHT).first()
+        if (op == "whisper_yes") {
+            if (c.level < first.minLevel) return Reply(ln("\"Matamu sudah melihatnya, tapi tubuhmu belum kuat. Kembalilah saat LV ${first.minLevel}.\"",
+                "\"Your eyes have seen it, but your body is not ready. Come back at LV ${first.minLevel}.\""), listOf(bye))
+            return Reply(ln("Bayangannya bergerak sendiri. Untuk sesaat kau melihat zirah hitam di balik jubahnya.\n\"Kalau begitu, buktikan. Jangan ceritakan ini pada siapa pun.\"",
+                "His shadow moves on its own. For a moment you see black armour under his cloak.\n\"Then prove it. Speak of this to no one.\""),
+                listOf(Opt(ln("Dengarkan permintaannya", "Hear his request"), "q:${first.id}", col = VIOLET), bye))
+        }
+        return Reply(ln("\"Oh, ${c.name}. Angin laut membawa banyak cerita hari ini. Mau duduk sebentar?\"", "\"Oh, ${c.name}. The sea wind carries many stories today. Care to sit a while?\""), listOf(
+            Opt(ln("Siapa para pahlawan zaman dulu?", "Who were the heroes of old?"), "talk:hero"),
+            Opt(ln("Ceritakan legenda para dewa", "Tell me the legends of the gods"), "talk:god"),
+            Opt(ln("Apa yang kau cari di pelabuhan ini?", "What are you looking for in this harbour?"), "talk:sea"),
+            Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"),
+        ))
     }
 
     private suspend fun darkKnight(repo: CharacterRepository, op: String, arg: String): Reply {

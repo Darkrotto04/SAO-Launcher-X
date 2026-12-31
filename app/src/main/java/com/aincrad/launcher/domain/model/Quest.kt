@@ -9,7 +9,7 @@ import androidx.compose.runtime.Immutable
 enum class QuestType { KILL, GATHER, MEET, DELIVER, FIND }
 
 /** Kelas barang: Potion = HP, Ether = MP, Elixir = HP & MP, Tonik = buff sementara, Material = bahan, Space = Space Ring (tas kedua). */
-enum class GoodKind { POTION, ETHER, ELIXIR, TONIC, MATERIAL, SPACE }
+enum class GoodKind { POTION, ETHER, ELIXIR, TONIC, MATERIAL, SPACE, SCROLL }
 
 @Immutable
 data class GoodDef(
@@ -28,14 +28,17 @@ data class GoodDef(
     val def: Float = 0f,
     val minLevel: Int = 1,
     val color: Long = 0xFFB0BEC5,
+    /** Lama buff (detik). Barang sejenis dengan tingkat lebih tinggi berlaku lebih kuat dan lebih lama. */
+    val secs: Int = 300,
 ) {
-    val consumable: Boolean get() = kind != GoodKind.MATERIAL && kind != GoodKind.SPACE
+    val consumable: Boolean get() = kind != GoodKind.MATERIAL && kind != GoodKind.SPACE && kind != GoodKind.SCROLL
 }
 
 /** Material & consumable di tas. */
 object BagItems {
     const val HP_POTION = "hp_potion"
     const val MP_POTION = "mp_potion"
+    const val REVIVE_SCROLL = "revive_scroll"
     const val HERB = "herb"
     const val COPPER_ORE = "copper_ore"
     const val TONIC_SECONDS = 300
@@ -52,6 +55,11 @@ object BagItems {
         GoodDef("megalixir", "Megalixir", GoodKind.ELIXIR, 9_000, 2_250, "Memulihkan seluruh HP dan MP.", hp = 1f, mp = 1f, minLevel = 70, color = 0xFFFFAB00),
         GoodDef("tonic_atk", "Tonik Kekuatan", GoodKind.TONIC, 800, 200, "ATK +12% selama 5 menit.", atk = 0.12f, minLevel = 12, color = 0xFFFF7043),
         GoodDef("tonic_def", "Tonik Baja", GoodKind.TONIC, 800, 200, "DEF +15% selama 5 menit.", def = 0.15f, minLevel = 12, color = 0xFF90A4AE),
+        GoodDef("tonic_atk2", "Tonik Kekuatan II", GoodKind.TONIC, 3_200, 800, "ATK +18% selama 10 menit.", atk = 0.18f, minLevel = 40, color = 0xFFFF5722, secs = 600),
+        GoodDef("tonic_def2", "Tonik Baja II", GoodKind.TONIC, 3_200, 800, "DEF +22% selama 10 menit.", def = 0.22f, minLevel = 40, color = 0xFF607D8B, secs = 600),
+        GoodDef("tonic_atk3", "Tonik Kekuatan III", GoodKind.TONIC, 12_000, 3_000, "ATK +25% selama 15 menit.", atk = 0.25f, minLevel = 90, color = 0xFFD84315, secs = 900),
+        GoodDef("tonic_def3", "Tonik Baja III", GoodKind.TONIC, 12_000, 3_000, "DEF +30% selama 15 menit.", def = 0.30f, minLevel = 90, color = 0xFF455A64, secs = 900),
+        GoodDef(REVIVE_SCROLL, "Revive Scroll", GoodKind.SCROLL, 3_000, 750, "Bangkit di tempat saat tumbang, dengan HP dan MP penuh.", color = 0xFFFFE082),
         GoodDef(HERB, "Herbal", GoodKind.MATERIAL, 0, 15, "Tanaman obat dari padang."),
         GoodDef(COPPER_ORE, "Bijih Tembaga", GoodKind.MATERIAL, 0, 25, "Bahan tempa dasar."),
         GoodDef("boar_hide", "Kulit Babi Hutan", GoodKind.MATERIAL, 0, 12, "Drop Wild Boar."),
@@ -157,7 +165,7 @@ object SideQuests {
         QuestGiver("bard", "Penyair Fen", "SYLVARIA", "Penyair", indoor = true),
         QuestGiver("seer", "Peramal Oona", "SYLVARIA", "Peramal"),
         // Special Story: membuka Secret Job Dark Knight
-        QuestGiver("darkknight", "Ksatria Hitam Zarek", "PORT", "Special Story"),
+        QuestGiver("darkknight", "Pengembara Zarek", "PORT", "Pengembara"),
         // Walikota tiap kota (rumah walikota) & papan quest di alun-alun
         QuestGiver("mayor_town", "Walikota Aldo", "TOWN", "Walikota"),
         QuestGiver("mayor_port", "Walikota Ilse", "PORT", "Walikota"),
@@ -263,7 +271,7 @@ object SideQuests {
         q("s_bard2", "bard", "Balada Treant", "Kisah Treant Purba! Kalahkan Treant.", QuestType.KILL, "treant", 6, 520, 560, lv = 7),
         q("s_seer1", "seer", "Penglihatan Tawon", "Aku melihat kawanan Hornet dalam mimpiku.", QuestType.KILL, "hornet", 8, 380, 400, lv = 5),
         // ---------------- Walikota: rantai quest antar NPC (temui, antar, lalu bertarung) ----------------
-        q("m_town1", "mayor_town", "Rapat Panen", "Temui Petani Rowan di Sundaland dan dengarkan keluhannya soal ladang.", QuestType.MEET, "farmer", 1, 120, 150),
+        q("m_town1", "mayor_town", "Rapat Panen", "Temui Petani Rowan di Sunda Land dan dengarkan keluhannya soal ladang.", QuestType.MEET, "farmer", 1, 120, 150),
         q("m_town2", "mayor_town", "Lindungi Ladang", "Rowan benar: babi hutan menyerbu. Kalahkan 8 Wild Boar.", QuestType.KILL, "boar", 8, 200, 240, req = "m_town1"),
         q("m_town3", "mayor_town", "Surat untuk Pemburu", "Antar surat walikota kepada Pemburu Kael agar ia memimpin perburuan.", QuestType.DELIVER, "hunter", 1, 180, 200, lv = 3, req = "m_town2"),
         q("m_town4", "mayor_town", "Perburuan Besar", "Bersama Kael, usir 8 Dire Wolf dari Whisper Woods.", QuestType.KILL, "wolf", 8, 420, 460, lv = 4, req = "m_town3"),
@@ -286,9 +294,9 @@ object SideQuests {
         q("b_port1", "board_port", "Surat ke Hutan", "Antar surat kepada Penjaga Lisel di Desa Tarik.", QuestType.DELIVER, "ranger", 1, 320, 380, lv = 3),
         q("b_port2", "board_port", "Sarang di Tiang", "Hadiah untuk 10 Giant Hornet.", QuestType.KILL, "hornet", 10, 380, 420, lv = 4),
         q("b_port3", "board_port", "Tembaga Murah", "Kumpulkan 8 bijih untuk galangan.", QuestType.GATHER, "ore", 8, 300, 340, lv = 3),
-        q("b_sylv1", "board_sylvaria", "Pesan untuk Tetua", "Antar pesan para druid kepada Tetua di Sundaland.", QuestType.DELIVER, "elder", 1, 300, 340, lv = 3),
+        q("b_sylv1", "board_sylvaria", "Pesan untuk Tetua", "Antar pesan para druid kepada Tetua di Sunda Land.", QuestType.DELIVER, "elder", 1, 300, 340, lv = 3),
         q("b_sylv2", "board_sylvaria", "Serigala Liar", "Hadiah untuk 10 Dire Wolf.", QuestType.KILL, "wolf", 10, 420, 460, lv = 4),
-        q("b_fort1", "board_fortress", "Kiriman Senjata", "Antar pedang pesanan kepada Kadet Rio di Sundaland.", QuestType.DELIVER, "cadet", 1, 360, 420, lv = 5),
+        q("b_fort1", "board_fortress", "Kiriman Senjata", "Antar pedang pesanan kepada Kadet Rio di Sunda Land.", QuestType.DELIVER, "cadet", 1, 360, 420, lv = 5),
         q("b_fort2", "board_fortress", "Pasukan Kobold", "Hadiah untuk 14 Kobold Scout.", QuestType.KILL, "kobold", 14, 700, 780, lv = 7),
         q("b_fort3", "board_fortress", "Batu untuk Tembok", "Kumpulkan 12 bijih untuk tembok benteng.", QuestType.GATHER, "ore", 12, 560, 620, lv = 6),
         // ---------------- Wilwatikta: papan pengumuman alun-alun & papan buruan gerbang selatan ----------------
@@ -328,7 +336,7 @@ object SideQuests {
         q("b_sar1", "board_saranjana", "Bunga Cahaya", "Kumpulkan 25 herbal untuk lentera Saranjana.", QuestType.GATHER, "herb", 25, 300_000, 130_000, lv = 155, bag = mapOf(BagItems.HP_POTION to 40)),
         q("b_sar2", "board_saranjana", "Emas Halus", "Kumpulkan 25 bijih untuk melapisi menara kota.", QuestType.GATHER, "ore", 25, 300_000, 130_000, lv = 155, bag = mapOf(BagItems.MP_POTION to 40)),
         // ---------------- Enam Kunci Lantai (syarat Floor 7) ----------------
-        key(1, "mayor_town", "Kunci Sundaland", "Kobold Overlord bangkit dan menelan kunci Floor 1. Kalahkan 3 kali.", "chief", 3, 300_000, 120_000),
+        key(1, "mayor_town", "Kunci Sunda Land", "Kobold Overlord bangkit dan menelan kunci Floor 1. Kalahkan 3 kali.", "chief", 3, 300_000, 120_000),
         key(2, "mayor_urbus", "Kunci Medang", "Asterion merebut kunci Floor 2. Kalahkan 2 kali.", "taurus_king", 2, 400_000, 160_000),
         key(3, "mayor_archos", "Kunci Wilwatikta", "Nerius membelit kunci Floor 3 dengan akarnya. Kalahkan 2 kali.", "nerius", 2, 550_000, 220_000),
         key(4, "mayor_tidewater", "Kunci Sriwijaya", "Thalassa menyembunyikan kunci Floor 4 di dasar pasang. Kalahkan 2 kali.", "thalassa", 2, 750_000, 300_000),
@@ -396,7 +404,7 @@ object SideQuests {
         q("h_tam4", "bounty_tambora", "Buruan: Dwarapala", "Hadiah untuk 20 Dwarapala.", QuestType.KILL, "dwarapala", 20, 388_000, 180_000, lv = 143, req = "h_tam3"),
         // ---------------- NPC kemah open world: cari barang, antar, temui ----------------
         q("c_pl1", "camp_plains", "Tas yang Hilang", "Tasku jatuh saat dikejar babi hutan. Cari di padang (titik bercahaya).", QuestType.FIND, "find_plains", 1, 140, 160),
-        q("c_pl2", "camp_plains", "Kabar untuk Rowan", "Antar kabar panen dari padang kepada Petani Rowan di Sundaland.", QuestType.DELIVER, "farmer", 1, 160, 180, req = "c_pl1"),
+        q("c_pl2", "camp_plains", "Kabar untuk Rowan", "Antar kabar panen dari padang kepada Petani Rowan di Sunda Land.", QuestType.DELIVER, "farmer", 1, 160, 180, req = "c_pl1"),
         q("c_lk1", "camp_lake", "Cincin di Tepi Danau", "Cincin pernikahanku jatuh di tepi danau. Tolong carikan!", QuestType.FIND, "find_lake", 1, 200, 240, lv = 2),
         q("c_lk2", "camp_lake", "Danau Bersih", "Kalahkan 8 Blue Slime di sekitar danau.", QuestType.KILL, "slime", 8, 220, 240, lv = 2, req = "c_lk1"),
         q("c_wd1", "camp_woods", "Totem Pemburu", "Totem kuno pemburu hilang di hutan. Temukan.", QuestType.FIND, "find_woods", 1, 300, 320, lv = 3),

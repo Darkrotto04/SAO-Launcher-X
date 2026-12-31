@@ -510,7 +510,7 @@ private class TownLayout(val city: WorldArea) {
                 sideSpots = listOf(Offset(3250f, 5140f), Offset(3250f, 5140f))
             }
             else -> {
-                // ---------------- Kota Awal Sundaland (desain asli) ----------------
+                // ---------------- Kota Awal Sunda Land (desain asli) ----------------
                 monument = Rect(1140f, 430f, 1260f, 470f)
                 water += Rect(430f, 380f, 500f, 1380f)
                 water += Rect(1900f, 380f, 1970f, 1380f)

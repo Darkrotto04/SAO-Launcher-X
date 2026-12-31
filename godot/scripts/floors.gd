@@ -20,7 +20,7 @@ const SEA := {"name": "Laut Selatan", "boss": "Nyi Roro Kidul", "needs": 5}
 ## id: [nama, level, posisi, kota?]
 const NODES := {
 	1: {
-		"TOWN": ["Kota Sundaland", "", Vector2(0.50, 0.84), true], "PORT": ["Pelabuhan Hujung Galuh", "", Vector2(0.86, 0.42), true],
+		"TOWN": ["Kota Sunda Land", "", Vector2(0.50, 0.84), true], "PORT": ["Pelabuhan Hujung Galuh", "", Vector2(0.86, 0.42), true],
 		"FORTRESS": ["Benteng Tumapel", "", Vector2(0.14, 0.50), true], "SYLVARIA": ["Desa Tarik", "", Vector2(0.54, 0.26), true],
 		"PLAINS": ["Padang Verdant", "LV 1-6", Vector2(0.48, 0.62), false], "MINES": ["Bukit Tembaga", "LV 8-16", Vector2(0.80, 0.70), false],
 		"RUINS": ["Reruntuhan Kuno", "LV 10-18", Vector2(0.30, 0.64), false], "LAKE": ["Danau Cermin", "LV 5-12", Vector2(0.66, 0.54), false],

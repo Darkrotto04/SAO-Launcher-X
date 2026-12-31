@@ -590,7 +590,7 @@ func _fwd() -> Vector3:
 	return Vector3(sin(p.get("yaw")), 0, cos(p.get("yaw")))
 
 func _chest() -> Vector3:
-	return p.position + Vector3(0, 1.1, 0)
+	return p.position + Vector3(0, 1.1 + float(p.call("seat_y")), 0)
 
 ## Tebasan pemain ke-i (sudut bidang bergantian) sambil mengayun.
 func _slash_at(i: int, r: float, col: Color, speed := 1.8) -> void:

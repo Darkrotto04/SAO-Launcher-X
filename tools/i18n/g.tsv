@@ -7,7 +7,7 @@ SPESIAL	SPECIAL
 MAIN STORY	MAIN STORY
 SIDE STORY	SIDE STORY
 SPECIAL STORY	SPECIAL STORY
-Ksatria Hitam Zarek	Black Knight Zarek
+Pengembara Zarek	Wanderer Zarek
 Panggilan Bayangan	Call of the Shadow
 Bayangan memanggilmu. Kalahkan 15 Kobold di Bukit Tembaga untuk membuktikan tekadmu.	The shadow calls you. Defeat 15 Kobolds in Copper Hills to prove your resolve.
 Taring di Kegelapan	Fangs in the Dark
@@ -37,4 +37,14 @@ TITIK SIMPAN	SAVE POINT
 Save Point	Save Point
 Kembali ke save point: {0}	Back at save point: {0}
 Quest	Quest
-Quest dibagi 3:\n• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n• Side Story (tanda ! biru): dari warga kota, maks 20 quest aktif.\n• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Hujung Galuh, mulai LV 15.\n\nSelesaikan 3 Special Story (Kobold, Serigala, Kobold Overlord), lalu jawab ujian Zarek untuk membuka Secret Job DARK KNIGHT (LV 30, 100K Gold): gabungan sampai 3 kelas dengan skill rahasia Dark Requiem.\n\nSave point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir.	Quests come in 3 groups:\n• Main Story (gold !): from the Elder in any city.\n• Side Story (blue !): from townsfolk, max 10 active.\n• Special Story (purple !): from Black Knight Zarek in Hujung Galuh Port, from LV 15.\n\nFinish the 3 Special Stories (Kobolds, Wolves, Kobold Overlord), then pass Zarek's trial to unlock the Secret Job DARK KNIGHT (LV 30, 100K Gold): up to 3 classes combined with the secret skill Dark Requiem.\n\nSave point: touch the glowing altar in a city or field area. When you log in again, you appear at the last altar.
+Quest dibagi 3:\n• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n• Side Story (tanda ! biru): dari warga kota, maks 20 quest aktif.\n• Special Story: tidak ditandai di mana pun. Dengarkan cerita warga sampai habis; kadang percakapan yang tampak selesai masih menyimpan sesuatu.\n\nSave point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir. Di labirin, pintu masuk dan altar di depan ruang boss tersimpan sendiri.\n\nSaat tumbang, kamu bisa bangkit di tempat dengan Revive Scroll (dijual Alkemis dan Saudagar) atau Gold 3x harganya.	There are 3 kinds of quests:\n• Main Story (gold ! mark): from the Elder in any city.\n• Side Story (blue ! mark): from townsfolk, up to 20 active quests.\n• Special Story: marked nowhere. Hear people out to the end; sometimes a talk that seems finished still hides something.\n\nSave point: touch the glowing altar in a city or field area. At your next login you appear at the last altar. In labyrinths, the entrance and the altar in front of the boss room are saved by themselves.\n\nWhen you fall, you can rise on the spot with a Revive Scroll (sold by Alchemists and Merchants) or with Gold worth 3x its price.
+Pengembara	Wanderer
+Tonik Kekuatan II	Tonic of Power II
+Tonik Baja II	Steel Tonic II
+Tonik Kekuatan III	Tonic of Power III
+Tonik Baja III	Steel Tonic III
+ATK +18% selama 10 menit.	ATK +18% for 10 minutes.
+DEF +22% selama 10 menit.	DEF +22% for 10 minutes.
+ATK +25% selama 15 menit.	ATK +25% for 15 minutes.
+DEF +30% selama 15 menit.	DEF +30% for 15 minutes.
+Bangkit di tempat saat tumbang, dengan HP dan MP penuh.	Rise on the spot when you fall, with full HP and MP.

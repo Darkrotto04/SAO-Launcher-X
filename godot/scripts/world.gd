@@ -35,6 +35,7 @@ var boss_points: Array = []  # {stats, pos}
 var solid_circles: Array = [] # [Vector2 pos, radius] rintangan untuk pemain & monster
 var dungeon_walls: Array = []  # Rect2 (x,z) untuk labirin
 var pads: Array = []           # [Vector2 pusat, jari-jari, tinggi]: lantai bundar di atas tanah (pelataran, altar)
+var checkpoint := Vector3.INF  # altar titik cek di depan ruang boss labirin
 var altar := Vector3.INF       # Altar Simpan di lapangan
 var low_walls: Array = []      # [Rect2, tinggi puncak]: dinding teras yang bisa dilompati pemain
 var quality := 1
@@ -182,6 +183,8 @@ func spawn_at() -> Vector3:
 	var p := Vector2(hub.x, hub.z)
 	if town != null:
 		p = town.spawn_at()
+	elif checkpoint != Vector3.INF and str(Bridge.state.get("cp", "")) == area_id:
+		p = Vector2(checkpoint.x, checkpoint.z) + Vector2(3.2, 0.0)
 	elif altar != Vector3.INF:
 		p = Vector2(altar.x, altar.z) + (p - Vector2(altar.x, altar.z)).normalized() * 3.4
 	return Vector3(p.x, height_at(p.x, p.y), p.y)
@@ -385,7 +388,7 @@ func height_at(x: float, z: float) -> float:
 					var u: float = (x - r.position.x) / r.size.x if br[3] == "x" else (z - r.position.y) / r.size.y
 					dy = lerpf(dy, br[4] if br.size() > 4 else dy, u) + float(br[2]) * sin(PI * u)
 				h = maxf(h, dy)
-		h = maxf(h, town.stair_y(x, z))
+		h = maxf(h, maxf(town.stair_y(x, z), town.apron_y(p)))
 	if not deck.is_empty() and (deck["rect"] as Rect2).has_point(Vector2(x, z)):
 		h = maxf(h, lerpf(deck["y0"], deck["y"], clampf((float(deck["land"]) - z) / 3.0, 0.0, 1.0)))
 	for pd in pads:
@@ -807,6 +810,9 @@ void sky() {
 """
 static var _sky_shader: Shader
 
+const AMB := 1.05
+const FILL := 0.45
+
 func _build_environment() -> void:
 	var pal := _palette()
 	var sky_mat := ShaderMaterial.new()
@@ -824,8 +830,13 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY if area["biome"] != "dungeon" else Environment.BG_COLOR
 	env.background_color = pal["top"]
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if area["biome"] != "dungeon" else Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.52, 0.56)
+	# Cahaya sekitar tidak diambil dari peta pantul langit: di GPU HP (Adreno) peta itu rusak di arah tertentu dan
+	# memberi bercak hitam pekat di batu dan batang pohon. Gantinya warna rata ditambah lampu isi dari atas (di bawah).
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	var amb: Color = (pal["hor"] as Color).lerp(pal["top"], 0.55)
+	amb = amb.lerp(Color(amb.get_luminance(), amb.get_luminance(), amb.get_luminance()), 0.4)
+	env.ambient_light_color = Color(amb.r * AMB, amb.g * AMB, amb.b * AMB) if area["biome"] != "dungeon" else Color(0.55, 0.52, 0.56)
 	env.ambient_light_energy = float(pal.get("amb", 0.7)) if area["biome"] != "dungeon" else 1.1
 	if pal.has("night"):
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -858,6 +869,15 @@ func _build_environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.shadow_blur = 1.5
 	add_child(sun)
+	if area["biome"] != "dungeon":
+		var fill := DirectionalLight3D.new()
+		fill.light_color = (pal["top"] as Color).lerp(Color(1, 1, 1), 0.35)
+		fill.light_energy = env.ambient_light_energy * FILL
+		fill.light_specular = 0.6      # sedikit kilau untuk logam, pengganti pantulan langit
+		fill.rotation_degrees = Vector3(-62.0, 150.0, 0.0)
+		fill.shadow_enabled = false
+		fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		add_child(fill)
 
 # ---------------------------------------------------------------------------
 # Mesh terrain + tabrakan
@@ -2100,6 +2120,11 @@ func _build_dungeon() -> void:
 		_dungeon_embers(boxes, seed_rng)
 	elif tone == "clock":
 		load("res://scripts/daha.gd").dungeon(self, boxes, seed_rng)
+	# Titik cek di lorong tepat di depan pintu ruang boss (di sisi, tidak menutup jalan)
+	var cq := Vector2(-W * 0.5 + (cells / 2 + 0.5) * cs - cs * 0.28, -H * 0.5 + 2.5 * cs)
+	checkpoint = Vector3(cq.x, height_at(cq.x, cq.y), cq.y)
+	Monument.altar(self, cq, checkpoint.y)
+	pads.append([cq, 2.5, checkpoint.y + 0.2])
 	# Takhta boss
 	var throne := _toon(Color(0.5, 0.1, 0.1))
 	_prim(BoxMesh.new(), throne, Vector3(0, 1.5, -H * 0.5 + 8.0), Vector3.ZERO, Vector3(8.0, 3.0, 3.0))

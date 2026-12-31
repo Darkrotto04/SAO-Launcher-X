@@ -1084,6 +1084,6 @@ internal fun TeleportContent(current: WorldArea, character: CharacterState, onTe
                 Text(if (ok) "TELEPORT ›" else if (!found) "TERKUNCI" else if (character.level < lv) "LV KURANG" else "GOLD KURANG", style = SaoTypography.chip, color = if (ok) Color(0xFFB388FF) else Color.Gray)
             }
         }
-        Text("Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Sundaland → Hujung Galuh → Tarik → Tumapel. Kota Medang (Floor 2) terbuka setelah naik Tangga Aincrad.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
+        Text("Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Sunda Land → Hujung Galuh → Tarik → Tumapel. Kota Medang (Floor 2) terbuka setelah naik Tangga Aincrad.", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.6f))
     }
 }

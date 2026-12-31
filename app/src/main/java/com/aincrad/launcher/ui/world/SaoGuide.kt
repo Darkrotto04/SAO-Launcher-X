@@ -68,7 +68,7 @@ private val TOPICS = listOf(
         "Setiap kota punya:\n• Tetua: quest & hadiah.\n• Pandai Besi: senjata & armor.\n• Alkemis: potion.\n" +
             "• Saudagar: jual barang, premium, kode kupon.\n• Kandang: tunggangan sampai Naga.\n" +
             "• Guru Kelas: naik kelas.\n• Penjaga Gerbang: Colosseum, Floor Boss, field.\n\n" +
-            "Kota: Sundaland (awal), Pelabuhan Hujung Galuh (timur), Desa Tarik (hutan utara), Benteng Tumapel (barat)."
+            "Kota: Sunda Land (awal), Pelabuhan Hujung Galuh (timur), Desa Tarik (hutan utara), Benteng Tumapel (barat)."
     },
     GuideTopic("Perjalanan") { _, _ ->
         "Floor 1 terbagi menjadi 8 area open world terpisah. Tiap area punya 3 mini boss (drop item unik), " +
@@ -80,10 +80,9 @@ private val TOPICS = listOf(
         "Quest dibagi 3:\n" +
             "• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n" +
             "• Side Story (tanda ! biru): dari warga kota, maks 20 quest aktif.\n" +
-            "• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Hujung Galuh, mulai LV 15.\n\n" +
-            "Selesaikan 3 Special Story (Kobold, Serigala, Kobold Overlord), lalu jawab ujian Zarek untuk membuka Secret Job DARK KNIGHT " +
-            "(LV 30, 100K Gold): gabungan sampai 3 kelas dengan skill rahasia Dark Requiem.\n\n" +
-            "Save point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir."
+            "• Special Story: tidak ditandai di mana pun. Dengarkan cerita warga sampai habis; kadang percakapan yang tampak selesai masih menyimpan sesuatu.\n\n" +
+            "Save point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir. Di labirin, pintu masuk dan altar di depan ruang boss tersimpan sendiri.\n\n" +
+            "Saat tumbang, kamu bisa bangkit di tempat dengan Revive Scroll (dijual Alkemis dan Saudagar) atau Gold 3x harganya."
     },
     GuideTopic("Jual Beli") { _, _ ->
         "Toko NPC: barang mereka di kiri, tasmu di kanan. Ketuk barang di tas untuk menjual. Salah jual? Tab BELI KEMBALI.\n\n" +

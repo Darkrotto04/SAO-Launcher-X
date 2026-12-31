@@ -71,6 +71,7 @@ void vertex() {
 		float k = smoothstep(helm - 0.03, helm + 0.02, up);
 		if (q > 1.0) VERTEX = mix(VERTEX, c0 + (VERTEX - c0) / q, k);
 	}
+	if (mode == 4 && UV.x > 0.24 && UV.x < 0.76 && UV.y > 0.12 && UV.y < 0.62) VERTEX -= NORMAL * 0.006;   // kulit di bawah baju
 	if (sway > 0.0) {
 		float t = clamp((0.02 - VERTEX.y) / 0.36, 0.0, 1.3);
 		VERTEX.z -= sway * t * t * (lean * 0.22 + 0.012 * sin(TIME * 2.3 + VERTEX.x * 9.0));
@@ -89,6 +90,8 @@ void fragment() {
 	} else if (mode == 3) {
 		c = paint * gear * (0.12 + l * 1.05);
 	}
+	// kulit yang selalu tertutup baju hitam pekat di tekstur: jangan sampai menembus pada badan ramping
+	if (mode == 4 && max(a.r, max(a.g, a.b)) < 0.004) discard;
 	ALBEDO = c * tint * 0.94;
 	ROUGHNESS = 1.0;
 	%s
@@ -417,7 +420,7 @@ func apply_look(lk: Dictionary) -> void:
 					m = _mat(base, "solid", 0, Color.WHITE, 0.75)
 					m.set_shader_parameter("tint", skin_t)
 				"BodySkin":
-					m = _mat(base, "solid", 0, Color.WHITE, 0.35)
+					m = _mat(base, "solid", 4, Color.WHITE, 0.35)
 					m.set_shader_parameter("tint", skin_t)
 				"Mouth", "White":
 					m = _mat(base, "solid", 0, Color.WHITE, 1.0)
@@ -754,7 +757,7 @@ func _process(delta: float) -> void:
 		(cape.get_meta("look_mat") as ShaderMaterial).set_shader_parameter("lean", _lean)
 	_push_shapes(delta)
 
-## Senjata di punggung: 0 = di tangan, 1 = di punggung. [stowed] = selalu disimpan (menunggang, duduk).
+## Senjata di punggung: 0 = di tangan, 1 = di punggung. [stowed] = selalu disimpan (duduk di gondola).
 ## [vanish] = masuk Space Ring, jadi tidak terlihat sama sekali saat disimpan.
 var sheath := 0.0
 var sheath_goal := 0.0
@@ -833,6 +836,7 @@ func _stow() -> void:
 var tuck := 0.0
 var astride := 0.0
 var _two := 0.0
+var _ride_act := 0.0      # 1 = penunggang sedang menyerang / bertahan: badan atas mengikuti animasi
 const RIGHT := Vector3(1, 0, 0)
 
 ## Putaran global tujuan untuk tulang ke-i saat meringkuk / menunggang.
@@ -866,12 +870,41 @@ static func _pose_goal(i: int, ride: bool) -> Quaternion:
 		15, 19: return x.call(0.85)
 		_: return x.call(1.25)
 
+## Melayang (pixie): badan tegak santai, tangan terbuka, satu lutut terlipat; condong ke depan saat melaju.
+var floating := 0.0
+var float_t := 0.0
+var float_go := 0.0
+
+func _float_goal(i: int) -> Quaternion:
+	var left := (i >= 6 and i <= 9) or (i >= 14 and i <= 17)
+	var d := 1.0 if left else -1.0
+	var lag := 0.0 if left else 1.7
+	var s := sin(float_t * 1.6 + lag)
+	var s2 := sin(float_t * 1.6 + lag - 0.9)
+	var x := func(a: float) -> Quaternion: return Quaternion(RIGHT, a)
+	var g := float_go
+	match i:
+		0, 1, 2: return x.call(0.42 * g + 0.03 * s)
+		3: return x.call(0.38 * g + 0.03 * s2)
+		4, 5: return Quaternion(Vector3(0, 0, 1), 0.07 * sin(float_t * 0.7)) * (x.call(0.10 * g - 0.04) as Quaternion)
+		6, 10: return x.call(0.3 * g)
+		7, 11: return Quaternion(RIGHT * d, Vector3(d * (0.62 + 0.07 * s), -0.74, 0.16 - 0.75 * g).normalized())
+		8, 12: return Quaternion(RIGHT * d, Vector3(d * (0.52 + 0.10 * s2), -0.50 + 0.10 * s2, 0.56 - 1.2 * g).normalized())
+		9, 13: return Quaternion(RIGHT * d, Vector3(d * 0.85, -0.12 + 0.18 * s2, 0.40 - 0.9 * g).normalized())
+		14: return x.call(-0.30 + 0.75 * g + 0.05 * s)
+		15: return x.call(0.95 + 0.10 * s2)
+		18: return x.call(0.08 + 0.55 * g + 0.05 * s)
+		19: return x.call(0.36 + 0.45 * g + 0.08 * s2)
+		16, 17: return x.call(1.45)
+	return x.call(1.05 + 0.3 * g)
+
 func _retarget() -> void:
 	var now := str(anim.current_animation) if anim else ""
 	var calm := 0.0 if now.contains("Attack") or now.contains("Shoot") or now.contains("Spell") or now.contains("Cheer") or now.contains("Block") or now.begins_with("2H") else 1.0
 	_calm = calm if _hip_y < 0.0 else lerpf(_calm, calm, 0.18)
 	_hip_y = 1.0
 	calm = _calm
+	_ride_act = move_toward(_ride_act, 1.0 if astride > 0.5 and (now.contains("Attack") or now.contains("Block") or now.contains("Spell") or now.contains("Shoot") or now.contains("Hit")) else 0.0, 0.14)
 	var grip_r := _holding(slot_r) and sheath < 0.5
 	var grip_l := _holding(slot_l) and sheath < 0.5
 	for i in _pairs.size():
@@ -882,7 +915,11 @@ func _retarget() -> void:
 		if i in ARMS:
 			q = _relax(i, q, calm)
 		if astride > 0.0:
-			q = q.slerp(_pose_goal(i, true), astride)
+			# tulang 0-1 pinggul, 2-5 dada dan kepala, 6-13 lengan, 14+ kaki
+			var hold := 1.0 if i < 2 or i > 13 else 1.0 - _ride_act * (0.55 if i < 6 else 1.0)
+			q = q.slerp(_pose_goal(i, true), astride * hold)
+		if floating > 0.0:
+			q = _float_goal(i)
 		if tuck > 0.0:
 			q = q.slerp(_pose_goal(i, false), tuck)
 		_rot[i] = q
@@ -910,8 +947,10 @@ func _retarget() -> void:
 		y = lerpf(y, 0.10, astride)      # titik asal = pelana
 	if tuck > 0.0:
 		y = lerpf(y, 0.40 * _scale, tuck)
+	if floating > 0.0:
+		y = rest.y * _scale
 	y = maxf(y, 0.10)
-	var flat := Vector3(sh.x - sr.x, 0, sh.z - sr.z) * src_scale * 1.25
+	var flat := Vector3(sh.x - sr.x, 0, sh.z - sr.z) * src_scale * 1.25 * (1.0 - astride)
 	sk.set_bone_pose_position(_hips, Vector3(flat.x / _scale + rest.x, y / _scale, flat.z / _scale + rest.z))
 	_fingers(0, 1.15 if grip_r else 0.32)
 	_fingers(1, 1.15 if grip_l else 0.32)
@@ -952,7 +991,7 @@ func _two_hands(now: String) -> void:
 	for c in slot_r.get_children():
 		if LEFT_GRIP.has(str(c.name)) and (c as Node3D).visible:
 			w = c
-	var want := 1.0 if w and now.contains("2H") and not now.contains("Ranged") and tuck < 0.3 and astride < 0.3 and sheath < 0.3 else 0.0
+	var want := 1.0 if w and now.contains("2H") and not now.contains("Ranged") and tuck < 0.3 and (astride < 0.3 or _ride_act > 0.6) and sheath < 0.3 else 0.0
 	_two = move_toward(_two, want, 0.12)
 	if w == null or _two <= 0.01:
 		return

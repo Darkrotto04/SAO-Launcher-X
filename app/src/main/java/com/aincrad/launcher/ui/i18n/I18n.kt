@@ -1282,7 +1282,7 @@ object L {
         m["Berapa jumlah lantai kastil melayang Aincrad?"] = "How many floors does the floating castle Aincrad have?"
         m["Siapa penguasa lantai 1 yang harus dikalahkan untuk membuka lantai 2?"] = "Who is the floor 1 lord that must be defeated to unlock floor 2?"
         m["Desa elf yang dijaga Pohon Dunia bernama…"] = "The elf village guarded by the World Tree is called…"
-        m["Apa yang tercatat di Monumen Kehidupan Sundaland?"] = "What is recorded on Sundaland's Monument of Life?"
+        m["Apa yang tercatat di Monumen Kehidupan Sunda Land?"] = "What is recorded on Sunda Land's Monument of Life?"
         m["Harga barang"] = "Item prices"
         m["Nama para pemain"] = "Players' names"
         m["Peta lantai"] = "Floor maps"
@@ -1414,7 +1414,7 @@ object L {
         m["Kakak petualang ya? Keren!"] = "You're an adventurer? Cool!"
         m["Aku mau ikut berburu slime!"] = "I want to hunt slimes too!"
         m["Jangan bilang ibu aku main pedang kayu."] = "Don't tell mom I'm playing with a wooden sword."
-        m["Kota Sundaland"] = "Sundaland City"
+        m["Kota Sunda Land"] = "Sunda Land City"
         m["Kota awal. Di dalamnya: Tetua (quest & hadiah), pandai besi, alkemis, pasar, kandang tunggangan, gerbang Colosseum."] = "Starting city. Inside: Elder (quests & rewards), blacksmith, alchemist, market, mount stable, Colosseum gate."
         m["Kota · Safe Zone"] = "City · Safe Zone"
         m["Pelabuhan Hujung Galuh"] = "Hujung Galuh Harbor"
@@ -1492,7 +1492,7 @@ object L {
         m["Menyembunyikan navigasi bawah di SEMUA aplikasi butuh izin khusus yang hanya bisa diberikan sekali lewat Wireless debugging. Tidak perlu root dan tidak membuka bootloader.\n\n1. Settings > About phone > ketuk \"OS version\" 7x sampai Developer options aktif.\n2. Settings > Additional settings > Developer options > nyalakan Wireless debugging (harus tersambung Wi-Fi).\n3. Pasang Shizuku dari Play Store, buka, pilih Start via Wireless debugging, lalu pair dengan kode dari notifikasi.\n4. Pasang aShell (gratis, Play Store), izinkan Shizuku, lalu tempel perintah ini (SUDAH OTOMATIS DISALIN, tinggal tekan lama > Paste):\npm grant com.aincrad.saolauncherx android.permission.WRITE_SECURE_SETTINGS\nJika muncul SecurityException: Developer options > nyalakan \"USB debugging (Security settings)\", lalu ulangi perintah.\n5. Kembali ke SAO Launcher dan nyalakan lagi opsi ini.\n6. PENTING: matikan USB debugging (Security settings), Wireless debugging dan Developer options lagi. Izin tetap tersimpan sampai aplikasi di-uninstall.\n\nPERINGATAN: sebagian aplikasi bank/e-wallet menolak dibuka selama Developer options atau debugging aktif. Karena itu langkah 6 wajib. HP tidak di-root atau di-crack, jadi setelah dimatikan aplikasi bank berjalan normal.\n\nCatatan: perilaku ini milik HyperOS. Di sebagian versi, pengaturan bisa diabaikan sampai HP di-restart."] = "Hiding the bottom navigation in ALL apps needs a special permission that can only be granted once via Wireless debugging. No root needed and the bootloader stays locked.\n\n1. Settings > About phone > tap \"OS version\" 7x until Developer options is enabled.\n2. Settings > Additional settings > Developer options > turn on Wireless debugging (must be on Wi-Fi).\n3. Install Shizuku from Play Store, open it, choose Start via Wireless debugging, then pair with the code from the notification.\n4. Install aShell (free, Play Store), allow Shizuku, then paste this command (ALREADY COPIED, just long-press > Paste):\npm grant com.aincrad.saolauncherx android.permission.WRITE_SECURE_SETTINGS\nIf a SecurityException appears: Developer options > turn on \"USB debugging (Security settings)\", then run the command again.\n5. Return to SAO Launcher and turn this option on again.\n6. IMPORTANT: turn off USB debugging (Security settings), Wireless debugging and Developer options again. The permission stays until the app is uninstalled.\n\nWARNING: some banking/e-wallet apps refuse to open while Developer options or debugging is active. That's why step 6 is required. The phone is not rooted or cracked, so once these are off, banking apps work normally.\n\nNote: this behavior belongs to HyperOS. On some versions, the setting may be ignored until the phone is restarted."
         m["• Geser joystick kiri atau ketuk tanah untuk berjalan.\n• Ketuk NPC untuk bicara. Ketuk monster di field untuk menyerang.\n• Tombol kanan bawah: serangan, skill kelas, skill tambahan, dan AUTO.\n• Kaca pembesar: zoom kamera. Ikon peta: peta kota/World Map. Ikon orang: status & inventori.\n• Tombol kuda di field: naik/turun tunggangan.\n• Dunia 3D: satu jari memutar kamera, cubit dua jari untuk zoom, geser dua jari searah untuk menggeser kamera.\n• Dunia 3D: tahan tombol perisai untuk bertahan. Serangan di atas batas tahan membuatmu terpental."] = "• Move the left joystick or tap the ground to walk.\n• Tap NPCs to talk. Tap monsters in the field to attack.\n• Bottom-right buttons: attack, class skill, extra skills, and AUTO.\n• Magnifier: camera zoom. Map icon: town map/World Map. Person icon: status & inventory.\n• Horse button in the field: mount/dismount.\n• 3D world: one finger turns the camera, pinch with two fingers to zoom, slide two fingers the same way to move the camera.\n• 3D world: hold the shield button to block. A hit above the block limit throws you back."
         m["Equipment punya tier material (Bronze → Iron → Steel → Mithril → Adamant → Celestial) dan kualitas Common, Rare, Epic, Legendary, Myth, God. Kualitas God hanya ada di tier 5–6 (Benteng Tumapel).\n\nDi Inventori, ketuk kotak item untuk melihat perbandingan: ▲ hijau = lebih kuat dari yang kamu pakai, ▼ merah = lebih lemah. Tombol OPTIMIZE memakai item terbaik secara otomatis."] = "Equipment has material tiers (Bronze → Iron → Steel → Mithril → Adamant → Celestial) and qualities Common, Rare, Epic, Legendary, Myth, God. God quality only exists at tier 5–6 (Tumapel Fortress).\n\nIn Inventory, tap an item box to see a comparison: green ▲ = stronger than what you wear, red ▼ = weaker. The OPTIMIZE button equips the best items automatically."
-        m["Setiap kota punya:\n• Tetua: quest & hadiah.\n• Pandai Besi: senjata & armor.\n• Alkemis: potion.\n• Saudagar: jual barang, premium, kode kupon.\n• Kandang: tunggangan sampai Naga.\n• Guru Kelas: naik kelas.\n• Penjaga Gerbang: Colosseum, Floor Boss, field.\n\nKota: Sundaland (awal), Pelabuhan Hujung Galuh (timur), Desa Tarik (hutan utara), Benteng Tumapel (barat)."] = "Every city has:\n• Elder: quests & rewards.\n• Blacksmith: weapons & armor.\n• Alchemist: potions.\n• Merchant: sell items, premium, coupon codes.\n• Stable: mounts up to Dragons.\n• Class Master: class up.\n• Gatekeeper: Colosseum, Floor Boss, field.\n\nCities: Sundaland (start), Hujung Galuh Harbor (east), Tarik Village (northern forest), Tumapel Fortress (west)."
+        m["Setiap kota punya:\n• Tetua: quest & hadiah.\n• Pandai Besi: senjata & armor.\n• Alkemis: potion.\n• Saudagar: jual barang, premium, kode kupon.\n• Kandang: tunggangan sampai Naga.\n• Guru Kelas: naik kelas.\n• Penjaga Gerbang: Colosseum, Floor Boss, field.\n\nKota: Sunda Land (awal), Pelabuhan Hujung Galuh (timur), Desa Tarik (hutan utara), Benteng Tumapel (barat)."] = "Every city has:\n• Elder: quests & rewards.\n• Blacksmith: weapons & armor.\n• Alchemist: potions.\n• Merchant: sell items, premium, coupon codes.\n• Stable: mounts up to Dragons.\n• Class Master: class up.\n• Gatekeeper: Colosseum, Floor Boss, field.\n\nCities: Sunda Land (start), Hujung Galuh Harbor (east), Tarik Village (northern forest), Tumapel Fortress (west)."
         m["Di World Map, pilih tujuan lalu PERGI. Karaktermu berjalan melewati setiap lokasi di rute.\n\nDi setiap ruas jalan liar ada peluang ±22% dihadang monster (ambush). Menang atau kabur: lanjut dari titik itu. Kalah: kamu bangun lagi di kota terakhir. Bawa potion dan jangan jalan terlalu jauh di atas levelmu."] = "On the World Map, choose a destination then GO. Your character walks through every location on the route.\n\nEach wild road leg has a ±22% chance of a monster ambush. Win or flee: continue from that point. Lose: you wake up in the last city. Bring potions and don't travel too far above your level."
         m["Nama atau nomor tujuan"] = "Recipient name or number"
         m["KIRIM VIA"] = "SEND VIA"
@@ -1515,7 +1515,7 @@ object L {
         m["\$ PASAR & BANK"] = "\$ MARKET & BANK"
         m["! BALAI TETUA"] = "! ELDER HALL"
         m["♞ KANDANG"] = "♞ STABLE"
-        m["Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Sundaland → Hujung Galuh → Tarik → Tumapel."] = "Two ways to travel: teleport to a city you have visited, or walk through the field to the next city's gate. Cities unlock in order: Sundaland → Hujung Galuh → Tarik → Tumapel."
+        m["Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Sunda Land → Hujung Galuh → Tarik → Tumapel."] = "Two ways to travel: teleport to a city you have visited, or walk through the field to the next city's gate. Cities unlock in order: Sunda Land → Hujung Galuh → Tarik → Tumapel."
         m["Arena Colosseum"] = "Colosseum Arena"
         m["Padang Rumput"] = "Grassland"
         m["Tepi Kolam"] = "Pond Shore"
@@ -1665,7 +1665,7 @@ object L {
         m["UTAMA"] = "MAIN"
         m["SAMPINGAN"] = "SIDE"
         m["SPESIAL"] = "SPECIAL"
-        m["Ksatria Hitam Zarek"] = "Black Knight Zarek"
+        m["Pengembara Zarek"] = "Wanderer Zarek"
         m["Panggilan Bayangan"] = "Call of the Shadow"
         m["Bayangan memanggilmu. Kalahkan 15 Kobold di Bukit Tembaga untuk membuktikan tekadmu."] = "The shadow calls you. Defeat 15 Kobolds in Copper Hills to prove your resolve."
         m["Taring di Kegelapan"] = "Fangs in the Dark"
@@ -1678,11 +1678,21 @@ object L {
         m["Skill rahasia Dark Knight: gelombang kegelapan menebas semua musuh di sekitar."] = "Dark Knight secret skill: a wave of darkness slashes all nearby enemies."
         m["Aura Dark Knight"] = "Dark Knight Aura"
         m["TITIK SIMPAN"] = "SAVE POINT"
-        m["Quest dibagi 3:\n• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n• Side Story (tanda ! biru): dari warga kota, maks 20 quest aktif.\n• Special Story (tanda ! ungu): dari Ksatria Hitam Zarek di Pelabuhan Hujung Galuh, mulai LV 15.\n\nSelesaikan 3 Special Story (Kobold, Serigala, Kobold Overlord), lalu jawab ujian Zarek untuk membuka Secret Job DARK KNIGHT (LV 30, 100K Gold): gabungan sampai 3 kelas dengan skill rahasia Dark Requiem.\n\nSave point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir."] = "Quests come in 3 groups:\n• Main Story (gold !): from the Elder in any city.\n• Side Story (blue !): from townsfolk, max 10 active.\n• Special Story (purple !): from Black Knight Zarek in Hujung Galuh Port, from LV 15.\n\nFinish the 3 Special Stories (Kobolds, Wolves, Kobold Overlord), then pass Zarek's trial to unlock the Secret Job DARK KNIGHT (LV 30, 100K Gold): up to 3 classes combined with the secret skill Dark Requiem.\n\nSave point: touch the glowing altar in a city or field area. When you log in again, you appear at the last altar."
-        m["Ahli kombo cepat: serangan beruntun tanpa jeda."] = "Fast combo master: relentless strikes without pause."
+        m["Quest dibagi 3:\n• Main Story (tanda ! emas): dari Tetua di kota mana saja.\n• Side Story (tanda ! biru): dari warga kota, maks 20 quest aktif.\n• Special Story: tidak ditandai di mana pun. Dengarkan cerita warga sampai habis; kadang percakapan yang tampak selesai masih menyimpan sesuatu.\n\nSave point: sentuh altar bercahaya di kota atau area field. Saat login lagi, kamu muncul di altar terakhir. Di labirin, pintu masuk dan altar di depan ruang boss tersimpan sendiri.\n\nSaat tumbang, kamu bisa bangkit di tempat dengan Revive Scroll (dijual Alkemis dan Saudagar) atau Gold 3x harganya."] = "There are 3 kinds of quests:\n• Main Story (gold ! mark): from the Elder in any city.\n• Side Story (blue ! mark): from townsfolk, up to 20 active quests.\n• Special Story: marked nowhere. Hear people out to the end; sometimes a talk that seems finished still hides something.\n\nSave point: touch the glowing altar in a city or field area. At your next login you appear at the last altar. In labyrinths, the entrance and the altar in front of the boss room are saved by themselves.\n\nWhen you fall, you can rise on the spot with a Revive Scroll (sold by Alchemists and Merchants) or with Gold worth 3x its price."
+        m["Pengembara"] = "Wanderer"
     }
 
     private fun en10(m: HashMap<String, String>) {
+        m["Tonik Kekuatan II"] = "Tonic of Power II"
+        m["Tonik Baja II"] = "Steel Tonic II"
+        m["Tonik Kekuatan III"] = "Tonic of Power III"
+        m["Tonik Baja III"] = "Steel Tonic III"
+        m["ATK +18% selama 10 menit."] = "ATK +18% for 10 minutes."
+        m["DEF +22% selama 10 menit."] = "DEF +22% for 10 minutes."
+        m["ATK +25% selama 15 menit."] = "ATK +25% for 15 minutes."
+        m["DEF +30% selama 15 menit."] = "DEF +30% for 15 minutes."
+        m["Bangkit di tempat saat tumbang, dengan HP dan MP penuh."] = "Rise on the spot when you fall, with full HP and MP."
+        m["Ahli kombo cepat: serangan beruntun tanpa jeda."] = "Fast combo master: relentless strikes without pause."
         m["Kecepatan serang +25%. Tiap pukulan ke-4 menebas dua kali."] = "Attack speed +25%. Every 4th hit strikes twice."
         m["8 tebasan beruntun ke target (0.6x tiap tebasan) + kecepatan +20% 5 dtk."] = "8 rapid slashes on the target (0.6x each) + speed +20% for 5 s."
         m["Petarung nekat: makin terluka makin kuat."] = "Reckless fighter: the more wounded, the stronger."
@@ -1823,6 +1833,9 @@ object L {
         m["Lari"] = "Run"
         m["Siaga"] = "Guard"
         m["Serang"] = "Attack"
+    }
+
+    private fun en11(m: HashMap<String, String>) {
         m["Tubuh"] = "Body"
         m["Pedang Panjang"] = "Longsword"
         m["Pedang & Perisai"] = "Sword & Shield"
@@ -1833,9 +1846,6 @@ object L {
         m["Senjata class"] = "Class weapon"
         m["Pose pratinjau"] = "Preview pose"
         m["Bentuk senjata mengikuti class. Senjata hasil drop/beli dipasang dari Status → Equipment."] = "Weapon shape follows the class. Dropped or bought weapons are equipped from Status → Equipment."
-    }
-
-    private fun en11(m: HashMap<String, String>) {
         m["Sebahu"] = "Shoulder"
         m["Sedang"] = "Medium"
         m["Kepekatan menu"] = "Menu opacity"
@@ -1976,6 +1986,9 @@ object L {
         m["Detail + per jam"] = "Detail + hourly"
         m["Digital SAO"] = "SAO Digital"
         m["Ekstrem"] = "Extreme"
+    }
+
+    private fun en12(m: HashMap<String, String>) {
         m["Format 12 jam"] = "12-hour format"
         m["Gaya cuaca"] = "Weather style"
         m["Getar"] = "Vibrate"
@@ -1986,9 +1999,6 @@ object L {
         m["Jalan kaki / lari"] = "Walk / run"
         m["Jangan ganggu"] = "Do not disturb"
         m["Jarak pandang"] = "Visibility"
-    }
-
-    private fun en12(m: HashMap<String, String>) {
         m["Jemur pakaian"] = "Dry laundry"
         m["KEMBALIKAN POSISI"] = "RESET POSITION"
         m["Kalender bulan ini."] = "This month's calendar."
@@ -2129,6 +2139,9 @@ object L {
         m["Ekspor sandi"] = "Export passwords"
         m["File CSV berisi semua sandi tanpa enkripsi. Siapa pun yang memegang file itu bisa membacanya."] = "The CSV file holds every password unencrypted. Anyone who has the file can read them."
         m["Tambah sandi"] = "Add password"
+    }
+
+    private fun en13(m: HashMap<String, String>) {
         m["Ubah sandi"] = "Edit password"
         m["Situs (mis. accounts.google.com)"] = "Site (e.g. accounts.google.com)"
         m["Nama pengguna"] = "Username"
@@ -2139,9 +2152,6 @@ object L {
         m["JANGAN UNTUK SITUS INI"] = "NEVER FOR THIS SITE"
         m["Isi sandi"] = "Fill password"
         m["Disimpan terenkripsi di HP ini. Dibuka dengan kunci layar."] = "Stored encrypted on this phone. Opened with your screen lock."
-    }
-
-    private fun en13(m: HashMap<String, String>) {
         m["Pasang kunci layar (PIN, pola atau sidik jari) dulu untuk melindungi sandi."] = "Set a screen lock (PIN, pattern or fingerprint) first to protect passwords."
         m["Konfirmasi bahwa ini kamu"] = "Confirm it's you"
         m["Verifikasi tidak tersedia"] = "Verification not available"
@@ -2282,6 +2292,9 @@ object L {
         m["Kalahkan Red Scorpion di Ngarai Angin."] = "Defeat Red Scorpions in the Wind Canyon."
         m["Pasukan Tanduk"] = "The Horned Army"
         m["Usir Taurus Warrior dari Lembah Taran."] = "Drive the Taurus Warriors out of Taran Valley."
+    }
+
+    private fun en14(m: HashMap<String, String>) {
         m["Raja Labirin"] = "King of the Labyrinth"
         m["Kalahkan Asterion, Raja Taurus di Labirin Taurus."] = "Defeat Asterion, the Taurus King, in the Taurus Labyrinth."
         m["Seruduk Gemuruh"] = "Thunder Charge"
@@ -2292,13 +2305,10 @@ object L {
         m["Kapak Kembar Asterion"] = "Asterion's Twin Axes"
         m["ELITE TUMBANG!"] = "ELITE DOWN!"
         m["Kota Medang, 3 desa, 6 area open world (padang banteng, bukit meja, ngarai, rawa kabut, lembah Taran, jurang kristal), 18 mini boss, 2 boss utama & Labirin Taurus."] = "Medang City, 3 villages, 6 open-world areas (bull pasture, table hills, canyon, mist marsh, Taran valley, crystal gorge), 18 mini bosses, 2 main bosses & the Taurus Labyrinth."
-    }
-
-    private fun en14(m: HashMap<String, String>) {
         m["TERBUKA · buka tab FLOOR 1 untuk detail area."] = "OPEN · open the FLOOR 1 tab for area details."
         m["TERBUKA · naik Tangga Aincrad dari Kobold Lair. Buka tab FLOOR 2."] = "OPEN · climb the Aincrad Stairway from the Kobold Lair. Open the FLOOR 2 tab."
         m["Belum ditemukan · naik Tangga Aincrad dari Kobold Lair"] = "Not discovered · climb the Aincrad Stairway from the Kobold Lair"
-        m["Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Sundaland → Hujung Galuh → Tarik → Tumapel. Kota Medang (Floor 2) terbuka setelah naik Tangga Aincrad."] = "Two ways to change cities: teleport to a city you have visited, or walk through the field to the next city's gate. Cities open in order: Sundaland → Hujung Galuh → Tarik → Tumapel. Medang City (Floor 2) opens after climbing the Aincrad Stairway."
+        m["Dua cara pindah kota: teleport ke kota yang sudah pernah dikunjungi, atau jalan kaki lewat field ke gerbang kota berikutnya. Kota harus dibuka berurutan: Sunda Land → Hujung Galuh → Tarik → Tumapel. Kota Medang (Floor 2) terbuka setelah naik Tangga Aincrad."] = "Two ways to change cities: teleport to a city you have visited, or walk through the field to the next city's gate. Cities open in order: Sunda Land → Hujung Galuh → Tarik → Tumapel. Medang City (Floor 2) opens after climbing the Aincrad Stairway."
         m["Balai Meja Batu"] = "Table Rock Hall"
         m["Kandang Banteng"] = "Bull Stable"
         m["Tetua Bram"] = "Elder Bram"
@@ -2435,6 +2445,9 @@ object L {
         m["Pemanah Senyap"] = "Silent Archer"
         m["Golem Penjaga Gerbang"] = "Gate Golem"
         m["Komandan Kalvorn"] = "Commander Kalvorn"
+    }
+
+    private fun en15(m: HashMap<String, String>) {
         m["Druid Peri Gelap"] = "Dark Elf Druid"
         m["Golem Lumut Purba"] = "Ancient Moss Golem"
         m["Pohon setinggi menara menutup langit, berkas cahaya menembus kanopi dan Tangga Aincrad dari Floor 2."] = "Tower-tall trees cover the sky, light beams pierce the canopy, and the Aincrad Stairs rise from Floor 2."
@@ -2445,9 +2458,6 @@ object L {
         m["Hutan ungu abadi, lentera peri gelap dan benteng bayangan di balik kabut."] = "An eternal purple forest, dark elf lanterns and a shadow keep beyond the mist."
         m["Labirin batu berlumut dililit akar raksasa. Nerius menunggu di ruang utara."] = "A mossy stone labyrinth wrapped in giant roots. Nerius waits in the north chamber."
         m["Semburan Getah"] = "Sap Spray"
-    }
-
-    private fun en15(m: HashMap<String, String>) {
         m["Ledakan Roh"] = "Spirit Burst"
         m["Jaring Racun"] = "Venom Web"
         m["Hantaman Batu"] = "Stone Slam"
@@ -2588,6 +2598,9 @@ object L {
         m["Zirah Komandan Kalvorn"] = "Commander Kalvorn's Plate"
         m["Zirah komandan peri gelap. Boss utama Hutan Peri Gelap."] = "The dark elf commander's armor. Main boss of the Dark Elf Wood."
         m["Helm Akar Membatu"] = "Petrified Root Helm"
+    }
+
+    private fun en16(m: HashMap<String, String>) {
         m["Akar yang mengeras jadi batu."] = "Roots hardened into stone."
         m["Zirah Rantai Lumut"] = "Moss Chain Mail"
         m["Rantai berlumut yang memulihkan diri."] = "Mossy chains that mend themselves."
@@ -2598,9 +2611,6 @@ object L {
         m["Pedang Akar Nerius"] = "Nerius's Root Sword"
         m["Pedang dari akar jantung Raja Treant. Boss lantai Floor 3."] = "A sword from the Treant King's heart root. Floor 3 floor boss."
         m["REKRUT"] = "RECRUIT"
-    }
-
-    private fun en16(m: HashMap<String, String>) {
         m["PENGAWAL TETAP · DI PARTY"] = "PERMANENT GUARD · IN PARTY"
         m["PENGAWAL TETAP · ISTIRAHAT"] = "PERMANENT GUARD · RESTING"
         m["TERSEDIA"] = "AVAILABLE"
@@ -2691,7 +2701,7 @@ object L {
         m["Tampilan 3D"] = "3D look"
         m["⟲ geser = putar · ketuk 2x = zoom"] = "⟲ drag = rotate · double tap = zoom"
         m["Rapat Panen"] = "Harvest Meeting"
-        m["Temui Petani Rowan di Sundaland dan dengarkan keluhannya soal ladang."] = "Meet Farmer Rowan in Sundaland and hear his worries about the fields."
+        m["Temui Petani Rowan di Sunda Land dan dengarkan keluhannya soal ladang."] = "Meet Farmer Rowan in Sunda Land and hear his worries about the fields."
         m["Lindungi Ladang"] = "Protect the Fields"
         m["Rowan benar: babi hutan menyerbu. Kalahkan 8 Wild Boar."] = "Rowan was right: boars are raiding. Defeat 8 Wild Boars."
         m["Surat untuk Pemburu"] = "A Letter for the Hunter"
@@ -2735,25 +2745,25 @@ object L {
         m["Tembaga Murah"] = "Cheap Copper"
         m["Kumpulkan 8 bijih untuk galangan."] = "Gather 8 ore for the shipyard."
         m["Pesan untuk Tetua"] = "Message for the Elder"
-        m["Antar pesan para druid kepada Tetua di Sundaland."] = "Take the druids' message to the Elder in Sundaland."
+        m["Antar pesan para druid kepada Tetua di Sunda Land."] = "Take the druids' message to the Elder in Sunda Land."
         m["Serigala Liar"] = "Wild Wolves"
         m["Hadiah untuk 10 Dire Wolf."] = "Bounty for 10 Dire Wolves."
         m["Kiriman Senjata"] = "Weapon Delivery"
-        m["Antar pedang pesanan kepada Kadet Rio di Sundaland."] = "Take the ordered sword to Cadet Rio in Sundaland."
+        m["Antar pedang pesanan kepada Kadet Rio di Sunda Land."] = "Take the ordered sword to Cadet Rio in Sunda Land."
         m["Pasukan Kobold"] = "Kobold Troops"
+    }
+
+    private fun en17(m: HashMap<String, String>) {
         m["Hadiah untuk 14 Kobold Scout."] = "Bounty for 14 Kobold Scouts."
         m["Batu untuk Tembok"] = "Stone for the Wall"
         m["Kumpulkan 12 bijih untuk tembok benteng."] = "Gather 12 ore for the fortress wall."
         m["Tas yang Hilang"] = "The Lost Bag"
         m["Tasku jatuh saat dikejar babi hutan. Cari di padang (titik bercahaya)."] = "I dropped my bag running from boars. Find it in the plains (glowing spot)."
         m["Kabar untuk Rowan"] = "News for Rowan"
-        m["Antar kabar panen dari padang kepada Petani Rowan di Sundaland."] = "Take the harvest news from the plains to Farmer Rowan in Sundaland."
+        m["Antar kabar panen dari padang kepada Petani Rowan di Sunda Land."] = "Take the harvest news from the plains to Farmer Rowan in Sunda Land."
         m["Cincin di Tepi Danau"] = "Ring by the Lake"
         m["Cincin pernikahanku jatuh di tepi danau. Tolong carikan!"] = "My wedding ring fell by the lake. Please find it!"
         m["Danau Bersih"] = "Clean Lake"
-    }
-
-    private fun en17(m: HashMap<String, String>) {
         m["Kalahkan 8 Blue Slime di sekitar danau."] = "Defeat 8 Blue Slimes around the lake."
         m["Totem Pemburu"] = "Hunter's Totem"
         m["Totem kuno pemburu hilang di hutan. Temukan."] = "The hunters' ancient totem is lost in the woods. Find it."
@@ -2894,6 +2904,9 @@ object L {
         m["Harta yang Tenggelam"] = "Sunken Treasure"
         m["Pukul mundur Prajurit Sahagin di Teluk Kapal Karam."] = "Drive back the Sahagin Warriors at Shipwreck Bay."
         m["Benteng Berjalan"] = "Walking Fortress"
+    }
+
+    private fun en18(m: HashMap<String, String>) {
         m["Kalahkan Kura-kura Karang di Lembah Mutiara."] = "Defeat Reef Turtles in Pearl Valley."
         m["Tarian Badai"] = "Dance of the Storm"
         m["Taklukkan Ular Laut di Tebing Badai."] = "Overcome the Sea Serpents at the Storm Cliffs."
@@ -2904,9 +2917,6 @@ object L {
         m["Kabar dari Laut"] = "News from the Sea"
         m["Antar surat pelabuhan kepada Tetua lewat kristal teleport."] = "Deliver the harbour letter to an Elder by teleport crystal."
         m["Obat Asin"] = "Salty Medicine"
-    }
-
-    private fun en18(m: HashMap<String, String>) {
         m["Tabib dermaga butuh 15 herbal dari Floor 4."] = "The dock healer needs 15 herbs from Floor 4."
         m["Bijih untuk Jangkar"] = "Ore for the Anchor"
         m["Empu Corvo butuh 15 bijih untuk jangkar baru."] = "Master Corvo needs 15 ore for a new anchor."
@@ -3047,6 +3057,9 @@ object L {
         m["Antar surat Raja muda kepada Tetua lewat kristal teleport."] = "Deliver the young King's letter to an Elder by teleport crystal."
         m["Ramuan Paru-paru"] = "Lung Remedy"
         m["Tabib Melati butuh 18 herbal dari Floor 5 untuk warga yang sesak oleh abu."] = "Healer Melati needs 18 herbs from Floor 5 for people choking on the ash."
+    }
+
+    private fun en19(m: HashMap<String, String>) {
         m["Pamor Keris"] = "Keris Pattern"
         m["Empu Sengkala butuh 18 bijih untuk keris pusaka."] = "Master Sengkala needs 18 ore for an heirloom keris."
         m["Buruan: Komodo"] = "Bounty: Komodos"
@@ -3057,9 +3070,6 @@ object L {
         m["Hadiah untuk 20 Raksasa Lava."] = "A reward for 20 Lava Giants."
         m["Buruan: Dwarapala"] = "Bounty: Dwarapala"
         m["Hadiah untuk 20 Dwarapala."] = "A reward for 20 Dwarapala."
-    }
-
-    private fun en19(m: HashMap<String, String>) {
         m["Tetua Wiraguna"] = "Elder Wiraguna"
         m["Empu Sengkala"] = "Master Sengkala"
         m["Tabib Melati"] = "Healer Melati"
@@ -3200,6 +3210,9 @@ object L {
         m["Kampung Kota Kapur"] = "Kota Kapur Village"
         m["Kampung pantai dengan prasasti kutukan Sriwijaya di alun-alunnya."] = "A beach village with Srivijaya's curse inscription on its square."
         m["Desa · Floor 4 · LV 75+"] = "Village · Floor 4 · LV 75+"
+    }
+
+    private fun en20(m: HashMap<String, String>) {
         m["Ular di Teluk"] = "Serpents in the Bay"
         m["Ular laut mengepung dermaga. Kalahkan 14 ekor."] = "Sea serpents surround the piers. Defeat 14 of them."
         m["Timah Bangka"] = "Bangka Tin"
@@ -3210,9 +3223,6 @@ object L {
         m["Empu Timah"] = "Smith Timah"
         m["Tabib Rembulan"] = "Healer Rembulan"
         m["Saudagar Bangka"] = "Merchant Bangka"
-    }
-
-    private fun en20(m: HashMap<String, String>) {
         m["Pawang Pantai Karang"] = "Tamer Karang"
         m["Kepala Kampung Parra"] = "Headman Parra"
         m["Kampung Muara Jambi"] = "Muara Jambi Village"
@@ -3353,6 +3363,9 @@ object L {
         m["Gurun pasir jam. Boss utama: Candrakala, Patih Pasir Waktu."] = "Desert of hourglass sand. Main boss: Candrakala, Regent of the Time Sands."
         m["Perpustakaan ramalan yang runtuh: kitab lontar & prajurit wayang."] = "The ruined library of prophecy: lontar tomes & wayang soldiers."
         m["Dataran tinggi menara jam. Boss utama: Kalamakara, Mahapatih Jam."] = "Highland of clock towers. Main boss: Kalamakara, Clock Regent."
+    }
+
+    private fun en21(m: HashMap<String, String>) {
         m["Labirin di dalam jam semesta. Boss lantai: Batara Kala, Penelan Waktu."] = "A labyrinth inside the clock of the universe. Floor boss: Batara Kala, Devourer of Time."
         m["Desa kediaman Raja Jayabaya di tepi hutan roda gigi."] = "King Jayabaya's home village on the edge of the gearwood."
         m["Desa sawah di tepi gurun waktu, setia kepada Raja Jayabaya."] = "A rice village by the desert of time, loyal to King Jayabaya."
@@ -3363,9 +3376,6 @@ object L {
         m["Kalahkan Malvegar di Labirin Kenangan dan selesaikan quest utama Floor 5, lalu naik Tangga Aincrad di Kaldera Tambora."] = "Defeat Malvegar in the Labyrinth of Memories and finish the Floor 5 main quests, then climb the Aincrad Stairs at the Tambora Caldera."
         m["Bayangan yang Mundur"] = "The Retreating Shadow"
         m["Naik Tangga Aincrad ke Floor 6 dan kalahkan Prajurit Wayang di Padang Bayang."] = "Climb the Aincrad Stairs to Floor 6 and defeat Wayang Soldiers on the Shadow Plains."
-    }
-
-    private fun en21(m: HashMap<String, String>) {
         m["Sayap dari Tembaga"] = "Wings of Copper"
         m["Jatuhkan Garuda Tembaga di Hutan Roda Gigi."] = "Bring down Copper Garudas in the Gearwood."
         m["Jangka Jayabaya"] = "Jayabaya's Prophecy"
@@ -3506,6 +3516,9 @@ object L {
         m["Hancurkan 20 Buto Roda sebelum mencapai gerbang Daha."] = "Destroy 20 Gear Ogres before they reach the gates of Daha."
         m["Yang Masih Hidup"] = "Those Who Still Live"
         m["Temui Lurah Desa Dompu dan catat nama para pengungsi."] = "Meet the headman of Dompu Village and record the refugees' names."
+    }
+
+    private fun en22(m: HashMap<String, String>) {
         m["Api di Bawah Istana"] = "Fire Beneath the Palace"
         m["Padamkan 22 Banaspati yang keluar dari bawah istana."] = "Extinguish 22 Banaspati rising from beneath the palace."
         m["Penjaga yang Berkhianat"] = "The Traitor Guardians"
@@ -3516,9 +3529,6 @@ object L {
         m["Kalahkan 25 Arwah Abu yang menembus selubung kota gaib."] = "Defeat 25 Ash Spirits breaking through the hidden city's veil."
         m["Abu Terakhir"] = "The Last Ash"
         m["Tumbangkan Malvegar yang bangkit kembali di Labirin Kenangan."] = "Bring down Malvegar, risen again in the Labyrinth of Memories."
-    }
-
-    private fun en22(m: HashMap<String, String>) {
         m["Bunga Cahaya"] = "Flowers of Light"
         m["Kumpulkan 25 herbal untuk lentera Saranjana."] = "Gather 25 herbs for the lanterns of Saranjana."
         m["Emas Halus"] = "Fine Gold"
@@ -3539,7 +3549,7 @@ object L {
         m["Ratu Halus Saranjana"] = "The Unseen Queen of Saranjana"
         m["Ratu Saranjana"] = "Queen of Saranjana"
         m["Papan Cahaya"] = "Board of Light"
-        m["Kunci Sundaland"] = "Key of Sundaland"
+        m["Kunci Sunda Land"] = "Key of Sunda Land"
         m["Kobold Overlord bangkit dan menelan kunci Floor 1. Kalahkan 3 kali."] = "The Kobold Overlord has risen and swallowed the Floor 1 key. Defeat it 3 times."
         m["Kunci Medang"] = "Key of Medang"
         m["Asterion merebut kunci Floor 2. Kalahkan 2 kali."] = "Asterion has seized the Floor 2 key. Defeat him 2 times."
@@ -3794,7 +3804,7 @@ object L {
         m["Kota baru ditemukan: {0}! Teleport ke kota ini kini terbuka.{1}"] = "New city discovered: {0}! Teleport to this city is now unlocked.{1}"
         m[" Berikutnya: {0}."] = " Next: {0}."
         m["{0} belum ditemukan. Jalan kaki lewat field dari {1} ke gerbang {2}, lalu teleport akan terbuka."] = "{0} not discovered yet. Walk through the field from {1} to the {2} gate, then teleport unlocks."
-        m["{0} masih terkunci. Kota harus dibuka berurutan: Sundaland → Pelabuhan Hujung Galuh → Desa Tarik → Benteng Tumapel. Kunjungi {1} dulu."] = "{0} is still locked. Cities unlock in order: Sundaland → Hujung Galuh Harbor → Tarik Village → Tumapel Fortress. Visit {1} first."
+        m["{0} masih terkunci. Kota harus dibuka berurutan: Sunda Land → Pelabuhan Hujung Galuh → Desa Tarik → Benteng Tumapel. Kunjungi {1} dulu."] = "{0} is still locked. Cities unlock in order: Sunda Land → Hujung Galuh Harbor → Tarik Village → Tumapel Fortress. Visit {1} first."
         m["JALAN KE SINI · {0} GATE"] = "WALK HERE · {0} GATES"
         m["Kunjungi {0} dulu untuk membuka gerbang kota ini."] = "Visit {0} first to open this city's gate."
         m["FLOOR {0}"] = "FLOOR {0}"

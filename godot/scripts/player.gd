@@ -401,7 +401,7 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		move = (right * stick.x + fwd * (-stick.y)).normalized()
 		spd = WALK if stick.length() < 0.55 else RUN
 		if busy > 0.0:
-			spd *= 0.25
+			spd *= 0.25 if mount_node == null else 0.7      # tunggangan tetap melaju saat penunggang menyerang
 	elif chase and is_instance_valid(chase) and chase.get("alive"):
 		var to := chase.position - position
 		# target di balik rumah / tembok: ikuti rute memutar
@@ -410,7 +410,7 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 			_chase_t = 0.7
 			_chase_path = main.call("plan_path", position, chase.position)
 		to.y = 0.0
-		var reach: float = float(cdata["range"]) + float(chase.get("radius"))
+		var reach: float = float(cdata["range"]) + float(chase.get("radius")) + (1.0 if mount_node else 0.0)
 		if to.length() > reach - 0.3:
 			move = to.normalized()
 			if _chase_path.size() > 1:
@@ -455,7 +455,10 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		spd *= 1.35
 	moving = spd > 0.0 and move.length() > 0.01
 	if mount_node:
-		mount_node.call("animate", delta, moving, 1.0 + mount_speed)
+		mount_node.call("animate", delta, moving, 1.0 + mount_speed + (0.4 if dodge_t > 0.0 else 0.0))
+		# melompat: moncong naik saat lepas landas, turun saat mendarat
+		var tilt := clampf(-jump_v * 0.028, -0.26, 0.26) if airborne else 0.0
+		mount_node.rotation.x = lerpf(mount_node.rotation.x, tilt, clampf(delta * 10.0, 0.0, 1.0))
 	var high := flying and fly_h > 7.0
 	if moving:
 		var np := Vector2(position.x, position.z) + Vector2(move.x, move.z) * spd * delta
@@ -566,6 +569,8 @@ func _step_help(np: Vector2) -> void:
 
 ## Badan berputar penuh sambil meringkuk: roll di tanah, salto di udara.
 func _spin(sec: float, dir := 1.0) -> void:
+	if mount_node:
+		return
 	_spin_t = sec
 	_spin_len = sec
 	_spin_dir = dir
@@ -590,7 +595,7 @@ func _update_spin(delta: float) -> void:
 
 func _end_spin() -> void:
 	_spin_t = 0.0
-	if model:
+	if model and mount_node == null:      # di tunggangan: posisi pelana jangan direset
 		model.transform = Transform3D.IDENTITY
 		var v := Vroid.of(model)
 		if v:
@@ -688,7 +693,11 @@ func _animate(stick_len: float) -> void:
 		return
 	var cur := anim.current_animation
 	if mount_node:
-		Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"], 0.2)
+		# kaki tetap di pelana (vroid.gd astride); lengan mengikuti serangan, skill, dan bertahan
+		if blocking:
+			_block_pose()
+		elif not ((cur.contains("Attack") or cur.contains("Spell") or cur.contains("Ranged") or cur.begins_with("Hit") or cur.begins_with("Block")) and anim.is_playing() and anim.speed_scale > 0.0 and cur != "Blocking" and not _frozen):
+			Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"], 0.2)
 		return
 	if resting:
 		Chars.play_any(anim, ["Sit_Floor_Idle", "Idle"], 0.3)
@@ -724,19 +733,22 @@ func _face_target(t: Node3D) -> void:
 		yaw = atan2(t.position.x - position.x, t.position.z - position.z)
 		rotation.y = yaw
 
+## Tinggi badan pemain di atas tanah saat menunggang (m).
+func seat_y() -> float:
+	return maxf(model.position.y - 0.62, 0.0) if mount_node and model else 0.0
+
 func attack() -> void:
 	if seated or blocking:
 		return
 	if flying:
 		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
 		return
-	if mount_node:
-		dismount()
 	if _spin_t > 0.0 and dodge_t <= 0.0:
 		_end_spin()
 	if not alive or attack_cd > 0.0 or dodge_t > 0.0 or cast_t > 0.0:
 		return
-	var rng: float = float(cdata["range"])
+	var rng: float = float(cdata["range"]) + (1.0 if mount_node and is_melee() else 0.0)      # tunggangan: jangkauan lebih panjang
+	var seat := seat_y()
 	var target: Node3D = main.call("pick_target", position, yaw, rng + 1.5 if is_melee() else rng)
 	if target == null and is_melee():
 		# lari ke target terdekat dalam 12 m
@@ -758,9 +770,9 @@ func attack() -> void:
 	var col: Color = cdata["col"]
 	if is_melee():
 		_later(0.2, func():
-			var reach := float(cdata["range"]) + (0.8 if step == 2 else 0.0)
+			var reach := rng + (0.8 if step == 2 else 0.0)
 			var origin := position + Vector3(sin(yaw), 0, cos(yaw)) * reach * 0.5
-			fx.call("slash", position + Vector3(0, 1.1, 0) + Vector3(sin(yaw), 0, cos(yaw)) * 0.9, yaw, col, reach * 0.7, 0.3 if step == 1 else (-0.3 if step == 0 else 0.0))
+			fx.call("slash", position + Vector3(0, 1.1 + seat * 0.6, 0) + Vector3(sin(yaw), 0, cos(yaw)) * 0.9, yaw, col, reach * 0.7, 0.3 if step == 1 else (-0.3 if step == 0 else 0.0))
 			var hit_any := false
 			for m in main.call("monsters_near", origin, reach * 0.75 + (1.0 if step == 2 else 0.0)):
 				var mn: Node3D = m
@@ -774,7 +786,7 @@ func attack() -> void:
 	else:
 		_later(0.25, func():
 			if target and is_instance_valid(target) and target.get("alive"):
-				var from := position + Vector3(0, 1.3, 0) + Vector3(sin(yaw), 0, cos(yaw)) * 0.5
+				var from := position + Vector3(0, 1.3 + seat, 0) + Vector3(sin(yaw), 0, cos(yaw)) * 0.5
 				var to := target.position + Vector3(0, float(target.get("height")) * 0.6 + (2.2 if target.get("flying") else 0.0), 0)
 				var tg := target
 				fx.call("shot", from, to, cdata["shot"], func():
@@ -782,7 +794,7 @@ func attack() -> void:
 						_deal(tg, mul)
 				)
 			else:
-				var from2 := position + Vector3(0, 1.3, 0)
+				var from2 := position + Vector3(0, 1.3 + seat, 0)
 				fx.call("shot", from2, from2 + Vector3(sin(yaw), 0, cos(yaw)) * rng, cdata["shot"], Callable())
 		)
 
@@ -792,8 +804,6 @@ func skill() -> void:
 	if flying:
 		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
 		return
-	if mount_node:
-		dismount()
 	if _spin_t > 0.0 and dodge_t <= 0.0:
 		_end_spin()
 	if not alive or skill_cd > 0.0 or dodge_t > 0.0 or cast_t > 0.0:
@@ -883,20 +893,43 @@ func buff_sum(key: String) -> float:
 		v += float(b.get(key, 0.0))
 	return v
 
-func add_buff(bname: String, col: Color, dur: float, atk_up := 0.0, def_up := 0.0) -> void:
-	for b in buffs:
-		if b["name"] == bname:
-			b["t"] = dur
-			b["total"] = dur
-			return
-	buffs.append({"name": bname, "col": col, "t": dur, "total": dur, "atk": atk_up, "def": def_up})
+## Kekuatan sebuah buff, untuk membandingkan dua buff sejenis.
+static func _buff_power(b: Dictionary) -> float:
+	return float(b.get("atk", 0.0)) + float(b.get("def", 0.0))
 
-## Makanan atau minuman dari bar: hanya satu tiap jenis, yang baru menggantikan.
-func set_meal(kind: String, bname: String, col: Color, dur: float, atk_up: float, def_up: float) -> void:
-	for i in range(buffs.size() - 1, -1, -1):
-		if str(buffs[i].get("meal", "")) == kind:
-			buffs.remove_at(i)
-	buffs.append({"name": bname, "col": col, "t": dur, "total": dur, "atk": atk_up, "def": def_up, "meal": kind})
+## Jenis barang tanpa tingkatnya: tonic_atk, tonic_atk2, tonic_atk3 = satu jenis.
+static func buff_family(id: String) -> String:
+	return id.rstrip("0123456789")
+
+## Buff sejenis yang lebih kuat dari ini masih berjalan.
+func buff_beaten(fam: String, power: float) -> bool:
+	for b in buffs:
+		if str(b["fam"]) == fam and _buff_power(b) > power + 0.001:
+			return true
+	return false
+
+## Aturan tumpuk: jenis berbeda (barang lain, skill, makanan, minuman) selalu bertumpuk. Jenis yang sama tidak:
+## yang terkuat berlaku, dan memakai yang sama kuat mengisi ulang waktunya. false = kalah kuat, tidak dipasang.
+func add_buff(bname: String, col: Color, dur: float, atk_up := 0.0, def_up := 0.0, fam := "", extra := {}) -> bool:
+	var key := fam if fam != "" else bname
+	var nb := {"name": bname, "col": col, "t": dur, "total": dur, "atk": atk_up, "def": def_up, "fam": key}
+	nb.merge(extra)
+	for i in buffs.size():
+		if str(buffs[i]["fam"]) != key:
+			continue
+		if _buff_power(buffs[i]) > _buff_power(nb) + 0.001:
+			return false
+		if absf(_buff_power(buffs[i]) - _buff_power(nb)) < 0.001:
+			nb["t"] = maxf(dur, float(buffs[i]["t"]))
+			nb["total"] = maxf(dur, nb["t"])
+		buffs[i] = nb
+		return true
+	buffs.append(nb)
+	return true
+
+## Makanan atau minuman dari bar: satu makanan dan satu minuman sekaligus.
+func set_meal(kind: String, bname: String, col: Color, dur: float, atk_up: float, def_up: float) -> bool:
+	return add_buff(bname, col, dur, atk_up, def_up, "meal_" + kind, {"meal": kind})
 
 func heal(amount: int) -> void:
 	if amount <= 0 or not alive:
@@ -905,13 +938,20 @@ func heal(amount: int) -> void:
 	fx.call("number", position + Vector3(0, 2.2, 0), "+%d" % amount, 3)
 
 ## Potion dari tas: "hp" memulihkan 40% HP, "mp" 50% MP. Return false bila habis/cooldown.
-## Pakai barang konsumsi: Potion (HP), Ether (MP), Elixir (keduanya), Tonik (buff 5 menit).
+## Pakai barang konsumsi: Potion (HP), Ether (MP), Elixir (keduanya), Tonik (buff).
 func use_item(id: String) -> bool:
+	if id == "revive_scroll":
+		main.call("toast", Bridge.t("Revive Scroll dipakai saat kamu tumbang"))
+		return false
 	if not alive or potion_cd > 0.0:
 		return false
 	var g: Dictionary = main.call("_good", id)
 	if int(g.get("lv", 1)) > level:
 		main.call("toast", "LV %d" % int(g["lv"]))
+		return false
+	var bp := float(g.get("atk", 0.0)) + float(g.get("def", 0.0))
+	if bp > 0.0 and buff_beaten(buff_family(id), bp):
+		main.call("toast", Bridge.t("Efek sejenis yang lebih kuat masih aktif"))
 		return false
 	if not Bridge.bag_remove(id, 1):
 		main.call("toast", Bridge.t("Potion habis"))
@@ -927,7 +967,7 @@ func use_item(id: String) -> bool:
 		mp = mini(max_mp, mp + amt)
 		fx.call("number", position + Vector3(0, 2.7 if h > 0.0 else 2.2, 0), "+%d MP" % amt, 3)
 	if float(g.get("atk", 0.0)) > 0.0 or float(g.get("def", 0.0)) > 0.0:
-		add_buff(Bridge.item_name(id), col, 300.0, float(g.get("atk", 0.0)), float(g.get("def", 0.0)))
+		add_buff(Bridge.item_name(id), col, float(g.get("t", 300.0)), float(g.get("atk", 0.0)), float(g.get("def", 0.0)), buff_family(id), {"item": id, "kind": str(g.get("kind", "TONIC"))})
 	fx.call("burst", position + Vector3(0, 1.0, 0), col, 14, 2.5)
 	return true
 
@@ -998,8 +1038,6 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 	if flying:
 		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
 		return
-	if mount_node:
-		dismount()
 	if _spin_t > 0.0 and dodge_t <= 0.0:
 		_end_spin()
 	if i < 0 or i >= 4 or not alive or dodge_t > 0.0 or cast_t > 0.0:
@@ -1112,8 +1150,6 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 		return
 	if not alive or flying:
 		return
-	if mount_node:
-		dismount()
 	var dir := Vector3(sin(yaw), 0, cos(yaw))
 	if stick.length() > 0.2:
 		var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
@@ -1129,6 +1165,9 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 		rel = "Left" if sd > 0.0 else "Right"
 	elif fd < 0.0:
 		rel = "Backward"
+	if mount_node:
+		_mount_leap(dir, rel)
+		return
 	if _dodge_age < 0.7 and not _rolled:
 		# ketuk kedua: berguling penuh di tanah; mundur = guling ke belakang
 		_rolled = true
@@ -1166,6 +1205,38 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 	Chars.play_any(anim, ["Jump_Full_Short", "Jump_Start"], 0.05, 1.5, true)
 	fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.8, 0.9, 1.0), 8, 2.5)
 
+## Menghindar di atas tunggangan: ketuk 1x = satu lompatan ke arah joystick (ke samping tanpa berbalik),
+## ketuk 2x cepat = lompatan kedua yang langsung menyambung, lebih cepat dan lebih jauh.
+func _mount_leap(dir: Vector3, rel: String) -> void:
+	var second := _dodge_age < 0.7 and not _rolled
+	if not second and dodge_cd > 0.0:
+		return
+	dodge_dir = dir
+	if second:
+		_rolled = true
+		dodge_t = 0.34
+		dodge_spd = 21.0
+		dodge_cd = maxf(dodge_cd, 0.6)
+	else:
+		_rolled = false
+		_dodge_age = 0.0
+		dodge_t = 0.32
+		dodge_spd = 14.0
+		dodge_cd = DODGE_CD
+	iframe = maxf(iframe, 0.42)
+	busy = 0.0
+	chase = null
+	nav_path.clear()
+	if rel == "Forward":
+		yaw = atan2(dir.x, dir.z)
+	airborne = true
+	_jumps = 2
+	jump_v = 5.2 if second else 6.2
+	jump_h = maxf(jump_h, 0.01)
+	fx.call("burst", position + Vector3(0, 0.3, 0), Color(0.85, 0.8, 0.65), 20 if second else 12, 4.0)
+	if second:
+		fx.call("ring", position, Color(0.75, 0.95, 1.0), 2.4, 0.3)
+
 ## Dodge ke arah dunia tertentu (dipakai mode AUTO).
 func dodge_to(dir: Vector2) -> void:
 	dodge(Vector2(dir.x, dir.y), 0.0)
@@ -1189,7 +1260,6 @@ func set_mount(kind: String, speed: float) -> void:
 		model.position = Vector3(0, float(b.get("saddle")) - (0.0 if v else 0.35), float(b.get("seat_z")))
 		if v:
 			v.set("astride", 1.0)
-	_show_weapons(false)
 	fx.call("burst", position + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.6), 16, 3.0)
 	Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"], 0.1)
 
@@ -1213,7 +1283,6 @@ func dismount() -> void:
 		stop_fly()
 		main.call("on_dismount", position)
 		mount_node.queue_free()
-		_show_weapons(true)
 	mount_node = null
 	mount_speed = 0.0
 	_mount_kind = ""
@@ -1284,7 +1353,7 @@ func face_height() -> float:
 		h += model.position.y - 0.62
 	return h
 
-## Senjata disimpan selama menunggang.
+## Senjata disimpan selama duduk di gondola. Di atas tunggangan senjata tetap bisa dipakai.
 func _show_weapons(on: bool) -> void:
 	var v := Vroid.of(model)
 	if v:
@@ -1299,6 +1368,7 @@ var want_block := false
 var blocking := false
 var guard_cd := 0.0
 var _ward: MeshInstance3D = null
+var _frozen := false       # pose tangkis Swordsman sedang ditahan (animasi berhenti)
 ## Batas tahan per kelas: bagian dari HP maksimal, ditambah 60% DEF. Knight tanpa perisai hanya 65%.
 const BLOCK := {"KNIGHT": 0.16, "SWORDSMAN": 0.12, "CLERIC": 0.11, "MAGE": 0.11, "ASSASSIN": 0.09, "ARCHER": 0.08}
 
@@ -1312,8 +1382,6 @@ func _update_block(delta: float) -> void:
 	guard_cd = maxf(guard_cd - delta, 0.0)
 	var on := want_block and alive and guard_cd <= 0.0 and not seated and not flying and not airborne and dodge_t <= 0.0 and cast_t <= 0.0
 	if on and not blocking:
-		if mount_node:
-			dismount()
 		rest(false)
 		_end_spin()
 		busy = 0.0
@@ -1326,7 +1394,8 @@ func _update_block(delta: float) -> void:
 	elif blocking:
 		blocking = false
 		combat_t = COMBAT_HOLD
-		if busy <= 0.0:
+		_frozen = false
+		if busy <= 0.0 and mount_node == null:
 			Chars.play_any(anim, ["2H_Melee_Idle", "Idle"], 0.18)
 	_show_ward(delta)
 
@@ -1338,6 +1407,7 @@ func _block_pose() -> void:
 	elif anim.current_animation != CROSS or anim.current_animation_position > 0.2:
 		anim.play(CROSS, 0.1, 0.0)
 		anim.seek(0.15, true)
+		_frozen = true
 
 ## Perisai sihir di sekeliling Mage dan Cleric selama bertahan.
 func _show_ward(delta: float) -> void:
@@ -1355,7 +1425,8 @@ func _show_ward(delta: float) -> void:
 		_ward.position = Vector3(0, 0.95, 0)
 		_ward.scale = Vector3.ONE * 0.01
 		add_child(_ward)
-	_ward.scale = _ward.scale.lerp(Vector3.ONE * (1.35 if want else 0.01), clampf(delta * 14.0, 0.0, 1.0))
+	_ward.position.y = 0.95 + seat_y() * 0.6
+	_ward.scale = _ward.scale.lerp(Vector3.ONE * ((1.35 + seat_y() * 0.55) if want else 0.01), clampf(delta * 14.0, 0.0, 1.0))
 	_ward.visible = _ward.scale.x > 0.05
 
 ## Serangan mengenai pemain yang sedang bertahan. Hasil: damage yang tembus (0 = tertahan penuh).
@@ -1410,7 +1481,7 @@ func alert() -> void:
 		rest(false)
 
 func toggle_guard() -> void:
-	if not alive or seated or mount_node:
+	if not alive or seated:
 		return
 	var on := not armed()
 	guard = on
@@ -1453,9 +1524,13 @@ func jump() -> void:
 	if not alive or flying:
 		return
 	if airborne:
-		if _jumps >= 2 or mount_node or _rolled and _spin_t > 0.0:
+		if _jumps >= 2 or _rolled and _spin_t > 0.0:
 			return
 		_jumps = 2
+		if mount_node:
+			jump_v = 11.5
+			fx.call("ring", position, Color(0.75, 0.95, 1.0), 2.4, 0.3)
+			return
 		jump_v = 10.5
 		dodge_t = 0.0
 		busy = 0.0
@@ -1469,7 +1544,8 @@ func jump() -> void:
 	_jumps = 1
 	jump_v = 13.0 if mount_node else 9.2
 	jump_h = 0.01
-	Chars.play_any(anim, ["Jump_Full_Long", "Jump_Start"], 0.05, 1.2, true)
+	if mount_node == null:
+		Chars.play_any(anim, ["Jump_Full_Long", "Jump_Start"], 0.05, 1.2, true)
 
 ## Jalan otomatis melalui titik-titik (Vector3). cb dipanggil saat sampai.
 func walk_path(pts: Array, cb := Callable()) -> void:

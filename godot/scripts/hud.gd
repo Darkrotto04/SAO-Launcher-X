@@ -112,9 +112,7 @@ func _layout() -> void:
 			_lay["g%d" % (g + 1)] = [Vector2(s.x - 24.0, c.y - 92.0 - g * 40.0), 18.0]
 	if pl and bool(pl.call("can_fly")):
 		# di udara tombol LOMPAT = naik dan HINDAR = turun (ditahan), tempatnya tetap
-		# tunggangan terbang: TERBANG menempati tombol BERTAHAN
-		_lay.erase("block")
-		_lay["fly"] = [Vector2(c.x - 314.0, s.y - 50.0), 38.0]
+		_lay["fly"] = [Vector2(c.x - 326.0, s.y - 156.0), 38.0]
 	# bar bawah horizontal: buff/pendukung + potion
 	bar_ids.append("hp")
 	bar_ids.append("mp")
@@ -127,6 +125,8 @@ func _layout() -> void:
 	for k in bar_ids.size():
 		_lay[bar_ids[k]] = [Vector2(x0 + k * bw, s.y - 48.0), 34.0]
 	_lay["_bar"] = [Vector2(x0 - bw * 0.5 - 6, s.y - 90.0), Vector2(bar_ids.size() * bw + 12, 84.0)]
+	# panah buka/tutup baris buff, tepat di atas bar ramuan
+	_lay["buff_t"] = [Vector2(x0 - bw * 0.5 + 10.0, s.y - 114.0), 15.0]
 	var mr := _map_rect()
 	for k in MENU_ROW1.size():
 		_lay[MENU_ROW1[k]] = [Vector2(mr.position.x - 44.0 - (MENU_ROW1.size() - 1 - k) * 74.0, 40.0), 27.0]
@@ -173,7 +173,7 @@ func _btn(id: String) -> Array:
 	return _lay.get(id, [Vector2(-999, -999), 0.0])
 
 const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "mount_q", "pet_q", "sit_q", "guard_q", "event", "mall", "trade", "social", "settings", "exit",
-	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "block", "act", "auto", "frag", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
+	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "block", "buff_t", "act", "auto", "frag", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
 
 var _icons := {}
 
@@ -307,9 +307,9 @@ var _dlg_list: Control = null  # daftar pilihan (terpotong rapi saat digulir)
 var _dlg_text: Control = null
 var _dlg_edit: LineEdit = null
 
-func show_dialog(title: String, text: String, opts: Array, who := {}, input := "") -> void:
+func show_dialog(title: String, text: String, opts: Array, who := {}, input := "", hint := "") -> void:
 	var same: bool = not _dlg.is_empty() and str((_dlg["who"] as Dictionary).get("who", "")) == str(who.get("who", ""))
-	_dlg = {"title": title, "text": text, "opts": opts, "who": who}
+	_dlg = {"title": title, "text": text, "opts": opts, "who": who, "hint": hint}
 	_dlg_scroll = 0.0
 	_dlg_tscroll = 0.0
 	dlg_busy = false
@@ -456,10 +456,17 @@ func _dlg_layout() -> Dictionary:
 func _dlg_text_h(w: float) -> float:
 	return _font.get_multiline_string_size(str(_dlg.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, w, _fs(19)).y
 
+## Panah kecil samar di pojok kanan bawah: percakapan tampak selesai, tetapi masih ada lanjutannya.
+func _hint_rect(panel_r: Rect2) -> Rect2:
+	return Rect2(panel_r.end - Vector2(34, 30), Vector2(20, 16))
+
 func _dlg_press(idx: int, p: Vector2) -> void:
 	var lay := _dlg_layout()
 	if (lay["x"] as Rect2).grow(10.0).has_point(p):
 		main.call("dialog_close")
+		return
+	if str(_dlg.get("hint", "")) != "" and _hint_rect(lay["panel"]).grow(12.0).has_point(p):
+		main.call("ask_npc", str(_dlg["hint"]), "")
 		return
 	if _dlg_edit and (lay["edit"] as Rect2).has_point(p):
 		_dlg_edit.grab_focus()
@@ -624,6 +631,10 @@ func _draw_modals() -> void:
 		if _dlg_edit:
 			_dlg_edit.position = (lay["edit"] as Rect2).position
 			_dlg_edit.size = (lay["edit"] as Rect2).size
+		if str(_dlg.get("hint", "")) != "":
+			var hc := _hint_rect(panel).get_center()
+			var ha := 0.30 + 0.16 * sin(Time.get_ticks_msec() * 0.003)
+			draw_polyline(PackedVector2Array([hc + Vector2(-3, -5), hc + Vector2(3, 0), hc + Vector2(-3, 5)]), Color(0.8, 0.85, 1.0, ha), 2.0, true)
 		if dlg_busy:
 			_txt(Vector2(li.position.x, panel.position.y + 40), "…", 26, GOLD)
 	if _stor:
@@ -688,6 +699,9 @@ func _press(idx: int, p: Vector2) -> void:
 					_touch[k]["multi"] = true
 		queue_redraw()
 		return
+	if _buff_press(p):
+		queue_redraw()
+		return
 	var b := _hit_button(p)
 	if b != "":
 		_touch[idx] = {"role": b, "pos": p, "start": p}
@@ -711,6 +725,13 @@ func _press(idx: int, p: Vector2) -> void:
 		if b in ["hp", "mp", "mount_q", "pet_q", "sit_q", "guard_q"]:
 			# ketuk = pakai, tahan = pilih barang untuk tombol ini
 			_touch[idx]["at"] = Time.get_ticks_msec()
+			queue_redraw()
+			return
+		if b == "buff_t":
+			_touch.erase(idx)
+			Bridge.state["buff_row"] = 0 if _buff_open() else 1
+			Bridge.save_state()
+			Bridge.vibrate(12)
 			queue_redraw()
 			return
 		if b == "attack":
@@ -1098,8 +1119,8 @@ func _draw() -> void:
 	# --- mati
 	if not p.get("alive"):
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.3, 0.0, 0.0, 0.35))
-		_txt(Vector2(0, s.y * 0.45), Bridge.t("TUMBANG"), 54, Color(1, 0.4, 0.35), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		_txt(Vector2(0, s.y * 0.45 + 46), "%s %d" % [Bridge.t("Bangkit dalam"), int(ceil(float(main.get("revive_t"))))], 24, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_txt(Vector2(0, s.y * 0.28), Bridge.t("TUMBANG"), 54, Color(1, 0.4, 0.35), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_txt(Vector2(0, s.y * 0.28 + 46), "%s %d" % [Bridge.t("Ke titik simpan dalam" if main.get("revive_ask") else "Bangkit dalam"), int(ceil(float(main.get("revive_t"))))], 24, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# --- joystick
 	var jo := _joy_origin if _has_role("joy") else Vector2(170, s.y - 150)
 	var jk := _joy_knob if _has_role("joy") else jo
@@ -1112,6 +1133,7 @@ func _draw() -> void:
 	var br := Rect2(bar[0], bar[1])
 	draw_rect(br, Color(0.02, 0.04, 0.08, 0.28))
 	draw_line(br.position, br.position + Vector2(br.size.x, 0), Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.35), 1.5)
+	_draw_buffs(p)
 	# --- klaster tempur: lingkaran kaca transparan bergradasi + gambar
 	var cls := str(p.get("cls"))
 	_draw_art("attack", "atk_" + cls.to_lower() + "_s", 0.0, 0, p.get("cdata")["col"])
@@ -1569,24 +1591,91 @@ func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 	_bar(Rect2(108, 41, 240, 19), fr, hp_col, "HP %d / %d" % [hp, mhp])
 	_bar(Rect2(108, 63, 240, 17), float(mp) / float(maxi(mmp, 1)), Color(0.3, 0.55, 1.0), "MP %d / %d" % [mp, mmp])
 	_bar(Rect2(108, 83, 240, 8), ef, GOLD)
-	# buff: dari skill, makanan bar, rested penginapan
-	var icons: Array = []
+
+# --- baris buff di atas bar ramuan (panah: tampilkan / sembunyikan)
+var _buff_rects: Array = []
+
+func _buff_open() -> bool:
+	return int(Bridge.state.get("buff_row", 1)) == 1
+
+## Semua efek yang sedang berjalan: [nama, warna, sisa 0..1, detik (-1 = tanpa waktu), gambar, keterangan].
+func _buff_list(p: Node3D) -> Array:
+	var out: Array = []
 	for b in p.get("buffs"):
-		icons.append([str(b["name"]), b["col"], float(b["t"]) / maxf(float(b["total"]), 0.1), int(ceil(float(b["t"]))) if float(b["t"]) < 100.0 else int(ceil(float(b["t"]) / 60.0)), "m" if float(b["t"]) >= 100.0 else ""])
+		var e: Array = []
+		if float(b["atk"]) > 0.0: e.append("ATK +%d%%" % roundi(float(b["atk"]) * 100.0))
+		if float(b["def"]) > 0.0: e.append("DEF +%d%%" % roundi(float(b["def"]) * 100.0))
+		out.append([str(b["name"]), b["col"], float(b["t"]) / maxf(float(b["total"]), 0.1), int(ceil(float(b["t"]))), _buff_art(b), " · ".join(e)])
 	var now: float = main.call("_now")
 	if float(main.get("rested_until")) > now:
-		icons.append([Bridge.t("Rested"), Color(0.6, 0.9, 1.0), (float(main.get("rested_until")) - now) / 1800.0, int((float(main.get("rested_until")) - now) / 60.0) + 1])
+		out.append([Bridge.t("Rested"), Color(0.6, 0.9, 1.0), (float(main.get("rested_until")) - now) / 1800.0, int(float(main.get("rested_until")) - now), "act_sit", "EXP +10%"])
 	if bool(main.get("safe")):
-		icons.append([Bridge.t("Zona aman"), Color(0.6, 1.0, 0.7), 1.0, -1])
-	for i in icons.size():
-		var ic: Array = icons[i]
-		var c := Vector2(30 + i * 34, 120)
-		var bc: Color = ic[1]
-		draw_circle(c, 14, Color(0.03, 0.06, 0.12, 0.85))
-		draw_arc(c, 14, -PI * 0.5, -PI * 0.5 + TAU * clampf(float(ic[2]), 0.0, 1.0), 24, bc, 3.0)
-		_txt(c + Vector2(-14, 5), str(ic[0]).substr(0, 1).to_upper(), 14, bc, HORIZONTAL_ALIGNMENT_CENTER, 28)
-		if int(ic[3]) >= 0:
-			_txt(c + Vector2(-16, 27), str(ic[3]) + (str(ic[4]) if ic.size() > 4 else ""), 11, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 32)
+		out.append([Bridge.t("Zona aman"), Color(0.6, 1.0, 0.7), 1.0, -1, "act_guard", ""])
+	return out
+
+func _buff_art(b: Dictionary) -> String:
+	if b.has("item"):
+		return _bag_icon(str(b["item"]), str(b.get("kind", "TONIC"))) + "_g"
+	if b.has("meal"):
+		return ""
+	for d in (main.get("player").get("slots") as Array) + Bridge.session.get("skillPool", []):
+		if d is Dictionary and str(d.get("name", "")) == str(b["name"]):
+			return _skill_art(d)
+	return "aegis_g" if float(b["def"]) > 0.0 else "rage_g"
+
+static func _clock(sec: int) -> String:
+	return "%ds" % sec if sec < 60 else "%d:%02d" % [sec / 60, sec % 60] if sec < 3600 else "%dh" % (sec / 3600)
+
+func _draw_buffs(p: Node3D) -> void:
+	_buff_rects.clear()
+	var list := _buff_list(p)
+	var bt: Array = _btn("buff_t")
+	var c: Vector2 = bt[0]
+	var open := _buff_open()
+	draw_circle(c, 15.0, Color(0.03, 0.06, 0.12, 0.72))
+	draw_arc(c, 15.0, 0, TAU, 32, Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.6), 1.6, true)
+	var dy := 3.5 if open else -3.5
+	draw_polyline(PackedVector2Array([c + Vector2(-6, -dy), c + Vector2(0, dy), c + Vector2(6, -dy)]), Color(1, 1, 1, 0.95), 2.6, true)
+	if not open:
+		if not list.is_empty():
+			draw_circle(c + Vector2(12, -11), 9.0, Color(0.95, 0.72, 0.22))
+			_txt(c + Vector2(2, -6), str(list.size()), 12, Color(0.1, 0.06, 0.0), HORIZONTAL_ALIGNMENT_CENTER, 20)
+		return
+	for i in list.size():
+		var e: Array = list[i]
+		var q := c + Vector2(44.0 + i * 42.0, -6.0)
+		var col: Color = e[1]
+		draw_circle(q, 17.0, Color(0.03, 0.06, 0.12, 0.82))
+		var ic := _icon(str(e[4])) if str(e[4]) != "" else null
+		if ic:
+			draw_texture_rect(ic, Rect2(q - Vector2(14, 14), Vector2(28, 28)), false)
+		else:
+			_draw_bowl(q, col)
+		draw_arc(q, 17.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(float(e[2]), 0.0, 1.0), 32, col, 3.0, true)
+		if int(e[3]) >= 0:
+			_txt(q + Vector2(-22, 28), _clock(int(e[3])), 11, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 44)
+		_buff_rects.append([Rect2(q - Vector2(20, 20), Vector2(40, 46)), e])
+
+## Mangkuk mengepul untuk makanan dan minuman bar.
+func _draw_bowl(q: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 13:
+		pts.append(q + Vector2(cos(k * PI / 12.0) * 9.0, 1.0 + sin(k * PI / 12.0) * 8.0))
+	draw_colored_polygon(pts, col)
+	draw_line(q + Vector2(-11, 1), q + Vector2(11, 1), col.lightened(0.5), 2.0)
+	for k in [-4.0, 1.0, 6.0]:
+		draw_polyline(PackedVector2Array([q + Vector2(k, -2), q + Vector2(k - 2, -5), q + Vector2(k + 1, -8), q + Vector2(k - 1, -11)]), Color(1, 1, 1, 0.7), 1.2, true)
+
+## Ketuk ikon buff: nama, efek, dan sisa waktunya.
+func _buff_press(p: Vector2) -> bool:
+	if panel != "":
+		return false
+	for r in _buff_rects:
+		if (r[0] as Rect2).has_point(p):
+			var e: Array = r[1]
+			toast(" · ".join([e[0], e[5], _clock(int(e[3])) if int(e[3]) >= 0 else ""].filter(func(t: String) -> bool: return t != "")))
+			return true
+	return false
 
 func _left_y0() -> float:
 	return 176.0
@@ -1797,7 +1886,7 @@ func _draw_quests(s: Vector2, r: Rect2) -> void:
 	if not bool(q.get("main", false)):
 		_pill(_q_btn(s, 1), Bridge.t("BATALKAN QUEST"), false)
 
-## "Petani Rowan · Kota Sundaland (F1)". Tetua ada di setiap kota, jadi kota yang sedang dikunjungi pun bisa.
+## "Petani Rowan · Kota Sunda Land (F1)". Tetua ada di setiap kota, jadi kota yang sedang dikunjungi pun bisa.
 func giver_place(q: Dictionary) -> String:
 	var city := str(q.get("giverCity", ""))
 	var fl := int(q.get("giverFloor", 1))
@@ -2003,7 +2092,7 @@ func _bag_confirm_rect(s: Vector2, k: int) -> Rect2:
 	var c := _panel_rect(s).get_center()
 	return Rect2(c.x + (-190.0 if k == 0 else 10.0), c.y + 34, 180, 46)
 
-const CONSUM := ["POTION", "ETHER", "ELIXIR", "TONIC"]
+const CONSUM := ["POTION", "ETHER", "ELIXIR", "TONIC", "SCROLL"]
 
 func _bag_icon(id: String, kind: String, slot := "") -> String:
 	if kind == "GEAR":
@@ -2013,6 +2102,8 @@ func _bag_icon(id: String, kind: String, slot := "") -> String:
 		return {"WEAPON": "slot_weapon", "ARMOR": "slot_armor", "HEAD": "slot_head", "BOOTS": "slot_boots", "SHIELD": "slot_shield", "ACCESSORY": "slot_ring"}.get(slot, "slot_ring")
 	if kind == "SPACE":
 		return "eq_spacering"
+	if kind == "SCROLL":
+		return "item_revive"
 	if kind == "POTION":
 		return "potion_hp"
 	if kind == "ETHER":
@@ -2207,7 +2298,7 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 		draw_texture_rect(big, Rect2(d.position.x + 14, d.position.y + 14, 84, 84), false)
 	_txt(d.position + Vector2(108, 40), str(sel["name"]), 18, rc2, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
 	var kind := str(sel["kind"])
-	var kl: String = {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan", "SPACE": "Space Ring", "ETHER": "Konsumsi", "ELIXIR": "Konsumsi", "TONIC": "Konsumsi"}.get(kind, kind)
+	var kl: String = {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan", "SPACE": "Space Ring", "ETHER": "Konsumsi", "ELIXIR": "Konsumsi", "TONIC": "Konsumsi", "SCROLL": "Konsumsi"}.get(kind, kind)
 	var sub := Bridge.t(kl)
 	if kind == "GEAR":
 		sub += " · " + Bridge.t({"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}.get(str(sel["slot"]), str(sel["slot"])))

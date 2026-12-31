@@ -4,7 +4,7 @@
 Masukan : $SAO_MAPS/<id>.png, <id>_m.png (topeng bangunan), <id>.json
 Keluaran: godot/maps/<id>.webp   gambar area dari atas dengan garis tepi bangunan
           godot/maps/f<n>.webp   pulau tiap lantai, gabungan gambar semua areanya
-          godot/maps/world.webp  peta dunia: daratan Sundaland, Sriwijaya, Tambora
+          godot/maps/world.webp  peta dunia: daratan Sunda Land, Sriwijaya, Tambora
           godot/maps/maps.json   ukuran, poligon bangunan bernama, dan letak area di pulau
 """
 import glob

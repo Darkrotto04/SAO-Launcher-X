@@ -225,6 +225,18 @@ func _build_body(size: float) -> void:
 			Chars.tint(d["meshes"], tint)
 			Chars.play_any(anim, ["Idle", "Idle_B"])
 			return
+	if mob == "wolf":
+		# serigala berbulu (wolf.gd); elite lebih besar dan gelap
+		var elite := bool(stats.get("elite", false)) or rank > 0
+		var wd: Dictionary = load("res://scripts/wolf.gd").make(height * (1.12 if elite else 1.0), "ELITE" if elite else "DIRE")
+		if not wd.is_empty():
+			model_root.add_child(wd["root"])
+			anim = wd["anim"]
+			_own_anim = true
+			_beast_anim = true
+			if elite:
+				_aura()
+			return
 	var s := size
 	match mob:
 		"boar":
@@ -366,10 +378,16 @@ func _build_elf() -> void:
 
 ## Animasi menurut nama KayKit; monster hutan punya empat animasi sendiri.
 var _own_anim := false
+var _beast_anim := false      # rangka hewan: Idle, Walk, Gallop, Attack; mati = rebah
 const OWN := {"Idle": "Idle", "Walk": "Walk", "Runn": "Walk", "1H_M": "Attack", "2H_M": "Attack", "Unar": "Attack", "Spel": "Attack", "Deat": "Dying", "Hit_": ""}
 
 func _play(list: Array, blend := 0.2, spd := 1.0, restart := false) -> void:
 	if anim == null:
+		return
+	if _beast_anim:
+		var a: String = {"Idle": "Idle", "Walk": "Walk", "Runn": "Gallop", "1H_M": "Attack", "2H_M": "Attack", "Unar": "Attack", "Spel": "Attack"}.get(str(list[0]).substr(0, 4), "")
+		if a != "" and (restart or anim.current_animation != a):
+			anim.play(a, blend, 1.0 if a == "Idle" else 1.25 if a == "Gallop" else spd)
 		return
 	if _own_anim:
 		var n: String = OWN.get(str(list[0]).substr(0, 4), "Idle")
@@ -674,7 +692,9 @@ func take_damage(amount: int, crit: bool, from: Vector3) -> bool:
 func _update_dead(delta: float) -> void:
 	dead_t += delta
 	if dead_t < 1.6:
-		if anim == null:
+		if anim == null or _beast_anim:
+			if _beast_anim:
+				anim.pause()
 			# runtuh & tenggelam
 			body.rotation.z = lerpf(body.rotation.z, PI * 0.5, clampf(delta * 6.0, 0.0, 1.0))
 		body.position.y = -maxf(0.0, dead_t - 0.9) * height * 0.8

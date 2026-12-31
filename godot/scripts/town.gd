@@ -1,5 +1,5 @@
 extends RefCounted
-## Kota 3D Floor 1 (Sundaland, Benteng Tumapel, Desa Tarik, Pelabuhan Hujung Galuh), mengikuti
+## Kota 3D Floor 1 (Sunda Land, Benteng Tumapel, Desa Tarik, Pelabuhan Hujung Galuh), mengikuti
 ## concept art pemilik. Menyediakan bentuk tanah (teras, kanal, pantai), jalan berbatu, air,
 ## jembatan, dinding, lalu membangun bangunan, dekorasi, warga yang berjalan dan titik layanan.
 ##
@@ -333,7 +333,7 @@ func _seg_paved(p: Vector2, list: Array, best: float) -> float:
 
 func paved(x: float, z: float) -> float:
 	var p := Vector2(x, z)
-	if _on_court(p) or on_stairs(p):
+	if _on_court(p) or on_stairs(p) or _near_apron(p):
 		return 1.0
 	var best := _seg_paved(p, streets, 0.0)
 	if best >= 1.0:
@@ -2383,7 +2383,7 @@ func _build_graph() -> void:
 				(graph_adj[j] as Array).append(i)
 
 # ---------------------------------------------------------------------------
-# Kota Sundaland: katedral putih-emas di teras utara, kanal & jembatan, air mancur,
+# Kota Sunda Land: katedral putih-emas di teras utara, kanal & jembatan, air mancur,
 # Colosseum timur, pandai besi & kincir air barat, kandang & rumah kaca tenggara.
 # ---------------------------------------------------------------------------
 
@@ -2519,6 +2519,86 @@ func _arch(br: Array, c: Color) -> void:
 			box(Vector3(p.x, yb - 0.5, p.y), Vector3(0.7, 1.9, 0.7), c.lightened(0.05))
 			sph(Vector3(p.x, yb + 1.62, p.y), Vector3(0.34, 0.34, 0.34), c.lightened(0.18))
 
+## Lantai batu di sisi luar tembok kanal. Tanah di petak peta menurun sampai 3 m di luar tepi kanal, sehingga ada parit
+## di belakang tembok; lantai ini menutupnya rata dengan tanah dan ikut dihitung sebagai pijakan (world.height_at).
+const APRON := 3.4
+var aprons: Array = []     # [Rect2, tinggi awal, tinggi akhir, memanjang sumbu x]
+var _apron_grid := {}      # petak 4 m -> aprons yang menyentuhnya
+
+func apron_y(p: Vector2) -> float:
+	if aprons.is_empty():
+		return -INF
+	for a in _apron_grid.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), []):
+		var r: Rect2 = a[0]
+		if r.has_point(p):
+			return lerpf(a[1], a[2], (p.x - r.position.x) / r.size.x if a[3] else (p.y - r.position.y) / r.size.y)
+	return -INF
+
+func _near_apron(p: Vector2) -> bool:
+	for o in [Vector2.ZERO, Vector2(1.2, 0), Vector2(-1.2, 0), Vector2(0, 1.2), Vector2(0, -1.2)]:
+		if apron_y(p + o) > -INF:
+			return true
+	return false
+
+func _apron(strip: Rect2, from: float, to: float, along_x: bool, c: Color) -> void:
+	# sisi darat = sisi yang tanahnya tinggi 5 m dari tembok
+	var half: float = (strip.size.y if along_x else strip.size.x) * 0.5
+	var sc := strip.get_center()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var made := false
+	var t := from
+	while t < to - 0.1:
+		var e := minf(t + 4.0, to)
+		var m := (t + e) * 0.5
+		var best := 0.0
+		var by := -INF
+		for sd in [-1.0, 1.0]:
+			var q: Vector2 = Vector2(m, sc.y + sd * (half + 5.0)) if along_x else Vector2(sc.x + sd * (half + 5.0), m)
+			var y: float = w.call("height_at", q.x, q.y)
+			var wet := false
+			for cn in canals:
+				wet = wet or (cn as Rect2).has_point(q)
+			if not wet and y > by:
+				by = y
+				best = sd
+		if best != 0.0 and by > -1.2:
+			var r: Rect2 = Rect2(t, sc.y + (half if best > 0.0 else -half - APRON), e - t, APRON) if along_x else Rect2(sc.x + (half if best > 0.0 else -half - APRON), t, APRON, e - t)
+			# tinggi di kedua ujung supaya ruas bersambung rata mengikuti tanah
+			var ys := []
+			for tt in [t, e]:
+				var y: float = w.call("height_at", tt, sc.y + best * (half + 5.0)) if along_x else w.call("height_at", sc.x + best * (half + 5.0), tt)
+				ys.append((y if absf(y - by) < 1.5 else by) + 0.03)
+			aprons.append([r, ys[0], ys[1], along_x])
+			for gx in range(floori(r.position.x / 4.0), floori(r.end.x / 4.0) + 1):
+				for gz in range(floori(r.position.y / 4.0), floori(r.end.y / 4.0) + 1):
+					var gk := Vector2i(gx, gz)
+					if not _apron_grid.has(gk):
+						_apron_grid[gk] = []
+					_apron_grid[gk].append(aprons[-1])
+			made = true
+			var yb: float = ys[1] if along_x else ys[0]
+			var yd: float = ys[0] if along_x else ys[1]
+			var v := [Vector3(r.position.x, ys[0], r.position.y), Vector3(r.end.x, yb, r.position.y), Vector3(r.end.x, ys[1], r.end.y), Vector3(r.position.x, yd, r.end.y)]
+			st.set_normal(Vector3.UP)
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(v[k])
+			# sisi bawah sampai ke dasar supaya tidak terlihat celah
+			for k in 4:
+				var a0: Vector3 = v[k]
+				var b0: Vector3 = v[(k + 1) % 4]
+				var dn := Vector3(0, -4.0, 0)
+				st.set_normal((b0 - a0).cross(dn).normalized() * -1.0)
+				for q2 in [a0, a0 + dn, b0 + dn, a0, b0 + dn, b0]:
+					st.add_vertex(q2)
+		t = e
+	if made:
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = Surf.mat("ashlar", c.lightened(0.06))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w.add_child(mi)
+
 ## Tepi batu kanal setinggi pinggang, terputus di jembatan dan persilangan kanal.
 func _curb(strip: Rect2, c: Color) -> void:
 	var along_x := strip.size.x > strip.size.y
@@ -2537,6 +2617,7 @@ func _curb(strip: Rect2, c: Color) -> void:
 			var m := cur + ln * 0.5
 			var sc := strip.get_center()
 			box(Vector3(m, -1.6, sc.y) if along_x else Vector3(sc.x, -1.6, m), Vector3(ln, 2.3, strip.size.y) if along_x else Vector3(strip.size.x, 2.3, ln), c)
+			_apron(strip, cur, cur + ln, along_x, c)
 		cur = maxf(cur, v.y)
 
 # ---------------------------------------------------------------------------

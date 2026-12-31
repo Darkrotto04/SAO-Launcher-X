@@ -137,9 +137,9 @@ internal object EconomyDesk {
                         .put("desc", ln("Tukar Diamond menjadi Gold.", "Exchange Diamond for Gold.")).put("dia", n))
                 }
             }
-            "MERCHANT" -> { listOf(BagItems.HP_POTION, BagItems.MP_POTION, "elixir").forEach { good(it) }; premium() }
+            "MERCHANT" -> { listOf(BagItems.HP_POTION, BagItems.MP_POTION, "elixir", BagItems.REVIVE_SCROLL).forEach { good(it) }; premium() }
             "SELL" -> {}
-            else -> BagItems.goods.filter { it.buyPrice > 0 && it.consumable }.forEach { good(it.id) }
+            else -> BagItems.goods.filter { it.buyPrice > 0 && (it.consumable || it.id == BagItems.REVIVE_SCROLL) }.forEach { good(it.id) }
         }
         return out
     }

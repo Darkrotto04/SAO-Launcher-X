@@ -257,7 +257,7 @@ Older notes below use the old names. Ids in code and saves (`TOWN`, `PORT`, `URB
 
 | Floor | Id | Name now | Old name | Why |
 | --- | --- | --- | --- | --- |
-| 1 | `TOWN` | Kota Sundaland | Dawnhold (Sundapura until v1.0.179) | the lost land mass of ancient Nusantara (owner choice) |
+| 1 | `TOWN` | Kota Sunda Land | Dawnhold (Sundapura until v1.0.179) | the lost land mass of ancient Nusantara (owner choice) |
 | 1 | `PORT` | Pelabuhan Hujung Galuh | Marisa | old trading port of East Java (Airlangga's time) |
 | 1 | `SYLVARIA` | Desa Tarik | Sylvaria | forest settlement that grew into Majapahit |
 | 1 | `FORTRESS` | Benteng Tumapel | Ironcrest | origin of Singhasari, home of the smith Mpu Gandring |
@@ -406,7 +406,24 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - Sky: own shader `world.SKY_SHADER` instead of `ProceduralSkyMaterial`. Suspected cause of the black patches on the underside of rocks and trunks on the phone: `pow(0, 30)` = NaN straight down, spread by the ambient light. Not reproducible in CI, so confirm on the phone.
 - Landing compares `jump_h` with 0.002, not 0: positions are 32-bit, and "airborne" could stay on for ever.
 
+## Checkpoints, mounted combat, buffs, hidden quest, wolf and pixie (since v1.0.185)
+
+- Labyrinths: the entrance is saved on arrival, and an altar in front of the boss room (`world.checkpoint`, `Bridge.state["cp"]` = area id) saves when the player comes within 9 m. Safe zone 6 m around it.
+- Defeat outside the arena opens "Lanjutkan?" (`main._ask_revive`): rise on the spot with a `revive_scroll` (goods kind `SCROLL`, sold by the alchemist, the merchant and the Mall) or with Gold = 3x its price, or go back to the save point. No choice = save point after 30 s.
+- Mounted (overrides older notes): attack, skills, block, jump and dodge work without dismounting (`player._mount_leap`: one tap = one leap, second tap = a faster second leap). `vroid._ride_act` frees the upper body while acting.
+  `_end_spin` must never reset the model transform while mounted (that is the seat).
+- Buffs: `player.add_buff(..., fam)`; the same family (`buff_family`: item id without its trailing digits; meals, drinks and each skill have their own) does not stack, the stronger one counts and a weaker one is refused without using the item. Different families add up.
+  Tonics have levels I-III (`GoodDef.secs` = duration). The row above the potion bar folds with the arrow (`Bridge.state["buff_row"]`); tapping a buff shows its effect.
+- Hidden class quest: Zarek (key `darkknight`) is shown as an ordinary wanderer without marks. `NpcScripts.wanderer` = talk about heroes and gods; only the last page carries `Reply.hint`, drawn as a faint arrow in the bottom right corner of the dialog. It opens a riddle, then quest `sp_dk1`. Do not mention him in guides or marks.
+- `tools/make_wolf.py` (source `tools/models/wolf_src.glb`) builds `godot/creatures/wolf.glb`; `wolf.gd` = fur shader with shells (near only) and coats (`COATS`). Used by the monster, the mount and the pet.
+- `pixie.gd`: pet FAIRY = small VRoid model with petals and dragonfly wings; `vroid.floating` is its hover pose.
+- `town._apron`: stone floor behind every canal wall (the terrain grid dips up to 3 m there); part of `world.height_at`. Canal walls need it.
+- Lighting: outdoor ambient light is a plain colour plus a fill light, reflections are off (`world._build_environment`). The sky radiance map gave pure black patches on rocks and trunks on the phone (Adreno). v1.0.184 did not fix that. Never go back to `AMBIENT_SOURCE_SKY`.
+- Body skin covered by clothes is black in the VRoid texture; shader mode 4 discards it (it showed through the vest on SLIM women).
+
 ## Last released
+
+- v1.0.185 (not released yet): **Labyrinth checkpoints and Revive Scroll, combat on mounts, buff row and stacking rules, hidden quest arrow, realistic wolf and pixie, closed canal gaps, Sunda Land, new outdoor lighting.** See the section above.
 
 - v1.0.184 (2026-12-31): **Block button for every class, two-finger camera pan, face visible while sitting, black patches on rocks, stuck landing.** See the section above.
 

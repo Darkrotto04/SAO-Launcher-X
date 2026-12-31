@@ -129,8 +129,8 @@ object SecretClass {
     val quiz = listOf(
         Question("Berapa jumlah lantai kastil melayang Aincrad?", listOf("10", "50", "100", "75"), 2),
         Question("Siapa penguasa lantai 1 yang harus dikalahkan untuk membuka lantai 2?", listOf("Kobold Overlord", "Dire Wolf", "Little Treant", "Giant Hornet"), 0),
-        Question("Desa elf yang dijaga Pohon Dunia bernama…", listOf("Hujung Galuh", "Tumapel", "Tarik", "Sundaland"), 2),
-        Question("Apa yang tercatat di Monumen Kehidupan Sundaland?", listOf("Harga barang", "Nama para pemain", "Peta lantai", "Daftar monster"), 1),
+        Question("Desa elf yang dijaga Pohon Dunia bernama…", listOf("Hujung Galuh", "Tumapel", "Tarik", "Sunda Land"), 2),
+        Question("Apa yang tercatat di Monumen Kehidupan Sunda Land?", listOf("Harga barang", "Nama para pemain", "Peta lantai", "Daftar monster"), 1),
         Question("Apa nama Secret Job yang ditawarkan Ksatria Hitam?", listOf("Paladin", "Dark Knight", "Sword Saint", "Nightlord"), 1),
     )
 

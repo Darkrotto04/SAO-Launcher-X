@@ -423,7 +423,7 @@ static func is_field(id: String) -> bool:
 
 ## Kota yang punya versi 3D.
 const CITIES := {
-	"TOWN": "Kota Sundaland", "PORT": "Pelabuhan Hujung Galuh", "FORTRESS": "Benteng Tumapel", "SYLVARIA": "Desa Tarik",
+	"TOWN": "Kota Sunda Land", "PORT": "Pelabuhan Hujung Galuh", "FORTRESS": "Benteng Tumapel", "SYLVARIA": "Desa Tarik",
 	"URBUS": "Kota Medang", "ARCHOS": "Wilwatikta", "TIDEWATER": "Kota Sriwijaya", "TAMBORA": "Kota Tambora", "DAHA": "Kota Daha",
 	"POHPITU": "Desa Poh Pitu", "WATUGALUH": "Desa Watugaluh", "TAMWLANG": "Desa Tamwlang",
 	"CANGGU": "Desa Canggu", "SIMPING": "Desa Simping", "KUDADU": "Desa Kudadu",

@@ -16,6 +16,8 @@ const GATE_R := 3.4
 const GATE_TIME := 1.6
 const SAFE_R := 22.0
 const REVIVE_TIME := 5.0
+const REVIVE_ASK := 30.0        # lama menunggu pilihan pemain sebelum dibawa ke titik simpan
+const REVIVE_ITEM := "revive_scroll"
 
 var world: Node3D
 var fx: Node3D
@@ -33,6 +35,7 @@ var _gate_id := ""
 var _gate_cool := 0.0
 var safe := false
 var revive_t := 0.0
+var revive_ask := false        # peringatan LANJUTKAN sedang berlaku
 var p_def := 0
 var _loading := false
 var _hitstop := 0.0
@@ -287,6 +290,9 @@ func load_area(id: String, from: String) -> void:
 		_visit_city(id)
 	else:
 		var a: Dictionary = Areas.AREAS[id]
+		if world.get("checkpoint") != Vector3.INF and save_area != id:
+			save_here(false)
+			hud.feed(Bridge.t("Titik cek: pintu labirin"))
 		hud.banner(Areas.display_name(id), "Lv %d–%d" % [a["lv"][0], a["lv"][1]] + ("" if Bridge.lang == "en" else " · " + str(a["mood"])))
 	hud.loading = false
 	_loading = false
@@ -310,6 +316,7 @@ func save_here(tell := true) -> void:
 	if save_area == area_id:
 		return
 	save_area = area_id
+	Bridge.state.erase("cp")
 	Bridge.report_event({"save": area_id})
 	if tell:
 		player.set("hp", player.get("max_hp"))
@@ -319,8 +326,30 @@ func save_here(tell := true) -> void:
 		hud.toast(Bridge.t("Titik simpan: %s · HP & MP penuh") % Areas.display_name(area_id))
 		hud.feed(Bridge.t("Kamu akan login dan bangkit di sini"))
 
+## Titik cek di labirin: pintu masuk tersimpan sendiri, lalu altar di depan ruang boss begitu dilewati.
+func _check_checkpoint() -> void:
+	var cp: Vector3 = world.get("checkpoint")
+	if cp == Vector3.INF or not player.get("alive"):
+		return
+	if Vector2(cp.x - player.position.x, cp.z - player.position.z).length() > 9.0:
+		return
+	if save_area == area_id and str(Bridge.state.get("cp", "")) == area_id:
+		return
+	save_here(false)
+	Bridge.state["cp"] = area_id
+	Bridge.save_state()
+	player.set("hp", player.get("max_hp"))
+	player.set("mp", player.get("max_mp"))
+	fx.call("ring", cp, Color(1.0, 0.8, 0.4), 4.0, 0.7)
+	Bridge.vibrate(30)
+	hud.toast(Bridge.t("Titik cek: depan ruang boss · HP & MP penuh"))
+	hud.feed(Bridge.t("Kalau kalah melawan boss, kamu bangkit di sini"))
+
 ## Bangkit di titik simpan terakhir, walau itu di area lain.
 func _revive() -> void:
+	revive_ask = false
+	if hud.call("dialog_open"):
+		dialog_close()
 	if not _stack.is_empty():
 		# kalah di dalam gelanggang: bangkit di pintu gelanggang
 		player.call("revive", world.get("hub"))
@@ -871,6 +900,9 @@ func in_safe_zone(p: Vector3) -> bool:
 	if world.get("kind") == "arena":
 		return false
 	var hub: Vector3 = world.get("hub")
+	var cp = world.get("checkpoint")
+	if cp is Vector3 and cp != Vector3.INF and Vector2(p.x - cp.x, p.z - cp.z).length() < 6.0:
+		return true
 	return Vector2(p.x - hub.x, p.z - hub.z).length() < SAFE_R
 
 ## Monster hidup terbaik untuk diserang: dekat & di depan pemain.
@@ -1624,7 +1656,9 @@ func order_meal(id: String) -> void:
 	if e.has("mp"):
 		player.set("mp", mini(int(player.get("max_mp")), int(player.get("mp")) + int(ceil(float(player.get("max_mp")) * e["mp"]))))
 	if e.has("t"):
-		player.call("set_meal", m[1], Bridge.t(m[0]), Color(1.0, 0.6, 0.3) if m[1] == "food" else Color(0.5, 0.85, 0.7), float(e["t"]) * 60.0, float(e.get("atk", 0.0)), float(e.get("def", 0.0)))
+		var on: bool = player.call("set_meal", m[1], Bridge.t(m[0]), Color(1.0, 0.6, 0.3) if m[1] == "food" else Color(0.5, 0.85, 0.7), float(e["t"]) * 60.0, float(e.get("atk", 0.0)), float(e.get("def", 0.0)))
+		if not on:
+			hud.toast(Bridge.t("Efek sejenis yang lebih kuat masih aktif"))
 	if e.has("exp"):
 		rested_until = maxf(rested_until, _now() + float(e["exp"]) * 60.0)
 	fx.call("burst", player.position + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.4), 14, 2.5)
@@ -1906,7 +1940,7 @@ func _poll_service() -> void:
 		pass
 	elif page is Dictionary:
 		var who: Dictionary = _npc["who"]
-		hud.call("show_dialog", str(who["name"]), str(page.get("text", "")), page.get("opts", []), who, str(page.get("input", "")))
+		hud.call("show_dialog", str(who["name"]), str(page.get("text", "")), page.get("opts", []), who, str(page.get("input", "")), str(page.get("hint", "")))
 	else:
 		dialog_close()
 	var cmd = r.get("cmd")
@@ -2283,6 +2317,58 @@ func _flush_summons() -> void:
 
 func on_player_dead() -> void:
 	revive_t = REVIVE_TIME
+	revive_ask = _stack.is_empty() and not Bridge.smoke
+	if not revive_ask:
+		return
+	set_auto(false)
+	revive_t = REVIVE_ASK
+	await get_tree().create_timer(1.3).timeout
+	if revive_ask and not player.get("alive"):
+		hud.call("_close_window") if hud.has_method("_close_window") else null
+		_ask_revive()
+
+func revive_price() -> int:
+	return maxi(1, int(_good(REVIVE_ITEM).get("buy", 3000))) * 3
+
+## Peringatan sebelum kembali ke titik simpan: bangkit di tempat dengan Revive Scroll atau Gold (3x harga scroll).
+func _ask_revive() -> void:
+	var n := int(Bridge.bag.get(REVIVE_ITEM, {}).get("n", 0))
+	var cost := revive_price()
+	var where := Areas.display_name(save_area if save_area != "" else area_id)
+	if save_area == area_id and world.get("checkpoint") != Vector3.INF:
+		where += " · " + Bridge.t("depan ruang boss")
+	var opts := [
+		[Bridge.t("Bangkit di sini · Revive Scroll"), "scroll", Bridge.t("Punya: %d") % n if n > 0 else Bridge.t("Tidak punya · dijual di toko kota")],
+		[Bridge.t("Bangkit di sini · Gold"), "gold", "%s Gold · %s %s" % [hud.call("_fmt_num", cost), Bridge.t("punya"), hud.call("_fmt_num", gold)]],
+		[Bridge.t("Kembali ke titik simpan"), "back", where]]
+	open_dialog(Bridge.t("Lanjutkan?"), Bridge.t("Kamu tumbang. Bangkit di tempat ini memakai Revive Scroll atau Gold. Kalau tidak, kamu kembali ke titik simpan terakhir."), opts, func(v: String) -> void:
+		match v:
+			"scroll":
+				if not Bridge.bag_remove(REVIVE_ITEM, 1):
+					hud.toast(Bridge.t("Tidak punya Revive Scroll"))
+					_ask_revive()
+					return
+				_revive_here()
+			"gold":
+				if gold < cost:
+					hud.toast(Bridge.t("Gold tidak cukup") + " (%s Gold)" % hud.call("_fmt_num", cost))
+					_ask_revive()
+					return
+				gold -= cost
+				Bridge.report_event({"spend": cost})
+				_revive_here()
+			_:
+				revive_t = 0.0
+	, {"name": Bridge.t("Lanjutkan?"), "who": "revive", "board": true, "icon": "item_revive"})
+
+func _revive_here() -> void:
+	if player.get("alive"):
+		return
+	revive_ask = false
+	player.call("revive", player.position)
+	player.set("iframe", 4.0)
+	fx.call("burst", player.position + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.5), 40, 6.0)
+	hud.toast(Bridge.t("Bangkit kembali!"))
 
 # ---------------------------------------------------------------------------
 # Loop
@@ -2354,12 +2440,16 @@ func _process(delta: float) -> void:
 	# revive
 	if not player.get("alive"):
 		revive_t -= delta
+		if revive_ask and revive_t < REVIVE_ASK - 2.0 and not hud.call("dialog_open"):
+			revive_t = minf(revive_t, 2.0)      # peringatan ditutup tanpa memilih: kembali ke titik simpan
 		if revive_t <= 0.0:
 			_revive()
 			return
 	var alt: Vector3 = world.get("altar") if _stack.is_empty() else Vector3.INF
 	if alt != Vector3.INF and save_area != area_id and player.get("alive") and Vector2(alt.x - player.position.x, alt.z - player.position.z).length() < 3.6:
 		save_here()
+	if _stack.is_empty():
+		_check_checkpoint()
 	safe = in_safe_zone(player.position)
 	# target HUD
 	var t: Node3D = pick_target(player.position, player.get("yaw"), 24.0)
