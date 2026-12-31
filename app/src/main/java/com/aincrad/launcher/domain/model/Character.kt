@@ -176,6 +176,7 @@ object GearTiers {
 
     private val bases = listOf(
         GearBase("sword", "Sword", EquipSlot.WEAPON, 9, 0, mapOf(StatType.STR to 1), "Pedang satu tangan."),
+        GearBase("greatsword", "Greatsword", EquipSlot.WEAPON, 14, 0, mapOf(StatType.STR to 2), "Pedang besar dua tangan; tangan kiri tidak bisa dipakai."),
         GearBase("dagger", "Dagger", EquipSlot.WEAPON, 8, 0, mapOf(StatType.AGI to 1, StatType.DEX to 1), "Belati cepat untuk assassin."),
         GearBase("staff", "Staff", EquipSlot.WEAPON, 6, 0, mapOf(StatType.INT to 2), "Tongkat penyalur sihir."),
         GearBase("bow", "Bow", EquipSlot.WEAPON, 8, 0, mapOf(StatType.DEX to 2), "Busur jarak jauh."),
@@ -350,10 +351,12 @@ data class CharacterState(
     val learnedScrolls: Set<String> = emptySet(),
     /** Skill kedua yang dipasang di tombol SKILL 2. */
     val secondSkill: String? = null,
-    /** Progres Secret Job Dark Knight (lihat [SecretClass]). */
+    /** Progres Secret Job Black Knight (lihat [SecretClass]). */
     val secretStage: Int = 0,
-    /** Kelas gabungan (hybrid) setelah bangkit sebagai Dark Knight, termasuk kelas dasar. */
+    /** Kelas gabungan (hybrid) setelah bangkit sebagai Black Knight, termasuk kelas dasar. */
     val hybrid: List<CharClass> = emptyList(),
+    /** Save lama dengan 3 kelas: boleh memilih ulang kelas kedua satu kali, gratis. */
+    val hybridRepick: Boolean = false,
     /** Quest sampingan aktif: id → progres. */
     val sideQuests: Map<String, Int> = emptyMap(),
     /** Quest sampingan yang sudah selesai & dilaporkan. */
@@ -431,12 +434,15 @@ data class CharacterState(
 
     val isSecretClass: Boolean get() = secretStage >= SecretClass.STAGE_AWAKENED && hybrid.isNotEmpty()
 
-    /** Nama kelas sesuai tingkat, mis. Knight → Paladin; Secret Job → Dark Knight (A/B/C). */
+    /** Nama kelas sesuai tingkat, mis. Knight → Paladin; Secret Job → Black Knight - Hybrid A + B. */
     val className: String
-        get() = if (isSecretClass) "Dark Knight (" + hybrid.joinToString("/") { it.label } + ")" else rankName
+        get() = if (isSecretClass) "Black Knight - $hybridLabel" else rankName
 
-    /** Nama kelas pendek untuk HUD: Dark Knight setelah bangkit, selain itu nama rank. */
-    val jobName: String get() = if (isSecretClass) "Dark Knight" else rankName
+    /** "Hybrid Archmage + Knight": kelas dasar dengan nama rank terakhirnya, kelas kedua pada rank yang sama. */
+    val hybridLabel: String get() = "Hybrid " + hybrid.joinToString(" + ") { if (it == charClass) rankName else ClassRanks.name(it, classRank) }
+
+    /** Nama kelas pendek untuk HUD: Black Knight setelah bangkit, selain itu nama rank. */
+    val jobName: String get() = if (isSecretClass) "Black Knight" else rankName
 
     /** Cabang yang dipilih untuk kelas ini (boleh dipilih sebelum rank 2). */
     val chosenBranch: ClassBranch? get() = ClassBranch.get(classBranchRaw)?.takeIf { it.cls == charClass }
@@ -501,7 +507,7 @@ data class CharacterState(
     val buffs: List<BuffInfo>
         get() = buildList {
             add(BuffInfo(race.label, race.passive, 0xFF81C784))
-            if (isSecretClass) add(BuffInfo("Dark Knight", "Gabungan ${hybrid.size} kelas, semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%", 0xFFB388FF))
+            if (isSecretClass) add(BuffInfo("Black Knight", "$hybridLabel · semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%, duel +${(SecretClass.duel(level) * 100).toInt()}%, EXP naik level 2x", 0xFFB388FF))
             add(BuffInfo(rankName, if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
             branch?.let { b -> add(BuffInfo("${b.role.label} · ${b.names.first()}", b.passive, b.color)) }
             mountDef?.let { add(BuffInfo(it.name, "Kecepatan +${(it.speedBonus * 100).toInt()}%", 0xFFFFB74D)) }
@@ -540,7 +546,10 @@ data class CharacterState(
     val race: Race get() = look.race
     val charClass: CharClass get() = look.charClass
 
-    val expToNext: Long get() = expForLevel(level)
+    val expToNext: Long get() = expForLevel(level) * expMul
+
+    /** Black Knight butuh EXP 2x lipat untuk naik level. */
+    val expMul: Int get() = if (isSecretClass) SecretClass.EXP_MUL else 1
 
     val expFraction: Float get() = if (level >= MAX_LEVEL) 1f else (exp.toFloat() / expToNext.toFloat()).coerceIn(0f, 1f)
 
@@ -557,6 +566,12 @@ data class CharacterState(
         else -> "MAX · God Tier: selesaikan misi utama F7"
     }
 
+    /** Jumlah nilai semua perlengkapan yang dipakai; pedang di tangan kiri dihitung separuh. */
+    private fun gearSum(f: (ItemDef) -> Int): Int = equipped.entries.sumOf { (s, id) ->
+        val i = ItemCatalog.get(id)
+        if (i == null) 0 else if (s == EquipSlot.SHIELD && i.slot == EquipSlot.WEAPON) f(i) / 2 else f(i)
+    }
+
     val equippedItems: List<ItemDef> get() = equipped.values.mapNotNull { ItemCatalog.get(it) }
 
     /** Tampilan avatar untuk digambar: baju dasar + zirah/helm/sepatu yang sedang dipakai. */
@@ -570,8 +585,8 @@ data class CharacterState(
             helm = if (EquipSlot.HEAD in hiddenGear) HelmKind.NONE else helm?.helmKind() ?: HelmKind.NONE,
             helmTier = helm?.rarity?.ordinal ?: 0,
             bootsTier = boots?.rarity?.ordinal ?: -1,
-            dualWield = charClass == CharClass.SWORDSMAN && branch == ClassBranch.BLADEMASTER,
-            shieldOn = EquipSlot.SHIELD !in hiddenGear && ItemCatalog.get(equipped[EquipSlot.SHIELD] ?: "")?.let { it.offhandKind() == OffhandKind.SHIELD } == true,
+            dualWield = ItemCatalog.get(equipped[EquipSlot.SHIELD] ?: "")?.slot == EquipSlot.WEAPON,
+            shieldOn = EquipSlot.SHIELD !in hiddenGear && ItemCatalog.get(equipped[EquipSlot.SHIELD] ?: "")?.let { it.slot == EquipSlot.SHIELD && it.offhandKind() == OffhandKind.SHIELD } == true,
         )
     }
 
@@ -583,7 +598,7 @@ data class CharacterState(
     fun bonusOf(stat: StatType): Int = rawBonusOf(stat) + (gmMul - 1) * rawTotalOf(stat)
 
     private fun rawBonusOf(stat: StatType): Int =
-        equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank) + passive(PassiveKind.valueOf(stat.name)).toInt() +
+        gearSum { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank) + passive(PassiveKind.valueOf(stat.name)).toInt() +
             (if (isSecretClass) hybrid.filter { it != charClass }.sumOf { it.bonus[stat] ?: 0 } + SecretClass.STAT_BONUS else 0) +
             (petDef?.takeIf { it.buffStat == stat }?.let { d -> petBuffOf(d, petProgress ?: PetProgress()) } ?: 0)
 
@@ -597,7 +612,7 @@ data class CharacterState(
 
     val attack: Int
         get() {
-            val raw = rawTotalOf(StatType.STR) * 2 + rawTotalOf(StatType.DEX) + equippedItems.sumOf { it.attack }
+            val raw = rawTotalOf(StatType.STR) * 2 + rawTotalOf(StatType.DEX) + gearSum { it.attack }
             val boosted = raw * ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (1f + passive(PassiveKind.ATK))
             return (if (race == Race.DEMON) (boosted * 1.1f).toInt() else boosted.toInt()) * gmMul
         }
@@ -605,7 +620,7 @@ data class CharacterState(
     /** Dunia 3D: pengali linier ATK/DEF/HP. ATK = (dasar tanpa perlengkapan + Σ kontribusi item) × pengali. */
     val atkMul: Float
         get() = ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (if (race == Race.DEMON) 1.1f else 1f) * (1f + passive(PassiveKind.ATK)) * gmMul
-    /** Serangan sihir per poin INT: Mage 2, Cleric 1, kelas lain 0 (Dark Knight ikut kelas gabungannya). */
+    /** Serangan sihir per poin INT: Mage 2, Cleric 1, kelas lain 0 (Black Knight ikut kelas gabungannya). */
     val magicPerInt: Int get() = if (hasClass(CharClass.MAGE)) 2 else if (hasClass(CharClass.CLERIC)) 1 else 0
 
     /** Serangan di dunia 3D: ATK ditambah serangan sihir dari INT. */
@@ -621,7 +636,7 @@ data class CharacterState(
 
     val defense: Int
         get() {
-            var raw = (rawTotalOf(StatType.VIT) + rawTotalOf(StatType.AGI) / 2 + equippedItems.sumOf { it.defense }).toFloat()
+            var raw = (rawTotalOf(StatType.VIT) + rawTotalOf(StatType.AGI) / 2 + gearSum { it.defense }).toFloat()
             if (race == Race.DWARF) raw *= 1.1f
             if (hasClass(CharClass.KNIGHT)) raw *= 1.15f
             if (branch == ClassBranch.GUARDIAN) raw *= 1.2f
@@ -717,6 +732,21 @@ fun CharacterState.statWeight(stat: StatType): Double = when (stat) {
 fun ItemDef.scoreFor(c: CharacterState): Int = (attack * 2 + defense * 2 + bonus.entries.sumOf { (st, v) -> c.statWeight(st) * v }).roundToInt()
 
 /** Item terbaik per slot yang sudah dimiliki dan levelnya cukup. */
-fun CharacterState.bestLoadout(): Map<EquipSlot, ItemDef> = EquipSlot.entries.mapNotNull { slot ->
-    ownedFor(slot).filter { it.requiredLevel <= level && canUse(it) }.maxByOrNull { it.scoreFor(this) }?.let { slot to it }
-}.toMap()
+fun CharacterState.bestLoadout(): Map<EquipSlot, ItemDef> {
+    val best = EquipSlot.entries.mapNotNull { slot ->
+        ownedFor(slot).filter { it.requiredLevel <= level && canUse(it) }.maxByOrNull { it.scoreFor(this) }?.let { slot to it }
+    }.toMap()
+    // kedua tangan dinilai bersama: pedang besar sendirian, atau senjata satu tangan + tangan kiri
+    val arms = ownedFor(EquipSlot.WEAPON).filter { it.requiredLevel <= level && canUse(it) }
+    val left = best[EquipSlot.SHIELD]
+    val pair = arms.map { w ->
+        val sword = arms.filter { Hands.left(it, w, gearClasses()) == Hands.Block.NONE }.maxByOrNull { it.scoreFor(this) }
+        val l = when {
+            w.twoHanded() -> null
+            sword != null && sword.scoreFor(this) / 2 > (left?.scoreFor(this) ?: -1) -> sword
+            else -> left
+        }
+        Triple(w, l, w.scoreFor(this) + (l?.let { if (it.slot == EquipSlot.WEAPON) it.scoreFor(this) / 2 else it.scoreFor(this) } ?: 0))
+    }.maxByOrNull { it.third } ?: return best
+    return best - EquipSlot.SHIELD + (EquipSlot.WEAPON to pair.first) + listOfNotNull(pair.second?.let { EquipSlot.SHIELD to it })
+}

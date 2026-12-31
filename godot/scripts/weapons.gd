@@ -116,6 +116,8 @@ static func baked(n: String, theme: String, length: float) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	if n.begins_with("Staff") or n.begins_with("Scepter"):
 		out = _staff(n, theme, length)
+	elif n.right(1).is_valid_int() and not DEF.has(n):
+		out = _own(n, theme, length)
 	else:
 		var node := make(n, theme, 1.0)
 		if node == null:
@@ -195,7 +197,109 @@ static func _staff(n: String, theme: String, length: float) -> ArrayMesh:
 					var ang := 0.35 + i * 0.36
 					var dir := Vector3(s * sin(ang), cos(ang), 0)
 					parts["blade"].append([_cyl(0.017, 0.0, ln, 6), Transform3D(Basis(Vector3(0, 0, 1), -s * ang).scaled_local(Vector3(1, 1, 0.45)), Vector3(s * 0.045, hy - 0.05, 0) + dir * ln * 0.5)])
-	var k := length / ((hy + 0.3) - lo)
+	return _join(parts, theme, length / ((hy + 0.3) - lo))
+
+static func _box(x: float, y: float, z: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(x, y, z)
+	return b
+
+static func _ball(r: float, h := 0.0, seg := 16) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = h if h > 0.0 else r * 2.0
+	s.radial_segments = seg
+	s.rings = seg / 2
+	return s
+
+## Bentuk buatan sendiri: gada, rapier, cambuk, orb, kitab, tabung panah. Genggaman di titik asal, bilah searah +Y.
+static func _own(n: String, theme: String, length: float) -> ArrayMesh:
+	var P := {"grip": [], "trim": [], "blade": [], "edge": []}
+	var up := Basis.IDENTITY
+	var total := 1.0
+	var at := func(y: float) -> Transform3D: return Transform3D(Basis.IDENTITY, Vector3(0, y, 0))
+	match n:
+		"Mace0", "Mace1":
+			total = 0.86
+			P["grip"].append([_cyl(0.017, 0.018, 0.56), at.call(0.16)])
+			P["trim"].append([_ball(0.028), at.call(-0.13)])
+			for y in [-0.09, 0.08, 0.42]:
+				P["trim"].append([_tor(0.020, 0.006), at.call(y)])
+			P["blade"].append([_cyl(0.030, 0.034, 0.20, 12), at.call(0.55)])
+			P["trim"].append([_ball(0.040, 0.10), at.call(0.66)])
+			for i in 8:
+				var a := i * TAU / 8.0
+				if n == "Mace0":       # sirip baja
+					P["edge"].append([_box(0.075, 0.15, 0.012), Transform3D(Basis(Vector3.UP, a), Vector3(cos(a), 0, -sin(a)) * 0.055 + Vector3(0, 0.55, 0))])
+				else:                  # bola berduri
+					for ry in [-0.045, 0.045]:
+						var d := Vector3(cos(a), ry * 9.0, sin(a)).normalized()
+						P["edge"].append([_cyl(0.015, 0.0, 0.075, 6), Transform3D(Basis(Quaternion(Vector3.UP, d)), Vector3(0, 0.57, 0) + d * 0.115)])
+			if n == "Mace1":
+				P["blade"].append([_ball(0.088), at.call(0.57)])
+		"Rapier0":
+			total = 1.10
+			P["grip"].append([_cyl(0.013, 0.015, 0.15), at.call(0.0)])
+			P["trim"].append([_ball(0.024), at.call(-0.095)])
+			P["blade"].append([_cyl(0.052, 0.020, 0.05, 16), at.call(0.105)])
+			P["trim"].append([_tor(0.052, 0.005), at.call(0.082)])
+			P["trim"].append([_cyl(0.006, 0.006, 0.20, 8), Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(0, 0.10, 0))])
+			for i in 7:          # busur pelindung jari
+				var a := lerpf(-1.3, 1.3, i / 6.0)
+				P["trim"].append([_cyl(0.005, 0.005, 0.034, 6), Transform3D(Basis(Vector3(0, 0, 1), a), Vector3(0.012 + cos(a) * 0.052, sin(a) * 0.088, 0))])
+			P["blade"].append([_cyl(0.013, 0.0085, 0.62, 6), at.call(0.44)])
+			P["edge"].append([_cyl(0.0085, 0.0, 0.24, 6), at.call(0.87)])
+		"Whip0":
+			total = 1.25
+			P["grip"].append([_cyl(0.021, 0.018, 0.22), at.call(0.0)])
+			P["trim"].append([_ball(0.028), at.call(-0.12)])
+			P["trim"].append([_tor(0.021, 0.006), at.call(0.10)])
+			# tali berombak: makin tipis ke ujung, ditutup kait
+			var q := Vector3(0, 0.11, 0)
+			for i in 26:
+				var t := i / 25.0
+				var nx := Vector3(sin(t * 9.0) * 0.10 * t, 0.11 + t * 0.86, -sin(t * PI) * 0.24 + 0.12 * t * t)
+				var d := nx - q
+				if d.length() > 0.001:
+					var r := lerpf(0.0145, 0.004, t)
+					P["grip" if i % 2 == 0 else "blade"].append([_cyl(r * 1.08, r, d.length() * 1.15, 7), Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())), (q + nx) * 0.5)])
+				q = nx
+			P["edge"].append([_cyl(0.012, 0.0, 0.10, 6), Transform3D(Basis(Vector3(1, 0, 0), 0.5), q + Vector3(0, 0.03, 0.01))])
+		"Orb0":
+			total = 0.34
+			P["edge"].append([_ball(0.062), at.call(0.17)])
+			P["trim"].append([_tor(0.092, 0.0045), Transform3D(Basis(Vector3(1, 0, 0), 0.5), Vector3(0, 0.17, 0))])
+			P["blade"].append([_tor(0.108, 0.0035), Transform3D(Basis(Vector3(0, 0, 1), 0.9) * Basis(Vector3(1, 0, 0), 0.4), Vector3(0, 0.17, 0))])
+			P["trim"].append([_cyl(0.0, 0.034, 0.05, 8), at.call(0.075)])
+		"Tome0":
+			total = 0.30
+			P["grip"].append([_box(0.21, 0.28, 0.012), Transform3D(up, Vector3(0, 0.05, 0.032))])
+			P["grip"].append([_box(0.21, 0.28, 0.012), Transform3D(up, Vector3(0, 0.05, -0.032))])
+			P["grip"].append([_box(0.014, 0.28, 0.070), Transform3D(up, Vector3(-0.105, 0.05, 0))])
+			P["pages"] = [[_box(0.19, 0.26, 0.050), Transform3D(up, Vector3(0.002, 0.05, 0))]]
+			for s in [-1.0, 1.0]:
+				for c in [Vector2(-0.085, -0.075), Vector2(0.085, -0.075), Vector2(-0.085, 0.175), Vector2(0.085, 0.175)]:
+					P["trim"].append([_box(0.040, 0.030, 0.006), Transform3D(up, Vector3(c.x, c.y, s * 0.039))])
+				P["trim"].append([_tor(0.045, 0.005), Transform3D(Basis(Vector3(1, 0, 0), PI * 0.5), Vector3(0, 0.05, s * 0.040))])
+				P["edge"].append([_ball(0.020, 0.0, 10), Transform3D(up, Vector3(0, 0.05, s * 0.040))])
+		"Quiver0":
+			total = 0.62
+			P["grip"].append([_cyl(0.050, 0.064, 0.44, 14), at.call(0.0)])
+			for y in [-0.20, 0.06, 0.21]:
+				P["trim"].append([_tor(0.054 + (y + 0.2) * 0.027, 0.007), at.call(y)])
+			P["trim"].append([_ball(0.050, 0.05), at.call(-0.22)])
+			for i in 7:
+				var a := i * TAU / 6.0
+				var o := Vector3(cos(a), 0, sin(a)) * (0.036 if i < 6 else 0.0)
+				var h := 0.14 + 0.02 * float((i * 5) % 4)
+				P["pages"] = P.get("pages", [])
+				P["pages"].append([_cyl(0.0045, 0.0045, h, 6), Transform3D(up, o + Vector3(0, 0.20 + h * 0.5, 0))])
+				for f in 3:
+					P["edge" if i % 3 == 0 else "blade"].append([_box(0.026, 0.055, 0.002), Transform3D(Basis(Vector3.UP, f * PI / 3.0 + a), o + Vector3(0, 0.19 + h - 0.02, 0))])
+	return _join(P, theme, length / total, ["Orb0", "Tome0"].has(n))
+
+## Gabungkan bagian per bahan. gem = bagian "edge" memakai kristal menyala, bukan logam.
+static func _join(parts: Dictionary, theme: String, k: float, gem := true) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	for p in parts:
 		if parts[p].is_empty():
@@ -205,8 +309,16 @@ static func _staff(n: String, theme: String, length: float) -> ArrayMesh:
 			var t: Transform3D = e[1]
 			st.append_from(e[0], 0, Transform3D(Basis().scaled(Vector3.ONE * k), Vector3.ZERO) * t)
 		st.commit(out)
-		out.surface_set_material(out.get_surface_count() - 1, mat(theme, p) if p != "edge" else _gem(theme))
+		out.surface_set_material(out.get_surface_count() - 1, _paper() if p == "pages" else (mat(theme, p) if p != "edge" or not gem else _gem(theme)))
 	return out
+
+static func _paper() -> StandardMaterial3D:
+	if not _mats.has("paper"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.90, 0.84, 0.70)
+		m.roughness = 0.95
+		_mats["paper"] = m
+	return _mats["paper"]
 
 static func _gem(theme: String) -> StandardMaterial3D:
 	var k := theme + "gem"
@@ -226,9 +338,10 @@ static func _gem(theme: String) -> StandardMaterial3D:
 
 ## Bentuk senjata per jenis node rig KayKit: nama node → [varian, panjang (m)]
 const FORMS := {
-	"1H_Sword": [["Sword", "Sword_2", "Sword_3", "ShortSword", "Sword_Golden", "Katana"], 1.02], "1H_Sword_Offhand": [["Sword_2", "Sword", "Sword_3"], 1.0],
-	"2H_Sword": [["Claymore", "Sword_Big", "Sword_Big2"], 1.62], "1H_Axe": [["Axe", "Axe_Small", "Hammer_Small"], 0.95], "1H_Axe_Offhand": [["Axe_Small", "Axe"], 0.8],
-	"2H_Axe": [["Axe_Double", "Hammer_Double", "Scythe"], 1.42], "Knife": [["Dagger", "Dagger_2"], 0.52], "Knife_Offhand": [["Dagger", "Dagger_2"], 0.52],
+	"1H_Sword": [["Sword", "Sword_2", "Sword_3", "ShortSword", "Sword_Golden"], 1.02], "1H_Sword_Offhand": [["Sword_2", "Sword", "Sword_3"], 1.0],
+	"2H_Sword": [["Claymore", "Sword_Big", "Sword_Big2"], 1.62], "1H_Axe": [["Axe", "Axe_Small"], 0.95], "1H_Axe_Offhand": [["Axe_Small", "Axe"], 0.8],
+	"2H_Axe": [["Axe_Double", "Axe"], 1.42], "1H_Hammer": [["Hammer_Small"], 0.92], "2H_Hammer": [["Hammer_Double"], 1.42], "Mace": [["Mace0", "Mace1"], 0.86], "Whip": [["Whip0"], 1.25],
+	"Orb": [["Orb0"], 0.34], "Tome_book": [["Tome0"], 0.30], "Quiver": [["Quiver0"], 0.62], "Knife": [["Dagger", "Dagger_2"], 0.52], "Knife_Offhand": [["Dagger", "Dagger_2"], 0.52],
 	"2H_Staff": [["Staff0", "Staff1", "Staff2"], 1.72], "1H_Wand": [["Scepter0", "Scepter2", "Scepter1"], 0.92], "2H_Crossbow": [["Bow_Golden", "Bow_Wooden", "Bow_Evil", "Bow_Wooden2"], 1.35],
 	"Round_Shield": [["Shield_Heater", "Shield_Heater_2", "Shield_Celtic_Golden", "Shield_Round", "Shield_Round_2"], 0.82],
 	"Barbarian_Round_Shield": [["Shield_Round_2", "Shield_Round"], 0.78], "Badge_Shield": [["Shield_Heater"], 0.8], "Rectangle_Shield": [["Shield_Heater_2"], 0.85], "Spike_Shield": [["Shield_Round"], 0.8],
@@ -245,9 +358,11 @@ static func theme_of(id: String, rarity: String) -> String:
 	return RARITY_THEME.get(rarity, "STEEL")
 
 ## Bentuk dari id barang: kata di id menentukan (katana, claymore, ...), selain itu tetap acak per id.
-static func form_of(node: String, id: String) -> String:
+static func form_of(node: String, id: String, icon := "") -> String:
+	if icon == "eq_rapier":
+		return "Rapier0"
 	var l: Array = FORMS[node][0]
-	for w in [["katana", "Katana"], ["claymore", "Claymore"], ["great", "Sword_Big"], ["scythe", "Scythe"], ["hammer", "Hammer_Double"], ["mace", "Hammer_Small"]]:
-		if id.contains(w[0]) and w[1] in l:
+	for w in [["katana", "Katana"], ["claymore", "Claymore"], ["great", "Sword_Big"], ["scythe", "Scythe"], ["double", "Axe_Double"]]:
+		if id.contains(w[0]) and (w[1] in l or w[1] == "Katana" and node.begins_with("1H_Sword")):
 			return w[1]
 	return l[absi(id.hash()) % l.size()] if id != "" else l[0]

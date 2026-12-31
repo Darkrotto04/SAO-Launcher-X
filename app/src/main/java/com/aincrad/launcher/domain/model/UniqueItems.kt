@@ -16,7 +16,7 @@ object UniqueItems {
     ): ItemDef {
         val p = rarity.power
         val atk = when (slot) {
-            EquipSlot.WEAPON -> ((4f + lv * 0.9f) * p).toInt()
+            EquipSlot.WEAPON -> ((4f + lv * 0.9f) * p * (if ("greatsword" in id || "claymore" in id || "Pedang Besar" in name) 1.5f else 1f)).toInt()
             EquipSlot.ACCESSORY -> ((1f + lv * 0.2f) * p).toInt()
             else -> 0
         }

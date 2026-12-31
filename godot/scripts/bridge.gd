@@ -16,6 +16,33 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"terbuka": "open",
+	"Portal keluar": "Exit portal",
+	"Pintu Ruang Boss": "Boss Room Door",
+	"Kunci Boss": "Boss Key",
+	"Pintu ini terkunci rapat. Dibutuhkan 2 Kunci Boss. Kedua mini boss di labirin ini masing-masing memegang satu.": "This door is sealed. It takes 2 Boss Keys. Each of the two mini bosses in this labyrinth carries one.",
+	"Gunakan 2 Kunci Boss untuk membuka pintu ini? Final boss menunggu di dalam.": "Use 2 Boss Keys to open this door? The final boss waits inside.",
+	"Gunakan 2 Kunci Boss": "Use 2 Boss Keys",
+	"Belum siap": "Not ready yet",
+	"Kembali": "Back",
+	"Pintu Ruang Boss terbuka": "The Boss Room is open",
+	"Bersiaplah melawan final boss": "Get ready for the final boss",
+	"Pintu Ruang Boss sudah bisa dibuka": "The Boss Room door can be opened now",
+	"Masih ada satu mini boss pemegang kunci": "One more mini boss carries a key",
+	"disimpan ketua party": "kept by the party leader",
+	"Labirin ditaklukkan": "Labyrinth cleared",
+	"Portal keluar terbuka di ruang boss": "The exit portal is open in the boss room",
+	"Penjaga Labirin": "Labyrinth Guard",
+	"Sentinel Kobold": "Kobold Sentinel",
+	"Penyihir Kobold": "Kobold Mage",
+	"Ruang Boss": "Boss Room",
+	"Monster tersisa": "Monsters left",
+	"Pedang besar dipegang dua tangan: tangan kiri kosong": "A greatsword needs both hands: the left hand is empty",
+	"Pedang ganda khusus Swordsman": "Dual swords are for Swordsmen only",
+	"Pasang pedang satu tangan di tangan kanan dulu": "Put a one-handed sword in the right hand first",
+	"Pedang ini sudah dipegang tangan kanan": "This sword is already in the right hand",
+	"Tangan kiri dikosongkan": "Left hand emptied",
+	"Pakai senjata satu tangan untuk membuka slot ini.": "Use a one-handed weapon to unlock this slot.",
 	"%d perlengkapan diganti": "%d items changed",
 	"%d poin statistik disimpan": "%d stat points saved",
 	"%d poin statistik belum dibagi · buka STATUS": "%d stat points left to assign · open STATUS",
@@ -270,7 +297,7 @@ const EN := {
 	"Gurun dari pasir jam yang tumpah. Jam pasir raksasa berdiri miring dan kota lama terkubur di bawahnya.": "A desert of spilled hourglass sand. A giant hourglass leans over an old city buried below.",
 	"Perpustakaan lontar yang runtuh. Kitab ramalan Jayabaya terbang keluar dari rak dan memburu pembacanya.": "A ruined lontar library. Jayabaya's books of prophecy fly off the shelves and hunt their readers.",
 	"Dataran tinggi berisi menara jam. Loncengnya berdentang tiap kali seseorang di Aincrad naik tingkat.": "A highland of clock towers. The bells toll whenever someone in Aincrad gains a level.",
-	"Lorong di dalam jam semesta. Batara Kala menunggu di ruang utara, menelan detik demi detik.": "Corridors inside the clock of the universe. Batara Kala waits in the northern hall, swallowing second after second.",
+	"Lorong di dalam jam semesta. Batara Kala menunggu di balik pintu besar, menelan detik demi detik.": "Corridors inside the clock of the universe. Batara Kala waits behind the great door, swallowing second after second.",
 	"Kota waktu Raja Jayabaya, 3 desa, 6 area open world, dan Labirin Roda Waktu.": "King Jayabaya's city of time, 3 villages, 6 open-world areas and the Labyrinth of the Time Wheel.",
 	"Kota kanal bergondola, 3 kampung, 6 area open world, dan Labirin Pasang.": "A canal city with gondolas, 3 villages, 6 open-world areas and the Tidal Labyrinth.",
 	"Kerajaan yang terkubur abu, 3 desa, 6 area open world, dan Labirin Kenangan.": "A kingdom buried in ash, 3 villages, 6 open-world areas and the Labyrinth of Memories.",
@@ -363,7 +390,7 @@ const EN := {
 	"Arwah Panglima": "Warlord Spirit",
 	"Rangga Wesi, Senapati Kaldera": "Rangga Wesi, Caldera General",
 	"Labirin Kenangan": "Labyrinth of Memories",
-	"Lorong candi yang menyimpan ingatan kerajaan. Malvegar menunggu di ruang utara.": "Temple corridors that hold the kingdom's memories. Malvegar waits in the northern hall.",
+	"Lorong candi yang menyimpan ingatan kerajaan. Malvegar menunggu di balik pintu besar.": "Temple corridors that hold the kingdom's memories. Malvegar waits behind the great door.",
 	"Penjaga Kenangan": "Memory Guardian",
 	"Tangis Tambora": "Tears of Tambora",
 	"Komodo Purba": "Primal Komodo",
@@ -425,7 +452,7 @@ const EN := {
 	"Ular Karang Hitam": "Black Reef Serpent",
 	"Raijura, Naga Badai": "Raijura, Storm Dragon",
 	"Labirin Pasang": "Tidal Labyrinth",
-	"Labirin karang biru yang bergema suara ombak. Thalassa menunggu di ruang utara.": "A blue coral maze echoing with waves. Thalassa waits in the northern hall.",
+	"Labirin karang biru yang bergema suara ombak. Thalassa menunggu di balik pintu besar.": "A blue coral maze echoing with waves. Thalassa waits behind the great door.",
 	"Penjaga Pasang": "Tide Guard",
 	"Penyihir Pasang": "Tide Mage",
 	"Ular Palung": "Abyssal Serpent",
@@ -445,21 +472,21 @@ const EN := {
 	"Hutan lebat yang berbisik, dengan Pohon Tua raksasa di tengahnya.": "A dense whispering forest with a giant Elder Tree at its heart.",
 	"Tebing kuning penuh sarang tawon raksasa dan aliran madu.": "Yellow cliffs full of giant hornet nests and honey streams.",
 	"Dataran tinggi kobold: kemah, api unggun dan tebing salju di utara.": "Kobold highlands: tents, bonfires and snowy cliffs to the north.",
-	"Labirin batu. Kobold Overlord menunggu di ruang utara.": "A stone maze. The Kobold Overlord waits in the northern hall.",
+	"Labirin batu. Kobold Overlord menunggu di balik pintu besar.": "A stone maze. The Kobold Overlord waits behind the great door.",
 	"Padang ilalang emas berangin, peternakan tua dan Tangga Aincrad dari Floor 1.": "Windy golden grassland, an old ranch and the Aincrad Stairway from Floor 1.",
 	"Bukit meja merah menjulang, debu berputar dan sisik kadal berkilat di bawah matahari.": "Towering red table hills, swirling dust and lizard scales glinting in the sun.",
 	"Ngarai berangin: lengkung batu raksasa, dasar sungai kering dan jembatan tali.": "Windy canyon: giant stone arches, a dry riverbed and a rope bridge.",
 	"Rawa gelap berkabut, titian kayu lapuk, pohon mati dan kunang-kunang.": "Dark misty marsh, rotting boardwalks, dead trees and fireflies.",
 	"Lembah ladang gandum, kincir angin dan desa Taran yang diduduki pasukan taurus.": "Valley of wheat fields, windmills and Taran village, occupied by the taurus army.",
 	"Jurang batu ungu penuh kristal raksasa yang berdenyut cahaya, dijaga benteng taurus.": "A purple stone gorge full of giant pulsing crystals, guarded by a taurus fortress.",
-	"Labirin batu merah bergema derap kaki. Asterion menunggu di ruang utara.": "A red stone labyrinth echoing with hoofbeats. Asterion waits in the north chamber.",
+	"Labirin batu merah bergema derap kaki. Asterion menunggu di balik pintu besar.": "A red stone labyrinth echoing with hoofbeats. Asterion waits behind the great door.",
 	"Pohon setinggi menara menutup langit, berkas cahaya menembus kanopi dan Tangga Aincrad dari Floor 2.": "Tower-tall trees cover the sky, light beams pierce the canopy, and the Aincrad Stairs rise from Floor 2.",
 	"Tebing bertingkat, air terjun raksasa bergemuruh, pelangi di kabut percikan.": "Terraced cliffs, roaring giant waterfalls, rainbows in the spray.",
 	"Padang perak berkabut di bawah bulan abadi, lingkaran batu kuno dan bunga malam bercahaya.": "A misty silver moor under an eternal moon, ancient stone circles and glowing night flowers.",
 	"Puncak salju berangin, pilar es berkilau dan reruntuhan menara penyihir es.": "Windy snow peaks, glittering ice pillars and the ruins of an ice mage's tower.",
 	"Lembah remang penuh jaring raksasa, jamur bercahaya biru dan kepompong menggantung.": "A dim valley full of giant webs, blue glowing mushrooms and hanging cocoons.",
 	"Hutan ungu abadi, lentera peri gelap dan benteng bayangan di balik kabut.": "An eternal purple forest, dark elf lanterns and a shadow keep beyond the mist.",
-	"Labirin batu berlumut dililit akar raksasa. Nerius menunggu di ruang utara.": "A mossy stone labyrinth wrapped in giant roots. Nerius waits in the north chamber.",
+	"Labirin batu berlumut dililit akar raksasa. Nerius menunggu di balik pintu besar.": "A mossy stone labyrinth wrapped in giant roots. Nerius waits behind the great door.",
 	"Zona aman · kota": "Safe zone · city",
 	"4 kota, 8 area open world, dan Labirin Kobold.": "4 cities, 8 open-world areas and the Kobold Labyrinth.",
 	"Kota Medang, 3 desa, 6 area open world, dan Labirin Taurus.": "The city of Medang, 3 villages, 6 open-world areas and the Taurus Labyrinth.",
@@ -1447,11 +1474,11 @@ func refresh_session() -> bool:
 func save_state() -> void:
 	report_event({"state": JSON.stringify(state)})
 
-## Nama kelas pemain; full = Dark Knight beserta kelas gabungannya.
+## Nama kelas pemain; full = Black Knight beserta kelas gabungannya.
 func job_name(p: Node, full := false) -> String:
 	var n := str(session.get("rankName", p.get("cls")))
 	var cl := str(session.get("classes", ""))
-	return "%s (%s)" % [n, cl] if full and cl != "" else n
+	return "%s - %s" % [n, cl] if full and cl != "" else n
 
 func item_name(id: String) -> String:
 	return str(names.get(id, id))

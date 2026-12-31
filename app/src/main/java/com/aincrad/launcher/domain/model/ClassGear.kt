@@ -44,6 +44,34 @@ fun ItemDef.armorWeight(): ArmorWeight {
     }
 }
 
+/** Pedang besar: dipegang dua tangan, jadi tangan kiri tidak bisa memegang apa pun. */
+fun ItemDef.twoHanded(): Boolean = slot == EquipSlot.WEAPON && weaponKind() == WeaponKind.SWORD &&
+    listOf("greatsword", "claymore", "pedang besar").any { it in key() }
+
+/** Pedang satu tangan bisa juga dipegang tangan kiri (pedang ganda Swordsman). */
+fun ItemDef.offhandSword(): Boolean = slot == EquipSlot.WEAPON && weaponKind() == WeaponKind.SWORD && !twoHanded()
+
+/** Aturan isi kedua tangan. Tangan kiri = [EquipSlot.SHIELD]; pedang di sana memberi separuh ATK dan bonusnya. */
+object Hands {
+    enum class Block { NONE, TWO_HANDED, NOT_SWORDSMAN, NEED_SWORD, SAME }
+
+    /** Boleh tidaknya [item] masuk tangan kiri selagi tangan kanan memegang [main]. */
+    fun left(item: ItemDef, main: ItemDef?, classes: Collection<CharClass>): Block = when {
+        main?.twoHanded() == true -> Block.TWO_HANDED
+        item.slot == EquipSlot.SHIELD -> Block.NONE
+        CharClass.SWORDSMAN !in classes || !item.offhandSword() -> Block.NOT_SWORDSMAN
+        main?.offhandSword() != true -> Block.NEED_SWORD
+        main.id == item.id -> Block.SAME
+        else -> Block.NONE
+    }
+
+    /** Kosongkan tangan kiri bila isinya tidak cocok lagi dengan senjata utama. */
+    fun fix(eq: Map<EquipSlot, String>, classes: Collection<CharClass>): Map<EquipSlot, String> {
+        val l = ItemCatalog.get(eq[EquipSlot.SHIELD] ?: "") ?: return eq
+        return if (left(l, ItemCatalog.get(eq[EquipSlot.WEAPON] ?: ""), classes) == Block.NONE) eq else eq - EquipSlot.SHIELD
+    }
+}
+
 /** Gambar ikon menurut tipe barang; berkasnya `eq_*` dibuat oleh tools/equip_art.py. */
 fun ItemDef.iconKey(): String {
     val k = key()
@@ -140,7 +168,7 @@ fun ItemDef.jobLabel(): String {
     return allowedClasses().let { a -> if (a.isEmpty()) "Semua job" else CharClass.entries.filter { it in a }.joinToString(", ") { it.label } }
 }
 
-/** Job yang dihitung untuk equipment: job dasar + job gabungan Dark Knight. */
+/** Job yang dihitung untuk equipment: job dasar + job gabungan Black Knight. */
 fun CharacterState.gearClasses(): Set<CharClass> = setOf(charClass) + (if (isSecretClass) hybrid else emptyList())
 
 fun CharacterState.canUse(item: ItemDef): Boolean = item.usableBy(gearClasses(), branch)

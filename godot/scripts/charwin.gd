@@ -186,14 +186,14 @@ func upgrades() -> int:
 	return n
 
 func better(slot: String) -> bool:
-	var b: Dictionary = main.call("best_gear", slot)
+	var b: Dictionary = main.call("best_left") if slot == "SHIELD" else main.call("best_gear", slot)
 	return not b.is_empty() and str(b.get("id", "")) != str((main.call("worn") as Dictionary).get(slot, ""))
 
 func items(slot: String) -> Array:
 	var cur := str((main.call("worn") as Dictionary).get(slot, ""))
 	var out := []
 	for g in Bridge.session.get("gear", []):
-		if g is Dictionary and str(g.get("slot", "")) == slot:
+		if g is Dictionary and (str(g.get("slot", "")) == slot or slot == "SHIELD" and str(g.get("slot", "")) == "WEAPON" and (str(g["id"]) == cur or main.call("left_block", g) == "")):
 			out.append(g)
 	out.sort_custom(func(m: Dictionary, n: Dictionary) -> bool:
 		var cm := str(m.get("id", "")) == cur
@@ -202,10 +202,26 @@ func items(slot: String) -> Array:
 		var um := bool(m.get("usable", true))
 		var un := bool(n.get("usable", true))
 		if um != un: return um
-		return int(m.get("score", 0)) > int(n.get("score", 0)))
+		return _score(m, slot) > _score(n, slot))
 	return out
 
+## Tangan kiri terkunci karena pedang besar: jelaskan dan tawarkan jalan keluar.
+func _draw_locked(r: Rect2) -> void:
+	h._round(h, r, Color(0.05, 0.09, 0.16, 0.85), Color(0.6, 0.85, 1.0, 0.3), 12)
+	var c := r.get_center() - Vector2(0, 60)
+	var ic: Texture2D = h._icon("eq_greatsword_g")
+	if ic:
+		h.draw_texture_rect(ic, Rect2(c - Vector2(48, 48), Vector2(96, 96)), false)
+	h._txt(Vector2(r.position.x + 20, c.y + 84), Bridge.t("Pedang besar dipegang dua tangan: tangan kiri kosong"), 17, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 40)
+	h._txt(Vector2(r.position.x + 20, c.y + 110), Bridge.t("Pakai senjata satu tangan untuk membuka slot ini."), 14, DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 40)
+
+func _score(g: Dictionary, slot: String) -> int:
+	return main.call("slot_score", g, slot)
+
 func _stat(g: Dictionary, k: String) -> int:
+	return _raw_stat(g, k) / (2 if h._pick_slot == "SHIELD" and str(g.get("slot", "")) == "WEAPON" else 1)
+
+func _raw_stat(g: Dictionary, k: String) -> int:
 	if k in ["atk", "def"]:
 		return int(g.get(k, 0))
 	var st = g.get("st", {})
@@ -219,8 +235,11 @@ func _draw_compare(a: Rect2, p: Node3D, slot: String) -> void:
 	_button(Rect2(a.end.x - 290, y, 162, 40), "OPTIMIZE ▲%d" % upgrades() if upgrades() > 0 else "OPTIMIZE", "opt", null, "gold", upgrades() > 0)
 	var eq: Dictionary = main.call("worn")
 	var cur := str(eq.get(slot, ""))
-	var list := items(slot)
 	var top := y + 52
+	if slot == "SHIELD" and main.call("two_handed"):
+		_draw_locked(Rect2(x, top, a.size.x, a.end.y - top))
+		return
+	var list := items(slot)
 	if list.is_empty():
 		h._txt(Vector2(x, top + 40), Bridge.t("Belum punya perlengkapan untuk slot ini."), 15, DIM)
 		return
@@ -234,7 +253,7 @@ func _draw_compare(a: Rect2, p: Node3D, slot: String) -> void:
 		if str(g["id"]) == pick:
 			sel = g
 	if sel.is_empty():
-		var b: Dictionary = main.call("best_gear", slot)
+		var b: Dictionary = main.call("best_left") if slot == "SHIELD" else main.call("best_gear", slot)
 		sel = b if not b.is_empty() else list[0]
 		pick = str(sel["id"])
 	var lw := a.size.x * 0.44
@@ -265,7 +284,7 @@ func _draw_compare(a: Rect2, p: Node3D, slot: String) -> void:
 		elif not ok:
 			tag = "✕"; tc = RED
 		else:
-			var ds := int(g.get("score", 0)) - int(cg.get("score", 0))
+			var ds := _score(g, slot) - _score(cg, slot)
 			tag = "▲ %d" % ds if ds > 0 else ("▼ %d" % -ds if ds < 0 else "=")
 			tc = GREEN if ds > 0 else (RED if ds < 0 else DIM)
 		h._txt(Vector2(r.end.x - 90, r.position.y + r.size.y * 0.5 + 5), tag, 13, tc, HORIZONTAL_ALIGNMENT_RIGHT, 80)
@@ -299,6 +318,8 @@ func _draw_compare(a: Rect2, p: Node3D, slot: String) -> void:
 			rows.append([k.to_upper(), str(va), str(vb), vb - va, ""])
 	var e2 := eq.duplicate()
 	e2[slot] = str(sel["id"])
+	if slot == "WEAPON" and (int(sel.get("hands", 0)) == 2 or str(eq.get("SHIELD", "")) == str(sel["id"])):
+		e2.erase("SHIELD")
 	var n1: Dictionary = main.call("derive", eq)
 	var n2: Dictionary = main.call("derive", e2)
 	var tot := []
@@ -390,5 +411,5 @@ func _act(id: String, arg: Variant) -> void:
 			pick = ""
 		"pick": pick = arg
 		"page": page += int(arg)
-		"wear": main.call("equip_item", arg)
+		"wear": main.call("equip_item", arg, h._pick_slot)
 		"off": main.call("unequip_slot", arg)

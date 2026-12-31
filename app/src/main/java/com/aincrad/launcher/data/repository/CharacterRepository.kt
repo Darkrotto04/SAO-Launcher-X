@@ -39,6 +39,7 @@ import com.aincrad.launcher.domain.model.Expression
 import com.aincrad.launcher.domain.model.FaceShape
 import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.EquipSlot
+import com.aincrad.launcher.domain.model.Hands
 import com.aincrad.launcher.domain.model.ItemCatalog
 import com.aincrad.launcher.domain.model.Mounts
 import com.aincrad.launcher.domain.model.StatType
@@ -395,7 +396,7 @@ class CharacterRepository(context: Context) {
     }
 
     /** @return pesan error, atau null bila berhasil. */
-    suspend fun equip(itemId: String): String? {
+    suspend fun equip(itemId: String, at: EquipSlot? = null): String? {
         val item = ItemCatalog.get(itemId) ?: return "Item tidak dikenal."
         var error: String? = null
         store.edit { prefs ->
@@ -406,8 +407,21 @@ class CharacterRepository(context: Context) {
                 !item.usableBy(gearClassesOf(prefs), branchOf(prefs)) -> error = "${item.name} tidak bisa dipakai job ini. Khusus: ${item.jobLabel()}."
                 else -> {
                     val equipped = decodeEquipped(prefs).toMutableMap()
-                    equipped[item.slot] = itemId
-                    prefs[KEY_EQUIPPED] = encodeEquipped(equipped)
+                    val classes = gearClassesOf(prefs)
+                    val slot = if (at == EquipSlot.SHIELD && item.slot == EquipSlot.WEAPON) at else item.slot
+                    if (slot == EquipSlot.SHIELD) {
+                        error = when (Hands.left(item, ItemCatalog.get(equipped[EquipSlot.WEAPON] ?: ""), classes)) {
+                            Hands.Block.TWO_HANDED -> "Pedang besar dipegang dua tangan. Ganti dulu dengan senjata satu tangan."
+                            Hands.Block.NOT_SWORDSMAN -> "Pedang ganda khusus Swordsman."
+                            Hands.Block.NEED_SWORD -> "Pedang ganda butuh pedang satu tangan di tangan kanan."
+                            Hands.Block.SAME -> "Pedang ini sudah dipegang tangan kanan."
+                            Hands.Block.NONE -> null
+                        }
+                        if (error != null) return@edit
+                    }
+                    if (slot == EquipSlot.WEAPON && equipped[EquipSlot.SHIELD] == itemId) equipped.remove(EquipSlot.SHIELD)
+                    equipped[slot] = itemId
+                    prefs[KEY_EQUIPPED] = encodeEquipped(Hands.fix(equipped, classes))
                 }
             }
         }
@@ -1208,12 +1222,18 @@ class CharacterRepository(context: Context) {
             when {
                 skill.name in learned -> error = "Kamu sudah mempelajari ${skill.label}."
                 (prefs[KEY_LEVEL] ?: 1) < skill.level -> error = "Butuh LV ${skill.level}."
+                !skill.scrollFor(decode(prefs)) -> error = "Gulungan ini khusus ${skill.path?.who}."
+                (prefs[KEY_DIAMOND] ?: 0L) < skill.diamond -> error = "Diamond tidak cukup (butuh ${formatAmount(skill.diamond)})."
                 gold < skill.price -> error = "Gold tidak cukup (butuh ${formatAmount(skill.price)})."
                 else -> {
                     prefs[KEY_COL] = gold - skill.price
+                    if (skill.diamond > 0) prefs[KEY_DIAMOND] = (prefs[KEY_DIAMOND] ?: 0L) - skill.diamond
                     learned += skill.name
                     prefs[KEY_SCROLLS] = learned.joinToString(",")
-                    prefs[KEY_SECOND] = skill.name
+                    // langsung terpasang di slot kosong pertama; slot lain tidak diubah
+                    val s = slotsOf(prefs)
+                    s.indexOf("").takeIf { it >= 0 }?.let { s[it] = skill.name }
+                    prefs[KEY_SECOND] = s.joinToString(",")
                 }
             }
         }
@@ -1264,13 +1284,18 @@ class CharacterRepository(context: Context) {
         store.edit { prefs -> if ((prefs[KEY_SECRET] ?: 0) == SecretClass.STAGE_QUIZ) prefs[KEY_SECRET] = SecretClass.STAGE_TRIAL }
     }
 
-    /** Bangkit sebagai Dark Knight dengan 2-3 kelas (harus termasuk kelas dasar). null = sukses. */
+    /** Bangkit sebagai Black Knight dengan 2 kelas (harus termasuk kelas dasar). null = sukses. */
     suspend fun secretAwaken(classes: List<CharClass>): String? {
         var error: String? = null
         store.edit { prefs ->
             val base = CharClass.entries.firstOrNull { it.name == prefs[KEY_CLASS] } ?: CharClass.SWORDSMAN
             val gold = prefs[KEY_COL] ?: 0L
             val chosen = (listOf(base) + classes.filter { it != base }).distinct().take(SecretClass.MAX_CLASSES)
+            // save lama dengan 3 kelas: pilih ulang kelas kedua, gratis
+            if (hybridRaw(prefs).size > SecretClass.MAX_CLASSES && chosen.size == SecretClass.MAX_CLASSES) {
+                prefs[KEY_HYBRID] = chosen.joinToString(",") { it.name }
+                return@edit
+            }
             when {
                 (prefs[KEY_SECRET] ?: 0) != SecretClass.STAGE_TRIAL -> error = "Selesaikan ujian Tetua dulu."
                 (prefs[KEY_LEVEL] ?: 1) < SecretClass.MIN_LEVEL -> error = "Butuh LV ${SecretClass.MIN_LEVEL} untuk bangkit."
@@ -1435,8 +1460,9 @@ class CharacterRepository(context: Context) {
         var exp = (prefs[KEY_EXP] ?: 0L) + gain.coerceAtLeast(0L)
         var gained = 0
         var points = 0
-        while (level < CharacterState.MAX_LEVEL && exp >= CharacterState.expForLevel(level)) {
-            exp -= CharacterState.expForLevel(level)
+        val mul = if ((prefs[KEY_SECRET] ?: 0) >= SecretClass.STAGE_AWAKENED) SecretClass.EXP_MUL else 1
+        while (level < CharacterState.MAX_LEVEL && exp >= CharacterState.expForLevel(level) * mul) {
+            exp -= CharacterState.expForLevel(level) * mul
             level++
             gained++
             points += CharacterState.pointsFor(level)
@@ -1522,7 +1548,8 @@ class CharacterRepository(context: Context) {
             petGearEquip = decodePetEquip(prefs),
             petSkillEquip = decodePetSkills(prefs),
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
-            hybrid = prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList(),
+            hybrid = hybridRaw(prefs).take(SecretClass.MAX_CLASSES),
+            hybridRepick = hybridRaw(prefs).size > SecretClass.MAX_CLASSES,
             mount = prefs[KEY_MOUNT]?.takeIf { id -> prefs[KEY_MOUNTS]?.split(",")?.contains(id) == true },
         )
     }
@@ -1552,9 +1579,13 @@ class CharacterRepository(context: Context) {
             ?: com.aincrad.launcher.domain.model.ClassBranch.of(cls).first()
     }
 
-    /** Job untuk aturan equipment: job dasar + job gabungan (Dark Knight). */
+    /** Job untuk aturan equipment: job dasar + job gabungan (Black Knight). */
     private fun gearClassesOf(prefs: Preferences): Set<CharClass> =
-        setOf(classOf(prefs)) + (prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList())
+        setOf(classOf(prefs)) + hybridRaw(prefs).take(SecretClass.MAX_CLASSES)
+
+    /** Kelas gabungan seperti tersimpan, kelas dasar di depan (save lama bisa berisi 3). */
+    private fun hybridRaw(prefs: Preferences): List<CharClass> =
+        (prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList()).sortedBy { it != classOf(prefs) }
 
     /**
      * Item dimiliki. Belum pernah disimpan = set awal sesuai job. Bila belum punya satu pun senjata yang
@@ -1584,7 +1615,7 @@ class CharacterRepository(context: Context) {
                 val item = ItemCatalog.get(id)
                 if (item == null || !item.usableBy(classes, branchOf(prefs))) null else slot to id
             }
-            .toMap()
+            .toMap().let { Hands.fix(it, classes) }
     }
 
     private fun encodeEquipped(map: Map<EquipSlot, String>): String =

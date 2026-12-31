@@ -494,7 +494,7 @@ def skills():
     body = src[src.index("enum class ScrollSkill"):src.index("val isJob")]
     for m in re.finditer(r"^    ([A-Z][A-Z0-9_]+)\(\"([^\"]+)\", Element\.([A-Z]+), \d+, [\d_]+, [\d.]+f, ([\d.]+)f(.*)$", body, re.M):
         sid, name, el, rad, rest = m.groups()
-        c = re.search(r"cls = CharClass\.([A-Z]+)", rest)
+        c = re.search(r"cls = CharClass\.([A-Z]+)", rest) or re.search(r"path = ScrollPath\.(ARCHER|MAGE|CLERIC)", rest)
         e = re.search(r"effect = JobEffect\.([A-Z_]+)", rest)
         yield sid, name, el, ELCOL.get(el, "7fb8ff"), c.group(1) if c else "", e.group(1) if e else "NONE", float(rad)
 
@@ -716,6 +716,18 @@ def main():
         a = Art(col, 11)
         f(a, 0)
         save(a.done(), "atk_%s_s" % c)
+    # tombol serang mengikuti senjata: latar menyala + gambar perlengkapan (eq_*_g dari equip_art.py)
+    for w, col, items in (("rapier", "c08aff", ["rapier"]), ("greatsword", "ff8a4a", ["greatsword"]), ("dual", "5ac8ff", ["sword", "sword"]), ("axe", "ff7a4a", ["axe"]),
+                          ("mace", "ffd86a", ["mace"]), ("hammer", "ffb05a", ["hammer"]), ("whip", "ff6a7a", ["whip"]), ("fist", "ffb08a", [])):
+        a = Art(col, 17)
+        a.crescent(0.75, r=0.80, w=0.13) if items else palms(a, 0)
+        im = a.done().convert("RGBA")
+        for i, it in enumerate(items):
+            g = Image.open(os.path.join(OUT, "eq_%s_g.png" % it)).convert("RGBA").resize((int(im.width * 0.74),) * 2, Image.LANCZOS)
+            if i == 1:
+                g = g.transpose(Image.FLIP_LEFT_RIGHT)
+            im.alpha_composite(g, (int(im.width * 0.13), int(im.height * 0.13)))
+        save(im, "atkw_%s_s" % w)
     for k, im in (("act_dodge", act_dodge()), ("act_jump", act_jump()), ("act_fly", act_fly()), ("act_sit", act_sit()), ("act_guard", act_guard()), ("act_block", act_block()), ("act_up", chev(True)), ("act_down", chev(False))):
         save(im, k)
     for k, (im, _) in menu().items():

@@ -309,7 +309,7 @@ var _dlg_edit: LineEdit = null
 
 func show_dialog(title: String, text: String, opts: Array, who := {}, input := "", hint := "") -> void:
 	var same: bool = not _dlg.is_empty() and str((_dlg["who"] as Dictionary).get("who", "")) == str(who.get("who", ""))
-	_dlg = {"title": title, "text": text, "opts": opts, "who": who, "hint": hint}
+	_dlg = {"title": title, "text": text, "opts": opts, "who": who, "hint": hint, "chips": []}
 	_dlg_scroll = 0.0
 	_dlg_tscroll = 0.0
 	dlg_busy = false
@@ -456,6 +456,17 @@ func _dlg_layout() -> Dictionary:
 func _dlg_text_h(w: float) -> float:
 	return _font.get_multiline_string_size(str(_dlg.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, w, _fs(19)).y
 
+## Chip penyaring di atas daftar pilihan (mis. tingkat gulungan skill).
+func set_chips(l) -> void:
+	if not _dlg.is_empty() and l is Array:
+		_dlg["chips"] = l
+
+func _chip_rect(lay: Dictionary, i: int) -> Rect2:
+	var n: int = maxi(1, (_dlg["chips"] as Array).size())
+	var l: Rect2 = lay["list"]
+	var w := (l.size.x - 44.0) / n
+	return Rect2(l.position.x + i * w, (lay["panel"] as Rect2).position.y + 12, w - 6.0, 36)
+
 ## Panah kecil samar di pojok kanan bawah: percakapan tampak selesai, tetapi masih ada lanjutannya.
 func _hint_rect(panel_r: Rect2) -> Rect2:
 	return Rect2(panel_r.end - Vector2(34, 30), Vector2(20, 16))
@@ -468,6 +479,10 @@ func _dlg_press(idx: int, p: Vector2) -> void:
 	if str(_dlg.get("hint", "")) != "" and _hint_rect(lay["panel"]).grow(12.0).has_point(p):
 		main.call("ask_npc", str(_dlg["hint"]), "")
 		return
+	for i in (_dlg.get("chips", []) as Array).size():
+		if _chip_rect(lay, i).grow(3.0).has_point(p) and not dlg_busy:
+			main.call("ask_npc", str(_dlg["chips"][i]["p"]), "")
+			return
 	if _dlg_edit and (lay["edit"] as Rect2).has_point(p):
 		_dlg_edit.grab_focus()
 		return
@@ -635,6 +650,13 @@ func _draw_modals() -> void:
 			var hc := _hint_rect(panel).get_center()
 			var ha := 0.30 + 0.16 * sin(Time.get_ticks_msec() * 0.003)
 			draw_polyline(PackedVector2Array([hc + Vector2(-3, -5), hc + Vector2(3, 0), hc + Vector2(-3, 5)]), Color(0.8, 0.85, 1.0, ha), 2.0, true)
+		var chips: Array = _dlg.get("chips", [])
+		for i in chips.size():
+			var cr := _chip_rect(_dlg_layout(), i)
+			var cc := Color.html("#" + str(chips[i]["c"]))
+			var sel := bool(chips[i]["on"])
+			_round(self, cr, Color(cc.r * 0.5, cc.g * 0.5, cc.b * 0.5, 0.95) if sel else Color(0.08, 0.13, 0.2, 0.9), Color(cc.r, cc.g, cc.b, 1.0 if sel else 0.5), 9, 2 if sel else 1)
+			_txt(cr.position + Vector2(2, 24), str(chips[i]["l"]), 12, Color(1, 1, 1, 1.0 if sel else 0.75), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 4)
 		if dlg_busy:
 			_txt(Vector2(li.position.x, panel.position.y + 40), "…", 26, GOLD)
 	if _stor:
@@ -1064,6 +1086,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2(-3, -3), 0.0, Vector2(1.2, 1.2))
 		_raw_text = true
 		_draw_player_frame(p, s)
+		_draw_dungeon()
 		_raw_text = false
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if panel in MAP_PANELS:
@@ -1136,7 +1159,7 @@ func _draw() -> void:
 	_draw_buffs(p)
 	# --- klaster tempur: lingkaran kaca transparan bergradasi + gambar
 	var cls := str(p.get("cls"))
-	_draw_art("attack", "atk_" + cls.to_lower() + "_s", 0.0, 0, p.get("cdata")["col"])
+	_draw_art("attack", str(p.get("cdata").get("art", "atk_" + cls.to_lower() + "_s")), 0.0, 0, p.get("cdata")["col"])
 	_draw_art("skill", str(BASIC_ICON.get(cls, "crossed_swords")) + "_s", float(p.get("skill_cd")) / 7.0, int(ceil(float(p.get("skill_cd")))), p.get("cdata")["col"])
 	var sl: Array = p.get("slots")
 	var scd: Array = p.get("slot_cd")
@@ -1591,6 +1614,22 @@ func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 	_bar(Rect2(108, 41, 240, 19), fr, hp_col, "HP %d / %d" % [hp, mhp])
 	_bar(Rect2(108, 63, 240, 17), float(mp) / float(maxi(mmp, 1)), Color(0.3, 0.55, 1.0), "MP %d / %d" % [mp, mmp])
 	_bar(Rect2(108, 83, 240, 8), ef, GOLD)
+
+## Di labirin: kunci boss yang sudah didapat dan monster yang tersisa, di samping bingkai pemain.
+func _draw_dungeon() -> void:
+	if not main.call("in_dungeon"):
+		return
+	var d: Dictionary = main.call("dungeon_state")
+	var r := Rect2(14, 105, 346, 30)
+	draw_rect(r, UI_BG)
+	var opened := bool(d.get("open", false))
+	for i in 2:
+		var got := opened or int(d.get("keys", 0)) > i
+		var t := _icon("eq_key_g")
+		if t:
+			draw_texture_rect(t, Rect2(r.position + Vector2(8 + i * 28, 2), Vector2(26, 26)), false, Color(1, 1, 1, 1.0 if got else 0.25))
+	_txt(r.position + Vector2(70, 21), Bridge.t("terbuka") if opened else "%d / 2" % int(d.get("keys", 0)), 15, GOLD)
+	_txt(r.position + Vector2(0, 20), "%s: %d" % [Bridge.t("Monster tersisa"), int(main.call("dungeon_left"))], 13, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10)
 
 # --- baris buff di atas bar ramuan (panah: tampilkan / sembunyikan)
 var _buff_rects: Array = []
@@ -3329,6 +3368,8 @@ func _draw_tab_char(s: Vector2, p: Node3D) -> void:
 		var it := _icon(icn)
 		if it:
 			draw_texture_rect(it, sr.grow(-sr.size.x * 0.14), false, Color(1, 1, 1, 0.95) if not g.is_empty() else Color(1, 1, 1, 0.25))
+		if slot == "SHIELD" and g.is_empty() and main.call("two_handed"):
+			_txt(Vector2(sr.position.x, sr.get_center().y + 10), "✕", 30, Color(1.0, 0.55, 0.5, 0.85), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
 		if charwin.better(slot):
 			_round(self, Rect2(sr.end.x - 28, sr.position.y + 4, 24, 22), Color(0.16, 0.55, 0.28, 0.95), Color(0.6, 1.0, 0.7), 7)
 			_txt(Vector2(sr.end.x - 28, sr.position.y + 21), "▲", 13, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 24)

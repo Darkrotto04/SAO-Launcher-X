@@ -164,7 +164,7 @@ object SideQuests {
         QuestGiver("weaver", "Penenun Ilya", "SYLVARIA", "Penenun", indoor = true),
         QuestGiver("bard", "Penyair Fen", "SYLVARIA", "Penyair", indoor = true),
         QuestGiver("seer", "Peramal Oona", "SYLVARIA", "Peramal"),
-        // Special Story: membuka Secret Job Dark Knight
+        // Special Story: membuka Secret Job Black Knight
         QuestGiver("darkknight", "Pengembara Zarek", "PORT", "Pengembara"),
         // Walikota tiap kota (rumah walikota) & papan quest di alun-alun
         QuestGiver("mayor_town", "Walikota Aldo", "TOWN", "Walikota"),
@@ -419,7 +419,7 @@ object SideQuests {
         q("c_hv2", "camp_hive", "Jeli Ratu", "Cari jeli ratu tawon di sarang (titik bercahaya).", QuestType.FIND, "find_hive", 1, 460, 500, lv = 4, req = "c_hv1", bag = mapOf(BagItems.MP_POTION to 3)),
         q("c_lr1", "camp_lair", "Panji yang Direbut", "Panji pasukan direbut Kobold. Temukan di dataran Lair.", QuestType.FIND, "find_lair", 1, 520, 560, lv = 6),
         q("c_lr2", "camp_lair", "Kembalikan ke Kapten", "Antar panji kepada Kapten Bram di Tumapel.", QuestType.DELIVER, "captain", 1, 560, 600, lv = 6, req = "c_lr1"),
-        // ---------------- Special Story: Jejak Dark Knight (Secret Job) ----------------
+        // ---------------- Special Story: Jejak Black Knight (Secret Job) ----------------
         QuestDef("sp_dk1", "Panggilan Bayangan", "Bayangan memanggilmu. Kalahkan 15 Kobold di Bukit Tembaga untuk membuktikan tekadmu.",
             QuestType.KILL, "kobold", 15, 1200, 1500, giver = DARK_KNIGHT, minLevel = 15, category = QuestCategory.SPECIAL),
         QuestDef("sp_dk2", "Taring di Kegelapan", "Serigala Whisper Woods melolong saat bulan hitam. Tumbangkan 12 serigala.",

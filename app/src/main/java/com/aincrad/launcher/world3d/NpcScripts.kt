@@ -24,6 +24,7 @@ import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.Rarity
 import com.aincrad.launcher.domain.model.RedeemKind
 import com.aincrad.launcher.domain.model.ScrollSkill
+import com.aincrad.launcher.domain.model.ScrollTier
 import com.aincrad.launcher.domain.model.SecretClass
 import com.aincrad.launcher.domain.model.SideQuests
 import com.aincrad.launcher.domain.model.formatAmount
@@ -60,15 +61,18 @@ internal object NpcScripts {
         val close: Boolean = false,
         /** Pilihan tersembunyi: panah kecil samar di pojok dialog mengirim nilai ini. */ val hint: String = "",
         /** Isi jendela transaksi (toko, gudang, lelang); lihat [EconomyDesk]. */ val desk: JSONObject? = null,
+        /** Chip penyaring di atas daftar pilihan; [Opt.on] = sedang dipilih. */ val chips: List<Opt> = emptyList(),
     ) {
         fun json(): JSONObject {
             val o = JSONObject().put("toast", toast)
             cmd?.let { o.put("cmd", it) }
             desk?.let { o.put("desk", it) }
-            if (!close) o.put("page", JSONObject().put("text", text).put("input", input).put("hint", hint).put("opts", JSONArray().also { a ->
-                opts.forEach { a.put(JSONObject().put("l", it.label).put("p", it.pick).put("s", it.sub).put("on", it.on).put("c", String.format("%06X", it.col and 0xFFFFFF))) }
-            }))
+            if (!close) o.put("page", JSONObject().put("text", text).put("input", input).put("hint", hint).put("opts", rows(opts)).put("chips", rows(chips)))
             return o
+        }
+
+        private fun rows(l: List<Opt>) = JSONArray().also { a ->
+            l.forEach { a.put(JSONObject().put("l", it.label).put("p", it.pick).put("s", it.sub).put("on", it.on).put("c", String.format("%06X", it.col and 0xFFFFFF))) }
         }
     }
 
@@ -335,7 +339,7 @@ internal object NpcScripts {
             opts += Opt((if (lock.isEmpty()) "! " else "") + tr(q.title), "q:${q.id}", lock.ifEmpty { reward(q) }, on = lock.isEmpty(), col = if (lock.isEmpty()) AMBER else 0)
         }
         if (master != null) opts += Opt(ln("Naik kelas & cabang job", "Class advancement & branch"), "class", c.rankName, col = VIOLET)
-        if (key == SideQuests.DARK_KNIGHT) opts += Opt("Secret Job · Dark Knight", "dk", if (c.isSecretClass) c.className else ln("Ujian rahasia", "Secret trial"), col = VIOLET)
+        if (key == SideQuests.DARK_KNIGHT) opts += Opt("Secret Job · Black Knight", "dk", if (c.isSecretClass) c.className else ln("Ujian rahasia", "Secret trial"), col = VIOLET)
         val doneN = all.count { it.id in c.sideDone }
         val text = when {
             opts.isEmpty() -> ln("Semua permintaanku sudah kau selesaikan. Terima kasih, ${c.name}!", "You have finished everything I asked. Thank you, ${c.name}!")
@@ -431,26 +435,38 @@ internal object NpcScripts {
                 if (i == SecretClass.quiz.lastIndex) repo.secretPassQuiz() else return ask(i + 1)
             }
             "dkask" -> return ask(arg.toInt())
-            "dkpick" -> {
-                val list = arg.split(",").mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } }
-                toast = repo.secretAwaken(list)?.let { tr(it) } ?: ln("KELAS RAHASIA BANGKIT! Skill Dark Requiem terbuka, poin mahir x${if (list.size >= 2) "3" else "2,5"}.", "SECRET JOB AWAKENED! Dark Requiem unlocked, proficiency points x${if (list.size >= 2) "3" else "2.5"}.")
+            "dkpick" -> CharClass.entries.firstOrNull { it.name == arg }?.let { x ->
+                // pemberitahuan sebelum memilih: untung dan ruginya
+                val c = repo.now()
+                val free = c.hybridRepick
+                return Reply(ln(
+                    "Black Knight - Hybrid ${c.charClass.label} + ${x.label}\n• EXP untuk naik level: 2x kelas biasa, jadi tumbuh lebih lambat\n• Poin mahir skill: 2,5x, juga untuk level yang sudah lewat\n• Skill dan perlengkapan dari kedua kelas\n• Duel satu lawan satu: damage dan tahanan naik mengikuti level (LV 100 +21%, LV 200 +51%)\n" + (if (free) "Pilihan ulang ini gratis dan hanya sekali." else "Biaya ${g(SecretClass.COST)} Gold. Pilihan ini tetap."),
+                    "Black Knight - Hybrid ${c.charClass.label} + ${x.label}\n• EXP to level up: 2x a normal class, so you grow more slowly\n• Skill proficiency points: 2.5x, also for past levels\n• Skills and equipment of both classes\n• One-on-one duels: damage and resistance rise with your level (LV 100 +21%, LV 200 +51%)\n" + (if (free) "This new choice is free and can be made once." else "Costs ${g(SecretClass.COST)} Gold. This choice is permanent."),
+                ), listOf(Opt(ln("Ya, ambil jalan ini", "Yes, take this path"), "dkok:${x.name}", col = VIOLET), Opt(ln("Pilih kelas lain", "Pick another class"), "dk")))
+            }
+            "dkok" -> {
+                val again = repo.now().hybridRepick
+                toast = repo.secretAwaken(CharClass.entries.filter { it.name == arg })?.let { tr(it) }
+                    ?: if (again) ln("Kelas kedua sudah dipilih.", "Second class chosen.") else ln("KELAS RAHASIA BANGKIT! Skill Dark Requiem terbuka, poin mahir x2,5.", "SECRET JOB AWAKENED! Dark Requiem unlocked, proficiency points x2.5.")
             }
         }
         val c = repo.now()
         val chain = SideQuests.of(SideQuests.DARK_KNIGHT)
         val done = chain.count { it.id in c.sideDone }
         return when {
+            c.hybridRepick -> Reply(
+                ln("\"Tiga kelas terlalu berat untuk satu jiwa. Black Knight sekarang menggabungkan 2 kelas. Pilih kelas keduamu.\"", "\"Three classes are too heavy for one soul. A Black Knight now merges 2 classes. Choose your second.\""),
+                CharClass.entries.filter { it != c.charClass }.map { Opt("${c.charClass.label} + ${it.label}", "dkpick:${it.name}", col = VIOLET) } + back(), toast,
+            )
             c.secretStage >= SecretClass.STAGE_AWAKENED -> Reply(ln("Kegelapan tunduk padamu: ${c.className}.", "Darkness bows to you: ${c.className}."), listOf(back()), toast)
             c.secretStage == SecretClass.STAGE_NONE && done < chain.size -> Reply(ln("\"Selesaikan ketiga Special Story-ku ($done/${chain.size}). Setelah itu ujian terakhir menunggumu.\"", "\"Finish my three Special Stories ($done/${chain.size}). Then the last trial awaits.\""), listOf(back()), toast)
             c.secretStage == SecretClass.STAGE_NONE -> Reply(ln("\"Kau telah menaklukkan kegelapan Floor 1. Siap menghadapi ujian terakhir?\"", "\"You have conquered the darkness of Floor 1. Ready for the last trial?\""), listOf(Opt(ln("Terima ujian terakhir", "Accept the last trial"), "dkstart", col = VIOLET), back()))
             c.secretStage == SecretClass.STAGE_QUIZ -> ask(0)
             else -> {
-                val others = CharClass.entries.filter { it != c.charClass }
                 val ok = c.level >= SecretClass.MIN_LEVEL && c.col >= SecretClass.COST
-                val picks = others.map { listOf(it) } + others.flatMapIndexed { i, x -> others.drop(i + 1).map { listOf(x, it) } }
                 Reply(
-                    ln("\"Kau lulus. Dark Knight menggabungkan sampai ${SecretClass.MAX_CLASSES} kelas. Pilih kelas tambahan.\"", "\"You passed. A Dark Knight merges up to ${SecretClass.MAX_CLASSES} classes. Pick the extra classes.\"") + "\nLV ${SecretClass.MIN_LEVEL} · ${g(SecretClass.COST)} Gold",
-                    picks.map { l -> Opt((listOf(c.charClass) + l).joinToString(" + ") { it.label }, "dkpick:" + l.joinToString(",") { it.name }, on = ok, col = VIOLET) } + back(), toast,
+                    ln("\"Kau lulus. Black Knight menggabungkan 2 kelas. Pilih kelas keduamu.\"", "\"You passed. A Black Knight merges 2 classes. Choose your second.\"") + "\nLV ${SecretClass.MIN_LEVEL} · ${g(SecretClass.COST)} Gold",
+                    CharClass.entries.filter { it != c.charClass }.map { Opt("${c.charClass.label} + ${it.label}", "dkpick:${it.name}", on = ok, col = VIOLET) } + back(), toast,
                 )
             }
         }
@@ -463,7 +479,57 @@ internal object NpcScripts {
 
     // ---------------------------------------------------------------- guru kelas
 
-    private val CLASS_OPS = setOf("class", "branch", "branchok", "adv", "scrolls", "scroll")
+    private val CLASS_OPS = setOf("class", "branch", "branchok", "adv", "scrolls", "scroll", "scrollinfo")
+
+    private fun scrollPrice(s: ScrollSkill) = if (s.diamond > 0) "${g(s.diamond)} Diamond" else "${g(s.price)} Gold"
+
+    /**
+     * Toko gulungan skill langka. [arg] = "<tingkat atau kosong>.<1 = tampilkan juga kelas lain>".
+     * Tanpa penyaring hanya gulungan untuk kelas karakter ini yang tampil.
+     */
+    private fun scrollList(c: CharacterState, arg: String, toast: String): Reply {
+        val tier = ScrollTier.entries.firstOrNull { it.name == arg.substringBefore(".") }
+        val all = arg.substringAfter(".", "") == "1"
+        val list = ScrollSkill.entries.filter { !it.isJob && (!it.secret || it.name in c.learnedScrolls) && (all || it.scrollFor(c) || it.name in c.learnedScrolls) && (tier == null || it.tier == tier) }
+            .sortedWith(compareBy({ !it.scrollFor(c) }, { it.path?.ordinal }, { it.tier?.ordinal }, { it.level }))
+        val a = if (all) "1" else "0"
+        val chips = listOf(Opt(ln("Semua", "All"), "scrolls:.$a", on = tier == null, col = BLUE)) +
+            ScrollTier.entries.map { Opt(tr(it.label), "scrolls:${it.name}.$a", on = it == tier, col = it.color) } +
+            Opt(ln("Kelas lain", "Other classes"), "scrolls:${tier?.name.orEmpty()}.${if (all) "0" else "1"}", on = all, col = GREEN)
+        return Reply(
+            ln("Gulungan skill langka, dari tingkat Bumi sampai God Tier. Tiap gulungan hanya bisa dipelajari kelasnya. God Tier hanya dijual dengan Diamond.", "Rare skill scrolls, from Earth tier to God Tier. Each scroll can only be learned by its own class. God Tier is sold for Diamonds only.") +
+                "\n\n${g(c.col)} Gold · ${g(c.diamond)} Diamond",
+            list.map { s ->
+                val known = s.name in c.learnedScrolls
+                val sub = when {
+                    known -> ln("Sudah dipelajari", "Learned")
+                    !s.scrollFor(c) -> "🔒 " + ln("Khusus ", "Only for ") + s.path?.who
+                    else -> "LV ${s.level} · ${scrollPrice(s)}"
+                }
+                Opt("${s.label}  ·  ${tr(s.tier!!.label)}", "scrollinfo:${s.name}", sub, on = known || s.scrollFor(c), col = s.tier.color)
+            } + back("class"), toast, chips = chips,
+        )
+    }
+
+    private fun scrollPage(c: CharacterState, s: ScrollSkill): Reply {
+        val known = s.name in c.learnedScrolls
+        val why = when {
+            known -> ln("Sudah dipelajari", "Learned")
+            !s.scrollFor(c) -> ln("Khusus ", "Only for ") + s.path?.who
+            c.level < s.level -> ln("Butuh LV ${s.level}", "Needs LV ${s.level}")
+            s.diamond > c.diamond -> ln("Diamond tidak cukup", "Not enough Diamonds")
+            s.price > c.col -> ln("Gold tidak cukup", "Not enough Gold")
+            else -> ""
+        }
+        return Reply(
+            "${s.label}\n${tr(s.tier!!.label)} · ${tr(s.path!!.label)} (${s.path.who})\n\n${tr(s.description)}\n\n" +
+                ln("Damage", "Damage") + " x${s.multiplier} · CD ${s.cooldown.toInt()}s · MP ${s.mpCost} · LV ${s.level}",
+            listOf(
+                Opt(ln("Pelajari", "Learn"), "scroll:${s.name}", why.ifEmpty { scrollPrice(s) }, on = why.isEmpty(), col = s.tier.color),
+                back("scrolls"),
+            ),
+        )
+    }
 
     private suspend fun classMaster(repo: CharacterRepository, op: String, arg: String): Reply {
         var toast = ""
@@ -483,13 +549,8 @@ internal object NpcScripts {
             "scroll" -> toast = repo.buyScroll(arg)?.let { tr(it) } ?: (ln("Gulungan dipelajari: ", "Scroll learned: ") + ScrollSkill.get(arg)?.label)
         }
         val c = repo.now()
-        if (op == "scrolls" || op == "scroll") {
-            val l = ScrollSkill.entries.filter { !it.isJob && (!it.secret || it.name in c.learnedScrolls) }
-            return Reply(ln("Gulungan skill. Yang sudah dipelajari dipasang lewat tombol skill di layar.", "Skill scrolls. Learned ones are equipped from the skill buttons."), l.map { s ->
-                val known = s.name in c.learnedScrolls
-                Opt(s.label, "scroll:${s.name}", if (known) ln("Sudah dipelajari", "Learned") else "LV ${s.level} · ${g(s.price)} Gold · ${tr(s.description)}", on = !known && c.level >= s.level && c.col >= s.price, col = s.element.color)
-            } + back("class"), toast)
-        }
+        if (op == "scrollinfo") ScrollSkill.get(arg)?.let { return scrollPage(c, it) }
+        if (op == "scrolls" || op == "scroll") return scrollList(c, if (op == "scrolls") arg else "", toast)
         val next = c.classRank + 1
         val req = ClassRanks.requirements[next]
         val opts = ArrayList<Opt>()

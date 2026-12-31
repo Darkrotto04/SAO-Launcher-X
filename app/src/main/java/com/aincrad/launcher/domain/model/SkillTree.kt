@@ -90,10 +90,11 @@ object SkillTree {
     fun earned(level: Int, rank: Int): Int =
         (level.coerceAtMost(100) - 1) + (level - 100).coerceAtLeast(0) * 2 + (rank - 1).coerceAtLeast(0) * 5
 
-    fun spent(c: CharacterState): Int = c.skillTree.entries.sumOf { (id, lv) -> node(id, c)?.let { n -> (1..lv).sumOf { cost(n, it) } } ?: 0 }
+    /** Poin di skill kelas yang sudah tidak dimiliki (kelas ketiga Black Knight lama) tidak dihitung, jadi kembali sendiri. */
+    fun spent(c: CharacterState): Int = c.skillTree.entries.sumOf { (id, lv) -> node(id, c)?.takeIf { it.basic || scroll(it) || it.cls in c.gearClasses() }?.let { n -> (1..lv).sumOf { cost(n, it) } } ?: 0 }
 
-    /** Dark Knight belajar dari 2 atau 3 kelas sekaligus: seluruh poin mahir x2,5 (2 kelas) atau x3 (3 kelas). */
-    fun pointMul(c: CharacterState): Float = if (!c.isSecretClass) 1f else if (c.hybrid.size >= 3) 3f else 2.5f
+    /** Black Knight belajar dari 2 kelas sekaligus: seluruh poin mahir x2,5. */
+    fun pointMul(c: CharacterState): Float = if (c.isSecretClass) 2.5f else 1f
 
     fun earned(c: CharacterState): Int = (earned(c.level, c.classRank) * pointMul(c)).toInt()
 

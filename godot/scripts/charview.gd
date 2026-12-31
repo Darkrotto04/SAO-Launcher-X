@@ -5,6 +5,7 @@ extends Node
 
 const Chars = preload("res://scripts/chars.gd")
 const Look = preload("res://scripts/look.gd")
+const Arms = preload("res://scripts/arms.gd")
 const HELMS := ["Knight_Helmet", "Mage_Hat", "Barbarian_Hat", "Rogue_Hood"]
 const SHIELDS := ["Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "Barbarian_Round_Shield"]
 
@@ -88,7 +89,7 @@ static func apply_hidden(m: Node3D, base_hide: Array, hidden: Array) -> void:
 const RARITY_COL := {"COMMON": Color(0.85, 0.88, 0.9), "RARE": Color(0.4, 0.75, 1.0), "EPIC": Color(0.75, 0.45, 1.0), "LEGENDARY": Color(1.0, 0.7, 0.2), "MYTH": Color(1.0, 0.35, 0.35), "GOD": Color(1.0, 0.95, 0.5)}
 const RARITY_RANK := {"COMMON": 0, "RARE": 1, "EPIC": 2, "LEGENDARY": 3, "MYTH": 4, "GOD": 5}
 const BODY_PARTS := ["_Body", "_ArmLeft", "_ArmRight", "_LegLeft", "_LegRight"]
-const WEAPON_HINTS := ["Sword", "Axe", "Staff", "Wand", "Crossbow", "Knife", "Spellbook"]
+const WEAPON_HINTS := ["Sword", "Axe", "Staff", "Wand", "Crossbow", "Knife", "Spellbook", "Mace", "Hammer", "Whip"]
 
 ## {slot: rarity} untuk perlengkapan yang sedang dipakai.
 static func gear_look(s: Dictionary) -> Dictionary:
@@ -97,12 +98,17 @@ static func gear_look(s: Dictionary) -> Dictionary:
 	if not (eq is Dictionary):
 		return out
 	var rar := {}
+	var icons := {}
 	for it in s.get("gear", []):
 		if it is Dictionary:
 			rar[str(it.get("id", ""))] = str(it.get("rarity", "COMMON"))
+			icons[str(it.get("id", ""))] = str(it.get("icon", ""))
 	for slot in eq.keys():
 		out[str(slot)] = str(rar.get(str(eq[slot]), "COMMON"))
 		out["id:" + str(slot)] = str(eq[slot])
+		out["icon:" + str(slot)] = str(icons.get(str(eq[slot]), ""))
+	if not rar.is_empty():
+		out["hands"] = true       # isi tangan diketahui pasti (arms.gd)
 	return out
 
 ## Helm tampil hanya bila slot HEAD terisi, perisai bila SHIELD terisi, jubah bila ARMOR terisi.
@@ -115,6 +121,7 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 		(m.get_meta("vroid") as Node).call("set_armor", Color.WHITE.lerp(ar, 0.25 if look.has("ARMOR") else 0.0))
 		(m.get_meta("vroid") as Node).call("set_gear", look, hidden)
 		(m.get_meta("vroid") as Node).call("set_arms", {"WEAPON": [look.get("id:WEAPON", ""), look.get("WEAPON", "COMMON")], "SHIELD": [look.get("id:SHIELD", ""), look.get("SHIELD", "COMMON")]})
+		(m.get_meta("vroid") as Node).call("hold", look, hidden)
 	var has_helm := false
 	for n in HELMS:
 		var c := m.find_child(n, true, false)
@@ -157,6 +164,8 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 				var r := int(RARITY_RANK.get(str(look.get("WEAPON", "")), -1))
 				_tint_node(node, look.get("WEAPON", ""), 0.12, 0.0 if r < 1 else 0.03 + r * 0.03)
 				break
+	if m.has_meta("vroid"):
+		(m.get_meta("vroid") as Node).call("hold", look, hidden)
 
 ## Warnai ulang dari material asli (disimpan di meta) supaya bisa diterapkan berkali-kali.
 static func _tint_node(n: Node, rarity: String, k: float, glow: float) -> void:

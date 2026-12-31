@@ -70,6 +70,11 @@ func build(id: String, q: int) -> void:
 		area = Areas.city_area(id)
 	else:
 		area = Areas.AREAS[id]
+		if area["biome"] == "dungeon":
+			# pos dan boss diatur labyrinth.gd
+			area = area.duplicate()
+			area["zones"] = []
+			area["bosses"] = []
 	quality = q
 	Surf.detail = q >= 1
 	rng.seed = hash(id)
@@ -2023,38 +2028,18 @@ func _campfire(x: float, z: float) -> void:
 # Labirin Kobold (labirin acak berbenih, dinding batu, obor, ruang boss di utara)
 # ---------------------------------------------------------------------------
 
+const Labyrinth = preload("res://scripts/labyrinth.gd")
+var door_node: Node3D = null      # pintu besar ruang boss
+var door_open := true
+var run := {}                     # keadaan kunjungan labirin ini (main.dungeon_run)
+
 func _build_dungeon() -> void:
-	var cells := 10
-	var cs := W / cells
+	var cells := Labyrinth.N
+	var cs := Labyrinth.CS
 	var seed_rng := RandomNumberGenerator.new()
-	seed_rng.seed = {"DUNGEON": 7171, "LABYRINTH2": 2417, "LABYRINTH3": 3391, "LABYRINTH4": 4177, "LABYRINTH5": 5815, "LABYRINTH6": 6907}.get(area_id, 7171)
+	seed_rng.seed = int(Labyrinth.SEED.get(area_id, 7171))
 	var tone := str(area.get("tone", ""))
-	var visited := {}
-	var open := {}  # "x,y,dir" dinding terbuka
-	var stack := [Vector2i(cells - 1, cells - 2)]
-	visited[stack[0]] = true
-	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-	while not stack.is_empty():
-		var cur: Vector2i = stack[-1]
-		var opts := []
-		for d in dirs:
-			var nb: Vector2i = cur + d
-			if nb.x >= 0 and nb.y >= 0 and nb.x < cells and nb.y < cells and not visited.has(nb):
-				opts.append(nb)
-		if opts.is_empty():
-			stack.pop_back()
-			continue
-		var nxt: Vector2i = opts[seed_rng.randi() % opts.size()]
-		open[_edge_key(cur, nxt)] = true
-		visited[nxt] = true
-		stack.append(nxt)
-	# Ruang boss: dua baris teratas terbuka
-	for y in 2:
-		for x in cells:
-			if x < cells - 1: open[_edge_key(Vector2i(x, y), Vector2i(x + 1, y))] = true
-			if y == 0: open[_edge_key(Vector2i(x, 0), Vector2i(x, 1))] = true
-	# pintu ruang boss di tengah
-	open[_edge_key(Vector2i(cells / 2, 1), Vector2i(cells / 2, 2))] = true
+	var open: Dictionary = Labyrinth.layout(area_id)["open"]
 	var wall_mat := Surf.mat("fieldstone", {"red": Color(0.56, 0.38, 0.32), "root": Color(0.46, 0.50, 0.42), "tide": Color(0.38, 0.52, 0.60), "ash": Color(0.48, 0.44, 0.42), "clock": Color(0.52, 0.49, 0.52)}.get(tone, Color(0.66, 0.60, 0.53)))
 	var wh := 9.0
 	var th := 2.0
@@ -2065,15 +2050,16 @@ func _build_dungeon() -> void:
 			var x0 := -W * 0.5 + x * cs
 			var z0 := -H * 0.5 + y * cs
 			# dinding timur & selatan tiap sel + tepi
-			if x == cells - 1 or not open.has(_edge_key(c, c + Vector2i(1, 0))):
+			if x == cells - 1 or not open.has(Labyrinth.edge(c, c + Vector2i(1, 0))):
 				if not (x == cells - 1 and y == cells - 2):  # pintu masuk timur
 					boxes.append(Rect2(x0 + cs - th * 0.5, z0 - th * 0.5, th, cs + th))
-			if y == cells - 1 or not open.has(_edge_key(c, c + Vector2i(0, 1))):
+			if y == cells - 1 or not open.has(Labyrinth.edge(c, c + Vector2i(0, 1))):
 				boxes.append(Rect2(x0 - th * 0.5, z0 + cs - th * 0.5, cs + th, th))
 			if x == 0:
 				boxes.append(Rect2(x0 - th * 0.5, z0 - th * 0.5, th, cs + th))
 			if y == 0:
 				boxes.append(Rect2(x0 - th * 0.5, z0 - th * 0.5, cs + th, th))
+	boxes.append_array(Labyrinth.jambs(area_id, th))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var bm := BoxMesh.new()
@@ -2120,20 +2106,63 @@ func _build_dungeon() -> void:
 		_dungeon_embers(boxes, seed_rng)
 	elif tone == "clock":
 		load("res://scripts/daha.gd").dungeon(self, boxes, seed_rng)
-	# Titik cek di lorong tepat di depan pintu ruang boss (di sisi, tidak menutup jalan)
-	var cq := Vector2(-W * 0.5 + (cells / 2 + 0.5) * cs - cs * 0.28, -H * 0.5 + 2.5 * cs)
+	# Titik cek di depan pintu besar ruang boss (di sisi, tidak menutup jalan)
+	var dr := Labyrinth.door_at(area_id)
+	var cq: Vector2 = Labyrinth.center(Labyrinth.layout(area_id)["door"]) + (dr["a"] as Vector2) * cs * 0.30
 	checkpoint = Vector3(cq.x, height_at(cq.x, cq.y), cq.y)
 	Monument.altar(self, cq, checkpoint.y)
 	pads.append([cq, 2.5, checkpoint.y + 0.2])
-	# Takhta boss
+	# Takhta boss di ujung ruang, menghadap pintu
+	var hr := Labyrinth.hall_rect()
+	var hc := hr.get_center()
+	var back: Vector2 = dr["n"]
+	var tp := hc + back * (Vector2(absf(back.x), absf(back.y)).dot(hr.size) * 0.5 - 6.0)
+	var ty := atan2(back.x, back.y)
 	var throne := _toon(Color(0.5, 0.1, 0.1))
-	_prim(BoxMesh.new(), throne, Vector3(0, 1.5, -H * 0.5 + 8.0), Vector3.ZERO, Vector3(8.0, 3.0, 3.0))
+	for e in [[Vector3(0, 0.4, 0), Vector3(12.0, 0.8, 7.0)], [Vector3(0, 1.0, 0.6), Vector3(9.0, 0.5, 5.0)], [Vector3(0, 2.0, 0.8), Vector3(4.0, 1.6, 3.0)], [Vector3(0, 4.6, 2.0), Vector3(4.6, 6.4, 0.8)], [Vector3(-2.2, 3.0, 0.8), Vector3(0.7, 0.8, 3.0)], [Vector3(2.2, 3.0, 0.8), Vector3(0.7, 0.8, 3.0)]]:
+		_prim(BoxMesh.new(), throne if (e[1] as Vector3).x < 8.0 else wall_mat, Vector3(tp.x, 0, tp.y) + Basis(Vector3.UP, ty) * (e[0] as Vector3), Vector3(0, ty, 0), e[1])
+	add_solid([tp, 5.0])
+	var bcol := Color(0.5, 1.0, 0.3) if tone == "root" else Color(0.3, 0.8, 1.0) if tone == "tide" else Color(1.0, 0.48, 0.16) if tone == "ash" else Color(0.4, 1.0, 0.9) if tone == "clock" else Color(1.0, 0.3, 0.2)
+	door_open = bool(run.get("open", false))
+	door_node = Labyrinth.build_door(self, area_id, bcol, door_open)
+	if not door_open:
+		dungeon_walls.append(Labyrinth.block_rect(area_id))
+	if bool(run.get("done", false)):
+		_exit_gate(false)
 	var boss_light := OmniLight3D.new()
 	boss_light.light_color = Color(0.5, 1.0, 0.3) if tone == "root" else Color(0.3, 0.8, 1.0) if tone == "tide" else Color(1.0, 0.48, 0.16) if tone == "ash" else Color(0.4, 1.0, 0.9) if tone == "clock" else Color(1.0, 0.3, 0.2)
 	boss_light.light_energy = 3.0
 	boss_light.omni_range = 30.0
-	boss_light.position = Vector3(0, 6.0, -H * 0.5 + 20.0)
+	boss_light.position = Vector3(hc.x, 7.0, hc.y)
+	boss_light.omni_range = 46.0
 	add_child(boss_light)
+
+## Pintu ruang boss dibuka dengan kunci: daun berayun, jalan terbuka untuk semua.
+func unlock_door() -> void:
+	if door_open:
+		return
+	door_open = true
+	Labyrinth.swing(door_node)
+	var br := Labyrinth.block_rect(area_id)
+	dungeon_walls.erase(br)
+	if _nav:
+		_nav_fill(100000)
+		var a := _nav_id(br.position - Vector2.ONE * 2.0)
+		var b := _nav_id(br.end + Vector2.ONE * 2.0)
+		for iy in range(a.y, b.y + 1):
+			for ix in range(a.x, b.x + 1):
+				var q := _nav.get_point_position(Vector2i(ix, iy))
+				_nav.set_point_solid(Vector2i(ix, iy), not walkable(q.x, q.y) or blocked_by_solid(q, 0.5))
+
+## Portal keluar labirin di ruang boss, terbuka setelah final boss kalah.
+func _exit_gate(live := true) -> void:
+	var out: String = Areas.neighbors(area_id)[0]
+	var c := Labyrinth.hall_rect().get_center()
+	var n: Vector2 = Labyrinth.door_at(area_id)["n"]
+	var p := c - n * 14.0
+	gates.append({"id": out, "pos": Vector3(p.x, height_at(p.x, p.y), p.y), "locked": false, "city": false, "node": null, "stair": false, "exit": true})
+	if live:
+		_make_gate(gates[-1])
 
 ## Relief candi dan urat bara di dinding labirin Floor 5.
 func _dungeon_embers(boxes: Array, r: RandomNumberGenerator) -> void:
@@ -2232,11 +2261,6 @@ func _dungeon_roots(boxes: Array, r: RandomNumberGenerator) -> void:
 			prev = nx3
 	Biomes.many(self, st, xfs, false)
 
-func _edge_key(a: Vector2i, b: Vector2i) -> String:
-	var p := a if (a.x < b.x or (a.x == b.x and a.y < b.y)) else b
-	var q := b if p == a else a
-	return "%d,%d-%d,%d" % [p.x, p.y, q.x, q.y]
-
 # ---------------------------------------------------------------------------
 # Gerbang (portal berputar + label tujuan)
 # ---------------------------------------------------------------------------
@@ -2251,43 +2275,46 @@ func _hub_flags() -> void:
 func _build_gates() -> void:
 	_hub_flags()
 	for g in gates:
-		if bool(g.get("stair", false)):
-			Biomes.stair_gate(self, g)
-		var root := Node3D.new()
-		root.position = g["pos"]
-		add_child(root)
-		# warna = jenis tujuan: kota emas, lapangan biru, antar lantai ungu, terkunci merah; aksen = warna pusaran
-		var col := Color(1.0, 0.70, 0.26)
-		var acc := Color(0.35, 0.90, 0.80)
-		if g["locked"]:
-			col = Color(0.95, 0.22, 0.20)
-			acc = Color(1.0, 0.50, 0.15)
-		elif bool(g.get("stair", false)):
-			col = Color(0.60, 0.42, 1.0)
-			acc = Color(1.0, 0.55, 0.85)
-		elif not g["city"]:
-			col = Color(0.22, 0.68, 1.0)
-			acc = Color(0.55, 0.48, 1.0)
-		var to_hub: Vector3 = hub - (g["pos"] as Vector3)
-		root.rotation.y = atan2(to_hub.x, to_hub.z)
-		Monument.gate(root, col, acc, bool(g["locked"]), quality)
-		var label := Label3D.new()
-		label.text = (Bridge.t("Terkunci") + " · " if g["locked"] else "") + Areas.display_name(g["id"])
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.font_size = 96
-		label.pixel_size = 0.012
-		label.outline_size = 18
-		label.modulate = col.lightened(0.3)
-		label.position.y = 8.0
-		label.no_depth_test = false
-		root.add_child(label)
-		var light := OmniLight3D.new()
-		light.light_color = col
-		light.light_energy = 1.6
-		light.omni_range = 10.0
-		light.position.y = 3.0
-		root.add_child(light)
-		g["node"] = root
+		_make_gate(g)
+
+func _make_gate(g: Dictionary) -> void:
+	if bool(g.get("stair", false)):
+		Biomes.stair_gate(self, g)
+	var root := Node3D.new()
+	root.position = g["pos"]
+	add_child(root)
+	# warna = jenis tujuan: kota emas, lapangan biru, antar lantai ungu, terkunci merah; aksen = warna pusaran
+	var col := Color(1.0, 0.70, 0.26)
+	var acc := Color(0.35, 0.90, 0.80)
+	if g["locked"]:
+		col = Color(0.95, 0.22, 0.20)
+		acc = Color(1.0, 0.50, 0.15)
+	elif bool(g.get("stair", false)):
+		col = Color(0.60, 0.42, 1.0)
+		acc = Color(1.0, 0.55, 0.85)
+	elif not g["city"]:
+		col = Color(0.22, 0.68, 1.0)
+		acc = Color(0.55, 0.48, 1.0)
+	var to_hub: Vector3 = hub - (g["pos"] as Vector3)
+	root.rotation.y = atan2(to_hub.x, to_hub.z)
+	Monument.gate(root, col, acc, bool(g["locked"]), quality)
+	var label := Label3D.new()
+	label.text = (Bridge.t("Terkunci") + " · " if g["locked"] else Bridge.t("Portal keluar") + " · " if g.get("exit", false) else "") + Areas.display_name(g["id"])
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 96
+	label.pixel_size = 0.012
+	label.outline_size = 18
+	label.modulate = col.lightened(0.3)
+	label.position.y = 8.0
+	label.no_depth_test = false
+	root.add_child(label)
+	var light := OmniLight3D.new()
+	light.light_color = col
+	light.light_energy = 1.6
+	light.omni_range = 10.0
+	light.position.y = 3.0
+	root.add_child(light)
+	g["node"] = root
 
 func spin_gates(delta: float) -> void:
 	for g in gates:
@@ -2302,6 +2329,9 @@ func spin_gates(delta: float) -> void:
 # ---------------------------------------------------------------------------
 
 func _make_spawns() -> void:
+	if area["biome"] == "dungeon":
+		Labyrinth.fill(self, area_id, int(run.get("seed", 1)), quality)
+		return
 	var lv: Array = area["lv"]
 	for zi in area["zones"].size():
 		var z: Array = area["zones"][zi]

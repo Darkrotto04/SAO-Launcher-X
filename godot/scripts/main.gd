@@ -230,6 +230,7 @@ func load_area(id: String, from: String) -> void:
 		await get_tree().process_frame
 	world = WorldScript.new()
 	world.name = "World"
+	world.set("run", _dungeon_run(id, from))
 	add_child(world)
 	move_child(world, 0)
 	world.call("build", id, quality)
@@ -242,10 +243,20 @@ func load_area(id: String, from: String) -> void:
 	p_def = int(player.get("defense"))
 	for sp in world.get("spawn_points"):
 		var ms := Areas.mob_stats(sp["mob"], int(sp["level"]))
+		if sp.has("sid"):
+			if int(sp["sid"]) in dungeon_dead():
+				continue
+			ms["sid"] = int(sp["sid"])
 		_spawn(Areas.make_elite(ms) if bool(sp.get("elite", false)) else ms, sp["pos"])
 	for bp in world.get("boss_points"):
+		if bp.has("sid"):
+			if int(bp["sid"]) in dungeon_dead():
+				continue
+			bp["stats"]["sid"] = int(bp["sid"])
 		_spawn(bp["stats"], bp["pos"])
 	npcs.enter(world, id)
+	if in_dungeon():
+		_door_item()
 	# posisi awal: di gerbang asal (masuk dari area tetangga) atau alun-alun
 	var hub: Vector3 = world.get("hub")
 	var at: Vector3 = world.call("spawn_at")      # titik simpan: pelataran teleport / altar
@@ -308,6 +319,100 @@ func load_area(id: String, from: String) -> void:
 		else:
 			await get_tree().create_timer(0.6).timeout
 			world_travel(travel_goal)
+
+# ---------------------------------------------------------------- labirin (dungeon)
+# Satu kunjungan = satu keadaan di Bridge.state["dun"]: monster yang kalah tidak muncul lagi, dua mini boss memegang kunci,
+# pintu besar ruang boss dibuka dengan kedua kunci, dan portal keluar terbuka setelah final boss kalah.
+
+func in_dungeon() -> bool:
+	return world != null and world.get("door_node") != null
+
+func dungeon_state() -> Dictionary:
+	var d = Bridge.state.get("dun")
+	return d if d is Dictionary else {}
+
+func dungeon_dead() -> Array:
+	var out := []
+	for x in dungeon_state().get("dead", []):
+		out.append(int(x))
+	return out
+
+func dungeon_left() -> int:
+	var n := 0
+	for m in monsters:
+		if m.get("alive"):
+			n += 1
+	return n
+
+## Masuk lewat gerbang = kunjungan baru. Kembali setelah diminimalkan atau login di dalam = lanjut kunjungan lama.
+func _dungeon_run(id: String, from: String) -> Dictionary:
+	if not (Areas.AREAS.has(id) and str(Areas.AREAS[id]["biome"]) == "dungeon"):
+		if Bridge.state.has("dun"):
+			Bridge.state.erase("dun")
+		return {}
+	var d := dungeon_state()
+	if from != "" or str(d.get("a", "")) != id:
+		d = {"a": id, "seed": randi() % 1000000 + 1, "dead": [], "keys": 0, "open": false, "done": false}
+		Bridge.state["dun"] = d
+		if from != "":
+			Bridge.state.erase("cp")
+		Bridge.save_state()
+	return d
+
+func _door_item() -> void:
+	if world.get("door_open"):
+		return
+	var f: Vector2 = Labyrinth.door_at(area_id)["front"]
+	npcs.interacts.append({"pos": Vector3(f.x, world.call("height_at", f.x, f.y), f.y), "label": Bridge.t("Pintu Ruang Boss"), "action": "bossdoor"})
+
+const Labyrinth = preload("res://scripts/labyrinth.gd")
+
+## Pintu besar: butuh 2 kunci dari 2 mini boss. Kunci baru dipakai setelah pemain menyetujui.
+func _ask_door() -> void:
+	var n := int(dungeon_state().get("keys", 0))
+	var who := {"name": Bridge.t("Pintu Ruang Boss"), "who": "bossdoor", "board": true, "icon": "eq_key"}
+	if n < Labyrinth.KEYS:
+		open_dialog(Bridge.t("Pintu Ruang Boss"), Bridge.t("Pintu ini terkunci rapat. Dibutuhkan 2 Kunci Boss. Kedua mini boss di labirin ini masing-masing memegang satu.") + "\n" + Bridge.t("Kunci Boss") + ": %d / %d" % [n, Labyrinth.KEYS],
+			[[Bridge.t("Kembali"), "no"]], func(_v: String) -> void: pass, who)
+		return
+	open_dialog(Bridge.t("Pintu Ruang Boss"), Bridge.t("Gunakan 2 Kunci Boss untuk membuka pintu ini? Final boss menunggu di dalam."),
+		[[Bridge.t("Gunakan 2 Kunci Boss"), "yes"], [Bridge.t("Belum siap"), "no"]], func(v: String) -> void:
+			if v == "yes":
+				_open_door()
+	, who)
+
+func _open_door() -> void:
+	var d := dungeon_state()
+	if int(d.get("keys", 0)) < Labyrinth.KEYS or bool(d.get("open", false)):
+		return
+	d["keys"] = 0
+	d["open"] = true
+	Bridge.save_state()
+	world.call("unlock_door")
+	npcs.interacts = npcs.interacts.filter(func(i: Dictionary) -> bool: return str(i["action"]) != "bossdoor")
+	shake(0.6)
+	Bridge.vibrate(60)
+	hud.banner(Bridge.t("Pintu Ruang Boss terbuka"), Bridge.t("Bersiaplah melawan final boss"))
+
+## Dipanggil on_kill di labirin.
+func _dungeon_kill(st: Dictionary) -> void:
+	var d := dungeon_state()
+	if not st.has("sid") or d.is_empty():
+		return
+	(d["dead"] as Array).append(int(st["sid"]))
+	match int(st.get("boss", 0)):
+		1:
+			d["keys"] = mini(int(d.get("keys", 0)) + 1, Labyrinth.KEYS)
+			var kt := Bridge.t("Kunci Boss") + " %d / %d" % [int(d["keys"]), Labyrinth.KEYS]
+			hud.banner(kt, Bridge.t("Pintu Ruang Boss sudah bisa dibuka") if int(d["keys"]) >= Labyrinth.KEYS else Bridge.t("Masih ada satu mini boss pemegang kunci"))
+			hud.feed("🗝 " + kt + (" · " + Bridge.t("disimpan ketua party") if not allies.is_empty() else ""))
+			Bridge.vibrate(40)
+		2:
+			d["done"] = true
+			world.call("_exit_gate")
+			hud.banner(Bridge.t("Labirin ditaklukkan"), Bridge.t("Portal keluar terbuka di ruang boss"))
+			hud.feed(Bridge.t("Portal keluar terbuka di ruang boss"))
+	Bridge.save_state()
 
 ## Area titik simpan terakhir: tempat login dan bangkit (kota = pelataran teleport, lapangan = altar).
 var save_area := ""
@@ -633,7 +738,7 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 		_auto_potion("mp")
 	if player.get("flying") or not (player.get("nav_path") as Array).is_empty() and travel_goal != "":
 		return
-	var q := _auto_quest()
+	var q := _auto_quest() if not in_dungeon() else {}      # labirin dibersihkan dulu, tidak keluar demi quest lain
 	var in_field: bool = world.get("town") == null and (world.get("is_interior") != true or str(world.get("kind")) == "arena")
 	if not in_field:
 		if world.get("is_interior") == true or not (player.get("nav_path") as Array).is_empty():
@@ -655,13 +760,20 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 	var bd := INF
 	if not is_instance_valid(_auto_prev):
 		_auto_prev = null
+	var dun := in_dungeon()
+	var sealed: bool = dun and not world.get("door_open")
+	var hall := Labyrinth.hall_rect()
+	if dun:
+		want = ""           # di labirin semua pos dibersihkan berurutan
 	for m in monsters:
 		var mn: Node3D = m
 		if not mn.get("alive"):
 			continue
+		if sealed and hall.has_point(Vector2(mn.position.x, mn.position.z)):
+			continue
 		var d := mn.position.distance_to(player.position)
 		var eng: bool = mn.get("engaged") and d < 14.0
-		if int(mn.get("rank")) > 0 and not eng and str(mn.get("mob")) != want:
+		if int(mn.get("rank")) > (2 if dun else 0) and not eng and str(mn.get("mob")) != want:
 			continue   # boss tidak dicari sendiri, tetapi dilawan bila sudah menyerang
 		var is_want := want != "" and str(mn.get("mob")) == want
 		if not eng and not is_want and (want != "" or mn.position.distance_to(_auto_anchor) > AUTO_R):
@@ -677,14 +789,26 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 		# tidak ada monster di sekitar titik mulai: pindah berburu ke kawanan terdekat
 		for m in monsters:
 			var mn: Node3D = m
-			if not mn.get("alive") or int(mn.get("rank")) > 0 or in_safe_zone(mn.position):
+			if not mn.get("alive") or int(mn.get("rank")) > 0 and not dun or in_safe_zone(mn.position) or sealed and hall.has_point(Vector2(mn.position.x, mn.position.z)):
 				continue
 			var d := mn.position.distance_to(player.position)
+			if dun:
+				d = path_len(player.position, mn.position)
 			if d < bd:
 				bd = d
 				best = mn
 		if best:
 			_auto_anchor = best.position
+		elif sealed and int(dungeon_state().get("keys", 0)) >= Labyrinth.KEYS:
+			# semua pos bersih dan kunci lengkap: ke pintu, lalu tunggu persetujuan pemain
+			var f: Vector2 = Labyrinth.door_at(area_id)["front"]
+			if Vector2(player.position.x - f.x, player.position.z - f.y).length() < 3.0:
+				set_auto(false)
+				_ask_door()
+			elif (player.get("nav_path") as Array).is_empty():
+				walk_to(Vector3(f.x, 0, f.y), true)
+			_auto_t = 0.6
+			return
 	if best == null:
 		if (player.get("nav_path") as Array).is_empty() and player.position.distance_to(_auto_anchor) > 6.0 and want == "":
 			walk_to(_auto_anchor, true)
@@ -835,11 +959,27 @@ func plan_path(from: Vector3, to: Vector3) -> Array:
 	return out
 
 ## Ketuk peta: jalan ke titik dunia p.
+## Panjang rute berjalan antara dua titik (labirin: jarak lurus menembus dinding menyesatkan).
+func path_len(a: Vector3, b: Vector3) -> float:
+	var pts: Array = world.call("find_path", a, b)
+	if pts.is_empty():
+		return 9999.0
+	var n := 0.0
+	var c := a
+	for q in pts:
+		n += Vector2(q.x - c.x, q.z - c.z).length()
+		c = q
+	return n
+
 func walk_to(p: Vector3, silent := false) -> void:
 	if not player.get("alive") or (not silent and not world.call("walkable", p.x, p.z)):
 		if not silent:
 			hud.toast(Bridge.t("Tidak bisa ke sana"))
 		return
+	if in_dungeon() and not world.get("door_open") and Labyrinth.hall_rect().has_point(Vector2(p.x, p.z)):
+		# ruang boss masih terkunci: berjalan sampai depan pintunya
+		var f: Vector2 = Labyrinth.door_at(area_id)["front"]
+		p = Vector3(f.x, 0, f.y)
 	p.y = world.call("height_at", p.x, p.z)
 	nav_goal = p
 	player.call("walk_path", plan_path(player.position, p), func(): nav_goal = Vector3.INF)
@@ -955,7 +1095,7 @@ func toggle_hide(slot: String) -> void:
 	hud.toast((Bridge.t("Disembunyikan") if on else Bridge.t("Ditampilkan")) + ": " + Bridge.t({"HEAD": "Helm", "SHIELD": "Tangan Kiri", "ARMOR": "Zirah", "PAULDRON": "Pauldron", "GLOVES": "Sarung Tangan", "BOOTS": "Sepatu", "CAPE": "Jubah"}.get(slot, slot)))
 	_bake_portrait.call_deferred()
 
-func equip_item(id: String) -> void:
+func equip_item(id: String, at := "") -> void:
 	var g := {}
 	for it in Bridge.session.get("gear", []):
 		if it is Dictionary and str(it.get("id", "")) == id:
@@ -968,13 +1108,101 @@ func equip_item(id: String) -> void:
 	var eq = Bridge.session.get("equipped", {})
 	if not (eq is Dictionary):
 		eq = {}
-	eq[str(g["slot"])] = id
+	var slot := "SHIELD" if at == "SHIELD" else str(g["slot"])
+	if slot == "SHIELD":
+		var why := left_block(g)
+		if why != "":
+			hud.toast(why)
+			return
+	eq[slot] = id
 	Bridge.session["equipped"] = eq
-	Bridge.report_event({"equip": id})
+	Bridge.report_event({"equip": id, "at": slot})
+	if slot == "WEAPON":
+		_fix_hands(eq)
 	recalc_gear_stats()
 	_sync_t = 0.4
 	_refresh_gear_look()
 	hud.feed("⚔ " + Bridge.t("Dipakai") + ": " + str(g.get("name", "")))
+
+func _gear(id: String) -> Dictionary:
+	for it in Bridge.session.get("gear", []):
+		if it is Dictionary and str(it.get("id", "")) == id:
+			return it
+	return {}
+
+## Tangan kiri terkunci karena senjata utama dipegang dua tangan?
+func two_handed() -> bool:
+	return int(_gear(str(worn().get("WEAPON", ""))).get("hands", 0)) == 2
+
+## Alasan [g] tidak bisa masuk tangan kiri ("" = bisa). Aturan sama dengan Hands di launcher.
+func left_block(g: Dictionary) -> String:
+	if two_handed():
+		return Bridge.t("Pedang besar dipegang dua tangan: tangan kiri kosong")
+	if str(g.get("slot", "")) == "SHIELD":
+		return ""
+	if not bool(Bridge.session.get("dual", false)) or int(g.get("hands", 0)) != 1:
+		return Bridge.t("Pedang ganda khusus Swordsman")
+	var w := _gear(str(worn().get("WEAPON", "")))
+	if int(w.get("hands", 0)) != 1:
+		return Bridge.t("Pasang pedang satu tangan di tangan kanan dulu")
+	if str(w["id"]) == str(g["id"]):
+		return Bridge.t("Pedang ini sudah dipegang tangan kanan")
+	return ""
+
+## Setelah senjata utama berganti: tangan kiri dikosongkan bila isinya tidak cocok lagi (launcher melakukan hal yang sama).
+func _fix_hands(eq: Dictionary) -> void:
+	if not eq.has("SHIELD"):
+		return
+	var g := _gear(str(eq["SHIELD"]))
+	if not g.is_empty() and left_block(g) != "":
+		eq.erase("SHIELD")
+		hud.feed(Bridge.t("Tangan kiri dikosongkan") + ": " + str(g.get("name", "")))
+
+## Nilai [g] di satu slot: pedang di tangan kiri dihitung separuh.
+static func slot_score(g: Dictionary, slot: String) -> int:
+	return int(g.get("score", 0)) / (2 if slot == "SHIELD" and str(g.get("slot", "")) == "WEAPON" else 1)
+
+## Isi tangan kiri terbaik untuk senjata utama yang sedang dipakai.
+func best_left() -> Dictionary:
+	if two_handed():
+		return {}
+	var cur := str(worn().get("SHIELD", ""))
+	var best := _best("SHIELD")
+	if bool(Bridge.session.get("dual", false)):
+		for g in Bridge.session.get("gear", []):
+			if g is Dictionary and int(g.get("hands", 0)) == 1 and bool(g.get("usable", true)) and left_block(g) == "":
+				var d := slot_score(g, "SHIELD") - slot_score(best, "SHIELD")
+				if best.is_empty() or d > 0 or d == 0 and str(g["id"]) == cur:
+					best = g
+	return best
+
+## Pasangan tangan terbaik [kanan, kiri]: pedang besar sendirian, atau senjata satu tangan + perisai / pedang kedua (dihitung separuh).
+func best_hands() -> Array:
+	var eq := worn()
+	var top := {}          # senjata bukan pedang satu tangan (besar, tongkat, busur, ...)
+	var left := _best("SHIELD")
+	var swords := []
+	for g in Bridge.session.get("gear", []):
+		if not (g is Dictionary) or str(g.get("slot", "")) != "WEAPON" or not bool(g.get("usable", true)):
+			continue
+		var sc := int(g.get("score", 0)) * 2 + (1 if str(g["id"]) == str(eq.get("WEAPON", "")) else 0)
+		var hd := int(g.get("hands", 0))
+		if hd == 1:
+			swords.append([sc, g])
+		else:
+			var tot := sc + (int(left.get("score", 0)) * 2 if hd == 0 else 0)
+			if top.is_empty() or tot > int(top["t"]):
+				top = {"t": tot, "g": g, "l": left if hd == 0 else {}}
+	swords.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
+	if not swords.is_empty():
+		var l := left
+		var ls := int(left.get("score", 0)) * 2
+		if bool(Bridge.session.get("dual", false)) and swords.size() > 1 and (left.is_empty() or int(swords[1][1].get("score", 0)) > ls):
+			l = swords[1][1]
+			ls = int(l.get("score", 0))
+		if top.is_empty() or int(swords[0][0]) + ls > int(top["t"]):
+			return [swords[0][1], l]
+	return [top.get("g", {}), top.get("l", left)]
 
 ## Semua angka karakter dari satu rumus yang sama dengan launcher (CharacterState): atribut dasar + perlengkapan `eq` + poin `add`
 ## yang belum disimpan. Dipakai untuk status pemain, pratinjau perlengkapan, dan pratinjau pembagian poin.
@@ -993,12 +1221,13 @@ func derive(eq: Dictionary, add := {}) -> Dictionary:
 	for slot in eq:
 		var g = by_id.get(str(eq[slot]))
 		if g is Dictionary:
-			a += int(g.get("atk", 0))
-			d += int(g.get("def", 0))
+			var half := 2 if str(slot) == "SHIELD" and str(g.get("slot", "")) == "WEAPON" else 1      # pedang di tangan kiri
+			a += int(g.get("atk", 0)) / half
+			d += int(g.get("def", 0)) / half
 			var st = g.get("st", {})
 			if st is Dictionary:
 				for k in st:
-					t[k] = int(t.get(k, 0)) + int(st[k])
+					t[k] = int(t.get(k, 0)) + int(st[k]) / half
 	var m := int(s.get("statMul", 1))
 	var out := {
 		"atk": maxi(1, int((t["STR"] * 2 + t["DEX"] + a + t["INT"] * int(s.get("magic", 0))) * float(s.get("atkMul", 1.0)))),
@@ -1049,7 +1278,11 @@ func optimize_gear() -> void:
 		if best.is_empty() or str(best["id"]) == str(eq.get(slot, "")):
 			continue
 		eq[slot] = str(best["id"])
-		Bridge.report_event({"equip": str(best["id"])})
+		Bridge.report_event({"equip": str(best["id"]), "at": slot})
+		if slot == "WEAPON":
+			if str(eq.get("SHIELD", "")) == str(best["id"]):
+				eq.erase("SHIELD")
+			_fix_hands(eq)
 		n += 1
 	if n == 0:
 		hud.toast(Bridge.t("Perlengkapanmu sudah yang terbaik"))
@@ -1063,6 +1296,11 @@ func optimize_gear() -> void:
 
 ## Perlengkapan terbaik milik pemain untuk satu slot (kosong bila tidak ada yang bisa dipakai). Seri: yang sedang dipakai.
 func best_gear(slot: String) -> Dictionary:
+	if slot == "WEAPON" or slot == "SHIELD":
+		return best_hands()[0 if slot == "WEAPON" else 1]
+	return _best(slot)
+
+func _best(slot: String) -> Dictionary:
 	var best := {}
 	var cur := str(worn().get(slot, ""))
 	for g in Bridge.session.get("gear", []):
@@ -1537,6 +1775,8 @@ func _do_action() -> void:
 			talk_npc(str(_interact_item.get("nid", "")), _interact_item)
 		"ride":
 			ride(mount_out_id)
+		"bossdoor":
+			_ask_door()
 		"lore":
 			open_dialog(Bridge.t("Prasasti") + " · " + Areas.display_name(area_id), Bridge.t(str(_interact_item.get("text", ""))), [[Bridge.t("Tutup"), "", ""]], Callable())
 		"dock":
@@ -1941,6 +2181,7 @@ func _poll_service() -> void:
 	elif page is Dictionary:
 		var who: Dictionary = _npc["who"]
 		hud.call("show_dialog", str(who["name"]), str(page.get("text", "")), page.get("opts", []), who, str(page.get("input", "")), str(page.get("hint", "")))
+		hud.call("set_chips", page.get("chips", []))
 	else:
 		dialog_close()
 	var cmd = r.get("cmd")
@@ -2155,6 +2396,8 @@ func on_kill(m: Node3D) -> void:
 	if exp_now >= exp_next and int(player.get("level")) < 200:
 		_sync_t = 0.3      # launcher menghitung kenaikan level
 	quest_progress("KILL", str(rep["mob"]))
+	if in_dungeon():
+		_dungeon_kill(st)
 	hud.feed("+%d EXP   +%d Gold" % [rep["exp"], rep["col"]])
 	if drop != "" and not full:
 		var d = (Bridge.session.get("drops", {}) as Dictionary).get(drop)
@@ -2502,7 +2745,7 @@ func _check_interact() -> void:
 				interact_label += " · " + str(it["ent"]["title"]) if not it["ent"]["board"] else ""
 			_interact_action = str(it["action"])
 	interact_button = {"enter": "MASUK", "exit": "KELUAR", "desk": "BICARA", "room": "BUKA", "sleep": "TIDUR", "villa_desk": "BICARA", "villa": "BUKA", "cook": "MASAK", "bath": "MANDI", "storage": "BUKA", "food_small": "PESAN", "talk": "BICARA", "rest": "ISTIRAHAT", "food": "PESAN",
-		"bard": "DENGAR", "rumor": "DENGAR", "npc": "BICARA", "ride": "NAIK", "dock": "NAIK", "gather": "AMBIL", "find": "PERIKSA", "lore": "BACA"}.get(_interact_action, "MASUK")
+		"bard": "DENGAR", "rumor": "DENGAR", "npc": "BICARA", "ride": "NAIK", "dock": "NAIK", "gather": "AMBIL", "find": "PERIKSA", "lore": "BACA", "bossdoor": "BUKA"}.get(_interact_action, "MASUK")
 
 func _check_gates(delta: float) -> void:
 	if player.get("flying"):

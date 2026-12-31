@@ -5,6 +5,7 @@ extends Node3D
 const Chars = preload("res://scripts/chars.gd")
 const CharView = preload("res://scripts/charview.gd")
 const Vroid = preload("res://scripts/vroid.gd")
+const Arms = preload("res://scripts/arms.gd")
 
 ## model, sembunyikan, jarak, jeda serangan, kombo animasi, skill, warna, proyektil, kritikal
 const CLASSES := {
@@ -143,7 +144,7 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 	cls = str(s.get("cls", "KNIGHT")).to_upper()
 	if not CLASSES.has(cls):
 		cls = "KNIGHT"
-	cdata = CLASSES[cls]
+	cdata = Arms.merge(CLASSES[cls], cls, CharView.gear_look(s))
 	display = str(s.get("name", "Player"))
 	level = int(s.get("level", 1))
 	max_hp = maxi(1, int(s.get("maxHp", 100)))
@@ -211,7 +212,7 @@ func place_at(p: Vector3, face_yaw: float) -> void:
 # Efek tebasan (Rigmatik Sword Slash VFX, CC BY 4.0, rigmatik.com): jejak di senjata + percikan saat kena
 # ---------------------------------------------------------------------------
 const VFX := "res://addons/rigmatik_sword_slash_vfx/"
-const WEAPON_HINTS := ["Sword", "Axe", "Staff", "Wand", "Knife", "Crossbow", "Mug"]
+const WEAPON_HINTS := ["Sword", "Axe", "Staff", "Wand", "Knife", "Crossbow", "Mug", "Mace", "Hammer", "Whip"]
 ## jejak tebasan dasar & warna per kelas
 const CLASS_TRAIL := {
 	"SWORDSMAN": ["sword_slash", Color(0.75, 0.9, 1.0)], "KNIGHT": ["sword_slash", Color(1.0, 0.88, 0.5)],
@@ -316,7 +317,7 @@ static func trail_for(col: Color) -> String:
 
 func _class_trail(gain := 1.0) -> void:
 	var ct: Array = CLASS_TRAIL.get(cls, ["sword_slash", Color(0.8, 0.9, 1.0)])
-	slash_trail(str(ct[0]), ct[1], gain)
+	slash_trail("sword_slash" if is_melee() and cls in ["MAGE", "CLERIC"] else str(ct[0]), ct[1], gain)
 
 func is_melee() -> bool:
 	return str(cdata["shot"]) == ""
@@ -325,7 +326,21 @@ func is_melee() -> bool:
 # Per frame
 # ---------------------------------------------------------------------------
 
+## Black Knight kuat dalam duel: bila hanya satu musuh di dekatnya, serangan dan (separuhnya) tahanan naik mengikuti level.
+var _duel_t := 0.0
+func _update_duel(delta: float) -> void:
+	_duel_t -= delta
+	if _duel_t > 0.0:
+		return
+	_duel_t = 0.4
+	var d := float(Bridge.session.get("duel", 0.0))
+	if d <= 0.0 or not alive or combat_t <= 0.0:
+		return
+	if (main.call("monsters_near", position, 14.0) as Array).size() == 1:
+		add_buff("Duel", Color(0.70, 0.52, 1.0), 1.2, d, d * 0.5, "duel")
+
 func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
+	_update_duel(delta)
 	attack_cd -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	_skill_t = maxf(_skill_t - delta, 0.0)
@@ -766,7 +781,7 @@ func attack() -> void:
 	var names: Array = cdata["combo"]
 	Chars.play_any(anim, [names[step], names[0]], 0.06, 1.35, true)
 	_class_trail(1.0 if step < 2 else 1.6)
-	var mul := 1.0 if step < 2 else 1.5
+	var mul := (1.0 if step < 2 else 1.5) * float(cdata.get("pow", 1.0))
 	var col: Color = cdata["col"]
 	if is_melee():
 		_later(0.2, func():
@@ -849,6 +864,8 @@ func _sfx() -> Node3D:
 	return _fxn
 
 ## Jalankan koreografi skill [id]. Tiap pukulan memanggil hit(n): 1/n dari damage total ke semua sasaran.
+var _cast_tier := 0        # tingkat gulungan yang sedang dilepas (3 Bintang, 4 Surgawi, 5 Dewa)
+
 func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: float, col: Color, is_self: bool, eff: String, ev: float, nm: String, crit := false, count := 1) -> void:
 	# skill satu target yang sudah naik level ikut mengenai monster terdekat di sekitarnya
 	var extra: Array = _more_targets(target, count - 1) if r_m <= 0.0 and target else []
@@ -879,6 +896,9 @@ func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: floa
 			st["done"] = true
 			_support(eff, ev, nm, col, list, st["dealt"])
 	_sfx().call("play", id, {"target": target, "center": center, "r": r_m, "col": col, "hit": hit, "extra": extra})
+	if _cast_tier >= 3:
+		_sfx().call("tier_glow", _cast_tier, position if is_self or r_m <= 0.0 else center, col)
+	_cast_tier = 0
 	_skill_t = maxf(_skill_t, busy + 1.2)
 	if id.begins_with("BASIC_"):
 		_basic_t = maxf(_basic_t, busy + 1.2)
@@ -997,6 +1017,8 @@ func refresh_from(s: Dictionary) -> void:
 
 ## Sembunyikan helm/perisai pada model pemain (hanya tampilan).
 func apply_hidden(hidden: Array) -> void:
+	cdata = Arms.merge(CLASSES[cls], cls, CharView.gear_look(Bridge.session))
+	_weapon = null       # jejak tebasan mencari senjata yang baru
 	CharView.apply_hidden(model, cdata["hide"], hidden)
 
 func face_point(p: Vector3) -> void:
@@ -1098,7 +1120,9 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 	_start_cd(d, 6.0)
 	slash_trail(trail_for(col), col, 1.8)
 	fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
-	_cast_fx(str(d.get("id", "")), target, center, r_m, mul, col, is_self, eff, ev, nm, false, maxi(1, int(d.get("n", 1))))
+	_cast_tier = int(d.get("tier", 0))
+	var fxid := str(d.get("fx", ""))
+	_cast_fx(fxid if fxid != "" else str(d.get("id", "")), target, center, r_m, mul, col, is_self, eff, ev, nm, false, maxi(1, int(d.get("n", 1))))
 
 ## Monster terdekat dari target utama (paling jauh 9 m), untuk skill yang mengenai 3 atau 5 monster.
 func _more_targets(t: Node3D, n: int) -> Array:
@@ -1368,7 +1392,7 @@ var want_block := false
 var blocking := false
 var guard_cd := 0.0
 var _ward: MeshInstance3D = null
-var _frozen := false       # pose tangkis Swordsman sedang ditahan (animasi berhenti)
+var _frozen := false       # pose tangkis senjata dua tangan sedang ditahan (animasi berhenti)
 ## Batas tahan per kelas: bagian dari HP maksimal, ditambah 60% DEF. Knight tanpa perisai hanya 65%.
 const BLOCK := {"KNIGHT": 0.16, "SWORDSMAN": 0.12, "CLERIC": 0.11, "MAGE": 0.11, "ASSASSIN": 0.09, "ARCHER": 0.08}
 
@@ -1399,10 +1423,10 @@ func _update_block(delta: float) -> void:
 			Chars.play_any(anim, ["2H_Melee_Idle", "Idle"], 0.18)
 	_show_ward(delta)
 
-## Pedang dua tangan melintang di depan badan (satu saat dari ayunan putar); kelas lain mengangkat tangan kiri.
+## Senjata dua tangan melintang di depan badan (satu saat dari ayunan putar); yang lain mengangkat tangan kiri.
 func _block_pose() -> void:
 	const CROSS := "2H_Melee_Attack_Spin"
-	if cls != "SWORDSMAN" or not anim.has_animation(CROSS):
+	if not str(cdata.get("style", "")) in ["GREAT", "AXE2", "HAMMER2"] or not anim.has_animation(CROSS):
 		Chars.play_any(anim, ["Blocking", "Block"], 0.1)
 	elif anim.current_animation != CROSS or anim.current_animation_position > 0.2:
 		anim.play(CROSS, 0.1, 0.0)

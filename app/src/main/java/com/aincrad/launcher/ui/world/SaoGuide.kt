@@ -281,7 +281,7 @@ data class SecretActions(
 /** Daftar gulungan skill di Guru Kelas: beli/pelajari & pasang ke tombol SKILL 2. */
 @Composable
 internal fun ScrollShop(character: CharacterState, actions: SecretActions) {
-    val list = com.aincrad.launcher.domain.model.ScrollSkill.entries.filter { !it.isJob && (!it.secret || it.name in character.learnedScrolls) }
+    val list = com.aincrad.launcher.domain.model.ScrollSkill.entries.filter { !it.isJob && (it.name in character.learnedScrolls || !it.secret && it.scrollFor(character)) }.sortedBy { it.tier?.ordinal }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         list.forEach { sk ->
             val learned = sk.name in character.learnedScrolls
@@ -301,7 +301,7 @@ internal fun ScrollShop(character: CharacterState, actions: SecretActions) {
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("${sk.label} · ${sk.element.label}", style = SaoTypography.chip, color = Color.White)
+                    Text("${sk.label} · ${com.aincrad.launcher.ui.i18n.tr(sk.tier?.label ?: sk.element.label)}", style = SaoTypography.chip, color = Color.White)
                     Text(
                         "${sk.description} MP ${sk.mpCost} · CD ${sk.cooldown.toInt()} dtk · LV ${sk.level}",
                         style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.7f),
@@ -312,6 +312,7 @@ internal fun ScrollShop(character: CharacterState, actions: SecretActions) {
                     active -> Triple("DIPASANG", Color(0xFF66BB6A), false)
                     learned -> Triple("PASANG", Color(0xFF81D4FA), true)
                     character.level < sk.level -> Triple("LV ${sk.level}", Color.Gray, false)
+                    sk.diamond > 0 -> Triple(formatAmount(sk.diamond) + " D", Color(0xFF80DEEA), character.diamond >= sk.diamond)
                     else -> Triple(formatAmount(sk.price) + " G", Color(0xFFFFD54F), character.col >= sk.price)
                 }
                 Text(
@@ -352,8 +353,8 @@ internal fun ClassMasterTabs(character: CharacterState, onAdvance: () -> Unit, a
 }
 
 /**
- * Secret Job Dark Knight di dialog Ksatria Hitam Zarek (Pelabuhan Hujung Galuh):
- * selesaikan 3 Special Story → ujian ingatan (kuis) → bangkit sebagai Dark Knight (hybrid maks 3 kelas).
+ * Secret Job Black Knight di dialog Ksatria Hitam Zarek (Pelabuhan Hujung Galuh):
+ * selesaikan 3 Special Story → ujian ingatan (kuis) → bangkit sebagai Black Knight (hybrid 2 kelas).
  */
 @Composable
 internal fun DarkKnightTrial(character: CharacterState, actions: SecretActions) {
@@ -373,7 +374,7 @@ internal fun DarkKnightTrial(character: CharacterState, actions: SecretActions) 
             .border(1.dp, Color(0xFFB388FF), RoundedCornerShape(8.dp))
             .padding(10.dp),
     ) {
-        Text("SECRET JOB · DARK KNIGHT", style = SaoTypography.chip, color = Color(0xFFB388FF))
+        Text("SECRET JOB · BLACK KNIGHT", style = SaoTypography.chip, color = Color(0xFFB388FF))
         when (character.secretStage) {
             0 -> {
                 if (done < chain.size) {
@@ -445,7 +446,7 @@ private fun SecretAwaken(character: CharacterState, onAwaken: (List<com.aincrad.
     var picked by remember { mutableStateOf(listOf<com.aincrad.launcher.domain.model.CharClass>()) }
     val base = character.charClass
     Text(
-        "\"Kau lulus. Dark Knight menggabungkan sampai ${sc.MAX_CLASSES} kelas. Pilih hingga ${sc.MAX_CLASSES - 1} kelas tambahan.\"",
+        "\"Kau lulus. Black Knight menggabungkan ${sc.MAX_CLASSES} kelas. EXP naik level 2x, poin mahir 2,5x, kuat dalam duel. Pilih ${sc.MAX_CLASSES - 1} kelas tambahan.\"",
         style = SaoTypography.itemCaption, color = Color.White,
     )
     Text(
@@ -483,7 +484,7 @@ private fun SecretAwaken(character: CharacterState, onAwaken: (List<com.aincrad.
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (ready) "BANGKIT: DARK KNIGHT (" + (listOf(base) + picked).joinToString("/") { it.label } + ")" else "PILIH KELAS & PENUHI SYARAT",
+            if (ready) "BANGKIT: BLACK KNIGHT (" + (listOf(base) + picked).joinToString("/") { it.label } + ")" else "PILIH KELAS & PENUHI SYARAT",
             style = SaoTypography.chip, color = Color.White, maxLines = 1,
         )
     }

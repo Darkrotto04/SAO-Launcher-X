@@ -56,7 +56,7 @@ object World3dSync {
                     k.has("sellGear") -> k.getJSONArray("sellGear").let { a -> for (i in 0 until a.length()) repo.sellEquipment(a.getString(i)) }
                     k.has("stat") -> k.getJSONObject("stat").let { o -> repo.allocateStats(StatType.entries.associateWith { o.optInt(it.name, 0) }) }
                     k.has("statReset") -> repo.resetStats()
-                    k.has("equip") -> repo.equip(k.getString("equip"))
+                    k.has("equip") -> repo.equip(k.getString("equip"), EquipSlot.entries.firstOrNull { it.name == k.optString("at") })
                     k.has("unequip") -> EquipSlot.entries.firstOrNull { it.name == k.getString("unequip") }?.let { repo.unequip(it) }
                     k.has("hide") -> k.getJSONObject("hide").let { repo.setPartHidden(it.optString("slot"), it.optBoolean("on")) }
                     k.has("slot") -> k.getJSONObject("slot").let { sl ->

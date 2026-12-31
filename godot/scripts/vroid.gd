@@ -269,12 +269,12 @@ var _arms: Array = []
 var _bow: Node3D = null
 const ARM_UNIT := 0.53     # skala slot tangan terhadap meter
 
-func _forge(mi: MeshInstance3D, id: String, rarity: String) -> void:
+func _forge(mi: MeshInstance3D, id: String, rarity: String, icon := "") -> void:
 	var nm := str(mi.name)
-	var key := id + "|" + rarity
+	var key := id + "|" + rarity + "|" + icon
 	if mi.get_meta("forge", "") == key:
 		return
-	var form := Weapons.form_of(nm, id)
+	var form := Weapons.form_of(nm, id, icon)
 	var mesh := Weapons.baked(form, Weapons.theme_of(id, rarity) if id != "" else "STEEL", float(Weapons.FORMS[nm][1]) / ARM_UNIT)
 	if mesh == null:
 		_slim_handle(mi)
@@ -304,6 +304,61 @@ func set_arms(eq: Dictionary) -> void:
 		var e: Array = eq.get("SHIELD" if str(a.name).contains("Shield") else "WEAPON", ["", "COMMON"])
 		_forge(a, str(e[0]), str(e[1]))
 
+## Isi kedua tangan mengikuti senjata yang dipakai (arms.gd): simpul yang belum ada dibuat, yang lain disembunyikan.
+## Dipanggil dua kali: sebelum pewarnaan (membuat) dan sesudahnya (menampilkan).
+const Arms = preload("res://scripts/arms.gd")
+var _quiver: Node3D = null
+
+func hold(gl: Dictionary, hidden: Array) -> void:
+	var st := Arms.style_of(gl)
+	if st == "":
+		return
+	var s: Dictionary = Arms.STYLE[st]
+	var want := {}
+	var w := [str(gl.get("id:WEAPON", "")), str(gl.get("WEAPON", "COMMON")), str(gl.get("icon:WEAPON", ""))]
+	var o := [str(gl.get("id:SHIELD", "")), str(gl.get("SHIELD", "COMMON")), str(gl.get("icon:SHIELD", ""))]
+	if str(s["r"]) != "":
+		want[str(s["r"])] = [slot_r] + w
+	if str(s["l"]) != "":
+		want[str(s["l"])] = [slot_l] + (o if st == "DUAL" else w)
+	elif gl.has("SHIELD"):
+		var on := Arms.off_node(o[2])
+		if on != "" and not (hidden.has("SHIELD") and on == "Round_Shield"):
+			want[on] = [slot_l] + o
+	for nm in want:
+		var e: Array = want[nm]
+		var mi: MeshInstance3D = null
+		for sl in [slot_r, slot_l]:
+			for c in sl.get_children():
+				if str(c.name) == nm and c is MeshInstance3D:
+					mi = c
+		if mi == null:
+			mi = MeshInstance3D.new()
+			mi.name = nm
+			(e[0] as Node3D).add_child(mi)
+			_arms.append(mi)
+		_forge(mi, e[1], e[2], e[3])
+	for sl in [slot_r, slot_l]:
+		for c in sl.get_children():
+			if c is Node3D:
+				(c as Node3D).visible = want.has(str(c.name))
+	_two_handed = st in Arms.TWO
+	# tabung panah menempel di punggung
+	var q: bool = gl.has("SHIELD") and o[2] == "eq_quiver"
+	if q and _quiver == null:
+		var at := BoneAttachment3D.new()
+		at.bone_name = "J_Bip_C_UpperChest"
+		sk.add_child(at)
+		_quiver = MeshInstance3D.new()
+		_quiver.name = "Quiver"
+		at.add_child(_quiver)
+	if _quiver:
+		_quiver.visible = q
+		if q:
+			(_quiver as MeshInstance3D).mesh = Weapons.baked("Quiver0", Weapons.theme_of(o[0], o[1]), 0.62)
+			_quiver.transform = Transform3D(Basis(Vector3(0, 0, 1), -0.42), Vector3(-0.06, 0.02, -0.175 - (0.035 if cape and cape.visible else 0.0)))
+var _two_handed := false
+
 ## Gagang senjata KayKit dibuat untuk tangan kartun: terlalu tebal, dan gagang pedang besar terlalu pendek untuk
 ## dua tangan. Vertex gagang dirampingkan; gagang pedang besar dipanjangkan ke atas (animasi KayKit menaruh
 ## tangan kanan di ujung bawah dan tangan kiri di dekat pelindung).
@@ -314,7 +369,7 @@ const HANDLE := {
 	"2H_Staff": [0.60, 0.12, -9.0, 0.68, 0.0], "1H_Wand": [0.25, 0.09, -9.0, 0.70, 0.0], "Knife": [0.06, 0.08, -9.0, 0.70, 0.0], "Knife_Offhand": [0.06, 0.08, -9.0, 0.70, 0.0],
 }
 ## letak tangan kiri di gagang (ruang senjata)
-const LEFT_GRIP := {"2H_Sword": 0.27, "2H_Axe": 0.40, "2H_Staff": 0.40}
+const LEFT_GRIP := {"2H_Sword": 0.27, "2H_Axe": 0.40, "2H_Hammer": 0.40, "2H_Staff": 0.40}
 static var _slim := {}
 
 func _slim_handle(mi: MeshInstance3D) -> void:
@@ -991,6 +1046,8 @@ func _two_hands(now: String) -> void:
 	for c in slot_r.get_children():
 		if LEFT_GRIP.has(str(c.name)) and (c as Node3D).visible:
 			w = c
+	if w and str(w.name) != "2H_Sword" and _holding(slot_l):
+		w = null      # tangan kiri memegang orb atau kitab
 	var want := 1.0 if w and now.contains("2H") and not now.contains("Ranged") and tuck < 0.3 and (astride < 0.3 or _ride_act > 0.6) and sheath < 0.3 else 0.0
 	_two = move_toward(_two, want, 0.12)
 	if w == null or _two <= 0.01:

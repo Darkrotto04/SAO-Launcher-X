@@ -162,9 +162,9 @@ const AREAS := {
 	},
 	"DUNGEON": {
 		"name": "Labirin Kobold", "lv": [26, 36], "biome": "dungeon", "amp": 0.0, "trees": 0.0, "flowers": 0.0,
-		"mood": "Labirin batu. Kobold Overlord menunggu di ruang utara.",
+		"mood": "Labirin batu. Kobold Overlord menunggu di balik pintu besar.",
 		"zones": [["Lorong Luar", 0.50, 0.75, "kobold", 0.2], ["Lorong Tengah", 0.45, 0.55, "kobold", 0.55], ["Ruang Penjaga", 0.50, 0.38, "kobold", 0.9]],
-		"bosses": [["Kobold Overlord", "chief", 0.5, 0.08, 2, "u_overlord_cleaver"]],
+		"bosses": [["Penjaga Labirin", "kobold", 0.30, 0.75, 1, "u_maze_key"], ["Sentinel Kobold", "kobold", 0.65, 0.55, 1, "u_sentinel_plate"], ["Penyihir Kobold", "kobold", 0.29, 0.37, 1, "u_hex_rod"], ["Kobold Overlord", "chief", 0.5, 0.08, 2, "u_overlord_cleaver"]],
 		"hub": [0.925, 0.85],
 	},
 	# ----------------------------------------------------------- Floor 2: Medang
@@ -212,7 +212,7 @@ const AREAS := {
 	},
 	"LABYRINTH2": {
 		"name": "Labirin Taurus", "lv": [46, 52], "biome": "dungeon", "tone": "red", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
-		"mood": "Labirin batu merah bergema derap kaki. Asterion menunggu di ruang utara.",
+		"mood": "Labirin batu merah bergema derap kaki. Asterion menunggu di balik pintu besar.",
 		"zones": [["Lorong Luar", 0.55, 0.75, "taurus", 0.2], ["Lorong Tengah", 0.45, 0.55, "taurus", 0.55], ["Ruang Penjaga", 0.55, 0.35, "taurus", 0.9]],
 		"bosses": [["Penjaga Gerbang Taurus", "taurus", 0.25, 0.75, 1, "u_gatekeeper_helm"], ["Taurus Berzirah", "taurus", 0.65, 0.55, 1, "u_bull_plate"], ["Dukun Taurus", "taurus", 0.25, 0.35, 1, "u_taurus_tome"], ["Asterion, Raja Taurus", "taurus_king", 0.5, 0.08, 2, "u_asterion_axe"]],
 		"hub": [0.925, 0.85],
@@ -261,7 +261,7 @@ const AREAS := {
 	},
 	"LABYRINTH3": {
 		"name": "Labirin Akar", "lv": [66, 72], "biome": "dungeon", "tone": "root", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
-		"mood": "Labirin batu berlumut dililit akar raksasa. Nerius menunggu di ruang utara.",
+		"mood": "Labirin batu berlumut dililit akar raksasa. Nerius menunggu di balik pintu besar.",
 		"zones": [["Lorong Luar", 0.55, 0.75, "golem", 0.2], ["Lorong Tengah", 0.45, 0.55, "dark_elf", 0.55], ["Ruang Penjaga", 0.55, 0.35, "golem", 0.9]],
 		"bosses": [["Penjaga Akar", "golem", 0.25, 0.75, 1, "u_root_helm"], ["Druid Peri Gelap", "dark_elf", 0.65, 0.55, 1, "u_druid_tome"], ["Golem Lumut Purba", "golem", 0.25, 0.35, 1, "u_moss_mail"], ["Nerius, Raja Treant", "nerius", 0.5, 0.08, 2, "u_nerius_staff"]],
 		"hub": [0.925, 0.85],
@@ -311,7 +311,7 @@ const AREAS := {
 	},
 	"LABYRINTH4": {
 		"name": "Labirin Pasang", "lv": [94, 102], "biome": "dungeon", "tone": "tide", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
-		"mood": "Labirin karang biru yang bergema suara ombak. Thalassa menunggu di ruang utara.",
+		"mood": "Labirin karang biru yang bergema suara ombak. Thalassa menunggu di balik pintu besar.",
 		"zones": [["Lorong Luar", 0.55, 0.75, "turtle", 0.2], ["Lorong Tengah", 0.45, 0.55, "sahagin", 0.55], ["Ruang Penjaga", 0.55, 0.35, "serpent", 0.9]],
 		"bosses": [["Penjaga Pasang", "turtle", 0.25, 0.75, 1, "u_tideguard_shield"], ["Penyihir Pasang", "sahagin", 0.65, 0.55, 1, "u_tidemage_orb"], ["Ular Palung", "serpent", 0.25, 0.35, 1, "u_abyss_mail"], ["Thalassa, Ratu Pasang", "thalassa", 0.5, 0.08, 2, "u_thalassa_greatsword"]],
 		"hub": [0.925, 0.85],
@@ -361,7 +361,7 @@ const AREAS := {
 	},
 	"LABYRINTH5": {
 		"name": "Labirin Kenangan", "lv": [154, 162], "biome": "dungeon", "tone": "ash", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
-		"mood": "Lorong candi yang menyimpan ingatan kerajaan. Malvegar menunggu di ruang utara.",
+		"mood": "Lorong candi yang menyimpan ingatan kerajaan. Malvegar menunggu di balik pintu besar.",
 		"zones": [["Lorong Luar", 0.55, 0.75, "arwah", 0.2], ["Lorong Tengah", 0.45, 0.55, "dwarapala", 0.55], ["Ruang Penjaga", 0.55, 0.35, "magma", 0.9]],
 		"bosses": [["Penjaga Kenangan", "dwarapala", 0.25, 0.75, 1, "u_memory_shield"], ["Tangis Tambora", "arwah", 0.65, 0.55, 1, "u_weeping_orb"], ["Komodo Purba", "komodo", 0.25, 0.35, 1, "u_primal_mail"], ["Malvegar, Raja Abu", "malvegar", 0.5, 0.08, 2, "u_malvegar_staff"]],
 		"hub": [0.925, 0.85],
@@ -411,7 +411,7 @@ const AREAS := {
 	},
 	"LABYRINTH6": {
 		"name": "Labirin Roda Waktu", "lv": [114, 122], "biome": "dungeon", "tone": "clock", "amp": 0.0, "trees": 0.0, "flowers": 0.0, "grass": 0.0,
-		"mood": "Lorong di dalam jam semesta. Batara Kala menunggu di ruang utara, menelan detik demi detik.",
+		"mood": "Lorong di dalam jam semesta. Batara Kala menunggu di balik pintu besar, menelan detik demi detik.",
 		"zones": [["Lorong Detik", 0.55, 0.75, "wayang", 0.2], ["Lorong Menit", 0.45, 0.55, "lontar", 0.55], ["Lorong Abad", 0.55, 0.35, "buto", 0.9]],
 		"bosses": [["Penjaga Detik", "wayang", 0.25, 0.75, 1, "u_second_dagger"], ["Penjaga Menit", "pasir", 0.65, 0.55, 1, "u_minute_mail"], ["Penjaga Abad", "buto", 0.25, 0.35, 1, "u_century_ring"], ["Batara Kala, Penelan Waktu", "kala", 0.5, 0.08, 2, "u_kala_greatsword"]],
 		"hub": [0.925, 0.85],

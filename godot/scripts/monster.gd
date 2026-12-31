@@ -679,7 +679,7 @@ func take_damage(amount: int, crit: bool, from: Vector3) -> bool:
 		alive = false
 		state = "dead"
 		dead_t = 0.0
-		respawn_in = 1e9 if summoned else 90.0 if rank == 2 else (45.0 if rank == 1 else 18.0)
+		respawn_in = 1e9 if summoned or stats.has("sid") else 90.0 if rank == 2 else (45.0 if rank == 1 else 18.0)
 		hp_bar.visible = false
 		name_label.visible = false
 		_play(["Death_A", "Death_B"], 0.1, 1.0, true)

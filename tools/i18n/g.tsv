@@ -14,19 +14,19 @@ Taring di Kegelapan	Fangs in the Dark
 Serigala Whisper Woods melolong saat bulan hitam. Tumbangkan 12 serigala.	Whisper Woods wolves howl under the black moon. Take down 12 wolves.
 Raja Bawah Tanah	King Below
 Turun ke Labirin Kobold dan kalahkan Kobold Overlord. Hanya yang menaklukkan kegelapan layak memikulnya.	Descend into the Kobold Labyrinth and defeat the Kobold Overlord. Only one who conquers the dark may bear it.
-SECRET JOB · DARK KNIGHT	SECRET JOB · DARK KNIGHT
+SECRET JOB · BLACK KNIGHT	SECRET JOB · BLACK KNIGHT
 ⚔ Kegelapan tunduk padamu: {0}.	⚔ The darkness bows to you: {0}.
 \"Selesaikan ketiga Special Story-ku ({0}/{1}). Setelah itu, ujian terakhir menunggumu.\"	\"Complete my three Special Stories ({0}/{1}). Then the final trial awaits you.\"
 \"Kau telah menaklukkan kegelapan Floor 1. Siap menghadapi ujian terakhir?\"	\"You have conquered the darkness of Floor 1. Ready for the final trial?\"
 TERIMA UJIAN TERAKHIR	ACCEPT THE FINAL TRIAL
 \"Ujian Ingatan Aincrad. Jawab semuanya dengan benar ({0}/{1}).\"	\"Trial of Aincrad's Memory. Answer everything correctly ({0}/{1}).\"
-\"Kau lulus. Dark Knight menggabungkan sampai {0} kelas. Pilih hingga {1} kelas tambahan.\"	\"You passed. The Dark Knight combines up to {0} classes. Pick up to {1} extra classes.\"
-BANGKIT: DARK KNIGHT ({0})	AWAKEN: DARK KNIGHT ({0})
+\"Kau lulus. Black Knight menggabungkan {0} kelas. EXP naik level 2x, poin mahir 2,5x, kuat dalam duel. Pilih {1} kelas tambahan.\"	\"You passed. The Black Knight combines {0} classes. Levelling needs 2x EXP, 2.5x proficiency points, strong in duels. Pick {1} extra class.\"
+BANGKIT: BLACK KNIGHT ({0})	AWAKEN: BLACK KNIGHT ({0})
 Apa nama Secret Job yang ditawarkan Ksatria Hitam?	What is the Secret Job offered by the Black Knight?
 Dark Requiem	Dark Requiem
-Skill rahasia Dark Knight: gelombang kegelapan menebas semua musuh di sekitar.	Dark Knight secret skill: a wave of darkness slashes all nearby enemies.
-Aura Dark Knight	Dark Knight Aura
-Dark Knight ({0})	Dark Knight ({0})
+Skill rahasia Black Knight: gelombang kegelapan menebas semua musuh di sekitar.	Black Knight secret skill: a wave of darkness slashes all nearby enemies.
+Aura Black Knight	Black Knight Aura
+Black Knight ({0})	Black Knight ({0})
 KELAS RAHASIA BANGKIT!\nKamu sekarang {0}.\nSkill rahasia Dark Requiem terpasang di SKILL 2.	SECRET JOB AWAKENED!\nYou are now {0}.\nSecret skill Dark Requiem is set in SKILL 2.
 Gabungan {0} kelas, semua atribut +{1}, ATK/DEF +10%	{0} classes combined, all attributes +{1}, ATK/DEF +10%
 Selesaikan\n\"{0}\"	Finish\n\"{0}\"
@@ -48,3 +48,52 @@ DEF +22% selama 10 menit.	DEF +22% for 10 minutes.
 ATK +25% selama 15 menit.	ATK +25% for 15 minutes.
 DEF +30% selama 15 menit.	DEF +30% for 15 minutes.
 Bangkit di tempat saat tumbang, dengan HP dan MP penuh.	Rise on the spot when you fall, with full HP and MP.
+Pedang besar dua tangan; tangan kiri tidak bisa dipakai.	Two-handed greatsword; the left hand stays empty.
+Pedang besar dipegang dua tangan. Ganti dulu dengan senjata satu tangan.	A greatsword needs both hands. Switch to a one-handed weapon first.
+Pedang ganda khusus Swordsman.	Dual swords are for Swordsmen only.
+Pedang ganda butuh pedang satu tangan di tangan kanan.	Dual swords need a one-handed sword in the right hand.
+Pedang ini sudah dipegang tangan kanan.	This sword is already in the right hand.
+Dua tebasan menyilang ke satu musuh.	Two crossing cuts on one enemy.
+Tarian pedang sabit bulan ke satu musuh.	A crescent-moon sword dance on one enemy.
+Pusaran pedang berbentuk teratai menebas semua musuh di sekeliling.	A lotus-shaped whirl of blades cuts every enemy around you.
+Menerjang secepat kilat, target pingsan 1,2 detik.	Charge like lightning; the target is stunned for 1.2 seconds.
+Rentetan tebasan naga menghujani area target.	A stream of dragon slashes rains on the target area.
+Keris pusaka membelah langit; 15% damage menjadi HP.	The heirloom keris splits the sky; 15% of the damage becomes HP.
+Hantaman perisai raksasa, target pingsan 1,8 detik.	A titan's shield blow stuns the target for 1.8 seconds.
+Menghantam bumi seberat gunung; musuh sekitar melambat 4 detik.	Strike the earth with a mountain's weight; nearby enemies are slowed for 4 seconds.
+Pedang raja turun dari langit, musuh pingsan 1,8 detik.	The king's sword falls from the sky and stuns enemies for 1.8 seconds.
+Arca raksasa bangkit: semua musuh terpancing dan DEF +35%.	A giant statue awakens: all enemies are taunted and DEF +35%.
+Tusukan senyap dari balik bayangan.	A silent stab from the shadows.
+Hujan jarum beracun di area target.	A rain of poisoned needles on the target area.
+Bayangan-bayangan menyayat satu musuh; 12% damage menjadi HP.	Mirages slash one enemy; 12% of the damage becomes HP.
+Seratus belati terbang ke segala arah.	A hundred daggers fly in every direction.
+Gerhana menelan area target, lalu semua di dalamnya dieksekusi.	An eclipse swallows the target area, then everyone inside is executed.
+Panah secepat elang ke satu musuh.	An arrow as swift as a falcon at one enemy.
+Panah-panah komet membekukan langkah musuh 3 detik.	Comet arrows slow enemies for 3 seconds.
+Langit menurunkan hujan panah di area luas.	The sky pours arrows over a wide area.
+Panah Garuda membakar langit, musuh pingsan 1,5 detik.	The Garuda arrow sets the sky ablaze and stuns enemies for 1.5 seconds.
+Badai petir melompat dari musuh ke musuh.	A lightning storm leaps from enemy to enemy.
+Zaman es turun di sekeliling; musuh melambat 5 detik.	An ice age falls around you; enemies are slowed for 5 seconds.
+Komet api menghantam area target.	A burning comet slams into the target area.
+Bintang runtuh menghapus area target, musuh pingsan 1,5 detik.	A falling star erases the target area and stuns enemies for 1.5 seconds.
+Percikan cahaya suci menghukum satu musuh.	A spark of holy light punishes one enemy.
+Ledakan sayap malaikat; pulihkan 12% HP.	A burst of angel wings; recover 12% HP.
+Salib surgawi menyala di sekeliling; pulihkan 18% HP.	A heavenly cross blazes around you; recover 18% HP.
+Cahaya para dewata menyapu musuh dan memulihkan 35% HP.	The light of the gods sweeps enemies away and recovers 35% HP.
+Menerjang seperti taring iblis, target pingsan 1 detik.	Lunge like a demon's fang; the target is stunned for 1 second.
+Bulan darah menyayat satu musuh; 20% damage menjadi HP.	The blood moon slashes one enemy; 20% of the damage becomes HP.
+Gerbang jurang terbuka di sekeliling; musuh melambat 4 detik.	The gate of the abyss opens around you; enemies are slowed for 4 seconds.
+Murka penelan waktu melahap semua di sekeliling; 20% damage menjadi HP.	The wrath of the time eater devours everything around you; 20% of the damage becomes HP.
+Bumi	Earth
+Langit	Sky
+Bintang	Star
+Surgawi	Celestial
+Pedang	Sword
+Penjaga	Guardian
+Bayangan	Shadow
+Panah	Bow
+Sihir	Magic
+Suci	Holy
+Iblis	Demon
+Gulungan ini khusus {0}.	This scroll is for {0} only.
+Diamond tidak cukup (butuh {0}).	Not enough Diamonds (need {0}).

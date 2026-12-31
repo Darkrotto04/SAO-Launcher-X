@@ -22,6 +22,24 @@ val CharClass.element: Element
         CharClass.CLERIC -> Element.HOLY
     }
 
+/** Tingkat gulungan skill langka. Tingkat Dewa hanya dijual dengan Diamond. */
+enum class ScrollTier(val label: String, val color: Long) {
+    EARTH("Bumi", 0xFFC8A070), SKY("Langit", 0xFF64B5F6), STAR("Bintang", 0xFFB388FF), HEAVEN("Surgawi", 0xFFFFD54F), GOD("God Tier", 0xFFFF6E6E)
+}
+
+/** Jalur gulungan: siapa yang bisa mempelajarinya. Black Knight membuka jalur kedua kelasnya, ditambah jalur Iblis. */
+enum class ScrollPath(val label: String, val who: String, vararg val classes: CharClass) {
+    SWORD("Pedang", "Swordsman & Knight", CharClass.SWORDSMAN, CharClass.KNIGHT),
+    GUARD("Penjaga", "Knight", CharClass.KNIGHT),
+    THIEF("Bayangan", "Assassin", CharClass.ASSASSIN),
+    ARCHER("Panah", "Archer", CharClass.ARCHER),
+    MAGE("Sihir", "Mage", CharClass.MAGE),
+    CLERIC("Suci", "Cleric", CharClass.CLERIC),
+    DEMON("Iblis", "Black Knight");
+
+    fun open(c: CharacterState): Boolean = if (this == DEMON) c.isSecretClass else c.gearClasses().any { it in classes }
+}
+
 /**
  * Skill kedua yang dipelajari dari gulungan (dibeli di Guru Kelas).
  * radius 0 = satu target; selfCentered = meledak di sekitar pemain.
@@ -43,14 +61,52 @@ enum class ScrollSkill(
     val rank: Int = 0,
     val effect: JobEffect = JobEffect.NONE,
     val effectValue: Float = 0f,
+    /** Gulungan: jalur kelas yang boleh mempelajarinya, tingkat kelangkaan, harga Diamond (0 = dibeli dengan Gold). */
+    val path: ScrollPath? = null,
+    val tier: ScrollTier? = null,
+    val diamond: Long = 0,
+    /** Koreografi 3D yang dipakai (skillfx.gd); kosong = id skill ini. */
+    val fx: String = "",
 ) {
-    GALE_BLADE("Gale Blade", Element.WIND, 3, 2_000, 1.8f, 0f, 4f, 10, "Tebasan angin jarak jauh ke satu musuh."),
-    FIREBALL("Fireball", Element.FIRE, 6, 5_000, 2.2f, 100f, 5f, 14, "Bola api meledak dan membakar musuh di sekitar target."),
-    FROST_NOVA("Frost Nova", Element.ICE, 10, 12_000, 1.6f, 180f, 8f, 18, "Ledakan es di sekeliling. Musuh membeku 2 detik.", selfCentered = true),
-    STONE_SPIKE("Stone Spike", Element.EARTH, 14, 20_000, 2.6f, 70f, 6f, 16, "Duri batu muncul dari tanah di bawah target."),
-    THUNDER_STRIKE("Thunder Strike", Element.LIGHTNING, 20, 40_000, 3.0f, 130f, 7f, 22, "Petir menyambar target dan musuh di sekitarnya."),
-    HOLY_LANCE("Holy Lance", Element.HOLY, 25, 60_000, 2.8f, 0f, 5f, 18, "Tombak cahaya menembus satu musuh dan memulihkan 10% HP."),
-    BLACK_ROSE("Dark Requiem", Element.SHADOW, 30, 0, 4.0f, 220f, 10f, 30, "Skill rahasia Dark Knight: gelombang kegelapan menebas semua musuh di sekitar.", selfCentered = true, secret = true),
+    // ---------------- Gulungan skill langka: khusus kelas (path), tingkat Bumi sampai Dewa ----------------
+    GALE_BLADE("Gale Blade", Element.WIND, 10, 8_000, 1.9f, 0f, 4f, 10, "Tebasan angin jarak jauh ke satu musuh.", path = ScrollPath.SWORD, tier = ScrollTier.EARTH),
+    SC_TWIN_FANG("Twin Fang Cross", Element.WIND, 14, 15_000, 2.4f, 0f, 5f, 14, "Dua tebasan menyilang ke satu musuh.", path = ScrollPath.SWORD, tier = ScrollTier.EARTH, fx = "SW_VARC"),
+    SC_MOON_DANCE("Moon Slash Dance", Element.ICE, 35, 90_000, 3.1f, 0f, 7f, 20, "Tarian pedang sabit bulan ke satu musuh.", path = ScrollPath.SWORD, tier = ScrollTier.SKY, fx = "SW_OCTAVE"),
+    SC_LOTUS("Whirling Lotus", Element.HOLY, 65, 450_000, 3.6f, 200f, 9f, 26, "Pusaran pedang berbentuk teratai menebas semua musuh di sekeliling.", selfCentered = true, path = ScrollPath.SWORD, tier = ScrollTier.STAR, fx = "SW_HSQUARE"),
+    SC_SKY_SPLIT("Sky Splitter", Element.LIGHTNING, 70, 600_000, 4.4f, 0f, 10f, 28, "Menerjang secepat kilat, target pingsan 1,2 detik.", effect = JobEffect.DASH_STUN, effectValue = 1.2f, path = ScrollPath.SWORD, tier = ScrollTier.STAR, fx = "SW_SONIC"),
+    SC_DRAGON_STAR("Dragon Star Stream", Element.FIRE, 110, 3_500_000, 5.0f, 190f, 13f, 36, "Rentetan tebasan naga menghujani area target.", path = ScrollPath.SWORD, tier = ScrollTier.HEAVEN, fx = "SW_STARBURST"),
+    SC_KERIS("Keris of Creation", Element.HOLY, 150, 0, 6.4f, 260f, 18f, 48, "Keris pusaka membelah langit; 15% damage menjadi HP.", selfCentered = true, effect = JobEffect.LIFESTEAL, effectValue = 0.15f, path = ScrollPath.SWORD, tier = ScrollTier.GOD, diamond = 12_000, fx = "SW_TEMPEST"),
+    STONE_SPIKE("Stone Spike", Element.EARTH, 12, 12_000, 2.3f, 80f, 6f, 14, "Duri batu muncul dari tanah di bawah target.", path = ScrollPath.GUARD, tier = ScrollTier.EARTH),
+    SC_TITAN_BASH("Titan Bash", Element.EARTH, 36, 95_000, 2.8f, 0f, 8f, 20, "Hantaman perisai raksasa, target pingsan 1,8 detik.", effect = JobEffect.STUN, effectValue = 1.8f, path = ScrollPath.GUARD, tier = ScrollTier.SKY, fx = "KN_BASH"),
+    SC_MOUNTAIN("Mountain Smash", Element.EARTH, 66, 480_000, 3.5f, 220f, 10f, 26, "Menghantam bumi seberat gunung; musuh sekitar melambat 4 detik.", selfCentered = true, effect = JobEffect.SLOW, effectValue = 4f, path = ScrollPath.GUARD, tier = ScrollTier.STAR, fx = "KN_SMASH"),
+    SC_ROYAL_JUDGE("Royal Judgment", Element.HOLY, 112, 3_600_000, 4.7f, 210f, 14f, 36, "Pedang raja turun dari langit, musuh pingsan 1,8 detik.", effect = JobEffect.STUN, effectValue = 1.8f, path = ScrollPath.GUARD, tier = ScrollTier.HEAVEN, fx = "KN_JUDGE"),
+    SC_CANDI("Candi Colossus Quake", Element.EARTH, 150, 0, 5.9f, 280f, 19f, 48, "Arca raksasa bangkit: semua musuh terpancing dan DEF +35%.", selfCentered = true, effect = JobEffect.TAUNT_DEF, effectValue = 0.35f, path = ScrollPath.GUARD, tier = ScrollTier.GOD, diamond = 12_000, fx = "KN_ROAR"),
+    SC_NEEDLE("Night Needle", Element.SHADOW, 10, 9_000, 2.2f, 0f, 4f, 10, "Tusukan senyap dari balik bayangan.", path = ScrollPath.THIEF, tier = ScrollTier.EARTH, fx = "AS_BACKSTAB"),
+    SC_TOXIC_RAIN("Toxic Rain", Element.SHADOW, 35, 90_000, 2.6f, 170f, 8f, 20, "Hujan jarum beracun di area target.", effect = JobEffect.POISON, path = ScrollPath.THIEF, tier = ScrollTier.SKY, fx = "AS_DEATHMARK"),
+    SC_MIRAGE("Mirage Flurry", Element.SHADOW, 65, 450_000, 4.3f, 0f, 10f, 26, "Bayangan-bayangan menyayat satu musuh; 12% damage menjadi HP.", effect = JobEffect.LIFESTEAL, effectValue = 0.12f, path = ScrollPath.THIEF, tier = ScrollTier.STAR, fx = "AS_THOUSAND"),
+    SC_HUNDRED("Hundred Blades", Element.WIND, 110, 3_500_000, 4.9f, 220f, 12f, 34, "Seratus belati terbang ke segala arah.", selfCentered = true, path = ScrollPath.THIEF, tier = ScrollTier.HEAVEN, fx = "AS_FAN"),
+    SC_ECLIPSE("Eclipse Execution", Element.SHADOW, 150, 0, 6.6f, 180f, 18f, 46, "Gerhana menelan area target, lalu semua di dalamnya dieksekusi.", effect = JobEffect.POISON, path = ScrollPath.THIEF, tier = ScrollTier.GOD, diamond = 12_000, fx = "AS_DEATHMARK"),
+    SC_FALCON("Falcon Arrow", Element.WIND, 10, 9_000, 2.2f, 0f, 4f, 10, "Panah secepat elang ke satu musuh.", path = ScrollPath.ARCHER, tier = ScrollTier.EARTH, fx = "AR_POWER"),
+    THUNDER_STRIKE("Thunder Strike", Element.LIGHTNING, 35, 90_000, 3.0f, 130f, 7f, 22, "Petir menyambar target dan musuh di sekitarnya.", path = ScrollPath.ARCHER, tier = ScrollTier.SKY),
+    SC_COMET_VOLLEY("Comet Volley", Element.ICE, 65, 450_000, 3.7f, 200f, 9f, 26, "Panah-panah komet membekukan langkah musuh 3 detik.", effect = JobEffect.SLOW, effectValue = 3f, path = ScrollPath.ARCHER, tier = ScrollTier.STAR, fx = "AR_MULTI"),
+    SC_SKY_RAIN("Sky Rain", Element.WIND, 110, 3_500_000, 4.9f, 260f, 13f, 34, "Langit menurunkan hujan panah di area luas.", path = ScrollPath.ARCHER, tier = ScrollTier.HEAVEN, fx = "AR_STORM"),
+    SC_GARUDA("Garuda Arrow", Element.FIRE, 150, 0, 6.6f, 200f, 18f, 46, "Panah Garuda membakar langit, musuh pingsan 1,5 detik.", effect = JobEffect.STUN, effectValue = 1.5f, path = ScrollPath.ARCHER, tier = ScrollTier.GOD, diamond = 12_000, fx = "AR_PHOENIX"),
+    FIREBALL("Fireball", Element.FIRE, 10, 9_000, 2.2f, 100f, 5f, 14, "Bola api meledak dan membakar musuh di sekitar target.", path = ScrollPath.MAGE, tier = ScrollTier.EARTH),
+    FROST_NOVA("Frost Nova", Element.ICE, 35, 90_000, 2.6f, 190f, 8f, 20, "Ledakan es di sekeliling. Musuh membeku 2 detik.", selfCentered = true, path = ScrollPath.MAGE, tier = ScrollTier.SKY),
+    SC_STORM_CHAIN("Storm Chain", Element.LIGHTNING, 65, 450_000, 3.9f, 220f, 9f, 28, "Badai petir melompat dari musuh ke musuh.", path = ScrollPath.MAGE, tier = ScrollTier.STAR, fx = "MG_CHAIN"),
+    SC_GLACIAL("Glacial Age", Element.ICE, 105, 3_200_000, 4.6f, 270f, 14f, 38, "Zaman es turun di sekeliling; musuh melambat 5 detik.", selfCentered = true, effect = JobEffect.SLOW, effectValue = 5f, path = ScrollPath.MAGE, tier = ScrollTier.HEAVEN, fx = "MG_BLIZZARD"),
+    SC_INFERNO("Inferno Comet", Element.FIRE, 115, 3_800_000, 5.2f, 220f, 14f, 40, "Komet api menghantam area target.", path = ScrollPath.MAGE, tier = ScrollTier.HEAVEN, fx = "MG_METEOR"),
+    SC_BIGBANG("Big Bang Meteor", Element.FIRE, 150, 0, 6.8f, 280f, 20f, 54, "Bintang runtuh menghapus area target, musuh pingsan 1,5 detik.", effect = JobEffect.STUN, effectValue = 1.5f, path = ScrollPath.MAGE, tier = ScrollTier.GOD, diamond = 12_000, fx = "MG_METEOR"),
+    SC_SPARK("Sacred Spark", Element.HOLY, 10, 9_000, 2.0f, 0f, 4f, 10, "Percikan cahaya suci menghukum satu musuh.", path = ScrollPath.CLERIC, tier = ScrollTier.EARTH, fx = "CL_SMITE"),
+    HOLY_LANCE("Holy Lance", Element.HOLY, 35, 90_000, 2.8f, 0f, 5f, 18, "Tombak cahaya menembus satu musuh dan memulihkan 10% HP.", path = ScrollPath.CLERIC, tier = ScrollTier.SKY),
+    SC_ANGEL_NOVA("Angel Nova", Element.HOLY, 65, 450_000, 3.2f, 210f, 10f, 26, "Ledakan sayap malaikat; pulihkan 12% HP.", selfCentered = true, effect = JobEffect.HEAL, effectValue = 0.12f, path = ScrollPath.CLERIC, tier = ScrollTier.STAR, fx = "CL_NOVA"),
+    SC_HEAVEN_CROSS("Heavenly Cross", Element.HOLY, 110, 3_500_000, 4.4f, 240f, 14f, 36, "Salib surgawi menyala di sekeliling; pulihkan 18% HP.", selfCentered = true, effect = JobEffect.HEAL, effectValue = 0.18f, path = ScrollPath.CLERIC, tier = ScrollTier.HEAVEN, fx = "CL_CROSS"),
+    SC_DEWATA("Light of the Dewata", Element.HOLY, 150, 0, 5.8f, 280f, 20f, 50, "Cahaya para dewata menyapu musuh dan memulihkan 35% HP.", selfCentered = true, effect = JobEffect.HEAL, effectValue = 0.35f, path = ScrollPath.CLERIC, tier = ScrollTier.GOD, diamond = 12_000, fx = "CL_CROSS"),
+    SC_DEMON_FANG("Demon Fang", Element.SHADOW, 30, 60_000, 2.6f, 0f, 5f, 14, "Menerjang seperti taring iblis, target pingsan 1 detik.", effect = JobEffect.DASH_STUN, effectValue = 1f, path = ScrollPath.DEMON, tier = ScrollTier.EARTH, fx = "KN_CHARGE"),
+    SC_BLOOD_MOON("Blood Moon", Element.FIRE, 65, 500_000, 4.5f, 0f, 10f, 28, "Bulan darah menyayat satu musuh; 20% damage menjadi HP.", effect = JobEffect.LIFESTEAL, effectValue = 0.2f, path = ScrollPath.DEMON, tier = ScrollTier.STAR, fx = "SW_OCTAVE"),
+    SC_ABYSS("Abyss Gate", Element.SHADOW, 110, 4_000_000, 5.2f, 250f, 14f, 40, "Gerbang jurang terbuka di sekeliling; musuh melambat 4 detik.", selfCentered = true, effect = JobEffect.SLOW, effectValue = 4f, path = ScrollPath.DEMON, tier = ScrollTier.HEAVEN, fx = "BLACK_ROSE"),
+    SC_KALA("Wrath of Batara Kala", Element.SHADOW, 150, 0, 7.0f, 280f, 20f, 56, "Murka penelan waktu melahap semua di sekeliling; 20% damage menjadi HP.", selfCentered = true, effect = JobEffect.LIFESTEAL, effectValue = 0.2f, path = ScrollPath.DEMON, tier = ScrollTier.GOD, diamond = 15_000, fx = "BLACK_ROSE"),
+    BLACK_ROSE("Dark Requiem", Element.SHADOW, 30, 0, 4.0f, 220f, 10f, 30, "Skill rahasia Black Knight: gelombang kegelapan menebas semua musuh di sekitar.", selfCentered = true, secret = true, path = ScrollPath.DEMON, tier = ScrollTier.SKY),
     // ---------------- Skill job per class & rank (rank 1 dasar, rank 2-4 bertambah) ----------------
     SW_VARC("Vertical Arc", Element.WIND, 5, 0, 2.0f, 0.0f, 5.0f, 10, "Tebasan vertikal cepat ke satu musuh.", selfCentered = false, cls = CharClass.SWORDSMAN, rank = 1, effect = JobEffect.NONE, effectValue = 0.0f),
     SW_HSQUARE("Horizontal Square", Element.WIND, 20, 0, 2.4f, 140.0f, 7.0f, 16, "Empat tebasan berputar mengenai musuh di sekeliling.", selfCentered = true, cls = CharClass.SWORDSMAN, rank = 2, effect = JobEffect.NONE, effectValue = 0.0f),
@@ -98,7 +154,10 @@ enum class ScrollSkill(
 
     val isJob: Boolean get() = cls != null
 
-    /** Skill job bisa dipasang bila class cocok (termasuk hybrid Dark Knight) dan rank sudah tercapai. */
+    /** Boleh dipelajari karakter ini? Yang sudah terlanjur dipelajari tetap bisa dipakai. */
+    fun scrollFor(c: CharacterState): Boolean = path?.open(c) == true
+
+    /** Skill job bisa dipasang bila class cocok (termasuk hybrid Black Knight) dan rank sudah tercapai. */
     fun jobUsable(c: CharacterState): Boolean =
         cls != null && (c.charClass == cls || (c.isSecretClass && cls in c.hybrid)) && c.classRank >= rank
 
@@ -110,13 +169,19 @@ enum class ScrollSkill(
 /** Efek tambahan skill job. */
 enum class JobEffect { NONE, STUN, POISON, SLOW, HEAL, ATK_UP, DEF_UP, BLESS, GUARD, DASH, DASH_STUN, LIFESTEAL, TAUNT_DEF }
 
-/** Secret Job "Dark Knight": gabungan sampai 3 kelas. Dibuka lewat Special Story Ksatria Hitam Zarek (Pelabuhan Hujung Galuh). */
+/** Secret Job "Black Knight": gabungan 2 kelas. Dibuka lewat Special Story Ksatria Hitam Zarek (Pelabuhan Hujung Galuh). */
 object SecretClass {
     /** Kode internal untuk memulai ujian (dipakai dialog Ksatria Hitam). */
     const val CODE = "dark knight"
     const val MIN_LEVEL = 30
     const val COST = 100_000L
-    const val MAX_CLASSES = 3
+    /** Hanya 2 kelas, supaya kekuatannya tetap seimbang dengan kelas lain. */
+    const val MAX_CLASSES = 2
+    /** EXP naik level dikali ini, imbangan dari poin mahir yang lebih banyak. */
+    const val EXP_MUL = 2
+
+    /** Bonus duel (hanya satu lawan di dekat pemain): tumbuh mengikuti level, LV 100 = 21%, LV 200 = 51%. */
+    fun duel(level: Int): Float = ((level - MIN_LEVEL) * 0.003f).coerceIn(0f, 0.51f)
 
     /** Tahap: 0 belum, 1 kode diterima (kuis), 2 kuis lulus, 3 bangkit (kelas hybrid aktif). */
     const val STAGE_NONE = 0
@@ -131,7 +196,7 @@ object SecretClass {
         Question("Siapa penguasa lantai 1 yang harus dikalahkan untuk membuka lantai 2?", listOf("Kobold Overlord", "Dire Wolf", "Little Treant", "Giant Hornet"), 0),
         Question("Desa elf yang dijaga Pohon Dunia bernama…", listOf("Hujung Galuh", "Tumapel", "Tarik", "Sunda Land"), 2),
         Question("Apa yang tercatat di Monumen Kehidupan Sunda Land?", listOf("Harga barang", "Nama para pemain", "Peta lantai", "Daftar monster"), 1),
-        Question("Apa nama Secret Job yang ditawarkan Ksatria Hitam?", listOf("Paladin", "Dark Knight", "Sword Saint", "Nightlord"), 1),
+        Question("Apa nama Secret Job yang ditawarkan Ksatria Hitam?", listOf("Paladin", "Black Knight", "Sword Saint", "Nightlord"), 1),
     )
 
     fun matches(code: String): Boolean = code.trim().lowercase().replace(Regex("\\s+"), " ").let { it == CODE || it == "mawar hitam" }

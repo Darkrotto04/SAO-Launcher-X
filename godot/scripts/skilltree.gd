@@ -87,7 +87,7 @@ func draw(a: Rect2, d: Rect2) -> void:
 	h._pill(rr, Bridge.t("RESET"), false)
 	_hits.append([rr, "reset", 0])
 	var mul := float(Bridge.session.get("pointMul", 1.0))
-	h._txt(Vector2(rr.position.x - 300.0, a.position.y - 16.0), "%s: %d%s" % [Bridge.t("Poin mahir"), pts, "  (Dark Knight x%s)" % str(snappedf(mul, 0.1)).trim_suffix(".0") if mul > 1.0 else ""], 18, GREEN if pts > 0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, 286)
+	h._txt(Vector2(rr.position.x - 300.0, a.position.y - 16.0), "%s: %d%s" % [Bridge.t("Poin mahir"), pts, "  (Black Knight x%s)" % str(snappedf(mul, 0.1)).trim_suffix(".0") if mul > 1.0 else ""], 18, GREEN if pts > 0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, 286)
 	# judul kolom
 	var cw := a.size.x / 4.0
 	var ranks: Array = tabs[tab].get("ranks", [])

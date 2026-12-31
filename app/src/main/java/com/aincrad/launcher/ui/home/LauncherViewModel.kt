@@ -24,6 +24,7 @@ import com.aincrad.launcher.domain.model.AppCategoryDef
 import com.aincrad.launcher.domain.model.AppInfo
 import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.bestLoadout
+import com.aincrad.launcher.domain.model.iconKey
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.QuestType
 import com.aincrad.launcher.data.repository.QuestUpdate
@@ -852,7 +853,7 @@ class LauncherViewModel(
         .put("hidden", org.json.JSONArray().also { a -> c.hiddenGear.forEach { a.put(it.name) }; c.hiddenParts.forEach { a.put(it) } })
         .put("gear", org.json.JSONArray().also { a ->
             c.equipped.values.forEach { id ->
-                com.aincrad.launcher.domain.model.ItemCatalog.get(id)?.let { a.put(org.json.JSONObject().put("id", id).put("rarity", it.rarity.name)) }
+                com.aincrad.launcher.domain.model.ItemCatalog.get(id)?.let { a.put(org.json.JSONObject().put("id", id).put("rarity", it.rarity.name).put("icon", it.iconKey())) }
             }
         })
         .put("portraitDir", dir.absolutePath)
@@ -963,7 +964,7 @@ class LauncherViewModel(
         viewModelScope.launch {
             val c = characterRepo.character.first()
             val changes = c.bestLoadout().filter { (slot, item) -> c.equipped[slot] != item.id }
-            changes.values.forEach { characterRepo.equip(it.id) }
+            changes.forEach { (slot, item) -> characterRepo.equip(item.id, slot) }
             if (changes.isNotEmpty()) portraitDirty()
             showInfo(
                 if (changes.isEmpty()) "Perlengkapan sudah optimal."

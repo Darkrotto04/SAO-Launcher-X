@@ -1210,6 +1210,21 @@ func _phoenix(from: Vector3, to: Vector3, col: Color, cb: Callable) -> void:
 # Skill pendukung (tanpa damage)
 # ---------------------------------------------------------------------------
 
+## Hiasan tambahan gulungan tingkat tinggi: lingkaran sihir, pilar cahaya, dan untuk tingkat Dewa cincin emas beruntun.
+func tier_glow(tier: int, at: Vector3, col: Color) -> void:
+	var g := _on_ground(at)
+	circle(g, 2.6 + tier * 0.7, col.lightened(0.2), 1.3)
+	if tier >= 4:
+		pillar(g, 1.1, 9.0, col.lightened(0.3), 1.0, 0.2)
+	if tier >= 5:
+		var gold := Color(1.0, 0.82, 0.36)
+		for k in 3:
+			_after(0.18 * k, func(): fx.call("ring", g + Vector3(0, 0.2, 0), gold, 3.0 + k * 2.4, 0.6))
+		_after(0.35, func():
+			pillar(g, 2.2, 16.0, gold, 1.2, 0.2)
+			flakes(g, 4.0, gold, 1.4, 60, 3.0)
+			main.call("shake", 0.45))
+
 func support(id: String, eff: String, col: Color) -> void:
 	p.set("busy", 0.6)
 	var light := Color(1.0, 0.80, 0.30)
