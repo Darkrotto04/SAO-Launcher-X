@@ -16,6 +16,10 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"TITIPKAN": "STORE",
+	"Barang ini tidak laku dijual": "This item cannot be sold",
+	"Kurang %s": "%s short",
+	"SEDANG DIPAKAI": "EQUIPPED",
 	"Pelindung Bahu": "Pauldrons",
 	"Anting": "Earrings",
 	"Cincin": "Ring",
@@ -118,7 +122,7 @@ const EN := {
 	"%d dtk": "%d s",
 	"%d jam": "%d h",
 	"%d jam %d mnt": "%d h %d min",
-	"%d jenis dipilih": "%d kinds selected",
+	"%d jenis dipilih": "%d selected",
 	"%d mnt": "%d min",
 	"%d tawaran": "%d bids",
 	"AMBIL SEMUA": "TAKE ALL",
@@ -140,7 +144,7 @@ const EN := {
 	"Dimiliki": "Owned",
 	"Harga awal": "Starting price",
 	"Harga pasar ± %s G  ·  biaya pasang %s G  ·  potongan laku %d%%": "Market ± %s G  ·  listing fee %s G  ·  sales cut %d%%",
-	"Jual %d jenis barang?": "Sell %d kinds of items?",
+	"Jual %d jenis barang?": "Sell %d selected items?",
 	"Jual %s?": "Sell %s?",
 	"Jual barang lewat menu DAGANG atau pedagang kota": "Sell items in the TRADE menu or at a city merchant",
 	"KAMU TERTINGGI": "YOU LEAD",
@@ -206,7 +210,7 @@ const EN := {
 	"Dipakai bersama semua karakter di akunmu": "Shared by all characters on your account",
 	"Gold dan barang yang menunggu diambil": "Gold and items waiting to be taken",
 	"Gudang Kota": "City Warehouse",
-	"Gudang masih kosong\nPilih barang dari tasmu lalu tekan SIMPAN": "The warehouse is empty\nPick items from your bag, then tap STORE",
+	"Gudang masih kosong\nPilih barang dari tasmu lalu tekan TITIPKAN": "The warehouse is empty\nPick items from your bag, then tap STORE",
 	"HASIL": "RESULTS",
 	"Harga lebih tinggi, menunggu pembeli": "Better prices, waiting for a buyer",
 	"Harga pasar": "Market price",
@@ -1446,7 +1450,7 @@ func _demo_desk(req: Dictionary) -> Dictionary:
 			var mine := lots.filter(func(e): return int(e["my"]) > 0)
 			var sales := lots.slice(4, 7).map(func(e): return {"k": e["k"], "id": e["id"], "n": e["n"], "name": e["name"], "slot": e.get("slot", ""), "rarity": e.get("rarity", ""), "kind": e.get("kind", ""), "lv": e["lv"], "sale": e["lot"], "price": e["price"], "bids": e["bids"], "buy": e["buy"], "left": e["left"], "by": "Darkrotto"})
 			out.merge({"lots": lots, "mine": mine, "sales": sales, "maxSales": 10, "tax": 5, "val": vals, "results": [{"k": "GOLD", "g": 18200, "name": "18.200 Gold", "why": "Laku: Epic Iron Helm · pembeli Kinanti"}, {"k": "GEAR", "id": "d1", "n": 1, "name": "Rare Steel Axe", "slot": "WEAPON", "rarity": "RARE", "why": "Menang lelang"}]})
-	return {"toast": "", "desk": out}
+	return {"toast": "" if str(req.get("pick")) == "open" else "Demo: %s" % req.get("pick"), "desk": out}
 
 func _demo_page(req: Dictionary) -> Dictionary:
 	if str(req.get("npc", "")) == "DESK":

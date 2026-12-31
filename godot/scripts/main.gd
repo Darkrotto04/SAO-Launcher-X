@@ -187,6 +187,8 @@ func _notification(what: int) -> void:
 		if hud and str(hud.get("panel")) != "":
 			if str(hud.get("panel")) == "char":
 				hud.call("_close_window")
+			elif str(hud.get("panel")) == "desk" and hud.desk.back():
+				pass
 			else:
 				hud.set("panel", "")
 			return
@@ -2260,17 +2262,21 @@ func _poll_service() -> void:
 		return
 	hud.set("dlg_busy", false)
 	if r.has("error"):
-		hud.toast(Bridge.t("Layanan belum siap, coba lagi"))
+		if str(hud.get("panel")) == "desk":
+			hud.desk.failed()
+		else:
+			hud.toast(Bridge.t("Layanan belum siap, coba lagi"))
 		return
 	if Bridge.refresh_session():
 		_apply_refreshed(true)
 	var t := str(r.get("toast", ""))
 	if t != "":
-		hud.toast(t)
+		if not r.get("desk") is Dictionary:
+			hud.toast(t)
 		hud.feed(t)
 	if r.get("desk") is Dictionary:
 		gold = int(r["desk"].get("gold", gold))
-		hud.desk.apply(r["desk"])
+		hud.desk.apply(r["desk"], t)
 		return
 	var page = r.get("page")
 	if _svc_quiet or _npc.is_empty():

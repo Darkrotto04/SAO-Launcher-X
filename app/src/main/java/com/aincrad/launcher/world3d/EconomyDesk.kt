@@ -30,7 +30,7 @@ import org.json.JSONObject
 internal object EconomyDesk {
     /** Menjual lewat menu DAGANG di luar kota: ongkos kurir 20%. */
     private const val COURIER_RATE = 80
-    private const val BUYBACK = 12
+    private const val BUYBACK = 40
 
     private class Pack(val id: String, val name: String, val desc: String, val goods: Map<String, Int>, val percent: Int, val icon: String) {
         val price: Long get() = goods.entries.sumOf { (id, n) -> (BagItems.get(id)?.buyPrice ?: 0L) * n } * percent / 100
@@ -59,7 +59,7 @@ internal object EconomyDesk {
             "sell" -> sell(repo, req, if (inCity) 100 else COURIER_RATE, fail)
             "back" -> buyBack(repo, req.optInt("i", -1), fail)
             "put" -> put(repo, req, fail)
-            "take" -> take(repo, req, fail)
+            "take" -> if (req.has("items")) takeMany(repo, req, fail) else take(repo, req, fail)
             "gold" -> gold(repo, req.optLong("n"), fail)
             "up" -> upgrade(repo, req.optString("what"), fail)
             "bid" -> house.bid(repo, req.optString("lot"), req.optLong("n"), fail)
@@ -279,6 +279,24 @@ internal object EconomyDesk {
         repo.setAccount("store", s)
         give(repo, kind, id, n)
         return ln("Diambil: ", "Taken: ") + label(kind, id, n)
+    }
+
+    /** Ambil beberapa jenis sekaligus; yang tidak muat atau sudah dimiliki tetap di gudang. */
+    private suspend fun takeMany(repo: CharacterRepository, r: JSONObject, fail: (String) -> String): String {
+        val list = r.optJSONArray("items")?.objects() ?: emptyList()
+        var moved = 0
+        var why = ""
+        var last = ""
+        for (o in list) {
+            var bad = false
+            val t = take(repo, o) { bad = true; it }
+            if (bad) why = t else { moved++; last = t }
+        }
+        return when {
+            moved == 0 -> fail(why.ifBlank { tr("Item tidak dikenal.") })
+            moved == list.size -> if (moved == 1) last else ln("$moved jenis barang diambil", "$moved kinds of items taken")
+            else -> ln("$moved dari ${list.size} jenis diambil. $why", "$moved of ${list.size} kinds taken. $why")
+        }
     }
 
     /** [n] > 0 = setor, < 0 = tarik. */

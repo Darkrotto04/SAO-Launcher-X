@@ -32,6 +32,7 @@ var bid := 0
 var form := {"start": 0, "buy": 0, "h": 1}
 var multi := false
 var marks := {}                # "K:id" -> true
+var lmarks := {}               # gudang: barang yang akan diambil, "K:id" -> true
 var ask := {}                  # konfirmasi {"t", "op", "args"}
 var _at := 0                   # waktu balasan terakhir (hitung mundur lelang)
 var _scroll := {"L": 0.0, "B": 0.0}
@@ -42,6 +43,10 @@ var _cl: Control
 var _cb: Control
 var _ca: Control
 var _refresh_at := 0
+var _cn: Control               # pesan hasil, paling atas (pesan HUD tertutup jendela ini)
+var _note := ["", true, 0]     # [tulisan, berhasil, waktu]
+var _wait := []                # aksi yang menunggu balasan sebelumnya: [op, args]
+var _open_at := 0
 
 func setup(h: Control, m: Node) -> void:
 	hud = h
@@ -52,6 +57,7 @@ func setup(h: Control, m: Node) -> void:
 	_cl = _clip(_draw_left)
 	_cb = _clip(_draw_bag)
 	_ca = _clip(_draw_ask)      # konfirmasi, di atas daftar
+	_cn = _clip(_draw_note)
 
 func _clip(cb: Callable) -> Control:
 	var c := Control.new()
@@ -71,34 +77,75 @@ func open(m: String, s := "") -> void:
 	fit_only = s == "SMITH"
 	multi = s == "SELL"
 	marks.clear()
+	lmarks.clear()
 	_pick({})
 	_scroll = {"L": 0.0, "B": 0.0}
 	_touch.clear()
 	visible = true
+	_note[0] = ""
+	_wait = []
+	_open_at = Time.get_ticks_msec()
 	send("open")
+
+## Tombol kembali: konfirmasi dulu yang ditutup, baru jendelanya. true = sudah ditangani.
+func back() -> bool:
+	if ask.is_empty():
+		return false
+	ask = {}
+	return true
 
 func close() -> void:
 	visible = false
 	_touch.clear()
 
+var _last_op := ""
+
+## Hasil aksi, tampil di atas jendela.
+func note(t: String, good := true) -> void:
+	_note = [t, good, Time.get_ticks_msec()]
+
+## Launcher tidak menjawab: jendela tetap bisa dipakai, daftar diminta lagi.
+func failed() -> void:
+	_last_op = ""
+	_wait = []
+	note(Bridge.t("Layanan belum siap, coba lagi"), false)
+	if d.is_empty():
+		_open_at = Time.get_ticks_msec()
+		_wait = ["open", {"mode": mode, "shop": shop}]
+
 func send(op: String, args := {}) -> void:
-	if Bridge.service_busy:
-		return
 	var a: Dictionary = args.duplicate()
 	a["mode"] = mode
 	a["shop"] = shop
+	if Bridge.service_busy:
+		# launcher masih mengerjakan aksi sebelumnya: aksi ini menyusul, ketukan ganda diabaikan
+		if op != _last_op or op == "open":
+			_wait = [op, a]
+		return
+	_last_op = op
 	main.call("desk_send", op, a)
 
 ## Balasan launcher.
-func apply(r: Dictionary) -> void:
+func apply(r: Dictionary, toast := "") -> void:
+	_last_op = ""
+	if toast != "":
+		note(toast, bool(r.get("ok", true)))
+	# balasan jendela sebelumnya yang datang terlambat
+	if str(r.get("mode", mode)) != mode or str(r.get("shop", shop)) != shop:
+		return
 	d = r
 	_at = Time.get_ticks_msec()
 	_refresh_at = _at + 60000
 	var op := str(r.get("op", ""))
-	if bool(r.get("ok", true)) and op in ["sell", "put", "post", "take", "back", "buyout"]:
+	if bool(r.get("ok", true)) and op in ["sell", "put", "post", "back", "buyout"]:
 		marks.clear()
+	if bool(r.get("ok", true)) and op == "take":
+		lmarks.clear()
 	if not sel.is_empty():
+		# konfirmasi yang sedang terbuka tidak ikut tertutup
+		var keep := ask
 		_reselect(op)
+		ask = keep
 
 ## Pilihan tetap menempel pada barang yang sama setelah data berubah.
 func _reselect(op: String) -> void:
@@ -171,7 +218,14 @@ func bag_items() -> Array:
 		if it is Dictionary and not worn.has(str(it.get("id", ""))):
 			out.append({"k": "GEAR", "id": str(it["id"]), "name": str(it.get("name", "")), "n": 1, "slot": str(it.get("slot", "")), "rarity": str(it.get("rarity", "COMMON")), "lv": int(it.get("lv", 1)),
 				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": int(it.get("sell", 0)), "usable": bool(it.get("usable", true)), "desc": ""})
-	return out
+	# perlengkapan diurutkan menurut kualitas lalu level, supaya yang murah mudah dipilih
+	var goods := out.filter(func(e): return e["k"] == "BAG")
+	var gears := out.filter(func(e): return e["k"] == "GEAR")
+	gears.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ra := RAR.find(str(a["rarity"]))
+		var rb := RAR.find(str(b["rarity"]))
+		return ra < rb if ra != rb else (int(a["lv"]) < int(b["lv"]) if int(a["lv"]) != int(b["lv"]) else str(a["id"]) < str(b["id"])))
+	return goods + gears
 
 func _in_cat(e: Dictionary, c: String) -> bool:
 	match c:
@@ -391,6 +445,11 @@ func _process(_dt: float) -> void:
 		return
 	size = hud.call("_sz")
 	var now := Time.get_ticks_msec()
+	if not _wait.is_empty() and not Bridge.service_busy and now - _open_at > 150:
+		var w := _wait
+		_wait = []
+		_last_op = str(w[0])
+		main.call("desk_send", str(w[0]), w[1])
 	# tombol + dan − yang ditahan mengulang sendiri
 	for k in _touch:
 		var t: Dictionary = _touch[k]
@@ -413,6 +472,9 @@ func _process(_dt: float) -> void:
 	_ca.size = size
 	_ca.visible = not ask.is_empty()
 	_ca.queue_redraw()
+	_cn.size = size
+	_cn.visible = str(_note[0]) != "" and now - int(_note[2]) < 3200
+	_cn.queue_redraw()
 	queue_redraw()
 	_cl.queue_redraw()
 	_cb.queue_redraw()
@@ -528,7 +590,7 @@ func _draw_store_head(l: Rect2) -> void:
 	_t(self, a.position + Vector2(0, 24), "%d / %d" % [used, cap], 14, Color(1, 1, 1), a.size.x - 12, 2)
 	_meter(Rect2(a.position + Vector2(12, 34), Vector2(a.size.x - 24, 8)), float(used) / cap, Color(0.4, 0.78, 1.0))
 	var uc := int(d.get("upCost", 0))
-	_button(self, "M", Rect2(a.position + Vector2(12, 49), Vector2(a.size.x - 24, 32)), (Bridge.t("PERLUAS +%d slot") % int(d.get("step", 20)) + "  ·  %s G" % _short(uc)) if uc > 0 else Bridge.t("Sudah tingkat tertinggi"), "up", "slot", "blue", uc > 0)
+	_button(self, "M", Rect2(a.position + Vector2(12, 49), Vector2(a.size.x - 24, 32)), (Bridge.t("PERLUAS +%d slot") % int(d.get("step", 20)) + "  ·  %s G" % _short(uc)) if uc > 0 else Bridge.t("Sudah tingkat tertinggi"), "up", "slot", "blue", uc > 0 and gold() >= uc)
 	# simpanan Gold
 	var v := int(d.get("vault", 0))
 	var vc := int(d.get("vaultCap", 1))
@@ -538,7 +600,7 @@ func _draw_store_head(l: Rect2) -> void:
 	var bw := (g.size.x - 36.0) / 3.0
 	_button(self, "M", Rect2(g.position + Vector2(12, 49), Vector2(bw, 32)), Bridge.t("SETOR"), "gold", 1, "green", gold() > 0 and v < vc)
 	_button(self, "M", Rect2(g.position + Vector2(18 + bw, 49), Vector2(bw, 32)), Bridge.t("TARIK"), "gold", -1, "blue", v > 0)
-	_button(self, "M", Rect2(g.position + Vector2(24 + bw * 2, 49), Vector2(bw, 32)), Bridge.t("NAIKKAN BATAS"), "up", "gold", "ghost", int(d.get("vaultCost", 0)) > 0)
+	_button(self, "M", Rect2(g.position + Vector2(24 + bw * 2, 49), Vector2(bw, 32)), Bridge.t("NAIKKAN BATAS"), "up", "gold", "ghost", int(d.get("vaultCost", 0)) > 0 and gold() >= int(d.get("vaultCost", 0)))
 
 func _meter(r: Rect2, f: float, col: Color) -> void:
 	_box(self, r, Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 4)
@@ -560,7 +622,7 @@ func _draw_left() -> void:
 		_max["L"] = 0.0
 		var msg := "Tidak ada barang di kategori ini"
 		if mode == "STORE":
-			msg = "Gudang masih kosong\nPilih barang dari tasmu lalu tekan SIMPAN"
+			msg = "Gudang masih kosong\nPilih barang dari tasmu lalu tekan TITIPKAN"
 		elif mode == "AUCTION":
 			msg = {"bids": "Belum ada tawaran\nBuka JELAJAH, pilih barang, lalu tekan TAWAR", "sales": "Belum ada lelang\nPilih barang dari tasmu, atur harga, lalu tekan PASANG LELANG", "results": "Belum ada hasil\nGold penjualan dan barang yang dimenangkan muncul di sini"}.get(tab, msg)
 		elif tab == "back":
@@ -652,9 +714,9 @@ func _grid(ci: Control, reg: String, items: Array) -> void:
 		if reg == "B" and mode == "AUCTION" and unit_value(e) <= 0:
 			_box(ci, r, Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), 9)
 			_t(ci, Vector2(r.position.x, r.get_center().y + 6), Bridge.t("terikat"), 10, DIM, r.size.x, 1)
-		if str(sel.get("src", "")) == src and _uid(sel) == _uid(e) and not (multi and reg == "B"):
+		if str(sel.get("src", "")) == src and _uid(sel) == _uid(e) and not multi:
 			_box(ci, r.grow(1), Color(1, 1, 1, 0.08), GOLD, 10, 3)
-		if multi and reg == "B" and marks.has(e["k"] + ":" + e["id"]):
+		if multi and (marks if reg == "B" else lmarks).has(e["k"] + ":" + e["id"]):
 			_box(ci, r.grow(1), Color(0.3, 0.9, 0.5, 0.2), GREEN, 10, 3)
 			ci.draw_circle(r.position + Vector2(r.size.x - 13, 13), 11, Color(0.12, 0.5, 0.25))
 			_t(ci, Vector2(r.end.x - 24, r.position.y + 19), "✔", 11, Color(1, 1, 1), 22, 1)
@@ -805,7 +867,7 @@ func _draw_bar() -> void:
 	var col := GOLD
 	var act := ["", "", "gold", true]      # tulisan, aksi, gaya, aktif
 	if mode == "STORE":
-		act = [Bridge.t("SIMPAN"), "put", "green", true] if from_bag else [Bridge.t("AMBIL"), "take", "blue", not bool(sel.get("owned", false))]
+		act = [Bridge.t("TITIPKAN"), "put", "green", true] if from_bag else [Bridge.t("AMBIL"), "take", "blue", not bool(sel.get("owned", false))]
 		if not from_bag and bool(sel.get("owned", false)):
 			total = Bridge.t("Karakter ini sudah punya barang yang sama")
 			col = RED
@@ -826,7 +888,15 @@ func _draw_bar() -> void:
 		total = "−%s %s" % [_g(cost), "◆" if dia else "G"]
 		col = (Color(0.6, 0.93, 1.0) if dia else GOLD) if can else RED
 		var own2 := bool(sel.get("owned", false))
-		act = [Bridge.t("SUDAH PUNYA") if own2 else (Bridge.t("BELI") if can else Bridge.t("KURANG")), "buy", "gold", can and not own2]
+		act = [Bridge.t("BELI") if can else Bridge.t("KURANG"), "buy", "gold", can]
+		if not can:
+			total = Bridge.t("Kurang %s") % (_g(cost - (int(d.get("dia", 0)) if dia else gold())) + (" ◆" if dia else " G"))
+		if own2:
+			# sudah dimiliki (misalnya baru dibeli): bisa langsung dipakai dari sini
+			var worn: bool = (main.call("worn") as Dictionary).values().has(str(sel["id"]))
+			total = "✔ " + Bridge.t("Dimiliki")
+			col = GREEN
+			act = [Bridge.t("SEDANG DIPAKAI") if worn else Bridge.t("PAKAI"), "wear", "green", not worn and bool(sel.get("usable", true))]
 	_t(self, Vector2(bx - 250, r.position.y + 34), total, 17, col, 250, 1)
 	_button(self, "M", Rect2(bx - 250, r.position.y + 48, 250, 62), act[0], act[1], null, act[2], act[3])
 
@@ -884,12 +954,29 @@ func _draw_bar_multi(r: Rect2) -> void:
 		if str(opts[i][0]) in RAR:
 			_box(self, Rect2(x + i * (w + 6.0) + 8, r.position.y + 88, w - 16, 3), hud.RARITY_COL[opts[i][0]], Color(0, 0, 0, 0), 1)
 	var sx := bx - 490.0
-	_t(self, Vector2(sx, r.position.y + 50), Bridge.t("%d jenis dipilih") % l.size(), 14, Color(1, 1, 1), 230, 1)
+	_t(self, Vector2(sx, r.position.y + 50), Bridge.t("%d jenis dipilih") % (l.size() + lmarks.size()), 14, Color(1, 1, 1), 230, 1)
 	if mode == "SHOP":
 		_t(self, Vector2(sx, r.position.y + 82), "+%s G" % _g(total), 19, GOLD, 230, 1)
 		if int(d.get("rate", 100)) < 100:
 			_t(self, Vector2(sx, r.position.y + 106), Bridge.t("Di luar kota: ongkos kurir %d%%") % (100 - int(d["rate"])), 10, RED, 230, 1)
-	_button(self, "M", Rect2(bx - 250, r.position.y + 36, 250, 62), Bridge.t("SIMPAN") if mode == "STORE" else Bridge.t("JUAL"), "multi_go", null, "green", not l.is_empty())
+	if mode == "STORE":
+		_button(self, "M", Rect2(bx - 250, r.position.y + 10, 250, 52), Bridge.t("TITIPKAN") + ("  %d" % l.size() if not l.is_empty() else ""), "multi_go", null, "green", not l.is_empty())
+		_button(self, "M", Rect2(bx - 250, r.position.y + 68, 250, 52), Bridge.t("AMBIL") + ("  %d" % lmarks.size() if not lmarks.is_empty() else ""), "multi_take", null, "blue", not lmarks.is_empty())
+		return
+	_button(self, "M", Rect2(bx - 250, r.position.y + 36, 250, 62), Bridge.t("JUAL"), "multi_go", null, "green", not l.is_empty())
+
+func _draw_note() -> void:
+	var t := str(_note[0])
+	if t == "":
+		return
+	var age := (Time.get_ticks_msec() - int(_note[2])) / 1000.0
+	var a := clampf(age * 8.0, 0.0, 1.0) * clampf((3.2 - age) * 3.0, 0.0, 1.0)
+	var good: bool = _note[1]
+	var w := clampf(_w(t, _fs(15)) + 84.0, 320.0, size.x - 200.0)
+	var r := Rect2((size.x - w) * 0.5, _frame().position.y + 72.0 - 12.0 * (1.0 - clampf(age * 6.0, 0.0, 1.0)), w, 50)
+	_box(_cn, r, Color(0.05, 0.22, 0.13, 0.97 * a) if good else Color(0.28, 0.07, 0.09, 0.97 * a), Color(GREEN if good else RED, a), 14, 2)
+	_t(_cn, Vector2(r.position.x + 16, r.position.y + 33), "✔" if good else "✕", 17, Color(GREEN if good else RED, a), 28, 1)
+	_t(_cn, Vector2(r.position.x + 48, r.position.y + 32), t, 14, Color(1, 1, 1, a), w - 64, 1)
 
 func _draw_ask() -> void:
 	if ask.is_empty():
@@ -946,7 +1033,7 @@ func release(idx: int) -> void:
 		return
 	var t: Dictionary = _touch[idx]
 	_touch.erase(idx)
-	if (t["hit"] as Array).is_empty() or bool(t.get("done", false)) or (t["pos"] as Vector2).distance_to(t["start"]) > 16.0:
+	if (t["hit"] as Array).is_empty() or bool(t.get("done", false)) or (t["pos"] as Vector2).distance_to(t["start"]) > 24.0:
 		return
 	_act(str(t["hit"][1]), t["hit"][2])
 
@@ -986,6 +1073,7 @@ func _act(id: String, arg: Variant) -> void:
 		"multi":
 			multi = not multi
 			marks.clear()
+			lmarks.clear()
 			_pick({})
 		"row":
 			if shop == "SELL" and mode == "SHOP" and tab == "buy":
@@ -994,12 +1082,23 @@ func _act(id: String, arg: Variant) -> void:
 				_pick(arg, "L")
 		"cell":
 			var e: Dictionary = arg[1]
+			if str(arg[0]) == "L" and multi and mode == "STORE":
+				var lk := str(e["k"]) + ":" + str(e["id"])
+				if lmarks.has(lk):
+					lmarks.erase(lk)
+				elif bool(e.get("owned", false)):
+					note(Bridge.t("Karakter ini sudah punya barang yang sama"), false)
+				else:
+					lmarks[lk] = true
+				return
 			if str(arg[0]) == "B" and multi:
 				var k := str(e["k"]) + ":" + str(e["id"])
 				if marks.has(k):
 					marks.erase(k)
 				elif mode == "STORE" or int(e.get("sell", 0)) > 0:
 					marks[k] = true
+				else:
+					note(Bridge.t("Barang ini tidak laku dijual"), false)
 			else:
 				if mode == "SHOP" and str(arg[0]) == "B" and tab == "back":
 					tab = "buy"
@@ -1007,6 +1106,7 @@ func _act(id: String, arg: Variant) -> void:
 		"quick":
 			if str(arg) == "none":
 				marks.clear()
+				lmarks.clear()
 			else:
 				var hit := bag_items().filter(func(e): return (_in_cat(e, "mat") if str(arg) == "mat" else str(e.get("rarity", "")) == str(arg)) and (mode == "STORE" or int(e.get("sell", 0)) > 0))
 				var all := not hit.is_empty() and hit.all(func(e): return marks.has(e["k"] + ":" + e["id"]))
@@ -1037,6 +1137,15 @@ func _act(id: String, arg: Variant) -> void:
 		"back": send("back", {"i": int(sel.get("i", -1))})
 		"put": send("put", {"items": [_args()]})
 		"take": send("take", _args())
+		"multi_take":
+			var out := []
+			for e in d.get("items", []):
+				if lmarks.has(str(e["k"]) + ":" + str(e["id"])):
+					out.append({"k": e["k"], "id": e["id"], "n": e["n"]})
+			send("take", {"items": out})
+		"wear":
+			main.call("equip_item", str(sel["id"]))
+			note(Bridge.t("Dipakai") + ": " + str(sel["name"]))
 		"multi_go":
 			var items := _marked().map(func(e): return {"k": e["k"], "id": e["id"], "n": e["n"]})
 			if mode == "STORE":

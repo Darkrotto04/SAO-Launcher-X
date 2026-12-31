@@ -64,6 +64,8 @@ data class ItemDef(
 ) {
     /** Harga jual ke NPC (Gold). */
     val sellPrice: Long get() = when {
+        // perlengkapan awal selalu diberikan lagi bila tidak punya yang lain, jadi tidak boleh menghasilkan Gold
+        id in ClassStarter.ids -> 0
         price > 0 -> price / 4
         diamondPrice > 0 -> diamondPrice * 50
         else -> when (rarity) {

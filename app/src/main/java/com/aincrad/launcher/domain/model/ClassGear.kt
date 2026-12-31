@@ -198,6 +198,8 @@ fun CharacterState.canUse(item: ItemDef): Boolean = item.usableBy(gearClasses(),
 
 /** Perlengkapan awal per job. */
 object ClassStarter {
+    val ids: Set<String> by lazy { CharClass.entries.flatMap { items(it) }.toSet() }
+
     fun weapon(c: CharClass): String = when (c) {
         CharClass.SWORDSMAN, CharClass.KNIGHT -> "iron_sword"
         CharClass.ASSASSIN -> "bronze_dagger"

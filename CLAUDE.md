@@ -450,6 +450,8 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - `hud._draw_doll` = character with 12 slots, used by the character window and by the left side of the bag. Visibility = eye icon on the slot (`EYES`, cape on the armour slot).
 - The area map always names the player's own class master (`mapview.gd`, id `master_<class>`). Its NPC button (`npc_names`, area map only, owner rule) shows the names of all NPCs with a quest mark and hides the building names.
 - `desk.gd` confirmation buttons have their own touch list `_hits["A"]` (the list "M" is cleared whenever the window redraws, so SELL did nothing before).
+  Results are shown by the window itself (`desk.note`), because HUD toasts are hidden behind it. `desk.send` queues one action while the launcher is busy, ignores double taps and recovers after a timeout (`failed`).
+  Warehouse multi-select works both ways (`marks` = bag, `lmarks` = warehouse; op `take` with `items`). Owned gear in a shop shows USE. Starter gear (`ClassStarter.ids`) has no sell price, because it is given again for free.
 
 ## Last released
 
