@@ -119,6 +119,7 @@ object L {
             en20(this)
             en21(this)
             en22(this)
+            en23(this)
         }
     }
 
@@ -1774,6 +1775,48 @@ object L {
         m["Pukulan cahaya beruntun, target pingsan 1 detik."] = "A chain of light palms stuns the target for 1 second."
         m["Telapak naga menghantam area target, musuh pingsan 1,2 detik."] = "The dragon palm strikes the target area and stuns enemies for 1.2 seconds."
         m["Tinju nirwana; 15% damage menjadi HP."] = "The nirvana fist; 15% of the damage becomes HP."
+        m["Tebasan vertikal cepat ke satu musuh."] = "A quick vertical slash on one enemy."
+        m["Empat tebasan berputar mengenai musuh di sekeliling."] = "Four spinning slashes hit enemies around you."
+        m["Menerjang ke target dan membuatnya pingsan 1 detik."] = "Charge the target and stun it for 1 second."
+        m["Delapan tebasan beruntun ke satu musuh."] = "Eight slashes in a row on one enemy."
+        m["Teriakan perang: ATK +30% selama 12 detik."] = "War cry: ATK +30% for 12 seconds."
+        m["Rentetan 16 tebasan bercahaya di area target."] = "A chain of 16 glowing slashes on the target area."
+        m["Badai pedang di sekeliling; 15% damage menjadi HP."] = "A sword storm around you; 15% of the damage becomes HP."
+        m["Hantaman perisai, musuh pingsan 1,2 detik."] = "A shield blow stuns the enemy for 1.2 seconds."
+        m["DEF +40% selama 12 detik."] = "DEF +40% for 12 seconds."
+        m["Menghantam tanah; musuh sekitar melambat 3 detik."] = "Strike the ground; nearby enemies are slowed for 3 seconds."
+        m["Menerjang dengan cahaya, target pingsan 1,5 detik."] = "Charge with light; the target is stunned for 1.5 seconds."
+        m["Memancing semua musuh sekitar dan DEF +20%."] = "Taunt all nearby enemies and gain DEF +20%."
+        m["DEF +60% 12 detik dan pulihkan 20% HP."] = "DEF +60% for 12 seconds and recover 20% HP."
+        m["Pedang suci jatuh di area target, musuh pingsan 1,5 detik."] = "A holy sword falls on the target area and stuns enemies for 1.5 seconds."
+        m["Tusukan dari bayangan ke satu musuh."] = "A stab from the shadows on one enemy."
+        m["Belati beracun: racun 5 detik."] = "Poisoned dagger: 5 seconds of poison."
+        m["Muncul di belakang target lalu menebas."] = "Appear behind the target, then slash."
+        m["Bom asap: musuh sekitar melambat 4 detik."] = "Smoke bomb: nearby enemies are slowed for 4 seconds."
+        m["Lemparan belati ke segala arah."] = "Daggers thrown in every direction."
+        m["Seribu sayatan; 15% damage menjadi HP."] = "A thousand cuts; 15% of the damage becomes HP."
+        m["Tanda maut di area target: racun 5 detik."] = "A death mark on the target area: 5 seconds of poison."
+        m["Peluru sihir cepat ke satu musuh."] = "A quick magic bullet at one enemy."
+        m["Pilar api menyembur di bawah target."] = "A pillar of fire erupts under the target."
+        m["Tombak es; target melambat 3 detik."] = "An ice spear; the target is slowed for 3 seconds."
+        m["Petir melompat ke musuh-musuh di sekitar target."] = "Lightning leaps to the enemies around the target."
+        m["Perisai mana: DEF +35% selama 12 detik."] = "Mana shield: DEF +35% for 12 seconds."
+        m["Meteor jatuh menghantam area target."] = "A meteor slams into the target area."
+        m["Badai salju di sekeliling; musuh melambat 4 detik."] = "A snowstorm around you; enemies are slowed for 4 seconds."
+        m["Tembakan kuat ke satu musuh."] = "A powerful shot at one enemy."
+        m["Lima panah sekaligus ke area target."] = "Five arrows at once on the target area."
+        m["Panah jerat; target melambat 4 detik."] = "A snare arrow; the target is slowed for 4 seconds."
+        m["Panah petir menembus pertahanan."] = "A lightning arrow pierces defence."
+        m["Mata elang: ATK +25% selama 12 detik."] = "Hawk eye: ATK +25% for 12 seconds."
+        m["Hujan panah di area luas."] = "A rain of arrows over a wide area."
+        m["Panah api berbentuk phoenix meledak di target."] = "A phoenix-shaped fire arrow explodes on the target."
+        m["Hukuman cahaya ke satu musuh."] = "Punishing light on one enemy."
+        m["Memulihkan 25% HP."] = "Recovers 25% HP."
+        m["Ledakan cahaya di sekeliling."] = "A burst of light around you."
+        m["Berkat: ATK & DEF +15% selama 12 detik."] = "Blessing: ATK & DEF +15% for 12 seconds."
+        m["Cahaya penyucian, target pingsan 1,5 detik."] = "Purifying light stuns the target for 1.5 seconds."
+        m["Salib agung di sekeliling; pulihkan 10% HP."] = "A grand cross around you; recover 10% HP."
+        m["Pulihkan 60% HP dan DEF +30% selama 12 detik."] = "Recover 60% HP and gain DEF +30% for 12 seconds."
         m["Ahli kombo cepat: serangan beruntun tanpa jeda."] = "Fast combo master: relentless strikes without pause."
         m["Kecepatan serang +25%. Tiap pukulan ke-4 menebas dua kali."] = "Attack speed +25%. Every 4th hit strikes twice."
         m["8 tebasan beruntun ke target (0.6x tiap tebasan) + kecepatan +20% 5 dtk."] = "8 rapid slashes on the target (0.6x each) + speed +20% for 5 s."
@@ -1791,6 +1834,9 @@ object L {
         m["Menghilang ke belakang target, pasti kritikal 3.2x, kebal 1.5 dtk."] = "Vanish behind the target, guaranteed 3.2x critical, invulnerable 1.5 s."
         m["Ahli racun: luka kecil yang terus menggerogoti."] = "Poison expert: small wounds that keep eating away."
         m["Tiap serangan meracuni 3 dtk (damage per detik, bertumpuk dengan skill)."] = "Every attack poisons for 3 s (damage per second, stacks with skills)."
+    }
+
+    private fun en11(m: HashMap<String, String>) {
         m["Awan racun di sekitar: semua musuh dalam 200 teracuni 6 dtk dan melambat."] = "Poison cloud around you: all enemies within 200 are poisoned for 6 s and slowed."
         m["Penyihir elemen: ledakan area paling besar."] = "Elemental sorcerer: the biggest area blasts."
         m["Damage skill +20%. Pemulihan MP +50%."] = "Skill damage +20%. MP recovery +50%."
@@ -1833,9 +1879,6 @@ object L {
         m["Kemarin"] = "Yesterday"
         m["Masuk"] = "Incoming"
         m["Kamu"] = "You"
-    }
-
-    private fun en11(m: HashMap<String, String>) {
         m["Tidak ada spam."] = "No spam."
         m["Spam terdeteksi otomatis (pinjol, judi online, undian palsu, tautan mencurigakan) dan nomor yang kamu blokir. Buka percakapan untuk menandai bukan spam."] = "Spam detected automatically (loan scams, online gambling, fake prizes, suspicious links) and numbers you blocked. Open a conversation to mark it as not spam."
         m["Buka percakapan ›"] = "Open conversation ›"
@@ -1944,6 +1987,9 @@ object L {
         m["Grafik & Performa"] = "Graphics & Performance"
         m["Kualitas grafik"] = "Graphics quality"
         m["Hemat"] = "Saver"
+    }
+
+    private fun en12(m: HashMap<String, String>) {
         m["Seimbang"] = "Balanced"
         m["Tinggi"] = "High"
         m["Hemat: warna rata tanpa bayangan, rambut sederhana, warga kota lebih sedikit. Paling ringan & dingin."] = "Saver: flat colours without shading, simple hair, fewer townsfolk. Lightest and coolest."
@@ -1986,9 +2032,6 @@ object L {
         m["Buka Setelan"] = "Open Settings"
         m["Salin"] = "Copy"
         m["Pindah"] = "Move"
-    }
-
-    private fun en12(m: HashMap<String, String>) {
         m["PIN salah"] = "Wrong PIN"
         m["PIN minimal 4 angka"] = "PIN needs at least 4 digits"
         m["PIN tersimpan"] = "PIN saved"
@@ -2097,6 +2140,9 @@ object L {
         m["Layar"] = "Display"
         m["Lebar (jam + cuaca)"] = "Wide (clock + weather)"
         m["Matahari terbenam"] = "Sunset"
+    }
+
+    private fun en13(m: HashMap<String, String>) {
         m["Matahari terbit"] = "Sunrise"
         m["Mati = 24 jam"] = "Off = 24-hour"
         m["Mati = mulai Minggu"] = "Off = starts on Sunday"
@@ -2139,9 +2185,6 @@ object L {
         m["Widget kalender"] = "Calendar widget"
         m["Widget kontrol cepat"] = "Quick control widget"
         m["WIDGET CUACA"] = "WEATHER WIDGET"
-    }
-
-    private fun en13(m: HashMap<String, String>) {
         m["WIDGET JAM"] = "CLOCK WIDGET"
         m["WIDGET KALENDER"] = "CALENDAR WIDGET"
         m["WIDGET KONTROL"] = "CONTROL WIDGET"
@@ -2250,6 +2293,9 @@ object L {
         m["Hentikan"] = "Stop"
         m["Pilih browser untuk membuka"] = "Choose a browser to open"
         m["Kota Medang"] = "Medang City"
+    }
+
+    private fun en14(m: HashMap<String, String>) {
         m["Kota Floor 2 yang dipahat di dalam meja batu raksasa. Equipment tier 4-6, kandang menjual semua tunggangan."] = "Floor 2 city carved inside a giant table rock. Tier 4-6 equipment; the stable sells every mount."
         m["Kota · Floor 2 · LV 30+"] = "City · Floor 2 · LV 30+"
         m["Padang ilalang emas tempat Tangga Aincrad tiba: banteng, katak kolam. 3 mini boss."] = "Golden grassland where the Aincrad Stairway arrives: bulls and pond toads. 3 mini bosses."
@@ -2292,9 +2338,6 @@ object L {
         m["Penguasa Puncak"] = "Summit Lord"
         m["Gargantua, Kadal Mesa"] = "Gargantua, the Mesa Lizard"
         m["Kalajengking Pasir"] = "Sand Scorpion"
-    }
-
-    private fun en14(m: HashMap<String, String>) {
         m["Komandan Taurus"] = "Taurus Commander"
         m["Ratu Kalajengking"] = "Scorpion Queen"
         m["Katak Racun"] = "Venom Toad"
@@ -2403,6 +2446,9 @@ object L {
         m["Guru Kelas Darius"] = "Class Master Darius"
         m["Penyembuh"] = "Healer"
         m["Pemanah"] = "Archer"
+    }
+
+    private fun en15(m: HashMap<String, String>) {
         m["Penyihir"] = "Sorcerer"
         m["Petarung"] = "Fighter"
         m["Prajurit"] = "Soldier"
@@ -2445,9 +2491,6 @@ object L {
         m["Menara Merah"] = "Red Tower"
         m["Menara Biru"] = "Blue Tower"
         m["Inti Merah"] = "Red Core"
-    }
-
-    private fun en15(m: HashMap<String, String>) {
         m["Inti Biru"] = "Blue Core"
         m["Lord Tanduk"] = "Horned Lord"
         m["Kadal Purba"] = "Ancient Lizard"
@@ -2556,6 +2599,9 @@ object L {
         m["Berkat Kerajaan"] = "Royal Blessing"
         m["Berkat Cahaya"] = "Blessing of Light"
         m["Rimba Pemakan"] = "The Devouring Grove"
+    }
+
+    private fun en16(m: HashMap<String, String>) {
         m["Naik Tangga Aincrad ke Floor 3 dan kalahkan Nepenthes Raksasa di Rimba Menara."] = "Climb the Aincrad Stairs to Floor 3 and defeat Giant Nepenthes in the Tower Grove."
         m["Cahaya yang Tersesat"] = "Lost Lights"
         m["Tenangkan Roh Hutan yang mengamuk di Padang Bulan."] = "Calm the raging Forest Wisps on the Moon Moor."
@@ -2598,9 +2644,6 @@ object L {
         m["Rumah Lelang & Pasar"] = "Auction House & Market"
         m["Toko Faksi · Tunggangan Kerajaan"] = "Faction Shop · Royal Mounts"
         m["Instruktur Rex"] = "Instructor Rex"
-    }
-
-    private fun en16(m: HashMap<String, String>) {
         m["Arena Latihan · PvP · Floor Boss"] = "Training Ground · PvP · Floor Boss"
         m["Nelayan Tua Barnaby"] = "Old Fisherman Barnaby"
         m["Pemandu Dunia · Dermaga"] = "World Guide · Docks"
@@ -2709,6 +2752,9 @@ object L {
         m["Dunia 3D gagal dibuka."] = "3D world failed to open."
         m["↩  KEMBALI KE DUNIA 3D"] = "↩  BACK TO THE 3D WORLD"
         m["AKUN KOSONG"] = "EMPTY ACCOUNT"
+    }
+
+    private fun en17(m: HashMap<String, String>) {
         m["⟲ geser untuk memutar"] = "⟲ drag to rotate"
         m["TAMPILAN"] = "LOOK"
         m["Status karakter"] = "Character status"
@@ -2751,9 +2797,6 @@ object L {
         m["Cakar Badai"] = "Storm Claw"
         m["Menyapu monster di sekitar target."] = "Sweeps monsters around the target."
         m["Terkaman"] = "Pounce"
-    }
-
-    private fun en17(m: HashMap<String, String>) {
         m["Menerkam: damage besar dan pusing 1,5 detik."] = "Pounces: heavy damage and a 1.5 second stun."
         m["Bulu Angin"] = "Wind Feather"
         m["Bulu tajam ke satu monster."] = "A sharp feather at one monster."
@@ -2862,6 +2905,9 @@ object L {
         m["Bawa salinan prasasti kepada Peramal Oona di Tarik."] = "Bring a copy of the inscription to Seer Oona in Tarik."
         m["Treant menghalangi penggalian. Kalahkan 6."] = "Treants block the dig. Defeat 6."
         m["Sarang Mengamuk"] = "Raging Hive"
+    }
+
+    private fun en18(m: HashMap<String, String>) {
         m["Kurangi 10 Giant Hornet."] = "Thin out 10 Giant Hornets."
         m["Jeli Ratu"] = "Royal Jelly"
         m["Cari jeli ratu tawon di sarang (titik bercahaya)."] = "Find the hornet queen's jelly in the hive (glowing spot)."
@@ -2904,9 +2950,6 @@ object L {
         m["Selamat datang di Aincrad!"] = "Welcome to Aincrad!"
         m["Kapasitas tas sudah maksimal."] = "The bag is already at its largest size."
         m["Tas penuh. Jual, buang, atau perluas tas dulu."] = "Bag full. Sell, discard or expand it first."
-    }
-
-    private fun en18(m: HashMap<String, String>) {
         m["Kota Sriwijaya"] = "Sriwijaya City"
         m["Karang Dangkal"] = "Shallow Reef"
         m["Laguna Teratai"] = "Lotus Lagoon"
@@ -3015,6 +3058,9 @@ object L {
         m["Saudagar Luca"] = "Merchant Luca"
         m["Pawang Laut Sirio"] = "Sea Handler Sirio"
         m["Kapten Dermaga Vito"] = "Dock Captain Vito"
+    }
+
+    private fun en19(m: HashMap<String, String>) {
         m["Pemandu Gondola Lira"] = "Gondola Guide Lira"
         m["Guru Kelas Dorian"] = "Class Master Dorian"
         m["Keberanian"] = "Courage"
@@ -3057,9 +3103,6 @@ object L {
         m["Candi Seribu Arca"] = "Temple of a Thousand Statues"
         m["Kaldera Tambora"] = "Tambora Caldera"
         m["Labirin Kenangan"] = "Labyrinth of Memories"
-    }
-
-    private fun en19(m: HashMap<String, String>) {
         m["Komodo Bara"] = "Ember Komodo"
         m["Arwah Abu"] = "Ash Spirit"
         m["Raksasa Lava"] = "Lava Giant"
@@ -3168,6 +3211,9 @@ object L {
         m["Tongkat Juru Kunci"] = "Gravekeeper's Staff"
         m["Perisai Arca Terkubur"] = "Buried Statue Shield"
         m["Jimat Sumur Tua"] = "Old Well Amulet"
+    }
+
+    private fun en20(m: HashMap<String, String>) {
         m["Zirah Mulut Kawah"] = "Crater Plate"
         m["Busur Lidah Api"] = "Flametongue Bow"
         m["Sepatu Obsidian"] = "Obsidian Boots"
@@ -3210,9 +3256,6 @@ object L {
         m["Tetua Wulung"] = "Elder Wulung"
         m["Empu Galuh"] = "Smith Galuh"
         m["Tabib Ratri"] = "Healer Ratri"
-    }
-
-    private fun en20(m: HashMap<String, String>) {
         m["Saudagar Kanaka"] = "Merchant Kanaka"
         m["Pawang Seta"] = "Tamer Seta"
         m["Lurah Sindura"] = "Headman Sindura"
@@ -3321,6 +3364,9 @@ object L {
         m["Saudagar Batang Hari"] = "Merchant Batang Hari"
         m["Pawang Gajah Sena"] = "Tamer Sena"
         m["Kepala Kampung Atisa"] = "Headman Atisa"
+    }
+
+    private fun en21(m: HashMap<String, String>) {
         m["Desa Pekat"] = "Pekat Village"
         m["Desa kebun kopi di lereng Tambora. Separuh rumahnya masih tertimbun abu."] = "A coffee-growing village on Tambora's slope. Half its houses still lie under ash."
         m["Desa · Floor 5 · LV 90+"] = "Village · Floor 5 · LV 90+"
@@ -3363,9 +3409,6 @@ object L {
         m["Tetua Sirajuddin"] = "Elder Sirajuddin"
         m["Empu Parang"] = "Smith Parang"
         m["Tabib Cempaka"] = "Healer Cempaka"
-    }
-
-    private fun en21(m: HashMap<String, String>) {
         m["Saudagar Sape"] = "Merchant Sape"
         m["Pawang Kuda Sumba"] = "Tamer Sumba"
         m["Lurah La Hila"] = "Headman La Hila"
@@ -3474,6 +3517,9 @@ object L {
         m["Minyak Mesin"] = "Machine Oil"
         m["Tabib Candra butuh 20 herbal dari Floor 6 untuk minyak pelumas menara jam."] = "Healer Candra needs 20 herbs from Floor 6 for the clock tower's oil."
         m["Roda Gigi Baru"] = "New Gears"
+    }
+
+    private fun en22(m: HashMap<String, String>) {
         m["Empu Tan Akung butuh 20 bijih untuk roda gigi pengganti."] = "Master Tan Akung needs 20 ore for replacement gears."
         m["Buruan: Wayang"] = "Bounty: Wayang"
         m["Hadiah untuk 25 Prajurit Wayang."] = "A reward for 25 Wayang Soldiers."
@@ -3516,9 +3562,6 @@ object L {
         m["Cincin Abad"] = "Ring of the Century"
         m["Pedang Besar Batara Kala"] = "Batara Kala's Greatsword"
         m["Garuda di Atap Balai"] = "Garudas on the Hall Roof"
-    }
-
-    private fun en22(m: HashMap<String, String>) {
         m["Garuda tembaga mencabuti atap desa. Jatuhkan 20 ekor."] = "Copper garudas are tearing up the village roofs. Bring down 20 of them."
         m["Jamu Raja"] = "The King's Tonic"
         m["Kumpulkan 20 herbal untuk jamu pertapaan Raja Jayabaya."] = "Gather 20 herbs for King Jayabaya's hermitage tonic."
@@ -3627,6 +3670,9 @@ object L {
         m["Raja Daha"] = "King of Daha"
         m["Raja Muda Gafur"] = "Young King Gafur"
         m["Raja Tambora"] = "King of Tambora"
+    }
+
+    private fun en23(m: HashMap<String, String>) {
         m["Ratu Halus Saranjana"] = "The Unseen Queen of Saranjana"
         m["Ratu Saranjana"] = "Queen of Saranjana"
         m["Papan Cahaya"] = "Board of Light"

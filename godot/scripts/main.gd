@@ -752,7 +752,7 @@ func set_auto(on: bool) -> void:
 func _auto_quest() -> Dictionary:
 	var best := {}
 	for q in quests:
-		if not (int(q.get("floor", 1)) in Floors.READY_3D) or str(q.get("type", "")) != "KILL" or int(q.get("prog", 0)) >= int(q.get("count", 1)):
+		if not (int(q.get("floor", 1)) in Floors.READY_3D) or not str(q.get("type", "")) in ["KILL", "GATHER", "FIND"] or int(q.get("prog", 0)) >= int(q.get("count", 1)):
 			continue
 		if best.is_empty() or str(q.get("cat", "")) == "MAIN" and str(best.get("cat", "")) != "MAIN":
 			best = q
@@ -803,6 +803,11 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 			_auto_t = 2.0
 		return
 	var want := str(q.get("target", ""))
+	var gathering: bool = str(q.get("type", "")) in ["GATHER", "FIND"]
+	if gathering:
+		if _collect != str(q.get("id", "")):
+			start_collect(q)
+		want = "-"         # hanya melawan monster yang menyerang
 	var best: Node3D = null
 	var bd := INF
 	if not is_instance_valid(_auto_prev):
@@ -832,6 +837,9 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 		if score < bd:
 			bd = score
 			best = mn
+	if best == null and gathering:
+		_auto_t = 0.3
+		return
 	if best == null and want == "" and str(world.get("kind")) != "arena":
 		# tidak ada monster di sekitar titik mulai: pindah berburu ke kawanan terdekat
 		for m in monsters:
@@ -2306,9 +2314,100 @@ func _area_of_npc(id: String, def: String) -> String:
 					return a
 	return def
 
+## Quest kumpulkan / periksa: berjalan ke titik terdekat, ambil sendiri, lanjut ke titik berikutnya sampai cukup,
+## lalu berjalan ke pemberi quest. Menyentuh joystick membatalkannya.
+var _collect := ""          # id quest yang sedang dikerjakan
+var _collect_t := 0.0
+var _collect_at := Vector3.INF
+var _collect_skip: Array = []
+const COLLECT_R := 2.8
+
+func start_collect(q: Dictionary) -> void:
+	_collect = str(q.get("id", ""))
+	_collect_t = 0.0
+	_collect_at = Vector3.INF
+	_collect_skip = []
+
+func _quest_by(id: String) -> Dictionary:
+	for q in quests:
+		if str(q.get("id", "")) == id:
+			return q
+	return {}
+
+func _collect_step(delta: float, stick: Vector2) -> void:
+	if _collect == "":
+		return
+	if stick.length() > 0.12 or not player.get("alive") or world.get("is_interior") == true or player.get("flying"):
+		_collect = ""
+		return
+	_collect_t -= delta
+	if _collect_t > 0.0 or not hud._dlg.is_empty() or hud.panel != "":
+		return
+	_collect_t = 0.2
+	if auto_on and is_instance_valid(_auto_prev) and _auto_prev.get("alive") and _auto_prev.get("engaged"):
+		return               # lawan dulu monster yang menyerang
+	var q := _quest_by(_collect)
+	if q.is_empty() or str(q.get("area", area_id)) != area_id:
+		_collect = ""
+		return
+	if int(q.get("prog", 0)) >= int(q.get("count", 1)):
+		_collect = ""
+		if not auto_on:
+			go_quest(q)          # semua terkumpul: lapor ke pemberi quest
+		return
+	var here := Vector2(player.position.x, player.position.z)
+	var best: Dictionary = {}
+	var bd := INF
+	var wait := INF
+	for g in (npcs.pillars if str(q["type"]) == "FIND" else npcs.nodes):
+		if str(g["id" if str(q["type"]) == "FIND" else "kind"]) != str(q.get("target", "")) or g["pos"] in _collect_skip:
+			continue
+		if float(g.get("back", 0.0)) > 0.0:
+			wait = minf(wait, float(g["back"]))
+			continue
+		var d := here.distance_to(Vector2(g["pos"].x, g["pos"].z)) - (6.0 if g["pos"] == _collect_at else 0.0)
+		if d < bd:
+			bd = d
+			best = g
+	if best.is_empty():
+		if wait == INF:
+			if _collect_skip.is_empty():
+				_collect = ""
+				hud.toast(Bridge.t("Tujuan tidak ditemukan di area ini"))
+			_collect_skip = []
+		else:
+			_collect_t = 1.0      # semua sudah dipetik: menunggu tumbuh lagi
+		return
+	var at: Vector3 = best["pos"]
+	if here.distance_to(Vector2(at.x, at.z)) < COLLECT_R:
+		(player.get("nav_path") as Array).clear()
+		nav_goal = Vector3.INF
+		_collect_at = Vector3.INF
+		if player.get("mount_node") == null:
+			player.call("face_point", at)
+			player.set("busy", 0.7)
+			player.get("anim").play("PickUp", 0.15, 1.5)
+		if str(q["type"]) == "FIND":
+			npcs.find(str(best["id"]))
+		else:
+			npcs.gather(best)
+		_collect_t = 0.8
+		return
+	if (player.get("nav_path") as Array).is_empty():
+		if _collect_at == at:
+			_collect_skip.append(at)       # rute sudah habis tetapi belum sampai: lewati titik ini
+			_collect_at = Vector3.INF
+			return
+		_collect_at = at
+		walk_to(at, true)
+
 func _quest_arrived() -> void:
 	var q := _quest_goal
 	_quest_goal = {}
+	if str(q.get("type", "")) in ["GATHER", "FIND"] and int(q.get("prog", 0)) < int(q.get("count", 1)):
+		start_collect(q)
+		hud.feed("➜ " + str(q.get("title", "")))
+		return
 	var p := Vector3.INF
 	var done := int(q.get("prog", 0)) >= int(q.get("count", 1))
 	var type := str(q.get("type", ""))
@@ -2708,6 +2807,7 @@ func _process(delta: float) -> void:
 		player.call("attack")
 	elif auto_on:
 		_auto_step(delta, stick)
+	_collect_step(delta, stick)
 	if not _gond.is_empty():
 		_gondola_step(delta)
 		return

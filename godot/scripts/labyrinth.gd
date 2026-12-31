@@ -254,6 +254,7 @@ static func build_door(w: Node3D, id: String, col: Color, opened: bool) -> Node3
 	var d := door_at(id)
 	var root := Node3D.new()
 	root.name = "BossDoor"
+	root.set_meta("solid", true)       # daun pintu bergerak: jangan dijadikan rintangan tetap
 	root.position = Vector3(d["p"].x, w.call("height_at", d["p"].x, d["p"].y), d["p"].y)
 	root.rotation.y = atan2(d["n"].x, d["n"].y)      # +Z = ke dalam ruang boss
 	w.add_child(root)
@@ -273,6 +274,7 @@ static func build_door(w: Node3D, id: String, col: Color, opened: bool) -> Node3
 		p.add_child(mi)
 		return mi
 	for s in [-1.0, 1.0]:
+		w.call("add_solid", [(d["p"] as Vector2) + (d["a"] as Vector2) * s * (GAP * 0.5 + 1.2), 2.0])
 		box.call(root, Vector3(s * (GAP * 0.5 + 0.9), TALL * 0.5 + 0.6, 0), Vector3(2.0, TALL + 1.2, 3.4), stone)
 		box.call(root, Vector3(s * (GAP * 0.5 + 0.9), 0.5, 0), Vector3(2.7, 1.0, 4.1), dark)
 		box.call(root, Vector3(s * (GAP * 0.5 + 0.9), TALL - 0.6, 0), Vector3(2.5, 0.7, 3.9), dark)

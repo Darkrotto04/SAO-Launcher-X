@@ -1917,8 +1917,10 @@ func _draw_quests(s: Vector2, r: Rect2) -> void:
 	var y := r.position.y + 262.0
 	_bar(Rect2(x, y, w, 16), float(prog) / float(cnt), Color(0.45, 0.9, 0.5) if prog >= cnt else cc, "%d / %d" % [prog, cnt])
 	var ready := prog >= cnt
+	var step := 38.0
 	for row in [["Pemberi", giver_place(q)], ["Lapor ke" if ready else "Tujuan", giver_place(q) if ready else str(q.get("areaName", "")) + " (F%d)" % int(q.get("floor", 1))], ["Hadiah", str(q.get("reward", ""))]]:
-		y += 38.0
+		y += step
+		step = 38.0 if _font.get_multiline_string_size(str(row[1]), HORIZONTAL_ALIGNMENT_LEFT, w - 100, _fs(15)).y < _fs(15) * 2.0 else 62.0
 		_txt(Vector2(x, y), Bridge.t(row[0]), 14, Color(0.7, 0.85, 1.0, 0.85))
 		draw_multiline_string(_font, Vector2(x + 100, y), row[1], HORIZONTAL_ALIGNMENT_LEFT, w - 100, _fs(15), 2, Color(0.6, 1.0, 0.65) if row[0] == "Lapor ke" else Color(1, 1, 1))
 	_pill(_q_btn(s, 0), Bridge.t("LAPOR KE NPC") if prog >= cnt else Bridge.t("JALAN KE TUJUAN"), true)

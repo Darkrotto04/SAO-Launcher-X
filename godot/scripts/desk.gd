@@ -37,7 +37,7 @@ var ask := {}                  # konfirmasi {"t", "op", "args"}
 var _at := 0                   # waktu balasan terakhir (hitung mundur lelang)
 var _scroll := {"L": 0.0, "B": 0.0}
 var _max := {"L": 0.0, "B": 0.0}
-var _hits := {"M": [], "L": [], "B": []}
+var _hits := {"M": [], "L": [], "B": [], "A": []}
 var _touch := {}               # jari -> {pos, start, reg, hit, at, rep}
 var _cl: Control
 var _cb: Control
@@ -895,9 +895,8 @@ func _draw_ask() -> void:
 	if ask.is_empty():
 		return
 	_ca.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55))
-	_hits["M"] = []
-	_hits["L"] = []
-	_hits["B"] = []
+	# daftar tombol sendiri: lapisan lain digambar ulang di frame yang sama dan mengosongkan daftarnya
+	_hits["A"] = []
 	var w := 620.0
 	var r := Rect2((size.x - w) * 0.5, size.y * 0.5 - 130, w, 260)
 	_box(_ca, r, Color(0.05, 0.09, 0.16, 0.99), GOLD, 16, 2)
@@ -909,20 +908,20 @@ func _draw_ask() -> void:
 		_box(_ca, Rect2(r.position + Vector2(140, 84), Vector2(w - 280, 44)), Color(0.015, 0.03, 0.06, 0.95), Color(LINE, 0.4), 8)
 		_t(_ca, r.position + Vector2(140, 114), "%s G" % _g(int(ask["n"])), 18, Color(1, 1, 1), w - 280, 1)
 		for i in 6:
-			_button(_ca, "M", Rect2(r.position.x + 20 + i * (bw + 6), r.position.y + 138, bw, 42), "0" if i == 0 else str(steps[i][0]), "gstep", steps[i][1])
+			_button(_ca, "A", Rect2(r.position.x + 20 + i * (bw + 6), r.position.y + 138, bw, 42), "0" if i == 0 else str(steps[i][0]), "gstep", steps[i][1])
 	else:
 		var lines: PackedStringArray = str(ask["t"]).split("\n")
 		for i in lines.size():
 			_t(_ca, r.position + Vector2(20, 64 + i * 34.0), lines[i], 17 if i == 0 else 13, Color(1, 1, 1) if i == 0 else DIM, w - 40, 1)
-	_button(_ca, "M", Rect2(r.position + Vector2(20, 194), Vector2(w * 0.5 - 26, 50)), Bridge.t("BATAL"), "ask_no")
-	_button(_ca, "M", Rect2(r.position + Vector2(w * 0.5 + 6, 194), Vector2(w * 0.5 - 26, 50)), Bridge.t(str(ask.get("ok", "YA"))), "ask_ok", null, "gold", not ask.has("gold") or int(ask["n"]) > 0)
+	_button(_ca, "A", Rect2(r.position + Vector2(20, 194), Vector2(w * 0.5 - 26, 50)), Bridge.t("BATAL"), "ask_no")
+	_button(_ca, "A", Rect2(r.position + Vector2(w * 0.5 + 6, 194), Vector2(w * 0.5 - 26, 50)), Bridge.t(str(ask.get("ok", "YA"))), "ask_ok", null, "gold", not ask.has("gold") or int(ask["n"]) > 0)
 
 # ---------------------------------------------------------------- sentuhan
 
 const REPEAT := ["qty", "bid", "fqty", "fstart", "fbuy"]
 
 func press(idx: int, p: Vector2) -> void:
-	var reg := "M"
+	var reg := "M" if ask.is_empty() else "A"
 	if ask.is_empty():
 		if Rect2(_cl.position, _cl.size).has_point(p):
 			reg = "L"
