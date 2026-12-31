@@ -596,6 +596,25 @@ def act_fly():
     return layer(it)
 
 
+SIT = {"head": (0.0, 0.42), "neck": (0.0, 0.24), "hip": (0.0, -0.26), "el": (0.26, 0.0), "hl": (0.36, -0.26), "er": (-0.26, 0.0), "hr": (-0.36, -0.26), "kl": (0.46, -0.36), "fl": (-0.12, -0.50), "kr": (-0.46, -0.36), "fr": (0.12, -0.52)}
+GUARD = {"head": (-0.06, 0.52), "neck": (-0.06, 0.34), "hip": (-0.10, -0.08), "el": (0.16, 0.14), "hl": (0.32, 0.24), "er": (0.06, 0.06), "hr": (0.26, 0.10), "kl": (0.18, -0.26), "fl": (0.26, -0.62), "kr": (-0.36, -0.30), "fr": (-0.52, -0.62)}
+
+
+def act_sit():
+    d = figure(SIT, 1.0, 0.0, 0.10)
+    ring = np.abs(np.hypot(X / 0.72, (Y + 0.46) / 0.15) - 1) * 0.13
+    it = [(sm(0.030, 0.006, ring) * 0.75, hexc("4fe8a0")), (np.exp(-np.maximum(d, 0) / 0.05) * 0.45, hexc("2fd88a")), (sm(0.012, -0.012, d), grad("8fffd0", "ffffff", (Y + 0.5) / 1.1))]
+    return layer(it)
+
+
+def act_guard():
+    d = figure(GUARD, 1.0)
+    blade = capsule((0.30, 0.16), (0.62, 0.88), 0.040, 0.010)
+    hilt = capsule((0.20, 0.30), (0.44, 0.19), 0.028)
+    it = [(np.exp(-np.maximum(np.minimum(d, blade), 0) / 0.05) * 0.45, hexc("ff9a3a")), (sm(0.012, -0.012, d), grad("ffc27a", "ffffff", (Y + 0.6) / 1.2)), (sm(0.012, -0.012, blade), hexc("fff6e0")), (sm(0.012, -0.012, hilt), hexc("ffb63a"))]
+    return layer(it)
+
+
 def chev(up):
     it = []
     for i in range(3):
@@ -683,7 +702,7 @@ def main():
         a = Art(col, 11)
         f(a, 0)
         save(a.done(), "atk_%s_s" % c)
-    for k, im in (("act_dodge", act_dodge()), ("act_jump", act_jump()), ("act_fly", act_fly()), ("act_up", chev(True)), ("act_down", chev(False))):
+    for k, im in (("act_dodge", act_dodge()), ("act_jump", act_jump()), ("act_fly", act_fly()), ("act_sit", act_sit()), ("act_guard", act_guard()), ("act_up", chev(True)), ("act_down", chev(False))):
         save(im, k)
     for k, (im, _) in menu().items():
         save(im, "hm_" + k)

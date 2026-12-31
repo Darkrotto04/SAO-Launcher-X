@@ -124,8 +124,7 @@ def area_images():
         k = img.shape[1] / info["w"]
         for p in polys:
             q = ((p + np.array([info["w"], info["h"]]) / 2) * k).round().astype(np.int32).reshape(-1, 1, 2)
-            cv2.polylines(img, [q], True, (16, 24, 34), 3, cv2.LINE_AA)
-            cv2.polylines(img, [q], True, (210, 236, 250), 1, cv2.LINE_AA)
+            cv2.polylines(img, [q], True, (16, 18, 24), 1, cv2.LINE_AA)
         cv2.imwrite(f"{OUT}/{aid}.webp", img, [cv2.IMWRITE_WEBP_QUALITY, 70])
         db[aid] = {"w": info["w"], "h": info["h"], "b": b, "s": pts, "img": img, "gates": {g[0]: (g[1], g[2]) for g in info["gates"]}}
     return db

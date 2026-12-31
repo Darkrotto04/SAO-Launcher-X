@@ -622,6 +622,17 @@ func _step_to(to: Vector3, dur := 0.12) -> void:
 # Skill penyerang. c = {target, center, r (m), col, hit: Callable(bagian)} ; hit(n) = 1/n damage total.
 # ---------------------------------------------------------------------------
 
+## Sambungan ke target tambahan: peluru cahaya dari tangan (jarak jauh) atau tebasan melompat dari target utama (jarak dekat).
+func branch(to: Node3D, from: Node3D, col: Color, melee: bool) -> void:
+	var goal := to.position + Vector3(0, float(to.get("height")) * 0.55, 0)
+	if melee:
+		var a := atan2(goal.x - p.position.x, goal.z - p.position.z)
+		cut(goal, a, randf_range(-0.9, 0.9), 2.2, col.lightened(0.25), 2.6, 0.28)
+		boom(goal, 0.8, col, 0.25)
+		return
+	var st: Vector3 = _chest() + _fwd() * 0.6 + Vector3(0, 0.3, 0)
+	ball(st, goal, 0.20, col.lightened(0.2), randf_range(-1.4, 1.6), func(): boom(goal, 0.9, col, 0.28), 30.0)
+
 func play(id: String, c: Dictionary) -> void:
 	var col: Color = c["col"]
 	var r: float = maxf(c["r"], 2.4)

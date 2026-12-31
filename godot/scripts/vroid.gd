@@ -728,6 +728,7 @@ func _process(delta: float) -> void:
 		_skip = 0
 		delta = _acc
 		_acc = 0.0
+	sheath = move_toward(sheath, 1.0 if stowed else sheath_goal, delta * (7.0 if not stowed and sheath_goal < sheath else 3.0))
 	_retarget()
 	# rambut & jubah tertinggal saat bergerak
 	var p := global_position
@@ -742,6 +743,81 @@ func _process(delta: float) -> void:
 	if cape:
 		(cape.get_meta("look_mat") as ShaderMaterial).set_shader_parameter("lean", _lean)
 	_push_shapes(delta)
+
+## Senjata di punggung: 0 = di tangan, 1 = di punggung. [stowed] = selalu disimpan (menunggang, duduk).
+## [vanish] = masuk Space Ring, jadi tidak terlihat sama sekali saat disimpan.
+var sheath := 0.0
+var sheath_goal := 0.0
+var stowed := false
+var vanish := false
+
+func _item(slot: Node3D) -> Node3D:
+	for c in slot.get_children():
+		if c is Node3D and (c as Node3D).visible:
+			return c
+	return null
+
+## Kotak batas mesh sebuah senjata, dalam ruang simpulnya sendiri.
+static func _bounds(n: Node3D) -> AABB:
+	var key := "bounds"
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+		key += str((n as MeshInstance3D).mesh.get_instance_id())
+	if n.has_meta(key):
+		return n.get_meta(key)
+	var bb := AABB()
+	var first := true
+	for m in [n] + n.find_children("*", "MeshInstance3D", true, false):
+		if not (m is MeshInstance3D) or (m as MeshInstance3D).mesh == null:
+			continue
+		var t := Transform3D.IDENTITY
+		var q: Node = m
+		while q != n:
+			t = (q as Node3D).transform * t
+			q = q.get_parent()
+		var b := t * (m as MeshInstance3D).get_aabb()
+		bb = b if first else bb.merge(b)
+		first = false
+	n.set_meta(key, bb)
+	return bb
+
+## Pindahkan isi kedua tangan ke punggung, mengikuti dada. Pedang miring dengan gagang di bahu kanan, tongkat kepala di atas,
+## perisai dan busur rata di punggung, buku dan orb di pinggang belakang.
+func _stow() -> void:
+	var ch := sk.get_bone_global_pose(sk.find_bone("J_Bip_C_UpperChest"))
+	var cb := ch.basis.orthonormalized()
+	var back := 0.150 + (0.045 if cape and cape.visible else 0.0) + (0.05 if _holding(slot_r) and _holding(slot_l) else 0.0)
+	var k := smoothstep(0.0, 1.0, sheath)
+	for slot in [slot_r, slot_l]:
+		var it := _item(slot)
+		if it == null:
+			continue
+		var nm := str(it.name)
+		var bb := _bounds(it)
+		var tc := it.transform
+		var main_hand: bool = slot == slot_r
+		var x: Basis
+		var at := Vector3(0, -0.06, -back)
+		var flat := nm.contains("Shield") or it == _bow
+		if flat:
+			# muka perisai menghadap ke belakang; busur sedikit miring
+			x = Basis(Vector3(0, 0, 1), 0.45 if it == _bow else 0.0) * Basis(Vector3(-1, 0, 0), Vector3.UP, Vector3(0, 0, -1))
+			at.z -= 0.0 if main_hand or not _holding(slot_r) else 0.055
+			at.z += 0.05 if _holding(slot_r) and _holding(slot_l) else 0.0
+		elif nm.contains("book") or nm.contains("Orb"):
+			x = Basis(Vector3(-1, 0, 0), Vector3.UP, Vector3(0, 0, -1)) * tc.basis.orthonormalized().inverse()
+			at = Vector3(0.10, -0.30, -back + 0.02)
+		else:
+			var up := nm.contains("Staff") or nm.contains("Wand")
+			var tip := Vector3(-0.38, 0.92, 0) if up else (Vector3(0.52, -0.85, 0) if main_hand else Vector3(-0.52, -0.85, 0))
+			tip = tip.normalized()
+			var n := Vector3(0, 0, -1)
+			var b := Basis(tip.cross(n), tip, n) if bb.size.z <= bb.size.x else Basis(n, tip, n.cross(tip))
+			x = b * tc.basis.orthonormalized().inverse()
+			at.z += 0.05 if _holding(slot_r) and _holding(slot_l) and main_hand else 0.0
+		var ks: float = slot.scale.x
+		var bs := (cb * x).orthonormalized().scaled(Vector3.ONE * ks)
+		var goal := Transform3D(bs, ch.origin * _scale + cb * at * (_scale if _scale > 0.5 else 1.0) - bs * (tc * bb.get_center()))
+		slot.transform = goal if k > 0.995 else (slot as Node3D).transform.interpolate_with(goal, k)
 
 ## Pose tambahan di atas animasi: tuck = meringkuk (roll/salto), astride = duduk mengangkang di tunggangan.
 var tuck := 0.0
@@ -786,8 +862,8 @@ func _retarget() -> void:
 	_calm = calm if _hip_y < 0.0 else lerpf(_calm, calm, 0.18)
 	_hip_y = 1.0
 	calm = _calm
-	var grip_r := _holding(slot_r)
-	var grip_l := _holding(slot_l)
+	var grip_r := _holding(slot_r) and sheath < 0.5
+	var grip_l := _holding(slot_l) and sheath < 0.5
 	for i in _pairs.size():
 		var pr: Array = _pairs[i]
 		var q: Quaternion = src.get_bone_global_pose(pr[1]).basis.get_rotation_quaternion() * (pr[2] as Quaternion)
@@ -816,6 +892,8 @@ func _retarget() -> void:
 	var cur := str(anim.current_animation) if anim else ""
 	if cur.begins_with("Sit_Chair"):
 		y = sh.y * src_scale + 0.07
+	elif cur.begins_with("Sit_Floor"):
+		y = 0.11 + 0.04 * _scale
 	elif cur.begins_with("Death") or cur.begins_with("Lie"):
 		y = lerpf(0.13, rest.y * _scale, clampf(sh.y / sr.y, 0.0, 1.0)) if sh.y < sr.y else y
 	if astride > 0.0:
@@ -847,6 +925,11 @@ func _retarget() -> void:
 		var arm := sk.get_bone_global_pose(_hand[1]).origin - sk.get_bone_global_pose(sk.get_bone_parent(_hand[1])).origin
 		var upv := (Vector3.UP + Vector3(0, 0, 0.0 if held_l == _bow else clampf(arm.normalized().z * 0.25, -0.2, 0.3))).normalized()
 		slot_l.basis = Basis.looking_at(-want.normalized(), upv).scaled(Vector3.ONE * ks)
+	var gone := vanish and sheath > 0.6
+	slot_r.visible = not gone
+	slot_l.visible = not gone
+	if sheath > 0.001:
+		_stow()
 	slot_r.scale = slot_r.scale * maxf(1.0 - tuck * 1.6, 0.01)      # senjata tidak menyapu tanah saat berguling
 	slot_l.scale = slot_l.scale * maxf(1.0 - tuck * 1.6, 0.01)
 	if cape:
@@ -859,7 +942,7 @@ func _two_hands(now: String) -> void:
 	for c in slot_r.get_children():
 		if LEFT_GRIP.has(str(c.name)) and (c as Node3D).visible:
 			w = c
-	var want := 1.0 if w and now.contains("2H") and not now.contains("Ranged") and tuck < 0.3 and astride < 0.3 else 0.0
+	var want := 1.0 if w and now.contains("2H") and not now.contains("Ranged") and tuck < 0.3 and astride < 0.3 and sheath < 0.3 else 0.0
 	_two = move_toward(_two, want, 0.12)
 	if w == null or _two <= 0.01:
 		return

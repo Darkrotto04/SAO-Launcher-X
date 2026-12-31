@@ -1207,6 +1207,8 @@ func _ready() -> void:
 				{"id": "jt", "title": "Ujian Knight Rank 2: Latihan", "desc": "Kalahkan Little Treant.", "type": "KILL", "target": "treant", "prog": 3, "count": 15, "cat": "SPECIAL", "giver": "master_swordsman", "giverName": "Garran", "area": "RUINS", "areaName": "Reruntuhan Kuno", "floor": 1, "reward": "900 EXP"},
 				{"id": "f1", "title": "Liontin Hilang", "desc": "Cari titik bercahaya di Padang Verdant.", "type": "FIND", "target": "find_plains", "prog": 0, "count": 1, "cat": "SIDE", "giver": "camp_plains", "giverName": "Mira", "area": "PLAINS", "areaName": "Padang Verdant", "floor": 1, "reward": "120 EXP", "sx": 0.28, "sy": 0.32},
 				{"id": "s1", "title": "Babi Perusak Ladang", "desc": "Kalahkan Wild Boar di ladang.", "type": "KILL", "target": "boar", "prog": 1, "count": 5, "cat": "SIDE", "giver": "farmer", "giverName": "Rowan", "area": "PLAINS", "areaName": "Padang Verdant", "floor": 1, "reward": "90 EXP"}],
+			"tree": load("res://scripts/skilltree.gd").demo(),
+			"ring": {"tier": 2, "mult": 3, "cap": 180, "name": "Space Ring II", "ids": ["herb", "copper_ore", "slime_jelly"], "store": "BAG"},
 			"marks": {"elder": "?", "farmer": "?", "hunter": "!", "camp_plains": "?", "mayor_town": "ok"},
 			"npcs": _demo_npcs(),
 		}
@@ -1343,6 +1345,7 @@ func bag_local(id: String, n: int) -> void:
 	if bag.has(id):
 		bag[id]["n"] = int(bag[id]["n"]) + n
 	else:
+		place_new(id)
 		bag[id] = {"name": item_name(id), "n": n}
 
 var _session_raw := ""
@@ -1397,6 +1400,40 @@ func gear_icon(id: String) -> String:
 			return ""
 	return str(_gear_icons[id])
 
+## Space Ring (tas kedua). Barang tetap terdaftar di tas / perlengkapan; ring["ids"] mencatat mana yang ada di cincin.
+func ring() -> Dictionary:
+	var r = session.get("ring", {})
+	return r if r is Dictionary else {}
+
+func ring_tier() -> int:
+	return int(ring().get("tier", 0))
+
+func in_ring(id: String) -> bool:
+	return ring_tier() > 0 and (ring().get("ids", []) as Array).has(id)
+
+func ring_cap() -> int:
+	return int(ring().get("cap", 0)) if ring_tier() > 0 else 0
+
+func ring_used() -> int:
+	return _stored().filter(func(id): return in_ring(id)).size() if ring_tier() > 0 else 0
+
+## Tempat untuk barang baru: sama seperti aturan launcher (tempat utama dulu, lalu yang masih kosong).
+func place_new(id: String) -> void:
+	if ring_tier() > 0 and not in_ring(id) and ring_used() < ring_cap() and (str(ring().get("store", "BAG")) == "RING" or bag_used() >= bag_cap()):
+		(session["ring"]["ids"] as Array).append(id)
+
+## Id semua barang yang memakan tempat.
+func _stored() -> Array:
+	var worn: Array = (session.get("equipped", {}) as Dictionary).values()
+	var out := []
+	for it in session.get("gear", []):
+		if it is Dictionary and not worn.has(str(it.get("id", ""))):
+			out.append(str(it.get("id", "")))
+	for id in bag:
+		if int(bag[id].get("n", 0)) > 0:
+			out.append(str(id))
+	return out
+
 func bag_remove(id: String, n: int) -> bool:
 	var have := int(bag.get(id, {}).get("n", 0))
 	if n <= 0 or have < n:
@@ -1410,15 +1447,7 @@ func bag_remove(id: String, n: int) -> bool:
 
 ## Slot tas terpakai: perlengkapan yang tidak dipakai + tumpukan barang.
 func bag_used() -> int:
-	var worn: Array = (session.get("equipped", {}) as Dictionary).values()
-	var n := 0
-	for it in session.get("gear", []):
-		if it is Dictionary and not worn.has(str(it.get("id", ""))):
-			n += 1
-	for id in bag:
-		if int(bag[id].get("n", 0)) > 0:
-			n += 1
-	return n
+	return _stored().filter(func(id): return not in_ring(id)).size()
 
 func bag_cap() -> int:
 	return int(session.get("bagCap", 60))
@@ -1445,7 +1474,7 @@ func loot_drop(id: String) -> void:
 
 ## Muat di tas? Tumpukan yang sudah ada tidak memakan slot baru.
 func bag_fits(id: String, kind := "BAG") -> bool:
-	return kind == "BAG" and bag.has(id) or bag_used() < bag_cap()
+	return kind == "BAG" and bag.has(id) or bag_used() < bag_cap() or ring_used() < ring_cap()
 
 ## false = tas penuh, barang masuk daftar tertunda.
 func bag_add(id: String, n: int) -> bool:
@@ -1457,6 +1486,7 @@ func bag_add(id: String, n: int) -> bool:
 	if bag.has(id):
 		bag[id]["n"] = int(bag[id]["n"]) + n
 	else:
+		place_new(id)
 		bag[id] = {"name": item_name(id), "n": n}
 	report_event({"bag": {"id": id, "n": n}})
 	return true
@@ -1510,6 +1540,11 @@ func report_visit(city: String) -> void:
 func report_kill(d: Dictionary) -> void:
 	if plugin:
 		plugin.call("reportKill", JSON.stringify(d))
+
+## Catat titik terakhir; dipakai saat dunia dibuka lagi setelah diminimalkan.
+func save_spot(d: Dictionary) -> void:
+	if plugin and not smoke and plugin.has_method("saveSpot"):
+		plugin.call("saveSpot", JSON.stringify(d))
 
 ## Keluar dari dunia 3D. goto = area/kota tujuan di launcher ("" = kembali ke tempat semula).
 func exit_world(goto: String = "") -> void:

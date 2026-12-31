@@ -55,6 +55,18 @@ func texture(id: String) -> Texture2D:
 	_tex[id] = t
 	return t
 
+## Bayangan bangunan: tepi yang menghadap kanan bawah digeser sejauh [d] piksel.
+func _shade(ci: CanvasItem, q: PackedVector2Array, c: Vector2, d: float) -> void:
+	var off := Vector2(d, d)
+	for i in q.size():
+		var a := q[i]
+		var b := q[(i + 1) % q.size()]
+		var nm := (b - a).orthogonal()
+		if nm.dot((a + b) * 0.5 - c) < 0.0:
+			nm = -nm
+		if nm.dot(off) > 0.5 and (b - a).length() > 1.0:
+			ci.draw_colored_polygon(PackedVector2Array([a, b, b + off, a + off]), Color(0, 0, 0, 0.24))
+
 func buildings(id: String) -> Array:
 	if not _poly.has(id):
 		var out := []
@@ -289,11 +301,12 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 				for v in pts:
 					q.append(o + v * k)
 				var col: Color = info[0]
+				# satu garis hitam tipis dan bayangan di sisi kanan bawah
+				_shade(ci, q, c, clampf(k * 0.7, 1.0, 5.0))
 				if col.a > 0.0 and b["ok"]:
-					ci.draw_colored_polygon(q, Color(col, 0.42))
+					ci.draw_colored_polygon(q, Color(col, 0.26))
 				q.append(q[0])
-				ci.draw_polyline(q, Color(0.10, 0.07, 0.05, 0.95), 3.0 + minf(z, 4.0) * 0.5, true)
-				ci.draw_polyline(q, col.lightened(0.35) if col.a > 0.0 else Color(1.0, 0.97, 0.88, 0.85), 1.2 + minf(z, 4.0) * 0.2, true)
+				ci.draw_polyline(q, Color(0.05, 0.04, 0.04, 0.85), 1.0 + minf(z, 4.0) * 0.12, true)
 			if int(info[1]) < 6 and area_clip.has_point(c):
 				badges.append([int(info[1]), c, b])
 		# petugas yang melayani di alun-alun, bukan di dalam gedung

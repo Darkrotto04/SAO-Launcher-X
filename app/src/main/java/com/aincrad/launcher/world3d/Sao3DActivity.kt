@@ -35,6 +35,12 @@ open class Sao3DActivity : FragmentActivity(), GodotHost {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         session = intent?.getStringExtra(World3dLink.EXTRA_SESSION) ?: "{}"
+        // dibuka lagi dari daftar aplikasi terkini setelah prosesnya diakhiri sistem: lanjut di titik terakhir
+        if (lockLandscape && savedInstanceState != null) World3dLink.live(this)?.let { spot ->
+            session = runCatching {
+                org.json.JSONObject(session).put("area", spot.optString("area")).put("resume", spot).toString()
+            }.getOrDefault(session)
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {

@@ -315,6 +315,10 @@ class SystemActions(context: Context) {
         com.aincrad.launcher.world3d.World3dLink.launch(appContext, session)
     }.isSuccess
 
+    /** Dunia 3D belum ditutup (hanya diminimalkan)? */
+    fun live3D(): org.json.JSONObject? = com.aincrad.launcher.world3d.World3dLink.live(appContext)
+    fun takeLive3D(): org.json.JSONObject? = com.aincrad.launcher.world3d.World3dLink.takeLive(appContext)
+
     /** Potret ulang model 3D akun di atas launcher. */
     fun bake3D(session: org.json.JSONObject) = runCatching {
         com.aincrad.launcher.world3d.World3dLink.launchBake(appContext, session)

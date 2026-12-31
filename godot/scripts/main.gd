@@ -164,6 +164,17 @@ func _ready() -> void:
 		hud.toast(note)
 		hud.feed(note)
 
+var _back_at := -9999
+var _spot_t := 0.0
+
+## Titik terakhir di luar ruangan; di dalam rumah atau gelanggang yang tersimpan tetap titik di depan pintunya.
+func _save_spot() -> void:
+	if _loading or world == null or player == null or player.get("model") == null or not _stack.is_empty() or player.get("seated") or not player.get("alive"):
+		return
+	var p: Vector3 = player.position
+	Bridge.save_spot({"slot": int(Bridge.session.get("slot", 0)), "area": area_id, "x": p.x, "y": p.y, "z": p.z, "yaw": float(player.get("yaw")),
+		"hp": float(player.get("hp")) / maxf(float(player.get("max_hp")), 1.0), "mp": float(player.get("mp")) / maxf(float(player.get("max_mp")), 1.0)})
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# tombol kembali: tutup dialog/jendela/panel dulu, baru keluar dunia
@@ -176,7 +187,15 @@ func _notification(what: int) -> void:
 			else:
 				hud.set("panel", "")
 			return
+		# keluar dunia = logout, jadi minta tekan dua kali
+		if Time.get_ticks_msec() - _back_at > 2500:
+			_back_at = Time.get_ticks_msec()
+			if hud:
+				hud.toast(Bridge.t("Tekan kembali sekali lagi untuk keluar dari dunia"))
+			return
 		Bridge.exit_world("")
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_save_spot()
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		if Bridge.refresh_session():
 			_apply_refreshed()
@@ -236,6 +255,15 @@ func load_area(id: String, from: String) -> void:
 			inward = inward.normalized()
 			at = gp + inward * (GATE_R + 5.0)
 			face = atan2(inward.x, inward.z)
+	var rs = Bridge.session.get("resume")
+	if rs is Dictionary and str(rs.get("area", "")) == id and from == "":
+		# kembali setelah diminimalkan: berdiri lagi di titik terakhir
+		at = Vector3(float(rs["x"]), float(rs["y"]), float(rs["z"]))
+		face = float(rs.get("yaw", face))
+		player.set("hp", clampi(int(float(rs.get("hp", 1.0)) * int(player.get("max_hp"))), 1, int(player.get("max_hp"))))
+		player.set("mp", int(float(rs.get("mp", 1.0)) * int(player.get("max_mp"))))
+		_sync_t = 1.0
+	Bridge.session.erase("resume")
 	player.call("place_at", world.call("standable", at), face)
 	if not player.get("alive"):
 		player.call("revive", at)
@@ -1414,6 +1442,10 @@ func on_button(b: String) -> void:
 			quick_mount()
 		"pet_q":
 			quick_pet()
+		"sit_q":
+			player.call("rest", not player.get("resting"))
+		"guard_q":
+			player.call("toggle_guard")
 		"auto":
 			set_auto(not auto_on)
 		"exit":
@@ -1458,6 +1490,9 @@ func _level_up(lv: int) -> void:
 	var pts := int(Bridge.session.get("points", 0))
 	if pts > 0:
 		hud.feed(Bridge.t("%d poin statistik belum dibagi · buka STATUS") % pts)
+	var sp := int((Bridge.session.get("tree", {}) as Dictionary).get("points", 0))
+	if sp > 0:
+		hud.feed(Bridge.t("%d poin mahir belum dipakai · buka SKILL") % sp)
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -1822,6 +1857,19 @@ func quest_action(q: Dictionary, op: String) -> void:
 	Bridge.service({"npc": str(q.get("giver", "")), "pick": "%s:%s" % [op, str(q.get("id", ""))], "input": "", "area": area_id})
 
 ## Aksi jendela toko, gudang, dan lelang (desk.gd).
+## Pohon skill dan Space Ring dijalankan launcher; sesi baru datang bersama balasannya.
+func tree_cmd(op: String, id: String) -> void:
+	_quiet_cmd("TREE", op, id)
+
+func ring_cmd(op: String, arg: String) -> void:
+	_quiet_cmd("RING", op, arg)
+
+func _quiet_cmd(npc: String, op: String, arg: String) -> void:
+	if Bridge.service_busy:
+		return
+	_svc_quiet = true
+	Bridge.service({"npc": npc, "pick": op, "input": arg, "area": area_id})
+
 func desk_send(op: String, args: Dictionary) -> void:
 	_svc_quiet = true
 	Bridge.service({"npc": "DESK", "pick": op, "input": JSON.stringify(args), "area": area_id})
@@ -2078,6 +2126,13 @@ func on_kill(m: Node3D) -> void:
 	if mt is Dictionary and randf() < float(mt["chance"]) + luck:
 		if Bridge.bag_add(str(mt["id"]), 1):
 			hud.feed("+1 " + str(mt["name"]))
+	# Space Ring: drop sangat langka dari boss LV 100 ke atas, tingkatnya mengikuti level boss
+	var blv := int(st.get("level", 1))
+	if int(st.get("boss", 0)) > 0 and blv >= 100 and randf() < (0.02 if int(st["boss"]) == 2 else 0.005):
+		var rid := "space_ring_%d" % (4 if blv >= 170 else 3 if blv >= 145 else 2 if blv >= 120 else 1)
+		if Bridge.bag_add(rid, 1):
+			hud.toast("%s: %s" % [Bridge.t("Dapat"), Bridge.item_name(rid)])
+			hud.feed("%s: %s" % [Bridge.t("Dapat"), Bridge.item_name(rid)])
 	fx.call("number", m.position + Vector3(0, float(m.get("height")) + 1.0, 0), "+%d EXP" % rep["exp"], 4)
 	if target == m:
 		target = null
@@ -2124,6 +2179,7 @@ func loot_take(id: String) -> bool:
 func _gear_local(info: Dictionary) -> void:
 	if not (Bridge.session.get("gear") is Array):
 		Bridge.session["gear"] = []
+	Bridge.place_new(str(info.get("id", "")))
 	(Bridge.session["gear"] as Array).append(info)
 
 func _owns_gear(id: String) -> bool:
@@ -2233,6 +2289,10 @@ func _process(delta: float) -> void:
 		_smoke_step()
 	var stick: Vector2 = hud.move
 	_collect_bodies()
+	_spot_t -= delta
+	if _spot_t <= 0.0:
+		_spot_t = 5.0
+		_save_spot()
 	if _sync_t > 0.0:
 		# drop baru: ambil ulang isi tas dari launcher begitu layanan senggang
 		_sync_t -= delta

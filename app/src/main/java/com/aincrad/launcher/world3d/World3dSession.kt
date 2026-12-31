@@ -280,6 +280,7 @@ object World3dSession {
                     arr.put(org.json.JSONObject().put("t", t).put("x", x))
                 }
             })
+            .put("slot", portraitDir.substringAfterLast("slot").toIntOrNull() ?: 0)
             .put("portraitDir", portraitDir)
         return s
     }

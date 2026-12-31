@@ -348,6 +348,9 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 	busy = maxf(busy - delta, 0.0)
 	cast_t = maxf(cast_t - delta, 0.0)
 	since_hurt += delta
+	_update_stance(delta)
+	if resting and (stick.length() > 0.12 or not nav_path.is_empty() or chase or dodge_t > 0.0 or airborne):
+		rest(false)
 	if not flying and fly_t < fly_max:
 		fly_t = minf(fly_t + delta * 1.5, fly_max)
 	combo_window -= delta
@@ -368,9 +371,9 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		return
 	# regen
 	if since_hurt > 6.0 and hp < max_hp:
-		_hp_acc += max_hp * 0.03 * delta
+		_hp_acc += max_hp * (0.09 if resting else 0.03) * delta
 	if mp < max_mp:
-		_mp_acc += max_mp * (0.04 if since_hurt > 6.0 else 0.015) * delta
+		_mp_acc += max_mp * (0.10 if resting else 0.04 if since_hurt > 6.0 else 0.015) * delta
 	if _hp_acc >= 1.0:
 		hp = mini(max_hp, hp + int(_hp_acc))
 		_hp_acc -= int(_hp_acc)
@@ -680,6 +683,9 @@ func _animate(stick_len: float) -> void:
 	if mount_node:
 		Chars.play_any(anim, ["Sit_Chair_Idle", "Idle"], 0.2)
 		return
+	if resting:
+		Chars.play_any(anim, ["Sit_Floor_Idle", "Idle"], 0.3)
+		return
 	if _spin_t > 0.0:
 		return
 	if airborne:
@@ -697,7 +703,7 @@ func _animate(stick_len: float) -> void:
 		else:
 			Chars.play_any(anim, ["Running_A", "Running_B"], 0.18, 1.05)
 	else:
-		Chars.play_any(anim, ["Idle"] if since_hurt > 5.0 else ["2H_Melee_Idle", "Idle_Combat", "Idle"], 0.25)
+		Chars.play_any(anim, ["Idle"] if not armed() else ["2H_Melee_Idle", "Idle_Combat", "Idle"], 0.25)
 
 # ---------------------------------------------------------------------------
 # Aksi
@@ -729,6 +735,7 @@ func attack() -> void:
 			chase = far
 			return
 	_face_target(target)
+	alert()
 	var step := combo
 	combo = (combo + 1) % 3
 	combo_window = 1.1
@@ -783,6 +790,7 @@ func skill() -> void:
 		main.call("toast", Bridge.t("MP tidak cukup"))
 		return
 	mp -= SKILL_MP
+	alert()
 	skill_cd = SKILL_CD
 	_skill_t = 2.2
 	_basic_t = 2.2
@@ -790,7 +798,7 @@ func skill() -> void:
 	slash_trail(trail_for(col), col, 1.8)
 	var kind := str(cdata["skill_kind"])
 	if kind == "heal":
-		var amt := int(max_hp * 0.3)
+		var amt := int(max_hp * 0.3 * float(Bridge.session.get("basicArea", 1.0)))
 		hp = mini(max_hp, hp + amt)
 		fx.call("number", position + Vector3(0, 2.2, 0), "+%d" % amt, 3)
 	# jenis → jarak cari target, jari-jari ledakan, pengali damage
@@ -807,7 +815,7 @@ func skill() -> void:
 		center = tg.position if tg else position + Vector3(sin(yaw), 0, cos(yaw)) * 8.0
 	var self_ := kind == "spin" or kind == "heal"
 	var crit := kind == "shadow"
-	_cast_fx("BASIC_" + cls, tg, center, float(spec[1]), float(spec[2]), col, self_, "NONE", 0.0, "", crit)
+	_cast_fx("BASIC_" + cls, tg, center, float(spec[1]) * float(Bridge.session.get("basicArea", 1.0)), float(spec[2]), col, self_, "NONE", 0.0, "", crit, int(Bridge.session.get("basicN", 1)))
 
 var _fxn: Node3D = null
 
@@ -819,7 +827,9 @@ func _sfx() -> Node3D:
 	return _fxn
 
 ## Jalankan koreografi skill [id]. Tiap pukulan memanggil hit(n): 1/n dari damage total ke semua sasaran.
-func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: float, col: Color, is_self: bool, eff: String, ev: float, nm: String, crit := false) -> void:
+func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: float, col: Color, is_self: bool, eff: String, ev: float, nm: String, crit := false, count := 1) -> void:
+	# skill satu target yang sudah naik level ikut mengenai monster terdekat di sekitarnya
+	var extra: Array = _more_targets(target, count - 1) if r_m <= 0.0 and target else []
 	var st := {"dealt": 0, "sum": 0.0, "done": false}
 	var hit := func(parts: float) -> void:
 		var list: Array = []
@@ -827,6 +837,12 @@ func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: floa
 			list = main.call("monsters_near", position if is_self else center, r_m)
 		elif target and is_instance_valid(target) and target.get("alive"):
 			list = [target]
+		if r_m <= 0.0:
+			list.append_array(extra.filter(func(m): return is_instance_valid(m) and m.get("alive")))
+			if st["sum"] < 0.01:
+				for m in extra:
+					if is_instance_valid(m):
+						_sfx().call("branch", m, target, col, is_melee())
 		for m in list:
 			var mn: Node3D = m
 			if not is_instance_valid(mn) or not mn.get("alive"):
@@ -840,7 +856,7 @@ func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: floa
 		if st["sum"] > 0.97 and not st["done"]:
 			st["done"] = true
 			_support(eff, ev, nm, col, list, st["dealt"])
-	_sfx().call("play", id, {"target": target, "center": center, "r": r_m, "col": col, "hit": hit})
+	_sfx().call("play", id, {"target": target, "center": center, "r": r_m, "col": col, "hit": hit, "extra": extra})
 	_skill_t = maxf(_skill_t, busy + 1.2)
 	if id.begins_with("BASIC_"):
 		_basic_t = maxf(_basic_t, busy + 1.2)
@@ -994,6 +1010,7 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 	# skill pendukung tanpa damage
 	if mul <= 0.0:
 		mp -= cost
+		alert()
 		_start_cd(d, 10.0)
 		_sfx().call("support", str(d.get("id", "")), eff, col)
 		fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
@@ -1025,10 +1042,19 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 		center = target.position
 		_face_target(target)
 	mp -= cost
+	alert()
 	_start_cd(d, 6.0)
 	slash_trail(trail_for(col), col, 1.8)
 	fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
-	_cast_fx(str(d.get("id", "")), target, center, r_m, mul, col, is_self, eff, ev, nm)
+	_cast_fx(str(d.get("id", "")), target, center, r_m, mul, col, is_self, eff, ev, nm, false, maxi(1, int(d.get("n", 1))))
+
+## Monster terdekat dari target utama (paling jauh 9 m), untuk skill yang mengenai 3 atau 5 monster.
+func _more_targets(t: Node3D, n: int) -> Array:
+	if n <= 0:
+		return []
+	var l: Array = (main.call("monsters_near", t.position, 9.0) as Array).filter(func(m): return m != t)
+	l.sort_custom(func(a, b): return a.position.distance_squared_to(t.position) < b.position.distance_squared_to(t.position))
+	return l.slice(0, n)
 
 func _support(eff: String, ev: float, nm: String, col: Color, targets: Array, dealt: int) -> void:
 	match eff:
@@ -1043,7 +1069,7 @@ func _support(eff: String, ev: float, nm: String, col: Color, targets: Array, de
 		"POISON":
 			for m in targets:
 				if is_instance_valid(m):
-					m.call("apply_status", "poison", 5.0, maxi(1, int(atk * 0.3)))
+					m.call("apply_status", "poison", 5.0, maxi(1, int(atk * (ev if ev > 0.0 else 0.3))))
 		"LIFESTEAL":
 			heal(int(dealt * ev))
 		"HEAL":
@@ -1247,8 +1273,58 @@ func face_height() -> float:
 func _show_weapons(on: bool) -> void:
 	var v := Vroid.of(model)
 	if v:
-		(v.get("slot_r") as Node3D).visible = on
-		(v.get("slot_l") as Node3D).visible = on
+		v.set("stowed", not on)
+
+## Sikap: [guard] = SIAGA terus (tombol), [combat_t] = sisa detik siaga setelah menyerang atau diserang, [resting] = duduk istirahat.
+var guard := false
+var combat_t := 0.0
+var resting := false
+const COMBAT_HOLD := 8.0
+
+func armed() -> bool:
+	return guard or combat_t > 0.0
+
+## Masuk sikap tempur: bangun dari duduk dan senjata langsung ke tangan.
+func alert() -> void:
+	combat_t = COMBAT_HOLD
+	if resting:
+		rest(false)
+
+func toggle_guard() -> void:
+	if not alive or seated or mount_node:
+		return
+	var on := not armed()
+	guard = on
+	combat_t = 0.0
+	if on:
+		rest(false)
+		fx.call("burst", position + Vector3(0, 1.1, 0), cdata["col"], 10, 2.5)
+	main.call("toast", Bridge.t("Siaga: senjata di tangan" if on else "Santai: senjata disimpan"))
+
+## Duduk di tanah: HP dan MP pulih lebih cepat sampai bergerak atau diserang.
+func rest(on: bool) -> void:
+	if on == resting:
+		return
+	if on and (not alive or seated or mount_node or airborne or flying or dodge_t > 0.0 or busy > 0.0):
+		return
+	if on and since_hurt < 4.0:
+		main.call("toast", Bridge.t("Belum bisa istirahat, masih bertarung"))
+		return
+	resting = on
+	if on:
+		guard = false
+		combat_t = 0.0
+		chase = null
+		nav_path.clear()
+	Chars.play_any(anim, ["Sit_Floor_Idle", "Sit_Floor_Down", "Idle"] if on else ["Idle"], 0.3)
+
+func _update_stance(delta: float) -> void:
+	combat_t = maxf(combat_t - delta, 0.0)
+	var v := Vroid.of(model)
+	if v == null:
+		return
+	v.set("sheath_goal", 0.0 if armed() or busy > 0.0 or cast_t > 0.0 else 1.0)
+	v.set("vanish", bool(main.call("setting", "ring_hide", false)) and Bridge.ring_tier() > 0)
 
 ## Lompat di tempat / sambil berlari; ketuk lagi di udara = lompatan kedua dengan salto.
 func jump() -> void:
@@ -1312,6 +1388,7 @@ func hurt(dmg: int, from: Vector3) -> void:
 	dmg = maxi(1, int(dmg / (1.0 + buff_sum("def"))))
 	hp -= dmg
 	since_hurt = 0.0
+	alert()
 	fx.call("number", position + Vector3(0, 2.0, 0), str(dmg), 2)
 	main.call("shake", 0.18)
 	Bridge.vibrate(25)

@@ -77,6 +77,40 @@ object World3dLink {
         return g
     }
 
+    /**
+     * Titik terakhir pemain di dunia 3D ({"slot", "area", "x", "y", "z", "yaw", "hp", "mp"}), ditulis berkala dan saat diminimalkan.
+     * Berkas ini hanya ada selama pemain belum KELUAR, jadi membuka dunia lagi langsung melanjutkan tanpa layar login.
+     */
+    private fun liveFile(context: Context) = File(context.filesDir, "world3d_live.json")
+    private const val LIVE_HOURS = 24
+
+    fun writeLive(context: Context, json: String) {
+        runCatching {
+            val tmp = File(context.filesDir, "world3d_live.tmp")
+            tmp.writeText(JSONObject(json).toString())
+            tmp.renameTo(liveFile(context))
+        }
+    }
+
+    fun clearLive(context: Context) { liveFile(context).delete() }
+
+    fun live(context: Context): JSONObject? {
+        val f = liveFile(context)
+        if (!f.exists() || System.currentTimeMillis() - f.lastModified() > LIVE_HOURS * 3_600_000L) return null
+        return runCatching { JSONObject(f.readText()) }.getOrNull()
+    }
+
+    /** Titik terakhir untuk melanjutkan. Dua kali gagal (dunia tidak sempat tampil) = kembali lewat login. */
+    fun takeLive(context: Context): JSONObject? {
+        val o = live(context) ?: return null
+        val tries = o.optInt("tries")
+        if (tries >= 2) { clearLive(context); return null }
+        val at = liveFile(context).lastModified()
+        writeLive(context, JSONObject(o.toString()).put("tries", tries + 1).toString())
+        liveFile(context).setLastModified(at)
+        return o
+    }
+
     /** Sesi terbaru hasil layanan NPC (ditulis proses utama, dibaca proses 3D). */
     fun sessionFile(context: Context) = File(context.filesDir, "world3d_session.json")
 }

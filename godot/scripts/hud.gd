@@ -116,7 +116,9 @@ func _layout() -> void:
 	bar_ids.append("mp")
 	bar_ids.append("mount_q")
 	bar_ids.append("pet_q")
-	var bw := 78.0
+	bar_ids.append("sit_q")
+	bar_ids.append("guard_q")
+	var bw := 78.0 if bar_ids.size() < 8 else 72.0
 	var x0 := s.x * 0.5 - (bar_ids.size() - 1) * bw * 0.5 + 10.0
 	for k in bar_ids.size():
 		_lay[bar_ids[k]] = [Vector2(x0 + k * bw, s.y - 48.0), 34.0]
@@ -148,6 +150,15 @@ func _draw_quick(tab: String) -> void:
 	draw_rect(Rect2(c + Vector2(-r - 2, r * 0.48), Vector2(r * 2.0 + 4, 17)), Color(0.02, 0.05, 0.1, 0.72))
 	_txt(c + Vector2(-r - 6, r * 0.48 + 13), tx, 12, col.lerp(Color.WHITE, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + 12)
 
+func _draw_stance(id: String, icon: String, label: String, on: bool, col: Color) -> void:
+	var cc := Color(0.45, 1.0, 0.6) if on else col
+	_draw_glass(id, icon, 0.0, 0, cc)
+	var b: Array = _btn(id)
+	var c: Vector2 = b[0]
+	var r: float = b[1]
+	draw_rect(Rect2(c + Vector2(-r - 2, r * 0.48), Vector2(r * 2.0 + 4, 17)), Color(0.02, 0.05, 0.1, 0.72))
+	_txt(c + Vector2(-r - 6, r * 0.48 + 13), Bridge.t(label), 12, cc.lerp(Color.WHITE, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + 12)
+
 ## Tombol naik/turun yang sedang ditahan saat terbang.
 func climb_dir() -> float:
 	return (1.0 if _has_role("jump") else 0.0) - (1.0 if _has_role("dodge") else 0.0)
@@ -157,7 +168,7 @@ func _btn(id: String) -> Array:
 		_layout()
 	return _lay.get(id, [Vector2(-999, -999), 0.0])
 
-const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "mount_q", "pet_q", "event", "mall", "trade", "social", "settings", "exit",
+const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "mount_q", "pet_q", "sit_q", "guard_q", "event", "mall", "trade", "social", "settings", "exit",
 	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "act", "auto", "frag", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
 
 var _icons := {}
@@ -693,7 +704,7 @@ func _press(idx: int, p: Vector2) -> void:
 			Bridge.vibrate(12)
 			queue_redraw()
 			return
-		if b in ["hp", "mp", "mount_q", "pet_q"]:
+		if b in ["hp", "mp", "mount_q", "pet_q", "sit_q", "guard_q"]:
 			# ketuk = pakai, tahan = pilih barang untuk tombol ini
 			_touch[idx]["at"] = Time.get_ticks_msec()
 			queue_redraw()
@@ -767,7 +778,7 @@ func _release(idx: int) -> void:
 				mapv.tap(tpos)
 		queue_redraw()
 		return
-	if role in ["hp", "mp", "mount_q", "pet_q"]:
+	if role in ["hp", "mp", "mount_q", "pet_q", "sit_q", "guard_q"]:
 		main.call("on_button", role)
 		queue_redraw()
 		return
@@ -889,6 +900,7 @@ func _process(delta: float) -> void:
 		add_child(desk)
 		desk.call("setup", self, main)
 		charwin.setup(self, main)
+		skilltree.setup(self, main)
 	charwin.tick()
 	if mapv.ctl and not (panel in MAP_PANELS):
 		mapv.show_panel("", Rect2())
@@ -1099,6 +1111,9 @@ func _draw() -> void:
 		_draw_glass(pb, _bag_icon(pid, str(pg.get("kind", "POTION" if pb == "hp" else "ETHER"))) + "_g", pc, 0, Color.html("#" + str(pg.get("col", "FF6666" if pb == "hp" else "7399FF"))), false, _bag_n(pid))
 	for tb in ["mount", "pet"]:
 		_draw_quick(tb)
+	_draw_stance("sit_q", "act_sit", "BANGUN" if p.get("resting") else "DUDUK", bool(p.get("resting")), Color(0.6, 0.95, 0.75))
+	var arm := bool(p.call("armed"))
+	_draw_stance("guard_q", "act_guard", "SANTAI" if arm else "SIAGA", arm, Color(1.0, 0.72, 0.42))
 	# lencana kelompok skill
 	var ng := int(p.call("groups"))
 	if ng > 1:
@@ -1906,11 +1921,11 @@ func open_bag_sell() -> void:
 
 func _bag_cap_rect(s: Vector2) -> Rect2:
 	var r := _panel_rect(s)
-	return Rect2(r.position.x + 340, r.position.y + 12, 150, 34)
+	return Rect2(r.position.x + 404, r.position.y + 12, 132, 34)
 
 func _bag_pick_rect(s: Vector2) -> Rect2:
 	var r := _panel_rect(s)
-	return Rect2(r.position.x + 500, r.position.y + 12, minf(210, r.size.x - 570), 34)
+	return Rect2(r.position.x + 546, r.position.y + 12, minf(210, r.size.x - 616), 34)
 
 func _bag_filter_rect(s: Vector2, i: int) -> Rect2:
 	var d := _bag_detail(s)
@@ -1948,6 +1963,8 @@ func _bag_icon(id: String, kind: String, slot := "") -> String:
 		if ik != "":
 			return ik
 		return {"WEAPON": "slot_weapon", "ARMOR": "slot_armor", "HEAD": "slot_head", "BOOTS": "slot_boots", "SHIELD": "slot_shield", "ACCESSORY": "slot_ring"}.get(slot, "slot_ring")
+	if kind == "SPACE":
+		return "eq_spacering"
 	if kind == "POTION":
 		return "potion_hp"
 	if kind == "ETHER":
@@ -1964,6 +1981,9 @@ func _bag_icon(id: String, kind: String, slot := "") -> String:
 ## Semua isi tas + perlengkapan milik pemain, sesuai tab aktif.
 func _bag_entries() -> Array:
 	var out := []
+	if bag_where == "ring" and Bridge.ring_tier() > 0 and bag_tab == "all" and not bag_pick:
+		out.append({"id": "_ring", "name": str(Bridge.ring().get("name", "Space Ring")), "n": 1, "kind": "SPACE", "icon": "eq_spacering", "rarity": "", "worn": true, "sell": 0,
+			"desc": Bridge.t("Cincin yang sedang dipakai. Kapasitas") + " %d slot (%dx %s)." % [Bridge.ring_cap(), int(Bridge.ring().get("mult", 2)), Bridge.t("tas biasa")]})
 	var ks: Array = Bridge.bag.keys()
 	ks.sort()
 	for id in ks:
@@ -1974,6 +1994,8 @@ func _bag_entries() -> Array:
 		var kind := str(g.get("kind", "MATERIAL"))
 		var e := {"id": str(id), "name": Bridge.item_name(str(id)), "n": n, "kind": kind, "icon": _bag_icon(str(id), kind),
 			"rarity": "", "desc": str(g.get("desc", "")), "sell": int(main.call("sell_price", str(id)))}
+		if Bridge.in_ring(str(id)) != (bag_where == "ring"):
+			continue
 		if bag_tab == "all" or (bag_tab == "use" and kind != "MATERIAL") or (bag_tab == "mat" and kind == "MATERIAL"):
 			out.append(e)
 	if bag_tab == "all" or bag_tab == "gear":
@@ -1983,6 +2005,8 @@ func _bag_entries() -> Array:
 			if not (it is Dictionary):
 				continue
 			var gid := str(it.get("id", ""))
+			if (Bridge.in_ring(gid) and not worn.has(gid)) != (bag_where == "ring"):
+				continue
 			out.append({"id": gid, "name": str(it.get("name", gid)), "n": 1, "kind": "GEAR", "slot": str(it.get("slot", "")),
 				"icon": _bag_icon(gid, "GEAR", str(it.get("slot", ""))), "rarity": str(it.get("rarity", "COMMON")),
 				"worn": worn.has(gid), "usable": bool(it.get("usable", true)), "lv": int(it.get("lv", 1)),
@@ -2032,23 +2056,44 @@ func _bag_selected(list: Array) -> Dictionary:
 			return e
 	return list[0] if not list.is_empty() else {}
 
+var bag_where := "bag"      # "bag" = tas biasa, "ring" = Space Ring
+
+func _bag_where_rect(s: Vector2, i: int) -> Rect2:
+	var r := _panel_rect(s)
+	return Rect2(r.position.x + 18 + i * 74, r.position.y + 12, 68 if i == 0 else 142, 34)
+
+## Dua pilihan di bawah daftar Space Ring: tempat simpan utama dan senjata ikut disembunyikan.
+func _ring_opt_rect(s: Vector2, i: int) -> Rect2:
+	var g := _bag_grid(s)
+	var w := (g.size.x - 160.0 - 90.0) * 0.5
+	return Rect2(g.position.x + 78 + i * (w + 90.0), g.end.y + 8, w, 32)
+
+func _bag_move_rect(s: Vector2) -> Rect2:
+	var d := _bag_detail(s)
+	return Rect2(d.position.x + 14, d.end.y - 172, d.size.x - 28, 36)
+
 func _draw_bag(s: Vector2, r: Rect2) -> void:
 	var list := _bag_entries()
 	var per := _bag_cols(s) * _bag_rows(s)
 	var pages := maxi(1, int(ceil(float(list.size()) / float(per))))
 	bag_page = clampi(bag_page, 0, pages - 1)
-	_txt(r.position + Vector2(20, 36), Bridge.t("TAS"), 24, GOLD)
+	_pill(_bag_where_rect(s, 0), Bridge.t("TAS"), bag_where == "bag")
+	_pill(_bag_where_rect(s, 1), "SPACE RING", bag_where == "ring")
 	var coin := _icon("menu_mall")
 	if coin:
-		draw_texture_rect(coin, Rect2(r.position.x + 110, r.position.y + 14, 28, 28), false)
-	_txt(r.position + Vector2(142, 36), _fmt_num(int(main.get("gold"))) + " G", 18, Color(1, 0.9, 0.55))
+		draw_texture_rect(coin, Rect2(r.position.x + 242, r.position.y + 14, 28, 28), false)
+	_txt(r.position + Vector2(274, 36), _fmt_num(int(main.get("gold"))) + " G", 18, Color(1, 0.9, 0.55))
 	var used := int(main.call("bag_used"))
 	var cap := int(main.call("bag_cap"))
+	var in_r := bag_where == "ring"
+	if in_r:
+		used = Bridge.ring_used()
+		cap = Bridge.ring_cap()
 	var cr := _bag_cap_rect(s)
 	draw_rect(cr, Color(0.08, 0.13, 0.22, 0.95))
-	draw_rect(Rect2(cr.position, Vector2(cr.size.x * clampf(float(used) / float(maxi(cap, 1)), 0.0, 1.0), cr.size.y)), Color(0.75, 0.22, 0.2, 0.55) if used >= cap else Color(0.25, 0.55, 0.85, 0.45))
+	draw_rect(Rect2(cr.position, Vector2(cr.size.x * clampf(float(used) / float(maxi(cap, 1)), 0.0, 1.0), cr.size.y)), Color(0.75, 0.22, 0.2, 0.55) if used >= cap else Color(0.55, 0.40, 0.95, 0.5) if in_r else Color(0.25, 0.55, 0.85, 0.45))
 	draw_rect(cr, Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.6), false, 1.2)
-	_txt(cr.position + Vector2(0, 24), "%d/%d  ＋" % [used, cap] if int(main.call("bag_up_cost")) > 0 else "%d/%d" % [used, cap], 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+	_txt(cr.position + Vector2(0, 24), "%d/%d  ＋" % [used, cap] if int(main.call("bag_up_cost")) > 0 and not in_r else "%d/%d" % [used, cap], 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
 	_pill(_bag_pick_rect(s), Bridge.t("PILIH BANYAK"), bag_pick)
 	for i in BAG_TABS.size():
 		_pill(_bag_tab_rect(s, i), Bridge.t(str(BAG_TABS[i][1])), bag_tab == str(BAG_TABS[i][0]))
@@ -2086,12 +2131,17 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 			draw_polyline(PackedVector2Array([cell.position + Vector2(cell.size.x - 19, 14), cell.position + Vector2(cell.size.x - 15, 18), cell.position + Vector2(cell.size.x - 9, 10)]), Color.WHITE, 2.5, true)
 		var on := str(e["id"]) == bag_sel and not bag_pick
 		draw_rect(cell, GOLD if on else Color(rc.r, rc.g, rc.b, 0.45), false, 2.5 if on else 1.2)
-	if list.is_empty():
+	if in_r and Bridge.ring_tier() <= 0:
+		draw_multiline_string(_font, g.position + Vector2(24, g.size.y * 0.36), Bridge.t("Space Ring adalah tas kedua untuk LV 100 ke atas, 2x sampai 5x tas biasa. Beli di MALL atau dapatkan dari boss LV 100+, lalu PAKAI dari tas."), HORIZONTAL_ALIGNMENT_CENTER, g.size.x - 48, _fs(16), 5, Color(1, 1, 1, 0.8))
+	elif list.is_empty():
 		_txt(g.position + Vector2(0, g.size.y * 0.5), Bridge.t("(tas kosong)"), 16, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER, g.size.x)
 	if pages > 1:
 		_pill(_bag_nav(s, -1), "‹", bag_page > 0)
 		_pill(_bag_nav(s, 1), "›", bag_page < pages - 1)
 	_txt(Vector2(g.position.x, g.end.y + 30), "%d / %d" % [bag_page + 1, pages], 14, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, g.size.x)
+	if in_r and Bridge.ring_tier() > 0:
+		_pill(_ring_opt_rect(s, 0), Bridge.t("Barang baru") + ": " + ("SPACE RING" if str(Bridge.ring().get("store", "BAG")) == "RING" else Bridge.t("TAS")), str(Bridge.ring().get("store", "BAG")) == "RING")
+		_pill(_ring_opt_rect(s, 1), Bridge.t("Senjata") + ": " + Bridge.t("di cincin" if bool(main.call("setting", "ring_hide", false)) else "punggung"), bool(main.call("setting", "ring_hide", false)))
 	# --- detail
 	var d := _bag_detail(s)
 	draw_rect(d, Color(0.05, 0.09, 0.16, 0.9))
@@ -2109,7 +2159,7 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 		draw_texture_rect(big, Rect2(d.position.x + 14, d.position.y + 14, 84, 84), false)
 	_txt(d.position + Vector2(108, 40), str(sel["name"]), 18, rc2, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
 	var kind := str(sel["kind"])
-	var kl: String = {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan"}.get(kind, kind)
+	var kl: String = {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan", "SPACE": "Space Ring", "ETHER": "Konsumsi", "ELIXIR": "Konsumsi", "TONIC": "Konsumsi"}.get(kind, kind)
 	var sub := Bridge.t(kl)
 	if kind == "GEAR":
 		sub += " · " + Bridge.t({"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}.get(str(sel["slot"]), str(sel["slot"])))
@@ -2133,8 +2183,12 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 	draw_multiline_string(_font, Vector2(d.position.x + 14, y), desc, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28, _fs(13), 5, Color(1, 1, 1, 0.82))
 	if int(sel["sell"]) > 0:
 		_txt(Vector2(d.position.x + 14, d.end.y - 116), Bridge.t("Harga jual") + ": %d G" % int(sel["sell"]), 14, Color(1, 0.9, 0.55))
-	if kind == "POTION":
+	if Bridge.ring_tier() > 0 and not bool(sel.get("worn", false)):
+		_pill(_bag_move_rect(s), Bridge.t("PINDAH KE TAS") if in_r else Bridge.t("PINDAH KE SPACE RING"), false)
+	if kind in CONSUM:
 		_pill(_bag_btn(s, 0), Bridge.t("PAKAI"), true)
+	elif kind == "SPACE":
+		_pill(_bag_btn(s, 0), Bridge.t("LEPAS") if bool(sel.get("worn", false)) else Bridge.t("PAKAI"), true)
 	elif kind == "GEAR":
 		_pill(_bag_btn(s, 0), Bridge.t("LEPAS") if bool(sel["worn"]) else Bridge.t("PAKAI"), bool(sel["usable"]) or bool(sel["worn"]))
 	if kind == "GEAR":
@@ -2145,7 +2199,8 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 		if int(sel["sell"]) > 0:
 			_pill(_bag_btn(s, 1), Bridge.t("JUAL 1"), true)
 			_pill(_bag_btn(s, 2), Bridge.t("JUAL SEMUA"), true)
-		_pill(_bag_trash_rect(s), Bridge.t("BUANG"), false)
+		if not bool(sel.get("worn", false)):
+			_pill(_bag_trash_rect(s), Bridge.t("BUANG"), false)
 	_draw_bag_ask(s)
 
 func _bag_trash_rect(s: Vector2) -> Rect2:
@@ -2175,6 +2230,8 @@ func _draw_bag_pick(s: Vector2, d: Rect2, list: Array) -> void:
 		_txt(Vector2(d.position.x + 14, y + 98), Bridge.t("Perlu kosongkan") + ": %d" % _bag_need(), 14, Color(1, 0.85, 0.5))
 	elif not bool(main.call("in_city")):
 		_txt(Vector2(d.position.x + 14, y + 54), Bridge.t("Menjual hanya bisa di kota"), 14, Color(1, 0.6, 0.5), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28)
+	if Bridge.ring_tier() > 0 and bag_swap == "":
+		_pill(_bag_move_rect(s), Bridge.t("PINDAH KE TAS") if bag_where == "ring" else Bridge.t("PINDAH KE SPACE RING"), not pk.is_empty())
 	_pill(_bag_btn(s, 0), Bridge.t("JUAL YANG DIPILIH"), not pk.is_empty() and v > 0 and bool(main.call("in_city")))
 	_pill(_bag_btn(s, 1), Bridge.t("BUANG & AMBIL" if bag_swap != "" and pk.size() >= _bag_need() else "BUANG"), bag_swap != "" and pk.size() >= _bag_need())
 	_pill(_bag_btn(s, 2), Bridge.t("BATAL PILIH"), false)
@@ -2215,6 +2272,10 @@ func _bag_request(list: Array, sell: bool) -> void:
 		bag_marks.clear()
 		_bag_swap_done()}
 
+func _ring_move(l: Array) -> void:
+	if not l.is_empty():
+		main.call("ring_cmd", "out" if bag_where == "ring" else "in", ",".join(l.map(func(e): return str(e["id"]))))
+
 func _bag_press(s: Vector2, p: Vector2) -> void:
 	if not bag_ask.is_empty():
 		var act: Callable = bag_ask["do"]
@@ -2224,7 +2285,21 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 		elif _bag_confirm_rect(s, 1).has_point(p):
 			bag_ask = {}
 		return
-	if _bag_cap_rect(s).has_point(p):
+	for i in 2:
+		if _bag_where_rect(s, i).has_point(p):
+			bag_where = ["bag", "ring"][i]
+			bag_page = 0
+			bag_sel = ""
+			bag_marks.clear()
+			return
+	if bag_where == "ring" and Bridge.ring_tier() > 0:
+		if _ring_opt_rect(s, 0).has_point(p):
+			main.call("ring_cmd", "store", "BAG" if str(Bridge.ring().get("store", "BAG")) == "RING" else "RING")
+			return
+		if _ring_opt_rect(s, 1).has_point(p):
+			main.call("set_setting", "ring_hide", not bool(main.call("setting", "ring_hide", false)))
+			return
+	if _bag_cap_rect(s).has_point(p) and bag_where == "bag":
 		var cost := int(main.call("bag_up_cost"))
 		if cost <= 0:
 			toast(Bridge.t("Kapasitas tas sudah maksimal"))
@@ -2270,6 +2345,10 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 			bag_sel = str(e["id"])
 			return
 	if bag_pick:
+		if Bridge.ring_tier() > 0 and bag_swap == "" and _bag_move_rect(s).has_point(p):
+			_ring_move(_bag_picked(list))
+			bag_marks.clear()
+			return
 		for i in BAG_FILTERS.size():
 			if _bag_filter_rect(s, i).has_point(p):
 				_bag_toggle_filter(str(BAG_FILTERS[i][0]))
@@ -2285,6 +2364,14 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 	if sel.is_empty():
 		return
 	var kind := str(sel["kind"])
+	if Bridge.ring_tier() > 0 and not bool(sel.get("worn", false)) and _bag_move_rect(s).has_point(p):
+		_ring_move([sel])
+		return
+	if kind == "SPACE" and _bag_btn(s, 0).has_point(p):
+		main.call("ring_cmd", "off" if bool(sel.get("worn", false)) else "wear", str(sel["id"]))
+		return
+	if kind == "SPACE" and bool(sel.get("worn", false)):
+		return
 	if kind == "GEAR" and not bool(sel["worn"]):
 		if _bag_btn(s, 1).has_point(p):
 			_bag_request([sel], true)
@@ -3116,15 +3203,9 @@ func _info_area(s: Vector2) -> Rect2:
 	var r := _win_rect(s)
 	return Rect2(_info_x(s), r.position.y + 70, r.end.x - _info_x(s) - 20, r.size.y - 82)
 
-func _skill_card(s: Vector2, i: int) -> Rect2:
-	var r := _win_rect(s)
-	var cols := 4
-	var cw := (r.size.x - 40.0 - (cols - 1) * 10.0) / cols
-	return Rect2(r.position.x + 20 + (i % cols) * (cw + 10.0), r.position.y + 226 + (i / cols) * 64.0, cw, 56)
-
 func _slot_circle(s: Vector2, i: int) -> Vector2:
 	var r := _win_rect(s)
-	return Vector2(r.position.x + 200 + i * 130, r.position.y + 118)
+	return Vector2(r.position.x + 200 + i * 130, r.position.y + 112)
 
 func _pool() -> Array:
 	var pool: Array = Bridge.session.get("skillPool", [])
@@ -3140,53 +3221,35 @@ func _group_pill(s: Vector2, g: int) -> Rect2:
 	var c := _slot_circle(s, 3)
 	return Rect2(c.x + 86.0 + (g % 3) * 58.0, c.y - 32.0 + (g / 3) * 44.0, 50, 36)
 
+## Daerah pohon skill dan panel rinciannya.
+func _tree_rects(s: Vector2) -> Array:
+	var r := _win_rect(s)
+	var dw := 452.0
+	return [Rect2(r.position.x + 20, r.position.y + 236, r.size.x - dw - 46, r.size.y - 248), Rect2(r.end.x - dw - 16, r.position.y + 62, dw, r.size.y - 76)]
+
 func _draw_tab_skill(s: Vector2, p: Node3D) -> void:
 	var r := _win_rect(s)
 	# skill dasar + 4 slot
-	var bc := Vector2(r.position.x + 70, r.position.y + 118)
-	_glass_at(bc, 42, str(BASIC_ICON.get(str(p.get("cls")), "crossed_swords")) + "_s", p.get("cdata")["col"], false)
-	_txt(Vector2(bc.x - 70, bc.y + 62), str(p.get("basic_name")), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 140)
+	var bc := Vector2(r.position.x + 70, r.position.y + 112)
+	_glass_at(bc, 40, str(BASIC_ICON.get(str(p.get("cls")), "crossed_swords")) + "_s", p.get("cdata")["col"], false)
+	_txt(Vector2(bc.x - 70, bc.y + 58), str(p.get("basic_name")), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 140)
 	var sl: Array = p.get("slots")
 	for i in 4:
 		var c := _slot_circle(s, i)
 		var d = sl[i]
 		if d is Dictionary:
-			_glass_at(c, 40, _skill_art(d), p.call("_skill_col", d), _sel_skill != "")
-			_txt(Vector2(c.x - 64, c.y + 60), str(d.get("name", "")), 12, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 128)
+			_glass_at(c, 38, _skill_art(d), p.call("_skill_col", d), _sel_skill != "")
+			_txt(Vector2(c.x - 64, c.y + 58), str(d.get("name", "")), 12, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 128)
 		else:
-			_glass_at(c, 40, "plus_g", Color(0.6, 0.65, 0.7), _sel_skill != "")
-			_txt(Vector2(c.x - 64, c.y + 60), "%s %d" % [Bridge.t("Slot"), i + 1], 12, Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 128)
-	_txt(Vector2(r.position.x + 20, r.position.y + 214), Bridge.t("SKILL JOB & GULUNGAN · ketuk skill lalu ketuk slot untuk memasang; ketuk slot terisi untuk melepas."), 12, Color(1, 1, 1, 0.6))
-	var pool := _pool()
-	for i in pool.size():
-		var d2: Dictionary = pool[i]
-		var cr := _skill_card(s, i)
-		if cr.end.y > r.end.y - 50:
-			break
-		var open := bool(d2.get("open", true))
-		var col: Color = p.call("_skill_col", d2)
-		_glass_box(cr, col, _sel_skill == str(d2["id"]))
-		var t2 := _icon(_skill_art(d2))
-		if t2:
-			draw_texture_rect(t2, Rect2(cr.position + Vector2(6, 4), Vector2(48, 48)), false, Color(1, 1, 1) if open else Color(0.45, 0.45, 0.5, 0.7))
-		_txt(cr.position + Vector2(60, 22), str(d2.get("name", "")), 14, Color(1, 1, 1) if open else Color(0.6, 0.6, 0.65))
-		var sub := ("Rank %d" % int(d2.get("rank", 1))) if bool(d2.get("job", false)) else Bridge.t("Gulungan")
-		sub += "  ·  CD %ds · MP %d" % [int(d2.get("cd", 0)), int(d2.get("mp", 0))]
-		if not open:
-			sub = "🔒 " + Bridge.t("Terbuka di Rank") + " %d" % int(d2.get("rank", 1))
-		_txt(cr.position + Vector2(60, 42), sub, 11, Color(1, 1, 1, 0.6))
-		var us := _slot_of(p, str(d2["id"]))
-		if us > 0:
-			_round(self, Rect2(cr.end.x - 40, cr.position.y + 6, 34, 18), Color(0.95, 0.72, 0.22, 0.95), Color(0, 0, 0, 0), 7)
-			_txt(Vector2(cr.end.x - 40, cr.position.y + 20), "%d-%d" % [(us - 1) / 4 + 1, (us - 1) % 4 + 1], 12, Color(0.12, 0.07, 0.0), HORIZONTAL_ALIGNMENT_CENTER, 34)
+			_glass_at(c, 38, "plus_g", Color(0.6, 0.65, 0.7), _sel_skill != "")
+			_txt(Vector2(c.x - 64, c.y + 58), "%s %d" % [Bridge.t("Slot"), i + 1], 12, Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 128)
 	# pemilih kelompok
 	for g in int(p.call("groups")):
 		_pill(_group_pill(s, g), str(g + 1), g == int(p.get("group")))
 	_txt(Vector2(_group_pill(s, 0).position.x, _group_pill(s, 0).position.y - 10), Bridge.t("KELOMPOK"), 12, GOLD)
-	if _sel_skill != "":
-		var sd := _pool_def(_sel_skill)
-		draw_rect(Rect2(r.position.x + 20, r.end.y - 46, r.size.x - 40, 36), Color(0.08, 0.12, 0.2, 0.9))
-		_txt(Vector2(r.position.x + 30, r.end.y - 22), "%s: %s" % [str(sd.get("name", "")), str(sd.get("desc", ""))], 13, GOLD)
+	var tr := _tree_rects(s)
+	skilltree.draw(tr[0], tr[1])
+	_draw_bag_ask(s)
 
 func _glass_at(c: Vector2, rr: float, icon: String, col: Color, glow: bool) -> void:
 	for k in 10:
@@ -3246,6 +3309,14 @@ func _window_press(s: Vector2, p: Vector2) -> void:
 				return
 		charwin.press(p)
 	elif win_tab == "skill":
+		if not bag_ask.is_empty():
+			var act: Callable = bag_ask["do"]
+			var yes := _bag_confirm_rect(s, 0).has_point(p)
+			if yes or _bag_confirm_rect(s, 1).has_point(p):
+				bag_ask = {}
+			if yes:
+				act.call()
+			return
 		for g in int(main.get("player").call("groups")):
 			if _group_pill(s, g).has_point(p):
 				main.get("player").call("set_group", g)
@@ -3255,15 +3326,7 @@ func _window_press(s: Vector2, p: Vector2) -> void:
 				main.call("assign_slot", i, _sel_skill)
 				_sel_skill = ""
 				return
-		var pool := _pool()
-		for i in pool.size():
-			if _skill_card(s, i).has_point(p):
-				var d2: Dictionary = pool[i]
-				if bool(d2.get("open", true)):
-					_sel_skill = "" if _sel_skill == str(d2["id"]) else str(d2["id"])
-				else:
-					toast(Bridge.t("Terbuka di Rank") + " %d" % int(d2.get("rank", 1)))
-				return
+		skilltree.press(p)
 
 # --- peta besar (area & dunia)
 func _bigmap_frame(s: Vector2) -> Rect2:
@@ -3282,6 +3345,8 @@ const MAP_PANELS := ["lmap", "fmap", "wmap"]
 const MapView = preload("res://scripts/mapview.gd")
 var mapv := MapView.new()
 const CharWin = preload("res://scripts/charwin.gd")
+const SkillTree = preload("res://scripts/skilltree.gd")
+var skilltree := SkillTree.new()
 var charwin := CharWin.new()      # sisi kanan jendela karakter: statistik dan perbandingan perlengkapan
 const Desk = preload("res://scripts/desk.gd")
 var desk: Control = null       # jendela toko, gudang, dan lelang

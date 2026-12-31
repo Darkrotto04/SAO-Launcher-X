@@ -451,6 +451,8 @@ class LauncherViewModel(
 
     fun onResume() {
         consumeWorld3d()
+        // dunia 3D diminimalkan (bukan KELUAR): tampilkan home biasa, bukan layar login di belakangnya
+        if (local.value.world?.stage == WorldStage.LOGIN && systemActions.live3D() != null) local.update { it.copy(world = null) }
         com.aincrad.launcher.ui.world.Char3dFrames.refresh()
         refreshGlobalGestureNav()
         refreshGestureService()
@@ -901,6 +903,24 @@ class LauncherViewModel(
 
     fun openWorld() {
         closeMenu()
+        val spot = systemActions.takeLive3D()
+        if (spot != null && spot.optInt("slot", -1) == characterRepo.currentSlot) {
+            resumeWorld(spot)
+            return
+        }
+        openLogin()
+    }
+
+    /** Dunia 3D hanya diminimalkan: kembali ke titik terakhir tanpa layar login. */
+    private fun resumeWorld(spot: org.json.JSONObject) {
+        viewModelScope.launch {
+            val c = characterRepo.character.first()
+            val area = WorldArea.entries.firstOrNull { it.name == spot.optString("area") && it != WorldArea.ARENA }
+            if (area == null || !c.hasCreatedCharacter || !systemActions.launch3D(session3D(area, c).put("resume", spot))) openLogin()
+        }
+    }
+
+    private fun openLogin() {
         local.update { it.copy(world = WorldState(stage = WorldStage.LOGIN, activeSlot = characterRepo.currentSlot)) }
         refreshSlots()
         refreshPortraits(gearToo = true)

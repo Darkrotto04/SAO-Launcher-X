@@ -425,7 +425,21 @@ def key(p):
     p.ball(0, -120, 30, "#58c8ff")
 
 
+@pic()
+def spacering(p):
+    p.ring(0, 96, 146, 50, "#8f7bff")
+    p.ring(0, 96, 136, 14, "#e6dcff", 140, 250, True)
+    p.poly([(-104, -110), (-52, -204), (52, -204), (104, -110), (52, -20), (-52, -20)], "#ffe08a")
+    p.poly([(-78, -110), (-40, -180), (40, -180), (78, -110), (40, -42), (-40, -42)], "#1c1050", True)
+    p.ring(0, -110, 54, 13, "#58c8ff", 20, 250, True)
+    p.ring(0, -110, 34, 11, "#c88cff", 190, 430, True)
+    p.ball(0, -110, 13, "#ffffff", True)
+    for x, y, r in ((-176, -60, 26), (180, -150, 34), (150, 10, 20)):
+        p.star(x, y, r, "#ffffff")
+
+
 ART = {
+    "eq_spacering": (spacering, "#1c2450", "#c8b8ff"),
     "eq_sword": (sword, "#33465f", "#cfe6ff"), "eq_greatsword": (greatsword, "#4a3a3a", "#ffe0c8"), "eq_rapier": (rapier, "#4e3a66", "#f0dcff"),
     "eq_axe": (axe, "#5a3826", "#ffd8b0"), "eq_hammer": (hammer, "#4a4036", "#ffe6c0"), "eq_dagger": (dagger, "#3d2c58", "#d9c2ff"),
     "eq_whip": (whip, "#5a2f2a", "#ffc8a0"), "eq_staff": (staff, "#2a2f66", "#a8e8ff"), "eq_wand": (wand, "#5a2a52", "#ffd0f0"),

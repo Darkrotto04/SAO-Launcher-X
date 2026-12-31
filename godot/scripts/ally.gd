@@ -183,6 +183,9 @@ func update(delta: float, p: Node3D, monsters: Array) -> void:
 			_attack(target)
 	position.y = float(world.call("height_at", position.x, position.z))
 	rotation.y = yaw
+	var vv = Vroid.of(model)
+	if vv:
+		vv.set("sheath_goal", 0.0 if target or _busy > 0.0 else 1.0)
 	if _busy <= 0.0:
 		if _moving:
 			Chars.play_any(anim, ["Running_A", "Running_B"], 0.18)
