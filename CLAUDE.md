@@ -317,7 +317,7 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - `mapview.gd` draws minimap, area, floor and world map: pinch zoom, pan, +/- buttons, building outlines, service icons, names when zoomed. NPC dots only for quest givers.
 - Pipeline: `godot -- --maps` (`mapshot.gd`, env `SAO_MAPS` = output folder, `SAO_MAP_IDS` = areas) takes a top-down picture, a building mask and a JSON per area; `tools/make_maps.py` turns them into
   `godot/maps/` (committed: area pictures, `f1..f6.webp` islands, `world.webp`, `maps.json` with building polygons and points).
-- **Rebuild an area's shot and rerun `make_maps.py` whenever its layout changes**, otherwise the map no longer matches the field. `make_maps.py` needs the raw shots of all areas.
+- **Rebuild an area's shot and rerun `make_maps.py` whenever its layout changes**, otherwise the map no longer matches the field. `make_maps.py` needs the raw shots of all areas. Point `SAO_MAPS` at the folder with the full set; the tool stops when an area would be lost.
 
 ## 3D assets from the owner (requested 2026-12-30, not started)
 

@@ -10,6 +10,7 @@ Keluaran: godot/maps/<id>.webp   gambar area dari atas dengan garis tepi banguna
 import glob
 import json
 import os
+import sys
 import re
 
 import cv2
@@ -363,6 +364,12 @@ def main():
         meta[str(n)] = done[n][2]
     world = compose_world(done) if len(done) == 6 else {}
     js = {"areas": {i: {"w": a["w"], "h": a["h"], "b": a["b"], "s": a["s"]} for i, a in db.items()}, "floors": meta, "world": world}
+    # Foto mentah harus lengkap: tanpa ini area yang tidak difoto ulang hilang dari peta.
+    if os.path.exists(f"{OUT}/maps.json"):
+        with open(f"{OUT}/maps.json", encoding="utf-8") as f:
+            lost = set(json.load(f)["areas"]) - set(db)
+        if lost:
+            sys.exit(f"foto mentah tidak lengkap di {SRC}, area hilang: {sorted(lost)}")
     with open(f"{OUT}/maps.json", "w", encoding="utf-8") as f:
         json.dump(js, f, ensure_ascii=False, separators=(",", ":"))
     print("peta:", len(db), "area,", len(done), "lantai,", sum(os.path.getsize(p) for p in glob.glob(OUT + "/*")) // 1024, "KB")
