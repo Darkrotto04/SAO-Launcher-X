@@ -408,7 +408,7 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 
 ## Last released
 
-- v1.0.184 (not released yet): **Block button for every class, two-finger camera pan, face visible while sitting, black patches on rocks, stuck landing.** See the section above.
+- v1.0.184 (2026-12-31): **Block button for every class, two-finger camera pan, face visible while sitting, black patches on rocks, stuck landing.** See the section above.
 
 - v1.0.183 (2026-12-31): **Service NPCs at their own places, animal pens everywhere, mage hat sits on the head.** See the section above.
 
