@@ -428,7 +428,27 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - `CharacterState.jobName` = "Dark Knight" after awakening, otherwise the rank name. Session `rankName` carries it, `classes` the merged classes; Godot shows them through `Bridge.job_name(p, full)`.
 - Proficiency points of a Dark Knight: all points x2.5 with 2 classes, x3 with 3 classes (`SkillTree.pointMul`, session `pointMul`), also for earlier levels because points are derived.
 
+## Weapons, Black Knight, dungeons, scrolls, branch skills (since v1.0.187)
+
+Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 hybrid classes, labyrinth layout and free scrolls.
+
+- Weapon style: `godot/scripts/arms.gd` `STYLE` (from the worn weapon's icon: SWORD, RAPIER, DUAL, GREAT, AXE, MACE, HAMMER, DAGGER, WHIP, STAFF, WAND, BOW, FIST) decides hands, combo, range, period, projectile and attack icon (`atkw_*_s`);
+  the class keeps body, colour, basic skill and crit. `player.cdata` is `Arms.merge(CLASSES[cls], ...)`. `vroid.hold()` creates the weapon nodes; `weapons._own` builds mace, rapier, whip, orb, tome, quiver. `vroid.show_arms` = display pose (character window, portraits). Portrait `VERSION` is 5.
+- Two hands: `Hands` in `ClassGear.kt`, mirrored by `main.left_block` / `best_hands`. A greatsword (`twoHanded()`) locks the off-hand slot. Swordsmen (and hybrids with Swordsman) may hold a second one-handed sword in the SHIELD slot; it counts half. New gear base `greatsword`.
+- Black Knight: 2 classes only (`SecretClass.MAX_CLASSES`), EXP to level up x2 (`CharacterState.expMul`), points x2.5, duel bonus (`SecretClass.duel`: +0.3% per level above 30, up to 51%, half as resistance) as buff "Duel" while exactly one enemy is within 14 m.
+  Old saves with 3 classes use the first 2 and may choose again once for free at Zarek (`hybridRepick`). Label: `hybridLabel` "Hybrid Archmage + Knight".
+- Labyrinths: `godot/scripts/labyrinth.gd`. Fixed maze per labyrinth without loops, 9 posts on the main path (level rises from the lowest of the floor to the highest), 3 side posts, 2 mini bosses (drawn per visit) at posts 5 and 9, boss hall behind a great door at the very end.
+  One visit = `Bridge.state["dun"]` {a, seed, dead, keys, open, done}; entering through a gate starts a new visit, resuming keeps it. No respawn (`stats.sid`). Mini bosses give the 2 Boss Keys (party leader keeps them), the door asks before using them, the exit portal opens after the final boss.
+  AUTO clears all posts, stops at the door and asks. Changing `SEED` or the layout needs a new map bake.
+- Skill scrolls: `ScrollTier` EARTH, SKY, STAR, HEAVEN (Gold) and GOD (Diamonds only), `ScrollPath` = who may learn (SWORD = Swordsman and Knight, GUARD, THIEF, ARCHER, MAGE, CLERIC, DEMON = Black Knight). Already learned scrolls stay usable. `fx` = choreography in `skillfx.gd`. Shop in the Class Master dialog with filter chips (`Reply.chips`, `hud.set_chips`).
+- Branch skills: 3 per `ClassBranch` (rank 2-4, `ScrollSkill.branch`), fifth row of the skill tree. Summoner: `JobEffect.SUMMON` -> `main.summon_spirit` (Fire Spirit, Stone Golem, Phoenix, 40 s, `pet.gd` with `life`).
+  Locked skills show the steps to the next class and a button to the class master (`tree.tabs[].up`).
+- Gather and find quests: `main._collect_step` walks from spot to spot, takes the items and then walks to the quest giver; also used by AUTO. Touching the stick cancels it.
+- `desk.gd` confirmation buttons have their own touch list `_hits["A"]` (the list "M" is cleared whenever the window redraws, so SELL did nothing before).
+
 ## Last released
+
+- v1.0.187 (not released yet): **Models hold the worn weapon, dual swords and greatswords, Black Knight with 2 classes, dungeon-style labyrinths with keys and a boss door, tiered class scrolls, branch skills with summons, automatic gathering, SELL button fixed.** See the section above.
 
 - v1.0.186 (2027-01-01): **Rider sits behind the withers, Dark Knight shown as class, 2.5-3x proficiency points for Dark Knight.** See the section above.
 
