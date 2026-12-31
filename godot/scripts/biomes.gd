@@ -1808,9 +1808,12 @@ static func stair_gate(w: Node3D, g: Dictionary) -> void:
 		t.call("cone", Vector3(q.x, y + 13.8, q.y), 1.6, 4.4, stone.darkened(0.05))
 	t.call("box", Vector3(p.x, p.y + 10.2, p.z), Vector3(12.0, 1.8, 2.4), stone)
 	t.call("box", Vector3(p.x, p.y + 12.0, p.z), Vector3(12.6, 0.5, 2.8), gold)
-	for i in 26:
-		var z := p.z + out.y * (4.6 + i * 1.0)
-		t.call("box", Vector3(p.x, p.y - 1.0 + i * 0.75, z), Vector3(9.0, 1.4, 1.2), stone.darkened(0.03 * (i % 2)))
+	# anak tangga 30 : 15 dengan bordes tiap 10 langkah
+	var sz := 4.6
+	for i in 60:
+		var deep := 0.6 if i % 10 < 9 else 2.0
+		t.call("box", Vector3(p.x, p.y - 1.2 + i * 0.3, p.z + out.y * (sz + deep * 0.5)), Vector3(9.0, 1.4, deep + 0.04), stone.darkened(0.03 * (i % 2)))
+		sz += deep
 	_done(w, t)
 	var c := CylinderMesh.new()
 	c.top_radius = 3.2; c.bottom_radius = 3.2; c.height = 160.0; c.radial_segments = 20; c.rings = 1; c.cap_top = false; c.cap_bottom = false

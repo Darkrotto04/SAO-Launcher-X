@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.core.animateFloat
-import com.aincrad.launcher.domain.model.gearScore
+import com.aincrad.launcher.domain.model.scoreFor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -303,14 +303,14 @@ private fun EquipGridTab(character: CharacterState, tiers: IntRange, onBuy: (Str
                     val cur = character.equipped[item.slot]?.let { ItemCatalog.get(it) }
                     com.aincrad.launcher.ui.components.GearCell(
                         item, selected?.id == item.id, null, Modifier,
-                        upgrade = item.id !in character.ownedItems && (cur == null || item.gearScore > cur.gearScore),
+                        upgrade = item.id !in character.ownedItems && (cur == null || item.scoreFor(character) > cur.scoreFor(character)),
                     ) {
                         selected = item
                         onSay(
                             when {
                                 cur == null -> "${item.name}? Slot ${item.slot.label}-mu masih kosong, ini pas!"
-                                item.gearScore > cur.gearScore -> "Pilihan bagus! Lebih kuat dari ${cur.name}."
-                                item.gearScore < cur.gearScore -> "Hmm, ${cur.name} milikmu masih lebih kuat."
+                                item.scoreFor(character) > cur.scoreFor(character) -> "Pilihan bagus! Lebih kuat dari ${cur.name}."
+                                item.scoreFor(character) < cur.scoreFor(character) -> "Hmm, ${cur.name} milikmu masih lebih kuat."
                                 else -> "Setara dengan ${cur.name}."
                             },
                         )
@@ -330,7 +330,7 @@ private fun EquipGridTab(character: CharacterState, tiers: IntRange, onBuy: (Str
                     Text(it.name, style = SaoTypography.chip, color = it.rarity.color())
                     Text("${it.rarity.label} · ${it.slot.label} · LV ${it.requiredLevel}", style = SaoTypography.itemCaption, color = if (character.level >= it.requiredLevel) Color.White else Color(0xFFFF8A80))
                     Spacer(Modifier.height(4.dp))
-                    com.aincrad.launcher.ui.components.GearCompare(it, character.equipped[it.slot]?.let { id -> ItemCatalog.get(id) }, Color(0xFFFFF59D), Color(0xFF9FC6E8))
+                    com.aincrad.launcher.ui.components.GearCompare(character, it, character.equipped[it.slot]?.let { id -> ItemCatalog.get(id) }, Color(0xFFFFF59D), Color(0xFF9FC6E8))
                     Spacer(Modifier.height(6.dp))
                     Price(if (premium) Icons.Filled.Diamond else Icons.Filled.MonetizationOn, if (premium) DiamondColor else GoldColor, formatAmount(price))
                     Spacer(Modifier.height(4.dp))
@@ -370,7 +370,7 @@ private fun SellGridTab(character: CharacterState, onSellEquipment: (String) -> 
         Column(Modifier.width(200.dp).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             selected?.let { it ->
                 Text(it.name, style = SaoTypography.chip, color = it.rarity.color())
-                com.aincrad.launcher.ui.components.GearCompare(it, character.equipped[it.slot]?.let { id -> ItemCatalog.get(id) }, Color(0xFFFFF59D), Color(0xFF9FC6E8))
+                com.aincrad.launcher.ui.components.GearCompare(character, it, character.equipped[it.slot]?.let { id -> ItemCatalog.get(id) }, Color(0xFFFFF59D), Color(0xFF9FC6E8))
                 Spacer(Modifier.height(4.dp))
                 SmallAction("JUAL +${formatAmount(it.sellPrice)}", true, Modifier.fillMaxWidth()) { onSellEquipment(it.id); selected = null }
                 Spacer(Modifier.height(8.dp))

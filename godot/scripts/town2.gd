@@ -322,11 +322,7 @@ func _south_edge(r: Rect2, th: float, c: Color, stairs: Array) -> void:
 			block_low(Rect2(cur, z - 0.8, e - cur, 1.6).grow(0.3), foot + th + 2.2)
 		cur = float(g) + 6.0
 		if g != r.end.x + 6.0:
-			stair_rects.append(Rect2(float(g) - 5.8, z - 5.5, 11.6, 11.0))
-			for i in 11:
-				var t := i / 11.0
-				var zz := z - 3.0 + t * 6.0
-				box(Vector3(float(g), gy(float(g), zz) - 0.35, zz), Vector3(11.0, 0.5, 0.9), c.lightened(0.08))
+			_stairs(Vector2(float(g), z), c)
 
 # ===========================================================================
 # ARCHOS CITADEL
@@ -1022,6 +1018,8 @@ func lamp(x: float, z: float, light := false) -> void:
 		super(x, z, light)
 
 func banner(x: float, z: float, c: Color, hgt := 6.0) -> void:
+	if on_stairs(Vector2(x, z)):
+		return
 	if id == "TAMBORA":
 		Nusa.umbul(self, x, z, c, hgt + 1.5)
 	else:

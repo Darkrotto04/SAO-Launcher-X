@@ -233,6 +233,39 @@ class CharacterRepository(context: Context) {
         return ok
     }
 
+    /** Bagi beberapa poin sekaligus. Permintaan yang melebihi sisa poin diabaikan. */
+    suspend fun allocateStats(add: Map<StatType, Int>): Boolean {
+        val want = add.filterValues { it > 0 }
+        val total = want.values.sum()
+        var ok = false
+        store.edit { prefs ->
+            val points = prefs[KEY_POINTS] ?: 0
+            if (total in 1..points) {
+                prefs[KEY_POINTS] = points - total
+                want.forEach { (st, n) -> prefs[statKey(st)] = (prefs[statKey(st)] ?: BASE_STAT) + n }
+                ok = true
+            }
+        }
+        return ok
+    }
+
+    /** Kembalikan semua poin yang sudah dibagi; biayanya [CharacterState.resetCost] Gold. */
+    suspend fun resetStats(): Boolean {
+        var ok = false
+        store.edit { prefs ->
+            val used = StatType.entries.sumOf { ((prefs[statKey(it)] ?: BASE_STAT) - BASE_STAT).coerceAtLeast(0) }
+            val cost = CharacterState.resetCost(prefs[KEY_LEVEL] ?: 1)
+            val gold = prefs[KEY_COL] ?: 0L
+            if (used > 0 && gold >= cost) {
+                prefs[KEY_COL] = gold - cost
+                prefs[KEY_POINTS] = (prefs[KEY_POINTS] ?: 0) + used
+                StatType.entries.forEach { prefs[statKey(it)] = minOf(prefs[statKey(it)] ?: BASE_STAT, BASE_STAT) }
+                ok = true
+            }
+        }
+        return ok
+    }
+
     /** @return pesan error, atau null bila berhasil. */
     suspend fun equip(itemId: String): String? {
         val item = ItemCatalog.get(itemId) ?: return "Item tidak dikenal."

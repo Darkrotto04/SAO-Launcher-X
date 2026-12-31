@@ -62,7 +62,7 @@ import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.EquipSlot
 import com.aincrad.launcher.domain.model.GoodKind
 import com.aincrad.launcher.domain.model.ItemCatalog
-import com.aincrad.launcher.domain.model.gearScore
+import com.aincrad.launcher.domain.model.scoreFor
 import com.aincrad.launcher.domain.model.ItemDef
 import com.aincrad.launcher.domain.model.SkillUnlock
 import com.aincrad.launcher.domain.model.StatType
@@ -483,7 +483,7 @@ private fun Inventory(
                             val unlocked = idx < character.bagCapacity
                             val entry = if (unlocked) entries.getOrNull(idx) else null
                             val up = entry is BagEntry.Gear && entry.item.requiredLevel <= character.level &&
-                                (character.equipped[entry.item.slot]?.let { ItemCatalog.get(it) }?.let { cur -> entry.item.gearScore > cur.gearScore } ?: true)
+                                (character.equipped[entry.item.slot]?.let { ItemCatalog.get(it) }?.let { cur -> entry.item.scoreFor(character) > cur.scoreFor(character) } ?: true)
                             BagCell(Modifier.weight(1f), entry, unlocked, selected == entry && entry != null, up) {
                                 if (entry != null) { onPlaySound(SaoSfx.CLICK); selected = entry }
                             }
@@ -516,7 +516,7 @@ private fun Inventory(
                 Text(it.name, style = SaoTypography.chip, color = it.rarity.color())
                 Text("${it.slot.label} · ${it.rarity.label}" + (if (it.tier > 0) " · Tier ${it.tier}" else ""), style = SaoTypography.itemCaption, color = Color.White)
                 Text("Level limit: ${it.requiredLevel}", style = SaoTypography.itemCaption, color = if (character.level >= it.requiredLevel) Color.White else Color(0xFFFF8A80))
-                com.aincrad.launcher.ui.components.GearCompare(it, character.equipped[it.slot]?.let { id -> ItemCatalog.get(id) }, Color(0xFFFFF59D), Label)
+                com.aincrad.launcher.ui.components.GearCompare(character, it, character.equipped[it.slot]?.let { id -> ItemCatalog.get(id) }, Color(0xFFFFF59D), Label)
                 Text("Harga jual: ${formatAmount(it.sellPrice)} Gold", style = SaoTypography.itemCaption, color = Label)
                 Spacer(Modifier.height(4.dp))
                 Box(

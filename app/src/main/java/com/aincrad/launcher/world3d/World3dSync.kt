@@ -9,6 +9,7 @@ import com.aincrad.launcher.domain.model.Bestiary
 import com.aincrad.launcher.domain.model.EquipSlot
 import com.aincrad.launcher.domain.model.ItemCatalog
 import com.aincrad.launcher.domain.model.QuestType
+import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.ui.world.WorldArea
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -53,6 +54,8 @@ object World3dSync {
                     k.has("take") -> repo.grant(k.getString("take"), force = true)
                     k.has("trash") -> repo.discardEquipment(k.getJSONArray("trash").let { a -> List(a.length()) { a.getString(it) } })
                     k.has("sellGear") -> k.getJSONArray("sellGear").let { a -> for (i in 0 until a.length()) repo.sellEquipment(a.getString(i)) }
+                    k.has("stat") -> k.getJSONObject("stat").let { o -> repo.allocateStats(StatType.entries.associateWith { o.optInt(it.name, 0) }) }
+                    k.has("statReset") -> repo.resetStats()
                     k.has("equip") -> repo.equip(k.getString("equip"))
                     k.has("unequip") -> EquipSlot.entries.firstOrNull { it.name == k.getString("unequip") }?.let { repo.unequip(it) }
                     k.has("hide") -> k.getJSONObject("hide").let { repo.setPartHidden(it.optString("slot"), it.optBoolean("on")) }

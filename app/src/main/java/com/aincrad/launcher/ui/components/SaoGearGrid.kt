@@ -44,7 +44,7 @@ import com.aincrad.launcher.domain.model.bestLoadout
 import com.aincrad.launcher.domain.model.canUse
 import com.aincrad.launcher.domain.model.jobLabel
 import com.aincrad.launcher.domain.model.formatAmount
-import com.aincrad.launcher.domain.model.gearScore
+import com.aincrad.launcher.domain.model.scoreFor
 import com.aincrad.launcher.ui.theme.SaoTheme
 import com.aincrad.launcher.ui.theme.SaoTypography
 import com.aincrad.launcher.ui.world.field.SkillGlyph
@@ -91,7 +91,7 @@ private fun CompareRow(label: String, value: Int, diff: Int?, text: Color, muted
  * ▲ hijau = lebih tinggi, ▼ merah = lebih rendah.
  */
 @Composable
-fun GearCompare(item: ItemDef, current: ItemDef?, text: Color, muted: Color) {
+fun GearCompare(character: CharacterState, item: ItemDef, current: ItemDef?, text: Color, muted: Color) {
     val compare = current != null && current.id != item.id
     fun d(a: Int, b: Int) = if (compare) a - b else null
     if (item.attack > 0 || (compare && current!!.attack > 0)) CompareRow("Serangan", item.attack, d(item.attack, current?.attack ?: 0), text, muted)
@@ -104,8 +104,8 @@ fun GearCompare(item: ItemDef, current: ItemDef?, text: Color, muted: Color) {
     val verdict = when {
         current == null -> "Slot ${item.slot.displayName()} kosong: item ini menambah kekuatan." to GearUp
         current.id == item.id -> "Sedang dipakai." to muted
-        item.gearScore > current.gearScore -> "Lebih kuat dari ${current.name} (skor +${item.gearScore - current.gearScore})." to GearUp
-        item.gearScore < current.gearScore -> "Lebih lemah dari ${current.name} (skor ${item.gearScore - current.gearScore})." to GearDown
+        item.scoreFor(character) > current.scoreFor(character) -> "Lebih kuat dari ${current.name} (skor +${item.scoreFor(character) - current.scoreFor(character)})." to GearUp
+        item.scoreFor(character) < current.scoreFor(character) -> "Lebih lemah dari ${current.name} (skor ${item.scoreFor(character) - current.scoreFor(character)})." to GearDown
         else -> "Setara dengan ${current.name}." to muted
     }
     Spacer(Modifier.height(4.dp))
@@ -186,7 +186,7 @@ fun GearInventoryGrid(
     val bag = character.ownedItems
         .filter { it !in character.equipped.values }
         .mapNotNull { ItemCatalog.get(it) }
-        .sortedWith(compareBy<ItemDef> { it.slot.ordinal }.thenByDescending { it.gearScore })
+        .sortedWith(compareBy<ItemDef> { it.slot.ordinal }.thenByDescending { it.scoreFor(character) })
 
     OptimizeButton(character, Modifier.fillMaxWidth(), onOptimize)
     Spacer(Modifier.height(8.dp))
@@ -221,7 +221,7 @@ fun GearInventoryGrid(
                         selected = item != null && item.id == selectedId,
                         label = null,
                         modifier = Modifier.weight(1f),
-                        upgrade = item != null && item.requiredLevel <= character.level && character.canUse(item) && (cur == null || item.gearScore > cur.gearScore),
+                        upgrade = item != null && item.requiredLevel <= character.level && character.canUse(item) && (cur == null || item.scoreFor(character) > cur.scoreFor(character)),
                     ) {
                         if (item != null) {
                             selectedId = item.id
@@ -263,7 +263,7 @@ fun GearInventoryGrid(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            GearCompare(shown, equippedItems[shown.slot], colors.textPrimary, colors.textSecondary)
+            GearCompare(character, shown, equippedItems[shown.slot], colors.textPrimary, colors.textSecondary)
             Text("Job: ${shown.jobLabel()}", style = SaoTypography.itemCaption, color = if (wrongJob) GearDown else colors.textSecondary)
             Text("Harga jual: ${formatAmount(shown.sellPrice)} Gold", style = SaoTypography.itemCaption, color = colors.textSecondary)
             Spacer(Modifier.height(8.dp))

@@ -68,8 +68,6 @@ var _door_pos := Vector3.ZERO
 var _door_face := 0.0
 var _saved_env: Environment = null
 var rested_until := 0.0
-var food_until := 0.0
-var _base_atk := -1
 var gold := 0
 const RUMORS := [
 	"Kabarnya Kobold Lord menyimpan harta di ruang terdalam Labirin.",
@@ -216,6 +214,7 @@ func load_area(id: String, from: String) -> void:
 	# setup hanya sekali: dunia lama yang sudah dibebaskan terbaca null, jadi yang dicek adalah model pemain
 	if player.get("model") == null:
 		player.call("setup", Bridge.session, world, fx, self)
+		recalc_gear_stats()
 	else:
 		player.set("world", world)
 	p_def = int(player.get("defense"))
@@ -912,66 +911,134 @@ func equip_item(id: String) -> void:
 	eq[str(g["slot"])] = id
 	Bridge.session["equipped"] = eq
 	Bridge.report_event({"equip": id})
-	if not recalc_gear_stats():
-		# sesi lama tanpa rumus: pakai pratinjau launcher
-		var hr := float(player.get("hp")) / float(maxi(int(player.get("max_hp")), 1))
-		player.set("atk", int(g.get("pAtk", player.get("atk"))))
-		player.set("defense", int(g.get("pDef", player.get("defense"))))
-		player.set("max_hp", maxi(1, int(g.get("pHp", player.get("max_hp")))))
-		player.set("hp", clampi(int(round(float(player.get("max_hp")) * hr)), 1, int(player.get("max_hp"))))
-	_base_atk = -1
+	recalc_gear_stats()
+	_sync_t = 0.4
 	_refresh_gear_look()
 	hud.feed("⚔ " + Bridge.t("Dipakai") + ": " + str(g.get("name", "")))
 
-## Hitung ulang ATK/DEF/HP dari rumus launcher (nilai dasar tanpa perlengkapan + kontribusi tiap item) × pengali.
-## Jadi berapa kali pun ganti perlengkapan, angkanya sama dengan yang dihitung launcher.
-func recalc_gear_stats() -> bool:
+## Semua angka karakter dari satu rumus yang sama dengan launcher (CharacterState): atribut dasar + perlengkapan `eq` + poin `add`
+## yang belum disimpan. Dipakai untuk status pemain, pratinjau perlengkapan, dan pratinjau pembagian poin.
+func derive(eq: Dictionary, add := {}) -> Dictionary:
 	var s: Dictionary = Bridge.session
-	if not s.has("atk0") or not s.has("atkMul"):
-		return false
+	var t := {}
+	var bare: Dictionary = s.get("bare", {})
+	for k in STATS:
+		t[k] = int(bare.get(k, 5)) + int(add.get(k, 0))
+	var a := 0
+	var d := 0
 	var by_id := {}
 	for it in s.get("gear", []):
 		if it is Dictionary:
 			by_id[str(it.get("id", ""))] = it
-	var ra := float(s.get("atk0", 0))
-	var rd := float(s.get("def0", 0))
-	var rh := float(s.get("hp0", 100))
-	var eq = s.get("equipped", {})
-	if eq is Dictionary:
-		for slot in eq.keys():
-			var g = by_id.get(str(eq[slot]), null)
-			if g is Dictionary:
-				ra += float(g.get("rA", 0))
-				rd += float(g.get("rD", 0))
-				rh += float(g.get("rH", 0))
-	var hr := float(player.get("hp")) / float(maxi(int(player.get("max_hp")), 1))
-	player.set("atk", maxi(1, int(ra * float(s.get("atkMul", 1.0)))))
-	player.set("defense", maxi(0, int(rd * float(s.get("defMul", 1.0)))))
-	player.set("max_hp", maxi(1, int(rh * float(s.get("hpMul", 1.0)))))
-	player.set("hp", clampi(int(round(float(player.get("max_hp")) * hr)), 1, int(player.get("max_hp"))))
-	return true
+	for slot in eq:
+		var g = by_id.get(str(eq[slot]))
+		if g is Dictionary:
+			a += int(g.get("atk", 0))
+			d += int(g.get("def", 0))
+			var st = g.get("st", {})
+			if st is Dictionary:
+				for k in st:
+					t[k] = int(t.get(k, 0)) + int(st[k])
+	var m := int(s.get("statMul", 1))
+	var out := {
+		"atk": maxi(1, int((t["STR"] * 2 + t["DEX"] + a + t["INT"] * int(s.get("magic", 0))) * float(s.get("atkMul", 1.0)))),
+		"def": maxi(0, int((t["VIT"] + int(t["AGI"] / 2.0) + d) * float(s.get("defMul", 1.0)))),
+		"hp": maxi(1, int((float(s.get("hp0", 100)) + t["VIT"] * 10) * float(s.get("hpMul", 1.0)))),
+		"mp": maxi(1, int((float(s.get("mp0", 30)) + t["INT"] * 6) * float(s.get("mpMul", 1.0)))),
+		"crit": minf(0.60, float((player.get("cdata") as Dictionary).get("crit", 0.1)) + t["DEX"] * m * 0.004),
+		"dodge": minf(0.35, 0.02 + t["AGI"] * m * 0.004),
+		"speed": minf(0.30, t["AGI"] * m * 0.003),
+		"drop": minf(0.20, t["LUK"] * m * 0.003),
+	}
+	for k in STATS:
+		out[k] = t[k] * m
+	return out
 
-## Status (ATK, DEF, HP maks) bila item g dipakai menggantikan slotnya, dengan rumus yang sama.
-func preview_stats(g: Dictionary) -> Vector3i:
-	var s: Dictionary = Bridge.session
-	if not s.has("atk0") or not s.has("atkMul"):
-		return Vector3i(int(g.get("pAtk", 0)), int(g.get("pDef", 0)), int(g.get("pHp", 0)))
-	var eq: Dictionary = (s.get("equipped", {}) as Dictionary).duplicate()
-	eq[str(g.get("slot", ""))] = str(g.get("id", ""))
-	var by_id := {}
-	for it in s.get("gear", []):
-		if it is Dictionary:
-			by_id[str(it.get("id", ""))] = it
-	var ra := float(s.get("atk0", 0))
-	var rd := float(s.get("def0", 0))
-	var rh := float(s.get("hp0", 100))
-	for slot in eq.keys():
-		var it = by_id.get(str(eq[slot]), null)
-		if it is Dictionary:
-			ra += float(it.get("rA", 0))
-			rd += float(it.get("rD", 0))
-			rh += float(it.get("rH", 0))
-	return Vector3i(maxi(1, int(ra * float(s.get("atkMul", 1.0)))), maxi(0, int(rd * float(s.get("defMul", 1.0)))), maxi(1, int(rh * float(s.get("hpMul", 1.0)))))
+const STATS := ["STR", "AGI", "VIT", "INT", "DEX", "LUK"]
+
+func worn() -> Dictionary:
+	var eq = Bridge.session.get("equipped", {})
+	return eq if eq is Dictionary else {}
+
+func recalc_gear_stats() -> void:
+	if not Bridge.session.has("bare"):
+		return
+	var v := derive(worn())
+	var hr := float(player.get("hp")) / float(maxi(int(player.get("max_hp")), 1))
+	var mr := float(player.get("mp")) / float(maxi(int(player.get("max_mp")), 1))
+	player.set("atk", v["atk"])
+	player.set("defense", v["def"])
+	player.set("max_hp", v["hp"])
+	player.set("max_mp", v["mp"])
+	player.set("hp", clampi(int(round(v["hp"] * hr)), 0, v["hp"]))
+	player.set("mp", clampi(int(round(v["mp"] * mr)), 0, v["mp"]))
+	player.set("crit", v["crit"])
+	player.set("evade", v["dodge"])
+	player.set("swift", v["speed"])
+	luck = v["drop"]
+
+var luck := 0.0     # tambahan peluang drop dari LUK
+
+## Pasang perlengkapan dengan nilai tertinggi untuk kelas ini di semua slot.
+func optimize_gear() -> void:
+	var eq := worn()
+	var old := derive(eq)
+	var n := 0
+	for slot in ["WEAPON", "HEAD", "ARMOR", "SHIELD", "BOOTS", "ACCESSORY"]:
+		var best := best_gear(slot)
+		if best.is_empty() or str(best["id"]) == str(eq.get(slot, "")):
+			continue
+		eq[slot] = str(best["id"])
+		Bridge.report_event({"equip": str(best["id"])})
+		n += 1
+	if n == 0:
+		hud.toast(Bridge.t("Perlengkapanmu sudah yang terbaik"))
+		return
+	Bridge.session["equipped"] = eq
+	recalc_gear_stats()
+	_sync_t = 0.4
+	_refresh_gear_look()
+	var now := derive(eq)
+	hud.toast("%s  ·  ATK %+d  DEF %+d  HP %+d" % [Bridge.t("%d perlengkapan diganti") % n, now["atk"] - old["atk"], now["def"] - old["def"], now["hp"] - old["hp"]])
+
+## Perlengkapan terbaik milik pemain untuk satu slot (kosong bila tidak ada yang bisa dipakai). Seri: yang sedang dipakai.
+func best_gear(slot: String) -> Dictionary:
+	var best := {}
+	var cur := str(worn().get(slot, ""))
+	for g in Bridge.session.get("gear", []):
+		if g is Dictionary and str(g.get("slot", "")) == slot and bool(g.get("usable", true)):
+			var sc := int(g.get("score", 0))
+			if best.is_empty() or sc > int(best.get("score", 0)) or sc == int(best.get("score", 0)) and str(g.get("id", "")) == cur:
+				best = g
+	return best
+
+## Simpan pembagian poin atribut. Hasilnya langsung terlihat, launcher menyimpannya.
+func allocate_stats(add: Dictionary) -> void:
+	var total := 0
+	var bare: Dictionary = Bridge.session.get("bare", {})
+	for k in add:
+		total += int(add[k])
+	if total <= 0 or total > int(Bridge.session.get("points", 0)):
+		return
+	for k in add:
+		bare[k] = int(bare.get(k, 5)) + int(add[k])
+	Bridge.session["points"] = int(Bridge.session["points"]) - total
+	Bridge.session["pointsUsed"] = int(Bridge.session.get("pointsUsed", 0)) + total
+	Bridge.report_event({"stat": add})
+	recalc_gear_stats()
+	_sync_t = 0.4
+	hud.toast(Bridge.t("%d poin statistik disimpan") % total)
+
+func reset_stats() -> void:
+	var cost := int(Bridge.session.get("resetCost", 0))
+	if gold < cost:
+		hud.toast(Bridge.t("Gold tidak cukup"))
+		return
+	if int(Bridge.session.get("pointsUsed", 0)) <= 0:
+		return
+	Bridge.report_event({"statReset": 1})
+	_sync_t = 0.1
+	hud.toast(Bridge.t("Semua poin statistik dikembalikan"))
 
 ## Mode potret (Sao3DBakeActivity): render ulang semua akun dalam sesi lalu keluar.
 func _portraits() -> void:
@@ -1008,7 +1075,7 @@ func unequip_slot(slot: String) -> void:
 		eq.erase(slot)
 		Bridge.report_event({"unequip": slot})
 		recalc_gear_stats()
-		_base_atk = -1
+		_sync_t = 0.4
 		_refresh_gear_look()
 		hud.feed(Bridge.t("Dilepas") + ": " + Bridge.t({"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}.get(slot, slot)))
 
@@ -1373,11 +1440,24 @@ func _apply_refreshed(silent := false) -> void:
 		if changed and world != null and _stack.is_empty():
 			_spawn_allies()
 	if player:
+		var old_lv := int(player.get("level"))
 		player.call("refresh_from", s)
+		recalc_gear_stats()
+		if int(player.get("level")) > old_lv:
+			_level_up(int(player.get("level")))
 	_check_fragments()
 	npcs.refresh()
 	if not silent:
 		hud.feed(Bridge.t("Data karakter diperbarui"))
+
+func _level_up(lv: int) -> void:
+	player.set("hp", player.get("max_hp"))
+	player.set("mp", player.get("max_mp"))
+	fx.call("burst", player.position + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.35), 40, 6.0)
+	hud.toast("%s  LV %d" % [Bridge.t("NAIK LEVEL!"), lv])
+	var pts := int(Bridge.session.get("points", 0))
+	if pts > 0:
+		hud.feed(Bridge.t("%d poin statistik belum dibagi · buka STATUS") % pts)
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -1425,10 +1505,7 @@ func _do_action() -> void:
 			else:
 				_enter_interior("villa", 500 + vn, "Villa %d" % vn, vn)
 		"cook":
-			if _base_atk < 0:
-				_base_atk = int(player.get("atk"))
-			player.set("atk", int(_base_atk * 1.1))
-			food_until = _now() + 1800.0
+			player.call("set_meal", "food", Bridge.t("Makanan"), Color(1.0, 0.6, 0.3), 1800.0, 0.10, 0.0)
 			player.set("hp", player.get("max_hp"))
 			hud.toast(Bridge.t("Masakan rumahan: HP penuh, ATK +10% (30 menit)"))
 		"bath":
@@ -1439,18 +1516,8 @@ func _do_action() -> void:
 				open_storage()
 			else:
 				hud.toast(Bridge.t("Peti terkunci · masa sewa kamar sudah habis."))
-		"food_small":
-			if gold < 120:
-				hud.toast(Bridge.t("Gold tidak cukup") + " (120 Gold)")
-				return
-			gold -= 120
-			Bridge.report_event({"spend": 120})
-			if _base_atk < 0:
-				_base_atk = int(player.get("atk"))
-			player.set("atk", int(_base_atk * 1.05))
-			food_until = _now() + 600.0
-			player.set("mp", player.get("max_mp"))
-			hud.toast(Bridge.t("Minuman hangat: ATK +5% (10 menit), MP penuh · -120 Gold"))
+		"food", "food_small":
+			open_menu(_interact_action == "food")
 		"exit":
 			_exit_interior()
 		"rest":
@@ -1460,18 +1527,6 @@ func _do_action() -> void:
 			Bridge.report_event({"save": area_id})
 			hud.toast(Bridge.t("Istirahat selesai · HP & MP penuh · Rested: EXP +10% (30 menit)"))
 			hud.feed(Bridge.t("Titik bangkit disimpan di kota ini"))
-		"food":
-			if gold < 200:
-				hud.toast(Bridge.t("Gold tidak cukup (200 Gold)"))
-				return
-			gold -= 200
-			Bridge.report_event({"spend": 200})
-			if _base_atk < 0:
-				_base_atk = int(player.get("atk"))
-			player.set("atk", int(_base_atk * 1.1))
-			food_until = _now() + 600.0
-			player.set("hp", player.get("max_hp"))
-			hud.toast(Bridge.t("Hidangan Kedai: ATK +10% (10 menit), HP penuh · -200 Gold"))
 		"bard":
 			player.set("mp", player.get("max_mp"))
 			hud.toast(Bridge.t(SONGS[randi() % SONGS.size()]))
@@ -1480,6 +1535,65 @@ func _do_action() -> void:
 			hud.toast(Bridge.t(RUMORS[randi() % RUMORS.size()]))
 		"talk":
 			hud.toast(Bridge.t(["Selamat datang, petualang!", "Hati-hati di luar kota ya.", "Mau teh? Hehe, bercanda.", "Aincrad indah hari ini."][randi() % 4]))
+
+## Daftar menu bar. hp/mp = bagian yang dipulihkan, atk/def = kenaikan selama t menit, exp = menit bonus EXP +10%.
+## Satu makanan dan satu minuman bisa aktif bersamaan; pesanan baru menggantikan yang sejenis.
+const MENU := {
+	"liwet": ["Nasi Liwet", "food", 150, {"hp": 0.5, "def": 0.05, "t": 10}],
+	"rawon": ["Rawon Daging", "food", 200, {"hp": 1.0, "atk": 0.10, "t": 10}],
+	"bakar": ["Ikan Bakar", "food", 350, {"hp": 1.0, "def": 0.15, "t": 15}],
+	"rendang": ["Rendang", "food", 800, {"hp": 1.0, "atk": 0.15, "def": 0.08, "t": 20}],
+	"pisang": ["Pisang Goreng", "food", 60, {"hp": 0.3}],
+	"lemper": ["Lemper Ayam", "food", 100, {"hp": 0.5, "def": 0.04, "t": 10}],
+	"teh": ["Teh Melati", "drink", 80, {"mp": 0.6}],
+	"jahe": ["Wedang Jahe", "drink", 120, {"mp": 1.0, "atk": 0.05, "t": 10}],
+	"kopi": ["Kopi Tubruk", "drink", 180, {"mp": 0.5, "atk": 0.08, "t": 10}],
+	"dawet": ["Es Dawet", "drink", 250, {"mp": 0.5, "exp": 20}],
+	"jamu": ["Jamu Kunyit", "drink", 300, {"hp": 0.3, "mp": 1.0, "def": 0.10, "t": 15}],
+}
+const MENU_BIG := ["liwet", "rawon", "bakar", "rendang", "teh", "jahe", "dawet", "jamu"]
+const MENU_SMALL := ["pisang", "lemper", "teh", "jahe", "kopi", "dawet"]
+
+func menu_effect(e: Dictionary) -> String:
+	var out: Array = []
+	if e.has("hp"): out.append(Bridge.t("HP penuh") if e["hp"] >= 1.0 else "HP +%d%%" % int(e["hp"] * 100))
+	if e.has("mp"): out.append(Bridge.t("MP penuh") if e["mp"] >= 1.0 else "MP +%d%%" % int(e["mp"] * 100))
+	var b: Array = []
+	if e.has("atk"): b.append("ATK +%d%%" % roundi(e["atk"] * 100))
+	if e.has("def"): b.append("DEF +%d%%" % roundi(e["def"] * 100))
+	if not b.is_empty():
+		out.append("%s (%s)" % [" ".join(b), Bridge.t("%d menit") % int(e["t"])])
+	if e.has("exp"): out.append("EXP +10%% (%s)" % (Bridge.t("%d menit") % int(e["exp"])))
+	return " · ".join(out)
+
+func open_menu(big: bool) -> void:
+	var opts := []
+	for id in MENU_BIG if big else MENU_SMALL:
+		var m: Array = MENU[id]
+		opts.append(["%s  ·  %d Gold" % [Bridge.t(m[0]), m[2]], id, Bridge.t("Makanan" if m[1] == "food" else "Minuman") + ": " + menu_effect(m[3])])
+	open_dialog(Bridge.t("Daftar Menu"), Bridge.t("Mau pesan apa? Satu makanan dan satu minuman bisa aktif bersamaan.") + "\n" + Bridge.t("Gold kamu: %s") % hud.call("_fmt_num", gold), opts, func(id: String) -> void:
+		order_meal(id)
+		open_menu(big))
+
+func order_meal(id: String) -> void:
+	var m: Array = MENU[id]
+	var e: Dictionary = m[3]
+	if gold < int(m[2]):
+		hud.toast(Bridge.t("Gold tidak cukup") + " (%d Gold)" % int(m[2]))
+		return
+	gold -= int(m[2])
+	Bridge.report_event({"spend": int(m[2])})
+	if e.has("hp"):
+		player.set("hp", mini(int(player.get("max_hp")), int(player.get("hp")) + int(ceil(float(player.get("max_hp")) * e["hp"]))))
+	if e.has("mp"):
+		player.set("mp", mini(int(player.get("max_mp")), int(player.get("mp")) + int(ceil(float(player.get("max_mp")) * e["mp"]))))
+	if e.has("t"):
+		player.call("set_meal", m[1], Bridge.t(m[0]), Color(1.0, 0.6, 0.3) if m[1] == "food" else Color(0.5, 0.85, 0.7), float(e["t"]) * 60.0, float(e.get("atk", 0.0)), float(e.get("def", 0.0)))
+	if e.has("exp"):
+		rested_until = maxf(rested_until, _now() + float(e["exp"]) * 60.0)
+	fx.call("burst", player.position + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.4), 14, 2.5)
+	hud.toast("%s · %s" % [Bridge.t(m[0]), menu_effect(e)])
+	hud.feed("%s: -%d Gold" % [Bridge.t(m[0]), int(m[2])])
 
 ## Masuk bangunan / ruangan. Tumpukan (_stack) mendukung ruangan bertingkat:
 ## kota → Inn → lantai 2 → kamar. Setiap entri menyimpan dunia sebelumnya & posisi pintu.
@@ -1929,7 +2043,7 @@ func on_kill(m: Node3D) -> void:
 	var st: Dictionary = m.get("stats")
 	var drop := ""
 	var chance: float = float(st.get("dropChance", 0.0))
-	if str(st.get("drop", "")) != "" and randf() < chance:
+	if str(st.get("drop", "")) != "" and randf() < chance + (luck if chance < 1.0 else 0.0):
 		drop = str(st["drop"])
 	var exp_mul := 1.1 if _now() < rested_until else 1.0
 	# drop yang tidak muat tidak dikirim ke launcher: menunggu pilihan ambil / abaikan
@@ -1947,6 +2061,8 @@ func on_kill(m: Node3D) -> void:
 	_smoke_kills += 1
 	gold += int(rep["col"])
 	exp_now += int(rep["exp"])
+	if exp_now >= exp_next and int(player.get("level")) < 200:
+		_sync_t = 0.3      # launcher menghitung kenaikan level
 	quest_progress("KILL", str(rep["mob"]))
 	hud.feed("+%d EXP   +%d Gold" % [rep["exp"], rep["col"]])
 	if drop != "" and not full:
@@ -1959,7 +2075,7 @@ func on_kill(m: Node3D) -> void:
 			hud.feed("%s: %s" % [Bridge.t("Dapat"), info["name"]])
 		_sync_t = 1.5
 	var mt = (Bridge.session.get("mats", {}) as Dictionary).get(str(rep["mob"]))
-	if mt is Dictionary and randf() < float(mt["chance"]):
+	if mt is Dictionary and randf() < float(mt["chance"]) + luck:
 		if Bridge.bag_add(str(mt["id"]), 1):
 			hud.feed("+1 " + str(mt["name"]))
 	fx.call("number", m.position + Vector3(0, float(m.get("height")) + 1.0, 0), "+%d EXP" % rep["exp"], 4)
@@ -2198,10 +2314,6 @@ func _check_interact() -> void:
 	interact_label = ""
 	_interact_action = ""
 	_interact_item = {}
-	if food_until > 0.0 and _now() > food_until:
-		food_until = 0.0
-		if _base_atk >= 0:
-			player.set("atk", _base_atk)
 	var list: Array = []
 	var t = world.get("town")
 	if t != null:

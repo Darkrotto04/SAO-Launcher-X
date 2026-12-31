@@ -7,6 +7,8 @@ import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.ItemCatalog
 import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.domain.model.canUse
+import com.aincrad.launcher.domain.model.jobLabel
+import com.aincrad.launcher.domain.model.scoreFor
 import com.aincrad.launcher.ui.world.WorldArea
 import com.aincrad.launcher.ui.world.field.glyphName
 import kotlin.math.roundToInt
@@ -44,7 +46,7 @@ object World3dSession {
             .put("level", c.level)
             .put("maxHp", c.maxHp)
             .put("maxMp", c.maxMp)
-            .put("atk", c.attack)
+            .put("atk", c.attack3d)
             .put("def", c.defense)
             .put("gold", c.col)
             .put("area", area.name)
@@ -87,27 +89,26 @@ object World3dSession {
             })
             .put("equipped", org.json.JSONObject().also { o -> c.equipped.forEach { (k, v) -> o.put(k.name, v) } })
             .put("hidden", org.json.JSONArray().also { a -> c.hiddenGear.forEach { a.put(it.name) }; c.hiddenParts.forEach { a.put(it) } })
-            .put("crit", ((0.05f + (if (c.charClass == CharClass.ASSASSIN) 0.10f else if (c.charClass == CharClass.ARCHER) 0.05f else 0f) + c.totalOf(StatType.DEX) * 0.01f).coerceAtMost(0.5f) * 100).toInt())
             .also { o ->
-                // Rumus status untuk dunia 3D (dasar tanpa perlengkapan; kontribusi item ada di gear rA/rD/rH)
+                // Rumus status untuk dunia 3D (dasar tanpa perlengkapan; bonus item ada di gear "st");
                 val bare = c.copy(equipped = emptyMap())
-                o.put("atk0", bare.rawTotalOf(StatType.STR) * 2 + bare.rawTotalOf(StatType.DEX))
-                    .put("def0", bare.rawTotalOf(StatType.VIT) + bare.rawTotalOf(StatType.AGI) / 2.0)
-                    .put("hp0", 100 + CharacterState.levelGrowth(bare.level) * 20 + bare.rawTotalOf(StatType.VIT) * 10)
-                    .put("atkMul", c.atkMul.toDouble()).put("defMul", c.defMul.toDouble()).put("hpMul", c.hpMul.toDouble())
+                // dihitung ulang di main.derive() setiap perlengkapan atau poin berubah.
+                val growth = CharacterState.levelGrowth(c.level)
+                o.put("bare", org.json.JSONObject().also { b -> StatType.entries.forEach { st -> b.put(st.name, bare.rawTotalOf(st)) } })
+                    .put("magic", c.magicPerInt).put("hp0", 100 + growth * 20).put("mp0", 30 + growth * 5).put("statMul", c.gmMul)
+                    .put("atkMul", c.atkMul.toDouble()).put("defMul", c.defMul.toDouble()).put("hpMul", c.hpMul.toDouble()).put("mpMul", c.mpMul.toDouble())
+                    .put("points", c.statPoints).put("pointsUsed", c.baseStats.values.sumOf { (it - 5).coerceAtLeast(0) })
+                    .put("resetCost", CharacterState.resetCost(c.level))
             }
             .put("gear", org.json.JSONArray().also { arr ->
-                // Semua perlengkapan milik pemain (yang dipakai lebih dulu) + pratinjau ATK/DEF/HP bila dipakai (dihitung launcher)
+                // Semua perlengkapan milik pemain (yang dipakai lebih dulu)
                 val worn = c.equipped.values.toSet()
                 c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(500).forEach { it ->
                     val usable = c.canUse(it) && c.level >= it.requiredLevel
-                    val pv = c.copy(equipped = c.equipped + (it.slot to it.id))
                     arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.name)).put("slot", it.slot.name)
                         .put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
-                        .put("sell", it.sellPrice).put("usable", usable).put("pAtk", pv.attack).put("pDef", pv.defense).put("pHp", pv.maxHp)
-                        .put("rA", it.attack + (it.bonus[StatType.STR] ?: 0) * 2 + (it.bonus[StatType.DEX] ?: 0))
-                        .put("rD", it.defense + (it.bonus[StatType.VIT] ?: 0) + (it.bonus[StatType.AGI] ?: 0) / 2.0)
-                        .put("rH", (it.bonus[StatType.VIT] ?: 0) * 10))
+                        .put("sell", it.sellPrice).put("usable", usable).put("score", it.scoreFor(c)).put("job", if (c.canUse(it)) "" else it.jobLabel())
+                        .put("st", org.json.JSONObject().also { b -> it.bonus.forEach { (st, v) -> b.put(st.name, v) } }))
                 }
             })
             .put("skillPool", org.json.JSONArray().also { arr ->

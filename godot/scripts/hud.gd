@@ -222,6 +222,7 @@ func toggle_panel(id: String) -> void:
 			win_tab = tab
 			_pick_slot = ""
 			_sel_skill = ""
+			charwin.reset()
 			_open_view()
 		move = Vector2.ZERO
 		attack_held = false
@@ -737,6 +738,7 @@ func _try_pinch(idx: int, p: Vector2) -> bool:
 	return false
 
 func _release(idx: int) -> void:
+	charwin.release()
 	if desk and desk.visible:
 		desk.call("release", idx)
 		return
@@ -886,6 +888,8 @@ func _process(delta: float) -> void:
 		desk = Desk.new()
 		add_child(desk)
 		desk.call("setup", self, main)
+		charwin.setup(self, main)
+	charwin.tick()
 	if mapv.ctl and not (panel in MAP_PANELS):
 		mapv.show_panel("", Rect2())
 	if _q_ctrl:
@@ -1505,10 +1509,8 @@ func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 	# buff: dari skill, makanan bar, rested penginapan
 	var icons: Array = []
 	for b in p.get("buffs"):
-		icons.append([str(b["name"]), b["col"], float(b["t"]) / maxf(float(b["total"]), 0.1), int(ceil(float(b["t"])))])
+		icons.append([str(b["name"]), b["col"], float(b["t"]) / maxf(float(b["total"]), 0.1), int(ceil(float(b["t"]))) if float(b["t"]) < 100.0 else int(ceil(float(b["t"]) / 60.0)), "m" if float(b["t"]) >= 100.0 else ""])
 	var now: float = main.call("_now")
-	if float(main.get("food_until")) > now:
-		icons.append([Bridge.t("Makanan"), Color(1.0, 0.6, 0.3), (float(main.get("food_until")) - now) / 600.0, int((float(main.get("food_until")) - now) / 60.0) + 1])
 	if float(main.get("rested_until")) > now:
 		icons.append([Bridge.t("Rested"), Color(0.6, 0.9, 1.0), (float(main.get("rested_until")) - now) / 1800.0, int((float(main.get("rested_until")) - now) / 60.0) + 1])
 	if bool(main.get("safe")):
@@ -1521,7 +1523,7 @@ func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 		draw_arc(c, 14, -PI * 0.5, -PI * 0.5 + TAU * clampf(float(ic[2]), 0.0, 1.0), 24, bc, 3.0)
 		_txt(c + Vector2(-14, 5), str(ic[0]).substr(0, 1).to_upper(), 14, bc, HORIZONTAL_ALIGNMENT_CENTER, 28)
 		if int(ic[3]) >= 0:
-			_txt(c + Vector2(-16, 27), str(ic[3]), 11, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 32)
+			_txt(c + Vector2(-16, 27), str(ic[3]) + (str(ic[4]) if ic.size() > 4 else ""), 11, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 32)
 
 func _left_y0() -> float:
 	return 176.0
@@ -3091,6 +3093,9 @@ func _draw_tab_char(s: Vector2, p: Node3D) -> void:
 		var it := _icon(icn)
 		if it:
 			draw_texture_rect(it, sr.grow(-sr.size.x * 0.14), false, Color(1, 1, 1, 0.95) if not g.is_empty() else Color(1, 1, 1, 0.25))
+		if charwin.better(slot):
+			_round(self, Rect2(sr.end.x - 28, sr.position.y + 4, 24, 22), Color(0.16, 0.55, 0.28, 0.95), Color(0.6, 1.0, 0.7), 7)
+			_txt(Vector2(sr.end.x - 28, sr.position.y + 21), "▲", 13, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 24)
 		var nm := str(g.get("name", "")) if not g.is_empty() else Bridge.t(str(SLOT_NAME[slot]))
 		_txt(Vector2(sr.position.x - 20, sr.end.y + 16), nm, 12, rc if not g.is_empty() else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x + 40)
 	for i in HIDE_PARTS.size():
@@ -3100,111 +3105,11 @@ func _draw_tab_char(s: Vector2, p: Node3D) -> void:
 		draw_rect(hr, Color(0.05, 0.09, 0.16, 0.92))
 		draw_rect(hr, Color(1.0, 0.5, 0.5, 0.8) if off else Color(0.5, 1.0, 0.65, 0.8 if worn else 0.3), false, 1.5)
 		_txt(Vector2(hr.position.x, hr.position.y + 19), ("✕ " if off else "◉ ") + Bridge.t(str(HIDE_PARTS[i][1])), 10, Color(1, 0.7, 0.7) if off else Color(1, 1, 1, 0.95 if worn else 0.45), HORIZONTAL_ALIGNMENT_CENTER, hr.size.x)
-	# --- info kanan
-	var x0 := _info_x(s)
-	var w := r.end.x - x0 - 20
-	if _pick_slot != "":
-		_draw_picker(s, p, Rect2(x0, r.position.y + 70, w, r.size.y - 90))
-		return
-	_txt(Vector2(x0, r.position.y + 92), str(p.get("display")), 24, Color(1, 1, 1))
-	_txt(Vector2(x0, r.position.y + 118), "Lv %d  ·  %s" % [int(p.get("level")), str(Bridge.session.get("rankName", p.get("cls")))], 15, Color(0.7, 0.9, 1.0))
-	var ef := clampf(float(main.get("exp_now")) / float(maxi(int(main.get("exp_next")), 1)), 0.0, 1.0)
-	_bar(Rect2(x0, r.position.y + 128, w, 10), ef, GOLD)
-	_txt(Vector2(x0, r.position.y + 154), "EXP %d / %d  (%.1f%%)" % [int(main.get("exp_now")), int(main.get("exp_next")), ef * 100.0], 12, Color(1, 1, 1, 0.7))
-	# radar 6 status
-	var st = Bridge.session.get("stats", {})
-	var rc2 := Vector2(x0 + 110, r.position.y + 300)
-	var rad := minf(95.0, (r.size.y - 300) * 0.5)
-	var mx := 10.0
-	if st is Dictionary:
-		for k in STAT_KEYS:
-			mx = maxf(mx, float(st.get(k, 0)))
-	for ring in [1.0, 0.66, 0.33]:
-		var pts := PackedVector2Array()
-		for i in 7:
-			var a := -PI * 0.5 + TAU * float(i % 6) / 6.0
-			pts.append(rc2 + Vector2(cos(a), sin(a)) * rad * ring)
-		draw_polyline(pts, Color(1, 1, 1, 0.18), 1.0)
-	var poly := PackedVector2Array()
-	for i in 6:
-		var a2 := -PI * 0.5 + TAU * float(i) / 6.0
-		var v := float(st.get(STAT_KEYS[i], 0)) / mx if st is Dictionary else 0.0
-		poly.append(rc2 + Vector2(cos(a2), sin(a2)) * rad * clampf(v, 0.05, 1.0))
-		_txt(rc2 + Vector2(cos(a2), sin(a2)) * (rad + 18) + Vector2(-26, 5), "%s %d" % [STAT_KEYS[i], int(st.get(STAT_KEYS[i], 0)) if st is Dictionary else 0], 12, Color(0.85, 0.95, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 52)
-	draw_colored_polygon(poly, Color(0.35, 0.75, 1.0, 0.35))
-	poly.append(poly[0])
-	draw_polyline(poly, Color(0.55, 0.9, 1.0, 0.9), 2.0)
-	# angka utama
-	var sx := x0 + 250
-	var rows := [
-		["ATK", "%d" % int(int(p.get("atk")) * (1.0 + float(p.call("buff_sum", "atk")))), Color(1.0, 0.6, 0.45)],
-		["DEF", "%d" % int(int(p.get("defense")) * (1.0 + float(p.call("buff_sum", "def")))), Color(0.6, 0.8, 1.0)],
-		["HP", "%d / %d" % [int(p.get("hp")), int(p.get("max_hp"))], Color(0.5, 1.0, 0.55)],
-		["MP", "%d / %d" % [int(p.get("mp")), int(p.get("max_mp"))], Color(0.5, 0.7, 1.0)],
-		["CRIT", "%d%%" % int(Bridge.session.get("crit", 5)), Color(1.0, 0.85, 0.4)],
-		["GOLD", "%d" % int(main.get("gold")), GOLD],
-	]
-	for i in rows.size():
-		var y := r.position.y + 196 + i * 40
-		if sx + 150 > r.end.x:
-			sx = x0
-			y = r.position.y + 390 + i * 26
-		draw_rect(Rect2(sx, y - 20, minf(200.0, r.end.x - sx - 20), 32), Color(0.06, 0.1, 0.18, 0.6))
-		draw_rect(Rect2(sx, y - 20, 3, 32), rows[i][2])
-		_txt(Vector2(sx + 10, y + 2), str(rows[i][0]), 13, Color(1, 1, 1, 0.65))
-		_txt(Vector2(sx + 60, y + 2), str(rows[i][1]), 16, Color(1, 1, 1))
-	_txt(Vector2(x0, r.end.y - 16), Bridge.t("Ketuk slot untuk ganti perlengkapan · tombol ◉/✕ di bawah model: tampilkan/sembunyikan tiap bagian."), 12, Color(1, 1, 1, 0.5))
+	charwin.draw(_info_area(s), p, _pick_slot)
 
-func _picker_items() -> Array:
-	var out := []
-	for g in Bridge.session.get("gear", []):
-		if g is Dictionary and str(g.get("slot", "")) == _pick_slot:
-			out.append(g)
-	return out.slice(0, 7)
-
-func _picker_row(area: Rect2, i: int) -> Rect2:
-	return Rect2(area.position.x, area.position.y + 48 + i * 56, area.size.x, 50)
-
-func _draw_picker(s: Vector2, p: Node3D, area: Rect2) -> void:
-	_txt(area.position + Vector2(0, 22), Bridge.t("GANTI") + " " + Bridge.t(str(SLOT_NAME[_pick_slot])).to_upper(), 18, GOLD)
-	var lepas := Rect2(area.end.x - 230, area.position.y, 110, 34)
-	var tutup := Rect2(area.end.x - 112, area.position.y, 110, 34)
-	_pill(lepas, Bridge.t("LEPAS"), false)
-	_pill(tutup, Bridge.t("KEMBALI"), false)
-	var eq = Bridge.session.get("equipped", {})
-	var cur := str(eq.get(_pick_slot, "")) if eq is Dictionary else ""
-	var items := _picker_items()
-	if items.is_empty():
-		_txt(area.position + Vector2(0, 80), Bridge.t("Belum punya perlengkapan untuk slot ini."), 14, Color(1, 1, 1, 0.6))
-	for i in items.size():
-		var g: Dictionary = items[i]
-		var rr := _picker_row(area, i)
-		var rc: Color = RARITY_COL.get(str(g.get("rarity", "COMMON")), Color(1, 1, 1))
-		var on := str(g["id"]) == cur
-		_glass_box(rr, rc, on)
-		var ok := bool(g.get("usable", true))
-		_txt(rr.position + Vector2(12, 22), str(g.get("name", "")), 15, rc if ok else Color(0.6, 0.6, 0.6))
-		var stat := "Lv%d" % int(g.get("lv", 1))
-		if int(g.get("atk", 0)) > 0:
-			stat += "  ATK %d" % int(g["atk"])
-		if int(g.get("def", 0)) > 0:
-			stat += "  DEF %d" % int(g["def"])
-		_txt(rr.position + Vector2(12, 42), stat, 12, Color(1, 1, 1, 0.65))
-		if on:
-			_txt(Vector2(rr.end.x - 120, rr.position.y + 32), Bridge.t("DIPAKAI"), 14, Color(0.6, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 110)
-		elif not ok:
-			_txt(Vector2(rr.end.x - 150, rr.position.y + 32), Bridge.t("TIDAK BISA"), 13, Color(1, 0.5, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 140)
-		else:
-			var pv: Vector3i = main.call("preview_stats", g)
-			var da := pv.x - int(p.get("atk"))
-			var dd := pv.y - int(p.get("defense"))
-			var dtxt := ""
-			if da != 0:
-				dtxt += "ATK %s%d " % ["+" if da > 0 else "", da]
-			if dd != 0:
-				dtxt += "DEF %s%d" % ["+" if dd > 0 else "", dd]
-			_txt(Vector2(rr.end.x - 330, rr.position.y + 32), dtxt, 13, Color(0.6, 1.0, 0.6) if da + dd >= 0 else Color(1, 0.55, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 200)
-			_pill(Rect2(rr.end.x - 116, rr.position.y + 8, 104, 34), Bridge.t("PAKAI"), true)
+func _info_area(s: Vector2) -> Rect2:
+	var r := _win_rect(s)
+	return Rect2(_info_x(s), r.position.y + 70, r.end.x - _info_x(s) - 20, r.size.y - 82)
 
 func _skill_card(s: Vector2, i: int) -> Rect2:
 	var r := _win_rect(s)
@@ -3331,21 +3236,10 @@ func _window_press(s: Vector2, p: Vector2) -> void:
 		for slot in SLOT_ORDER_L + SLOT_ORDER_R:
 			if _slot_rect(s, slot).has_point(p):
 				_pick_slot = "" if _pick_slot == slot else slot
+				charwin.pick = ""
+				charwin.page = 0
 				return
-		if _pick_slot != "":
-			var r := _win_rect(s)
-			var area := Rect2(_info_x(s), r.position.y + 70, r.end.x - _info_x(s) - 20, r.size.y - 90)
-			if Rect2(area.end.x - 230, area.position.y, 110, 34).has_point(p):
-				main.call("unequip_slot", _pick_slot)
-				return
-			if Rect2(area.end.x - 112, area.position.y, 110, 34).has_point(p):
-				_pick_slot = ""
-				return
-			var items := _picker_items()
-			for i in items.size():
-				if Rect2(_picker_row(area, i).end.x - 116, _picker_row(area, i).position.y + 8, 104, 34).has_point(p):
-					main.call("equip_item", str(items[i]["id"]))
-					return
+		charwin.press(p)
 	elif win_tab == "skill":
 		for g in int(main.get("player").call("groups")):
 			if _group_pill(s, g).has_point(p):
@@ -3382,6 +3276,8 @@ const Floors = preload("res://scripts/floors.gd")
 const MAP_PANELS := ["lmap", "fmap", "wmap"]
 const MapView = preload("res://scripts/mapview.gd")
 var mapv := MapView.new()
+const CharWin = preload("res://scripts/charwin.gd")
+var charwin := CharWin.new()      # sisi kanan jendela karakter: statistik dan perbandingan perlengkapan
 const Desk = preload("res://scripts/desk.gd")
 var desk: Control = null       # jendela toko, gudang, dan lelang
 var _map_a := 1.0

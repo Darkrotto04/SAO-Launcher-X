@@ -13,7 +13,7 @@ const I := "res://assets/interior/"
 const FS := 0.7          # skala perabot KayKit ke dunia chibi
 
 const SIZES := {
-	"home": Vector2(12, 9), "house2": Vector2(14, 11), "inn": Vector2(26, 18), "bar": Vector2(18, 12),
+	"home": Vector2(12, 9), "house2": Vector2(14, 13.4), "inn": Vector2(26, 18), "bar": Vector2(18, 12),
 	"inn_upper": Vector2(26, 11), "inn_room": Vector2(8, 7), "bar_small": Vector2(12, 9), "villa": Vector2(20, 14),
 	"shop": Vector2(12, 9), "smith": Vector2(14, 10), "church": Vector2(16, 20), "hall": Vector2(18, 14), "palace": Vector2(26, 24), "arena": Vector2(46, 38),
 }
@@ -68,8 +68,8 @@ func build(k: String, city_id: String, seed_v: int, q: int, room := 0) -> void:
 	area = {"name": TITLES[kind], "biome": "interior"}
 	spawn = Vector3(0, 0, H * 0.5 - 1.6)
 	if kind == "house2":
-		upper = Rect2(-W * 0.5, -H * 0.5, W, H * 0.38)
-		stairs = Rect2(W * 0.5 - 2.6, -H * 0.5 + H * 0.38, 2.2, 3.6)
+		upper = Rect2(-W * 0.5, -H * 0.5, W, 4.4)
+		stairs = Rect2(W * 0.5 - 2.6, -H * 0.5 + 4.4, 2.2, 7.0)     # 10 anak tangga + bordes 1 m + 10 anak tangga (30 : 15)
 	_environment()
 	_room()
 	match kind:
@@ -106,7 +106,8 @@ func build(k: String, city_id: String, seed_v: int, q: int, room := 0) -> void:
 func height_at(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	if stairs.size.x > 0.0 and stairs.has_point(p):
-		return UPPER_Y * clampf((stairs.end.y - z) / stairs.size.y, 0.0, 1.0)
+		var up := stairs.end.y - z
+		return UPPER_Y * 0.5 * (clampf(up / 3.0, 0.0, 1.0) + clampf((up - 4.0) / 3.0, 0.0, 1.0))
 	if upper.size.x > 0.0 and upper.has_point(p):
 		return UPPER_Y
 	return 0.0
@@ -306,12 +307,29 @@ func _upper_floor(trim: Color, floor_c: Color) -> void:
 	for i in int((rail_end - r.position.x) / 0.8):
 		box(Vector3(r.position.x + 0.4 + i * 0.8, UPPER_Y, r.end.y - 0.1), Vector3(0.08, 0.9, 0.08), trim)
 	# tangga kayu
-	var steps := 8
-	for i in steps:
-		var t := float(i) / steps
-		var z := stairs.end.y - (i + 0.5) * stairs.size.y / steps
-		box(Vector3(stairs.get_center().x, UPPER_Y * t - 0.1, z), Vector3(stairs.size.x, 0.25, stairs.size.y / steps + 0.05), floor_c.lightened(0.05))
-	box(Vector3(stairs.position.x - 0.1, 0, stairs.get_center().y), Vector3(0.12, UPPER_Y + 1.0, stairs.size.y), trim)
+	var cx := stairs.get_center().x
+	for i in 20:
+		var z := stairs.end.y - 0.15 - i * 0.3 - (1.0 if i >= 10 else 0.0)
+		box(Vector3(cx, 0, z), Vector3(stairs.size.x, UPPER_Y * (i + 1) / 20.0, 0.31), floor_c.lightened(0.05 if i % 2 == 0 else 0.0))
+	box(Vector3(cx, 0, stairs.end.y - 3.5), Vector3(stairs.size.x, UPPER_Y * 0.5, 1.02), floor_c.lightened(0.08))
+	for k in [[0.0, 3.0, 0.0, 1.5], [3.0, 4.0, 1.5, 1.5], [4.0, 7.0, 1.5, 3.0]]:
+		# pegangan miring mengikuti anak tangga
+		var ln: float = k[1] - k[0]
+		var rise: float = k[3] - k[2]
+		var rz: float = stairs.end.y - (k[0] + k[1]) * 0.5
+		for q in int(ceil(ln / 0.6)) + 1:
+			var u := clampf(q * 0.6 / ln, 0.0, 1.0)
+			box(Vector3(stairs.position.x - 0.1, k[2] + rise * u, stairs.end.y - k[0] - ln * u), Vector3(0.08, 0.95, 0.08), trim)
+		var rail := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(0.12, 0.12, sqrt(ln * ln + rise * rise) + 0.06)
+		rail.mesh = rm
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = trim
+		rail.material_override = mt
+		rail.position = Vector3(stairs.position.x - 0.1, (k[2] + k[3]) * 0.5 + 0.98, rz)
+		rail.rotation.x = atan2(rise, ln)
+		add_child(rail)
 	block(Rect2(stairs.position.x - 0.4, stairs.position.y, 0.3, stairs.size.y))
 
 # ---------------------------------------------------------------------------

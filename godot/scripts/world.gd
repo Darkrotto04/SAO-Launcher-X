@@ -26,6 +26,7 @@ var nz := 0
 var heights := PackedFloat32Array()
 var path_mask := PackedFloat32Array()
 var water_level := -1000.0
+var deck := {}            # dermaga danau yang bisa dipijak: {rect, y, y0, land}
 var pond := {}            # center: Vector2, rx, rz
 var hub := Vector3.ZERO
 var gates: Array = []     # {id, pos: Vector3, locked: bool, city: bool, node}
@@ -382,6 +383,9 @@ func height_at(x: float, z: float) -> float:
 					var u: float = (x - r.position.x) / r.size.x if br[3] == "x" else (z - r.position.y) / r.size.y
 					dy = lerpf(dy, br[4] if br.size() > 4 else dy, u) + float(br[2]) * sin(PI * u)
 				h = maxf(h, dy)
+		h = maxf(h, town.stair_y(x, z))
+	if not deck.is_empty() and (deck["rect"] as Rect2).has_point(Vector2(x, z)):
+		h = maxf(h, lerpf(deck["y0"], deck["y"], clampf((float(deck["land"]) - z) / 3.0, 0.0, 1.0)))
 	for pd in pads:
 		if (pd[0] as Vector2).distance_squared_to(Vector2(x, z)) < float(pd[1]) * float(pd[1]):
 			h = maxf(h, pd[2])
@@ -1419,6 +1423,8 @@ func _make_minimap() -> void:
 	minimap_tex = ImageTexture.create_from_image(img)
 
 func on_bridge(x: float, z: float) -> bool:
+	if not deck.is_empty() and (deck["rect"] as Rect2).grow(0.8).has_point(Vector2(x, z)):
+		return true
 	if town == null:
 		return false
 	var p := Vector2(x, z)
@@ -1633,6 +1639,63 @@ func _toon(c: Color, rough := 0.85) -> Material:
 	m.rim = 0.25
 	return m
 
+## Dermaga lurus dari tepi selatan danau di garis x. Tepi dicari dari tinggi tanah, jadi selalu menyambung ke daratan.
+func _lake_pier(x: float) -> void:
+	var pc: Vector2 = pond["c"]
+	var z: float = pc.y
+	var shore := z
+	while z < pc.y + float(pond["rz"]) * 1.4:
+		z += 0.5
+		if height_at(x, z) > water_level + 0.12:
+			shore = z
+			break
+	var land := shore + 3.5
+	var far := shore - 27.0
+	var y := water_level + 0.75
+	var y0 := height_at(x, land) + 0.04
+	var hw := 2.4
+	var n := int(ceil((land - far) / 0.6))
+	deck = {"rect": Rect2(x - hw, far, hw * 2.0, land - far), "y": y, "y0": y0, "land": land}
+	# rumput tidak tumbuh di lantai dermaga
+	for iz in range(int((far - 1.0 + H * 0.5) / RES), int((land + 1.0 + H * 0.5) / RES) + 2):
+		for ix in range(int((x - hw - 1.0 + W * 0.5) / RES), int((x + hw + 1.0 + W * 0.5) / RES) + 2):
+			path_mask[clampi(iz, 0, nz - 1) * nx + clampi(ix, 0, nx - 1)] = 1.0
+	var t := _town_kit()
+	var wood := Color(0.52, 0.36, 0.22)
+	t.set("skin", "woodv")
+	for i in n:
+		var pz := land - (i + 0.5) * 0.6
+		t.call("box", Vector3(x, height_at(x, pz) - 0.12, pz), Vector3(hw * 2.0, 0.12, 0.54), wood.lightened(0.05 * (i % 3)))
+	for e in [-1.0, 1.0]:
+		var px: float = x + e * (hw - 0.12)
+		t.call("box", Vector3(px, y - 0.36, (shore + far) * 0.5), Vector3(0.22, 0.24, shore - far), wood.darkened(0.2))
+		var k := 0
+		var pz := shore - 0.6
+		while pz > far:
+			var bed := height_raw(px, pz)
+			t.call("cyl", Vector3(px, bed - 0.8, pz), 0.17, y - bed + 1.9, wood.darkened(0.12))
+			solid_pile(Vector2(px, pz))
+			if pz - 5.0 > far:
+				for d in [0.45, 0.85]:
+					t.call("box", Vector3(px, y + d, pz - 2.5), Vector3(0.07, 0.07, 5.0), Color(0.80, 0.70, 0.50))
+			pz -= 5.0
+			k += 1
+	t.set("skin", "")
+	Biomes._done(self, t)
+
+func height_raw(x: float, z: float) -> float:
+	var d := deck
+	deck = {}
+	var h := height_at(x, z)
+	deck = d
+	return h
+
+func solid_pile(p: Vector2) -> void:
+	add_solid([p, 0.2], false)
+
+func _town_kit() -> RefCounted:
+	return Biomes._town(self)
+
 func _prim(mesh: PrimitiveMesh, mat: Material, pos: Vector3, rot := Vector3.ZERO, sc := Vector3.ONE) -> MeshInstance3D:
 	mesh.material = mat
 	var mi := MeshInstance3D.new()
@@ -1663,13 +1726,9 @@ func _build_landmarks() -> void:
 			place(PR + "wheelbarrow.gltf", h.x + 52.0, h.z + 30.0, KS * 0.7, 0.8)
 		"lake":
 			var c: Vector2 = pond["c"]
-			# Dermaga kayu masuk ke danau
-			var dock_mat := _toon(Color(0.52, 0.36, 0.22))
+			# Dermaga kayu: pangkalnya di darat, ujungnya masuk ke danau, bisa dipijak
 			var dz: float = c.y + pond["rz"] * 0.85
-			for i in 9:
-				_prim(BoxMesh.new(), dock_mat, Vector3(c.x - 20.0, water_level + 0.5, dz - i * 3.0), Vector3.ZERO, Vector3(5.0, 0.35, 2.6))
-			for i in 5:
-				_prim(CylinderMesh.new(), dock_mat, Vector3(c.x - 22.4, water_level - 0.5, dz - i * 6.0), Vector3.ZERO, Vector3(0.4, 3.0, 0.4))
+			_lake_pier(c.x - 14.0)
 			place(B + "building_tavern_blue.gltf", c.x - 26.0, dz + 14.0, KS * 1.2, PI, 6.0)
 			_cottages("PORT", [[c.x - 6.0, dz + 18.0, PI, 5], [c.x + 8.0, dz + 22.0, PI - 0.3, 4]])
 			place(B + "building_tower_A_blue.gltf", c.x + pond["rx"] * 0.9, c.y - pond["rz"] * 0.9, KS * 1.3, 0.0, 4.0)

@@ -333,7 +333,27 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - Final boss: Nyi Roro Kidul (dignified queen, a respected figure in Javanese tradition). It gives **no Fragment**; the rewards are high-quality items or skill scrolls of rank **Mythos**
   (scroll ranks do not exist yet).
 
+## Trading, auction, warehouse (since v1.0.181)
+
+- `godot/scripts/desk.gd` is the only trade window (goods on the left, bag on the right, action bar at the bottom). Kotlin `world3d/EconomyDesk.kt` executes every operation
+  (`buy, sell, back, put, take, gold, up, bid, buyout, post, cancel, collect`) and returns the whole new state; Godot never changes Gold or items itself there.
+  Opened from an NPC dialog (reply `cmd {desk, shop}`) or from the HUD tiles; call path `main.desk_send` → `npc == "DESK"` in `NpcScripts.run`.
+- Modes: SHOP (`SMITH`, `ALCHEMIST`, `MERCHANT`, `MALL`, `SELL`), STORE, AUCTION. MALL = buy from anywhere; SELL ("Dagang") = sell the bag from anywhere, 100% price in cities, 80% outside. Buy-back keeps 12 entries.
+- `domain/model/AuctionHouse.kt`: a pure simulation. NPC lots come in 2-hour waves, NPC bidders outbid the player, NPC buyers visit the player's sales every 1-6 h. Tax 5%, listing fee 1/2/3% for 12/24/48 h, 10 sales at most.
+  Other sellers and bidders stay NPCs until an online server exists. Diamond goods and starter gear are bound. An item must never sell for more than `value()` allows, so buying in a shop and auctioning is always a loss.
+- Warehouse (`WarehouseRules`): shared by all characters of the account; 40 slots (+20 per upgrade), Gold cap 1M up to 10B. Account data: `repo.account("store")`, `repo.account("auction")`, vault Gold `bank_gold`.
+- Quests: `SideQuests.MAX_ACTIVE` = 20. The quest panel shows giver, city and floor (`giverArea`, `giverCity`, `giverFloor`) and "Lapor ke" when done.
+
+## Save points, Teleport Court, bridges, jumping (since v1.0.181)
+
+- Login and revive use the last save point (`save_point`): the Teleport Court in settlements, the altar in fields and labyrinths. `world.spawn_at()` gives the position; standing at an altar saves and refills HP/MP.
+- `monument.gd`: lathe-built `fountain`, `court`, `altar`. `town.TELE` = court position per settlement (own open space near the plaza). A new settlement needs an entry there; nothing else may stand on it (`_on_court`).
+- Bridges: `[rect, y0, rise, axis, y1]`. The axis is explicit; never guess it from the aspect ratio. `fit_bridges` fits the ends to the ground. Low rise (0.9-1.2 m), only Sriwijaya uses 2.1 m for the gondolas.
+- Solids carry their top height as 5th value (`[c, r, half|null, rot, top]`, `solid(x, z, r, tall)`): lower than the jump height = can be jumped over or stood on (`world.perch_at`, `player._perched`). `half` may be null (circle).
+
 ## Last released
+
+- v1.0.181 (2026-12-31): **Trade window with buy and sell, auction house, account warehouse, Teleport Courts, save-point login and revive, new fountains, level bridges, jumpable obstacles, quest limit 20.** See the sections above.
 
 - v1.0.180 (2026-12-30): **Illustrated zoomable maps, new floor order (F4 + F5 together), Floor Keys, Saranjana, rulers' palaces, gate guards and patrols.** See the sections above.
 

@@ -247,7 +247,7 @@ func _layout_hill() -> void:
 		var cands := []
 		var v := vc - L * 0.5 + 14.0
 		while v <= vc + L * 0.5 - 14.0:
-			if absf(v - ve) >= 15.0 and absf(v - vf) >= 12.0:
+			if absf(v - ve) >= 17.0 and absf(v - vf) >= 17.0:
 				cands.append(v)
 			v += 24.0
 		var n: int = per[i]
@@ -333,7 +333,7 @@ func _seg_paved(p: Vector2, list: Array, best: float) -> float:
 
 func paved(x: float, z: float) -> float:
 	var p := Vector2(x, z)
-	if _on_court(p):
+	if _on_court(p) or on_stairs(p):
 		return 1.0
 	var best := _seg_paved(p, streets, 0.0)
 	if best >= 1.0:
@@ -677,7 +677,7 @@ func terrace_edges(c: Color, stairs: Array) -> void:
 				var gp := Vector2(g, a.y) if horizontal else Vector2(a.x, g)
 				var off := Vector2(6.0, 0) if horizontal else Vector2(0, 6.0)
 				_retaining(cur, gp - off, th, c, horizontal)
-				_stairs(gp, th, horizontal, c)
+				_stairs(gp, c)
 				cur = gp + off
 			_retaining(cur, b, th, c, horizontal)
 
@@ -705,15 +705,136 @@ func on_stairs(p: Vector2) -> bool:
 			return true
 	return false
 
-func _stairs(p: Vector2, th: float, horizontal: bool, c: Color) -> void:
-	stair_rects.append(Rect2(p - (Vector2(5.8, 5.5) if horizontal else Vector2(5.5, 5.8)), Vector2(11.6, 11.0) if horizontal else Vector2(11.0, 11.6)))
-	var steps := int(th / 0.45)
-	for i in steps:
-		var t := float(i) / steps
-		var off := (-3.0 + t * 6.0)
-		var q := Vector2(p.x, p.y - off) if horizontal else Vector2(p.x - off, p.y)
-		var sz := Vector3(11.0, 0.5, 0.9) if horizontal else Vector3(0.9, 0.5, 11.0)
-		box(Vector3(q.x, gy(q.x, q.y) - 0.35, q.y), sz, c.lightened(0.05))
+## Tangga luar ruang: tiap anak tangga lebar injakan 30 cm dan tinggi 15 cm, bordes 1,2 m paling lambat tiap 10 anak tangga.
+const TREAD := 0.30
+const RISER := 0.15
+const LANDING := 1.2
+const STAIR_TOP := 2.6     # pelataran rata di atas, menutup lereng tanah teras
+## Tangga teras tiap kota: [titik di tepi teras, arah turun].
+const STAIR_AT := {
+	"TOWN": [[Vector2(0, -42), Vector2(0, 1)], [Vector2(-80, -42), Vector2(0, 1)]],
+	"FORTRESS": [[Vector2(0, -36), Vector2(0, 1)], [Vector2(-70, -36), Vector2(0, 1)]],
+	"PORT": [[Vector2(-65, 0), Vector2(1, 0)], [Vector2(-65, 60), Vector2(1, 0)], [Vector2(-65, -50), Vector2(1, 0)]],
+	"URBUS": [[Vector2(0, 62), Vector2(0, -1)], [Vector2(-86, 62), Vector2(0, -1)]],
+	"ARCHOS": [[Vector2(0, -60), Vector2(0, 1)], [Vector2(-100, -60), Vector2(0, 1)], [Vector2(100, -60), Vector2(0, 1)]],
+}
+var stairs: Array = []     # {p, out, side, hw, y0, y1, len, segs: [[s0, s1, ya, yb]], rect}
+
+## Ukur semua tangga dari tinggi tanah di atas dan di kakinya.
+func fit_stairs() -> void:
+	for e in STAIR_AT.get(id, []):
+		_fit_stair(e[0], e[1], 5.5)
+	if hill.is_empty():
+		return
+	var ds: float = float(hill["D"]) / 3.0
+	var ve: float = hill["ve"]
+	var vf: float = float(hill["vc"]) + float(hill["L"]) * 0.5 - 12.0
+	var out := (hp(-1.0, 0.0) - hp(0.0, 0.0)).normalized()
+	for i in 3:
+		_fit_stair(hp(i * ds, ve), out, 4.9)
+		if i > 0:
+			_fit_stair(hp(i * ds, vf), out, 4.9)
+
+func _fit_stair(p: Vector2, out: Vector2, hw: float) -> void:
+	var side := Vector2(-out.y, out.x)
+	var y1 := -INF
+	for k in [-0.8, 0.0, 0.8]:
+		var q: Vector2 = p - out * (STAIR_TOP + 0.4) + side * hw * k
+		y1 = maxf(y1, gy(q.x, q.y))
+	y1 += 0.02
+	# panjang tangga menentukan letak kaki, letak kaki menentukan tingginya: cukup dua putaran
+	var ln := 10.0
+	var y0 := 0.0
+	var n := 1
+	var segs := []
+	for turn in 3:
+		var f := p + out * (ln + 0.3)
+		y0 = gy(f.x, f.y) + 0.02
+		n = maxi(1, int(round((y1 - y0) / RISER)))
+		var rise := (y1 - y0) / n
+		var flights := int(ceil(n / 10.0))
+		segs = [[-STAIR_TOP, 0.0, y1, y1]]
+		var at := 0.0
+		var y := y1
+		var left := n
+		for fl in flights:
+			var m := int(ceil(float(left) / (flights - fl)))
+			left -= m
+			segs.append([at, at + m * TREAD, y, y - m * rise])
+			at += m * TREAD
+			y -= m * rise
+			if fl < flights - 1:
+				segs.append([at, at + LANDING, y, y])
+				at += LANDING
+		ln = at
+	var a := p - out * STAIR_TOP - side * hw
+	var b := p + out * ln + side * hw
+	var r := Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (b - a).abs())
+	stairs.append({"p": p, "out": out, "side": side, "hw": hw, "y0": y0, "y1": y1, "len": ln, "segs": segs, "rect": r, "rise": (y1 - y0) / n})
+	stair_rects.append(r.grow_individual(0.6 * absf(out.x), 0.6 * absf(out.y), 0.6 * absf(out.x), 0.6 * absf(out.y)))
+
+## Tinggi permukaan tangga di titik ini, -INF bila bukan di tangga.
+func stair_y(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	for st in stairs:
+		if (st["rect"] as Rect2).has_point(p):
+			var s: float = (p - (st["p"] as Vector2)).dot(st["out"])
+			for g in st["segs"]:
+				if s <= g[1]:
+					return lerpf(g[2], g[3], clampf((s - g[0]) / maxf(g[1] - g[0], 0.001), 0.0, 1.0))
+			return st["y0"]
+	return -INF
+
+func _stair_at(p: Vector2) -> Dictionary:
+	for st in stairs:
+		if (st["p"] as Vector2).distance_to(p) < 3.0:
+			return st
+	return {}
+
+## Gambar satu tangga: anak tangga penuh sampai tanah, pinggiran injakan terang, tembok sandaran miring, dan tiang ujung.
+func _stairs(p: Vector2, c: Color) -> void:
+	var st := _stair_at(p)
+	if st.is_empty():
+		return
+	var o: Vector2 = st["out"]
+	var side: Vector2 = st["side"]
+	var hw: float = st["hw"]
+	var along_x := absf(o.x) > 0.5
+	var foot: float = st["y0"] - 1.2
+	var slab := func(s0: float, s1: float, top: float, w0: float, col: Color, thick: float) -> void:
+		var q: Vector2 = p + o * (s0 + s1) * 0.5
+		var l := s1 - s0
+		box(Vector3(q.x, top - thick, q.y), Vector3(l, thick, w0) if along_x else Vector3(w0, thick, l), col)
+	var body := c.lightened(0.04)
+	var edge := c.lightened(0.20)
+	for g in st["segs"]:
+		if is_equal_approx(g[2], g[3]):
+			slab.call(g[0], g[1], g[2] - 0.05, hw * 2.0, body, g[2] - 0.05 - foot)
+			slab.call(g[0], g[1] + 0.03, g[2], hw * 2.0 - 0.7, edge, 0.06)
+		else:
+			var m := int(round((g[1] - g[0]) / TREAD))
+			var rise: float = (g[2] - g[3]) / m
+			for k in m:
+				var top: float = g[2] - (k + 1) * rise
+				slab.call(g[0] + k * TREAD, g[0] + (k + 1) * TREAD, top - 0.04, hw * 2.0, body, top - 0.04 - foot)
+				slab.call(g[0] + k * TREAD, g[0] + (k + 1) * TREAD + 0.03, top, hw * 2.0 - 0.7, edge, 0.05)
+		# tembok sandaran di kedua sisi mengikuti kemiringan
+		var dy: float = g[3] - g[2]
+		var l: float = g[1] - g[0]
+		for e in [-1.0, 1.0]:
+			var q: Vector2 = p + o * (g[0] + g[1]) * 0.5 + side * e * (hw - 0.18)
+			var bz := Vector3(o.x * l, dy, o.y * l)
+			var bx := Vector3(side.x, 0, side.y)
+			var mid: float = (g[2] + g[3]) * 0.5
+			if bx.cross(bz).y > 0.0:
+				bx = -bx
+			_prim_batch("box", _unit_box, c.darkened(0.06), Transform3D(Basis(bx * 0.36, Vector3(0, 1.3, 0), bz), Vector3(q.x, mid + 0.25, q.y)))
+			_prim_batch("box", _unit_box, edge, Transform3D(Basis(bx * 0.52, Vector3(0, 0.12, 0), bz), Vector3(q.x, mid + 0.95, q.y)))
+	for e in [-1.0, 1.0]:
+		for s in [[-STAIR_TOP, st["y1"]], [st["len"], st["y0"]]]:
+			var q: Vector2 = p + o * float(s[0]) + side * e * (hw - 0.18)
+			box(Vector3(q.x, float(s[1]) - 0.6, q.y), Vector3(0.8, 2.0, 0.8), c)
+			box(Vector3(q.x, float(s[1]) + 1.4, q.y), Vector3(1.0, 0.16, 1.0), edge)
 
 func fountain(x: float, z: float, r: float, stone: Color, crystal := false) -> void:
 	var n := Monument.fountain(w, x, z, gy(x, z), r, stone, crystal)
@@ -740,9 +861,10 @@ func _teleport_court() -> void:
 	w.call("flatten", p, r + 1.2, 4.0)
 	var y := gy(p.x, p.y)
 	(w.get("pads") as Array).append([p, r + 0.4, y + Monument.PAD])
-	Monument.court(w, p, y, dir, r, Color(0.80, 0.78, 0.73), Color(1.0, 0.62, 0.26) if lava else Color(0.34, 0.76, 1.0))
+	Monument.court(w, p, y, dir, r, Color(0.60, 0.58, 0.54), Color(1.0, 0.62, 0.26) if lava else Color(0.34, 0.76, 1.0))
 	footpaths.append([p + dir * r, hub - dir * 9.0, 2.0])
-	var q := p - dir * 0.6
+	# penanda di dekat gerbang, supaya tidak menutupi kamera pemain yang baru muncul
+	var q := p - dir * (r - 3.4)
 	interact(q.x, q.y, "Pelataran Teleport", "npc", "", true, {"nid": "ROLE:TELEPORT"})
 
 ## Tempat pemain muncul saat login, teleport, atau bangkit: di pelataran, menghadap alun-alun.
@@ -1894,6 +2016,8 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 		if near_water or w.call("blocked_by_solid", p, 5.0):
 			continue
 		var taken := hill_rect.grow(8.0).has_point(p)
+		for sr in stairs:
+			taken = taken or (sr["rect"] as Rect2).grow(9.0).has_point(p)
 		for rv in reserved:
 			if p.distance_to(rv) < 12.0:
 				taken = true
@@ -1920,6 +2044,7 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 func build() -> void:
 	_units()
 	fit_bridges()
+	fit_stairs()
 	_teleport_court()
 	match "" if _custom() else id:
 		"": _build_custom()
@@ -1985,7 +2110,7 @@ func _build_hill() -> void:
 		var cur := vc - L * 0.5
 		for g in gaps:
 			_hill_wall(u, cur, float(g) - 5.5, stone, i)
-			_hill_stairs(u, float(g), stone)
+			_stairs(hp(u, float(g)), stone)
 			cur = float(g) + 5.5
 		_hill_wall(u, cur, vc + L * 0.5, stone, i)
 	# dinding ujung bukit (tiap tingkat)
@@ -2061,22 +2186,6 @@ func _hill_wall(u: float, v0: float, v1: float, c: Color, level: int) -> void:
 		var p := hp(u + 0.4, v0 + (k + 0.5) * (v1 - v0) / n)
 		box(Vector3(p.x, gy(p.x, p.y), p.y), Vector3(0.6, 1.0, 0.6), c.lightened(0.1))
 	block_low(Rect2(mid.x - size.x * 0.5, mid.y - size.z * 0.5, size.x, size.z).grow(0.2), base + size.y)
-
-## Tangga lebar menaiki satu teras di posisi v.
-func _hill_stairs(u: float, v: float, c: Color) -> void:
-	var steps := 8
-	var mc := hp(u, v)
-	var half := Vector2(5.0, 5.2) if str(hill["side"]) == "e" else Vector2(5.2, 5.0)
-	stair_rects.append(Rect2(mc - half, half * 2.0))
-	for k in steps:
-		var t := float(k) / (steps - 1)
-		var q := hp(u - 3.0 + t * 6.0, v)
-		var vertical: bool = str(hill["side"]) == "e"
-		var sz := Vector3(0.9, 0.5, 10.0) if vertical else Vector3(10.0, 0.5, 0.9)
-		box(Vector3(q.x, gy(q.x, q.y) - 0.35, q.y), sz, c.lightened(0.08))
-	for sgn in [-1.0, 1.0]:
-		var p := hp(u, v + sgn * 5.4)
-		box(Vector3(p.x, gy(p.x, p.y) - 0.4, p.y), Vector3(0.7, 1.6, 0.7), c.darkened(0.1))
 
 func _near_path(p: Vector2, margin: float) -> bool:
 	for lst in [streets, footpaths]:
@@ -2433,7 +2542,7 @@ func _build_sylvaria() -> void:
 	# rumah berlumut & toko
 	var moss := Color(0.82, 1.0, 0.75)
 	houses([Vector3(-80, -60, 0.2), Vector3(-95, -10, 1.6), Vector3(-100, 60, 1.0), Vector3(-80, 85, 0.0),
-		Vector3(95, 40, 0.4), Vector3(30, 80, 0.8), Vector3(-15, -15, 0.6)], moss)
+		Vector3(95, 40, 0.4), Vector3(30, 80, 0.8)], moss)
 	model(B + "building_blacksmith_blue.gltf", -80, 0, KS * 1.2, PI * 0.5, 6.0, Color(0.85, 0.9, 0.8))
 	water_wheel(-47, 42, PI * 0.5, 3.4)
 	model(B + "building_watermill_blue.gltf", -58, 42, KS, -PI * 0.5, 5.0, moss)

@@ -83,6 +83,9 @@ var iframe := 0.0
 var dodge_t := 0.0
 var dodge_dir := Vector3.ZERO
 var dodge_spd := 16.0
+var crit := 0.1          # peluang kritikal, menghindar, dan tambahan lari dari atribut (main.derive)
+var evade := 0.02
+var swift := 0.0
 var _dodge_age := 9.0      # detik sejak dodge terakhir (ketuk 2× = tambah roll)
 var _rolled := false
 var jump_h := 0.0          # tinggi lompatan di atas tanah
@@ -434,6 +437,8 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 				_nav_last = position
 	else:
 		chase = null
+	if dodge_t <= 0.0:
+		spd *= 1.0 + swift
 	if mount_node and dodge_t <= 0.0:
 		spd *= 1.0 + mount_speed + 0.3
 	if flying:
@@ -857,6 +862,13 @@ func add_buff(bname: String, col: Color, dur: float, atk_up := 0.0, def_up := 0.
 			return
 	buffs.append({"name": bname, "col": col, "t": dur, "total": dur, "atk": atk_up, "def": def_up})
 
+## Makanan atau minuman dari bar: hanya satu tiap jenis, yang baru menggantikan.
+func set_meal(kind: String, bname: String, col: Color, dur: float, atk_up: float, def_up: float) -> void:
+	for i in range(buffs.size() - 1, -1, -1):
+		if str(buffs[i].get("meal", "")) == kind:
+			buffs.remove_at(i)
+	buffs.append({"name": bname, "col": col, "t": dur, "total": dur, "atk": atk_up, "def": def_up, "meal": kind})
+
 func heal(amount: int) -> void:
 	if amount <= 0 or not alive:
 		return
@@ -907,7 +919,6 @@ func refresh_from(s: Dictionary) -> void:
 	mp = clampi(int(round(max_mp * mr)), 0, max_mp)
 	atk = maxi(1, int(s.get("atk", atk)))
 	defense = maxi(0, int(s.get("def", defense)))
-	main.set("_base_atk", -1)
 	skill_pow = maxf(1.0, float(s.get("skillMul", skill_pow)))
 	basic_mul = maxf(1.0, float(s.get("basicMul", basic_mul)))
 	basic_name = str(s.get("basicName", basic_name))
@@ -1229,13 +1240,13 @@ func _deal(m: Node3D, mul: float, force_crit := false, parts := 1.0) -> void:
 		mul *= skill_pow
 	if _basic_t > 0.0:
 		mul *= basic_mul
-	var crit := force_crit or randf() < float(cdata["crit"])
+	var is_crit := force_crit or randf() < crit
 	var mdef: int = int(m.get("defense"))
-	var dmg := maxi(1, int((atk * (1.0 + buff_sum("atk")) * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if crit else 1.0) / parts))
-	var killed: bool = m.call("take_damage", dmg, crit, position)
+	var dmg := maxi(1, int((atk * (1.0 + buff_sum("atk")) * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if is_crit else 1.0) / parts))
+	var killed: bool = m.call("take_damage", dmg, is_crit, position)
 	var hp_at: Vector3 = m.position + Vector3(0, float(m.get("height")) * 0.6 + (2.2 if m.get("flying") else 0.0), 0)
 	fx.call("burst", hp_at, cdata["col"], 8, 4.0)
-	hit_spark(hp_at, Color(1.0, 0.85, 0.35) if crit else (cdata["col"] as Color).lightened(0.3))
+	hit_spark(hp_at, Color(1.0, 0.85, 0.35) if is_crit else (cdata["col"] as Color).lightened(0.3))
 	if killed:
 		main.call("on_kill", m)
 
@@ -1245,7 +1256,7 @@ func _later(t: float, cb: Callable) -> void:
 func hurt(dmg: int, from: Vector3) -> void:
 	if not alive or flying:
 		return
-	if iframe > 0.0:
+	if iframe > 0.0 or randf() < evade:
 		fx.call("number", position + Vector3(0, 2.0, 0), "MISS", 4)
 		return
 	dmg = maxi(1, int(dmg / (1.0 + buff_sum("def"))))

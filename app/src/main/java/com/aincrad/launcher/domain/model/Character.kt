@@ -587,6 +587,15 @@ data class CharacterState(
     /** Dunia 3D: pengali linier ATK/DEF/HP. ATK = (dasar tanpa perlengkapan + Σ kontribusi item) × pengali. */
     val atkMul: Float
         get() = ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (if (race == Race.DEMON) 1.1f else 1f) * gmMul
+    /** Serangan sihir per poin INT: Mage 2, Cleric 1, kelas lain 0 (Dark Knight ikut kelas gabungannya). */
+    val magicPerInt: Int get() = if (hasClass(CharClass.MAGE)) 2 else if (hasClass(CharClass.CLERIC)) 1 else 0
+
+    /** Serangan di dunia 3D: ATK ditambah serangan sihir dari INT. */
+    val attack3d: Int get() = attack + (rawTotalOf(StatType.INT) * magicPerInt * atkMul).toInt()
+
+    /** Pengali MP maksimal. */
+    val mpMul: Float get() = (if (race == Race.ELF) 1.15f else 1f) * (if (hasClass(CharClass.MAGE)) 1.2f else 1f) * levelTier.power * gmMul
+
     val defMul: Float
         get() = (if (race == Race.DWARF) 1.1f else 1f) * (if (hasClass(CharClass.KNIGHT)) 1.15f else 1f) * (if (branch == ClassBranch.GUARDIAN) 1.2f else 1f) *
             ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * gmMul
@@ -629,6 +638,9 @@ data class CharacterState(
         const val GM_NAME = "Darkrotto"
         const val GM_POWER = 3
         const val POINTS_PER_LEVEL = 3
+
+        /** Gold untuk membagi ulang semua poin atribut. */
+        fun resetCost(level: Int): Long = level * 200L
 
         /** Mulai LV 100 (tier Ascended) setiap kenaikan level memberi 2× lipat (HP, MP, stat point). */
         const val DOUBLE_GROWTH_LEVEL = 100
@@ -673,10 +685,20 @@ enum class LevelTier(val label: String, val minLevel: Int, val power: Float, val
     }
 }
 
-/** Skor kekuatan item untuk perbandingan & Optimize: ATK/DEF x2, bonus atribut x3. */
-val ItemDef.gearScore: Int get() = attack * 2 + defense * 2 + bonus.values.sum() * 3
+/** Nilai satu poin atribut untuk karakter ini, dipakai saat membandingkan perlengkapan dan Optimize. */
+fun CharacterState.statWeight(stat: StatType): Double = when (stat) {
+    StatType.STR -> 4.0
+    StatType.VIT -> 4.0
+    StatType.DEX -> 3.0
+    StatType.AGI -> 2.0
+    StatType.INT -> 0.5 + 2.0 * magicPerInt
+    StatType.LUK -> 1.0
+}
+
+/** Skor kekuatan item untuk [c]: ATK dan DEF x2, bonus atribut sesuai gunanya bagi kelas itu. */
+fun ItemDef.scoreFor(c: CharacterState): Int = (attack * 2 + defense * 2 + bonus.entries.sumOf { (st, v) -> c.statWeight(st) * v }).roundToInt()
 
 /** Item terbaik per slot yang sudah dimiliki dan levelnya cukup. */
 fun CharacterState.bestLoadout(): Map<EquipSlot, ItemDef> = EquipSlot.entries.mapNotNull { slot ->
-    ownedFor(slot).filter { it.requiredLevel <= level && canUse(it) }.maxByOrNull { it.gearScore }?.let { slot to it }
+    ownedFor(slot).filter { it.requiredLevel <= level && canUse(it) }.maxByOrNull { it.scoreFor(this) }?.let { slot to it }
 }.toMap()
