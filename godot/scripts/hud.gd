@@ -1624,7 +1624,7 @@ func _buff_art(b: Dictionary) -> String:
 	return "aegis_g" if float(b["def"]) > 0.0 else "rage_g"
 
 static func _clock(sec: int) -> String:
-	return "%ds" % sec if sec < 60 else "%d:%02d" % [sec / 60, sec % 60] if sec < 3600 else "%dh" % (sec / 3600)
+	return "%ds" % sec if sec < 60 else "%dm" % ceili(sec / 60.0) if sec < 3600 else "%dh" % (sec / 3600)
 
 func _draw_buffs(p: Node3D) -> void:
 	_buff_rects.clear()
