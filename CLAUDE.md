@@ -423,7 +423,7 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 
 ## Last released
 
-- v1.0.185 (not released yet): **Labyrinth checkpoints and Revive Scroll, combat on mounts, buff row and stacking rules, hidden quest arrow, realistic wolf and pixie, closed canal gaps, Sunda Land, new outdoor lighting.** See the section above.
+- v1.0.185 (2026-12-31): **Labyrinth checkpoints and Revive Scroll, combat on mounts, buff row and stacking rules, hidden quest arrow, realistic wolf and pixie, closed canal gaps, Sunda Land, new outdoor lighting.** See the section above.
 
 - v1.0.184 (2026-12-31): **Block button for every class, two-finger camera pan, face visible while sitting, black patches on rocks, stuck landing.** See the section above.
 
