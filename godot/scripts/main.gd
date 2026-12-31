@@ -2375,6 +2375,9 @@ func _process(delta: float) -> void:
 	world.call("update_grass", player.position)
 	world.call("spin_gates", delta)
 	var mn: Node3D = player.get("mount_node")
+	cam.set("low_to", 0.75 if player.get("resting") else 0.0)
+	if player.get("moving"):
+		cam.call("unpan", delta)
 	cam.set("head_y", player.call("face_height"))
 	cam.set("ride_to", (float(mn.get("saddle")) * 1.4 + (4.0 if player.get("flying") else 0.0)) if mn else 0.0)
 	cam.call("update", delta, player.position, world)

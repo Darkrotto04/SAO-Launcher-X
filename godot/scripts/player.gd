@@ -380,6 +380,7 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 	if _mp_acc >= 1.0:
 		mp = mini(max_mp, mp + int(_mp_acc))
 		_mp_acc -= int(_mp_acc)
+	_update_block(delta)
 	var move := Vector3.ZERO
 	var spd := 0.0
 	_dodge_age += delta
@@ -387,6 +388,11 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		dodge_t -= delta
 		move = dodge_dir
 		spd = dodge_spd
+	elif blocking:
+		# diam di tempat; joystick hanya memutar arah hadap
+		if stick.length() > 0.2:
+			var face := Vector3(cos(cam_yaw), 0, -sin(cam_yaw)) * stick.x + Vector3(sin(cam_yaw), 0, cos(cam_yaw)) * stick.y
+			yaw = lerp_angle(yaw, atan2(face.x, face.z), clampf(delta * 9.0, 0.0, 1.0))
 	elif stick.length() > 0.12:
 		chase = null
 		nav_path.clear()
@@ -492,7 +498,8 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		jump_v -= 24.0 * delta
 		position.y = maxf(position.y + jump_v * delta, gy)
 		jump_h = position.y - gy
-		if jump_h <= 0.0 and jump_v <= 0.0:
+		# position.y disimpan 32-bit: selisihnya dengan gy bisa sedikit di atas nol walau sudah mendarat
+		if jump_h <= 0.002 and jump_v <= 0.0:
 			jump_v = 0.0
 			airborne = false
 			_jumps = 0
@@ -686,6 +693,9 @@ func _animate(stick_len: float) -> void:
 	if resting:
 		Chars.play_any(anim, ["Sit_Floor_Idle", "Idle"], 0.3)
 		return
+	if blocking:
+		_block_pose()
+		return
 	if _spin_t > 0.0:
 		return
 	if airborne:
@@ -715,7 +725,7 @@ func _face_target(t: Node3D) -> void:
 		rotation.y = yaw
 
 func attack() -> void:
-	if seated:
+	if seated or blocking:
 		return
 	if flying:
 		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
@@ -777,6 +787,8 @@ func attack() -> void:
 		)
 
 func skill() -> void:
+	if blocking:
+		return
 	if flying:
 		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
 		return
@@ -981,6 +993,8 @@ func set_group(g: int) -> void:
 
 ## aim = titik bidikan di tanah (Vector3.INF = tanpa bidik: target otomatis/terkunci).
 func cast_slot(i: int, aim := Vector3.INF) -> void:
+	if blocking:
+		return
 	if flying:
 		main.call("toast", Bridge.t("Mendarat dulu untuk bertarung"))
 		return
@@ -1093,6 +1107,7 @@ func _support(eff: String, ev: float, nm: String, col: Color, targets: Array, de
 ## Ketuk 1×: melompat ke arah joystick (depan bila diam, kanan/kiri bila joystick ke samping).
 ## Ketuk 2× cepat: diteruskan dengan berguling 360° (depan/belakang/kanan/kiri), lebih jauh.
 func dodge(stick: Vector2, cam_yaw: float) -> void:
+	blocking = false
 	if seated:
 		return
 	if not alive or flying:
@@ -1277,6 +1292,110 @@ func _show_weapons(on: bool) -> void:
 
 ## Sikap: [guard] = SIAGA terus (tombol), [combat_t] = sisa detik siaga setelah menyerang atau diserang, [resting] = duduk istirahat.
 var guard := false
+
+## BERTAHAN (tombol ditahan): serangan sampai [block_limit] ditahan penuh. Serangan yang lebih besar menembus:
+## pemain terpental dan kehilangan setengah dari sisa serangan setelah dikurangi batas itu.
+var want_block := false
+var blocking := false
+var guard_cd := 0.0
+var _ward: MeshInstance3D = null
+## Batas tahan per kelas: bagian dari HP maksimal, ditambah 60% DEF. Knight tanpa perisai hanya 65%.
+const BLOCK := {"KNIGHT": 0.16, "SWORDSMAN": 0.12, "CLERIC": 0.11, "MAGE": 0.11, "ASSASSIN": 0.09, "ARCHER": 0.08}
+
+func block_limit() -> int:
+	var lim := max_hp * float(BLOCK.get(cls, 0.09)) + defense * 0.6
+	if cls == "KNIGHT" and str((main.call("worn") as Dictionary).get("SHIELD", "")) == "":
+		lim *= 0.65
+	return maxi(1, int(lim * (1.0 + buff_sum("def"))))
+
+func _update_block(delta: float) -> void:
+	guard_cd = maxf(guard_cd - delta, 0.0)
+	var on := want_block and alive and guard_cd <= 0.0 and not seated and not flying and not airborne and dodge_t <= 0.0 and cast_t <= 0.0
+	if on and not blocking:
+		if mount_node:
+			dismount()
+		rest(false)
+		_end_spin()
+		busy = 0.0
+		Bridge.vibrate(12)
+	if on:
+		blocking = true
+		chase = null
+		nav_path.clear()
+		combat_t = maxf(combat_t, 1.5)
+	elif blocking:
+		blocking = false
+		combat_t = COMBAT_HOLD
+		if busy <= 0.0:
+			Chars.play_any(anim, ["2H_Melee_Idle", "Idle"], 0.18)
+	_show_ward(delta)
+
+## Pedang dua tangan melintang di depan badan (satu saat dari ayunan putar); kelas lain mengangkat tangan kiri.
+func _block_pose() -> void:
+	const CROSS := "2H_Melee_Attack_Spin"
+	if cls != "SWORDSMAN" or not anim.has_animation(CROSS):
+		Chars.play_any(anim, ["Blocking", "Block"], 0.1)
+	elif anim.current_animation != CROSS or anim.current_animation_position > 0.2:
+		anim.play(CROSS, 0.1, 0.0)
+		anim.seek(0.15, true)
+
+## Perisai sihir di sekeliling Mage dan Cleric selama bertahan.
+func _show_ward(delta: float) -> void:
+	var want := blocking and cls in ["MAGE", "CLERIC"]
+	if _ward == null:
+		if not want:
+			return
+		var sm := SphereMesh.new()
+		sm.radius = 1.0
+		sm.height = 2.0
+		_ward = MeshInstance3D.new()
+		_ward.mesh = sm
+		_ward.material_override = _sfx().call("_mat", "dome", cdata["col"])
+		_ward.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ward.position = Vector3(0, 0.95, 0)
+		_ward.scale = Vector3.ONE * 0.01
+		add_child(_ward)
+	_ward.scale = _ward.scale.lerp(Vector3.ONE * (1.35 if want else 0.01), clampf(delta * 14.0, 0.0, 1.0))
+	_ward.visible = _ward.scale.x > 0.05
+
+## Serangan mengenai pemain yang sedang bertahan. Hasil: damage yang tembus (0 = tertahan penuh).
+func _block_hit(dmg: int, from: Vector3) -> int:
+	var to := Vector2(from.x - position.x, from.z - position.z)
+	if to.length() > 0.05:
+		yaw = atan2(to.x, to.y)
+	var at := position + Vector3(sin(yaw), 0, cos(yaw)) * 0.6 + Vector3(0, 1.1, 0)
+	alert()
+	var lim := block_limit()
+	if dmg <= lim:
+		fx.call("number", position + Vector3(0, 2.0, 0), Bridge.t("TERTAHAN"), 4)
+		fx.call("burst", at, cdata["col"], 12, 4.0)
+		main.call("shake", 0.08)
+		Bridge.vibrate(15)
+		busy = 0.25
+		Chars.play_any(anim, ["Hit_A"] if cls == "SWORDSMAN" else ["Block_Hit", "Blocking"], 0.04, 1.4, true)
+		return 0
+	# pertahanan jebol: terpental menjauhi penyerang
+	blocking = false
+	guard_cd = 2.0
+	fx.call("number", position + Vector3(0, 2.5, 0), Bridge.t("JEBOL!"), 1)
+	fx.call("burst", at, Color(1.0, 0.75, 0.35), 26, 7.0)
+	fx.call("ring", position, Color(1.0, 0.7, 0.3), 3.0, 0.35)
+	main.call("shake", 0.4)
+	Bridge.vibrate(60)
+	var back := Vector3(-sin(yaw), 0, -cos(yaw))
+	dodge_dir = back
+	dodge_t = 0.38
+	dodge_spd = 12.0
+	_dodge_age = 9.0
+	_rolled = true
+	iframe = maxf(iframe, 0.4)
+	busy = 0.0
+	airborne = true
+	_jumps = 2
+	jump_v = 5.0
+	jump_h = maxf(jump_h, 0.01)
+	return maxi(1, int((dmg - lim) * 0.5))
+
 var combat_t := 0.0
 var resting := false
 const COMBAT_HOLD := 8.0
@@ -1328,6 +1447,7 @@ func _update_stance(delta: float) -> void:
 
 ## Lompat di tempat / sambil berlari; ketuk lagi di udara = lompatan kedua dengan salto.
 func jump() -> void:
+	blocking = false
 	if seated:
 		return
 	if not alive or flying:
@@ -1385,7 +1505,15 @@ func hurt(dmg: int, from: Vector3) -> void:
 	if iframe > 0.0 or randf() < evade:
 		fx.call("number", position + Vector3(0, 2.0, 0), "MISS", 4)
 		return
-	dmg = maxi(1, int(dmg / (1.0 + buff_sum("def"))))
+	var broke := false
+	if blocking:
+		# batas tahan sudah memuat buff DEF
+		dmg = _block_hit(dmg, from)
+		if dmg <= 0:
+			return
+		broke = true
+	else:
+		dmg = maxi(1, int(dmg / (1.0 + buff_sum("def"))))
 	hp -= dmg
 	since_hurt = 0.0
 	alert()
@@ -1395,11 +1523,17 @@ func hurt(dmg: int, from: Vector3) -> void:
 	if hp <= 0:
 		hp = 0
 		alive = false
+		blocking = false
+		if _ward:
+			_ward.visible = false
 		dismount()
 		chase = null
 		_pending.clear()
 		Chars.play_any(anim, ["Death_A", "Death_B"], 0.1, 1.0, true)
 		main.call("on_player_dead")
+		return
+	if broke:
+		Chars.play_any(anim, ["Hit_B", "Hit_A"], 0.05, 0.9, true)
 		return
 	if busy <= 0.0 and anim:
 		Chars.play_any(anim, ["Hit_A", "Hit_B"], 0.05, 1.3, true)

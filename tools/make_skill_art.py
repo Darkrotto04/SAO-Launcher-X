@@ -615,6 +615,20 @@ def act_guard():
     return layer(it)
 
 
+def act_block():
+    # sosok berlindung di balik perisai, serangan memantul
+    d = figure(GUARD, 0.94, -0.16, 0.0)
+    w = np.where(Y > 0.0, 0.30, 0.30 * np.sqrt(np.clip(1 - (Y / 0.62) ** 2, 0, 1)))
+    sh = np.maximum(np.abs(X - 0.34) - w, np.maximum(Y - 0.46, -Y - 0.60))
+    it = [(np.exp(-np.maximum(np.minimum(d, sh), 0) / 0.05) * 0.45, hexc("ffb63a")), (sm(0.012, -0.012, d) * 0.85, grad("ffd38a", "ffffff", (Y + 0.6) / 1.2))]
+    it.append((sm(0.012, -0.012, sh), grad("e09a2a", "fff0c0", (Y + 0.6) / 1.1)))
+    it.append((sm(0.012, -0.012, np.abs(sh + 0.07) - 0.018), hexc("8a5510")))
+    for a in (-0.5, 0.0, 0.5):
+        c, s = np.cos(a), np.sin(a)
+        it.append((sm(0.012, -0.012, capsule((0.34 + 0.40 * c, 0.05 + 0.40 * s), (0.34 + 0.60 * c, 0.05 + 0.60 * s), 0.026, 0.004)), hexc("fff6d8")))
+    return layer(it)
+
+
 def chev(up):
     it = []
     for i in range(3):
@@ -702,7 +716,7 @@ def main():
         a = Art(col, 11)
         f(a, 0)
         save(a.done(), "atk_%s_s" % c)
-    for k, im in (("act_dodge", act_dodge()), ("act_jump", act_jump()), ("act_fly", act_fly()), ("act_sit", act_sit()), ("act_guard", act_guard()), ("act_up", chev(True)), ("act_down", chev(False))):
+    for k, im in (("act_dodge", act_dodge()), ("act_jump", act_jump()), ("act_fly", act_fly()), ("act_sit", act_sit()), ("act_guard", act_guard()), ("act_block", act_block()), ("act_up", chev(True)), ("act_down", chev(False))):
         save(im, k)
     for k, (im, _) in menu().items():
         save(im, "hm_" + k)

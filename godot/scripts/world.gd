@@ -773,16 +773,51 @@ func _palette() -> Dictionary:
 			return {"top": Color(0.26, 0.52, 0.92), "hor": Color(0.74, 0.86, 0.96), "sun": Color(1.0, 0.95, 0.85), "fog": Color(0.76, 0.86, 0.94), "fogd": 0.0035,
 				"ga": Color(0.36, 0.60, 0.20), "gb": Color(0.56, 0.70, 0.26), "dirt": Color(0.56, 0.46, 0.34), "rock": Color(0.52, 0.52, 0.50), "sand": Color(0.84, 0.78, 0.58)}
 
+## Langit gradasi dengan matahari. Sama dengan ProceduralSkyMaterial, tetapi pow() tidak pernah menerima 0:
+## di GPU HP pow(0, 30) menghasilkan NaN pada arah tepat ke bawah, dan cahaya pantulnya menjadi bercak hitam
+## di sisi bawah batu dan batang pohon.
+const SKY_SHADER := """
+shader_type sky;
+render_mode use_debanding;
+uniform vec4 top : source_color;
+uniform vec4 hor : source_color;
+uniform vec4 low : source_color;
+uniform float halo = 0.866;
+void sky() {
+	float y = clamp(EYEDIR.y, -1.0, 1.0);
+	vec3 c;
+	if (y >= 0.0) {
+		c = mix(top.rgb, hor.rgb, pow(clamp(1.0 - y, 0.002, 1.0), 5.0));
+		if (LIGHT0_ENABLED) {
+			float a = clamp(dot(LIGHT0_DIRECTION, EYEDIR), -1.0, 1.0);
+			float rim = cos(LIGHT0_SIZE);
+			vec3 s = LIGHT0_COLOR * LIGHT0_ENERGY;
+			if (a > rim) {
+				c = s;
+			} else if (a > halo) {
+				float k = clamp((a - halo) / max(rim - halo, 0.0001), 0.01, 1.0);
+				c = mix(c, s, pow(k, 22.78));
+			}
+		}
+	} else {
+		c = mix(low.rgb, hor.rgb, pow(clamp(1.0 + y, 0.05, 1.0), 30.0));
+	}
+	COLOR = c * 1.4;
+}
+"""
+static var _sky_shader: Shader
+
 func _build_environment() -> void:
 	var pal := _palette()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = pal["top"]
-	sky_mat.sky_horizon_color = pal["hor"]
-	sky_mat.ground_horizon_color = pal["hor"]
-	sky_mat.ground_bottom_color = (pal["hor"] as Color).darkened(0.5)
-	sky_mat.sun_angle_max = 30.0
-	sky_mat.sky_curve = 0.12
-	sky_mat.energy_multiplier = 1.4
+	var sky_mat := ShaderMaterial.new()
+	if _sky_shader == null:
+		_sky_shader = Shader.new()
+		_sky_shader.code = SKY_SHADER
+	sky_mat.shader = _sky_shader
+	sky_mat.set_shader_parameter("top", pal["top"])
+	sky_mat.set_shader_parameter("hor", pal["hor"])
+	sky_mat.set_shader_parameter("low", (pal["hor"] as Color).darkened(0.5))
+	sky_mat.set_shader_parameter("halo", cos(deg_to_rad(30.0)))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
@@ -795,7 +830,7 @@ func _build_environment() -> void:
 	if pal.has("night"):
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = (pal["hor"] as Color).lerp(Color(0.6, 0.62, 0.7), 0.45)
-		sky_mat.sun_angle_max = 4.0
+		sky_mat.set_shader_parameter("halo", cos(deg_to_rad(4.0)))
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = float(pal.get("exp", 0.62)) if area["biome"] != "dungeon" else 1.25
 	env.tonemap_white = 2.2

@@ -13,6 +13,7 @@ var _touch := {}           # index -> {"role", "pos", "start"}
 var _joy_origin := Vector2.ZERO
 var _joy_knob := Vector2.ZERO
 var _pinch_d := -1.0
+var _two := {}             # gerakan dua jari: titik awal tiap jari dan "mode" ("" = belum jelas, "zoom", "pan")
 var _toast := ""
 var _toast_t := 0.0
 var _banner := ""
@@ -101,6 +102,7 @@ func _layout() -> void:
 	# HINDAR dan LOMPAT sejajar: tinggi dan ukuran sama, di kiri bawah tombol serang
 	_lay["dodge"] = [Vector2(c.x - 140.0, s.y - 50.0), 38.0]
 	_lay["jump"] = [Vector2(c.x - 226.0, s.y - 50.0), 38.0]
+	_lay["block"] = [Vector2(c.x - 314.0, s.y - 50.0), 38.0]
 	if arc_ids.size() > 4:
 		_lay[arc_ids[4]] = [c + Vector2(20.0, -254.0), 38.0]
 	var pl: Node3D = main.get("player") if main else null
@@ -110,6 +112,8 @@ func _layout() -> void:
 			_lay["g%d" % (g + 1)] = [Vector2(s.x - 24.0, c.y - 92.0 - g * 40.0), 18.0]
 	if pl and bool(pl.call("can_fly")):
 		# di udara tombol LOMPAT = naik dan HINDAR = turun (ditahan), tempatnya tetap
+		# tunggangan terbang: TERBANG menempati tombol BERTAHAN
+		_lay.erase("block")
 		_lay["fly"] = [Vector2(c.x - 314.0, s.y - 50.0), 38.0]
 	# bar bawah horizontal: buff/pendukung + potion
 	bar_ids.append("hp")
@@ -169,7 +173,7 @@ func _btn(id: String) -> Array:
 	return _lay.get(id, [Vector2(-999, -999), 0.0])
 
 const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "mount_q", "pet_q", "sit_q", "guard_q", "event", "mall", "trade", "social", "settings", "exit",
-	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "act", "auto", "frag", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
+	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "block", "act", "auto", "frag", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
 
 var _icons := {}
 
@@ -805,6 +809,7 @@ func _release(idx: int) -> void:
 		attack_held = _has_role("attack")
 	elif role == "cam":
 		_pinch_d = -1.0
+		_two.clear()
 	queue_redraw()
 
 func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
@@ -867,12 +872,46 @@ func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
 	elif role == "cam":
 		var cams := _role_points("cam")
 		if cams.size() >= 2:
-			var d: float = (cams[0] as Vector2).distance_to(cams[1])
-			if _pinch_d > 0.0:
-				main.get("cam").call("zoom", d / _pinch_d)
-			_pinch_d = d
+			_two_fingers(idx, rel)
 		else:
 			main.get("cam").call("orbit", rel.x, rel.y)
+
+## Dua jari di layar: searah = kamera bergeser ikut jari, mendekat/menjauh = zoom. Jenis gerakan
+## ditentukan sekali di awal supaya zoom tidak ikut menggeser dan sebaliknya.
+func _two_fingers(idx: int, rel: Vector2) -> void:
+	var ids := []
+	for k in _touch:
+		if str(_touch[k]["role"]) == "cam":
+			ids.append(k)
+	ids = ids.slice(0, 2)
+	if not idx in ids:
+		return
+	var a: Vector2 = _touch[ids[0]]["pos"]
+	var b: Vector2 = _touch[ids[1]]["pos"]
+	if _two.get("ids") != ids:
+		_two = {"ids": ids, "a": a, "b": b, "mode": ""}
+		if idx == ids[0]:
+			_two["a"] = a - rel
+		else:
+			_two["b"] = b - rel
+		for k in ids:
+			_touch[k]["pinch"] = true
+	var d := a.distance_to(b)
+	if str(_two["mode"]) == "":
+		var va: Vector2 = a - _two["a"]
+		var vb: Vector2 = b - _two["b"]
+		if minf(va.length(), vb.length()) > 7.0:
+			_two["mode"] = "pan" if va.normalized().dot(vb.normalized()) > 0.45 else "zoom"
+		elif maxf(va.length(), vb.length()) > 42.0:
+			_two["mode"] = "zoom"
+		_pinch_d = d
+		return
+	if str(_two["mode"]) == "pan":
+		main.get("cam").call("slide", rel * 0.5, _sz().y)
+	else:
+		if _pinch_d > 0.0:
+			main.get("cam").call("zoom", d / _pinch_d)
+		_pinch_d = d
 
 func _has_role(r: String) -> bool:
 	for k in _touch:
@@ -931,6 +970,8 @@ func _process(delta: float) -> void:
 			Bridge.vibrate(25)
 			main.call("pick_potion", pb)
 			break
+	if main and main.get("player"):
+		main.get("player").set("want_block", _has_role("block"))
 	_group_t = maxf(_group_t - delta * 3.0, 0.0)
 	for k in _ready_t.keys():
 		_ready_t[k] = float(_ready_t[k]) - delta
@@ -1095,6 +1136,13 @@ func _draw() -> void:
 	else:
 		_draw_glass("dodge", "act_dodge", float(p.get("dodge_cd")) / 1.0, 0, Color(0.6, 0.9, 1.0))
 		_draw_glass("jump", "act_jump", 0.0, 0, Color(0.7, 1.0, 0.8))
+	if _lay.has("block"):
+		var bl := bool(p.get("blocking"))
+		var gcd := float(p.get("guard_cd"))
+		_draw_glass("block", "act_block", gcd / 2.0, int(ceil(gcd)), Color(1.0, 0.82, 0.42) if not bl else Color(0.45, 1.0, 0.6))
+		if bl:
+			var bb: Array = _btn("block")
+			_txt(Vector2((bb[0] as Vector2).x - 90, (bb[0] as Vector2).y - float(bb[1]) - 12), "%s %d" % [Bridge.t("Batas tahan"), int(p.call("block_limit"))], 14, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 180)
 	if p.call("can_fly"):
 		_draw_glass("fly", "act_fly", 0.0, 0, Color(1.0, 0.85, 0.45))
 		var fb: Array = _btn("fly")

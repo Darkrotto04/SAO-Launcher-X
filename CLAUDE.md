@@ -398,7 +398,17 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - `town.pads` lists the animal pens; `_ensure_paddock` builds one on a free, flat lot by a road when a settlement has none.
 - After changing a town layout, check that every NPC can still be reached with `world.find_path` and that few of them stand within 28 m of the hub.
 
+## Blocking, camera pan, sky shader (since v1.0.184)
+
+- BERTAHAN (HUD button `block`, held, left of the jump button; the fly button takes its place on a flying mount): `player.gd` `_update_block`, `block_limit()` (share of max HP per class in `BLOCK` + 60% DEF, x DEF buffs; Knight without a shield 65%).
+  Hit up to the limit = no damage. Bigger hit = guard broken: thrown back about 4.6 m, HP loss = half of (hit - limit), 2 s before blocking again. The player stands still, cannot attack, and the stick only turns him. Mage and Cleric show a magic ward.
+- Camera (`cam.gd`): two fingers in the same direction = pan in the finger direction (`slide`), apart / together = zoom; the kind is decided once per gesture (`hud._two_fingers`). The pan returns when the player walks. One finger can now tilt below eye level; sitting lowers the look point.
+- Sky: own shader `world.SKY_SHADER` instead of `ProceduralSkyMaterial`. Suspected cause of the black patches on the underside of rocks and trunks on the phone: `pow(0, 30)` = NaN straight down, spread by the ambient light. Not reproducible in CI, so confirm on the phone.
+- Landing compares `jump_h` with 0.002, not 0: positions are 32-bit, and "airborne" could stay on for ever.
+
 ## Last released
+
+- v1.0.184 (not released yet): **Block button for every class, two-finger camera pan, face visible while sitting, black patches on rocks, stuck landing.** See the section above.
 
 - v1.0.183 (2026-12-31): **Service NPCs at their own places, animal pens everywhere, mage hat sits on the head.** See the section above.
 

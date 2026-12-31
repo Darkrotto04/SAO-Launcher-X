@@ -15,6 +15,12 @@ var ride_to := 0.0
 ## Tinggi kepala pemain di atas titik fokus (m): dituju kamera saat zoom dekat.
 var head_y := 1.5
 
+## Geseran titik pandang (dua jari searah), kembali sendiri saat pemain berjalan.
+var pan := Vector3.ZERO
+## Berapa rendah titik pandang turun saat pemain duduk (m).
+var low := 0.0
+var low_to := 0.0
+
 const MIN_DIST := 0.5     # sedekat wajah: ekspresi terlihat
 const MAX_DIST := 28.0
 
@@ -31,11 +37,23 @@ func snap(target: Vector3, face_yaw: float) -> void:
 	yaw = face_yaw + PI
 	focus = target
 	_d = dist
+	pan = Vector3.ZERO
 	_place(null)
 
 func orbit(dx: float, dy: float) -> void:
 	yaw -= dx * 0.006
-	pitch = clampf(pitch + dy * 0.004, 0.08, 1.25)
+	pitch = clampf(pitch + dy * 0.004, -0.45, 1.25)
+
+## Geser kamera ikut arah jari: d = pergeseran di layar (px), h = tinggi layar (px).
+func slide(d: Vector2, h: float) -> void:
+	var m := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) * maxf(_d, 1.2) / maxf(h, 1.0)
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	pan += (right * d.x - Vector3.UP * d.y) * m
+	var side := Vector2(pan.x, pan.z).limit_length(5.0)
+	pan = Vector3(side.x, clampf(pan.y, -1.6, 5.0), side.y)
+
+func unpan(delta: float) -> void:
+	pan = pan.lerp(Vector3.ZERO, clampf(delta * 3.0, 0.0, 1.0))
 
 func zoom(factor: float) -> void:
 	dist = clampf(dist / factor, MIN_DIST, MAX_DIST)
@@ -47,6 +65,7 @@ func update(delta: float, target: Vector3, world: Node3D) -> void:
 	ride = lerpf(ride, ride_to, clampf(delta * 2.5, 0.0, 1.0))
 	focus = focus.lerp(target, clampf(delta * 9.0, 0.0, 1.0))
 	_d = lerpf(_d, dist, clampf(delta * 14.0, 0.0, 1.0))
+	low = lerpf(low, low_to, clampf(delta * 5.0, 0.0, 1.0))
 	_shake = maxf(_shake - delta * 1.8, 0.0)
 	_place(world)
 
@@ -54,7 +73,9 @@ func _place(world: Node3D) -> void:
 	# makin dekat makin mengarah ke wajah, dan jarak tambahan saat menunggang menghilang
 	var face := 1.0 - smoothstep(1.6, 5.0, _d)
 	var far := ride * (1.0 - face)
-	var look := focus + Vector3(0, lerpf(1.4 + ride * 0.45, head_y, face), 0)
+	var look := focus + Vector3(0, lerpf(1.4 + ride * 0.45 - low, head_y, face), 0) + pan
+	if world and pan.y < 0.0:
+		look.y = maxf(look.y, float(world.call("height_at", look.x, look.z)) + 0.12)
 	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * (_d + far)
 	var p := look + off
 	if world:

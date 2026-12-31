@@ -50,7 +50,8 @@ private val TOPICS = listOf(
             "• Ketuk NPC untuk bicara. Ketuk monster di field untuk menyerang.\n" +
             "• Tombol kanan bawah: serangan, skill kelas, skill tambahan, dan AUTO.\n" +
             "• Kaca pembesar: zoom kamera. Ikon peta: peta kota/World Map. Ikon orang: status & inventori.\n" +
-            "• Tombol kuda di field: naik/turun tunggangan."
+            "• Tombol kuda di field: naik/turun tunggangan.\n• Dunia 3D: satu jari memutar kamera, cubit dua jari untuk zoom, geser dua jari searah untuk menggeser kamera.\n" +
+            "• Dunia 3D: tahan tombol perisai untuk bertahan. Serangan di atas batas tahan membuatmu terpental."
     },
     GuideTopic("Level & Stat") { c, _ ->
         "EXP didapat dari monster, quest, bonus login harian, dan membuka aplikasi di HP (+2, maks 100/hari).\n\n" +
