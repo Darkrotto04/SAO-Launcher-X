@@ -201,6 +201,8 @@ func _draw_info(d: Rect2, n: Dictionary) -> void:
 	if str(n["kind"]) == "PASSIVE":
 		desc = Bridge.t("Menambah status bawaan karakter selamanya. Selalu aktif, tidak perlu dipasang.")
 	h.draw_multiline_string(h._font, d.position + Vector2(16, 116), desc, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 32, h._fs(13), 3, Color(1, 1, 1, 0.85))
+	if str(n["block"]) == "RANK" and _draw_advance(d, n):
+		return
 	# tabel level
 	var rows := _rows(n)
 	var y := d.position.y + 176.0
@@ -232,6 +234,28 @@ func _draw_info(d: Rect2, n: Dictionary) -> void:
 	h._pill(br, "%s  ·  %d %s" % [Bridge.t("NAIKKAN KE LV") + " %d" % (lv + 1), int(n["cost"]), Bridge.t("poin")] if blk == "NONE" else msg, blk == "NONE" and not Bridge.service_busy)
 	_hits.append([br, "up", str(n["id"])])
 
+## Skill terkunci karena tingkat kelas: tampilkan langkah naik kelas berikutnya dan tombol menuju masternya.
+func _draw_advance(d: Rect2, _n: Dictionary) -> bool:
+	var up = data()["tabs"][tab].get("up")
+	if not (up is Dictionary):
+		return false
+	var x := d.position.x + 16.0
+	var y := d.position.y + 176.0
+	h._txt(Vector2(x, y), Bridge.t("CARA NAIK KE") + " CLASS %d" % int(up["rank"]), 16, GOLD)
+	var city: String = load("res://scripts/areas.gd").display_name(str(up["city"]))
+	var steps := [[Bridge.t("Pilih cabang job"), bool(up["branch"])], ["LV %d" % int(up["lv"]), bool(up["lvOk"])],
+		[Bridge.t("Ujian 1: latihan berburu"), bool(up["t1"])], [Bridge.t("Ujian 2: kalahkan penjaga ujian"), bool(up["t2"])], ["%s Gold" % h._fmt_num(int(up["gold"])), bool(up["goldOk"])]]
+	for i in steps.size():
+		var ry := y + 16.0 + i * 31.0
+		var ok: bool = steps[i][1]
+		h._round(h, Rect2(x, ry, d.size.x - 32, 27), Color(0.1, 0.3, 0.16, 0.7) if ok else Color(1, 1, 1, 0.05), Color(GREEN, 0.5) if ok else Color(1, 1, 1, 0.14), 7)
+		h._txt(Vector2(x + 10, ry + 19), ("✔  " if ok else "%d.  " % (i + 1)) + str(steps[i][0]), 14, GREEN if ok else Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 52)
+	h.draw_multiline_string(h._font, Vector2(x, y + 200.0), Bridge.t("Semua dilakukan di %s, %s. Setelah itu pilih Naik kelas di sana.") % [str(up["master"]), city], HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 32, h._fs(13), 3, Color(1, 1, 1, 0.85))
+	var br := Rect2(x, d.end.y - 58.0, d.size.x - 32, 44)
+	h._pill(br, Bridge.t("ANTAR KE") + " " + city, true)
+	_hits.append([br, "goto", str(up["city"])])
+	return true
+
 func press(p: Vector2) -> bool:
 	for e in _hits:
 		if not (e[0] as Rect2).has_point(p):
@@ -248,6 +272,9 @@ func press(p: Vector2) -> bool:
 			"up":
 				if str(node(str(e[2])).get("block", "")) == "NONE":
 					main.call("tree_cmd", "up", str(e[2]))
+			"goto":
+				h._close_window()
+				main.call("go_master", str(e[2]))
 			"reset":
 				if int(data().get("spent", 0)) <= 0:
 					h.toast(Bridge.t("Belum ada poin mahir yang dipakai"))

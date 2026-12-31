@@ -292,6 +292,9 @@ func load_area(id: String, from: String) -> void:
 		pet_node.position = player.position + Vector3(1.5, 0, -1.5)
 	if mount_out:
 		call_mount(mount_out_id, player.position + Vector3(3.0, 0, -1.0))
+	for sk in spirits:
+		if is_instance_valid(spirits[sk]):
+			spirits[sk].position = player.position + Vector3(float(SPIRIT[sk]["x"]), 0, -1.0)
 	_gate_cool = 1.5
 	gate_progress = 0.0
 	world.call("update_grass", player.position)
@@ -602,6 +605,49 @@ func ride(id: String) -> void:
 	Bridge.report_event({"mount": id})
 	hud.feed("🐎 " + str(e.get("name", "")))
 
+# --- roh panggilan Summoner: bertarung seperti pet selama SPIRIT_T detik, boleh beberapa jenis sekaligus
+var spirits := {}
+const SPIRIT_T := 40.0
+const SPIRIT := {
+	"SPIRIT": {"kind": "FOX", "x": -1.7, "share": 0.55, "col": Color(1.0, 0.45, 0.15), "slots": ["burst", "bolt"], "skills": [{"id": "burst", "name": "Flame Burst", "type": "AREA", "power": 1.8, "cd": 7, "col": "FF7043"}, {"id": "bolt", "name": "Fire Bolt", "type": "ATTACK", "power": 1.5, "cd": 4, "col": "FFAB40"}]},
+	"GOLEM": {"kind": "GOLEM", "x": -3.0, "share": 0.65, "col": Color(0.75, 0.62, 0.45), "slots": ["slam", "quake"], "skills": [{"id": "slam", "name": "Stone Slam", "type": "STUN", "power": 1.7, "cd": 7, "col": "BCAAA4"}, {"id": "quake", "name": "Quake", "type": "SLOW", "power": 1.4, "cd": 9, "col": "A1887F"}]},
+	"PHOENIX": {"kind": "PHOENIX", "x": 3.0, "share": 0.9, "col": Color(1.0, 0.75, 0.25), "slots": ["nova", "ray"], "skills": [{"id": "nova", "name": "Holy Fire", "type": "AREA", "power": 2.2, "cd": 6, "col": "FFD54F"}, {"id": "ray", "name": "Sun Ray", "type": "ATTACK", "power": 2.0, "cd": 4, "col": "FFF59D"}]}}
+
+func summon_spirit(kind: String, power: float) -> void:
+	if not SPIRIT.has(kind):
+		return
+	if spirits.has(kind) and is_instance_valid(spirits[kind]):
+		(spirits[kind] as Node).queue_free()
+	var d: Dictionary = SPIRIT[kind]
+	var n: Node3D = PetScript.new()
+	n.set("side_x", d["x"])
+	n.set("share", float(d["share"]) * power)
+	n.set("life", SPIRIT_T)
+	n.call("setup", {"kind": d["kind"], "atk0": 5, "slots": d["slots"], "skills": d["skills"], "gear": []}, self, fx)
+	add_child(n)
+	n.position = world.call("standable", player.position + Vector3(float(d["x"]), 0, -1.0))
+	spirits[kind] = n
+	fx.call("ring", n.position, d["col"], 2.6, 0.7)
+	fx.call("burst", n.position + Vector3(0, 0.8, 0), d["col"], 30, 5.0)
+	if kind == "GOLEM":
+		player.call("add_buff", "Stone Golem", d["col"], SPIRIT_T, 0.0, 0.25, "spirit_golem")
+	elif kind == "PHOENIX":
+		player.call("add_buff", "Phoenix", d["col"], SPIRIT_T, 0.20, 0.0, "spirit_phoenix")
+
+func _update_spirits(delta: float) -> void:
+	for k in spirits.keys():
+		var n = spirits[k]
+		if not is_instance_valid(n):
+			spirits.erase(k)
+			continue
+		n.set("life", float(n.get("life")) - delta)
+		if float(n.get("life")) <= 0.0 or not player.get("alive"):
+			fx.call("burst", n.position + Vector3(0, 0.8, 0), SPIRIT[k]["col"], 24, 4.0)
+			n.queue_free()
+			spirits.erase(k)
+		else:
+			n.call("update", delta, player, world)
+
 func summon_pet(id: String) -> void:
 	if pet_node:
 		pet_node.queue_free()
@@ -624,6 +670,7 @@ func summon_pet(id: String) -> void:
 func _update_pet(delta: float) -> void:
 	if pet_node:
 		pet_node.call("update", delta, player, world)
+	_update_spirits(delta)
 
 ## Pasang / lepas perlengkapan pet (1 per slot; 1 barang hanya untuk 1 pet).
 func pet_gear(id: String, gid: String, on: bool) -> void:
@@ -1031,6 +1078,23 @@ func world_travel(id: String) -> void:
 			hud.feed("➜ %s %s (%d %s)" % [Bridge.t("Menuju"), Areas.display_name(id), route.size() - 1, Bridge.t("gerbang")])
 			return
 	hud.toast(Bridge.t("Gerbang tidak ditemukan"))
+
+## Menuju master kelas: di kotanya langsung ke NPC-nya, dari area lain lewat gerbang.
+func go_master(city: String) -> void:
+	if area_id != city:
+		world_travel(city)
+		return
+	var p: Vector3 = npcs.pos_of(str(_master_key()))
+	if p == Vector3.INF:
+		hud.toast(Bridge.t("Tujuan tidak ditemukan di area ini"))
+		return
+	walk_to(p, true)
+
+func _master_key() -> String:
+	for t in (Bridge.session.get("tree", {}) as Dictionary).get("tabs", []):
+		if t.get("up") is Dictionary:
+			return str(t["up"]["npc"])
+	return ""
 
 func in_safe_zone(p: Vector3) -> bool:
 	if world == null:

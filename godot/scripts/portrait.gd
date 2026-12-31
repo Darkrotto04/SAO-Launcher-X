@@ -35,6 +35,8 @@ static func build_model(s: Dictionary) -> Dictionary:
 		return d
 	var hid = s.get("hidden", [])
 	CharView.apply_gear(d["root"], cd["hide"], CharView.gear_look(s), hid if hid is Array else [])
+	if (d["root"] as Node).has_meta("vroid"):
+		((d["root"] as Node).get_meta("vroid") as Node).set("show_arms", true)
 	d["cls"] = cls
 	return d
 

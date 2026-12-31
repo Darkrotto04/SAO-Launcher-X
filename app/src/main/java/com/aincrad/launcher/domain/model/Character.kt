@@ -466,7 +466,7 @@ data class CharacterState(
     }
 
     /** Skill job class ini (semua rank; yang terkunci tetap terdaftar). */
-    val jobSkills: List<ScrollSkill> get() = ScrollSkill.entries.filter { it.cls == charClass || (isSecretClass && it.cls != null && it.cls in hybrid) }
+    val jobSkills: List<ScrollSkill> get() = ScrollSkill.entries.filter { (it.cls == charClass || (isSecretClass && it.cls != null && it.cls in hybrid)) && (it.branch == null || it.branch == (chosenBranch ?: branch)) }
 
     /** Skill dasar class yang berkembang tiap rank (mis. "Sonic Slash III"). */
     val basicSkillName: String get() = charClass.skillName + listOf("", " II", " III", " IV").getOrElse(classRank - 1) { "" }

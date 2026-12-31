@@ -1086,7 +1086,13 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 		mp -= cost
 		alert()
 		_start_cd(d, 10.0)
-		_sfx().call("support", str(d.get("id", "")), eff, col)
+		var sfxid := str(d.get("fx", ""))
+		if eff == "SUMMON":
+			_sfx().call("support", "CL_BLESS", eff, col)
+			fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
+			main.call("summon_spirit", sfxid, ev)
+			return
+		_sfx().call("support", sfxid if sfxid != "" else str(d.get("id", "")), eff, col)
 		fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
 		_support(eff, ev, nm, col, [], 0)
 		return

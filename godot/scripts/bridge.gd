@@ -16,6 +16,12 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"CARA NAIK KE": "HOW TO REACH",
+	"Pilih cabang job": "Choose a job branch",
+	"Ujian 1: latihan berburu": "Trial 1: hunting practice",
+	"Ujian 2: kalahkan penjaga ujian": "Trial 2: defeat the trial guardian",
+	"Semua dilakukan di %s, %s. Setelah itu pilih Naik kelas di sana.": "Do it all at %s, %s. Then choose Advance there.",
+	"ANTAR KE": "TAKE ME TO",
 	"terbuka": "open",
 	"Portal keluar": "Exit portal",
 	"Pintu Ruang Boss": "Boss Room Door",

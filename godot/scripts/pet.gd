@@ -15,10 +15,21 @@ var _atk_cd := 1.0
 var _target: Node3D = null
 var _lunge := 0.0
 
+var side_x := 1.5          # letak di samping pemain (roh panggilan di sisi lain)
+var share := 0.12          # bagian ATK pemilik yang ikut dihitung
+var life := -1.0           # sisa umur roh panggilan (detik); -1 = pet biasa
+var rig: Node3D = null     # golem memakai rig monster
+var _t := 0.0
+var _hitw := 0.0
+
 func setup(d: Dictionary, m: Node, f: Node3D) -> void:
 	data = d
 	main = m
 	fx = f
+	if str(d.get("kind", "")) == "GOLEM":
+		rig = load("res://scripts/mob_rig.gd").build("golem", 2.0)
+		add_child(rig)
+		return
 	beast = BeastScript.new()
 	add_child(beast)
 	beast.call("build", str(d.get("kind", "SLIME")), 0.38)
@@ -53,7 +64,7 @@ func _hit(m: Node3D, mul: float, col: Color, p: Node3D) -> void:
 	if m == null or not is_instance_valid(m) or not m.get("alive"):
 		return
 	# serangan pet + sebagian kecil ATK pemilik supaya tetap berguna di level tinggi
-	var base := attack_of(data) + int(p.get("atk")) * 0.12
+	var base := attack_of(data) + int(p.get("atk")) * share
 	var dmg := maxi(1, int((base * mul - int(m.get("defense")) * 0.25) * randf_range(0.9, 1.1)))
 	var at: Vector3 = m.position + Vector3(0, float(m.get("height")) * 0.6, 0)
 	fx.call("burst", at, col, 8, 3.5)
@@ -69,7 +80,7 @@ func update(delta: float, p: Node3D, w: Node3D) -> void:
 	var flying: bool = p.get("flying")
 	var py: float = p.get("yaw")
 	var side := Vector3(cos(py), 0, -sin(py))
-	var goal: Vector3 = p.position + Vector3(sin(py), 0, cos(py)) * -1.5 + side * (1.5 if p.get("mount_node") == null else 2.6)
+	var goal: Vector3 = p.position + Vector3(sin(py), 0, cos(py)) * -1.5 + side * (side_x if p.get("mount_node") == null else side_x * 1.75)
 	# sasaran: monster yang dikunci / sedang melawan pemain
 	_target = null
 	if not flying and p.get("alive") and w.get("is_interior") != true:
@@ -111,7 +122,12 @@ func update(delta: float, p: Node3D, w: Node3D) -> void:
 		# pet terbang ikut naik; yang lain duduk dekat pundak tunggangan
 		gy = p.position.y + 1.0
 	position.y = lerpf(position.y, gy, clampf(delta * (6.0 if flying else 14.0), 0.0, 1.0))
-	beast.call("animate", delta, mv, 1.25)
+	_t += delta
+	_hitw = maxf(_hitw - delta * 2.2, 0.0)
+	if rig:
+		rig.call("animate", _t, _t * 5.0, 1.0 if mv else 0.0, _hitw if _hitw > 0.0 else -1.0)
+	else:
+		beast.call("animate", delta, mv, 1.25)
 	if _target:
 		_fight(p)
 	elif p.get("alive") and not flying:
@@ -133,7 +149,7 @@ func _fight(p: Node3D) -> void:
 			return
 	if near and _atk_cd <= 0.0:
 		_atk_cd = 1.6
-		beast.call("strike")
+		_strike()
 		var tg := _target
 		get_tree().create_timer(0.25).timeout.connect(func():
 			if is_instance_valid(tg):
@@ -192,6 +208,11 @@ func _use(k: Dictionary, p: Node3D) -> bool:
 			fx.call("shot", from, to, "orb", func():
 				if is_instance_valid(tg):
 					_hit(tg, pw, col, p))
-	beast.call("strike")
+	_strike()
 	fx.call("number", position + Vector3(0, 1.8, 0), str(k.get("name", "")), 3)
 	return true
+
+func _strike() -> void:
+	_hitw = 1.0
+	if beast:
+		beast.call("strike")

@@ -67,6 +67,8 @@ enum class ScrollSkill(
     val diamond: Long = 0,
     /** Koreografi 3D yang dipakai (skillfx.gd); kosong = id skill ini. */
     val fx: String = "",
+    /** Skill khas cabang: hanya untuk karakter yang memilih cabang ini. */
+    val branch: ClassBranch? = null,
 ) {
     // ---------------- Gulungan skill langka: khusus kelas (path), tingkat Bumi sampai Dewa ----------------
     GALE_BLADE("Gale Blade", Element.WIND, 10, 8_000, 1.9f, 0f, 4f, 10, "Tebasan angin jarak jauh ke satu musuh.", path = ScrollPath.SWORD, tier = ScrollTier.EARTH),
@@ -150,6 +152,43 @@ enum class ScrollSkill(
     CL_PURIFY("Purify", Element.HOLY, 50, 0, 2.6f, 0.0f, 8.0f, 16, "Cahaya penyucian, target pingsan 1,5 detik.", selfCentered = false, cls = CharClass.CLERIC, rank = 3, effect = JobEffect.STUN, effectValue = 1.5f),
     CL_CROSS("Grand Cross", Element.HOLY, 80, 0, 4.2f, 200.0f, 14.0f, 34, "Salib agung di sekeliling; pulihkan 10% HP.", selfCentered = true, cls = CharClass.CLERIC, rank = 4, effect = JobEffect.HEAL, effectValue = 0.1f),
     CL_REVIVE("Resurrection Light", Element.HOLY, 80, 0, 0.0f, 0.0f, 40.0f, 40, "Pulihkan 60% HP dan DEF +30% selama 12 detik.", selfCentered = true, cls = CharClass.CLERIC, rank = 4, effect = JobEffect.GUARD, effectValue = 0.3f),
+    // ---------------- Skill khas cabang job (rank 2-4), hanya untuk cabang yang dipilih ----------------
+    BR_BM2("Tempest Flurry", Element.WIND, 20, 0, 2.9f, 0f, 8f, 18, "Tebasan beruntun tanpa jeda ke satu musuh.", cls = CharClass.SWORDSMAN, rank = 2, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.BLADEMASTER, fx = "SW_OCTAVE"),
+    BR_BM3("Crossing Storm", Element.LIGHTNING, 50, 0, 3.4f, 180f, 10f, 24, "Badai tebasan silang di sekeliling.", selfCentered = true, cls = CharClass.SWORDSMAN, rank = 3, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.BLADEMASTER, fx = "SW_HSQUARE"),
+    BR_BM4("Dual Blade Finale", Element.HOLY, 80, 0, 5.0f, 150f, 14f, 34, "Rangkaian penutup dua pedang di area target.", cls = CharClass.SWORDSMAN, rank = 4, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.BLADEMASTER, fx = "SW_STARBURST"),
+    BR_BK2("Blood Rage", Element.FIRE, 20, 0, 0f, 0f, 22f, 15, "Amarah darah: ATK +35% selama 12 detik.", selfCentered = true, cls = CharClass.SWORDSMAN, rank = 2, effect = JobEffect.ATK_UP, effectValue = 0.35f, branch = ClassBranch.BERSERKER, fx = "SW_CRY"),
+    BR_BK3("Savage Cleave", Element.FIRE, 50, 0, 3.3f, 190f, 10f, 24, "Tebasan buas di sekeliling; 12% damage menjadi HP.", selfCentered = true, cls = CharClass.SWORDSMAN, rank = 3, effect = JobEffect.LIFESTEAL, effectValue = 0.12f, branch = ClassBranch.BERSERKER, fx = "SW_TEMPEST"),
+    BR_BK4("Bloodlord Ruin", Element.SHADOW, 80, 0, 4.8f, 220f, 14f, 34, "Kehancaran sang raja darah; 20% damage menjadi HP.", selfCentered = true, cls = CharClass.SWORDSMAN, rank = 4, effect = JobEffect.LIFESTEAL, effectValue = 0.2f, branch = ClassBranch.BERSERKER, fx = "BLACK_ROSE"),
+    BR_PA2("Holy Aegis", Element.HOLY, 20, 0, 0f, 0f, 22f, 20, "Perisai suci: DEF +40% 12 detik dan pulihkan 20% HP.", selfCentered = true, cls = CharClass.KNIGHT, rank = 2, effect = JobEffect.GUARD, effectValue = 0.4f, branch = ClassBranch.PALADIN, fx = "KN_AEGIS"),
+    BR_PA3("Crusader Strike", Element.HOLY, 50, 0, 3.2f, 0f, 9f, 22, "Menerjang dengan cahaya suci, target pingsan 1,3 detik.", cls = CharClass.KNIGHT, rank = 3, effect = JobEffect.DASH_STUN, effectValue = 1.3f, branch = ClassBranch.PALADIN, fx = "KN_CHARGE"),
+    BR_PA4("Divine Verdict", Element.HOLY, 80, 0, 4.4f, 210f, 14f, 34, "Vonis langit di area target; pulihkan 12% HP.", cls = CharClass.KNIGHT, rank = 4, effect = JobEffect.HEAL, effectValue = 0.12f, branch = ClassBranch.PALADIN, fx = "KN_JUDGE"),
+    BR_GU2("Provoke", Element.EARTH, 20, 0, 1.0f, 260f, 12f, 12, "Semua musuh sekitar mengincarmu dan DEF +50%.", selfCentered = true, cls = CharClass.KNIGHT, rank = 2, effect = JobEffect.TAUNT_DEF, effectValue = 0.5f, branch = ClassBranch.GUARDIAN, fx = "KN_ROAR"),
+    BR_GU3("Bulwark Quake", Element.EARTH, 50, 0, 2.8f, 230f, 10f, 24, "Benteng menghantam tanah; musuh melambat 4 detik.", selfCentered = true, cls = CharClass.KNIGHT, rank = 3, effect = JobEffect.SLOW, effectValue = 4f, branch = ClassBranch.GUARDIAN, fx = "KN_SMASH"),
+    BR_GU4("Aegis Lord Wall", Element.HOLY, 80, 0, 0f, 0f, 28f, 32, "Tembok sang penguasa: DEF +80% selama 12 detik.", selfCentered = true, cls = CharClass.KNIGHT, rank = 4, effect = JobEffect.DEF_UP, effectValue = 0.8f, branch = ClassBranch.GUARDIAN, fx = "KN_WALL"),
+    BR_PH2("Vanish Strike", Element.SHADOW, 20, 0, 3.0f, 0f, 8f, 16, "Menghilang lalu menebas dari belakang target.", cls = CharClass.ASSASSIN, rank = 2, effect = JobEffect.DASH, effectValue = 0f, branch = ClassBranch.PHANTOM, fx = "AS_STEP"),
+    BR_PH3("Phantom Barrage", Element.SHADOW, 50, 0, 3.8f, 0f, 10f, 24, "Bayangan menyerang bertubi-tubi ke satu musuh.", cls = CharClass.ASSASSIN, rank = 3, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.PHANTOM, fx = "AS_THOUSAND"),
+    BR_PH4("Night Execution", Element.SHADOW, 80, 0, 5.4f, 0f, 13f, 32, "Eksekusi malam: satu tikaman mematikan.", cls = CharClass.ASSASSIN, rank = 4, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.PHANTOM, fx = "AS_BACKSTAB"),
+    BR_VE2("Toxic Cloud", Element.EARTH, 20, 0, 1.8f, 200f, 10f, 18, "Awan racun di sekeliling: racun 5 detik.", selfCentered = true, cls = CharClass.ASSASSIN, rank = 2, effect = JobEffect.POISON, effectValue = 0.35f, branch = ClassBranch.VENOM, fx = "AS_SMOKE"),
+    BR_VE3("Plague Fang", Element.SHADOW, 50, 0, 3.0f, 0f, 9f, 22, "Taring wabah: racun kuat 5 detik.", cls = CharClass.ASSASSIN, rank = 3, effect = JobEffect.POISON, effectValue = 0.5f, branch = ClassBranch.VENOM, fx = "AS_VENOM"),
+    BR_VE4("Plague Domain", Element.SHADOW, 80, 0, 3.8f, 260f, 14f, 34, "Wilayah wabah di area target: racun pekat 5 detik.", cls = CharClass.ASSASSIN, rank = 4, effect = JobEffect.POISON, effectValue = 0.6f, branch = ClassBranch.VENOM, fx = "AS_DEATHMARK"),
+    BR_AM2("Arcane Meteor", Element.FIRE, 20, 0, 2.9f, 170f, 9f, 24, "Meteor sihir jatuh di area target.", cls = CharClass.MAGE, rank = 2, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.ARCHMAGE, fx = "MG_METEOR"),
+    BR_AM3("Elemental Burst", Element.ICE, 50, 0, 3.5f, 230f, 11f, 28, "Ledakan unsur di sekeliling; musuh melambat 3 detik.", selfCentered = true, cls = CharClass.MAGE, rank = 3, effect = JobEffect.SLOW, effectValue = 3f, branch = ClassBranch.ARCHMAGE, fx = "MG_BLIZZARD"),
+    BR_AM4("Cataclysm", Element.FIRE, 80, 0, 5.2f, 260f, 15f, 42, "Bencana dari langit: musuh pingsan 1 detik.", cls = CharClass.MAGE, rank = 4, effect = JobEffect.STUN, effectValue = 1f, branch = ClassBranch.ARCHMAGE, fx = "MG_METEOR"),
+    BR_SU2("Summon: Fire Spirit", Element.FIRE, 20, 0, 0f, 0f, 30f, 26, "Panggil Roh Api selama 40 detik: menyerang dan membakar musuhmu.", selfCentered = true, cls = CharClass.MAGE, rank = 2, effect = JobEffect.SUMMON, effectValue = 1.0f, branch = ClassBranch.SUMMONER, fx = "SPIRIT"),
+    BR_SU3("Summon: Stone Golem", Element.EARTH, 50, 0, 0f, 0f, 36f, 32, "Panggil Golem Batu selama 40 detik: membuat musuh pingsan, DEF-mu +25%.", selfCentered = true, cls = CharClass.MAGE, rank = 3, effect = JobEffect.SUMMON, effectValue = 1.4f, branch = ClassBranch.SUMMONER, fx = "GOLEM"),
+    BR_SU4("Summon: Phoenix", Element.HOLY, 80, 0, 0f, 0f, 42f, 42, "Panggil Phoenix selama 40 detik: api suci di area luas, ATK-mu +20%.", selfCentered = true, cls = CharClass.MAGE, rank = 4, effect = JobEffect.SUMMON, effectValue = 2.0f, branch = ClassBranch.SUMMONER, fx = "PHOENIX"),
+    BR_SN2("Deadeye", Element.LIGHTNING, 20, 0, 3.2f, 0f, 8f, 18, "Tembakan bidik yang menembus pertahanan.", cls = CharClass.ARCHER, rank = 2, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.SNIPER, fx = "AR_PIERCE"),
+    BR_SN3("Headhunter", Element.SHADOW, 50, 0, 4.0f, 0f, 10f, 24, "Panah pemburu kepala, target pingsan 1 detik.", cls = CharClass.ARCHER, rank = 3, effect = JobEffect.STUN, effectValue = 1f, branch = ClassBranch.SNIPER, fx = "AR_PIERCE"),
+    BR_SN4("Sky Hunter Shot", Element.HOLY, 80, 0, 5.6f, 0f, 13f, 32, "Satu panah dari langit untuk satu nyawa.", cls = CharClass.ARCHER, rank = 4, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.SNIPER, fx = "AR_PHOENIX"),
+    BR_TE2("Arrow Rain", Element.WIND, 20, 0, 2.3f, 220f, 9f, 20, "Hujan panah di area target.", cls = CharClass.ARCHER, rank = 2, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.TEMPEST, fx = "AR_STORM"),
+    BR_TE3("Storm Volley", Element.LIGHTNING, 50, 0, 3.0f, 240f, 10f, 24, "Salvo badai; musuh melambat 3 detik.", cls = CharClass.ARCHER, rank = 3, effect = JobEffect.SLOW, effectValue = 3f, branch = ClassBranch.TEMPEST, fx = "AR_MULTI"),
+    BR_TE4("Tempest Lord Barrage", Element.WIND, 80, 0, 4.5f, 280f, 14f, 34, "Ribuan panah badai menutup langit.", cls = CharClass.ARCHER, rank = 4, effect = JobEffect.NONE, effectValue = 0f, branch = ClassBranch.TEMPEST, fx = "AR_STORM"),
+    BR_SA2("Sanctuary", Element.HOLY, 20, 0, 0f, 0f, 14f, 24, "Lingkaran suci: pulihkan 35% HP.", selfCentered = true, cls = CharClass.CLERIC, rank = 2, effect = JobEffect.HEAL, effectValue = 0.35f, branch = ClassBranch.SAINT, fx = "CL_HEAL"),
+    BR_SA3("Angelic Choir", Element.HOLY, 50, 0, 0f, 0f, 26f, 28, "Paduan suara malaikat: ATK dan DEF +30% selama 12 detik.", selfCentered = true, cls = CharClass.CLERIC, rank = 3, effect = JobEffect.BLESS, effectValue = 0.3f, branch = ClassBranch.SAINT, fx = "CL_BLESS"),
+    BR_SA4("Miracle", Element.HOLY, 80, 0, 0f, 0f, 34f, 42, "Mukjizat: pulihkan 70% HP.", selfCentered = true, cls = CharClass.CLERIC, rank = 4, effect = JobEffect.HEAL, effectValue = 0.7f, branch = ClassBranch.SAINT, fx = "CL_REVIVE"),
+    BR_MO2("Hundred Palms", Element.HOLY, 20, 0, 2.7f, 0f, 8f, 16, "Pukulan cahaya beruntun, target pingsan 1 detik.", cls = CharClass.CLERIC, rank = 2, effect = JobEffect.STUN, effectValue = 1f, branch = ClassBranch.MONK, fx = "SW_OCTAVE"),
+    BR_MO3("Dragon Palm", Element.FIRE, 50, 0, 3.4f, 150f, 10f, 24, "Telapak naga menghantam area target, musuh pingsan 1,2 detik.", cls = CharClass.CLERIC, rank = 3, effect = JobEffect.STUN, effectValue = 1.2f, branch = ClassBranch.MONK, fx = "KN_JUDGE"),
+    BR_MO4("Nirvana Fist", Element.HOLY, 80, 0, 5.0f, 0f, 13f, 32, "Tinju nirwana; 15% damage menjadi HP.", cls = CharClass.CLERIC, rank = 4, effect = JobEffect.LIFESTEAL, effectValue = 0.15f, branch = ClassBranch.MONK, fx = "KN_CHARGE"),
     ;
 
     val isJob: Boolean get() = cls != null
@@ -159,7 +198,7 @@ enum class ScrollSkill(
 
     /** Skill job bisa dipasang bila class cocok (termasuk hybrid Black Knight) dan rank sudah tercapai. */
     fun jobUsable(c: CharacterState): Boolean =
-        cls != null && (c.charClass == cls || (c.isSecretClass && cls in c.hybrid)) && c.classRank >= rank
+        cls != null && (c.charClass == cls || (c.isSecretClass && cls in c.hybrid)) && c.classRank >= rank && (branch == null || c.branch == branch)
 
     companion object {
         fun get(id: String?): ScrollSkill? = entries.firstOrNull { it.name == id }
@@ -167,7 +206,8 @@ enum class ScrollSkill(
 }
 
 /** Efek tambahan skill job. */
-enum class JobEffect { NONE, STUN, POISON, SLOW, HEAL, ATK_UP, DEF_UP, BLESS, GUARD, DASH, DASH_STUN, LIFESTEAL, TAUNT_DEF }
+enum class JobEffect { NONE, STUN, POISON, SLOW, HEAL, ATK_UP, DEF_UP, BLESS, GUARD, DASH, DASH_STUN, LIFESTEAL, TAUNT_DEF,
+    /** Memanggil roh yang bertarung bersama pemain (dunia 3D). */ SUMMON }
 
 /** Secret Job "Black Knight": gabungan 2 kelas. Dibuka lewat Special Story Ksatria Hitam Zarek (Pelabuhan Hujung Galuh). */
 object SecretClass {

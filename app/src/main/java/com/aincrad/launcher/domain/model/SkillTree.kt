@@ -58,7 +58,7 @@ object SkillTree {
             p(CharClass.CLERIC, 3, "Mana Grace" to PassiveKind.MP, "Divine Skin" to PassiveKind.DEF, "Blessed Life" to PassiveKind.VIT, "Angel Ward" to PassiveKind.DEF)
 
     private val trees: Map<CharClass, List<SkillNode>> = CharClass.entries.associateWith { c ->
-        val act = ScrollSkill.entries.filter { it.cls == c }
+        val act = ScrollSkill.entries.filter { it.cls == c && it.branch == null }
         buildList {
             add(SkillNode(BASIC, c, 1, 0, c.skillName))
             act.filter { it.rank == 1 }.take(1).forEach { add(SkillNode(it.name, c, 1, 1, it.label, skill = it)) }
@@ -69,7 +69,14 @@ object SkillTree {
 
     fun of(c: CharClass): List<SkillNode> = trees.getValue(c)
 
-    private val byId: Map<String, SkillNode> = trees.values.flatten().filter { !it.basic }.associateBy { it.id }
+    /** Jalur kelima: skill khas cabang job (Class 2-4). */
+    private val branches: Map<ClassBranch, List<SkillNode>> = ClassBranch.entries.associateWith { b ->
+        ScrollSkill.entries.filter { it.branch == b }.map { SkillNode(it.name, b.cls, it.rank, 4, it.label, skill = it) }
+    }
+
+    fun of(b: ClassBranch): List<SkillNode> = branches.getValue(b)
+
+    private val byId: Map<String, SkillNode> = (trees.values.flatten() + branches.values.flatten()).filter { !it.basic }.associateBy { it.id }
 
     /** Simpul menurut id; gulungan skill yang dipelajari juga bisa dinaikkan (di luar pohon, tanpa syarat jalur). */
     fun node(id: String, c: CharacterState): SkillNode? = when {
@@ -77,7 +84,7 @@ object SkillTree {
         else -> byId[id] ?: ScrollSkill.get(id)?.takeIf { !it.isJob }?.let { SkillNode(it.name, c.charClass, 1, 0, it.label, skill = it) }
     }
 
-    fun parent(n: SkillNode): SkillNode? = if (n.col <= 1) null else of(n.cls).firstOrNull { it.col == n.col - 1 && it.row == n.row }
+    fun parent(n: SkillNode): SkillNode? = if (n.col <= 1) null else n.skill?.branch?.let { b -> of(b).firstOrNull { it.col == n.col - 1 } } ?: of(n.cls).firstOrNull { it.col == n.col - 1 && it.row == n.row }
 
     private fun scroll(n: SkillNode) = n.skill != null && !n.skill.isJob
 
@@ -91,7 +98,7 @@ object SkillTree {
         (level.coerceAtMost(100) - 1) + (level - 100).coerceAtLeast(0) * 2 + (rank - 1).coerceAtLeast(0) * 5
 
     /** Poin di skill kelas yang sudah tidak dimiliki (kelas ketiga Black Knight lama) tidak dihitung, jadi kembali sendiri. */
-    fun spent(c: CharacterState): Int = c.skillTree.entries.sumOf { (id, lv) -> node(id, c)?.takeIf { it.basic || scroll(it) || it.cls in c.gearClasses() }?.let { n -> (1..lv).sumOf { cost(n, it) } } ?: 0 }
+    fun spent(c: CharacterState): Int = c.skillTree.entries.sumOf { (id, lv) -> node(id, c)?.takeIf { (it.basic || scroll(it) || it.cls in c.gearClasses()) && (it.skill?.branch == null || it.skill.branch == c.branch) }?.let { n -> (1..lv).sumOf { cost(n, it) } } ?: 0 }
 
     /** Black Knight belajar dari 2 kelas sekaligus: seluruh poin mahir x2,5. */
     fun pointMul(c: CharacterState): Float = if (c.isSecretClass) 2.5f else 1f
@@ -106,7 +113,7 @@ object SkillTree {
     fun open(c: CharacterState, n: SkillNode): Boolean = when {
         scroll(n) -> n.id in c.learnedScrolls
         n.basic -> n.cls == c.charClass
-        else -> n.cls in c.gearClasses() && c.classRank >= n.col
+        else -> n.cls in c.gearClasses() && c.classRank >= n.col && (n.skill?.branch == null || n.skill.branch == c.branch)
     }
 
     /** Level sekarang: skill aktif yang terbuka mulai Lv 1, pasif mulai Lv 0. */

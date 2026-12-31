@@ -15,7 +15,9 @@ import com.aincrad.launcher.domain.model.gearClasses
 import com.aincrad.launcher.domain.model.canUse
 import com.aincrad.launcher.domain.model.iconKey
 import com.aincrad.launcher.domain.model.jobLabel
+import com.aincrad.launcher.domain.model.offhandSword
 import com.aincrad.launcher.domain.model.scoreFor
+import com.aincrad.launcher.domain.model.twoHanded
 import com.aincrad.launcher.ui.world.WorldArea
 import com.aincrad.launcher.ui.world.field.glyphName
 import kotlin.math.roundToInt
@@ -92,12 +94,26 @@ object World3dSession {
                 .put("ranks", org.json.JSONArray((1..SkillTree.MAX).map { r ->
                     com.aincrad.launcher.ui.i18n.tr(if (cl == c.charClass && r >= 2) (c.chosenBranch ?: com.aincrad.launcher.domain.model.ClassBranch.of(cl).first()).names.getOrNull(r - 2) ?: ClassRanks.name(cl, r) else ClassRanks.name(cl, r))
                 }))
-                .put("nodes", org.json.JSONArray().also { a -> SkillTree.of(cl).filter { !it.basic || cl == c.charClass }.forEach { a.put(node(it)) } }))
+                .put("nodes", org.json.JSONArray().also { a -> (SkillTree.of(cl).filter { !it.basic || cl == c.charClass } + (if (cl == c.charClass) (c.chosenBranch ?: c.branch)?.let { SkillTree.of(it) }.orEmpty() else emptyList())).forEach { a.put(node(it)) } })
+                .put("up", if (cl == c.charClass) advance(c) else org.json.JSONObject.NULL))
         }
         val scrolls = c.learnedScrolls.mapNotNull { SkillTree.node(it, c) }.sortedByDescending { it.skill?.tier?.ordinal ?: 0 }.take(16)
         if (scrolls.isNotEmpty()) tabs.put(org.json.JSONObject().put("id", "SCROLL").put("name", com.aincrad.launcher.ui.i18n.tr("Gulungan"))
             .put("nodes", org.json.JSONArray().also { a -> scrolls.forEachIndexed { i, n -> a.put(node(n).put("c", i % 4 + 1).put("w", i / 4).put("parent", "")) } }))
         return org.json.JSONObject().put("points", SkillTree.points(c)).put("spent", SkillTree.spent(c)).put("reset", SkillTree.resetCost(c.level)).put("tabs", tabs)
+    }
+
+    /** Petunjuk naik kelas berikutnya untuk jendela SKILL: master, kota, ujian, level, dan biaya. */
+    private fun advance(c: CharacterState): Any {
+        val next = c.classRank + 1
+        val req = ClassRanks.requirements[next] ?: return org.json.JSONObject.NULL
+        val m = com.aincrad.launcher.domain.model.JobTrials.master(c.charClass)
+        val a = com.aincrad.launcher.domain.model.JobTrials.finalId(c.charClass, next).dropLast(1) + "a"
+        return org.json.JSONObject().put("rank", next).put("master", com.aincrad.launcher.ui.i18n.tr(m.name)).put("city", m.city)
+            .put("lv", req.first).put("gold", req.second).put("lvOk", c.level >= req.first).put("goldOk", c.col >= req.second)
+            .put("branch", c.chosenBranch != null || c.classRank >= 2)
+            .put("t1", a in c.sideDone).put("t2", com.aincrad.launcher.domain.model.JobTrials.passed(c, next))
+            .put("npc", m.key)
     }
 
     fun build(c: CharacterState, area: WorldArea, gfx: Int, portraitDir: String): org.json.JSONObject {

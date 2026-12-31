@@ -358,6 +358,7 @@ func hold(gl: Dictionary, hidden: Array) -> void:
 			(_quiver as MeshInstance3D).mesh = Weapons.baked("Quiver0", Weapons.theme_of(o[0], o[1]), 0.62)
 			_quiver.transform = Transform3D(Basis(Vector3(0, 0, 1), -0.42), Vector3(-0.06, 0.02, -0.175 - (0.035 if cape and cape.visible else 0.0)))
 var _two_handed := false
+var show_arms := false      # jendela karakter dan potret
 
 ## Gagang senjata KayKit dibuat untuk tangan kartun: terlalu tebal, dan gagang pedang besar terlalu pendek untuk
 ## dua tangan. Vertex gagang dirampingkan; gagang pedang besar dipanjangkan ke atas (animasi KayKit menaruh
@@ -1016,6 +1017,19 @@ func _retarget() -> void:
 		var palm := hand * Vector3((-0.075 if i == 0 else 0.075), -0.026, 0.004)
 		var b := src.get_bone_global_pose(_slot_bone[i]).basis.orthonormalized()
 		slot.transform = Transform3D(b.scaled(Vector3.ONE * src_scale * (0.70 if i == 0 else 0.74) * _grip), palm * _scale)
+	if show_arms:
+		# pajangan: bilah miring ke bawah-luar, tongkat tegak, supaya bentuk senjata terlihat penuh
+		for i in 2:
+			var sl: Node3D = slot_r if i == 0 else slot_l
+			var it := _item(sl)
+			if it == null or it == _bow or str(it.name).contains("Shield"):
+				continue
+			var nm := str(it.name)
+			var sd := -1.0 if i == 0 else 1.0
+			var tip := Vector3(0, 1, 0.06) if nm.contains("Staff") or nm.contains("Orb") or nm.contains("book") else Vector3(sd * 0.62, -0.78, 0.10)
+			tip = tip.normalized()
+			var fwd := (Vector3(0, 0, 1) - tip * tip.z).normalized()
+			sl.basis = Basis(tip.cross(fwd), tip, fwd).scaled(Vector3.ONE * sl.scale.x)
 	var held_l: Node3D = null
 	for c in slot_l.get_children():
 		if (c as Node3D).visible and (c == _bow or str(c.name).contains("Shield")):

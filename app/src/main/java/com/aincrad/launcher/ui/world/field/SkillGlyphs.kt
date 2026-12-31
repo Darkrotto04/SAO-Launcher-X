@@ -42,6 +42,7 @@ fun com.aincrad.launcher.domain.model.ScrollSkill.glyph(): SkillGlyph = when (th
         com.aincrad.launcher.domain.model.JobEffect.DASH, com.aincrad.launcher.domain.model.JobEffect.DASH_STUN -> SkillGlyph.DASH
         com.aincrad.launcher.domain.model.JobEffect.POISON -> SkillGlyph.POISON
         com.aincrad.launcher.domain.model.JobEffect.STUN -> SkillGlyph.SHIELD_BASH
+        com.aincrad.launcher.domain.model.JobEffect.SUMMON -> SkillGlyph.SUMMON
         else -> when (cls ?: path?.classes?.firstOrNull()) {
             com.aincrad.launcher.domain.model.CharClass.ARCHER -> if (radius > 0f) SkillGlyph.ARROW_RAIN else SkillGlyph.ARROW
             com.aincrad.launcher.domain.model.CharClass.ASSASSIN -> SkillGlyph.DAGGERS

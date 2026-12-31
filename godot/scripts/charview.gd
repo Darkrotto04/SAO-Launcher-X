@@ -75,6 +75,8 @@ func open(cls_data: Dictionary, cls: String, hidden: Array) -> void:
 		model = d["root"]
 		anim = d["anim"]
 		pivot.add_child(model)
+		if model.has_meta("vroid"):
+			(model.get_meta("vroid") as Node).set("show_arms", true)
 		Chars.play_any(anim, ["Idle", "Idle_B"])
 	set_hidden(hidden)
 

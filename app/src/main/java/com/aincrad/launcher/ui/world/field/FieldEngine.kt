@@ -1789,7 +1789,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         val v = def.effectValue
         val col = Color(def.element.color)
         when (def.effect) {
-            JobEffect.NONE, JobEffect.DASH -> Unit
+            JobEffect.NONE, JobEffect.DASH, JobEffect.SUMMON -> Unit
             JobEffect.STUN, JobEffect.DASH_STUN -> targets.forEach { stun(it, v) }
             JobEffect.POISON -> targets.forEach { poison(it, 5f, (rollDamage(character.attack, it.def.defense) * def.multiplier / 6f).roundToInt().coerceAtLeast(1)) }
             JobEffect.SLOW -> targets.forEach { it.slowT = max(it.slowT, v) }
