@@ -351,9 +351,21 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - Bridges: `[rect, y0, rise, axis, y1]`. The axis is explicit; never guess it from the aspect ratio. `fit_bridges` fits the ends to the ground. Low rise (0.9-1.2 m), only Sriwijaya uses 2.1 m for the gondolas.
 - Solids carry their top height as 5th value (`[c, r, half|null, rot, top]`, `solid(x, z, r, tall)`): lower than the jump height = can be jumped over or stood on (`world.perch_at`, `player._perched`). `half` may be null (circle).
 
+## Stairs, pier, stat points, gear comparison, bar menu (since v1.0.181)
+
+- Outdoor stairs (owner rule): tread 30 cm, riser 15 cm, a landing of 1.2 m after at most 10 steps, flights split evenly. `town.STAIR_AT` lists the terrace stairs (point on the edge, direction down), the villa hill adds its own;
+  `fit_stairs` measures them, `stair_y` gives the walking height (`world.height_at`), `_stairs` draws them. Houses keep 9 m away. Large house interior: 10 steps, landing, 10 steps.
+- `world._lake_pier`: the Mirror Lake pier starts on land (shore found from the terrain) and can be walked on (`world.deck`).
+- `main.derive(equipped, add)` is the one stat formula in 3D (same as `CharacterState`): session `bare` (attributes without gear), `magic`, `hp0`, `mp0`, `atkMul/defMul/hpMul/mpMul`, `statMul`, per item `atk/def/st/score/job`. It replaces `atk0`, `rA`, `pAtk`, `preview_stats`.
+  INT adds magic attack for Mage (x2) and Cleric (x1), as in the 2D field (missing in 3D before). DEX = critical, AGI = dodge and run speed, LUK = drop chance now work in 3D.
+- `charwin.gd`: right side of the KARAKTER window. Stat points (+, +5, SARAN, SIMPAN POIN, RESET POIN for LV x 200 Gold) and gear comparison (worn against selected, item stats and character totals), OPTIMIZE. Events `stat` {STR: n}, `statReset`.
+- `ItemDef.scoreFor(character)` replaces `gearScore`: attributes are weighted by class, used by Optimize in 2D and 3D.
+- Level-up inside the 3D world: when EXP is full a SYNC is requested (`_sync_t`), `_level_up` refills HP/MP.
+- Bar menu `main.MENU`: 4 meals + 4 drinks (big bar), 6 items (small bar). One meal and one drink active at a time (`player.set_meal`, part of `buffs`).
+
 ## Last released
 
-- v1.0.181 (2026-12-31): **Trade window with buy and sell, auction house, account warehouse, Teleport Courts, save-point login and revive, new fountains, level bridges, jumpable obstacles, quest limit 20.** See the sections above.
+- v1.0.181 (2026-12-31): **Trade window with buy and sell, auction house, account warehouse, Teleport Courts, save-point login and revive, new fountains, level bridges, jumpable obstacles, quest limit 20, gentle stairs with landings, stat points and gear comparison in 3D, bar menu.** See the sections above.
 
 - v1.0.180 (2026-12-30): **Illustrated zoomable maps, new floor order (F4 + F5 together), Floor Keys, Saranjana, rulers' palaces, gate guards and patrols.** See the sections above.
 

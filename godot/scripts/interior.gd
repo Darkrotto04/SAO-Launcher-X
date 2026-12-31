@@ -133,7 +133,7 @@ func blocked_by_solid(p: Vector2, radius: float) -> bool:
 			return true
 	return false
 
-func push_out(p: Vector2, radius: float) -> Vector2:
+func push_out(p: Vector2, radius: float, _feet := 0.0) -> Vector2:
 	var out := p
 	for c in solid_circles:
 		var cp: Vector2 = c[0]
