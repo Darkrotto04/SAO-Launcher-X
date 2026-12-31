@@ -7,7 +7,8 @@ import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.BagRules
 import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.ItemCatalog
-import com.aincrad.launcher.domain.model.iconKey
+import com.aincrad.launcher.domain.model.iconFor
+import com.aincrad.launcher.domain.model.nameFor
 import com.aincrad.launcher.domain.model.WarehouseRules
 import com.aincrad.launcher.domain.model.canUse
 import com.aincrad.launcher.domain.model.formatAmount
@@ -92,7 +93,7 @@ internal object EconomyDesk {
     private fun describe(c: CharacterState, kind: Kind, id: String, n: Int): JSONObject {
         val o = JSONObject().put("k", kind.name).put("id", id).put("n", n).put("name", nameOf(kind, id))
         if (kind == Kind.GEAR) ItemCatalog.get(id)?.let { i ->
-            o.put("slot", i.slot.name).put("icon", i.iconKey()).put("rarity", i.rarity.name).put("lv", i.requiredLevel).put("atk", i.attack).put("def", i.defense)
+            o.put("name", tr(i.nameFor(c.charClass))).put("slot", i.slot.name).put("icon", i.iconFor(c.charClass)).put("rarity", i.rarity.name).put("lv", i.requiredLevel).put("atk", i.attack).put("def", i.defense)
                 .put("bonus", i.bonus.entries.joinToString(" · ") { "${it.key.name} +${it.value}" }).put("desc", tr(i.description))
                 .put("job", if (c.canUse(i)) "" else tr(i.jobLabel())).put("usable", c.canUse(i) && c.level >= i.requiredLevel)
                 .put("owned", id in c.ownedItems).put("sell", i.sellPrice)

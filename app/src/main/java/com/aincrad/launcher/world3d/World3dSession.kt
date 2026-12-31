@@ -13,8 +13,10 @@ import com.aincrad.launcher.domain.model.SpaceRings
 import com.aincrad.launcher.domain.model.StatType
 import com.aincrad.launcher.domain.model.gearClasses
 import com.aincrad.launcher.domain.model.canUse
+import com.aincrad.launcher.domain.model.iconFor
 import com.aincrad.launcher.domain.model.iconKey
 import com.aincrad.launcher.domain.model.jobLabel
+import com.aincrad.launcher.domain.model.nameFor
 import com.aincrad.launcher.domain.model.offhandSword
 import com.aincrad.launcher.domain.model.scoreFor
 import com.aincrad.launcher.domain.model.twoHanded
@@ -155,6 +157,7 @@ object World3dSession {
             .put("rankName", com.aincrad.launcher.ui.i18n.tr(c.jobName))
             .put("classes", if (c.isSecretClass) c.hybridLabel else "")
             .put("dual", CharClass.SWORDSMAN in c.gearClasses()).put("duel", if (c.isSecretClass) com.aincrad.launcher.domain.model.SecretClass.duel(c.level).toDouble() else 0.0)
+            .put("god", c.godTierUnlocked)
             .put("pointMul", SkillTree.pointMul(c).toDouble())
             .put("exp", c.exp)
             .put("expNext", c.expToNext)
@@ -184,7 +187,7 @@ object World3dSession {
                 val worn = c.equipped.values.toSet()
                 c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(500).forEach { it ->
                     val usable = c.canUse(it) && c.level >= it.requiredLevel
-                    arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.name)).put("slot", it.slot.name).put("icon", it.iconKey()).put("hands", if (it.twoHanded()) 2 else if (it.offhandSword()) 1 else 0)
+                    arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.nameFor(c.charClass))).put("slot", it.slot.name).put("icon", it.iconFor(c.charClass)).put("hands", if (it.twoHanded()) 2 else if (it.offhandSword()) 1 else 0)
                         .put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
                         .put("sell", it.sellPrice).put("usable", usable).put("score", it.scoreFor(c)).put("job", if (c.canUse(it)) "" else it.jobLabel())
                         .put("st", org.json.JSONObject().also { b -> it.bonus.forEach { (st, v) -> b.put(st.name, v) } }))

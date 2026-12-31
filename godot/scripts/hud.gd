@@ -880,7 +880,7 @@ func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
 			"plist":
 				_q_scroll = clampf(_q_scroll - rel.y, 0.0, _q_max)
 		return
-	if panel == "char" and win_tab == "char" and _view_rect(_sz()).has_point(p):
+	if (panel == "char" and win_tab == "char" or panel == "bag") and _view_rect(_sz()).has_point(p):
 		var cv0: Node = main.get("charview")
 		if cv0:
 			cv0.call("rotate_by", rel.x)
@@ -891,7 +891,7 @@ func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
 		return
 	var role: String = _touch[idx]["role"]
 	_touch[idx]["pos"] = p
-	if panel == "char" and win_tab == "char" and _view_rect(_sz()).has_point(p):
+	if (panel == "char" and win_tab == "char" or panel == "bag") and _view_rect(_sz()).has_point(p):
 		var cv: Node = main.get("charview")
 		if cv:
 			cv.call("rotate_by", rel.x)
@@ -984,6 +984,11 @@ func _process(delta: float) -> void:
 		charwin.setup(self, main)
 		skilltree.setup(self, main)
 	charwin.tick()
+	var cv: Node = main.get("charview") if main else null
+	if cv and panel == "bag" and cv.get("vp") == null:
+		_open_view()
+	elif cv and cv.get("vp") != null and not panel in ["bag", "char"]:
+		cv.call("close")
 	if mapv.ctl and not (panel in MAP_PANELS):
 		mapv.show_panel("", Rect2())
 	if _q_ctrl:
@@ -1962,7 +1967,16 @@ func _section(p: Vector2, w: float, title: String, col: Color) -> void:
 	draw_rect(Rect2(p, Vector2(4, 25)), col)
 	_txt(p + Vector2(10, 19), title, 13, col)
 
+const BAG_DOLL := 420.0      # lebar sisi kiri TAS (karakter dan perlengkapan)
+
+## Daerah isi tas, di kanan boneka perlengkapan.
+func _bag_area(s: Vector2) -> Rect2:
+	var r := _panel_rect(s)
+	return Rect2(r.position.x + BAG_DOLL, r.position.y, r.size.x - BAG_DOLL, r.size.y)
+
 func _panel_rect(s: Vector2) -> Rect2:
+	if panel == "bag":
+		return Rect2(24, 16, s.x - 48, s.y - 32)
 	var big := panel in ["ride", "frag"]
 	var w := minf(1230.0 if big else 900.0, s.x - (60.0 if big else 120.0))
 	var h := minf(672.0 if big else 560.0, s.y - (36.0 if big else 80.0))
@@ -2098,11 +2112,11 @@ func open_bag_sell() -> void:
 	bag_swap = ""
 
 func _bag_cap_rect(s: Vector2) -> Rect2:
-	var r := _panel_rect(s)
+	var r := _bag_area(s)
 	return Rect2(r.position.x + 404, r.position.y + 12, 132, 34)
 
 func _bag_pick_rect(s: Vector2) -> Rect2:
-	var r := _panel_rect(s)
+	var r := _bag_area(s)
 	return Rect2(r.position.x + 546, r.position.y + 12, minf(210, r.size.x - 616), 34)
 
 func _bag_filter_rect(s: Vector2, i: int) -> Rect2:
@@ -2130,7 +2144,7 @@ func _bag_toggle_filter(rar: String) -> void:
 			bag_marks[str(e["id"])] = true
 
 func _bag_confirm_rect(s: Vector2, k: int) -> Rect2:
-	var c := _panel_rect(s).get_center()
+	var c := _bag_area(s).get_center()
 	return Rect2(c.x + (-190.0 if k == 0 else 10.0), c.y + 34, 180, 46)
 
 const CONSUM := ["POTION", "ETHER", "ELIXIR", "TONIC", "SCROLL"]
@@ -2140,7 +2154,7 @@ func _bag_icon(id: String, kind: String, slot := "") -> String:
 		var ik := Bridge.gear_icon(id)
 		if ik != "":
 			return ik
-		return {"WEAPON": "slot_weapon", "ARMOR": "slot_armor", "HEAD": "slot_head", "BOOTS": "slot_boots", "SHIELD": "slot_shield", "ACCESSORY": "slot_ring"}.get(slot, "slot_ring")
+		return Bridge.slot_icon(slot)
 	if kind == "SPACE":
 		return "eq_spacering"
 	if kind == "SCROLL":
@@ -2194,7 +2208,7 @@ func _bag_entries() -> Array:
 	return out
 
 func _bag_grid(s: Vector2) -> Rect2:
-	var r := _panel_rect(s)
+	var r := _bag_area(s)
 	return Rect2(r.position.x + 18, r.position.y + 100, r.size.x * 0.6 - 18, r.size.y - 150)
 
 func _bag_cols(s: Vector2) -> int:
@@ -2210,7 +2224,7 @@ func _bag_cell(s: Vector2, i: int) -> Rect2:
 	return Rect2(g.position.x + (i % c) * cw + 3, g.position.y + (i / c) * 84.0 + 3, cw - 6, 78)
 
 func _bag_tab_rect(s: Vector2, i: int) -> Rect2:
-	var r := _panel_rect(s)
+	var r := _bag_area(s)
 	return Rect2(r.position.x + 18 + i * 132, r.position.y + 56, 124, 34)
 
 func _bag_nav(s: Vector2, dir: int) -> Rect2:
@@ -2218,7 +2232,7 @@ func _bag_nav(s: Vector2, dir: int) -> Rect2:
 	return Rect2(g.position.x + (0.0 if dir < 0 else g.size.x - 70), g.end.y + 8, 70, 32)
 
 func _bag_detail(s: Vector2) -> Rect2:
-	var r := _panel_rect(s)
+	var r := _bag_area(s)
 	var g := _bag_grid(s)
 	return Rect2(g.end.x + 14, r.position.y + 56, r.end.x - g.end.x - 32, r.size.y - 74)
 
@@ -2239,7 +2253,7 @@ func _bag_selected(list: Array) -> Dictionary:
 var bag_where := "bag"      # "bag" = tas biasa, "ring" = Space Ring
 
 func _bag_where_rect(s: Vector2, i: int) -> Rect2:
-	var r := _panel_rect(s)
+	var r := _bag_area(s)
 	return Rect2(r.position.x + 18 + i * 74, r.position.y + 12, 68 if i == 0 else 142, 34)
 
 ## Dua pilihan di bawah daftar Space Ring: tempat simpan utama dan senjata ikut disembunyikan.
@@ -2253,6 +2267,9 @@ func _bag_move_rect(s: Vector2) -> Rect2:
 	return Rect2(d.position.x + 14, d.end.y - 172, d.size.x - 28, 36)
 
 func _draw_bag(s: Vector2, r: Rect2) -> void:
+	draw_line(Vector2(r.position.x + BAG_DOLL - 4, r.position.y + 14), Vector2(r.position.x + BAG_DOLL - 4, r.end.y - 14), Color(UI_LINE, 0.3), 1.2)
+	_draw_doll(s, _bag_slot_of(bag_sel))
+	r = _bag_area(s)
 	var list := _bag_entries()
 	var per := _bag_cols(s) * _bag_rows(s)
 	var pages := maxi(1, int(ceil(float(list.size()) / float(per))))
@@ -2273,7 +2290,7 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 	draw_rect(cr, Color(0.08, 0.13, 0.22, 0.95))
 	draw_rect(Rect2(cr.position, Vector2(cr.size.x * clampf(float(used) / float(maxi(cap, 1)), 0.0, 1.0), cr.size.y)), Color(0.75, 0.22, 0.2, 0.55) if used >= cap else Color(0.55, 0.40, 0.95, 0.5) if in_r else Color(0.25, 0.55, 0.85, 0.45))
 	draw_rect(cr, Color(UI_LINE.r, UI_LINE.g, UI_LINE.b, 0.6), false, 1.2)
-	_txt(cr.position + Vector2(0, 24), "%d/%d  ＋" % [used, cap] if int(main.call("bag_up_cost")) > 0 and not in_r else "%d/%d" % [used, cap], 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+	_txt(cr.position + Vector2(0, 24), "%d/%d  +" % [used, cap] if int(main.call("bag_up_cost")) > 0 and not in_r else "%d/%d" % [used, cap], 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
 	_pill(_bag_pick_rect(s), Bridge.t("PILIH BANYAK"), bag_pick)
 	for i in BAG_TABS.size():
 		_pill(_bag_tab_rect(s, i), Bridge.t(str(BAG_TABS[i][1])), bag_tab == str(BAG_TABS[i][0]))
@@ -2342,7 +2359,7 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 	var kl: String = {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan", "SPACE": "Space Ring", "ETHER": "Konsumsi", "ELIXIR": "Konsumsi", "TONIC": "Konsumsi", "SCROLL": "Konsumsi"}.get(kind, kind)
 	var sub := Bridge.t(kl)
 	if kind == "GEAR":
-		sub += " · " + Bridge.t({"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}.get(str(sel["slot"]), str(sel["slot"])))
+		sub += " · " + Bridge.slot_name(str(sel["slot"]))
 		if str(sel["rarity"]) != "":
 			sub += " · " + str(sel["rarity"]).capitalize()
 	_txt(d.position + Vector2(108, 64), sub, 13, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
@@ -2419,7 +2436,7 @@ func _draw_bag_pick(s: Vector2, d: Rect2, list: Array) -> void:
 func _draw_bag_ask(s: Vector2) -> void:
 	if bag_ask.is_empty():
 		return
-	var pr := _panel_rect(s)
+	var pr := _bag_area(s)
 	draw_rect(pr, Color(0, 0, 0, 0.6))
 	var c := pr.get_center()
 	var box := Rect2(c.x - 230, c.y - 90, 460, 186)
@@ -2456,7 +2473,36 @@ func _ring_move(l: Array) -> void:
 	if not l.is_empty():
 		main.call("ring_cmd", "out" if bag_where == "ring" else "in", ",".join(l.map(func(e): return str(e["id"]))))
 
+## Slot tempat barang ini sedang dipakai ("" = tidak dipakai).
+func _bag_slot_of(id: String) -> String:
+	var eq: Dictionary = main.call("worn")
+	for sl in eq:
+		if str(eq[sl]) == id and id != "":
+			return str(sl)
+	return ""
+
 func _bag_press(s: Vector2, p: Vector2) -> void:
+	if bag_ask.is_empty():
+		var hit := _doll_press(s, p)
+		if hit == "-":
+			return
+		if hit == "WINGS":
+			toast(Bridge.t("Sayap terbuka di God Tier"))
+			return
+		if hit != "":
+			# buka barang di slot itu pada daftar perlengkapan
+			bag_pick = false
+			bag_where = "bag"
+			bag_tab = "gear"
+			bag_page = 0
+			var gid := str((main.call("worn") as Dictionary).get(hit, ""))
+			var l := _bag_entries()
+			for i in l.size():
+				if str(l[i]["id"]) == gid or gid == "" and str(l[i]["slot"]) == ("RING" if hit == "RING2" else hit):
+					bag_sel = str(l[i]["id"])
+					bag_page = i / maxi(1, _bag_cols(s) * _bag_rows(s))
+					break
+			return
 	if not bag_ask.is_empty():
 		var act: Callable = bag_ask["do"]
 		if _bag_confirm_rect(s, 0).has_point(p):
@@ -2567,7 +2613,7 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 			main.get("player").call("use_item", str(sel["id"]))
 		elif kind == "GEAR":
 			if bool(sel["worn"]):
-				main.call("unequip_slot", str(sel["slot"]))
+				main.call("unequip_slot", _bag_slot_of(str(sel["id"])))
 			else:
 				main.call("equip_item", str(sel["id"]))
 		return
@@ -2606,7 +2652,7 @@ func _ride_info(s: Vector2) -> Rect2:
 	var r := _panel_rect(s)
 	return Rect2(r.position.x + 326, r.position.y + 100, r.size.x - 344, r.size.y - 114)
 
-const PET_SLOTS := [["COLLAR", "Kalung"], ["ARMOR", "Zirah"], ["CHARM", "Jimat"]]
+const PET_SLOTS := [["COLLAR", "Kalung Pet"], ["ARMOR", "Zirah"], ["CHARM", "Jimat"]]
 const PET_TYPE := {"ATTACK": "Serangan", "AREA": "Area", "STUN": "Pusing", "SLOW": "Lambat", "HEAL": "Pulih HP", "MANA": "Pulih MP", "ATK_UP": "ATK naik", "DEF_UP": "DEF naik"}
 var pet_pick := ""         # slot perlengkapan pet yang daftar gantinya terbuka
 var pet_slot := 0          # slot skill pet yang sedang diisi
@@ -3251,10 +3297,8 @@ func _panel_press(p: Vector2) -> bool:
 # Jendela KARAKTER (gaya MMO): tab Karakter (perlengkapan + status), Skill, Party
 # ===========================================================================
 
-const SLOT_ORDER_L := ["HEAD", "ARMOR", "BOOTS"]
-const SLOT_ORDER_R := ["WEAPON", "SHIELD", "ACCESSORY"]
-const SLOT_NAME := {"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}
-const SLOT_ICON := {"HEAD": "slot_head_g", "ARMOR": "slot_armor_g", "BOOTS": "slot_boots_g", "SHIELD": "slot_shield_g", "ACCESSORY": "slot_ring_g"}
+const SLOT_ORDER_L := ["HEAD", "PAULDRON", "ARMOR", "GLOVES", "BOOTS", "WINGS"]
+const SLOT_ORDER_R := ["WEAPON", "SHIELD", "ACCESSORY", "EARRING", "RING", "RING2"]
 const RARITY_COL := {"COMMON": Color(0.85, 0.88, 0.9), "RARE": Color(0.4, 0.75, 1.0), "EPIC": Color(0.75, 0.45, 1.0), "LEGENDARY": Color(1.0, 0.7, 0.2), "MYTH": Color(1.0, 0.35, 0.35), "GOD": Color(1.0, 0.95, 0.5)}
 const TABS := [["char", "KARAKTER"], ["skill", "SKILL"], ["party", "PARTY"]]
 const STAT_KEYS := ["STR", "AGI", "VIT", "INT", "DEX", "LUK"]
@@ -3270,28 +3314,116 @@ func _win_close(s: Vector2) -> Rect2:
 	var r := _win_rect(s)
 	return Rect2(r.end.x - 58, r.position.y + 8, 46, 42)
 
-func _view_rect(s: Vector2) -> Rect2:
+## Daerah boneka perlengkapan: kiri jendela KARAKTER, atau sisi kiri TAS.
+func _doll(s: Vector2) -> Rect2:
+	if panel == "bag":
+		var b := _panel_rect(s)
+		return Rect2(b.position.x + 12, b.position.y + 10, BAG_DOLL - 18, b.size.y - 20)
 	var r := _win_rect(s)
-	return Rect2(r.position.x + 140, r.position.y + 62, 300, r.size.y - 80)
+	return Rect2(r.position.x + 16, r.position.y + 62, 556, r.size.y - 72)
 
 func _slot_rect(s: Vector2, slot: String) -> Rect2:
-	var r := _win_rect(s)
+	var a := _doll(s)
+	var step := a.size.y / 6.0
+	var h := minf(82.0, step - 22.0)
 	var li := SLOT_ORDER_L.find(slot)
-	var ri := SLOT_ORDER_R.find(slot)
-	var h := minf(100.0, (r.size.y - 110) / 3.0 - 26.0)
-	if li >= 0:
-		return Rect2(r.position.x + 26, r.position.y + 76 + li * (h + 30), h, h)
-	return Rect2(r.position.x + 456, r.position.y + 76 + ri * (h + 30), h, h)
+	var i := li if li >= 0 else SLOT_ORDER_R.find(slot)
+	var pad := 14.0 if panel == "bag" else 24.0
+	return Rect2(a.position.x + pad if li >= 0 else a.end.x - pad - h, a.position.y + 4 + i * step, h, h)
 
-## Bagian zirah yang bisa ditampilkan / disembunyikan (hanya tampilan, status tetap berlaku).
-const HIDE_PARTS := [["HEAD", "Helm", "HEAD"], ["ARMOR", "Zirah", "ARMOR"], ["PAULDRON", "Pauldron", "ARMOR"], ["BOOTS", "Sepatu", "BOOTS"],
-	["GLOVES", "Sarung Tangan", "ARMOR"], ["CAPE", "Jubah", "ARMOR"], ["SHIELD", "Perisai", "SHIELD"]]
+func _view_rect(s: Vector2) -> Rect2:
+	var l := _slot_rect(s, "HEAD")
+	var r := _slot_rect(s, "WEAPON")
+	var a := _doll(s)
+	return Rect2(l.end.x + 8, a.position.y, r.position.x - l.end.x - 16, a.size.y)
 
-func _hide_rect(s: Vector2, i: int) -> Rect2:
+## Bagian yang bisa disembunyikan (hanya tampilan): ikon mata di sudut kotaknya. Jubah punggung ikut kotak zirah.
+const EYES := ["HEAD", "PAULDRON", "ARMOR", "GLOVES", "BOOTS", "SHIELD"]
+
+func _eye_rect(s: Vector2, slot: String) -> Rect2:
+	var r := _slot_rect(s, "ARMOR" if slot == "CAPE" else slot)
+	return Rect2(r.end.x - 25, r.end.y - 21, 28, 24) if slot == "CAPE" else Rect2(r.position.x - 3, r.position.y - 3, 28, 24)
+
+## Mata terbuka = tampak; mata disilang = disembunyikan.
+func _draw_eye(r: Rect2, open: bool, cape := false) -> void:
+	var c := r.get_center()
+	var col := Color(0.62, 1.0, 0.75) if open else Color(1.0, 0.55, 0.5)
+	_round(self, r, Color(0.02, 0.05, 0.10, 0.92), Color(col, 0.8), 7)
+	if cape:
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-4, -8), c + Vector2(4, -8), c + Vector2(8, 8), c + Vector2(0, 5), c + Vector2(-8, 8)]), col)
+	else:
+		var up := PackedVector2Array()
+		var dn := PackedVector2Array()
+		for i in 13:
+			var t := i / 12.0
+			up.append(c + Vector2(lerpf(-9.0, 9.0, t), -5.6 * sin(t * PI)))
+			dn.append(c + Vector2(lerpf(-9.0, 9.0, t), 5.6 * sin(t * PI)))
+		draw_polyline(up, col, 1.8, true)
+		draw_polyline(dn, col, 1.8, true)
+		draw_circle(c, 2.9, col)
+	if not open:
+		draw_line(c + Vector2(-9, 8), c + Vector2(9, -8), Color(0.02, 0.05, 0.10), 4.5, true)
+		draw_line(c + Vector2(-9, 8), c + Vector2(9, -8), col, 2.0, true)
+
+## Sentuhan di boneka perlengkapan. Kembaliannya nama slot yang diketuk ("" = tidak ada, "-" = sudah ditangani).
+func _doll_press(s: Vector2, p: Vector2) -> String:
+	var eq: Dictionary = main.call("worn")
+	for sl in EYES + ["CAPE"]:
+		if str(eq.get("ARMOR" if sl == "CAPE" else sl, "")) != "" and _eye_rect(s, sl).grow(5.0).has_point(p):
+			main.call("toggle_hide", sl)
+			return "-"
+	for sl in SLOT_ORDER_L + SLOT_ORDER_R:
+		if _slot_rect(s, sl).has_point(p):
+			return sl
+	return ""
+
+## Model 3D di tengah dan dua belas kotak perlengkapan di kiri dan kanannya.
+func _draw_doll(s: Vector2, picked: String) -> void:
 	var vr := _view_rect(s)
-	var n := 4 if i < 4 else 3
-	var w := (vr.size.x - (n - 1) * 3.0) / n
-	return Rect2(vr.position.x + (i if i < 4 else i - 4) * (w + 3.0), vr.end.y - 58.0 + (0.0 if i < 4 else 31.0), w, 28.0)
+	for k in 10:
+		var t := float(k) / 9.0
+		draw_circle(vr.get_center() + Vector2(0, 10), vr.size.x * 0.5 * (1.0 - t * 0.7), Color(0.25, 0.5, 0.9, 0.05))
+	var cv: Node = main.get("charview")
+	var tex: Texture2D = cv.call("texture") if cv else null
+	if tex:
+		var h := minf(vr.size.y, (vr.size.x + 90.0) * 640.0 / 512.0)
+		var w := h * 512.0 / 640.0
+		draw_texture_rect(tex, Rect2(vr.get_center().x - w * 0.5, vr.get_center().y - h * 0.5, w, h), false)
+	_txt(Vector2(vr.position.x, vr.end.y - 6), Bridge.t("geser untuk memutar"), 11, Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, vr.size.x)
+	var eq: Dictionary = main.call("worn")
+	var hidden: Array = main.call("hidden_gear")
+	for slot in SLOT_ORDER_L + SLOT_ORDER_R:
+		var sr := _slot_rect(s, slot)
+		var gid := str(eq.get(slot, ""))
+		var g := _gear_def(gid)
+		var has := not g.is_empty()
+		var rc: Color = RARITY_COL.get(str(g.get("rarity", "COMMON")), Color(0.6, 0.7, 0.8)) if has else Color(0.45, 0.55, 0.65)
+		_glass_box(sr, rc, picked == slot)
+		var icn := Bridge.gear_icon(gid) if has else ""
+		var it := _icon((icn if icn != "" else Bridge.slot_icon(slot)) + "_g")
+		if it:
+			draw_texture_rect(it, sr.grow(-sr.size.x * 0.13), false, Color(1, 1, 1, 0.95 if has else 0.20))
+		if slot == "WINGS" and not bool(Bridge.session.get("god", false)):
+			_draw_lock(sr.get_center())
+		elif slot == "SHIELD" and not has and main.call("two_handed"):
+			_txt(Vector2(sr.position.x, sr.get_center().y + 10), "✕", 30, Color(1.0, 0.55, 0.5, 0.85), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
+		if charwin.better(slot):
+			_round(self, Rect2(sr.end.x - 24, sr.position.y + 3, 21, 19), Color(0.16, 0.55, 0.28, 0.95), Color(0.6, 1.0, 0.7), 6)
+			_txt(Vector2(sr.end.x - 24, sr.position.y + 18), "▲", 11, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 21)
+		if has and slot in EYES:
+			_draw_eye(_eye_rect(s, slot), not hidden.has(slot))
+		if has and slot == "ARMOR":
+			_draw_eye(_eye_rect(s, "CAPE"), not hidden.has("CAPE"), true)
+		var nm := str(g.get("name", "")) if has else Bridge.slot_name(slot)
+		# kualitas sudah terlihat dari warnanya, jadi namanya dipendekkan
+		nm = nm.trim_prefix(str(g.get("rarity", "-")).capitalize() + " ")
+		_txt(Vector2(sr.position.x - 20, sr.end.y + 14), nm, 11, rc if has else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x + 40)
+
+func _draw_lock(c: Vector2) -> void:
+	draw_circle(c, 17, Color(0.02, 0.05, 0.10, 0.85))
+	draw_arc(c + Vector2(0, -3), 6.0, PI, TAU, 14, GOLD, 2.6, true)
+	_round(self, Rect2(c.x - 9, c.y - 3, 18, 13), GOLD, Color(0, 0, 0, 0), 3)
+	draw_circle(c + Vector2(0, 3), 2.2, Color(0.2, 0.12, 0.0))
 
 func _info_x(s: Vector2) -> float:
 	return _win_rect(s).position.x + 590
@@ -3343,47 +3475,7 @@ func _gear_def(id: String) -> Dictionary:
 	return {}
 
 func _draw_tab_char(s: Vector2, p: Node3D) -> void:
-	var r := _win_rect(s)
-	var vr := _view_rect(s)
-	# lingkaran cahaya di belakang model
-	for k in 10:
-		var t := float(k) / 9.0
-		draw_circle(vr.get_center() + Vector2(0, 10), vr.size.x * 0.5 * (1.0 - t * 0.7), Color(0.25, 0.5, 0.9, 0.05))
-	var cv: Node = main.get("charview")
-	var tex: Texture2D = cv.call("texture") if cv else null
-	if tex:
-		var h := vr.size.y - 56.0
-		var w := h * 512.0 / 640.0
-		draw_texture_rect(tex, Rect2(vr.get_center().x - w * 0.5, vr.position.y, w, h), false)
-	_txt(Vector2(vr.position.x, vr.position.y + 10), Bridge.t("geser untuk memutar"), 11, Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, vr.size.x)
-	var eq = Bridge.session.get("equipped", {})
-	var hidden: Array = main.call("hidden_gear")
-	for slot in SLOT_ORDER_L + SLOT_ORDER_R:
-		var sr := _slot_rect(s, slot)
-		var gid := str(eq.get(slot, "")) if eq is Dictionary else ""
-		var g := _gear_def(gid)
-		var rc: Color = RARITY_COL.get(str(g.get("rarity", "COMMON")), Color(0.6, 0.7, 0.8)) if not g.is_empty() else Color(0.45, 0.55, 0.65)
-		_glass_box(sr, rc, _pick_slot == slot)
-		var icn := ("atk_" + str(p.get("cls")).to_lower() + "_g") if slot == "WEAPON" else str(SLOT_ICON.get(slot, "plus_g"))
-		if not g.is_empty() and Bridge.gear_icon(gid) != "":
-			icn = Bridge.gear_icon(gid) + "_g"
-		var it := _icon(icn)
-		if it:
-			draw_texture_rect(it, sr.grow(-sr.size.x * 0.14), false, Color(1, 1, 1, 0.95) if not g.is_empty() else Color(1, 1, 1, 0.25))
-		if slot == "SHIELD" and g.is_empty() and main.call("two_handed"):
-			_txt(Vector2(sr.position.x, sr.get_center().y + 10), "✕", 30, Color(1.0, 0.55, 0.5, 0.85), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
-		if charwin.better(slot):
-			_round(self, Rect2(sr.end.x - 28, sr.position.y + 4, 24, 22), Color(0.16, 0.55, 0.28, 0.95), Color(0.6, 1.0, 0.7), 7)
-			_txt(Vector2(sr.end.x - 28, sr.position.y + 21), "▲", 13, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 24)
-		var nm := str(g.get("name", "")) if not g.is_empty() else Bridge.t(str(SLOT_NAME[slot]))
-		_txt(Vector2(sr.position.x - 20, sr.end.y + 16), nm, 12, rc if not g.is_empty() else Color(1, 1, 1, 0.5), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x + 40)
-	for i in HIDE_PARTS.size():
-		var hr := _hide_rect(s, i)
-		var worn: bool = eq is Dictionary and str(eq.get(HIDE_PARTS[i][2], "")) != ""
-		var off := hidden.has(HIDE_PARTS[i][0])
-		draw_rect(hr, Color(0.05, 0.09, 0.16, 0.92))
-		draw_rect(hr, Color(1.0, 0.5, 0.5, 0.8) if off else Color(0.5, 1.0, 0.65, 0.8 if worn else 0.3), false, 1.5)
-		_txt(Vector2(hr.position.x, hr.position.y + 19), ("✕ " if off else "◉ ") + Bridge.t(str(HIDE_PARTS[i][1])), 10, Color(1, 0.7, 0.7) if off else Color(1, 1, 1, 0.95 if worn else 0.45), HORIZONTAL_ALIGNMENT_CENTER, hr.size.x)
+	_draw_doll(s, _pick_slot)
 	charwin.draw(_info_area(s), p, _pick_slot)
 
 func _info_area(s: Vector2) -> Rect2:
@@ -3484,16 +3576,14 @@ func _window_press(s: Vector2, p: Vector2) -> void:
 			_sel_skill = ""
 			return
 	if win_tab == "char":
-		for i in HIDE_PARTS.size():
-			if _hide_rect(s, i).has_point(p):
-				main.call("toggle_hide", HIDE_PARTS[i][0])
-				return
-		for slot in SLOT_ORDER_L + SLOT_ORDER_R:
-			if _slot_rect(s, slot).has_point(p):
-				_pick_slot = "" if _pick_slot == slot else slot
-				charwin.pick = ""
-				charwin.page = 0
-				return
+		var hit := _doll_press(s, p)
+		if hit == "-":
+			return
+		if hit != "":
+			_pick_slot = "" if _pick_slot == hit else hit
+			charwin.pick = ""
+			charwin.page = 0
+			return
 		charwin.press(p)
 	elif win_tab == "skill":
 		if not bag_ask.is_empty():

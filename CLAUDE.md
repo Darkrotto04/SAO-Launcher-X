@@ -444,6 +444,11 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - Branch skills: 3 per `ClassBranch` (rank 2-4, `ScrollSkill.branch`), fifth row of the skill tree. Summoner: `JobEffect.SUMMON` -> `main.summon_spirit` (Fire Spirit, Stone Golem, Phoenix, 40 s, `pet.gd` with `life`).
   Locked skills show the steps to the next class and a button to the class master (`tree.tabs[].up`).
 - Gather and find quests: `main._collect_step` walks from spot to spot, takes the items and then walks to the quest giver; also used by AUTO. Touching the stick cancels it.
+- Equipment slots (`EquipSlot`): HEAD, PAULDRON, ARMOR, GLOVES, BOOTS, WINGS (locked until God Tier, no items yet), WEAPON, SHIELD, ACCESSORY (necklace), EARRING, RING, RING2 (a place only: its items have slot RING).
+  Old accessories are split by `iconKey` in `ItemCatalog.all`; saved gear carries `SLOTS_MARK`. Names and pictures of helmets, pauldrons and gloves follow the wearer's class (`nameFor`, `iconFor`; Godot `Bridge.slot_name`, `slot_icon`).
+  A `gear_look` with key `hands` = the player: pauldrons and gloves need their own item; NPCs without it get them with the armour.
+- `hud._draw_doll` = character with 12 slots, used by the character window and by the left side of the bag. Visibility = eye icon on the slot (`EYES`, cape on the armour slot).
+- The area map always names the player's own class master (`mapview.gd`, id `master_<class>`).
 - `desk.gd` confirmation buttons have their own touch list `_hits["A"]` (the list "M" is cleared whenever the window redraws, so SELL did nothing before).
 
 ## Last released

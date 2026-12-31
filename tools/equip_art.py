@@ -356,6 +356,68 @@ def greaves(p):
     _boot(p, 58, "#b0bcc9", GOLD, "#4a5666", True)
 
 
+@pic()
+def pauldron(p):
+    for s in (-1, 1):
+        p.poly([(s * 14, -120), (s * 120, -168), (s * 212, -96), (s * 226, 20), (s * 196, 40), (s * 150, -20), (s * 60, -46)], "#aab8c8")
+        p.poly([(s * 60, -36), (s * 150, -10), (s * 200, 50), (s * 186, 116), (s * 130, 60), (s * 66, 30)], "#8c9aaa")
+        p.poly([(s * 72, 44), (s * 128, 76), (s * 166, 126), (s * 140, 176), (s * 84, 116)], "#73818f")
+        p.line([(s * 14, -120), (s * 120, -168), (s * 212, -96), (s * 226, 20)], 16, GOLD, True)
+    p.ball(0, -100, 34, GOLD)
+    p.ball(0, -100, 17, "#d8445a", True)
+
+
+@pic()
+def mantle(p):
+    p.poly([(-56, -170), (56, -170), (190, -70), (220, 90), (120, 60), (0, 130), (-120, 60), (-220, 90), (-190, -70)], "#4a5fae")
+    p.poly([(-56, -170), (0, -96), (56, -170), (92, -142), (0, -30), (-92, -142)], "#e8ecf6", True)
+    p.line([(-220, 86), (-120, 58), (0, 128), (120, 58), (220, 86)], 18, GOLD, True)
+    p.ball(0, -52, 26, GOLD)
+    p.ball(0, -52, 13, "#7fe0ff", True)
+
+
+def _hand(p, ox, main, cuff, metal):
+    p.poly([(ox - 66, 190), (ox - 54, 30), (ox + 54, 30), (ox + 66, 190)], cuff)
+    p.poly([(ox - 58, 40), (ox - 62, -70), (ox + 58, -70), (ox + 58, 40)], main)
+    for i, h in enumerate((148, 184, 172, 130)):
+        x = ox - 60 + i * 30
+        p.poly([(x, -60), (x, -h + 14), (x + 13, -h), (x + 26, -h + 14), (x + 26, -60)], main)
+    p.poly([(ox + 52, 24), (ox + 98, -36), (ox + 84, -76), (ox + 52, -40)], main)
+    p.rect(ox - 70, 168, ox + 70, 196, GOLD, True)
+    if metal:
+        for y in (-52, -20, 12):
+            p.rect(ox - 60, y, ox + 56, y + 9, "#5b6a7e", True)
+    else:
+        p.line([(ox - 40, 60), (ox + 40, 60)], 10, GOLD, True)
+
+
+@pic(-8)
+def gauntlet(p):
+    _hand(p, 0, "#b4c0cd", "#8c9aaa", True)
+
+
+@pic(-8)
+def gloves(p):
+    _hand(p, 0, "#7c4c2a", "#99623a", False)
+
+
+@pic()
+def hat(p):
+    p.ball(0, 116, 222, "#3b3f8e", ry=52)
+    p.poly([(-118, 112), (-52, -110), (34, -214), (92, -150), (56, -130), (118, 112)], "#5660c4")
+    p.poly([(-118, 112), (-100, 52), (102, 52), (118, 112)], GOLD, True)
+    p.star(10, 78, 30, "#fff6c8", True)
+
+
+@pic()
+def bandana(p):
+    p.poly([(-190, -40), (-120, -122), (0, -148), (120, -122), (190, -40), (176, 34), (0, -6), (-176, 34)], "#2f8a5a")
+    p.poly([(150, 6), (232, 60), (206, 176), (168, 96)], "#267049")
+    p.poly([(140, 16), (178, 90), (140, 190), (118, 92)], "#38a56c")
+    p.line([(-184, -30), (0, -72), (184, -30)], 12, GOLD, True)
+    p.ball(0, -76, 22, GOLD, True)
+
+
 # --------------------------------------------------------------------------- accessories
 @pic()
 def ring(p):
@@ -439,6 +501,8 @@ def spacering(p):
 
 
 ART = {
+    "eq_pauldron": (pauldron, "#26364c", "#e0ecff"), "eq_mantle": (mantle, "#2c3a68", "#d0d8ff"), "eq_gauntlet": (gauntlet, "#26364c", "#e0ecff"), "eq_gloves": (gloves, "#3e4a2e", "#ffd8a8"),
+    "eq_hat": (hat, "#2a2f66", "#d0d0ff"), "eq_bandana": (bandana, "#263f30", "#c8ffd8"),
     "eq_spacering": (spacering, "#1c2450", "#c8b8ff"),
     "eq_sword": (sword, "#33465f", "#cfe6ff"), "eq_greatsword": (greatsword, "#4a3a3a", "#ffe0c8"), "eq_rapier": (rapier, "#4e3a66", "#f0dcff"),
     "eq_axe": (axe, "#5a3826", "#ffd8b0"), "eq_hammer": (hammer, "#4a4036", "#ffe6c0"), "eq_dagger": (dagger, "#3d2c58", "#d9c2ff"),

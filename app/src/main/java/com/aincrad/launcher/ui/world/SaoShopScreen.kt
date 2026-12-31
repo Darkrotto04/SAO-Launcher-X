@@ -285,7 +285,7 @@ private fun EquipGridTab(character: CharacterState, tiers: IntRange, onBuy: (Str
         Spacer(Modifier.height(4.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item { FilterChip("All", slot == null) { slot = null } }
-            items(EquipSlot.entries) { s -> FilterChip(s.label, slot == s) { slot = s } }
+            items(EquipSlot.entries.filter { it != EquipSlot.RING2 && it != EquipSlot.WINGS }) { s -> FilterChip(s.label, slot == s) { slot = s } }
         }
         Spacer(Modifier.height(6.dp))
         val list = (if (tier == 0) ItemCatalog.goldShop else ItemCatalog.tierItems(tier))
@@ -510,7 +510,7 @@ private fun EquipmentTab(character: CharacterState, items: List<ItemDef>, premiu
     Column {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item { FilterChip("All", slot == null) { slot = null } }
-            items(EquipSlot.entries) { s -> FilterChip(s.label, slot == s) { slot = s } }
+            items(EquipSlot.entries.filter { it != EquipSlot.RING2 && it != EquipSlot.WINGS }) { s -> FilterChip(s.label, slot == s) { slot = s } }
         }
         Spacer(Modifier.height(6.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -550,7 +550,7 @@ private fun TieredEquipmentTab(character: CharacterState, tiers: IntRange, onBuy
         Spacer(Modifier.height(6.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item { FilterChip("All", slot == null) { slot = null } }
-            items(EquipSlot.entries) { s -> FilterChip(s.label, slot == s) { slot = s } }
+            items(EquipSlot.entries.filter { it != EquipSlot.RING2 && it != EquipSlot.WINGS }) { s -> FilterChip(s.label, slot == s) { slot = s } }
         }
         Spacer(Modifier.height(6.dp))
         if (tier > 0) {

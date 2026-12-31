@@ -1164,7 +1164,7 @@ func toggle_hide(slot: String) -> void:
 	Bridge.report_event({"hide": {"slot": slot, "on": on}})
 	charview.call("set_hidden", h)
 	player.call("apply_hidden", h)
-	hud.toast((Bridge.t("Disembunyikan") if on else Bridge.t("Ditampilkan")) + ": " + Bridge.t({"HEAD": "Helm", "SHIELD": "Tangan Kiri", "ARMOR": "Zirah", "PAULDRON": "Pauldron", "GLOVES": "Sarung Tangan", "BOOTS": "Sepatu", "CAPE": "Jubah"}.get(slot, slot)))
+	hud.toast((Bridge.t("Disembunyikan") if on else Bridge.t("Ditampilkan")) + ": " + Bridge.slot_name(slot))
 	_bake_portrait.call_deferred()
 
 func equip_item(id: String, at := "") -> void:
@@ -1181,6 +1181,11 @@ func equip_item(id: String, at := "") -> void:
 	if not (eq is Dictionary):
 		eq = {}
 	var slot := "SHIELD" if at == "SHIELD" else str(g["slot"])
+	if slot == "RING":
+		slot = at if at in ["RING", "RING2"] else "RING2" if str(eq.get("RING", "")) != "" and str(eq.get("RING2", "")) == "" else "RING"
+		var twin := "RING2" if slot == "RING" else "RING"
+		if str(eq.get(twin, "")) == id:
+			eq.erase(twin)
 	if slot == "SHIELD":
 		var why := left_block(g)
 		if why != "":
@@ -1345,7 +1350,7 @@ func optimize_gear() -> void:
 	var eq := worn()
 	var old := derive(eq)
 	var n := 0
-	for slot in ["WEAPON", "HEAD", "ARMOR", "SHIELD", "BOOTS", "ACCESSORY"]:
+	for slot in ["WEAPON", "HEAD", "PAULDRON", "ARMOR", "GLOVES", "SHIELD", "BOOTS", "ACCESSORY", "EARRING", "RING", "RING2"]:
 		var best := best_gear(slot)
 		if best.is_empty() or str(best["id"]) == str(eq.get(slot, "")):
 			continue
@@ -1370,7 +1375,27 @@ func optimize_gear() -> void:
 func best_gear(slot: String) -> Dictionary:
 	if slot == "WEAPON" or slot == "SHIELD":
 		return best_hands()[0 if slot == "WEAPON" else 1]
+	if slot == "RING" or slot == "RING2":
+		return best_ring(slot)
 	return _best(slot)
+
+## Dua cincin terbaik untuk dua tempat; cincin yang sudah terpasang dan masih termasuk dua terbaik dibiarkan.
+func best_ring(slot: String) -> Dictionary:
+	var l := []
+	for g in Bridge.session.get("gear", []):
+		if g is Dictionary and str(g.get("slot", "")) == "RING" and bool(g.get("usable", true)):
+			l.append(g)
+	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("score", 0)) > int(b.get("score", 0)))
+	l = l.slice(0, 2)
+	var cur := str(worn().get(slot, ""))
+	var other := str(worn().get("RING2" if slot == "RING" else "RING", ""))
+	for g in l:
+		if str(g["id"]) == cur:
+			return g
+	for g in l:
+		if str(g["id"]) != other:
+			return g
+	return {}
 
 func _best(slot: String) -> Dictionary:
 	var best := {}
@@ -1447,7 +1472,7 @@ func unequip_slot(slot: String) -> void:
 		recalc_gear_stats()
 		_sync_t = 0.4
 		_refresh_gear_look()
-		hud.feed(Bridge.t("Dilepas") + ": " + Bridge.t({"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}.get(slot, slot)))
+		hud.feed(Bridge.t("Dilepas") + ": " + Bridge.slot_name(slot))
 
 ## Pasang skill [id] ke slot i (id kosong = lepas). Slot lain yang memakai skill sama ditukar.
 ## Pasang skill di slot i kelompok aktif (id "" = lepas). Satu skill hanya boleh di satu slot: bila sudah

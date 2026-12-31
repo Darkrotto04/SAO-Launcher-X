@@ -96,6 +96,11 @@ class ArtSpec(
                     has("aegis", "tower") -> ArtKind.TOWER
                     else -> ArtKind.KITE
                 }
+                EquipSlot.PAULDRON -> ArtKind.PLATE
+                EquipSlot.GLOVES -> ArtKind.GREAVES
+                EquipSlot.EARRING -> ArtKind.EARRING
+                EquipSlot.RING, EquipSlot.RING2 -> ArtKind.RING
+                EquipSlot.WINGS -> ArtKind.WINGED_BOOTS
                 EquipSlot.ACCESSORY -> when {
                     has("pendant", "amulet", "necklace", "kalung") -> ArtKind.AMULET
                     has("earring", "anting") -> ArtKind.EARRING

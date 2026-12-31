@@ -335,7 +335,7 @@ static func make(v: Node3D, sk: Skeleton3D, key: String, look: Dictionary, cls: 
 	var cloth := cls in ["MAGE", "CLERIC", "CASTER", "HEALER"]
 	var female := key.contains("body_f")
 	for part in PARTS:
-		var slot: String = "ARMOR" if part in ["PAULDRON", "GLOVES"] else part
+		var slot: String = "ARMOR" if part in ["PAULDRON", "GLOVES"] and not look.has("hands") else part      # NPC: ikut zirah
 		if not look.has(slot):
 			continue
 		var r := str(look[slot])

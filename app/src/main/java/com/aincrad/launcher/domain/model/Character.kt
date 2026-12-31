@@ -22,6 +22,16 @@ enum class EquipSlot(val label: String) {
     SHIELD("Shield"),
     ACCESSORY("Accessory"),
     BOOTS("Boots"),
+    PAULDRON("Pauldron"),
+    GLOVES("Gloves"),
+    EARRING("Earring"),
+    RING("Ring"),
+
+    /** Cincin kedua: tempat pakai saja, barangnya tetap bertipe [RING]. */
+    RING2("Ring 2"),
+
+    /** Sayap: terbuka di God Tier. */
+    WINGS("Wings"),
 }
 
 /** Kualitas material. MYTH & GOD hanya muncul di tier tinggi. */
@@ -100,6 +110,8 @@ object ItemCatalog {
         ItemDef("novice_robe", "Novice Robe", EquipSlot.ARMOR, Rarity.COMMON, 1, defense = 3, bonus = mapOf(StatType.INT to 2), description = "Jubah kain penyihir pemula.", price = 140),
         ItemDef("apprentice_orb", "Apprentice Orb", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.INT to 2), description = "Orb kristal penguat mantra.", price = 150),
         ItemDef("novice_quiver", "Novice Quiver", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.DEX to 2), description = "Tabung panah kulit.", price = 150),
+        ItemDef("novice_pauldron", "Novice Pauldron", EquipSlot.PAULDRON, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.VIT to 1), description = "Pelindung bahu sederhana.", price = 120),
+        ItemDef("novice_gloves", "Novice Gloves", EquipSlot.GLOVES, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.DEX to 1), description = "Sarung tangan kerja yang nyaman.", price = 120),
         // ---------------- Shield ----------------
         ItemDef("bronze_buckler", "Bronze Buckler", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 4, description = "Perisai kecil perunggu.", price = 150),
         ItemDef("knight_shield", "Knight Shield", EquipSlot.SHIELD, Rarity.RARE, 10, defense = 11, bonus = mapOf(StatType.VIT to 3), description = "Perisai ksatria berlambang salib.", price = 2_500),
@@ -115,7 +127,14 @@ object ItemCatalog {
         ItemDef("phoenix_boots", "Phoenix Boots", EquipSlot.BOOTS, Rarity.LEGENDARY, 20, defense = 10, bonus = mapOf(StatType.AGI to 8), description = "Jejak api yang tak pernah padam.", diamondPrice = 480),
     )
 
-    val all: List<ItemDef> = classic + GearTiers.generate() + UniqueItems.all
+    /** Aksesori lama dibagi menurut bentuknya: cincin, anting, sisanya (kalung dan jimat) tetap ACCESSORY. */
+    val all: List<ItemDef> = (classic + GearTiers.generate() + UniqueItems.all).map {
+        if (it.slot != EquipSlot.ACCESSORY) it else when (it.iconKey()) {
+            "eq_ring" -> it.copy(slot = EquipSlot.RING)
+            "eq_earring" -> it.copy(slot = EquipSlot.EARRING)
+            else -> it
+        }
+    }
 
     private val byId = all.associateBy { it.id }
 
@@ -142,8 +161,8 @@ object ItemCatalog {
     /** Item awal yang dimiliki pemain baru. */
     val starterItems = listOf("iron_sword", "cloth_hood", "leather_coat", "bronze_buckler", "silver_ring", "travel_boots")
 
-    val goldShop: List<ItemDef> get() = classic.filter { it.price > 0 }
-    val premiumShop: List<ItemDef> get() = classic.filter { it.diamondPrice > 0 }
+    val goldShop: List<ItemDef> get() = all.filter { it.tier == 0 }.filter { it.price > 0 }
+    val premiumShop: List<ItemDef> get() = all.filter { it.tier == 0 }.filter { it.diamondPrice > 0 }
 }
 
 
@@ -192,6 +211,8 @@ object GearTiers {
         GearBase("ring", "Ring", EquipSlot.ACCESSORY, 0, 0, mapOf(StatType.LUK to 2, StatType.INT to 1), "Cincin bertuah."),
         GearBase("amulet", "Amulet", EquipSlot.ACCESSORY, 0, 1, mapOf(StatType.VIT to 1, StatType.INT to 2), "Kalung pelindung jiwa."),
         GearBase("earring", "Earring", EquipSlot.ACCESSORY, 0, 0, mapOf(StatType.DEX to 2, StatType.LUK to 1), "Anting penajam indra."),
+        GearBase("pauldron", "Pauldron", EquipSlot.PAULDRON, 0, 3, mapOf(StatType.VIT to 1), "Pelindung bahu."),
+        GearBase("gloves", "Gloves", EquipSlot.GLOVES, 1, 2, mapOf(StatType.DEX to 1), "Pelindung tangan."),
         GearBase("boots", "Boots", EquipSlot.BOOTS, 0, 2, mapOf(StatType.AGI to 2), "Sepatu perjalanan."),
     )
 
@@ -737,6 +758,8 @@ fun CharacterState.bestLoadout(): Map<EquipSlot, ItemDef> {
         ownedFor(slot).filter { it.requiredLevel <= level && canUse(it) }.maxByOrNull { it.scoreFor(this) }?.let { slot to it }
     }.toMap()
     // kedua tangan dinilai bersama: pedang besar sendirian, atau senjata satu tangan + tangan kiri
+    val rings = ownedFor(EquipSlot.RING).filter { it.requiredLevel <= level && canUse(it) }.sortedByDescending { it.scoreFor(this) }.take(2)
+    val ringSet = listOf(EquipSlot.RING, EquipSlot.RING2).zip(rings).toMap()
     val arms = ownedFor(EquipSlot.WEAPON).filter { it.requiredLevel <= level && canUse(it) }
     val left = best[EquipSlot.SHIELD]
     val pair = arms.map { w ->
@@ -747,6 +770,6 @@ fun CharacterState.bestLoadout(): Map<EquipSlot, ItemDef> {
             else -> left
         }
         Triple(w, l, w.scoreFor(this) + (l?.let { if (it.slot == EquipSlot.WEAPON) it.scoreFor(this) / 2 else it.scoreFor(this) } ?: 0))
-    }.maxByOrNull { it.third } ?: return best
-    return best - EquipSlot.SHIELD + (EquipSlot.WEAPON to pair.first) + listOfNotNull(pair.second?.let { EquipSlot.SHIELD to it })
+    }.maxByOrNull { it.third } ?: return best + ringSet
+    return best - EquipSlot.SHIELD + (EquipSlot.WEAPON to pair.first) + listOfNotNull(pair.second?.let { EquipSlot.SHIELD to it }) + ringSet
 }

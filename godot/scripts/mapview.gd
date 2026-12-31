@@ -365,6 +365,13 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 		for e in nm.get("entries"):
 			var mk := str(e["mark"])
 			var ep: Vector2 = at.call(e["pos"])
+			# guru kelas pemain selalu terlihat bersama namanya, supaya mudah dicari saat mau naik kelas
+			var guru := str(e["id"]) == "master_" + str(Bridge.session.get("cls", "")).to_lower()
+			if guru and big and area_clip.has_point(ep):
+				ci.draw_circle(ep, 15.0, Color(GOLD, 0.35))
+				if mk == "":
+					ci.draw_circle(ep, 6.0, GOLD)
+				_label(ci, ep + Vector2(0, 27), str(e["name"]), 14, GOLD.lightened(0.3))
 			if mk == "" or not area_clip.has_point(ep):
 				continue
 			if e.has("door"):
@@ -374,7 +381,7 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 			ci.draw_circle(ep, ms * 0.5, Color(0.02, 0.04, 0.08, 0.85))
 			ci.draw_arc(ep, ms * 0.5, 0, TAU, 20, mc, 1.6, true)
 			_text(ci, ep + Vector2(0, ms * 0.32), "!" if mk == "!" else "?", int(ms * 0.85), mc)
-			if big and z >= 1.5:
+			if big and z >= 1.5 and not guru:
 				_label(ci, ep + Vector2(0, -ms * 0.75), str(e["name"]), 13, mc.lightened(0.4))
 		for q in nm.get("pillars"):
 			var c: Vector2 = at.call(q["pos"])

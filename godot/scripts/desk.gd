@@ -10,7 +10,6 @@ const RED := Color(1.0, 0.5, 0.45)
 const DIM := Color(1, 1, 1, 0.62)
 const RAR := ["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTH", "GOD"]
 const RAR_NAME := {"COMMON": "Common", "RARE": "Rare", "EPIC": "Epic", "LEGENDARY": "Legendary", "MYTH": "Myth", "GOD": "God"}
-const SLOT_NAME := {"WEAPON": "Senjata", "HEAD": "Helm", "ARMOR": "Zirah", "SHIELD": "Tangan Kiri", "BOOTS": "Sepatu", "ACCESSORY": "Aksesori"}
 ## judul dan penjelasan singkat tiap jendela
 const TITLES := {
 	"SMITH": ["Pandai Besi", "Beli dan jual perlengkapan"], "ALCHEMIST": ["Alkemis", "Beli dan jual ramuan"], "MERCHANT": ["Saudagar", "Beli barang langka, jual hasil buruan"],
@@ -183,6 +182,7 @@ func _in_cat(e: Dictionary, c: String) -> bool:
 		"pack": return str(e.get("k")) == "PACK"
 		"prem": return str(e.get("k")) == "GEAR"
 		"dia": return str(e.get("k")) == "DIA"
+		"JEWEL": return str(e.get("slot", "")) in ["ACCESSORY", "EARRING", "RING"]
 	return str(e.get("slot", "")) == c
 
 ## Baris panel kiri sesuai jendela dan tab.
@@ -205,11 +205,11 @@ func _cats() -> Array:
 	if mode == "STORE":
 		return [["all", "Semua"], ["use", "Konsumsi"], ["mat", "Bahan"], ["gear", "Perlengkapan"]]
 	if mode == "AUCTION":
-		return [["all", "Semua"], ["use", "Konsumsi"], ["mat", "Bahan"], ["WEAPON", "Senjata"], ["ARMOR", "Zirah"], ["HEAD", "Helm"], ["SHIELD", "Perisai"], ["BOOTS", "Sepatu"], ["ACCESSORY", "Aksesori"]] if tab == "browse" else []
+		return [["all", "Semua"], ["use", "Konsumsi"], ["mat", "Bahan"], ["WEAPON", "Senjata"], ["ARMOR", "Zirah"], ["HEAD", "Helm"], ["SHIELD", "Perisai"], ["BOOTS", "Sepatu"], ["PAULDRON", "Bahu"], ["GLOVES", "Tangan"], ["JEWEL", "Aksesori"]] if tab == "browse" else []
 	if tab == "back" or shop == "SELL":
 		return []
 	match shop:
-		"SMITH": return [["all", "Semua"], ["WEAPON", "Senjata"], ["ARMOR", "Zirah"], ["HEAD", "Helm"], ["SHIELD", "Perisai"], ["BOOTS", "Sepatu"], ["ACCESSORY", "Aksesori"]]
+		"SMITH": return [["all", "Semua"], ["WEAPON", "Senjata"], ["ARMOR", "Zirah"], ["HEAD", "Helm"], ["SHIELD", "Perisai"], ["BOOTS", "Sepatu"], ["PAULDRON", "Bahu"], ["GLOVES", "Tangan"], ["JEWEL", "Aksesori"]]
 		"MALL": return [["pack", "Paket"], ["use", "Ramuan"], ["prem", "Premium"], ["dia", "Tukar Diamond"]]
 		"MERCHANT": return [["all", "Semua"], ["use", "Ramuan"], ["gear", "Premium"]]
 	return []
@@ -354,7 +354,7 @@ func _left_time(e: Dictionary) -> String:
 func _stats(e: Dictionary) -> String:
 	if str(e.get("k")) != "GEAR":
 		return str(e.get("desc", ""))
-	var out: Array = [Bridge.t(str(SLOT_NAME.get(str(e.get("slot")), ""))), "LV %d" % int(e.get("lv", 1))]
+	var out: Array = [Bridge.slot_name(str(e.get("slot", ""))), "LV %d" % int(e.get("lv", 1))]
 	if int(e.get("atk", 0)) > 0:
 		out.append("ATK %d" % int(e["atk"]))
 	if int(e.get("def", 0)) > 0:

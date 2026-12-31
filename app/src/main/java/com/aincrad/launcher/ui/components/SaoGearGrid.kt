@@ -235,7 +235,8 @@ fun GearInventoryGrid(
     // Detail item terpilih
     val shown: ItemDef? = selectedId?.let { ItemCatalog.get(it) } ?: selectedSlot?.let { equippedItems[it] }
     if (shown != null) {
-        val isEquipped = character.equipped[shown.slot] == shown.id
+        val wornAt = character.equipped.entries.firstOrNull { it.value == shown.id }?.key
+        val isEquipped = wornAt != null
         val wrongJob = !character.canUse(shown)
         val locked = character.level < shown.requiredLevel || wrongJob
         Spacer(Modifier.height(8.dp))
@@ -280,7 +281,7 @@ fun GearInventoryGrid(
                         },
                     )
                     .clickable(enabled = isEquipped || !locked) {
-                        if (isEquipped) onUnequip(shown.slot) else onEquip(shown.id)
+                        if (wornAt != null) onUnequip(wornAt) else onEquip(shown.id)
                         selectedId = null
                     },
                 contentAlignment = Alignment.Center,

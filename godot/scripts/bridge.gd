@@ -16,6 +16,21 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Pelindung Bahu": "Pauldrons",
+	"Anting": "Earrings",
+	"Cincin": "Ring",
+	"Cincin 2": "Ring 2",
+	"Sayap": "Wings",
+	"Jubah Punggung": "Cape",
+	"Topi": "Hat",
+	"Tudung": "Hood",
+	"Bandana": "Bandana",
+	"Tiara": "Tiara",
+	"Baju Kulit": "Leather Armor",
+	"Selempang Bahu": "Mantle",
+	"Gauntlet": "Gauntlets",
+	"Tabung Panah": "Quiver",
+	"Sayap terbuka di God Tier": "Wings unlock at God Tier",
 	"CARA NAIK KE": "HOW TO REACH",
 	"Pilih cabang job": "Choose a job branch",
 	"Ujian 1: latihan berburu": "Trial 1: hunting practice",
@@ -689,7 +704,9 @@ const EN := {
 	"Evolusi berikutnya di": "Next evolution at",
 	"Kandang kota": "city Stable",
 	"Buff": "Buff",
-	"Kalung": "Collar",
+	"Kalung": "Necklace", "Kalung Pet": "Collar",
+	"Selesaikan misi utama Floor 7 di LV 200.": "Finish the Floor 7 main quests at LV 200.",
+	"Bahu": "Shoulders", "Tangan": "Hands",
 	"Jimat": "Charm",
 	"SKILL PET · ketuk slot, lalu ketuk skill": "PET SKILLS · tap a slot, then tap a skill",
 	"Slot kosong": "Empty slot",
@@ -1479,6 +1496,24 @@ func refresh_session() -> bool:
 
 func save_state() -> void:
 	report_event({"state": JSON.stringify(state)})
+
+## Nama slot perlengkapan, menyesuaikan kelas pemain (Mage memakai topi dan jubah, Assassin tudung, dan seterusnya).
+const SLOTS := ["HEAD", "PAULDRON", "ARMOR", "GLOVES", "BOOTS", "WINGS", "WEAPON", "SHIELD", "ACCESSORY", "EARRING", "RING", "RING2"]
+const SLOT_NAMES := {"HEAD": "Helm", "PAULDRON": "Pelindung Bahu", "ARMOR": "Zirah", "GLOVES": "Sarung Tangan", "BOOTS": "Sepatu", "WINGS": "Sayap", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri",
+	"ACCESSORY": "Kalung", "EARRING": "Anting", "RING": "Cincin", "RING2": "Cincin 2", "CAPE": "Jubah Punggung"}
+const SLOT_CLASS := {"HEAD": {"MAGE": "Topi", "CLERIC": "Tiara", "ASSASSIN": "Tudung", "ARCHER": "Bandana"}, "ARMOR": {"MAGE": "Jubah", "CLERIC": "Jubah", "ASSASSIN": "Baju Kulit", "ARCHER": "Baju Kulit"},
+	"PAULDRON": {"MAGE": "Selempang Bahu", "CLERIC": "Selempang Bahu"}, "GLOVES": {"KNIGHT": "Gauntlet", "SWORDSMAN": "Gauntlet"}, "SHIELD": {"KNIGHT": "Perisai", "ARCHER": "Tabung Panah", "MAGE": "Orb", "CLERIC": "Orb"}}
+const SLOT_ICONS := {"HEAD": "eq_helm", "PAULDRON": "eq_pauldron", "ARMOR": "eq_plate", "GLOVES": "eq_gauntlet", "BOOTS": "eq_boots", "WINGS": "eq_wing", "WEAPON": "eq_sword", "SHIELD": "eq_shield",
+	"ACCESSORY": "eq_necklace", "EARRING": "eq_earring", "RING": "eq_ring", "RING2": "eq_ring"}
+const ICON_CLASS := {"HEAD": {"MAGE": "eq_hat", "CLERIC": "eq_circlet", "ASSASSIN": "eq_hood", "ARCHER": "eq_bandana"}, "ARMOR": {"MAGE": "eq_robe", "CLERIC": "eq_robe", "ASSASSIN": "eq_leather", "ARCHER": "eq_leather"},
+	"PAULDRON": {"MAGE": "eq_mantle", "CLERIC": "eq_mantle", "ASSASSIN": "eq_mantle", "ARCHER": "eq_mantle"}, "GLOVES": {"MAGE": "eq_gloves", "CLERIC": "eq_gloves", "ASSASSIN": "eq_gloves", "ARCHER": "eq_gloves"},
+	"WEAPON": {"MAGE": "eq_staff", "CLERIC": "eq_mace", "ASSASSIN": "eq_dagger", "ARCHER": "eq_bow"}, "SHIELD": {"MAGE": "eq_orb", "CLERIC": "eq_orb", "ARCHER": "eq_quiver"}}
+
+func slot_name(slot: String) -> String:
+	return t(str((SLOT_CLASS.get(slot, {}) as Dictionary).get(str(session.get("cls", "")), SLOT_NAMES.get(slot, slot))))
+
+func slot_icon(slot: String) -> String:
+	return str((ICON_CLASS.get(slot, {}) as Dictionary).get(str(session.get("cls", "")), SLOT_ICONS.get(slot, "eq_ring")))
 
 ## Nama kelas pemain; full = Black Knight beserta kelas gabungannya.
 func job_name(p: Node, full := false) -> String:

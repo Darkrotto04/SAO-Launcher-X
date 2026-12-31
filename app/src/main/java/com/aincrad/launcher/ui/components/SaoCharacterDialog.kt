@@ -247,7 +247,13 @@ fun EquipSlot.displayName(): String = when (this) {
     EquipSlot.WEAPON -> "Senjata"
     EquipSlot.ARMOR -> "Zirah"
     EquipSlot.SHIELD -> "Perisai"
-    EquipSlot.ACCESSORY -> "Aksesori"
+    EquipSlot.ACCESSORY -> "Kalung"
+    EquipSlot.PAULDRON -> "Pelindung Bahu"
+    EquipSlot.GLOVES -> "Sarung Tangan"
+    EquipSlot.EARRING -> "Anting"
+    EquipSlot.RING -> "Cincin"
+    EquipSlot.RING2 -> "Cincin 2"
+    EquipSlot.WINGS -> "Sayap"
     EquipSlot.BOOTS -> "Sepatu"
 }
 
@@ -256,7 +262,9 @@ private fun EquipSlot.icon(): ImageVector = when (this) {
     EquipSlot.WEAPON -> Icons.Filled.Hardware
     EquipSlot.ARMOR -> Icons.Filled.Checkroom
     EquipSlot.SHIELD -> Icons.Filled.Shield
-    EquipSlot.ACCESSORY -> Icons.Filled.Diamond
+    EquipSlot.ACCESSORY, EquipSlot.EARRING, EquipSlot.RING, EquipSlot.RING2 -> Icons.Filled.Diamond
+    EquipSlot.PAULDRON, EquipSlot.GLOVES -> Icons.Filled.Shield
+    EquipSlot.WINGS -> Icons.Filled.AutoAwesome
     EquipSlot.BOOTS -> Icons.AutoMirrored.Filled.DirectionsWalk
 }
 

@@ -111,6 +111,11 @@ fun ItemDef.iconKey(): String {
             }
         }
         EquipSlot.BOOTS -> if (has("greaves", "iron", "besi", "obsidian", "steel", "baja", "blackreef") || (id.startsWith("g") && tier >= 3)) "greaves" else "boots"
+        EquipSlot.PAULDRON -> "pauldron"
+        EquipSlot.GLOVES -> "gauntlet"
+        EquipSlot.EARRING -> "earring"
+        EquipSlot.RING, EquipSlot.RING2 -> "ring"
+        EquipSlot.WINGS -> "wing"
         EquipSlot.ACCESSORY -> when {
             has("earring", "anting") -> "earring"
             has("amulet", "pendant", "necklace", "kalung", "liontin") -> "necklace"
@@ -124,6 +129,24 @@ fun ItemDef.iconKey(): String {
             else -> "charm"
         }
     }
+}
+
+private val CLOTH = setOf(CharClass.MAGE, CharClass.CLERIC)
+private val LIGHT = setOf(CharClass.ASSASSIN, CharClass.ARCHER)
+
+/** Helm, pelindung bahu, dan sarung tangan bertingkat dipakai semua job; nama dan gambarnya mengikuti job pemakai. */
+private fun ItemDef.adapts() = tier > 0 && slot in setOf(EquipSlot.HEAD, EquipSlot.PAULDRON, EquipSlot.GLOVES)
+
+fun ItemDef.nameFor(c: CharClass): String = if (!adapts()) name else name
+    .replace("Helm", when (c) { CharClass.MAGE -> "Hat"; CharClass.CLERIC -> "Tiara"; CharClass.ASSASSIN -> "Hood"; CharClass.ARCHER -> "Bandana"; else -> "Helm" })
+    .replace("Pauldron", if (c in CLOTH) "Mantle" else if (c in LIGHT) "Shoulder Guard" else "Pauldron")
+    .replace("Gloves", if (c in CLOTH || c in LIGHT) "Gloves" else "Gauntlets")
+
+fun ItemDef.iconFor(c: CharClass): String = when {
+    slot == EquipSlot.HEAD && tier > 0 -> "eq_" + when (c) { CharClass.MAGE -> "hat"; CharClass.CLERIC -> "circlet"; CharClass.ASSASSIN -> "hood"; CharClass.ARCHER -> "bandana"; else -> "helm" }
+    slot == EquipSlot.PAULDRON -> if (c in CLOTH || c in LIGHT) "eq_mantle" else "eq_pauldron"
+    slot == EquipSlot.GLOVES -> if (c in CLOTH || c in LIGHT) "eq_gloves" else "eq_gauntlet"
+    else -> iconKey()
 }
 
 /** Job yang boleh memakai item ini; kosong = semua job. */
@@ -193,6 +216,8 @@ object ClassStarter {
             CharClass.ARCHER -> "novice_quiver"
             CharClass.SWORDSMAN, CharClass.ASSASSIN -> null
         },
+        "novice_pauldron",
+        "novice_gloves",
         "silver_ring",
         "travel_boots",
     )

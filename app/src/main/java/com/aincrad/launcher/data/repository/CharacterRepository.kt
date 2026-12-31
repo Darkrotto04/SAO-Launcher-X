@@ -408,7 +408,14 @@ class CharacterRepository(context: Context) {
                 else -> {
                     val equipped = decodeEquipped(prefs).toMutableMap()
                     val classes = gearClassesOf(prefs)
-                    val slot = if (at == EquipSlot.SHIELD && item.slot == EquipSlot.WEAPON) at else item.slot
+                    val slot = when {
+                        at == EquipSlot.SHIELD && item.slot == EquipSlot.WEAPON -> at
+                        // cincin: tempat yang diminta, atau tempat kedua bila yang pertama sudah terisi
+                        item.slot == EquipSlot.RING -> if (at == EquipSlot.RING2 || (at == null && equipped[EquipSlot.RING] != null && equipped[EquipSlot.RING2] == null)) EquipSlot.RING2 else EquipSlot.RING
+                        else -> item.slot
+                    }
+                    if (slot == EquipSlot.RING && equipped[EquipSlot.RING2] == itemId) equipped.remove(EquipSlot.RING2)
+                    if (slot == EquipSlot.RING2 && equipped[EquipSlot.RING] == itemId) equipped.remove(EquipSlot.RING)
                     if (slot == EquipSlot.SHIELD) {
                         error = when (Hands.left(item, ItemCatalog.get(equipped[EquipSlot.WEAPON] ?: ""), classes)) {
                             Hands.Block.TWO_HANDED -> "Pedang besar dipegang dua tangan. Ganti dulu dengan senjata satu tangan."
@@ -1598,7 +1605,7 @@ class CharacterRepository(context: Context) {
         val owns = owned.mapNotNull { ItemCatalog.get(it) }
         // Senjata, tangan kedua & zirah awal job ditambahkan bila belum ada satu pun yang cocok di slot itu
         val missing = ClassStarter.items(cls).mapNotNull { ItemCatalog.get(it) }
-            .filter { s -> s.slot in setOf(EquipSlot.WEAPON, EquipSlot.SHIELD, EquipSlot.ARMOR) && s.id !in owned }
+            .filter { s -> s.slot in setOf(EquipSlot.WEAPON, EquipSlot.SHIELD, EquipSlot.ARMOR, EquipSlot.PAULDRON, EquipSlot.GLOVES) && s.id !in owned }
             .filter { s -> owns.none { it.slot == s.slot && it.usableBy(classes, branchOf(prefs)) } }
         return if (missing.isEmpty()) owned else owned + missing.map { it.id }
     }
@@ -1613,18 +1620,24 @@ class CharacterRepository(context: Context) {
                 val (slotName, id) = part.split("=").takeIf { it.size == 2 } ?: return@mapNotNull null
                 val slot = EquipSlot.entries.firstOrNull { it.name == slotName } ?: return@mapNotNull null
                 val item = ItemCatalog.get(id)
-                if (item == null || !item.usableBy(classes, branchOf(prefs))) null else slot to id
+                if (item == null || !item.usableBy(classes, branchOf(prefs))) null
+                else (if ((slot == EquipSlot.SHIELD && item.slot == EquipSlot.WEAPON) || (slot == EquipSlot.RING2 && item.slot == EquipSlot.RING)) slot else item.slot) to id
             }
             .toMap().let { Hands.fix(it, classes) }
+            // save sebelum ada slot bahu dan tangan: pasang perlengkapan awalnya
+            .let { if (SLOTS_MARK in raw) it else mapOf(EquipSlot.PAULDRON to "novice_pauldron", EquipSlot.GLOVES to "novice_gloves") + it }
     }
 
     private fun encodeEquipped(map: Map<EquipSlot, String>): String =
-        map.entries.joinToString("|") { "${it.key.name}=${it.value}" }
+        map.entries.joinToString("|") { "${it.key.name}=${it.value}" } + SLOTS_MARK
 
     private fun statKey(stat: StatType) = intPreferencesKey("stat_${stat.name}")
 
     private companion object {
         const val BASE_STAT = 5
+
+        /** Tanda di akhir data perlengkapan: sudah mengenal slot bahu, tangan, anting, dan dua cincin. */
+        const val SLOTS_MARK = "|V=2"
         const val DAILY_EXP = 50L
         const val DAILY_COL = 100L
         const val LAUNCH_EXP = 2

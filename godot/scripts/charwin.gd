@@ -16,7 +16,6 @@ const ROWS := [["atk", "ATK", Color(1.0, 0.6, 0.45)], ["def", "DEF", Color(0.6, 
 ## Pembagian yang disarankan per kelas (perbandingan poin).
 const ADVICE := {"KNIGHT": {"VIT": 3, "STR": 2}, "SWORDSMAN": {"STR": 3, "VIT": 1, "DEX": 1}, "ASSASSIN": {"STR": 2, "DEX": 2, "AGI": 1}, "ARCHER": {"STR": 2, "DEX": 2, "AGI": 1},
 	"MAGE": {"INT": 4, "VIT": 1}, "CLERIC": {"INT": 3, "VIT": 2}}
-const SLOT_NAME := {"HEAD": "Helm", "ARMOR": "Zirah", "BOOTS": "Sepatu", "WEAPON": "Senjata", "SHIELD": "Tangan Kiri", "ACCESSORY": "Aksesori"}
 const PER := 7
 
 var h: Control       # hud
@@ -180,12 +179,14 @@ func _draw_stats(a: Rect2, p: Node3D) -> void:
 ## Banyaknya slot yang punya barang lebih baik di tas.
 func upgrades() -> int:
 	var n := 0
-	for sl in SLOT_NAME:
+	for sl in Bridge.SLOTS:
 		if better(sl):
 			n += 1
 	return n
 
 func better(slot: String) -> bool:
+	if slot == "WINGS":
+		return false
 	var b: Dictionary = main.call("best_left") if slot == "SHIELD" else main.call("best_gear", slot)
 	return not b.is_empty() and str(b.get("id", "")) != str((main.call("worn") as Dictionary).get(slot, ""))
 
@@ -193,7 +194,7 @@ func items(slot: String) -> Array:
 	var cur := str((main.call("worn") as Dictionary).get(slot, ""))
 	var out := []
 	for g in Bridge.session.get("gear", []):
-		if g is Dictionary and (str(g.get("slot", "")) == slot or slot == "SHIELD" and str(g.get("slot", "")) == "WEAPON" and (str(g["id"]) == cur or main.call("left_block", g) == "")):
+		if g is Dictionary and (str(g.get("slot", "")) == ("RING" if slot == "RING2" else slot) and (not slot in ["RING", "RING2"] or str(g["id"]) != str((main.call("worn") as Dictionary).get("RING2" if slot == "RING" else "RING", ""))) or slot == "SHIELD" and str(g.get("slot", "")) == "WEAPON" and (str(g["id"]) == cur or main.call("left_block", g) == "")):
 			out.append(g)
 	out.sort_custom(func(m: Dictionary, n: Dictionary) -> bool:
 		var cm := str(m.get("id", "")) == cur
@@ -206,14 +207,14 @@ func items(slot: String) -> Array:
 	return out
 
 ## Tangan kiri terkunci karena pedang besar: jelaskan dan tawarkan jalan keluar.
-func _draw_locked(r: Rect2) -> void:
+func _draw_locked(r: Rect2, icon := "eq_greatsword_g", t1 := "Pedang besar dipegang dua tangan: tangan kiri kosong", t2 := "Pakai senjata satu tangan untuk membuka slot ini.") -> void:
 	h._round(h, r, Color(0.05, 0.09, 0.16, 0.85), Color(0.6, 0.85, 1.0, 0.3), 12)
 	var c := r.get_center() - Vector2(0, 60)
-	var ic: Texture2D = h._icon("eq_greatsword_g")
+	var ic: Texture2D = h._icon(icon)
 	if ic:
 		h.draw_texture_rect(ic, Rect2(c - Vector2(48, 48), Vector2(96, 96)), false)
-	h._txt(Vector2(r.position.x + 20, c.y + 84), Bridge.t("Pedang besar dipegang dua tangan: tangan kiri kosong"), 17, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 40)
-	h._txt(Vector2(r.position.x + 20, c.y + 110), Bridge.t("Pakai senjata satu tangan untuk membuka slot ini."), 14, DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 40)
+	h._txt(Vector2(r.position.x + 20, c.y + 84), Bridge.t(t1), 17, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 40)
+	h._txt(Vector2(r.position.x + 20, c.y + 110), Bridge.t(t2), 14, DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 40)
 
 func _score(g: Dictionary, slot: String) -> int:
 	return main.call("slot_score", g, slot)
@@ -230,12 +231,15 @@ func _raw_stat(g: Dictionary, k: String) -> int:
 func _draw_compare(a: Rect2, p: Node3D, slot: String) -> void:
 	var x := a.position.x
 	var y := a.position.y
-	h._txt(Vector2(x, y + 28), Bridge.t(SLOT_NAME[slot]).to_upper(), 20, GOLD)
+	h._txt(Vector2(x, y + 28), Bridge.slot_name(slot).to_upper(), 20, GOLD)
 	_button(Rect2(a.end.x - 120, y, 120, 40), Bridge.t("KEMBALI"), "back", null)
 	_button(Rect2(a.end.x - 290, y, 162, 40), "OPTIMIZE ▲%d" % upgrades() if upgrades() > 0 else "OPTIMIZE", "opt", null, "gold", upgrades() > 0)
 	var eq: Dictionary = main.call("worn")
 	var cur := str(eq.get(slot, ""))
 	var top := y + 52
+	if slot == "WINGS":
+		_draw_locked(Rect2(x, top, a.size.x, a.end.y - top), "eq_wing_g", "Sayap terbuka di God Tier", "Selesaikan misi utama Floor 7 di LV 200.")
+		return
 	if slot == "SHIELD" and main.call("two_handed"):
 		_draw_locked(Rect2(x, top, a.size.x, a.end.y - top))
 		return
@@ -271,7 +275,7 @@ func _draw_compare(a: Rect2, p: Node3D, slot: String) -> void:
 		var ok := bool(g.get("usable", true))
 		h._round(h, r, Color(rc.r * 0.22 + 0.03, rc.g * 0.22 + 0.05, rc.b * 0.24 + 0.08, 0.9 if on else 0.55), Color(rc.r, rc.g, rc.b, 0.95 if on else 0.35), 10, 2 if on else 1)
 		var gk := Bridge.gear_icon(str(g["id"]))
-		var ic: Texture2D = h._icon(gk + "_g" if gk != "" else ("atk_" + str(p.get("cls")).to_lower() + "_g") if slot == "WEAPON" else str(h.SLOT_ICON.get(slot, "plus_g")))
+		var ic: Texture2D = h._icon((gk if gk != "" else Bridge.slot_icon(slot)) + "_g")
 		var iz := minf(44.0, r.size.y - 8)
 		if ic:
 			h.draw_texture_rect(ic, Rect2(r.position.x + 6, r.position.y + (r.size.y - iz) * 0.5, iz, iz), false, Color(1, 1, 1, 1.0 if ok else 0.35))

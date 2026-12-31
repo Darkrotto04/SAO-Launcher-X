@@ -411,10 +411,10 @@ private fun Inventory(
             .border(1.dp, Line.copy(alpha = 0.5f), CellShape)
             .padding(6.dp),
     ) {
-        // Slot equipment (3x3: 6 slot + tunggangan)
+        // Slot perlengkapan (sayap masih terkunci) dan tunggangan
         Column(Modifier.width(118.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val slots = listOf(EquipSlot.HEAD, EquipSlot.ACCESSORY, EquipSlot.WEAPON, EquipSlot.ARMOR, EquipSlot.SHIELD, EquipSlot.BOOTS)
-            slots.chunked(2).forEach { row ->
+            val slots = EquipSlot.entries.filter { it != EquipSlot.WINGS }
+            slots.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { slot ->
                         val item = character.equipped[slot]?.let { ItemCatalog.get(it) }
