@@ -395,6 +395,12 @@ data class CharacterState(
     val templeUntil: Long = 0L,
     /** Hari terakhir surat harian Kurir Pip diambil (epoch day). */
     val mailDay: Long = -1L,
+    /** Level skill di pohon skill: id simpul -> level (lihat [SkillTree]). */
+    val skillTree: Map<String, Int> = emptyMap(),
+    /** Tingkat Space Ring yang dipakai (0 = belum punya), id barang di dalamnya, dan tempat simpan utama. */
+    val ringTier: Int = 0,
+    val ringIds: Set<String> = emptySet(),
+    val storeInRing: Boolean = false,
 ) {
     /** Anggota party yang kontraknya masih berlaku (dibeli, atau sewa belum habis). */
     fun activeCompanions(now: Long = System.currentTimeMillis()): List<String> =
@@ -464,12 +470,18 @@ data class CharacterState(
     val bagCapacity: Int get() = BagRules.cap(bagUp)
 
     /** Slot terpakai: perlengkapan yang tidak dipakai + tumpukan barang. */
-    val bagUsed: Int get() = equipped.values.toSet().let { worn -> ownedItems.distinct().count { it !in worn } } + bag.count { it.value > 0 }
+    val bagUsed: Int get() = storedIds.count { it !in ringIds }
+
+    /** Semua barang yang memakan tempat (perlengkapan yang tidak dipakai + tumpukan barang). */
+    private val storedIds: List<String> get() = equipped.values.toSet().let { worn -> ownedItems.distinct().filter { it !in worn } } + bag.filter { it.value > 0 }.keys
+
+    val ringCapacity: Int get() = SpaceRings.cap(ringTier, bagUp)
+    val ringUsed: Int get() = if (ringTier <= 0) 0 else storedIds.count { it in ringIds }
 
     /** Cukup tempat untuk hadiah ini? Tumpukan yang sudah ada tidak memakan slot baru. */
     fun roomFor(items: Collection<String>, goods: Collection<String>): Boolean {
         val need = items.distinct().count { it !in ownedItems } + goods.distinct().count { (bag[it] ?: 0) <= 0 }
-        return need == 0 || bagUsed + need <= bagCapacity
+        return need == 0 || need <= (bagCapacity - bagUsed).coerceAtLeast(0) + (ringCapacity - ringUsed).coerceAtLeast(0)
     }
 
     /** Tab tas yang terbuka (24 slot per tab). */
@@ -568,9 +580,12 @@ data class CharacterState(
     fun bonusOf(stat: StatType): Int = rawBonusOf(stat) + (gmMul - 1) * rawTotalOf(stat)
 
     private fun rawBonusOf(stat: StatType): Int =
-        equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank) +
+        equippedItems.sumOf { it.bonus[stat] ?: 0 } + (race.bonus[stat] ?: 0) + (charClass.bonus[stat] ?: 0) + ClassRanks.statBonus(classRank) + passive(PassiveKind.valueOf(stat.name)).toInt() +
             (if (isSecretClass) hybrid.filter { it != charClass }.sumOf { it.bonus[stat] ?: 0 } + SecretClass.STAT_BONUS else 0) +
             (petDef?.takeIf { it.buffStat == stat }?.let { d -> petBuffOf(d, petProgress ?: PetProgress()) } ?: 0)
+
+    /** Bonus skill pasif dari pohon skill. */
+    fun passive(k: PassiveKind): Float = SkillTree.bonus(this, k)
 
     /** Nilai atribut sebelum pengali GM (dasar rumus ATK/DEF/HP/MP agar tidak terkali dua kali). */
     fun rawTotalOf(stat: StatType): Int = ((baseStats[stat] ?: 0) + rawBonusOf(stat)).coerceAtLeast(1)
@@ -580,13 +595,13 @@ data class CharacterState(
     val attack: Int
         get() {
             val raw = rawTotalOf(StatType.STR) * 2 + rawTotalOf(StatType.DEX) + equippedItems.sumOf { it.attack }
-            val boosted = raw * ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power
+            val boosted = raw * ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (1f + passive(PassiveKind.ATK))
             return (if (race == Race.DEMON) (boosted * 1.1f).toInt() else boosted.toInt()) * gmMul
         }
 
     /** Dunia 3D: pengali linier ATK/DEF/HP. ATK = (dasar tanpa perlengkapan + Σ kontribusi item) × pengali. */
     val atkMul: Float
-        get() = ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (if (race == Race.DEMON) 1.1f else 1f) * gmMul
+        get() = ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (if (race == Race.DEMON) 1.1f else 1f) * (1f + passive(PassiveKind.ATK)) * gmMul
     /** Serangan sihir per poin INT: Mage 2, Cleric 1, kelas lain 0 (Dark Knight ikut kelas gabungannya). */
     val magicPerInt: Int get() = if (hasClass(CharClass.MAGE)) 2 else if (hasClass(CharClass.CLERIC)) 1 else 0
 
@@ -594,12 +609,12 @@ data class CharacterState(
     val attack3d: Int get() = attack + (rawTotalOf(StatType.INT) * magicPerInt * atkMul).toInt()
 
     /** Pengali MP maksimal. */
-    val mpMul: Float get() = (if (race == Race.ELF) 1.15f else 1f) * (if (hasClass(CharClass.MAGE)) 1.2f else 1f) * levelTier.power * gmMul
+    val mpMul: Float get() = (if (race == Race.ELF) 1.15f else 1f) * (if (hasClass(CharClass.MAGE)) 1.2f else 1f) * levelTier.power * (1f + passive(PassiveKind.MP)) * gmMul
 
     val defMul: Float
         get() = (if (race == Race.DWARF) 1.1f else 1f) * (if (hasClass(CharClass.KNIGHT)) 1.15f else 1f) * (if (branch == ClassBranch.GUARDIAN) 1.2f else 1f) *
-            ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * gmMul
-    val hpMul: Float get() = levelTier.power * gmMul
+            ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (1f + passive(PassiveKind.DEF)) * gmMul
+    val hpMul: Float get() = levelTier.power * (1f + passive(PassiveKind.HP)) * gmMul
 
     val defense: Int
         get() {
@@ -607,11 +622,11 @@ data class CharacterState(
             if (race == Race.DWARF) raw *= 1.1f
             if (hasClass(CharClass.KNIGHT)) raw *= 1.15f
             if (branch == ClassBranch.GUARDIAN) raw *= 1.2f
-            raw *= ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power
+            raw *= ClassRanks.powerMultiplier(classRank) * (if (isSecretClass) SecretClass.POWER else 1f) * levelTier.power * (1f + passive(PassiveKind.DEF))
             return raw.toInt() * gmMul
         }
 
-    val maxHp: Int get() = ((100 + levelGrowth(level) * 20 + rawTotalOf(StatType.VIT) * 10) * levelTier.power).toInt() * gmMul
+    val maxHp: Int get() = ((100 + levelGrowth(level) * 20 + rawTotalOf(StatType.VIT) * 10) * levelTier.power * (1f + passive(PassiveKind.HP))).toInt() * gmMul
 
     /** Pengali kekuatan skill dari level: LV 150 ×1,5, LV 200 ×2. */
     val skillPower: Float get() = when {
@@ -625,7 +640,7 @@ data class CharacterState(
             var raw = (30 + levelGrowth(level) * 5 + rawTotalOf(StatType.INT) * 6).toFloat()
             if (race == Race.ELF) raw *= 1.15f
             if (hasClass(CharClass.MAGE)) raw *= 1.2f
-            return (raw * levelTier.power).toInt() * gmMul
+            return (raw * levelTier.power * (1f + passive(PassiveKind.MP))).toInt() * gmMul
         }
 
     fun ownedFor(slot: EquipSlot): List<ItemDef> = ownedItems.mapNotNull { ItemCatalog.get(it) }.filter { it.slot == slot }

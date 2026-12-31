@@ -58,6 +58,9 @@ func banner(x: float, z: float, c: Color, hgt := 6.0) -> void:
 ## Rumah bubungan tinggi Banjar: panggung putih, atap pirus curam, dan tepi emas.
 func big_house(x: float, z: float, rot: float, _tint := Color(1, 1, 1), variant := -1) -> Vector2:
 	var big := variant < 4 and variant >= 0 or (variant < 0 and rng.randf() < 0.6)
+	var site := off_road(Vector2(x, z), Vector2(5.0, 4.4) if big else Vector2(3.9, 3.7), rot)
+	x = site.x
+	z = site.y
 	var b := Basis(Vector3.UP, rot)
 	var o := Vector3(x, gy(x, z) - 0.3, z)
 	var L := func(lx: float, ly: float, lz: float) -> Vector3:

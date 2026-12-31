@@ -104,6 +104,17 @@ func paved(x: float, z: float) -> float:
 	var a := _ring_paved(Vector2(x, z))
 	return a if a >= 1.0 else maxf(a, super(x, z))
 
+func road_bite(p: Vector2, half: Vector2, rot: float) -> float:
+	var out := super(p, half, rot)
+	for q in [[R1, 3.4, 0.0], [R2, 3.1, KERATON]]:
+		if absf(deg_of(p)) < float(q[2]):
+			continue
+		for ix in 5:
+			for iz in 5:
+				var o := Basis(Vector3.UP, rot) * Vector3((ix * 0.5 - 1.0) * half.x, 0, (iz * 0.5 - 1.0) * half.y)
+				out = maxf(out, float(q[1]) - absf((p + Vector2(o.x, o.z)).distance_to(hub) - float(q[0])))
+	return out
+
 func _near_path(p: Vector2, margin: float) -> bool:
 	var r := p.distance_to(hub)
 	if absf(r - R1) < 3.6 + margin or (absf(r - R2) < 3.3 + margin and absf(deg_of(p)) > KERATON):
@@ -293,6 +304,8 @@ func _ring_houses() -> void:
 			# rumah menghadap jalan lingkar terdekat
 			var out := (p - hub).normalized()
 			var face := out if r > 100.0 and bool(e[2]) else -out
+			if road_bite(p, Vector2(5.0, 4.6), atan2(face.x, face.y)) > 1.5:
+				continue
 			var small := (n + i) % 3 == 0
 			var door := big_house(p.x, p.y, atan2(face.x, face.y), Color(1, 1, 1), 4 + n % 2 if small else n % 4)
 			interact(door.x, door.y, "Rumah" if small else "Rumah Besar", "enter", "home" if small else "house2", false)

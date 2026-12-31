@@ -669,7 +669,7 @@ static func _valley(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
 	var k := Vector2((0.30 - 0.5) * W, (0.24 - 0.5) * H)
 	for i in 7:
 		var a := i * TAU / 7.0
-		w.call("place", PR + "tent.gltf", k.x + cos(a) * 32.0, k.y + sin(a) * 26.0, KS * 0.95, a + PI, 2.8)
+		w.call("tent", k.x + cos(a) * 32.0, k.y + sin(a) * 26.0, atan2(-cos(a), -sin(a)), 2, 1.45)
 		t.call("banner", k.x + cos(a + 0.4) * 34.0, k.y + sin(a + 0.4) * 28.0, Color(0.6, 0.1, 0.08), 6.0)
 	w.call("_campfire", k.x, k.y - 30.0)
 	_hay(w, spots(w, 16, 1.4))
@@ -846,7 +846,7 @@ static func _frost(w: Node3D, rng: RandomNumberGenerator, h: Vector3) -> void:
 	# kemah pendaki
 	for i in 3:
 		var a := i * 0.8 + 0.4
-		w.call("place", PR + "tent.gltf", h.x + cos(a) * 17.0, h.z + sin(a) * 17.0, KS * 0.8, a + PI, 2.4)
+		w.call("tent", h.x + cos(a) * 17.0, h.z + sin(a) * 17.0, atan2(-cos(a), -sin(a)), i % 2, 1.1)
 	w.call("_campfire", h.x + 7.0, h.z + 6.0)
 	lanterns(w, t, roadside(w, 30.0, 4.8), Color(0.6, 0.9, 1.0), Color(0.34, 0.30, 0.30))
 	_done(w, t)
@@ -1815,22 +1815,6 @@ static func stair_gate(w: Node3D, g: Dictionary) -> void:
 		t.call("box", Vector3(p.x, p.y - 1.2 + i * 0.3, p.z + out.y * (sz + deep * 0.5)), Vector3(9.0, 1.4, deep + 0.04), stone.darkened(0.03 * (i % 2)))
 		sz += deep
 	_done(w, t)
-	var c := CylinderMesh.new()
-	c.top_radius = 3.2; c.bottom_radius = 3.2; c.height = 160.0; c.radial_segments = 20; c.rings = 1; c.cap_top = false; c.cap_bottom = false
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.disable_fog = true
-	m.albedo_color = Color(0.45, 0.75, 1.0, 0.10)
-	c.material = m
-	var mi := MeshInstance3D.new()
-	mi.mesh = c
-	mi.position = Vector3(p.x, p.y + 90.0, p.z + out.y * 30.0)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("solid", true)
-	w.add_child(mi)
 
 # ---------------------------------------------------------------------------
 # Cuaca & suasana (partikel mengikuti kamera)

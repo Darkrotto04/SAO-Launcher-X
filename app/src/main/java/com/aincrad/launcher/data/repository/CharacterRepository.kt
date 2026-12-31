@@ -87,7 +87,136 @@ data class DailyReward(val exp: Long, val col: Long, val levelsGained: Int, val 
 class CharacterRepository(context: Context) {
 
     private val ctx = context.applicationContext
-    private val stores = listOf(ctx.characterStore, ctx.characterStore2, ctx.characterStore3)
+    private val stores: List<DataStore<Preferences>> = listOf(ctx.characterStore, ctx.characterStore2, ctx.characterStore3).map { RingStore(it) }
+
+    /**
+     * Setiap perubahan karakter lewat sini, sehingga barang baru dari sumber mana pun (drop, toko, quest, lelang)
+     * langsung mendapat tempat: tas biasa atau Space Ring, sesuai pilihan pemain dan sisa ruang.
+     */
+    private inner class RingStore(private val inner: DataStore<Preferences>) : DataStore<Preferences> {
+        override val data: Flow<Preferences> get() = inner.data
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            inner.updateData { old -> settle(old, transform(old)) }
+    }
+
+    private fun settle(old: Preferences, now: Preferences): Preferences {
+        val tier = now[KEY_RING] ?: 0
+        if (tier <= 0 || (old[KEY_OWNED] == now[KEY_OWNED] && old[KEY_BAG] == now[KEY_BAG])) return now
+        fun ids(p: Preferences) = decodeOwned(p).toSet() + decodeBag(p).filter { it.value > 0 }.keys
+        val all = ids(now)
+        val had = ids(old)
+        val inRing = ringSet(now).filter { it in all }.toMutableSet()
+        val worn = decodeEquipped(now).values.toSet()
+        var bagFree = com.aincrad.launcher.domain.model.BagRules.cap(now[KEY_BAG_UP] ?: 0) - all.count { it in had && it !in inRing && it !in worn }
+        var ringFree = com.aincrad.launcher.domain.model.SpaceRings.cap(tier, now[KEY_BAG_UP] ?: 0) - inRing.count { it !in worn }
+        for (id in all - had - inRing) {
+            if (ringFree > 0 && (now[KEY_STORE_RING] == true || bagFree <= 0)) { inRing += id; ringFree-- } else bagFree--
+        }
+        return now.toMutablePreferences().also { it[KEY_RING_IN] = inRing.joinToString(",") }
+    }
+
+    private fun ringSet(p: Preferences): Set<String> = p[KEY_RING_IN]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+
+    /** Pakai Space Ring [goodId] dari tas; cincin lama kembali ke tas. null = berhasil, selain itu pesan gagal. */
+    suspend fun wearRing(goodId: String): String? {
+        val def = com.aincrad.launcher.domain.model.SpaceRings.byGood(goodId) ?: return "Item tidak dikenal."
+        var error: String? = null
+        store.edit { prefs ->
+            val c = decode(prefs)
+            val bag = decodeBag(prefs).toMutableMap()
+            val old = com.aincrad.launcher.domain.model.SpaceRings.get(c.ringTier)
+            val need = BagItems.get(goodId)?.minLevel ?: com.aincrad.launcher.domain.model.SpaceRings.MIN_LEVEL
+            when {
+                (bag[goodId] ?: 0) <= 0 -> error = "Item ini belum dimiliki."
+                c.level < need -> error = "Level belum cukup untuk Space Ring ini."
+                c.ringUsed > com.aincrad.launcher.domain.model.SpaceRings.cap(def.tier, c.bagUp) -> error = "Isi Space Ring sekarang tidak muat di cincin itu."
+                else -> {
+                    val left = (bag[goodId] ?: 0) - 1
+                    if (left <= 0) bag.remove(goodId) else bag[goodId] = left
+                    old?.let { bag[it.goodId] = (bag[it.goodId] ?: 0) + 1 }
+                    prefs[KEY_BAG] = encodeBag(bag)
+                    prefs[KEY_RING] = def.tier
+                }
+            }
+        }
+        return error
+    }
+
+    /** Lepas Space Ring; hanya bisa bila kosong. */
+    suspend fun takeOffRing(): String? {
+        var error: String? = null
+        store.edit { prefs ->
+            val c = decode(prefs)
+            val def = com.aincrad.launcher.domain.model.SpaceRings.get(c.ringTier)
+            when {
+                def == null -> error = "Belum memakai Space Ring."
+                c.ringUsed > 0 -> error = "Kosongkan Space Ring dulu."
+                (c.bag[def.goodId] ?: 0) <= 0 && c.bagUsed >= c.bagCapacity -> error = BAG_FULL
+                else -> {
+                    val bag = decodeBag(prefs).toMutableMap()
+                    bag[def.goodId] = (bag[def.goodId] ?: 0) + 1
+                    prefs[KEY_BAG] = encodeBag(bag)
+                    prefs[KEY_RING] = 0
+                    prefs[KEY_RING_IN] = ""
+                    prefs[KEY_STORE_RING] = false
+                }
+            }
+        }
+        return error
+    }
+
+    /** Pindahkan barang antara tas dan Space Ring. */
+    suspend fun moveToRing(ids: Collection<String>, ring: Boolean): String? {
+        var error: String? = null
+        store.edit { prefs ->
+            val c = decode(prefs)
+            if (c.ringTier <= 0) { error = "Belum memakai Space Ring."; return@edit }
+            val set = ringSet(prefs).toMutableSet()
+            var free = if (ring) c.ringCapacity - c.ringUsed else c.bagCapacity - c.bagUsed
+            val worn = c.equipped.values.toSet()
+            for (id in ids.distinct()) {
+                if (id in worn || (id in set) == ring || (id !in c.ownedItems && (c.bag[id] ?: 0) <= 0)) continue
+                if (free <= 0) { error = if (ring) "Space Ring penuh." else BAG_FULL; break }
+                if (ring) set += id else set -= id
+                free--
+            }
+            prefs[KEY_RING_IN] = set.joinToString(",")
+        }
+        return error
+    }
+
+    /** Tempat simpan utama untuk barang baru: Space Ring atau tas biasa. */
+    suspend fun setStoreInRing(on: Boolean) {
+        store.edit { it[KEY_STORE_RING] = on && (it[KEY_RING] ?: 0) > 0 }
+    }
+
+    /** Naikkan satu simpul pohon skill. @return alasan bila tidak bisa. */
+    suspend fun raiseSkill(id: String): com.aincrad.launcher.domain.model.SkillTree.Block {
+        var r = com.aincrad.launcher.domain.model.SkillTree.Block.RANK
+        store.edit { prefs ->
+            val c = decode(prefs)
+            val n = com.aincrad.launcher.domain.model.SkillTree.node(id, c) ?: return@edit
+            r = com.aincrad.launcher.domain.model.SkillTree.block(c, n)
+            if (r == com.aincrad.launcher.domain.model.SkillTree.Block.NONE)
+                prefs[KEY_TREE] = com.aincrad.launcher.domain.model.SkillTree.encode(c.skillTree + (n.id to com.aincrad.launcher.domain.model.SkillTree.levelOf(c, n) + 1))
+        }
+        return r
+    }
+
+    /** Kembalikan semua poin mahir (berbayar Gold). */
+    suspend fun resetSkills(): Boolean {
+        var ok = false
+        store.edit { prefs ->
+            val cost = com.aincrad.launcher.domain.model.SkillTree.resetCost(prefs[KEY_LEVEL] ?: 1)
+            val gold = prefs[KEY_COL] ?: 0L
+            if (gold >= cost && !prefs[KEY_TREE].isNullOrBlank()) {
+                prefs[KEY_COL] = gold - cost
+                prefs[KEY_TREE] = ""
+                ok = true
+            }
+        }
+        return ok
+    }
     private val activeSlot = MutableStateFlow(0)
     private val slotKey = intPreferencesKey("active_slot")
 
@@ -154,9 +283,8 @@ class CharacterRepository(context: Context) {
 
     /** Masih ada slot kosong di tas? */
     private fun bagRoom(prefs: Preferences): Boolean {
-        val worn = decodeEquipped(prefs).values.toSet()
-        val used = decodeOwned(prefs).distinct().count { it !in worn } + decodeBag(prefs).count { it.value > 0 }
-        return used < com.aincrad.launcher.domain.model.BagRules.cap(prefs[KEY_BAG_UP] ?: 0)
+        val c = decode(prefs)
+        return c.bagUsed < c.bagCapacity || c.ringUsed < c.ringCapacity
     }
 
     /** Perluas tas satu tingkat. @return pesan error, atau null bila berhasil. */
@@ -1242,6 +1370,8 @@ class CharacterRepository(context: Context) {
     suspend fun saveAvatar(look: AvatarLook) {
         store.edit { prefs ->
             prefs[KEY_RACE] = look.race.name
+            // ganti job: poin mahir kembali semua, karena pohon skill lain
+            if (prefs[KEY_CLASS] != null && prefs[KEY_CLASS] != look.charClass.name) prefs[KEY_TREE] = ""
             prefs[KEY_CLASS] = look.charClass.name
             prefs[KEY_GENDER] = look.gender.name
             prefs[KEY_HAIR] = look.hairColor
@@ -1385,6 +1515,10 @@ class CharacterRepository(context: Context) {
             royalDay = prefs[KEY_ROYAL_DAY] ?: -1L,
             templeUntil = prefs[KEY_TEMPLE_UNTIL] ?: 0L,
             mailDay = prefs[KEY_MAIL_DAY] ?: -1L,
+            skillTree = com.aincrad.launcher.domain.model.SkillTree.decode(prefs[KEY_TREE]),
+            ringTier = prefs[KEY_RING] ?: 0,
+            ringIds = if ((prefs[KEY_RING] ?: 0) > 0) ringSet(prefs) else emptySet(),
+            storeInRing = prefs[KEY_STORE_RING] ?: false,
             petGearEquip = decodePetEquip(prefs),
             petSkillEquip = decodePetSkills(prefs),
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
@@ -1484,6 +1618,10 @@ class CharacterRepository(context: Context) {
         val KEY_HAIRSTYLE = stringPreferencesKey("hair_style")
         val KEY_BAG = stringPreferencesKey("bag")
         val KEY_BAG_UP = intPreferencesKey("bag_up")
+        val KEY_TREE = stringPreferencesKey("skill_tree")
+        val KEY_RING = intPreferencesKey("space_ring")
+        val KEY_RING_IN = stringPreferencesKey("space_ring_items")
+        val KEY_STORE_RING = booleanPreferencesKey("store_in_ring")
         const val BAG_FULL = com.aincrad.launcher.domain.model.BagRules.FULL
         val KEY_DIAMOND = longPreferencesKey("diamond")
         val KEY_REDEEMED = stringPreferencesKey("redeemed_codes")

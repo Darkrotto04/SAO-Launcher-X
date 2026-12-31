@@ -142,6 +142,8 @@ var _weather: CPUParticles3D = null
 var _weather_y := 0.0
 
 const Monument = preload("res://scripts/monument.gd")
+const Tents = preload("res://scripts/tents.gd")
+const SkillFx = preload("res://scripts/skillfx.gd")
 
 ## Altar Simpan di dekat kemah / pintu masuk area: tempat datar dan lapang yang paling dekat.
 func _build_altar() -> void:
@@ -1227,6 +1229,7 @@ func place(path: String, x: float, z: float, scale_v: float, rot_y: float = 0.0,
 	if path.begins_with(B):
 		Surf.apply_kit(n, kit_tint)
 	add_child(n)
+	_seat(n, path, x, z, scale_v, rot_y)
 	if solid_r > 0.0:
 		n.set_meta("solid", true)
 		var bb := AABB()
@@ -1243,6 +1246,42 @@ func place(path: String, x: float, z: float, scale_v: float, rot_y: float = 0.0,
 			hf *= 0.94
 			add_solid([Vector2(x + o.x, z + o.z), hf.length(), hf, rot_y])
 	return n
+
+## Dudukkan benda di tanah miring: perkakas kecil rebah mengikuti lereng, bangunan mendapat pondasi batu di sisi yang rendah.
+func _seat(n: Node3D, path: String, x: float, z: float, s: float, rot: float) -> void:
+	var hf := Vector2.ZERO
+	for pt in _mesh_parts(path):
+		var bb: AABB = (pt[1] as Transform3D) * (pt[0] as Mesh).get_aabb()
+		hf = hf.max(Vector2(maxf(absf(bb.position.x), absf(bb.end.x)), maxf(absf(bb.position.z), absf(bb.end.z))) * s)
+	if hf.x < 0.05 or hf.x > 14.0:
+		return
+	var b := Basis(Vector3.UP, rot)
+	var h := []
+	for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var o := b * Vector3(q.x * hf.x, 0, q.y * hf.y)
+		h.append(height_at(x + o.x, z + o.z))
+	var lo: float = h.min()
+	var y := height_at(x, z)
+	if maxf(hf.x, hf.y) < 2.2:
+		if town != null or path.begins_with(B):
+			return
+		var ux := (b * Vector3(hf.x * 2.0, (h[1] + h[2] - h[0] - h[3]) * 0.5, 0)).normalized()
+		var uz := (b * Vector3(0, (h[2] + h[3] - h[0] - h[1]) * 0.5, hf.y * 2.0)).normalized()
+		var up := uz.cross(ux).normalized().slerp(Vector3.UP, 0.25).normalized()
+		ux = (ux - up * ux.dot(up)).normalized()
+		n.basis = Basis(ux, up, ux.cross(up)).scaled_local(Vector3.ONE * s)
+		n.position.y = minf(n.position.y, (h[0] + h[1] + h[2] + h[3]) * 0.25) - 0.03
+	elif path.begins_with(B) and lo < y - 0.12 and hf.x < 9.0:
+		var t := y - lo + 0.5
+		var bm := BoxMesh.new()
+		bm.size = Vector3(hf.x * 1.86, t, hf.y * 1.86)
+		var mi := MeshInstance3D.new()
+		mi.mesh = bm
+		mi.material_override = Surf.mat("fieldstone", Color(0.62, 0.60, 0.56))
+		mi.position = Vector3(x, y - t * 0.5 + 0.02, z)
+		mi.rotation.y = rot
+		mi.set_meta("solid", true)
+		add_child(mi)
 
 func _xf(x: float, z: float, s: float, rot: float, sink := 0.0) -> Transform3D:
 	var b := Basis(Vector3.UP, rot).scaled(Vector3(s, s, s))
@@ -1331,7 +1370,17 @@ func _scatter_nature() -> void:
 func _place_rocks(rocks: Dictionary) -> void:
 	var rk: Color = _palette()["rock"]
 	var moss := 0.15 if area["biome"] in ["highland", "hive", "crystal"] else (0.9 if area["biome"] in ["forest", "giantwood", "marsh"] else (0.0 if area["biome"] in ["mesa", "snow", "steppe", "reef", "wreck", "pearl", "storm", "ash", "sulfur", "buried", "lava", "caldera"] else 0.55))
+	# batu duduk di tanah: ikut titik terendah di sekelilingnya, dan sepertiga badannya terbenam
 	for k in rocks:
+		for i in (rocks[k] as Array).size():
+			var xf: Transform3D = rocks[k][i]
+			var s := xf.basis.get_scale().x
+			var low := INF
+			for a in 8:
+				var q := Vector2.from_angle(a * TAU / 8.0) * s * 0.75
+				low = minf(low, height_at(xf.origin.x + q.x, xf.origin.z + q.y))
+			xf.origin.y = minf(xf.origin.y, low - s * (0.38 if k != "rock_s" else 0.2))
+			rocks[k][i] = xf
 		Trees.rocks(self, k, rocks[k], Color(rk.r * 1.1, rk.g * 1.1, rk.b * 1.1), moss, quality >= 1)
 
 ## Jenis pohon sesuai bioma (acak berbobot).
@@ -1819,7 +1868,7 @@ func _build_landmarks() -> void:
 			var camp := _zone_pos(0)
 			for i in 8:
 				var a := i * TAU / 8.0
-				place(PR + "tent.gltf", camp.x + cos(a) * 20.0, camp.z + sin(a) * 15.0, KS * 0.8, a + PI, 2.5)
+				tent(camp.x + cos(a) * 20.0, camp.z + sin(a) * 15.0, atan2(-cos(a), -sin(a)), 2, rng.randf_range(0.95, 1.2))
 			place(B + "building_barracks_blue.gltf", camp.x - 32.0, camp.z - 10.0, KS * 1.3, 0.4, 7.0)
 			place(PR + "weaponrack.gltf", camp.x + 6.0, camp.z + 6.0, KS, 0.0)
 			_campfire(camp.x, camp.z)
@@ -1842,7 +1891,7 @@ func _boss_camps() -> void:
 				continue
 			var y := height_at(q.x, q.y)
 			if den and i % 3 == 0:
-				place(PR + "tent.gltf", q.x, q.y, KS * 0.8, a + PI, 2.5)
+				tent(q.x, q.y, atan2(-cos(a), -sin(a)), 2, rng.randf_range(0.9, 1.15))
 			elif den and i % 3 == 1:
 				place(PR + "weaponrack.gltf", q.x, q.y, KS * 0.9, a)
 			elif i % 2 == 0:
@@ -1861,14 +1910,24 @@ func _boss_camps() -> void:
 		if den:
 			_campfire(x + 5.0, z + 3.0)
 
+## Tenda (lihat tents.gd); dilewati bila lahannya terlalu miring atau di atas jalan.
+func tent(x: float, z: float, rot: float, kind: int, s := 1.0) -> void:
+	var lo := INF
+	var hi := -INF
+	for i in 8:
+		var q := Vector2.from_angle(i * TAU / 8.0) * 2.0 * s
+		var h := height_at(x + q.x, z + q.y)
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	if hi - lo > 1.9 * s or path_at(x, z) > 0.3 or in_water(x, z):
+		return
+	Tents.pitch(self, x, z, rot, kind, s)
+
 func _campfire(x: float, z: float) -> void:
 	var y := height_at(x, z)
-	var log_mat := _toon(Color(0.36, 0.22, 0.12))
-	for i in 4:
-		var cm := CylinderMesh.new(); cm.top_radius = 0.18; cm.bottom_radius = 0.18; cm.height = 1.6
-		_prim(cm, log_mat, Vector3(x, y + 0.2, z), Vector3(PI * 0.5, i * PI * 0.25, 0))
+	Tents.hearth(self, x, z)
 	var fire := CPUParticles3D.new()
-	fire.amount = 40
+	fire.amount = 46
 	fire.lifetime = 0.9
 	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	fire.emission_sphere_radius = 0.35
@@ -1877,8 +1936,8 @@ func _campfire(x: float, z: float) -> void:
 	fire.initial_velocity_min = 1.2
 	fire.initial_velocity_max = 2.4
 	fire.gravity = Vector3(0, 1.0, 0)
-	fire.scale_amount_min = 0.25
-	fire.scale_amount_max = 0.5
+	fire.scale_amount_min = 0.7
+	fire.scale_amount_max = 1.5
 	var qm := QuadMesh.new()
 	qm.size = Vector2(0.6, 0.6)
 	var fm := StandardMaterial3D.new()
@@ -1888,6 +1947,7 @@ func _campfire(x: float, z: float) -> void:
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	fm.vertex_color_use_as_albedo = true
 	fm.albedo_color = Color(1.0, 0.55, 0.15)
+	fm.albedo_texture = SkillFx._soft()
 	qm.material = fm
 	fire.mesh = qm
 	var grad := Gradient.new()
@@ -2136,47 +2196,21 @@ func _build_gates() -> void:
 		var root := Node3D.new()
 		root.position = g["pos"]
 		add_child(root)
-		var col := Color(1.0, 0.3, 0.3) if g["locked"] else (Color(1.0, 0.82, 0.3) if g["city"] else Color(0.35, 0.85, 1.0))
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = col
-		mat.emission_enabled = true
-		mat.emission = col
-		mat.emission_energy_multiplier = 2.0
-		var ring := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 2.6
-		tm.outer_radius = 3.0
-		tm.material = mat
-		ring.mesh = tm
-		ring.rotation.x = PI * 0.5
-		ring.position.y = 3.2
-		ring.name = "Ring"
-		root.add_child(ring)
-		var disc := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 3.4; cm.bottom_radius = 3.4; cm.height = 0.08
-		var dm := StandardMaterial3D.new()
-		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		dm.albedo_color = Color(col.r, col.g, col.b, 0.35)
-		cm.material = dm
-		disc.mesh = cm
-		disc.position.y = 0.1
-		root.add_child(disc)
-		var pillar := MeshInstance3D.new()
-		var pc := CylinderMesh.new()
-		pc.top_radius = 2.4; pc.bottom_radius = 2.6; pc.height = 9.0
-		var pm := StandardMaterial3D.new()
-		pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		pm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		pm.albedo_color = Color(col.r, col.g, col.b, 0.18)
-		pc.material = pm
-		pillar.mesh = pc
-		pillar.position.y = 4.5
-		root.add_child(pillar)
+		# warna = jenis tujuan: kota emas, lapangan biru, antar lantai ungu, terkunci merah; aksen = warna pusaran
+		var col := Color(1.0, 0.70, 0.26)
+		var acc := Color(0.35, 0.90, 0.80)
+		if g["locked"]:
+			col = Color(0.95, 0.22, 0.20)
+			acc = Color(1.0, 0.50, 0.15)
+		elif bool(g.get("stair", false)):
+			col = Color(0.60, 0.42, 1.0)
+			acc = Color(1.0, 0.55, 0.85)
+		elif not g["city"]:
+			col = Color(0.22, 0.68, 1.0)
+			acc = Color(0.55, 0.48, 1.0)
+		var to_hub: Vector3 = hub - (g["pos"] as Vector3)
+		root.rotation.y = atan2(to_hub.x, to_hub.z)
+		Monument.gate(root, col, acc, bool(g["locked"]), quality)
 		var label := Label3D.new()
 		label.text = (Bridge.t("Terkunci") + " · " if g["locked"] else "") + Areas.display_name(g["id"])
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -2184,7 +2218,7 @@ func _build_gates() -> void:
 		label.pixel_size = 0.012
 		label.outline_size = 18
 		label.modulate = col.lightened(0.3)
-		label.position.y = 7.4
+		label.position.y = 8.0
 		label.no_depth_test = false
 		root.add_child(label)
 		var light := OmniLight3D.new()
@@ -2201,7 +2235,7 @@ func spin_gates(delta: float) -> void:
 		if n:
 			var r := n.get_node_or_null("Ring")
 			if r:
-				r.rotation.z += delta * 1.4
+				r.rotation.z += delta * (0.25 if g["locked"] else 0.7)
 
 # ---------------------------------------------------------------------------
 # Titik muncul monster & boss

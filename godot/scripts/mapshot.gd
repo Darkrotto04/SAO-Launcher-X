@@ -70,7 +70,7 @@ func _shoot(id: String, out: String) -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 660.0
 	for n in w.find_children("*", "Node3D", true, false):
-		if n is Label3D or n is CPUParticles3D or n is GPUParticles3D or str(n.name) in ["Clouds", "Mountains"]:
+		if n is Label3D or n is CPUParticles3D or n is GPUParticles3D or str(n.name).rstrip("0123456789") in ["Clouds", "Mountains", "Beam", "Wind"]:
 			(n as Node3D).visible = false
 		if n is GeometryInstance3D:
 			(n as GeometryInstance3D).visibility_range_begin = 0.0

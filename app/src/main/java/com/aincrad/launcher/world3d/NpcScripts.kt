@@ -71,6 +71,16 @@ internal object NpcScripts {
         }
     }
 
+    private fun skillText(b: com.aincrad.launcher.domain.model.SkillTree.Block): String = when (b) {
+        com.aincrad.launcher.domain.model.SkillTree.Block.NONE -> ""
+        com.aincrad.launcher.domain.model.SkillTree.Block.MAX -> ln("Skill sudah level maksimal.", "Skill is at max level.")
+        com.aincrad.launcher.domain.model.SkillTree.Block.RANK -> ln("Naik kelas dulu.", "Advance your class first.")
+        com.aincrad.launcher.domain.model.SkillTree.Block.LEVEL -> ln("Level karakter belum cukup.", "Your level is too low.")
+        com.aincrad.launcher.domain.model.SkillTree.Block.PARENT -> ln("Naikkan skill sebelumnya ke Lv 2 dulu.", "Raise the previous skill to Lv 2 first.")
+        com.aincrad.launcher.domain.model.SkillTree.Block.POINTS -> ln("Poin mahir tidak cukup.", "Not enough proficiency points.")
+        com.aincrad.launcher.domain.model.SkillTree.Block.SCROLL -> ln("Pelajari gulungannya dulu.", "Learn the scroll first.")
+    }
+
     private const val GREEN = 0x66BB6AL
     private const val AMBER = 0xFFD54FL
     private const val BLUE = 0x4FC3F7L
@@ -202,6 +212,17 @@ internal object NpcScripts {
         val r = when {
             op == "bye" || npc == "SYNC" -> Reply(close = true)
             npc == "DESK" -> EconomyDesk.run(repo, city, areaOf(areaName)?.city == true, pick, input)
+            npc == "TREE" -> Reply(close = true, toast = if (pick == "reset") {
+                if (repo.resetSkills()) "" else ln("Gold tidak cukup.", "Not enough Gold.")
+            } else skillText(repo.raiseSkill(input)))
+            npc == "RING" -> Reply(close = true, toast = when (op) {
+                "wear" -> repo.wearRing(input)
+                "off" -> repo.takeOffRing()
+                "in" -> repo.moveToRing(input.split(","), true)
+                "out" -> repo.moveToRing(input.split(","), false)
+                "store" -> { repo.setStoreInRing(input == "RING"); null }
+                else -> null
+            }?.let { tr(it) } ?: "")
             npc == "elder" -> elder(repo, op, arg)
             npc.startsWith("ROLE:") -> role(repo, NpcRole.entries.firstOrNull { it.name == npc.removePrefix("ROLE:") } ?: NpcRole.GUIDE, city, op, arg, input)
             else -> giver(repo, npc, op, arg)

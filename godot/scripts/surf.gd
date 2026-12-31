@@ -139,7 +139,7 @@ void vertex() {
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
-	vec3 n = normalize(wn);
+	vec3 n = normalize(wn + vec3(0.0, 0.0001, 0.0));
 	vec3 w = pow(abs(n), vec3(4.0));
 	w /= w.x + w.y + w.z;
 	vec3 p = wp / 3.2;

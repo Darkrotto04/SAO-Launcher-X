@@ -251,7 +251,8 @@ func _draw_compare(a: Rect2, p: Node3D, slot: String) -> void:
 		var on := str(g["id"]) == pick
 		var ok := bool(g.get("usable", true))
 		h._round(h, r, Color(rc.r * 0.22 + 0.03, rc.g * 0.22 + 0.05, rc.b * 0.24 + 0.08, 0.9 if on else 0.55), Color(rc.r, rc.g, rc.b, 0.95 if on else 0.35), 10, 2 if on else 1)
-		var ic: Texture2D = h._icon(("atk_" + str(p.get("cls")).to_lower() + "_g") if slot == "WEAPON" else str(h.SLOT_ICON.get(slot, "plus_g")))
+		var gk := Bridge.gear_icon(str(g["id"]))
+		var ic: Texture2D = h._icon(gk + "_g" if gk != "" else ("atk_" + str(p.get("cls")).to_lower() + "_g") if slot == "WEAPON" else str(h.SLOT_ICON.get(slot, "plus_g")))
 		var iz := minf(44.0, r.size.y - 8)
 		if ic:
 			h.draw_texture_rect(ic, Rect2(r.position.x + 6, r.position.y + (r.size.y - iz) * 0.5, iz, iz), false, Color(1, 1, 1, 1.0 if ok else 0.35))

@@ -1189,14 +1189,14 @@ func _ready() -> void:
 			"points": 9, "pointsUsed": 24, "resetCost": 2400,
 			"equipped": {"WEAPON": "iron_sword", "ARMOR": "chain_mail", "HEAD": "iron_helm", "SHIELD": "buckler", "BOOTS": "iron_boots"},
 			"hidden": [],
-			"gear": [{"id": "iron_sword", "name": "Pedang Besi", "slot": "WEAPON", "rarity": "RARE", "lv": 10, "atk": 18, "def": 0, "usable": true, "score": 42, "st": {"STR": 1, "VIT": 1}},
-				{"id": "flame_blade", "name": "Pedang Api", "slot": "WEAPON", "rarity": "EPIC", "lv": 12, "atk": 30, "def": 0, "usable": true, "score": 80, "st": {"STR": 4, "DEX": 2}},
-				{"id": "great_axe", "name": "Kapak Raksasa", "slot": "WEAPON", "rarity": "LEGENDARY", "lv": 25, "atk": 55, "def": 0, "usable": false, "score": 140, "st": {"STR": 8}, "job": "Swordsman"},
-				{"id": "tower", "name": "Perisai Menara", "slot": "SHIELD", "rarity": "EPIC", "lv": 11, "atk": 0, "def": 15, "usable": true, "score": 42, "st": {"VIT": 3, "AGI": -1}},
-				{"id": "chain_mail", "name": "Zirah Rantai", "slot": "ARMOR", "rarity": "RARE", "lv": 8, "atk": 0, "def": 14, "usable": true, "score": 36, "st": {"VIT": 2}},
-				{"id": "iron_helm", "name": "Helm Besi", "slot": "HEAD", "rarity": "COMMON", "lv": 5, "atk": 0, "def": 5, "usable": true, "score": 14, "st": {"VIT": 1}},
-				{"id": "iron_boots", "name": "Sepatu Besi", "slot": "BOOTS", "rarity": "RARE", "lv": 5, "atk": 0, "def": 4, "usable": true, "score": 12, "st": {"AGI": 2}},
-				{"id": "buckler", "name": "Perisai Bundar", "slot": "SHIELD", "rarity": "COMMON", "lv": 1, "atk": 0, "def": 6, "usable": true, "score": 12, "st": {}}],
+			"gear": [{"id": "iron_sword", "name": "Pedang Besi", "slot": "WEAPON", "icon": "eq_sword", "rarity": "RARE", "lv": 10, "atk": 18, "def": 0, "usable": true, "score": 42, "st": {"STR": 1, "VIT": 1}},
+				{"id": "flame_blade", "name": "Pedang Api", "slot": "WEAPON", "icon": "eq_sword", "rarity": "EPIC", "lv": 12, "atk": 30, "def": 0, "usable": true, "score": 80, "st": {"STR": 4, "DEX": 2}},
+				{"id": "great_axe", "name": "Kapak Raksasa", "slot": "WEAPON", "icon": "eq_greatsword", "rarity": "LEGENDARY", "lv": 25, "atk": 55, "def": 0, "usable": false, "score": 140, "st": {"STR": 8}, "job": "Swordsman"},
+				{"id": "tower", "name": "Perisai Menara", "slot": "SHIELD", "icon": "eq_shield", "rarity": "EPIC", "lv": 11, "atk": 0, "def": 15, "usable": true, "score": 42, "st": {"VIT": 3, "AGI": -1}},
+				{"id": "chain_mail", "name": "Zirah Rantai", "slot": "ARMOR", "icon": "eq_chain", "rarity": "RARE", "lv": 8, "atk": 0, "def": 14, "usable": true, "score": 36, "st": {"VIT": 2}},
+				{"id": "iron_helm", "name": "Helm Besi", "slot": "HEAD", "icon": "eq_helm", "rarity": "COMMON", "lv": 5, "atk": 0, "def": 5, "usable": true, "score": 14, "st": {"VIT": 1}},
+				{"id": "iron_boots", "name": "Sepatu Besi", "slot": "BOOTS", "icon": "eq_boots", "rarity": "RARE", "lv": 5, "atk": 0, "def": 4, "usable": true, "score": 12, "st": {"AGI": 2}},
+				{"id": "buckler", "name": "Perisai Bundar", "slot": "SHIELD", "icon": "eq_shield", "rarity": "COMMON", "lv": 1, "atk": 0, "def": 6, "usable": true, "score": 12, "st": {}}],
 			"skillPool": [
 				{"id": "KN_BASH", "name": "Shield Bash", "rank": 1, "job": true, "open": true, "col": "FFA1887F", "mul": 1.7, "r": 0.0, "cd": 6.0, "mp": 10, "self": false, "eff": "STUN", "ev": 1.2, "desc": "Hantaman perisai.", "icon": "shield_bash"},
 				{"id": "KN_WALL", "name": "Iron Wall", "rank": 2, "job": true, "open": true, "col": "FFFFF59D", "mul": 0.0, "r": 0.0, "cd": 22.0, "mp": 18, "self": true, "eff": "DEF_UP", "ev": 0.4, "desc": "DEF +40%.", "icon": "aegis"},
@@ -1378,6 +1378,24 @@ func save_state() -> void:
 
 func item_name(id: String) -> String:
 	return str(names.get(id, id))
+
+## Ikon menurut tipe perlengkapan ("eq_staff", "eq_robe", ...) dari sesi; kosong = tidak diketahui.
+var _gear_icons := {}
+func gear_icon(id: String) -> String:
+	if id == "":
+		return ""
+	if not _gear_icons.has(id):
+		for g in session.get("gear", []):
+			if g is Dictionary and g.has("icon"):
+				_gear_icons[str(g.get("id", ""))] = str(g["icon"])
+		var dr = session.get("drops", {})
+		if dr is Dictionary:
+			for k in dr:
+				if dr[k] is Dictionary and dr[k].has("icon"):
+					_gear_icons[str(k)] = str(dr[k]["icon"])
+		if not _gear_icons.has(id):
+			return ""
+	return str(_gear_icons[id])
 
 func bag_remove(id: String, n: int) -> bool:
 	var have := int(bag.get(id, {}).get("n", 0))

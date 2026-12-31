@@ -107,33 +107,98 @@ void fragment() {
 }
 """
 
+## Pusaran ke dimensi lain: tiga lapis lengan spiral yang tersedot ke tengah, dengan warna aksen sebagai pembeda.
 const PORTAL := """
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 col : source_color = vec3(0.30, 0.70, 1.0);
+uniform vec3 accent : source_color = vec3(0.60, 0.45, 1.0);
+uniform float speed = 1.0;
+float arm(float r, float a, float arms, float twist, float t) {
+	return 0.5 + 0.5 * sin(a * arms + log(r + 0.05) * twist + t);
+}
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	float a = atan(p.y, p.x) / 6.28318;
-	float sw = a + r * 0.9 - TIME * 0.06;
-	float n = texture(noise_tex, vec2(sw * 2.0, r * 0.6 - TIME * 0.10)).r;
-	float m = texture(noise_tex, vec2(sw * 4.0 + 0.3, r * 1.3 + TIME * 0.07)).r;
-	float s = smoothstep(0.38, 0.78, n * 0.6 + m * 0.4);
-	vec3 c = mix(col * 0.22, col * 1.1, s) + vec3(0.85, 0.95, 1.0) * pow(max(0.0, 1.0 - r), 2.0) * (0.55 + 0.2 * sin(TIME * 1.3));
-	c += vec3(0.8, 0.95, 1.0) * smoothstep(0.88, 1.0, r) * 0.7;
+	float a = atan(p.y, p.x);
+	float t = TIME * speed;
+	// koordinat terowongan: makin ke tengah makin jauh
+	float depth = 0.30 / (r + 0.10);
+	float u = a / 6.28318;
+	float n1 = texture(noise_tex, vec2(u * 2.0 + depth * 0.35 + t * 0.05, depth * 0.55 + t * 0.22)).r;
+	float n2 = texture(noise_tex, vec2(u * 3.0 - depth * 0.25 - t * 0.04, depth * 0.9 + t * 0.34)).r;
+	float s1 = pow(arm(r, a, 3.0, 5.5, t * 1.9 + n1 * 3.2), 2.2);
+	float s2 = pow(arm(r, a, 5.0, 7.5, t * 2.7 + n2 * 2.6), 3.5);
+	float wind = smoothstep(0.52, 0.74, n1) * smoothstep(0.05, 0.4, r);
+	vec3 c = mix(col * 0.10, col * 1.05, s1 * (0.45 + 0.75 * n2));
+	c += accent * s2 * (0.35 + 0.8 * n1) * smoothstep(0.02, 0.35, r);
+	c += mix(accent, vec3(1.0), 0.55) * wind * 0.45;
+	// inti terang yang berdenyut, dan bintang yang tertarik masuk
+	c += mix(col, vec3(1.0), 0.75) * exp(-r * r * 26.0) * (1.5 + 0.35 * sin(t * 2.3));
+	vec2 g = vec2(u * 26.0 + floor(depth * 5.0 + t * 1.2) * 3.7, fract(depth * 5.0 + t * 1.2));
+	float id = fract(sin(floor(g.x) * 57.3 + floor(depth * 5.0 + t * 1.2) * 13.1) * 4375.5);
+	c += vec3(1.0) * step(0.86, id) * smoothstep(0.28, 0.0, length(vec2(fract(g.x) - 0.5, (g.y - 0.5) * 0.7))) * smoothstep(0.08, 0.35, r);
+	c += mix(col, vec3(1.0), 0.6) * smoothstep(0.86, 1.0, r) * 0.9;
 	ALBEDO = c;
-	ALPHA = step(r, 1.0) * mix(0.62, 0.95, clamp(s + (1.0 - r) * 0.7, 0.0, 1.0));
+	ALPHA = step(r, 1.0) * clamp(0.80 + s1 * 0.2, 0.0, 0.97);
 }
 """
 
+## Tiang cahaya portal: berkas halus mengalir ke atas sampai ke awan. Dari dekat bagian tengahnya bening supaya pusaran terlihat;
+## dari jauh berkasnya sedikit melebar supaya letak portal tetap tampak.
 const BEAM := """
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 col : source_color = vec3(0.35, 0.75, 1.0);
+uniform vec3 accent : source_color = vec3(0.60, 0.45, 1.0);
+uniform float height = 150.0;
+uniform float gain = 1.0;
+uniform float clear_to = 8.0;
+varying float y;
+varying float ang;
+varying float dist;
+void vertex() {
+	y = VERTEX.y + height * 0.5;
+	ang = atan(VERTEX.x, VERTEX.z) / 6.28318;
+	dist = length((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz - CAMERA_POSITION_WORLD.xz);
+	VERTEX.xz *= 1.0 + clamp((dist - 40.0) * 0.0035, 0.0, 1.1);
+}
 void fragment() {
-	float f = pow(abs(dot(NORMAL, VIEW)), 1.6);
-	ALBEDO = col * f * pow(UV.y, 1.5) * (0.34 + 0.06 * sin(TIME * 2.0 + UV.y * 30.0));
+	float f = abs(dot(normalize(NORMAL), VIEW));
+	float body = pow(f, 1.5);
+	float rim = pow(1.0 - f, 2.0) * 0.9;
+	float open = smoothstep(clear_to, clear_to + 6.0, y);
+	float a = texture(noise_tex, vec2(ang * 5.0, y * 0.010 - TIME * 0.42)).r;
+	float b = texture(noise_tex, vec2(ang * 9.0 + 0.4, y * 0.018 - TIME * 0.72)).r;
+	float streak = smoothstep(0.46, 0.80, a * 0.6 + b * 0.4);
+	// gelombang terang yang merambat naik
+	float wave = pow(0.5 + 0.5 * sin(y * 0.16 - TIME * 3.4), 6.0);
+	float fade = smoothstep(0.0, 1.2, y) * (1.0 - smoothstep(height * 0.55, height, y));
+	float far = smoothstep(30.0, 140.0, dist);
+	float v = mix(rim * 0.30, body * (0.20 + 0.20 * far), open) + streak * mix(0.30, 0.55 * body, open) + wave * body * open * 0.16;
+	ALBEDO = mix(col, mix(accent, vec3(1.0), 0.45), clamp(streak * 0.75 + wave * 0.15, 0.0, 1.0)) * 1.25;
+	ALPHA = clamp(v * fade * gain * 1.5, 0.0, 0.92);
+}
+"""
+
+## Pita angin yang berpilin naik mengelilingi portal (UV.x sepanjang pita, UV.y lebar).
+const WIND := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform vec3 col : source_color = vec3(0.60, 0.45, 1.0);
+uniform float phase = 0.0;
+void fragment() {
+	float s = UV.x;
+	float head = fract(TIME * 0.22 + phase);
+	float d = fract(head - s);
+	float tail = smoothstep(0.55, 0.0, d);
+	float n = texture(noise_tex, vec2(s * 5.0 - TIME * 0.5, UV.y * 0.5 + phase)).r;
+	float edge = 1.0 - abs(UV.y * 2.0 - 1.0);
+	float ends = smoothstep(0.0, 0.08, s) * smoothstep(1.0, 0.85, s);
+	ALBEDO = mix(col, vec3(1.0), 0.35) * tail * ends * pow(edge, 1.4) * smoothstep(0.30, 0.65, n) * 0.85;
 }
 """
 
@@ -448,16 +513,16 @@ static func court(w: Node3D, p: Vector2, y: float, dir: Vector2, r: float, stone
 		bag.add(gem(0.26 * k, 1.15 * k), _at(c + Vector3(0, PAD + 3.55 * k, 0), b), light)
 		w.call("add_solid", [_g(p, dir, Vector2(c.x, c.z)), 0.6 * k])
 	bag.flush(root)
-	_fx(root, _disc(gr * 0.98), smat(PORTAL, {"col": accent}), _at(Vector3(0, cy, gz), Basis(Vector3.RIGHT, PI * 0.5)))
+	_fx(root, _disc(gr * 0.98), smat(PORTAL, {"col": accent, "accent": accent.lerp(Color(0.62, 0.45, 1.0) if accent.b > accent.r else Color(1.0, 0.25, 0.35), 0.7)}), _at(Vector3(0, cy, gz), Basis(Vector3.RIGHT, PI * 0.5)))
 	_fx(root, _disc(r * 0.55), smat(RUNE, {"col": accent}), _at(Vector3(0, PAD + 0.03, r * 0.22)))
 	var beam := CylinderMesh.new()
 	beam.top_radius = 0.9 * k
 	beam.bottom_radius = 0.9 * k
-	beam.height = 46.0
+	beam.height = 110.0
 	beam.cap_top = false
 	beam.cap_bottom = false
 	beam.radial_segments = 20
-	_fx(root, beam, smat(BEAM, {"col": accent}), _at(Vector3(0, cy + gr + 23.0, gz)))
+	_fx(root, beam, smat(BEAM, {"col": accent, "accent": accent.lightened(0.4), "height": 110.0, "clear_to": 0.0, "gain": 1.1}), _at(Vector3(0, cy + gr + 55.0, gz))).name = "Beam"
 	if q >= 1:
 		var l := OmniLight3D.new()
 		l.light_color = accent.lightened(0.3)
@@ -495,6 +560,110 @@ static func altar(w: Node3D, p: Vector2, y: float, accent := Color(0.40, 0.86, 1
 	beam.cap_top = false
 	beam.cap_bottom = false
 	beam.radial_segments = 14
-	_fx(root, beam, smat(BEAM, {"col": accent}), _at(Vector3(0, 14.6, 0)))
+	_fx(root, beam, smat(BEAM, {"col": accent, "accent": accent.lightened(0.4), "height": 24.0, "clear_to": 0.0}), _at(Vector3(0, 14.6, 0))).name = "Beam"
 	w.call("add_solid", [p, 0.85])
 	return root
+
+## Pita berpilin naik: r = jari-jari, h = tinggi, putaran = banyak lilitan.
+static func _helix(r: float, h: float, turns: float, wide: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 72
+	for i in n + 1:
+		var u := float(i) / n
+		var a := u * turns * TAU
+		var rr := r * (1.0 - 0.35 * u)
+		var c := Vector3(cos(a) * rr, u * h, sin(a) * rr)
+		for e in [0.0, 1.0]:
+			st.set_normal(Vector3(cos(a), 0, sin(a)))
+			st.set_uv(Vector2(u, e))
+			st.add_vertex(c + Vector3(0, (e - 0.5) * wide, 0))
+	for i in n:
+		for k in [0, 2, 1, 1, 2, 3]:
+			st.add_index(i * 2 + k)
+	return st.commit()
+
+## Portal antar area di titik asal `root` (hadap +Z). col = warna tujuan, accent = warna pusarannya.
+static func gate(root: Node3D, col: Color, accent: Color, locked: bool, q: int) -> void:
+	var bag := Bag.new()
+	var body := Surf.mat("ashlar", Color(0.58, 0.57, 0.55), false, 0.35)
+	var carved := Surf.mat("marble", Color(0.72, 0.71, 0.69))
+	var trim := metal(col.lerp(Color(0.80, 0.70, 0.45), 0.6).darkened(0.15))
+	var light := glow(col, 1.9)
+	bag.add(lathe(P([3.9, -0.9, 3.9, 0.07, 3.45, 0.07, 3.45, 0.15, 0.0, 0.15]), 48), _at(Vector3.ZERO), body)
+	bag.add(lathe(P([3.30, 0.15, 3.30, 0.175, 3.16, 0.175, 3.16, 0.15]), 48), _at(Vector3.ZERO), trim)
+	var cy := 3.45
+	var gr := 2.55
+	var up := Basis(Vector3.RIGHT, PI * 0.5)
+	var torus := TorusMesh.new()
+	torus.inner_radius = gr
+	torus.outer_radius = gr + 0.46
+	torus.rings = 48
+	torus.ring_segments = 10
+	bag.add(torus, _at(Vector3(0, cy, 0), up * Basis().scaled(Vector3(1, 1.3, 1))), carved)
+	for s in [-1.0, 1.0]:
+		bag.add(_box(Vector3(0.95, 1.75, 1.1)), _at(Vector3(s * 1.95, 0.95, 0), Basis(Vector3.BACK, s * 0.42)), body)
+	bag.flush(root)
+	# cincin aksara berputar
+	var spin := Node3D.new()
+	spin.name = "Ring"
+	spin.position.y = cy
+	root.add_child(spin)
+	var rb := Bag.new()
+	var inlay := TorusMesh.new()
+	inlay.inner_radius = gr + 0.14
+	inlay.outer_radius = gr + 0.32
+	inlay.rings = 48
+	inlay.ring_segments = 6
+	rb.add(inlay, _at(Vector3.ZERO, up * Basis().scaled(Vector3(1, 4.6, 1))), trim)
+	for i in 10:
+		var a := i * TAU / 10.0
+		var c := Vector3(cos(a), sin(a), 0) * (gr + 0.23)
+		for z in [-0.40, 0.40]:
+			rb.add(gem(0.11 if i % 2 else 0.16, 0.40 if i % 2 else 0.62), _at(c + Vector3(0, 0, z), Basis(Vector3.BACK, a - PI * 0.5)), light)
+	rb.flush(spin)
+	_fx(root, _disc(gr * 1.01), smat(PORTAL, {"col": col, "accent": accent, "speed": 0.35 if locked else 1.0}), _at(Vector3(0, cy, 0), Basis(Vector3.RIGHT, PI * 0.5))).name = "Vortex"
+	_fx(root, _disc(3.1), smat(RUNE, {"col": col}), _at(Vector3(0, 0.19, 0)))
+	var h := 150.0
+	var beam := CylinderMesh.new()
+	beam.top_radius = 1.9
+	beam.bottom_radius = 3.1
+	beam.height = h
+	beam.cap_top = false
+	beam.cap_bottom = false
+	beam.radial_segments = 28
+	beam.rings = 6
+	_fx(root, beam, smat(BEAM, {"col": col, "accent": accent, "height": h, "clear_to": 6.5, "gain": 0.55 if locked else 1.0}), _at(Vector3(0, h * 0.5, 0))).name = "Beam"
+	if locked:
+		return
+	for i in 3:
+		_fx(root, _helix(3.5 - i * 0.25, 7.5 + i * 1.6, 1.6 + i * 0.35, 0.42), smat(WIND, {"col": accent, "phase": i * 0.37}), _at(Vector3(0, 0.3, 0), Basis(Vector3.UP, i * TAU / 3.0))).name = "Wind"
+	if q >= 1:
+		var sp := CPUParticles3D.new()
+		sp.amount = 26
+		sp.lifetime = 3.2
+		sp.preprocess = 3.0
+		sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		sp.emission_ring_axis = Vector3.UP
+		sp.emission_ring_radius = 3.0
+		sp.emission_ring_inner_radius = 1.4
+		sp.emission_ring_height = 0.2
+		sp.direction = Vector3.UP
+		sp.spread = 4.0
+		sp.gravity = Vector3(0, 0.8, 0)
+		sp.initial_velocity_min = 1.2
+		sp.initial_velocity_max = 2.8
+		sp.scale_amount_min = 0.5
+		sp.scale_amount_max = 1.2
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.07, 0.22)
+		var pm := StandardMaterial3D.new()
+		pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		pm.albedo_color = col.lerp(Color(1, 1, 1), 0.4)
+		qm.material = pm
+		sp.mesh = qm
+		sp.position.y = 0.3
+		root.add_child(sp)

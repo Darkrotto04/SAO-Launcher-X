@@ -162,6 +162,10 @@ static func balai(t: RefCounted, x: float, z: float, rot: float, flag: Color) ->
 
 ## Rumah kayu; kind 0 joglo, 1 limasan, 2 uma lengge (rumah panggung beratap ilalang). Hasil: titik pintu.
 static func house(t: RefCounted, x: float, z: float, rot: float, kind: int, big: bool, rng: RandomNumberGenerator) -> Vector2:
+	var half := (Vector2(3.2, 3.6) if big else Vector2(2.7, 3.2)) if kind == 2 else (Vector2(5.7, 5.2) if big else Vector2(4.6, 4.5))
+	var site: Vector2 = t.call("off_road", Vector2(x, z), half, rot)
+	x = site.x
+	z = site.y
 	var y: float = float(t.call("gy", x, z)) - 0.35
 	var b := Basis(Vector3.UP, rot)
 	var o := Vector3(x, y, z)
@@ -355,6 +359,9 @@ static func bentar(t: RefCounted, x: float, z: float, rot: float, s: float, c :=
 
 ## Beringin besar dengan akar gantung dan pagar batu.
 static func beringin(t: RefCounted, x: float, z: float, s: float) -> void:
+	var site: Vector2 = t.call("off_road", Vector2(x, z), Vector2(s, s) * 1.5, 0.0) if absf(x) + absf(z) > 1.0 else Vector2.ZERO
+	x = site.x
+	z = site.y
 	var y: float = t.call("gy", x, z)
 	var w: Node3D = t.get("w")
 	Trees.multi(w, "willow", [Transform3D(Basis().scaled(Vector3(1.35, 1.0, 1.35) * s), Vector3(x, y - 0.2, z))], true)

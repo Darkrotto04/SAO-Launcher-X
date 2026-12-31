@@ -44,6 +44,60 @@ fun ItemDef.armorWeight(): ArmorWeight {
     }
 }
 
+/** Gambar ikon menurut tipe barang; berkasnya `eq_*` dibuat oleh tools/equip_art.py. */
+fun ItemDef.iconKey(): String {
+    val k = key()
+    fun has(vararg w: String) = w.any { it in k }
+    return "eq_" + when (slot) {
+        EquipSlot.WEAPON -> when (weaponKind()) {
+            WeaponKind.SWORD -> when {
+                has("rapier", "estoc", "needle", "jarum", "sting", "sengat") -> "rapier"
+                has("greatsword", "claymore", "pedang besar") -> "greatsword"
+                else -> "sword"
+            }
+            WeaponKind.AXE -> "axe"
+            WeaponKind.MACE -> if (has("hammer", "palu")) "hammer" else "mace"
+            WeaponKind.DAGGER -> "dagger"
+            WeaponKind.WHIP -> "whip"
+            WeaponKind.STAFF -> if (has("wand", "rod", "scepter")) "wand" else "staff"
+            WeaponKind.BOW -> "bow"
+        }
+        EquipSlot.SHIELD -> when (offhandKind()) {
+            OffhandKind.ORB -> if (has("tome", "grimoire", "buku")) "tome" else "orb"
+            OffhandKind.QUIVER -> "quiver"
+            OffhandKind.SHIELD -> if (has("buckler")) "buckler" else "shield"
+        }
+        EquipSlot.ARMOR -> when (armorWeight()) {
+            ArmorWeight.ROBE -> "robe"
+            ArmorWeight.LIGHT -> if (has("coat", "cloak", "mantel") && !has("leather", "kulit")) "coat" else "leather"
+            ArmorWeight.MEDIUM -> "chain"
+            ArmorWeight.HEAVY -> "plate"
+        }
+        EquipSlot.HEAD -> when {
+            has("mask", "topeng") -> "mask"
+            else -> when (helmKind()) {
+                HelmKind.CROWN -> "crown"
+                HelmKind.CIRCLET -> "circlet"
+                HelmKind.HOOD -> "hood"
+                else -> "helm"
+            }
+        }
+        EquipSlot.BOOTS -> if (has("greaves", "iron", "besi", "obsidian", "steel", "baja", "blackreef") || (id.startsWith("g") && tier >= 3)) "greaves" else "boots"
+        EquipSlot.ACCESSORY -> when {
+            has("earring", "anting") -> "earring"
+            has("amulet", "pendant", "necklace", "kalung", "liontin") -> "necklace"
+            has("belt", "sabuk") -> "belt"
+            has("_key", "kunci") -> "key"
+            has("wing", "sayap") -> "wing"
+            has("charm") -> "charm"
+            // sebelum "ring", karena "taring" memuat kata itu
+            has("tusk", "fang", "taring", "horn", "tanduk", "claw", "cakar") -> "claw"
+            has("ring", "cincin") -> "ring"
+            else -> "charm"
+        }
+    }
+}
+
 /** Job yang boleh memakai item ini; kosong = semua job. */
 fun ItemDef.allowedClasses(): Set<CharClass> = when (slot) {
     EquipSlot.WEAPON -> when (weaponKind()) {

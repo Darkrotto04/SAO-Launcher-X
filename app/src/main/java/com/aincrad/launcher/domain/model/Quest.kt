@@ -8,8 +8,8 @@ import androidx.compose.runtime.Immutable
  */
 enum class QuestType { KILL, GATHER, MEET, DELIVER, FIND }
 
-/** Kelas barang: Potion = HP, Ether = MP, Elixir = HP & MP, Tonik = buff sementara, Material = bahan. */
-enum class GoodKind { POTION, ETHER, ELIXIR, TONIC, MATERIAL }
+/** Kelas barang: Potion = HP, Ether = MP, Elixir = HP & MP, Tonik = buff sementara, Material = bahan, Space = Space Ring (tas kedua). */
+enum class GoodKind { POTION, ETHER, ELIXIR, TONIC, MATERIAL, SPACE }
 
 @Immutable
 data class GoodDef(
@@ -29,7 +29,7 @@ data class GoodDef(
     val minLevel: Int = 1,
     val color: Long = 0xFFB0BEC5,
 ) {
-    val consumable: Boolean get() = kind != GoodKind.MATERIAL
+    val consumable: Boolean get() = kind != GoodKind.MATERIAL && kind != GoodKind.SPACE
 }
 
 /** Material & consumable di tas. */
@@ -61,6 +61,10 @@ object BagItems {
         GoodDef("kobold_badge", "Lencana Kobold", GoodKind.MATERIAL, 0, 60, "Drop Kobold Scout."),
         GoodDef("treant_branch", "Ranting Treant", GoodKind.MATERIAL, 0, 90, "Drop Little Treant."),
         GoodDef("chief_crown", "Mahkota Chieftain", GoodKind.MATERIAL, 0, 1_500, "Drop langka Kobold Chieftain."),
+        GoodDef("space_ring_1", "Space Ring I", GoodKind.SPACE, 5_000_000, 2_000_000, "Tas kedua sebesar 2x tas biasa. Senjata bisa ikut disembunyikan di dalamnya.", minLevel = 100, color = 0xFF4DD0E1),
+        GoodDef("space_ring_2", "Space Ring II", GoodKind.SPACE, 20_000_000, 8_000_000, "Tas kedua sebesar 3x tas biasa. Senjata bisa ikut disembunyikan di dalamnya.", minLevel = 120, color = 0xFF7986CB),
+        GoodDef("space_ring_3", "Space Ring III", GoodKind.SPACE, 60_000_000, 24_000_000, "Tas kedua sebesar 4x tas biasa. Senjata bisa ikut disembunyikan di dalamnya.", minLevel = 145, color = 0xFFBA68C8),
+        GoodDef("space_ring_4", "Space Ring IV", GoodKind.SPACE, 150_000_000, 60_000_000, "Tas kedua sebesar 5x tas biasa. Senjata bisa ikut disembunyikan di dalamnya.", minLevel = 170, color = 0xFFFFD54F),
     )
     private val byId = goods.associateBy { it.id }
 

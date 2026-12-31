@@ -1944,6 +1944,9 @@ const CONSUM := ["POTION", "ETHER", "ELIXIR", "TONIC"]
 
 func _bag_icon(id: String, kind: String, slot := "") -> String:
 	if kind == "GEAR":
+		var ik := Bridge.gear_icon(id)
+		if ik != "":
+			return ik
 		return {"WEAPON": "slot_weapon", "ARMOR": "slot_armor", "HEAD": "slot_head", "BOOTS": "slot_boots", "SHIELD": "slot_shield", "ACCESSORY": "slot_ring"}.get(slot, "slot_ring")
 	if kind == "POTION":
 		return "potion_hp"
@@ -3090,6 +3093,8 @@ func _draw_tab_char(s: Vector2, p: Node3D) -> void:
 		var rc: Color = RARITY_COL.get(str(g.get("rarity", "COMMON")), Color(0.6, 0.7, 0.8)) if not g.is_empty() else Color(0.45, 0.55, 0.65)
 		_glass_box(sr, rc, _pick_slot == slot)
 		var icn := ("atk_" + str(p.get("cls")).to_lower() + "_g") if slot == "WEAPON" else str(SLOT_ICON.get(slot, "plus_g"))
+		if not g.is_empty() and Bridge.gear_icon(gid) != "":
+			icn = Bridge.gear_icon(gid) + "_g"
 		var it := _icon(icn)
 		if it:
 			draw_texture_rect(it, sr.grow(-sr.size.x * 0.14), false, Color(1, 1, 1, 0.95) if not g.is_empty() else Color(1, 1, 1, 0.25))

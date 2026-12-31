@@ -160,6 +160,9 @@ func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant :
 	if id != "URBUS":
 		return super(x, z, rot, tint, variant)
 	var small := variant >= 4
+	var site := off_road(Vector2(x, z), Vector2(4.0, 4.0) if small else Vector2(5.0, 4.7), rot)
+	x = site.x
+	z = site.y
 	var y := gy(x, z) - 0.4
 	var b := Basis(Vector3.UP, rot)
 	var o := b * Vector3(0, 0, 1)

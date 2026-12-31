@@ -485,6 +485,13 @@ func sph(pos: Vector3, r: Vector3, c: Color, emit := 0.0) -> void:
 
 ## Model KayKit di tanah, dengan warna opsional (dikalikan).
 func model(path: String, x: float, z: float, s: float, rot := 0.0, solid := -1.0, tint := Color(1, 1, 1), y_off := 0.0) -> Node3D:
+	if solid >= 3.0 and solid <= 9.0 and path.begins_with(B):
+		var half := _foot(path, s, solid)
+		var q := off_road(Vector2(x, z), half, rot)
+		if q != Vector2(x, z):
+			_moved.append([Vector2(x, z), q - Vector2(x, z), half.length() + 5.0])
+			x = q.x
+			z = q.y
 	w.set("kit_tint", tint)
 	var n: Node3D = w.call("place", path, x, z, s, rot, solid, -y_off)
 	w.set("kit_tint", Color(1, 1, 1))
@@ -493,6 +500,14 @@ func model(path: String, x: float, z: float, s: float, rot := 0.0, solid := -1.0
 	if n and tint != Color(1, 1, 1):
 		_tint(n, tint)
 	return n
+
+## Setengah ukuran alas model kota.
+func _foot(path: String, s: float, r: float) -> Vector2:
+	var e := Vector2.ZERO
+	for pt in w.call("_mesh_parts", path):
+		var bb: AABB = (pt[1] as Transform3D) * (pt[0] as Mesh).get_aabb()
+		e = e.max(Vector2(maxf(absf(bb.position.x), absf(bb.end.x)), maxf(absf(bb.position.z), absf(bb.end.z))) * s)
+	return e if e.x > 0.5 else Vector2(r, r) * 0.8
 
 func _tint(n: Node, c: Color) -> void:
 	if n is MeshInstance3D:
@@ -510,6 +525,98 @@ func _tint(n: Node, c: Color) -> void:
 	for ch in n.get_children():
 		_tint(ch, c)
 
+# --- Bangunan tidak memakan jalan ---------------------------------------------------------------
+
+## Jarak ruas a-b (koordinat lokal) ke kotak setengah ukuran h yang berpusat di nol.
+static func _seg_box(a: Vector2, b: Vector2, h: Vector2) -> float:
+	var r := Rect2(-h, h * 2.0)
+	if r.has_point(a) or r.has_point(b):
+		return 0.0
+	var c := [Vector2(-h.x, -h.y), Vector2(h.x, -h.y), Vector2(h.x, h.y), Vector2(-h.x, h.y)]
+	var best := INF
+	for i in 4:
+		var p: Vector2 = c[i]
+		var q: Vector2 = c[(i + 1) % 4]
+		if Geometry2D.segment_intersects_segment(a, b, p, q) != null:
+			return 0.0
+		best = minf(best, Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p))
+	for e in [a, b]:
+		best = minf(best, (e as Vector2).distance_to((e as Vector2).clamp(-h, h)))
+	return best
+
+## Seberapa dalam (m) kotak bangunan masuk ke jalan, alun-alun, pelataran, atau tangga. 0 = bebas.
+func road_bite(p: Vector2, half: Vector2, rot: float) -> float:
+	var out := 0.0
+	var rad := half.length()
+	var inv := func(q: Vector2) -> Vector2:
+		var d := q - p
+		return Vector2(d.x * cos(rot) - d.y * sin(rot), d.x * sin(rot) + d.y * cos(rot))
+	for st in streets:
+		var hw: float = st[2]
+		if Geometry2D.get_closest_point_to_segment(p, st[0], st[1]).distance_to(p) > rad + hw:
+			continue
+		out = maxf(out, hw - _seg_box(inv.call(st[0]), inv.call(st[1]), half))
+	var spots := plazas.duplicate()
+	if not tele.is_empty():
+		spots.append([tele["p"], float(tele["r"]) + 1.2])
+	for pl in spots:
+		if (pl[0] as Vector2).distance_to(p) < rad + float(pl[1]):
+			var c: Vector2 = inv.call(pl[0])
+			out = maxf(out, float(pl[1]) - c.distance_to(c.clamp(-half, half)))
+	for sr in stairs:
+		if (sr["rect"] as Rect2).grow(rad).has_point(p):
+			var c: Vector2 = p.clamp((sr["rect"] as Rect2).position, (sr["rect"] as Rect2).end)
+			var l: Vector2 = inv.call(c)
+			out = maxf(out, 2.0 - l.distance_to(l.clamp(-half, half)))
+	return out
+
+## Lahan bangunan yang sudah dipakai: [titik, jari-jari].
+var _lots: Array = []
+## Bangunan yang digeser: [titik asal, geseran]; dipakai interact() supaya pintunya ikut pindah.
+var _moved: Array = []
+const ROAD_GAP := 0.4
+
+func _lot_ok(p: Vector2, half: Vector2, rot: float) -> bool:
+	if road_bite(p, half + Vector2.ONE * ROAD_GAP, rot) > 0.05:
+		return false
+	for l in _lots:
+		if (l[0] as Vector2).distance_to(p) < float(l[1]) + half.length() * 0.78:
+			return false
+	return true
+
+## Titik terdekat untuk bangunan sebesar `half` supaya tidak memotong jalan. Boleh mepet, tidak boleh memakan badan jalan.
+## Titik asal dipakai bila sudah bebas atau tidak ada lahan kosong dalam `far` meter.
+func off_road(p: Vector2, half: Vector2, rot: float, far := 34.0) -> Vector2:
+	var best := p
+	if (not streets.is_empty() or not plazas.is_empty()) and not _lot_ok(p, half, rot):
+		var inside := wall_rect.size.x > 0.0 and wall_rect.has_point(p)
+		var keep := half.length() * 0.9
+		var found := false
+		var d := 0.5
+		while d <= far and not found:
+			var n := int(clampf(d * 3.0, 12.0, 32.0))
+			for i in n:
+				var q := p + Vector2.from_angle(i * TAU / n) * d
+				if inside and not wall_rect.grow(-half.length() - 1.0).has_point(q) or not _lot_ok(q, half, rot):
+					continue
+				if w.call("blocked_by_solid", q, keep) or not _dry(q, half.length()) or absf(gy(q.x, q.y) - gy(p.x, p.y)) > 1.2:
+					continue
+				best = q
+				found = true
+				break
+			d += 0.5
+		if not found:
+			push_warning("tidak ada lahan bebas jalan di %s untuk bangunan %s" % [id, p.round()])
+	_lots.append([best, half.length() * 0.78])
+	return best
+
+func _dry(p: Vector2, r: float) -> bool:
+	for i in 8:
+		var q := p + Vector2.from_angle(i * TAU / 8.0) * r
+		if w.call("in_water", q.x, q.y) or not w.call("walkable", q.x, q.y):
+			return false
+	return true
+
 ## tall > 0 = tinggi rintangan dari tanah; yang rendah bisa dilompati pemain.
 func solid(x: float, z: float, r: float, tall := 0.0) -> void:
 	w.call("add_solid", [Vector2(x, z), r] if tall <= 0.0 else [Vector2(x, z), r, null, 0.0, gy(x, z) + tall])
@@ -523,6 +630,11 @@ func block_low(r: Rect2, top: float) -> void:
 	(w.get("low_walls") as Array).append([r, top])
 
 func interact(x: float, z: float, label: String, action := "npc", kind := "", marker := true, extra := {}) -> void:
+	for m in _moved:
+		if (m[0] as Vector2).distance_to(Vector2(x, z)) < float(m[2]):
+			x += (m[1] as Vector2).x
+			z += (m[1] as Vector2).y
+			break
 	var p := Vector3(x, gy(x, z), z)
 	var it := {"pos": p, "label": label, "action": action, "kind": kind, "seed": int(absf(x) * 131.0 + absf(z) * 17.0)}
 	it.merge(extra)
@@ -1677,6 +1789,9 @@ func chimney(p: Vector3, h: float, c: Color, rot: float) -> void:
 func big_house(x: float, z: float, rot: float, tint := Color(1, 1, 1), variant := -1) -> Vector2:
 	if variant < 0:
 		variant = rng.randi() % 4
+	var site := off_road(Vector2(x, z), Vector2(5.3, 4.3) if variant < 4 else Vector2(4.4, 3.8), rot)
+	x = site.x
+	z = site.y
 	tint = tint.lerp(Color(1, 1, 1), 0.6)
 	var y := gy(x, z) - 0.3
 	var b := Basis(Vector3.UP, rot)
@@ -2024,14 +2139,16 @@ func fill_streets(count: int, tint: Color, s := KS) -> void:
 		if taken:
 			continue
 		var rot := atan2(-side.x, -side.y)
+		if road_bite(p, Vector2(5.3, 4.3), rot) > 2.5:
+			continue
 		if rng.randf() < 0.45:
 			var door := big_house(p.x, p.y, rot, tint)
 			interact(door.x, door.y, "Rumah Besar", "enter", "house2", false)
-			footpaths.append([a.lerp(b, t) + side * (hw - 0.3), p - side * 3.6, 1.1])
+			footpaths.append([a.lerp(b, t) + side * (hw - 0.3), door, 1.1])
 		else:
 			var dd := big_house(p.x, p.y, rot, tint, 4 + rng.randi() % 2)
 			interact(dd.x, dd.y, "Rumah", "enter", "home", false)
-			footpaths.append([a.lerp(b, t) + side * (hw - 0.3), p - side * 2.6, 1.0])
+			footpaths.append([a.lerp(b, t) + side * (hw - 0.3), dd, 1.0])
 		placed += 1
 		if placed % 3 == 0:
 			var lp := a.lerp(b, t) + side * (hw + 0.8)
@@ -2646,8 +2763,8 @@ func _build_marisa() -> void:
 		stall(20 + (i % 3) * 7.0, 20 + (i / 3) * 8.0, 0.2, [Color(0.85, 0.3, 0.25), Color(0.95, 0.95, 0.9), Color(0.3, 0.55, 0.8)][i % 3])
 	model(B + "building_market_blue.gltf", 10, -20, KS * 1.1, PI * 0.5, 6.0)
 	model(B + "building_tavern_blue.gltf", -30, 0, KS * 1.2, PI * 0.5, 6.0)
-	model(B + "building_blacksmith_blue.gltf", -30, -55, KS * 1.2, 0.0, 6.0)
-	smoke(Vector3(-30, gy(-30, -55) + 9.0, -55))
+	model(B + "building_blacksmith_blue.gltf", -32, -59, KS * 1.2, 0.0, 6.0)
+	smoke(Vector3(-32, gy(-32, -59) + 9.0, -59))
 	# rumah bertingkat di barat (teras atas) & bawah
 	houses([Vector3(-90, -60, 0.0), Vector3(-110, -40, 1.4), Vector3(-130, -15, 0.6), Vector3(-130, 30, 0.3),
 		Vector3(-100, 80, 0.8), Vector3(-135, 90, 0.0), Vector3(0, -60, 2.8),

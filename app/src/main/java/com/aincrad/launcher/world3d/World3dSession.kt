@@ -5,8 +5,15 @@ import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.CharacterState
 import com.aincrad.launcher.domain.model.ItemCatalog
+import com.aincrad.launcher.domain.model.ClassRanks
+import com.aincrad.launcher.domain.model.ScrollSkill
+import com.aincrad.launcher.domain.model.SkillNode
+import com.aincrad.launcher.domain.model.SkillTree
+import com.aincrad.launcher.domain.model.SpaceRings
 import com.aincrad.launcher.domain.model.StatType
+import com.aincrad.launcher.domain.model.gearClasses
 import com.aincrad.launcher.domain.model.canUse
+import com.aincrad.launcher.domain.model.iconKey
 import com.aincrad.launcher.domain.model.jobLabel
 import com.aincrad.launcher.domain.model.scoreFor
 import com.aincrad.launcher.ui.world.WorldArea
@@ -30,6 +37,67 @@ object World3dSession {
             .put("style", l.hairStyle.name).put("gender", l.gender.name).put("race", l.race.name).put("hood", l.mageHood)
             .put("eyeStyle", l.eyeStyle.name).put("expression", l.expression.name).put("face", l.faceShape.name)
             .put("body", l.body.name).put("tallness", l.bodyHeight.name).put("beard", l.beard.name)
+    }
+
+    private fun basicLevel(c: CharacterState) = SkillTree.levelOf(c, SkillTree.of(c.charClass).first { it.basic })
+
+    /** Satu skill aktif dengan angka pada level yang sudah dicapai. */
+    private fun skill(c: CharacterState, sk: ScrollSkill): org.json.JSONObject {
+        val lv = SkillTree.levelOf(c, sk)
+        val p = SkillTree.power(sk, lv)
+        return org.json.JSONObject()
+            .put("id", sk.name).put("name", sk.label).put("rank", sk.rank).put("job", sk.isJob).put("lvl", lv)
+            .put("col", String.format("%08X", sk.element.color.toInt()))
+            .put("mul", p.mul.toDouble()).put("r", p.radius.toDouble()).put("cd", p.cooldown.toDouble()).put("mp", p.mp)
+            .put("n", p.targets).put("self", sk.selfCentered).put("eff", sk.effect.name).put("ev", p.effect.toDouble())
+            .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description)).put("icon", sk.glyphName())
+    }
+
+    /** Pohon skill untuk jendela SKILL 3D: satu tab per job (Dark Knight punya beberapa) dan satu tab gulungan. */
+    private fun tree(c: CharacterState): org.json.JSONObject {
+        fun node(n: SkillNode): org.json.JSONObject {
+            val lv = SkillTree.levelOf(c, n)
+            val block = SkillTree.block(c, n)
+            val o = org.json.JSONObject().put("id", n.id).put("name", n.name).put("c", n.col).put("w", n.row).put("lv", lv).put("max", SkillTree.MAX)
+                .put("open", SkillTree.open(c, n)).put("block", block.name)
+                .put("cost", SkillTree.cost(n, (lv + 1).coerceAtMost(SkillTree.MAX))).put("need", SkillTree.levelNeeded(n, (lv + 1).coerceAtMost(SkillTree.MAX)))
+                .put("parent", SkillTree.parent(n)?.name ?: "")
+            val steps = org.json.JSONArray()
+            when {
+                n.passive != null -> {
+                    o.put("kind", "PASSIVE").put("stat", n.passive.name).put("pct", n.passive.stat == null)
+                    for (i in 1..SkillTree.MAX) steps.put(org.json.JSONObject().put("v", (n.passive.perLevel(n.col) * i).toDouble()))
+                }
+                n.skill != null -> {
+                    val s = n.skill
+                    o.put("kind", "ACTIVE").put("eff", s.effect.name).put("col", String.format("%08X", s.element.color.toInt())).put("icon", s.glyphName())
+                        .put("desc", com.aincrad.launcher.ui.i18n.tr(s.description))
+                    for (i in 1..SkillTree.MAX) SkillTree.power(s, i).let {
+                        steps.put(org.json.JSONObject().put("mul", it.mul.toDouble()).put("r", it.radius.toDouble()).put("cd", it.cooldown.toDouble()).put("mp", it.mp).put("n", it.targets).put("ev", it.effect.toDouble()))
+                    }
+                }
+                else -> {
+                    o.put("kind", "BASIC").put("name", com.aincrad.launcher.ui.i18n.tr(c.basicSkillName)).put("desc", com.aincrad.launcher.ui.i18n.tr(c.charClass.description))
+                    val area = n.cls != CharClass.ASSASSIN
+                    for (i in 1..SkillTree.MAX) steps.put(org.json.JSONObject()
+                        .put("mul", (com.aincrad.launcher.domain.model.ClassRanks.basicMul(c.classRank) * SkillTree.damageMul(i)).toDouble())
+                        .put("n", if (area) 0 else SkillTree.targets(i)).put("area", if (area) SkillTree.areaMul(i).toDouble() else 0.0))
+                }
+            }
+            return o.put("steps", steps)
+        }
+        val tabs = org.json.JSONArray()
+        c.gearClasses().sortedBy { it != c.charClass }.forEach { cl ->
+            tabs.put(org.json.JSONObject().put("id", cl.name).put("name", com.aincrad.launcher.ui.i18n.tr(cl.label))
+                .put("ranks", org.json.JSONArray((1..SkillTree.MAX).map { r ->
+                    com.aincrad.launcher.ui.i18n.tr(if (cl == c.charClass && r >= 2) (c.chosenBranch ?: com.aincrad.launcher.domain.model.ClassBranch.of(cl).first()).names.getOrNull(r - 2) ?: ClassRanks.name(cl, r) else ClassRanks.name(cl, r))
+                }))
+                .put("nodes", org.json.JSONArray().also { a -> SkillTree.of(cl).filter { !it.basic || cl == c.charClass }.forEach { a.put(node(it)) } }))
+        }
+        val scrolls = c.learnedScrolls.mapNotNull { SkillTree.node(it, c) }
+        if (scrolls.isNotEmpty()) tabs.put(org.json.JSONObject().put("id", "SCROLL").put("name", com.aincrad.launcher.ui.i18n.tr("Gulungan"))
+            .put("nodes", org.json.JSONArray().also { a -> scrolls.forEachIndexed { i, n -> a.put(node(n).put("c", i % 4 + 1).put("w", i / 4).put("parent", "")) } }))
+        return org.json.JSONObject().put("points", SkillTree.points(c)).put("spent", SkillTree.spent(c)).put("reset", SkillTree.resetCost(c.level)).put("tabs", tabs)
     }
 
     fun build(c: CharacterState, area: WorldArea, gfx: Int, portraitDir: String): org.json.JSONObject {
@@ -64,7 +132,8 @@ object World3dSession {
             .put("floorKeys", org.json.JSONArray(c.floorKeys.sorted()))
             .put("floorsDone", org.json.JSONArray((1..6).filter { c.floorDone(it) }))
             .put("skillMul", c.skillPower.toDouble())
-            .put("basicMul", com.aincrad.launcher.domain.model.ClassRanks.basicMul(c.classRank).toDouble())
+            .put("basicMul", com.aincrad.launcher.domain.model.ClassRanks.basicMul(c.classRank).toDouble() * SkillTree.damageMul(basicLevel(c)))
+            .put("basicLv", basicLevel(c)).put("basicN", SkillTree.targets(basicLevel(c))).put("basicArea", SkillTree.areaMul(basicLevel(c)).toDouble())
             .put("basicName", com.aincrad.launcher.ui.i18n.tr(c.basicSkillName))
             .put("rank", c.classRank)
             .put("rankName", com.aincrad.launcher.ui.i18n.tr(c.rankName))
@@ -75,16 +144,7 @@ object World3dSession {
             })
             .put("skills", org.json.JSONArray().also { arr ->
                 c.skillSlots.forEach { sk ->
-                    if (sk == null) arr.put(org.json.JSONObject.NULL) else arr.put(
-                        org.json.JSONObject()
-                            .put("id", sk.name).put("name", sk.label)
-                            .put("col", String.format("%08X", sk.element.color.toInt()))
-                            .put("mul", sk.multiplier.toDouble()).put("r", sk.radius.toDouble())
-                            .put("cd", sk.cooldown.toDouble()).put("mp", sk.mpCost)
-                            .put("self", sk.selfCentered).put("eff", sk.effect.name).put("ev", sk.effectValue.toDouble())
-                            .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description))
-                            .put("icon", sk.glyphName()),
-                    )
+                    arr.put(if (sk == null) org.json.JSONObject.NULL else skill(c, sk))
                 }
             })
             .put("equipped", org.json.JSONObject().also { o -> c.equipped.forEach { (k, v) -> o.put(k.name, v) } })
@@ -105,7 +165,7 @@ object World3dSession {
                 val worn = c.equipped.values.toSet()
                 c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(500).forEach { it ->
                     val usable = c.canUse(it) && c.level >= it.requiredLevel
-                    arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.name)).put("slot", it.slot.name)
+                    arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.name)).put("slot", it.slot.name).put("icon", it.iconKey())
                         .put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
                         .put("sell", it.sellPrice).put("usable", usable).put("score", it.scoreFor(c)).put("job", if (c.canUse(it)) "" else it.jobLabel())
                         .put("st", org.json.JSONObject().also { b -> it.bonus.forEach { (st, v) -> b.put(st.name, v) } }))
@@ -114,14 +174,7 @@ object World3dSession {
             .put("skillPool", org.json.JSONArray().also { arr ->
                 // skill job (terkunci pun ikut, untuk tampilan) + gulungan yang sudah dipelajari
                 (c.jobSkills + com.aincrad.launcher.domain.model.ScrollSkill.entries.filter { !it.isJob && it.name in c.learnedScrolls }).forEach { sk ->
-                    arr.put(org.json.JSONObject()
-                        .put("id", sk.name).put("name", sk.label).put("rank", sk.rank).put("job", sk.isJob)
-                        .put("open", if (sk.isJob) sk.jobUsable(c) else true)
-                        .put("col", String.format("%08X", sk.element.color.toInt()))
-                        .put("mul", sk.multiplier.toDouble()).put("r", sk.radius.toDouble())
-                        .put("cd", sk.cooldown.toDouble()).put("mp", sk.mpCost)
-                        .put("self", sk.selfCentered).put("eff", sk.effect.name).put("ev", sk.effectValue.toDouble())
-                        .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description)).put("icon", sk.glyphName()))
+                    arr.put(skill(c, sk).put("open", if (sk.isJob) sk.jobUsable(c) else true))
                 }
             })
             .put("goods", org.json.JSONArray().also { arr ->
@@ -168,6 +221,10 @@ object World3dSession {
             .put("bagCap", com.aincrad.launcher.domain.model.BagRules.cap(c.bagUp))
             .put("bagStep", com.aincrad.launcher.domain.model.BagRules.STEP)
             .put("bagUp", c.bagUp)
+            .put("ring", org.json.JSONObject().put("tier", c.ringTier).put("mult", SpaceRings.get(c.ringTier)?.mult ?: 0).put("cap", c.ringCapacity)
+                .put("name", BagItems.get(SpaceRings.get(c.ringTier)?.goodId ?: "")?.name ?: "").put("ids", org.json.JSONArray(c.ringIds.toList()))
+                .put("store", if (c.storeInRing) "RING" else "BAG"))
+            .put("tree", tree(c))
             .put("bagCosts", org.json.JSONArray(com.aincrad.launcher.domain.model.BagRules.COSTS.toList()))
             .put("mats", org.json.JSONObject().also { o ->
                 BagItems.monsterMaterial.forEach { (mob, m) -> o.put(mob, org.json.JSONObject().put("id", m.first).put("name", com.aincrad.launcher.ui.i18n.tr(BagItems.names[m.first] ?: m.first)).put("chance", m.second.toDouble())) }
@@ -176,7 +233,7 @@ object World3dSession {
                 // nama & kualitas semua kemungkinan drop, untuk kartu "tas penuh"
                 val ids = com.aincrad.launcher.domain.model.Bestiary.all.mapNotNull { it.dropItemId } + com.aincrad.launcher.domain.model.UniqueItems.all.map { it.id }
                 ids.distinct().mapNotNull { ItemCatalog.get(it) }.forEach { d ->
-                    o.put(d.id, org.json.JSONObject().put("id", d.id).put("name", com.aincrad.launcher.ui.i18n.tr(d.name)).put("slot", d.slot.name).put("rarity", d.rarity.name)
+                    o.put(d.id, org.json.JSONObject().put("id", d.id).put("name", com.aincrad.launcher.ui.i18n.tr(d.name)).put("slot", d.slot.name).put("icon", d.iconKey()).put("rarity", d.rarity.name)
                         .put("lv", d.requiredLevel).put("atk", d.attack).put("def", d.defense).put("sell", d.sellPrice).put("usable", c.canUse(d) && c.level >= d.requiredLevel))
                 }
             })

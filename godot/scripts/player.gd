@@ -174,6 +174,7 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 		cap.position.y = 0.9
 		model.add_child(cap)
 	add_child(model)
+	_make_tag()
 	var hid = s.get("hidden", [])
 	if hid is Array:
 		apply_hidden(hid)
@@ -1184,6 +1185,55 @@ func dismount() -> void:
 			v.set("astride", 0.0)
 
 ## Tinggi wajah di atas titik pijak (untuk zoom dekat), termasuk saat duduk di tunggangan.
+## Nama pemain (putih, beda dari NPC yang kuning) dan nama guild di atasnya bila ada.
+var _tag: Label3D
+var _guild_tag: Label3D
+
+func _make_tag() -> void:
+	if _tag != null:
+		return
+	_tag = tag_label(display, 44, Color(1, 1, 1))
+	add_child(_tag)
+	_guild_tag = tag_label("", 36, Color(0.45, 0.95, 0.75))
+	add_child(_guild_tag)
+	set_guild(str(Bridge.session.get("guild", "")))
+
+func _process(_dt: float) -> void:
+	_update_tag()
+
+static func tag_label(t: String, size: int, col: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = t
+	l.font_size = size
+	l.pixel_size = 0.0055
+	l.outline_size = 12
+	l.outline_modulate = Color(0, 0, 0, 0.85)
+	l.modulate = col
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.double_sided = false
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return l
+
+func set_guild(g: String) -> void:
+	if _guild_tag:
+		_guild_tag.text = "‹ %s ›" % g if g != "" else ""
+
+## Letak nama: di atas kepala (atau topi), ikut naik saat menunggang; hilang saat kamera sangat dekat ke wajah.
+func _update_tag() -> void:
+	if _tag == null:
+		return
+	var cam_ := get_viewport().get_camera_3d()
+	var d := cam_.global_position.distance_to(global_position + Vector3(0, 1.5, 0)) if cam_ else 9.0
+	var on := visible and d > 2.6
+	_tag.visible = on
+	_guild_tag.visible = on
+	var top := face_height() + (0.95 if cls == "MAGE" else 0.55)
+	var k := clampf(d / 9.0, 0.75, 2.2)
+	_tag.scale = Vector3.ONE * k
+	_guild_tag.scale = Vector3.ONE * k
+	_tag.position.y = top + 0.10 * k
+	_guild_tag.position.y = _tag.position.y + 0.27 * k
+
 func face_height() -> float:
 	var h := 1.5
 	var v := Vroid.of(model) if model else null

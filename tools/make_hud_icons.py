@@ -13,6 +13,8 @@ import os
 
 from PIL import Image, ImageDraw, ImageFilter
 
+from equip_art import ART
+
 S = 512
 C = S / 2
 OUT = os.path.join(os.path.dirname(__file__), "..", "godot", "assets", "icons")
@@ -899,13 +901,22 @@ MENU.update({
     "map_villa": (house_i, "#2e4a2e", "#d8ffd0"),
 })
 
+# Perlengkapan menurut tipe barang (nama = ItemDef.iconKey di Kotlin).
+EQUIP = {
+    **ART,
+    "eq_mace": (mace, "#5a4a1c", "#fff0a0"),
+    "eq_shield": (lambda d, c, s: shield(d, c, s, s=1.35), "#2f4f7a", "#bfe0ff"),
+    "eq_crown": (crown, "#4a2430", "#ffe6a0"),
+    "eq_wing": (wing, "#22406a", "#ffe9a8"),
+}
+
 # Ikon tanpa lencana (hanya gambar + glow) untuk tombol kaca transparan di klaster tempur.
-GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "potion_elixir", "potion_tonic", "dodge", "jump", "fly", "fly_up", "fly_down", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"]
+GLYPH_ONLY = list(GLYPHS) + list(WEAPONS) + ["potion_hp", "potion_mp", "potion_elixir", "potion_tonic", "dodge", "jump", "fly", "fly_up", "fly_down", "plus", "slot_head", "slot_armor", "slot_boots", "slot_ring", "slot_shield"] + list(EQUIP)
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    allt = {**GLYPHS, **WEAPONS, **MENU}
+    allt = {**GLYPHS, **WEAPONS, **MENU, **EQUIP}
     for name, (fn, base, glow) in allt.items():
         img = compose(base, fn, glow)
         img.resize((128, 128), Image.LANCZOS).save(os.path.join(OUT, name + ".png"))

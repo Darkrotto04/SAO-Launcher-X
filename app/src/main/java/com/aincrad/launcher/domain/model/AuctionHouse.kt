@@ -105,7 +105,7 @@ object AuctionHouse {
             val g = goods[r.nextInt(goods.size)]
             kind = Kind.BAG
             item = g.id
-            qty = if (g.kind == GoodKind.MATERIAL) listOf(10, 20, 30, 50, 99)[r.nextInt(5)] else listOf(5, 10, 20, 30)[r.nextInt(4)]
+            qty = if (g.kind == GoodKind.SPACE) 1 else if (g.kind == GoodKind.MATERIAL) listOf(10, 20, 30, 50, 99)[r.nextInt(5)] else listOf(5, 10, 20, 30)[r.nextInt(4)]
         } else {
             // tier 0 = barang unik drop boss
             val tier = r.nextInt(0, 7)
