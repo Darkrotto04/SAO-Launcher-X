@@ -24,6 +24,7 @@ var views := {"lmap": [1.0, Vector2(0.5, 0.5)], "fmap": [1.0, Vector2(0.5, 0.5)]
 var mini_z := 0.0                     # 0 = belum diatur (kota 2x, lapangan 1x)
 var _tex := {}
 var _poly := {}                       # id area -> [{n, k, p: PackedVector2Array, c, a}]
+var npc_names := false                 # tombol NPC di PETA AREA menyala
 var _shown := ""                      # panel dan area yang sedang ditampilkan
 var _pinch := 0.0
 var _bound := Rect2()                 # label harus muat di sini (minimap)
@@ -146,8 +147,16 @@ func show_panel(p: String, r: Rect2) -> void:
 func _btn(i: int) -> Rect2:
 	return Rect2(ctl.size.x - 54, ctl.size.y - 108 + i * 52, 46, 46)
 
+## Tombol NPC, hanya di PETA AREA: menampilkan nama pemberi quest (nama gedung disembunyikan supaya tidak ramai).
+func _npc_btn() -> Rect2:
+	return Rect2(ctl.size.x - 104, 10, 94, 42)
+
 func press(p: Vector2) -> bool:
 	var q := p - ctl.position
+	if _panel() == "lmap" and _npc_btn().has_point(q):
+		npc_names = not npc_names
+		ctl.queue_redraw()
+		return true
 	for i in 2:
 		if _btn(i).has_point(q):
 			zoom_at(_panel(), 1.6 if i == 0 else 1.0 / 1.6, ctl.size * 0.5)
@@ -231,6 +240,21 @@ func _label(ci: CanvasItem, p: Vector2, t: String, size: int, col: Color, force 
 	_taken.append(r)
 	_text(ci, p, t, size, col)
 	return true
+
+## Nama tokoh di dekat tandanya: di bawah, atas, kanan, atau kiri; bila semua penuh tetap ditulis di bawah.
+func _name_at(ci: CanvasItem, p: Vector2, t: String, size: int, col: Color) -> void:
+	var w: float = (hud.get("_font") as Font).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x * 0.5 + 18.0
+	for o in [Vector2(0, 15 + size), Vector2(0, -18), Vector2(w, size * 0.35), Vector2(-w, size * 0.35), Vector2(0, 32 + size), Vector2(0, -36)]:
+		if _label(ci, p + o, t, size, col):
+			return
+	# ramai: cari tempat yang lebih jauh, dihubungkan dengan garis
+	for r in [58.0, 78.0, 98.0, 120.0]:
+		for i in 12:
+			var o := Vector2.from_angle(PI * 0.5 + i * TAU / 12.0) * Vector2(r * 1.3, r)
+			if _label(ci, p + o, t, size, col):
+				ci.draw_line(p + o.normalized() * 13.0, p + o - Vector2(0, size * 0.35 + signf(o.y) * size * 0.6), Color(col, 0.7), 1.4, true)
+				return
+	_label(ci, p + Vector2(0, 15 + size), t, size, col, true)
 
 func _badge(ci: CanvasItem, p: Vector2, kind: String, r: float) -> void:
 	var tx: Texture2D = hud.call("_icon", "map_" + kind)
@@ -337,7 +361,7 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 			placed.append(c)
 			_badge(ci, c, str(e[2]["k"]), rad)
 			_taken.append(Rect2(c - Vector2(rad, rad), Vector2(rad, rad) * 2.0))
-		if big or z >= 2.6:
+		if (big or z >= 2.6) and not (big and npc_names):
 			for e in badges:
 				var c: Vector2 = e[1]
 				if not c in placed or (int(e[0]) > 1 and z < 1.5):
@@ -348,7 +372,7 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 					fs = 16
 				if area_clip.has_point(c + Vector2(0, rad + fs)):
 					_label(ci, c + Vector2(0, rad + fs + 1), nm, fs, (KIND[str(e[2]["k"])][0] as Color).lightened(0.45))
-		if big and z >= 3.2:
+		if big and z >= 3.2 and not npc_names:
 			for b in list:
 				if str(b["k"]) in ["home", ""] and str(b["n"]) != "":
 					var c: Vector2 = o + (b["c"] as Vector2) * k
@@ -362,6 +386,11 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 	# NPC: hanya yang punya quest atau sedang dituju
 	var nm: Node = main.get("npcs")
 	if nm and nm.get("world") == wd:
+		if big:
+			# tanda didaftarkan lebih dulu supaya nama tidak menutupinya
+			for e in nm.get("entries"):
+				if str(e["mark"]) != "":
+					_taken.append(Rect2((at.call(e["pos"]) as Vector2) + (Vector2(13, -13) if e.has("door") else Vector2.ZERO) - Vector2(12, 12), Vector2(24, 24)))
 		for e in nm.get("entries"):
 			var mk := str(e["mark"])
 			var ep: Vector2 = at.call(e["pos"])
@@ -371,7 +400,7 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 				ci.draw_circle(ep, 15.0, Color(GOLD, 0.35))
 				if mk == "":
 					ci.draw_circle(ep, 6.0, GOLD)
-				_label(ci, ep + Vector2(0, 27), str(e["name"]), 14, GOLD.lightened(0.3))
+				_name_at(ci, ep, str(e["name"]), 15, GOLD.lightened(0.3))
 			if mk == "" or not area_clip.has_point(ep):
 				continue
 			if e.has("door"):
@@ -381,8 +410,8 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 			ci.draw_circle(ep, ms * 0.5, Color(0.02, 0.04, 0.08, 0.85))
 			ci.draw_arc(ep, ms * 0.5, 0, TAU, 20, mc, 1.6, true)
 			_text(ci, ep + Vector2(0, ms * 0.32), "!" if mk == "!" else "?", int(ms * 0.85), mc)
-			if big and z >= 1.5 and not guru:
-				_label(ci, ep + Vector2(0, -ms * 0.75), str(e["name"]), 13, mc.lightened(0.4))
+			if big and (npc_names or z >= 1.5) and not guru:
+				_name_at(ci, ep, str(e["name"]), 15 if npc_names else 13, mc.lightened(0.4))
 		for q in nm.get("pillars"):
 			var c: Vector2 = at.call(q["pos"])
 			if area_clip.has_point(c):
@@ -457,6 +486,14 @@ func _draw_ctl() -> void:
 		"fmap": _floor(f, clip, z)
 		"wmap": _world(f, clip, z)
 	ctl.draw_rect(clip, Color(0.6, 0.85, 1.0, 0.6), false, 1.5)
+	if p == "lmap":
+		var nb := _npc_btn()
+		hud.call("_round", ctl, nb, Color(0.86, 0.66, 0.24, 0.95) if npc_names else Color(0.04, 0.08, 0.15, 0.88), Color(1.0, 0.9, 0.6) if npc_names else Color(0.7, 0.9, 1.0, 0.9), 12)
+		var ink := Color(0.12, 0.08, 0.02) if npc_names else Color(1, 1, 1)
+		var hc := nb.position + Vector2(21, 21)
+		ctl.draw_circle(hc + Vector2(0, -6), 5.5, ink)
+		ctl.draw_colored_polygon(PackedVector2Array([hc + Vector2(-10, 12), hc + Vector2(-8, 4), hc + Vector2(-3, 1), hc + Vector2(3, 1), hc + Vector2(8, 4), hc + Vector2(10, 12)]), ink)
+		ctl.draw_string(hud.get("_font"), nb.position + Vector2(38, 28), "NPC", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, ink)
 	for i in 2:
 		var b := _btn(i)
 		ctl.draw_circle(b.get_center(), 22, Color(0.04, 0.08, 0.15, 0.85))

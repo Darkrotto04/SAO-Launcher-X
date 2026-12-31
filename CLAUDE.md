@@ -448,7 +448,7 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
   Old accessories are split by `iconKey` in `ItemCatalog.all`; saved gear carries `SLOTS_MARK`. Names and pictures of helmets, pauldrons and gloves follow the wearer's class (`nameFor`, `iconFor`; Godot `Bridge.slot_name`, `slot_icon`).
   A `gear_look` with key `hands` = the player: pauldrons and gloves need their own item; NPCs without it get them with the armour.
 - `hud._draw_doll` = character with 12 slots, used by the character window and by the left side of the bag. Visibility = eye icon on the slot (`EYES`, cape on the armour slot).
-- The area map always names the player's own class master (`mapview.gd`, id `master_<class>`).
+- The area map always names the player's own class master (`mapview.gd`, id `master_<class>`). Its NPC button (`npc_names`, area map only, owner rule) shows the names of all NPCs with a quest mark and hides the building names.
 - `desk.gd` confirmation buttons have their own touch list `_hits["A"]` (the list "M" is cleared whenever the window redraws, so SELL did nothing before).
 
 ## Last released
