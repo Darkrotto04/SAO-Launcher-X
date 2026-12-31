@@ -391,7 +391,16 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - Mage hat (`vroid.gd` `HAT_Y`): the brim sits on the forehead just above the ears, tilted down at the back; hair above the brim plane is tucked in by the hair shader (`helm` + `brim`). Portrait `VERSION` is 4.
 - Service NPCs get map badges through `mapview.STAND` (stable, alchemist, smith, bank, auction, merchant). The TUNGGANG panel has BELI BARU, which opens the stable from anywhere.
 
+## Service NPC posts (since v1.0.183, owner rule: the plaza must stay open for players)
+
+- `npcs.gd` `POSTS`: every service NPC works at its own place (smith at the forge, merchant at the shop door, alchemist / bank / auction in booths near the shop, stable and pet keepers at the animal pen, guard and Class Master at the Colosseum, tavern keeper at the bar, ...).
+  Only the guide and the quest boards stay on the plaza. A new role needs an entry in `POSTS`; without a matching place it falls back to the old ring around the plaza.
+- `town.pads` lists the animal pens; `_ensure_paddock` builds one on a free, flat lot by a road when a settlement has none.
+- After changing a town layout, check that every NPC can still be reached with `world.find_path` and that few of them stand within 28 m of the hub.
+
 ## Last released
+
+- v1.0.183 (not released yet): **Service NPCs at their own places, animal pens everywhere, mage hat sits on the head.** See the section above.
 
 - v1.0.182 (2026-12-31): **Skill tree with proficiency points and passives, sit / ready stance with weapons on the back, Space Ring, resume after minimize, type icons, tents, portals, buildings off the roads, name label, thin map outlines.** See the sections above.
 

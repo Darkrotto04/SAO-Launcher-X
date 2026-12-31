@@ -85,10 +85,18 @@ func _place_city(list: Array) -> void:
 				inside["mayor_" + area.to_lower()] = it
 			if str(it["kind"]) == "palace":
 				inside["elder"] = it
+	var spots: Array = []
 	for e in list:
 		var id := str(e.get("id", ""))
 		if inside.has(id):
 			_add_door(e, inside[id])
+			continue
+		# petugas layanan berdiri di tempat kerjanya; hanya pemandu, papan quest, dan yang tak punya tempat tetap di alun-alun
+		var post := _post(tw, id, hub, placed, spots)
+		if not post.is_empty():
+			placed.append(post[0])
+			spots.append(post[0])
+			_add(e, post[0], post[1])
 			continue
 		var service := id == "elder" or id.begins_with("ROLE:") or bool(e.get("board", false)) or id.begins_with("mayor_")
 		var spot := Vector2.INF
@@ -116,6 +124,101 @@ func _place_city(list: Array) -> void:
 			continue
 		placed.append(spot)
 		_add(e, spot, atan2(hub.x - spot.x, hub.y - spot.y) if service else rng.randf() * TAU)
+
+## Tempat kerja tiap petugas: [jenis pintu atau id layanan yang dicari berurutan, true = memakai lapak sendiri di dekatnya].
+const POSTS := {
+	"ROLE:SMITH": [["smith"], false], "ROLE:MERCHANT": [["shop"], false], "ROLE:ALCHEMIST": [["shop"], true], "ROLE:AUCTION": [["shop"], true],
+	"ROLE:BANK": [["ROLE:BANK", "shop"], true], "ROLE:STABLE": [["pad", "ROLE:STABLE"], false], "ROLE:PET": [["pad", "ROLE:STABLE"], false],
+	"ROLE:GUARD": [["ROLE:GUARD", "gate"], false], "ROLE:CLASS": [["ROLE:GUARD", "hall"], false], "ROLE:TAVERN": [["bar", "bar_small"], false], "ROLE:MAIL": [["inn"], false],
+	"ROLE:TEMPLE": [["ROLE:TEMPLE", "church", "inn"], false], "ROLE:AIRSHIP": [["ROLE:AIRSHIP"], false], "ROLE:GUILD": [["hall"], false], "elder": [["elder", "church", "hall"], false]}
+
+func _anchor(tw, key: String, hub: Vector2) -> Vector2:
+	if key == "pad":
+		var best := Vector2.INF
+		for p in tw.pads:
+			var c: Vector2 = p[0]
+			var hf: Vector2 = p[1]
+			# sisi pagar yang menghadap alun-alun
+			var q := hub.clamp(c - hf, c + hf)
+			q = c + (q - c).limit_length(hf.length()) + (hub - c).normalized() * 1.6
+			if best == Vector2.INF or q.distance_to(hub) < best.distance_to(hub):
+				best = q
+		return best
+	if key == "gate":
+		var gb := Vector2.INF
+		for g in world.get("gates"):
+			var gp := Vector2(g["pos"].x, g["pos"].z)
+			var inn := gp + (hub - gp).normalized() * 9.0
+			if gb == Vector2.INF or inn.distance_to(hub) < gb.distance_to(hub):
+				gb = inn
+		return gb
+	for it in tw.interacts:
+		if str(it.get("nid", "")) == key or str(it.get("kind", "")) == key:
+			return Vector2(it["pos"].x, it["pos"].z)
+	return Vector2.INF
+
+## [titik, arah hadap] di dekat tempat kerjanya, atau [] bila tidak ada.
+func _post(tw, id: String, hub: Vector2, placed: Array, spots: Array) -> Array:
+	if not POSTS.has(id):
+		return []
+	for key in POSTS[id][0]:
+		var at := _anchor(tw, str(key), hub)
+		if at == Vector2.INF:
+			continue
+		var own: bool = POSTS[id][1] and key != id      # lapak sendiri di deretan pasar
+		# arah menjauhi bangunan: jumlah arah yang terhalang, dibalik
+		var push := Vector2.ZERO
+		for i in 16:
+			var d := Vector2.from_angle(i * TAU / 16.0)
+			if world.call("blocked_by_solid", at + d * 3.2, 0.4):
+				push -= d
+		if push.length() < 0.5:
+			push = hub - at
+		push = push.normalized()
+		for tight in [false, true]:
+			var r := 6.5 if own else 2.2
+			while r < (48.0 if own else 16.0):
+				var n := 20 if own else 14
+				for i in n:
+					# mulai dari samping pintu, sejajar dinding
+					var k := (i + 1) / 2 * (1 if i % 2 == 0 else -1)
+					var p := at + push.rotated(PI * 0.5 + k * TAU / n) * r
+					if not _ok(p, 2.1 if own else 1.0) or not _free(p, spots, 6.5 if own else 3.4) or not _free(p, placed, 1.7 if not own else 4.0):
+						continue
+					if tw.road_bite(p, Vector2(1.7, 1.2) if own else Vector2(0.6, 0.6), 0.0) > (0.0 if own else 0.5) + (1.6 if tight else 0.0):
+						continue
+					var clear := true
+					if not own:
+						for t in [0.35, 0.7]:
+							clear = clear and not world.call("blocked_by_solid", at.lerp(p, t), 0.25)
+					var face: float = atan2(push.x, push.y)
+					if own:
+						face = _to_road(tw, p, hub)
+					var dir := Vector2(sin(face), cos(face))
+					# lapak tidak menutup jalan setapak ke pintu; di depan petugas ada ruang untuk pembeli
+					if own and _on_footpath(tw, p, 1.9):
+						continue
+					if clear and _ok(p + dir * 1.6, 0.5) and (tight or _ok(p + dir * 4.0, 0.5)):
+						return [p, face]
+				r += 1.1
+	return []
+
+func _on_footpath(tw, p: Vector2, gap: float) -> bool:
+	for f in tw.footpaths:
+		if Geometry2D.get_closest_point_to_segment(p, f[0], f[1]).distance_to(p) < float(f[2]) + gap:
+			return true
+	return false
+
+## Lapak menghadap jalan terdekat.
+func _to_road(tw, p: Vector2, hub: Vector2) -> float:
+	var best := hub
+	var bd := 60.0
+	for st in tw.streets:
+		var q := Geometry2D.get_closest_point_to_segment(p, st[0], st[1])
+		if q.distance_to(p) < bd and q.distance_to(p) > 0.6:
+			bd = q.distance_to(p)
+			best = q
+	return atan2(best.x - p.x, best.y - p.y)
 
 func _free(p: Vector2, placed: Array, r: float) -> bool:
 	for q in placed:
@@ -152,8 +255,8 @@ func _add(e: Dictionary, spot: Vector2, rot: float) -> void:
 	holder.add_child(mk)
 	if board:
 		_board(holder)
-	if str(e.get("id", "")) in ["ROLE:AUCTION", "ROLE:BANK"]:
-		_booth(holder, str(e["id"]) == "ROLE:AUCTION")
+	if str(e.get("id", "")) in ["ROLE:AUCTION", "ROLE:BANK", "ROLE:ALCHEMIST"]:
+		_booth(holder, str(e["id"]).substr(5))
 	var ent := {"id": str(e.get("id", "")), "name": str(e.get("name", "")), "title": str(e.get("title", "")), "pos": p, "holder": holder, "node": holder if board else null,
 		"mark": "", "label": lab, "mk": mk, "look": e.get("look", {}), "cls": str(e.get("cls", "KNIGHT")), "board": board}
 	entries.append(ent)
@@ -201,7 +304,8 @@ func _board(h: Node3D) -> void:
 		h.add_child(mi)
 
 ## Lapak di belakang juru lelang (panji merah, podium, peti barang) atau petugas gudang (panji biru, peti besi, emas).
-func _booth(h: Node3D, auction: bool) -> void:
+func _booth(h: Node3D, kind: String) -> void:
+	var auction := kind == "AUCTION"
 	var Surf = load("res://scripts/surf.gd")
 	var wood: Material = Surf.mat("wood", Color(0.46, 0.31, 0.19))
 	var dark: Material = Surf.mat("wood", Color(0.30, 0.20, 0.13))
@@ -209,12 +313,21 @@ func _booth(h: Node3D, auction: bool) -> void:
 	iron.metallic = 0.6
 	var gold := _m(Color(0.95, 0.74, 0.28), 0.0, 0.28)
 	gold.metallic = 0.7
-	var cloth := _m(Color(0.62, 0.10, 0.12) if auction else Color(0.12, 0.26, 0.52), 0.0, 0.9)
+	var cloth := _m(Color(0.62, 0.10, 0.12) if auction else Color(0.16, 0.42, 0.26) if kind == "ALCHEMIST" else Color(0.12, 0.26, 0.52), 0.0, 0.9)
 	var list: Array = [[Vector3(-1.35, 1.5, -0.95), Vector3(0.12, 3.0, 0.12), dark], [Vector3(1.35, 1.5, -0.95), Vector3(0.12, 3.0, 0.12), dark], [Vector3(0, 2.95, -0.95), Vector3(3.1, 0.13, 0.13), dark],
 		[Vector3(0, 1.95, -0.95), Vector3(2.3, 1.85, 0.05), cloth], [Vector3(0, 1.08, -0.93), Vector3(2.3, 0.10, 0.06), gold], [Vector3(0, 2.80, -0.93), Vector3(2.3, 0.06, 0.06), gold]]
 	if auction:
 		list += [[Vector3(1.2, 0.55, 0.15), Vector3(0.75, 1.1, 0.6), wood], [Vector3(1.2, 1.13, 0.15), Vector3(0.9, 0.08, 0.72), dark], [Vector3(1.12, 1.21, 0.15), Vector3(0.16, 0.08, 0.16), dark], [Vector3(1.36, 1.26, 0.2), Vector3(0.10, 0.10, 0.26), dark],
 			[Vector3(-1.25, 0.32, 0.0), Vector3(0.75, 0.64, 0.75), wood], [Vector3(-1.3, 0.88, -0.05), Vector3(0.5, 0.48, 0.5), wood], [Vector3(-1.25, 0.66, 0.0), Vector3(0.80, 0.05, 0.80), dark]]
+	elif kind == "ALCHEMIST":
+		# meja ramuan berisi botol warna-warni
+		list += [[Vector3(1.25, 0.45, 0.0), Vector3(1.15, 0.90, 0.6), wood], [Vector3(1.25, 0.93, 0.0), Vector3(1.25, 0.07, 0.7), dark], [Vector3(-1.25, 0.45, 0.0), Vector3(1.15, 0.90, 0.6), wood], [Vector3(-1.25, 0.93, 0.0), Vector3(1.25, 0.07, 0.7), dark]]
+		var cols := [Color(0.95, 0.25, 0.30), Color(0.30, 0.55, 1.0), Color(0.35, 0.90, 0.45), Color(1.0, 0.75, 0.25)]
+		for i in 10:
+			var glass := _m(cols[i % 4], 0.35, 0.15)
+			var bx := (0.85 + (i % 5) * 0.20) * (1.0 if i < 5 else -1.0)
+			list.append([Vector3(bx, 1.07, 0.05 - (i % 2) * 0.16), Vector3(0.12, 0.20, 0.12), glass])
+			list.append([Vector3(bx, 1.21, 0.05 - (i % 2) * 0.16), Vector3(0.05, 0.09, 0.05), dark])
 	else:
 		list += [[Vector3(1.2, 0.34, 0.05), Vector3(1.05, 0.62, 0.7), dark], [Vector3(1.2, 0.74, 0.05), Vector3(1.10, 0.20, 0.75), wood], [Vector3(0.85, 0.42, 0.06), Vector3(0.09, 0.86, 0.80), iron], [Vector3(1.55, 0.42, 0.06), Vector3(0.09, 0.86, 0.80), iron], [Vector3(1.2, 0.58, 0.43), Vector3(0.18, 0.22, 0.06), gold],
 			[Vector3(-1.2, 0.45, 0.0), Vector3(0.95, 0.90, 0.6), wood], [Vector3(-1.2, 0.93, 0.0), Vector3(1.05, 0.07, 0.7), dark]]

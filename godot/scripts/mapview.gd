@@ -315,6 +315,9 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 			for e in np.get("entries"):
 				var sk := str(STAND.get(str(e["id"]), ""))
 				var c: Vector2 = at.call(e["pos"])
+				# gedungnya sendiri sudah berikon: jangan digandakan
+				if sk != "" and sk != "stable" and list.any(func(b): return str(b["k"]) == sk and (b["c"] as Vector2).distance_to(Vector2(e["pos"].x, e["pos"].z)) < 16.0) and str(e["id"]) != "ROLE:ALCHEMIST":
+					continue
 				if sk != "" and area_clip.has_point(c):
 					badges.append([int(KIND[sk][1]), c, {"n": STAND_NAME.get(str(e["id"]), str(e["name"])), "k": sk}])
 		badges.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])

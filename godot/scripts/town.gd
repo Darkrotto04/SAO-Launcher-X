@@ -1570,7 +1570,43 @@ func greenhouse(x: float, z: float) -> void:
 		sph(Vector3(x - 3.0 + i * 1.2, y + 0.6, z), Vector3(0.7, 0.7, 0.7), Color(0.3, 0.6, 0.25).lerp(Color(0.9, 0.4, 0.6), float(i % 3) / 3.0))
 	solid(x, z, 4.5)
 
+var pads: Array = []      # kandang hewan: [titik tengah, setengah ukuran]; penjaganya berdiri di depan pagar (npcs.gd)
+
+## Kota atau desa tanpa kandang mendapat satu di tepi jalan, di lahan datar yang masih kosong.
+func _ensure_paddock() -> void:
+	if not pads.is_empty() or interacts.any(func(it): return str(it.get("nid", "")) == "ROLE:STABLE"):
+		return
+	var h3: Vector3 = w.get("hub")
+	var hub := Vector2(h3.x, h3.z)
+	for half in [Vector2(8.0, 6.0), Vector2(6.0, 5.0)]:
+		var r := 34.0
+		while r < 175.0:
+			for i in 28:
+				var p := hub + Vector2.from_angle(i * TAU / 28.0 + r) * r
+				var lot: Vector2 = half + Vector2(1.0, 1.0)
+				if wall_rect.size.x > 0.0 and not wall_rect.grow(-half.length() - 1.5).has_point(p):
+					continue
+				if not _lot_ok(p, lot, 0.0) or road_bite(p, lot + Vector2.ONE * 9.0, 0.0) <= 0.0 or not _dry(p, half.length() + 1.0) or _on_court(p, half.length() + 2.0):
+					continue
+				if w.call("blocked_by_solid", p, half.length() + 0.6):
+					continue
+				var lo := INF
+				var hi := -INF
+				for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2.ZERO]:
+					var y := gy(p.x + c.x * half.x, p.y + c.y * half.y)
+					lo = minf(lo, y)
+					hi = maxf(hi, y)
+				if hi - lo > 0.7:
+					continue
+				_lots.append([p, half.length() * 0.78])
+				paddock(p.x, p.y, half.x, half.y)
+				w.call("add_solid", [p, half.length(), half, 0.0, gy(p.x, p.y) + 1.3])
+				return
+			r += 4.0
+	push_warning("tidak ada lahan kandang di %s" % id)
+
 func paddock(x: float, z: float, rw: float, rd: float) -> void:
+	pads.append([Vector2(x, z), Vector2(rw, rd)])
 	var wood := Color(0.5, 0.35, 0.2)
 	var y0 := gy(x, z)
 	var pts := [Vector2(x - rw, z - rd), Vector2(x + rw, z - rd), Vector2(x + rw, z + rd), Vector2(x - rw, z + rd)]
@@ -2171,6 +2207,7 @@ func build() -> void:
 		_: _build_dawnhold()
 	_build_hill()
 	_auto_solids()
+	_ensure_paddock()
 	_flush()
 	for k in _tree_xf:
 		var xfs := []
