@@ -1458,6 +1458,7 @@ func on_button(b: String) -> void:
 ## Data dari launcher berubah (setelah layanan NPC): Gold, tas, skill, quest, party, status.
 func _apply_refreshed(silent := false) -> void:
 	var s: Dictionary = Bridge.session
+	s.erase("resume")      # hanya untuk pemuatan pertama; dunia yang masih hidup sudah di tempatnya
 	gold = int(s.get("gold", gold))
 	exp_now = int(s.get("exp", exp_now))
 	exp_next = maxi(1, int(s.get("expNext", exp_next)))

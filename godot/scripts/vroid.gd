@@ -761,7 +761,7 @@ func _item(slot: Node3D) -> Node3D:
 static func _bounds(n: Node3D) -> AABB:
 	var key := "bounds"
 	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
-		key += str((n as MeshInstance3D).mesh.get_instance_id())
+		key += "_" + str((n as MeshInstance3D).mesh.get_instance_id()).replace("-", "m")
 	if n.has_meta(key):
 		return n.get_meta(key)
 	var bb := AABB()
