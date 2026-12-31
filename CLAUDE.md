@@ -400,7 +400,7 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 
 ## Last released
 
-- v1.0.183 (not released yet): **Service NPCs at their own places, animal pens everywhere, mage hat sits on the head.** See the section above.
+- v1.0.183 (2026-12-31): **Service NPCs at their own places, animal pens everywhere, mage hat sits on the head.** See the section above.
 
 - v1.0.182 (2026-12-31): **Skill tree with proficiency points and passives, sit / ready stance with weapons on the back, Space Ring, resume after minimize, type icons, tents, portals, buildings off the roads, name label, thin map outlines.** See the sections above.
 
