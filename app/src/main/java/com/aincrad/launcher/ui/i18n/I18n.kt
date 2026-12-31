@@ -2689,6 +2689,7 @@ object L {
         m["SUDAH OPTIMAL"] = "ALREADY OPTIMAL"
         m["Geser: putar · cubit: zoom"] = "Drag: rotate · pinch: zoom"
         m["Tampilan 3D"] = "3D look"
+        m["⟲ geser = putar · ketuk 2x = zoom"] = "⟲ drag = rotate · double tap = zoom"
         m["Rapat Panen"] = "Harvest Meeting"
         m["Temui Petani Rowan di Sundaland dan dengarkan keluhannya soal ladang."] = "Meet Farmer Rowan in Sundaland and hear his worries about the fields."
         m["Lindungi Ladang"] = "Protect the Fields"
@@ -2750,10 +2751,10 @@ object L {
         m["Cincin di Tepi Danau"] = "Ring by the Lake"
         m["Cincin pernikahanku jatuh di tepi danau. Tolong carikan!"] = "My wedding ring fell by the lake. Please find it!"
         m["Danau Bersih"] = "Clean Lake"
-        m["Kalahkan 8 Blue Slime di sekitar danau."] = "Defeat 8 Blue Slimes around the lake."
     }
 
     private fun en17(m: HashMap<String, String>) {
+        m["Kalahkan 8 Blue Slime di sekitar danau."] = "Defeat 8 Blue Slimes around the lake."
         m["Totem Pemburu"] = "Hunter's Totem"
         m["Totem kuno pemburu hilang di hutan. Temukan."] = "The hunters' ancient totem is lost in the woods. Find it."
         m["Pesan untuk Lisel"] = "Message for Lisel"
@@ -2903,10 +2904,10 @@ object L {
         m["Kabar dari Laut"] = "News from the Sea"
         m["Antar surat pelabuhan kepada Tetua lewat kristal teleport."] = "Deliver the harbour letter to an Elder by teleport crystal."
         m["Obat Asin"] = "Salty Medicine"
-        m["Tabib dermaga butuh 15 herbal dari Floor 4."] = "The dock healer needs 15 herbs from Floor 4."
     }
 
     private fun en18(m: HashMap<String, String>) {
+        m["Tabib dermaga butuh 15 herbal dari Floor 4."] = "The dock healer needs 15 herbs from Floor 4."
         m["Bijih untuk Jangkar"] = "Ore for the Anchor"
         m["Empu Corvo butuh 15 bijih untuk jangkar baru."] = "Master Corvo needs 15 ore for a new anchor."
         m["Buruan: Kepiting"] = "Bounty: Crabs"
@@ -3056,10 +3057,10 @@ object L {
         m["Hadiah untuk 20 Raksasa Lava."] = "A reward for 20 Lava Giants."
         m["Buruan: Dwarapala"] = "Bounty: Dwarapala"
         m["Hadiah untuk 20 Dwarapala."] = "A reward for 20 Dwarapala."
-        m["Tetua Wiraguna"] = "Elder Wiraguna"
     }
 
     private fun en19(m: HashMap<String, String>) {
+        m["Tetua Wiraguna"] = "Elder Wiraguna"
         m["Empu Sengkala"] = "Master Sengkala"
         m["Tabib Melati"] = "Healer Melati"
         m["Saudagar Rangga"] = "Merchant Rangga"
@@ -3209,10 +3210,10 @@ object L {
         m["Empu Timah"] = "Smith Timah"
         m["Tabib Rembulan"] = "Healer Rembulan"
         m["Saudagar Bangka"] = "Merchant Bangka"
-        m["Pawang Pantai Karang"] = "Tamer Karang"
     }
 
     private fun en20(m: HashMap<String, String>) {
+        m["Pawang Pantai Karang"] = "Tamer Karang"
         m["Kepala Kampung Parra"] = "Headman Parra"
         m["Kampung Muara Jambi"] = "Muara Jambi Village"
         m["Kampung candi bata di tepi sungai, pusat belajar para biksu."] = "A village of brick temples by the river, where monks came to study."
@@ -3362,10 +3363,10 @@ object L {
         m["Kalahkan Malvegar di Labirin Kenangan dan selesaikan quest utama Floor 5, lalu naik Tangga Aincrad di Kaldera Tambora."] = "Defeat Malvegar in the Labyrinth of Memories and finish the Floor 5 main quests, then climb the Aincrad Stairs at the Tambora Caldera."
         m["Bayangan yang Mundur"] = "The Retreating Shadow"
         m["Naik Tangga Aincrad ke Floor 6 dan kalahkan Prajurit Wayang di Padang Bayang."] = "Climb the Aincrad Stairs to Floor 6 and defeat Wayang Soldiers on the Shadow Plains."
-        m["Sayap dari Tembaga"] = "Wings of Copper"
     }
 
     private fun en21(m: HashMap<String, String>) {
+        m["Sayap dari Tembaga"] = "Wings of Copper"
         m["Jatuhkan Garuda Tembaga di Hutan Roda Gigi."] = "Bring down Copper Garudas in the Gearwood."
         m["Jangka Jayabaya"] = "Jayabaya's Prophecy"
         m["Tutup Kitab Lontar yang mengamuk di Telaga Kamandanu."] = "Close the raging Lontar Tomes at Lake Kamandanu."
@@ -3515,10 +3516,10 @@ object L {
         m["Kalahkan 25 Arwah Abu yang menembus selubung kota gaib."] = "Defeat 25 Ash Spirits breaking through the hidden city's veil."
         m["Abu Terakhir"] = "The Last Ash"
         m["Tumbangkan Malvegar yang bangkit kembali di Labirin Kenangan."] = "Bring down Malvegar, risen again in the Labyrinth of Memories."
-        m["Bunga Cahaya"] = "Flowers of Light"
     }
 
     private fun en22(m: HashMap<String, String>) {
+        m["Bunga Cahaya"] = "Flowers of Light"
         m["Kumpulkan 25 herbal untuk lentera Saranjana."] = "Gather 25 herbs for the lanterns of Saranjana."
         m["Emas Halus"] = "Fine Gold"
         m["Kumpulkan 25 bijih untuk melapisi menara kota."] = "Gather 25 ores to gild the city towers."

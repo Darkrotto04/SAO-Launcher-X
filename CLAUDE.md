@@ -378,6 +378,7 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 
 - `world3d_live.json` (slot, area, position, HP/MP) exists only while the player has not left the world; `main._save_spot` writes it every 5 s and on pause, `exitWorld` deletes it.
 - `openWorld` resumes there without the login screen (`resumeWorld`); LOGIN appears only after KELUAR, for another slot, after 24 h, or after two failed resumes. The back key must be pressed twice to leave.
+- Login: the hero card is `Char3dStage` (slow auto-rotation, double tap = face / full body, drag up or down while zoomed); vertical drags still reach the pager when not zoomed.
 
 ## Buildings, tents, portals, item icons, labels (since v1.0.182)
 

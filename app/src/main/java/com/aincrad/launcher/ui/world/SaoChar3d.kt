@@ -201,7 +201,9 @@ fun OwnHeadBadge(size: Dp, ring: Color, track: Color, own: String? = Char3dFrame
 
 /**
  * Panggung karakter setinggi layar untuk jendela status: geser = putar, cubit = zoom,
- * ketuk dua kali = wajah / seluruh badan. [centerX] = letak badan (bagian lebar layar).
+ * ketuk dua kali = wajah / seluruh badan, dan saat diperbesar geser naik-turun = bagian tubuh lain.
+ * [centerX] = letak badan (bagian lebar layar), [fill] = tinggi gambar terhadap tinggi panggung,
+ * [autoRotate] = berputar pelan selama tidak disentuh dan tidak diperbesar.
  */
 @Composable
 fun Char3dStage(
@@ -209,6 +211,8 @@ fun Char3dStage(
     modifier: Modifier = Modifier,
     own: String? = Char3dFrames.active,
     centerX: Float = 0.3f,
+    fill: Float = 1.06f,
+    autoRotate: Boolean = false,
     glow: Color = Color(0xFF7FD8FF),
     fallback: @Composable () -> Unit = {},
 ) {
@@ -225,18 +229,26 @@ fun Char3dStage(
         }
     }
     var angle by remember { mutableFloatStateOf(1f) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var shift by remember { mutableStateOf(Offset.Zero) }
+    var touchedAt by remember { mutableStateOf(0L) }
+    val spinning = autoRotate && zoom < 1.05f
+    LaunchedEffect(spinning) {
+        while (spinning) {
+            delay(150)
+            if (System.currentTimeMillis() - touchedAt > 2500) angle += 1f
+        }
+    }
     val index = Math.floorMod(Math.round(angle), Char3dFrames.ANGLES)
     // gambar besar menyusul setelah putaran berhenti sebentar
     val hd by produceState<Pair<Int, ImageBitmap>?>(null, ownDir, stamp, index) {
         if (ownDir == null) return@produceState
-        delay(90)
+        delay(if (spinning) 200 else 90)
         withContext(Dispatchers.IO) { Char3dFrames.ownHd(ownDir, index) }?.let { value = index to it }
     }
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var shift by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
 
-    fun baseHeight(h: Float) = h * 1.06f
+    fun baseHeight(h: Float) = h * fill
     fun anchor(w: Float, h: Float) = Offset(w * centerX, h * 0.985f - baseHeight(h) / 2f)
     fun clampShift(s: Offset, z: Float, h: Float): Offset {
         val room = baseHeight(h) * (z - 1f) / 2f
@@ -265,20 +277,24 @@ fun Char3dStage(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    // selama belum diperbesar, geseran tegak diteruskan ke halaman di bawahnya
+                    var mine = zoom > 1.05f
                     do {
                         val e = awaitPointerEvent()
+                        touchedAt = System.currentTimeMillis()
                         val pan = e.calculatePan()
                         val h = size.height.toFloat()
+                        if (kotlin.math.abs(pan.x) > kotlin.math.abs(pan.y) || e.changes.size >= 2) mine = true
                         if (e.changes.count { it.pressed } >= 2) {
                             val z = (zoom * e.calculateZoom()).coerceIn(1f, 4f)
                             val c = e.calculateCentroid(useCurrent = false) - anchor(size.width.toFloat(), h)
                             shift = clampShift(c - (c - shift) * (z / zoom) + pan, z, h)
                             zoom = z
-                        } else {
+                        } else if (mine) {
                             angle -= pan.x / 18.dp.toPx()
                             shift = clampShift(shift + Offset(0f, pan.y), zoom, h)
                         }
-                        if (pan != Offset.Zero) e.changes.forEach { it.consume() }
+                        if (mine && pan != Offset.Zero) e.changes.forEach { it.consume() }
                     } while (e.changes.any { it.pressed })
                 }
             },

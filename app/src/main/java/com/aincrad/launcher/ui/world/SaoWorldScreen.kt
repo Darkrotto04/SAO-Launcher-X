@@ -439,14 +439,18 @@ private fun LoginStage(
                     .border(1.dp, colors.accent.copy(alpha = 0.5f), CardShape),
             ) {
                 if (chosen != null) {
-                    Char3dModel(
-                        chosen.look.charClass,
-                        Modifier.fillMaxSize().padding(top = 6.dp, bottom = 90.dp),
-                        autoRotate = true,
-                        glow = colors.accent,
-                        own = "slot$selected",
-                        fallback = { SaoAvatarPortrait(chosen.look, 120.dp, accent = colors.accent) },
-                    )
+                    androidx.compose.runtime.key(selected) {
+                        Char3dStage(
+                            chosen.look.charClass,
+                            Modifier.fillMaxSize().padding(top = 6.dp, bottom = 90.dp),
+                            own = "slot$selected",
+                            centerX = 0.5f,
+                            fill = 0.98f,
+                            autoRotate = true,
+                            glow = colors.accent,
+                            fallback = { SaoAvatarPortrait(chosen.look, 120.dp, accent = colors.accent) },
+                        )
+                    }
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.35f)).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(chosen.name.ifBlank { "Pemain ${selected + 1}" }.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)
                         Text("LV ${chosen.level} · " + chosen.className.ifBlank { chosen.look.charClass.label }, style = SaoTypography.itemCaption, color = colors.accent, maxLines = 1)
@@ -460,7 +464,7 @@ private fun LoginStage(
                                     .clickable { onPlaySound(SaoSfx.MENU_OPEN); onEditLook(selected) }.padding(vertical = 6.dp))
                         }
                     }
-                    Text("⟲ geser untuk memutar", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp))
+                    Text("⟲ geser = putar · ketuk 2x = zoom", style = SaoTypography.itemCaption, color = Color.White.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp))
                 } else {
                     Text("AKUN KOSONG", style = SaoTypography.chip, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.Center))
                 }
