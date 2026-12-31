@@ -388,6 +388,7 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - Item pictures per type: `tools/equip_art.py` (`eq_*`), chosen by `ItemDef.iconKey()`, read in Godot with `Bridge.gear_icon(id)`. A new item type needs an entry in both.
 - `player.gd` `_make_tag`: player name in white; guild name above it from session `guild` (empty until guilds exist).
 - Map buildings: one thin black line and a shadow (`mapview._shade`), no double outline. Floor numbers in texts are short: "(F2)".
+- Mage hat (`vroid.gd` `HAT_Y`): the brim sits on the forehead just above the ears, tilted down at the back; hair above the brim plane is tucked in by the hair shader (`helm` + `brim`). Portrait `VERSION` is 4.
 - Service NPCs get map badges through `mapview.STAND` (stable, alchemist, smith, bank, auction, merchant). The TUNGGANG panel has BELI BARU, which opens the stable from anywhere.
 
 ## Last released

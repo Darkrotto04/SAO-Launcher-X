@@ -1253,7 +1253,7 @@ func _update_tag() -> void:
 	var on := visible and d > 2.6
 	_tag.visible = on
 	_guild_tag.visible = on
-	var top := face_height() + (0.72 if cls == "MAGE" else 0.36)
+	var top := face_height() + (0.60 if cls == "MAGE" else 0.36)
 	var k := clampf(d / 9.0, 0.75, 2.2)
 	_tag.scale = Vector3.ONE * k
 	_guild_tag.scale = Vector3.ONE * k

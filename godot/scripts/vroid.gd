@@ -58,13 +58,17 @@ uniform float flat_light = 0.0;
 uniform float sway = 0.0;
 uniform float lean = 0.0;
 uniform float helm = 0.0;
+uniform float brim = 0.0;
 void vertex() {
 	if (helm > 0.0) {
 		// rambut di bawah helm dirapatkan ke kepala supaya tidak menembus
 		vec3 c0 = vec3(0.0, 0.100, -0.006);
 		vec3 r0 = vec3(0.118, 0.124, 0.130) * 0.93;
 		float q = length((VERTEX - c0) / r0);
-		float k = smoothstep(helm - 0.03, helm + 0.02, VERTEX.y - 0.5 * max(VERTEX.z - 0.02, 0.0) + 0.9 * max(-VERTEX.z, 0.0));
+		float up = VERTEX.y - 0.5 * max(VERTEX.z - 0.02, 0.0) + 0.9 * max(-VERTEX.z, 0.0);
+		// topi berbibir lebar: hanya rambut di atas bidang bibir yang masuk, kuncir di bawahnya tetap terurai
+		if (brim > 0.5) up = VERTEX.y - 0.2 * VERTEX.z;
+		float k = smoothstep(helm - 0.03, helm + 0.02, up);
 		if (q > 1.0) VERTEX = mix(VERTEX, c0 + (VERTEX - c0) / q, k);
 	}
 	if (sway > 0.0) {
@@ -556,7 +560,8 @@ func _make_avatar(body: String) -> void:
 		ha.bone_name = "J_Bip_C_Head"
 		sk.add_child(ha)
 		ha.add_child(hat)
-		hat.transform = Transform3D(Basis(Vector3(1, 0, 0), -0.16).scaled(Vector3.ONE * 0.27), Vector3(0, 0.215, -0.022))
+		# bibir topi duduk di dahi, sedikit di atas telinga, dan turun di belakang seperti caping; kepala masuk ke dalam kerucut
+		hat.transform = Transform3D(Basis(Vector3(1, 0, 0), -0.20).scaled(Vector3.ONE * 0.285), Vector3(0, HAT_Y, -0.018))
 	head_at = BoneAttachment3D.new()
 	head_at.name = "HeadAt"
 	head_at.bone_name = "J_Bip_C_Head"
@@ -634,6 +639,7 @@ func _make_hair(style: String, hair: Color, race: String) -> void:
 				var m := _mat(base, "cut", 1, hair, 0.15)
 				m.set_shader_parameter("sway", 1.0)
 				m.set_shader_parameter("helm", _helm)
+				m.set_shader_parameter("brim", 1.0 if hat else 0.0)
 				_sway.append(m)
 				(mi as MeshInstance3D).set_surface_override_material(i, m)
 
@@ -698,9 +704,13 @@ func set_gear(gl: Dictionary, hidden: Array, style := "") -> void:
 	_helm = 0.0
 	if helm_on:
 		_helm = {"sallet": 0.10, "hood": 0.085, "tiara": 0.0}.get(str(Armor.HELM.get(style if style != "" else cls, "wing")), 0.115)
+	if hat and gl.has("HEAD") and not hidden.has("HEAD"):
+		_helm = HAT_Y + 0.02
 	for m in _sway:
+		(m as ShaderMaterial).set_shader_parameter("brim", 1.0 if hat else 0.0)
 		(m as ShaderMaterial).set_shader_parameter("helm", _helm)
 var _helm := 0.0
+const HAT_Y := 0.095      # letak topi penyihir di atas tulang kepala (m)
 
 ## Warna kelangkaan zirah pada baju ("" = tanpa zirah).
 func set_armor(col: Color) -> void:
