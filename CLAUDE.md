@@ -430,7 +430,7 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 
 ## Last released
 
-- v1.0.186 (not released yet): **Rider sits behind the withers, Dark Knight shown as class, 2.5-3x proficiency points for Dark Knight.** See the section above.
+- v1.0.186 (2027-01-01): **Rider sits behind the withers, Dark Knight shown as class, 2.5-3x proficiency points for Dark Knight.** See the section above.
 
 - v1.0.185 (2026-12-31): **Labyrinth checkpoints and Revive Scroll, combat on mounts, buff row and stacking rules, hidden quest arrow, realistic wolf and pixie, closed canal gaps, Sunda Land, new outdoor lighting.** See the section above.
 
