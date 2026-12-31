@@ -435,6 +435,9 @@ data class CharacterState(
     val className: String
         get() = if (isSecretClass) "Dark Knight (" + hybrid.joinToString("/") { it.label } + ")" else rankName
 
+    /** Nama kelas pendek untuk HUD: Dark Knight setelah bangkit, selain itu nama rank. */
+    val jobName: String get() = if (isSecretClass) "Dark Knight" else rankName
+
     /** Cabang yang dipilih untuk kelas ini (boleh dipilih sebelum rank 2). */
     val chosenBranch: ClassBranch? get() = ClassBranch.get(classBranchRaw)?.takeIf { it.cls == charClass }
 

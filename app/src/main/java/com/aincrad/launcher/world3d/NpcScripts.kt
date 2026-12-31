@@ -433,7 +433,7 @@ internal object NpcScripts {
             "dkask" -> return ask(arg.toInt())
             "dkpick" -> {
                 val list = arg.split(",").mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } }
-                toast = repo.secretAwaken(list)?.let { tr(it) } ?: ln("KELAS RAHASIA BANGKIT! Skill Dark Requiem terbuka.", "SECRET JOB AWAKENED! Dark Requiem unlocked.")
+                toast = repo.secretAwaken(list)?.let { tr(it) } ?: ln("KELAS RAHASIA BANGKIT! Skill Dark Requiem terbuka, poin mahir x${if (list.size >= 2) "3" else "2,5"}.", "SECRET JOB AWAKENED! Dark Requiem unlocked, proficiency points x${if (list.size >= 2) "3" else "2.5"}.")
             }
         }
         val c = repo.now()
@@ -507,7 +507,7 @@ internal object NpcScripts {
         ClassBranch.of(c.charClass).forEach { b -> opts += Opt((if (b == (c.chosenBranch ?: c.branch)) "✔ " else "") + b.names.first(), "branch:${b.name}", "${tr(b.role.label)} · ${tr(b.summary)}", col = b.color) }
         opts += Opt(ln("Gulungan skill", "Skill scrolls"), "scrolls", col = BLUE)
         opts += back()
-        return Reply("${c.charClass.label} · ${c.rankName} (Rank ${c.classRank})\n" + ln("Kekuatanmu terus tumbuh, ${c.name}. Mari kita lihat.", "Your strength keeps growing, ${c.name}. Let us see."), opts, toast)
+        return Reply("${if (c.isSecretClass) c.className else c.charClass.label} · ${c.rankName} (Rank ${c.classRank})\n" + ln("Kekuatanmu terus tumbuh, ${c.name}. Mari kita lihat.", "Your strength keeps growing, ${c.name}. Let us see."), opts, toast)
     }
 
     // ---------------------------------------------------------------- layanan kota

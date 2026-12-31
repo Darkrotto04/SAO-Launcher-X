@@ -92,7 +92,12 @@ object SkillTree {
 
     fun spent(c: CharacterState): Int = c.skillTree.entries.sumOf { (id, lv) -> node(id, c)?.let { n -> (1..lv).sumOf { cost(n, it) } } ?: 0 }
 
-    fun points(c: CharacterState): Int = (earned(c.level, c.classRank) - spent(c)).coerceAtLeast(0)
+    /** Dark Knight belajar dari 2 atau 3 kelas sekaligus: seluruh poin mahir x2,5 (2 kelas) atau x3 (3 kelas). */
+    fun pointMul(c: CharacterState): Float = if (!c.isSecretClass) 1f else if (c.hybrid.size >= 3) 3f else 2.5f
+
+    fun earned(c: CharacterState): Int = (earned(c.level, c.classRank) * pointMul(c)).toInt()
+
+    fun points(c: CharacterState): Int = (earned(c) - spent(c)).coerceAtLeast(0)
 
     fun resetCost(level: Int): Long = level * 300L
 

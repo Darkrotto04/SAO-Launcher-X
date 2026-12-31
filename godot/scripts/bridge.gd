@@ -1447,6 +1447,12 @@ func refresh_session() -> bool:
 func save_state() -> void:
 	report_event({"state": JSON.stringify(state)})
 
+## Nama kelas pemain; full = Dark Knight beserta kelas gabungannya.
+func job_name(p: Node, full := false) -> String:
+	var n := str(session.get("rankName", p.get("cls")))
+	var cl := str(session.get("classes", ""))
+	return "%s (%s)" % [n, cl] if full and cl != "" else n
+
 func item_name(id: String) -> String:
 	return str(names.get(id, id))
 

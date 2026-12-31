@@ -93,7 +93,7 @@ func _draw_stats(a: Rect2, p: Node3D) -> void:
 	var x := a.position.x
 	var y := a.position.y
 	h._txt(Vector2(x, y + 24), str(p.get("display")), 24, Color(1, 1, 1))
-	h._txt(Vector2(x, y + 48), "Lv %d  ·  %s" % [int(p.get("level")), str(Bridge.session.get("rankName", p.get("cls")))], 15, Color(0.7, 0.9, 1.0))
+	h._txt(Vector2(x, y + 48), "Lv %d  ·  %s" % [int(p.get("level")), Bridge.job_name(p, true)], 15, Color(0.7, 0.9, 1.0))
 	var nx := maxi(int(main.get("exp_next")), 1)
 	var ef := clampf(float(main.get("exp_now")) / nx, 0.0, 1.0)
 	h._bar(Rect2(x, y + 58, a.size.x, 9), ef, GOLD)

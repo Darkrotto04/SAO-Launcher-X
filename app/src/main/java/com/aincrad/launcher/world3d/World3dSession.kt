@@ -136,7 +136,9 @@ object World3dSession {
             .put("basicLv", basicLevel(c)).put("basicN", SkillTree.targets(basicLevel(c))).put("basicArea", SkillTree.areaMul(basicLevel(c)).toDouble())
             .put("basicName", com.aincrad.launcher.ui.i18n.tr(c.basicSkillName))
             .put("rank", c.classRank)
-            .put("rankName", com.aincrad.launcher.ui.i18n.tr(c.rankName))
+            .put("rankName", com.aincrad.launcher.ui.i18n.tr(c.jobName))
+            .put("classes", if (c.isSecretClass) c.hybrid.joinToString(" / ") { com.aincrad.launcher.ui.i18n.tr(it.label) } else "")
+            .put("pointMul", SkillTree.pointMul(c).toDouble())
             .put("exp", c.exp)
             .put("expNext", CharacterState.expForLevel(c.level))
             .put("stats", org.json.JSONObject().also { o ->

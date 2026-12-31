@@ -8,13 +8,11 @@ const DIR := "res://creatures/"
 ## file, skala tunggangan, tinggi duduk, letak pinggul penunggang (z, + = ke arah leher), tinggi model; ukuran di ruang model
 const RIG := {
 	"DRAGON": ["dragon", 1.24, 3.46, 0.3, 6.0], "WYVERN": ["wyvern", 0.65, 3.78, 0.17, 6.5],
-	"GRIFFIN": ["griffin", 0.86, 2.50, 0.1, 4.3], "UNICORN": ["unicorn", 0.72, 2.02, 0.2, 3.6],
-	"PEGASUS": ["pegasus", 0.74, 2.02, 0.05, 3.1], "PHOENIX": ["phoenix", 0.2, 3.4, 0.0, 7.5], "BABY": ["baby_dragon", 1.0, 0.5, 0.0, 1.0],
+	"GRIFFIN": ["griffin", 0.86, 2.50, 0.1, 4.3], "UNICORN": ["unicorn", 0.72, 1.96, -0.08, 3.6],
+	"PEGASUS": ["pegasus", 0.74, 1.97, -0.12, 3.1], "PHOENIX": ["phoenix", 0.2, 3.4, 0.0, 7.5], "BABY": ["baby_dragon", 1.0, 0.5, 0.0, 1.0],
 }
 ## file, tinggi (m), tinggi duduk (bagian dari tinggi), letak pinggul penunggang (m)
 const REAL := {"HORSE": ["horse", 2.15, 0.655, 0.19], "PONY": ["horse", 1.75, 0.655, 0.13], "WOLF": ["wolf", 1.95, 0.70, 0.28], "FOX": ["fox", 0.8, 0.6, 0.0]}
-## Pose duduk meletakkan pinggul sejauh ini di belakang titik asal model penunggang (m).
-const HIP_BACK := 0.28
 ## Pose dasar beberapa model menoleh ke samping: koreksi yaw (derajat) agar kepala lurus ke depan.
 const STRAIGHT := {
 	"dragon": {"neck1": -20.0, "neck2": -28.0, "head": -32.0},
@@ -150,7 +148,7 @@ func _build_rig(key: String, pet: bool) -> bool:
 		sc = float(PET_H.get(kind, 0.9)) / float(r[4])
 	inst.scale = Vector3.ONE * sc
 	saddle = float(r[2]) * sc
-	seat_z = float(r[3]) * sc + HIP_BACK
+	seat_z = float(r[3]) * sc
 	_fix = STRAIGHT.get(str(r[0]), {})
 	for n in inst.find_children("*", "Skeleton3D", true, false):
 		_skel = n as Skeleton3D
@@ -220,7 +218,7 @@ func _build_real(k: String, pet: bool) -> bool:
 	inst.scale = Vector3.ONE * sc
 	inst.position.y = -aabb.position.y * sc
 	saddle = h * float(r[2])
-	seat_z = float(r[3]) + HIP_BACK
+	seat_z = float(r[3])
 	real_anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if real_anim:
 		for a in real_anim.get_animation_list():

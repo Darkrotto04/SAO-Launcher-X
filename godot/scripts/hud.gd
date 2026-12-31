@@ -1580,7 +1580,7 @@ func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 		_txt(pc + Vector2(-34, 12), str(CLASS_ICON.get(str(p.get("cls")), "?")), 34, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 68)
 	draw_circle(pc + Vector2(28, 30), 13, Color(0.05, 0.08, 0.15, 1.0))
 	_txt(pc + Vector2(15, 35), str(p.get("level")), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 26)
-	var rn := str(Bridge.session.get("rankName", p.get("cls")))
+	var rn := Bridge.job_name(p)
 	_txt(Vector2(108, 34), "%s  ·  %s" % [p.get("display"), rn], 18, Color(1, 1, 1))
 	var hp_col := Color(0.35, 0.9, 0.35)
 	var fr := float(hp) / float(maxi(mhp, 1))
@@ -3006,7 +3006,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		var x := r.position.x + 20
 		var y := r.position.y + 70
 		var lines := [
-			"%s  ·  LV %d  ·  %s" % [p.get("display"), p.get("level"), str(Bridge.session.get("rankName", p.get("cls")))],
+			"%s  ·  LV %d  ·  %s" % [p.get("display"), p.get("level"), Bridge.job_name(p, true)],
 			"HP %d / %d     MP %d / %d" % [p.get("hp"), p.get("max_hp"), p.get("mp"), p.get("max_mp")],
 			"ATK %d%s     DEF %d%s" % [p.get("atk"), (" (+%d%%)" % int(p.call("buff_sum", "atk") * 100)) if p.call("buff_sum", "atk") > 0.0 else "", p.get("defense"), (" (+%d%%)" % int(p.call("buff_sum", "def") * 100)) if p.call("buff_sum", "def") > 0.0 else ""],
 			"EXP %d / %d     Gold %d" % [main.get("exp_now"), main.get("exp_next"), main.get("gold")],
@@ -3071,7 +3071,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		if pi:
 			draw_texture_rect(pi, Rect2(card.position + Vector2(16, 16), Vector2(90, 90)), false)
 		_txt(card.position + Vector2(120, 40), str(p.get("display")), 20, Color(1, 1, 1))
-		_txt(card.position + Vector2(120, 66), "Lv %d · %s" % [int(p.get("level")), str(Bridge.session.get("rankName", p.get("cls")))], 15, Color(0.75, 0.9, 1.0))
+		_txt(card.position + Vector2(120, 66), "Lv %d · %s" % [int(p.get("level")), Bridge.job_name(p, true)], 15, Color(0.75, 0.9, 1.0))
 		_txt(card.position + Vector2(120, 90), "Gold %d" % int(main.get("gold")), 14, GOLD)
 		_txt(card.position + Vector2(16, 140), Bridge.t("Guild: —   ·   Teman: —"), 14, Color(1, 1, 1, 0.7))
 		_txt(card.position + Vector2(16, 164), Bridge.t("Guild, teman & chat dunia butuh mode online (segera)."), 12, Color(1, 1, 1, 0.5))

@@ -421,7 +421,16 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - Lighting: outdoor ambient light is a plain colour plus a fill light, reflections are off (`world._build_environment`). The sky radiance map gave pure black patches on rocks and trunks on the phone (Adreno). v1.0.184 did not fix that. Never go back to `AMBIENT_SOURCE_SKY`.
 - Body skin covered by clothes is black in the VRoid texture; shader mode 4 discards it (it showed through the vest on SLIM women).
 
+## Riding seat, Dark Knight name and points (since v1.0.186)
+
+- Rider seat: `beast.gd` `RIG` / `REAL` column 4 is where the hips really are (z, + = towards the neck). The old extra offset `HIP_BACK` is gone, because the riding pose no longer moves the hips back (v1.0.185 put every rider 28 cm too far forward).
+  After a change to the riding pose or a mount, render all mounts from the side: torso behind the withers, face clear of the neck, also while running.
+- `CharacterState.jobName` = "Dark Knight" after awakening, otherwise the rank name. Session `rankName` carries it, `classes` the merged classes; Godot shows them through `Bridge.job_name(p, full)`.
+- Proficiency points of a Dark Knight: all points x2.5 with 2 classes, x3 with 3 classes (`SkillTree.pointMul`, session `pointMul`), also for earlier levels because points are derived.
+
 ## Last released
+
+- v1.0.186 (not released yet): **Rider sits behind the withers, Dark Knight shown as class, 2.5-3x proficiency points for Dark Knight.** See the section above.
 
 - v1.0.185 (2026-12-31): **Labyrinth checkpoints and Revive Scroll, combat on mounts, buff row and stacking rules, hidden quest arrow, realistic wolf and pixie, closed canal gaps, Sunda Land, new outdoor lighting.** See the section above.
 
