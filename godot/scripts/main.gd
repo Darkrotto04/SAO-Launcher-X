@@ -1827,6 +1827,14 @@ func dialog_close() -> void:
 var _npc: Dictionary = {}          # {"id", "who"} NPC yang sedang diajak bicara
 var _svc_quiet := false            # permintaan tanpa halaman (mis. batalkan quest dari panel)
 
+## Kandang dari panel TUNGGANG: beli tunggangan, pet, dan perlengkapan pet di mana saja, seperti Mall.
+func open_stable() -> void:
+	var id := "ROLE:STABLE"
+	for e in npcs.get("entries"):
+		if str(e["id"]) == "ROLE:PET" and str(hud.get("ride_tab")) == "pet":
+			id = "ROLE:PET"
+	talk_npc(id, {"nid": id, "label": "Kandang"})
+
 func talk_npc(id: String, it: Dictionary) -> void:
 	if id == "ROLE:GUIDE":
 		open_guide(-1)

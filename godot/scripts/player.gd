@@ -1218,9 +1218,9 @@ var _guild_tag: Label3D
 func _make_tag() -> void:
 	if _tag != null:
 		return
-	_tag = tag_label(display, 44, Color(1, 1, 1))
+	_tag = tag_label(display, 44, Color(1.7, 1.7, 1.7))
 	add_child(_tag)
-	_guild_tag = tag_label("", 36, Color(0.45, 0.95, 0.75))
+	_guild_tag = tag_label("", 36, Color(0.55, 1.5, 1.05))
 	add_child(_guild_tag)
 	set_guild(str(Bridge.session.get("guild", "")))
 
@@ -1253,7 +1253,7 @@ func _update_tag() -> void:
 	var on := visible and d > 2.6
 	_tag.visible = on
 	_guild_tag.visible = on
-	var top := face_height() + (0.95 if cls == "MAGE" else 0.55)
+	var top := face_height() + (0.72 if cls == "MAGE" else 0.36)
 	var k := clampf(d / 9.0, 0.75, 2.2)
 	_tag.scale = Vector3.ONE * k
 	_guild_tag.scale = Vector3.ONE * k

@@ -1741,7 +1741,7 @@ func _draw_quests(s: Vector2, r: Rect2) -> void:
 	var y := r.position.y + 262.0
 	_bar(Rect2(x, y, w, 16), float(prog) / float(cnt), Color(0.45, 0.9, 0.5) if prog >= cnt else cc, "%d / %d" % [prog, cnt])
 	var ready := prog >= cnt
-	for row in [["Pemberi", giver_place(q)], ["Lapor ke" if ready else "Tujuan", giver_place(q) if ready else str(q.get("areaName", "")) + "  (Floor %d)" % int(q.get("floor", 1))], ["Hadiah", str(q.get("reward", ""))]]:
+	for row in [["Pemberi", giver_place(q)], ["Lapor ke" if ready else "Tujuan", giver_place(q) if ready else str(q.get("areaName", "")) + " (F%d)" % int(q.get("floor", 1))], ["Hadiah", str(q.get("reward", ""))]]:
 		y += 38.0
 		_txt(Vector2(x, y), Bridge.t(row[0]), 14, Color(0.7, 0.85, 1.0, 0.85))
 		draw_multiline_string(_font, Vector2(x + 100, y), row[1], HORIZONTAL_ALIGNMENT_LEFT, w - 100, _fs(15), 2, Color(0.6, 1.0, 0.65) if row[0] == "Lapor ke" else Color(1, 1, 1))
@@ -1749,7 +1749,7 @@ func _draw_quests(s: Vector2, r: Rect2) -> void:
 	if not bool(q.get("main", false)):
 		_pill(_q_btn(s, 1), Bridge.t("BATALKAN QUEST"), false)
 
-## "Petani Rowan · Kota Sundaland (Floor 1)". Tetua ada di setiap kota, jadi kota yang sedang dikunjungi pun bisa.
+## "Petani Rowan · Kota Sundaland (F1)". Tetua ada di setiap kota, jadi kota yang sedang dikunjungi pun bisa.
 func giver_place(q: Dictionary) -> String:
 	var city := str(q.get("giverCity", ""))
 	var fl := int(q.get("giverFloor", 1))
@@ -1758,7 +1758,7 @@ func giver_place(q: Dictionary) -> String:
 		if main.call("in_city") and Bridge.session.get("npcs", {}).has(here):
 			return "%s · %s" % [str(q.get("giverName", "")), Areas.display_name(here)]
 		return "%s · %s %s" % [str(q.get("giverName", "")), city, Bridge.t("(atau kota mana pun)")]
-	return str(q.get("giverName", "")) + (" · %s (Floor %d)" % [city, fl] if city != "" else "")
+	return str(q.get("giverName", "")) + (" · %s (F%d)" % [city, fl] if city != "" else "")
 
 func report_to(q: Dictionary) -> String:
 	return Bridge.t("Lapor ke %s") % giver_place(q).split(" (")[0]
@@ -2542,6 +2542,7 @@ func _draw_ride(s: Vector2, r: Rect2) -> void:
 	_txt(r.position + Vector2(20, 36), Bridge.t("TUNGGANGAN & PET"), 24, GOLD)
 	_pill(_tab2_rect(s, 0), Bridge.t("Tunggangan"), ride_tab == "mount")
 	_pill(_tab2_rect(s, 1), Bridge.t("Pet"), ride_tab == "pet")
+	_pill(_tab2_rect(s, 2), "＋ " + Bridge.t("BELI BARU"), true)
 	var list := _ride_list()
 	var active := str(main.call("active_ride", ride_tab))
 	if list.is_empty():
@@ -2735,6 +2736,10 @@ func _pet_press(s: Vector2, p: Vector2, d: Dictionary) -> void:
 			return
 
 func _ride_press(s: Vector2, p: Vector2) -> void:
+	if _tab2_rect(s, 2).has_point(p):
+		panel = ""
+		main.call("open_stable")
+		return
 	for i in 2:
 		if _tab2_rect(s, i).has_point(p):
 			ride_tab = "mount" if i == 0 else "pet"

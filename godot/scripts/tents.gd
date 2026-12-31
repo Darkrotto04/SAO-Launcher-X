@@ -285,24 +285,13 @@ static func _hide(st: SurfaceTool, bag: Monument.Bag, at: Callable, rng: RandomN
 		var foot: Vector3 = at.call(sin(a) * r * 1.03, -0.12, cos(a) * r * 1.03)
 		var tip: Vector3 = at.call(-sin(a) * 0.24, h + rng.randf_range(0.25, 0.65), -cos(a) * 0.24)
 		_rod(bag, foot, tip, 0.05, wood)
-	# ikatan di persilangan dan tengkorak kecil di atas pintu
-	var bone := StandardMaterial3D.new()
-	bone.albedo_color = Color(0.84, 0.79, 0.66)
+	# ikatan di persilangan tiang
 	var t := TorusMesh.new()
 	t.inner_radius = 0.12
 	t.outer_radius = 0.24
 	t.rings = 12
 	t.ring_segments = 6
 	bag.add(t, Transform3D(Basis(), at.call(0, h - 0.12, 0)), dark)
-	var sk := SphereMesh.new()
-	sk.radius = 0.16
-	sk.height = 0.30
-	sk.radial_segments = 10
-	sk.rings = 5
-	var sp: Vector3 = at.call(0, 1.75, 0.95)
-	bag.add(sk, Transform3D(Basis(), sp), bone)
-	for sx in [-1.0, 1.0]:
-		_rod(bag, sp + Vector3(0, 0.05, 0), sp + Vector3(0, 0.30, 0) + Basis(Vector3.UP, 0.0) * Vector3(sx * 0.34, 0, 0), 0.035, bone, 5)
 	_floor(bag, at, r * 0.70, r * 0.70, dark)
 
 ## Alas gelap di dalam tenda, mengikuti tanah.

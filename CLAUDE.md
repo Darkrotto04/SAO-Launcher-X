@@ -363,7 +363,35 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - Level-up inside the 3D world: when EXP is full a SYNC is requested (`_sync_t`), `_level_up` refills HP/MP.
 - Bar menu `main.MENU`: 4 meals + 4 drinks (big bar), 6 items (small bar). One meal and one drink active at a time (`player.set_meal`, part of `buffs`).
 
+## Skill tree, stance, Space Ring (since v1.0.182)
+
+- Skill tree: `domain/model/SkillTree.kt` (rules, passives, costs) and `godot/scripts/skilltree.gd` (drawing only). Each job has 4 columns (Class 1-4) and 4 rows: two active lines (basic skill line, job skill line) and two passive lines.
+  Skills go to Lv 4: damage x1 / 1.2 / 1.4 / 1.65; a single-target skill hits 1 / 1 / 3 / 5 monsters; area, effect, cooldown and MP change too. Learned scrolls can be raised as well.
+- Proficiency points are derived, never stored: 1 per level to LV 100, 2 per level above, 5 per class advance (`SkillTree.earned`). Stored: `skill_tree` (levels only). Changing job clears it; RESET costs LV x 300 Gold.
+  Upgrades run in the launcher (`npc = "TREE"`, pick `up` / `reset`); the session carries `tree`, and `skills[]` already hold the numbers of the current level (`n` = targets).
+- Passives feed `CharacterState.passive()` into the stats, so 2D and 3D agree.
+- Stance (`player.gd`): `guard` (button SIAGA), `combat_t` (8 s after attacking or being hit), `resting` (button DUDUK, faster regen). When not `armed()` the weapons go to the back: `vroid.gd` `sheath`, `_stow()`; `stowed` = riding or seated.
+- Space Ring (`SpaceRings`): goods `space_ring_1..4` (kind `SPACE`, LV 100/120/145/170), capacity 2x-5x the normal bag. Items never change owner: `space_ring_items` only marks which ids are in the ring, so quests, potions and trading keep working.
+  New items get their place in `CharacterRepository.settle` (every write passes through `RingStore`), mirrored by `Bridge.place_new`. Commands: `npc = "RING"` with `wear/off/in/out/store`.
+
+## Minimize and return (since v1.0.182)
+
+- `world3d_live.json` (slot, area, position, HP/MP) exists only while the player has not left the world; `main._save_spot` writes it every 5 s and on pause, `exitWorld` deletes it.
+- `openWorld` resumes there without the login screen (`resumeWorld`); LOGIN appears only after KELUAR, for another slot, after 24 h, or after two failed resumes. The back key must be pressed twice to leave.
+
+## Buildings, tents, portals, item icons, labels (since v1.0.182)
+
+- No building may stand on a road (touching is fine): `town.off_road(p, half, rot)` moves it to the nearest free spot, `town.road_bite` measures the overlap. Every house builder must call it. Landmarks at the end of a road (palace, cathedral, colosseum) are exempt.
+- `tents.gd`: `pitch` (0 ridge, 1 bell, 2 hide) and `hearth`; every vertex follows the terrain. Place them with `world.tent`. `world._seat` tilts small props to the slope and puts a stone footing under field buildings.
+- `Monument.gate(root, colour, accent, ...)`: beam to the clouds (`BEAM`), wind helix, vortex. City gold/turquoise, field blue/violet, stairs violet/pink, locked red. Map shots hide nodes named Beam/Wind.
+- Item pictures per type: `tools/equip_art.py` (`eq_*`), chosen by `ItemDef.iconKey()`, read in Godot with `Bridge.gear_icon(id)`. A new item type needs an entry in both.
+- `player.gd` `_make_tag`: player name in white; guild name above it from session `guild` (empty until guilds exist).
+- Map buildings: one thin black line and a shadow (`mapview._shade`), no double outline. Floor numbers in texts are short: "(F2)".
+- Service NPCs get map badges through `mapview.STAND` (stable, alchemist, smith, bank, auction, merchant). The TUNGGANG panel has BELI BARU, which opens the stable from anywhere.
+
 ## Last released
+
+- v1.0.182 (2026-12-31): **Skill tree with proficiency points and passives, sit / ready stance with weapons on the back, Space Ring, resume after minimize, type icons, tents, portals, buildings off the roads, name label, thin map outlines.** See the sections above.
 
 - v1.0.181 (2026-12-31): **Trade window with buy and sell, auction house, account warehouse, Teleport Courts, save-point login and revive, new fountains, level bridges, jumpable obstacles, quest limit 20, gentle stairs with landings, stat points and gear comparison in 3D, bar menu.** See the sections above.
 

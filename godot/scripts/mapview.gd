@@ -10,10 +10,10 @@ const GOLD := Color(1.0, 0.82, 0.36)
 const KIND := {
 	"leader": [Color(1.0, 0.76, 0.22), 0], "teleport": [Color(0.42, 0.76, 1.0), 1], "smith": [Color(0.72, 0.80, 0.90), 1], "shop": [Color(1.0, 0.66, 0.34), 1],
 	"inn": [Color(0.46, 0.66, 1.0), 1], "bank": [Color(0.92, 0.88, 0.34), 1], "auction": [Color(1.0, 0.45, 0.40), 1], "temple": [Color(1.0, 0.94, 0.66), 1], "arena": [Color(1.0, 0.42, 0.38), 1],
-	"bar": [Color(0.90, 0.58, 0.28), 2], "stable": [Color(0.78, 0.56, 0.34), 2], "guild": [Color(0.60, 0.70, 1.0), 2], "dock": [Color(0.34, 0.82, 0.92), 2],
+	"bar": [Color(0.90, 0.58, 0.28), 2], "stable": [Color(0.92, 0.66, 0.38), 0], "guild": [Color(0.60, 0.70, 1.0), 2], "dock": [Color(0.34, 0.82, 0.92), 2],
 	"villa": [Color(0.62, 0.88, 0.56), 4], "lore": [Color(0.92, 0.84, 0.66), 3], "home": [Color(1, 1, 1, 0.0), 6], "": [Color(1, 1, 1, 0.0), 9]}
-const STAND := {"ROLE:BANK": "bank", "ROLE:AUCTION": "auction", "ROLE:MERCHANT": "shop"}
-const STAND_NAME := {"ROLE:BANK": "Gudang Kota", "ROLE:AUCTION": "Balai Lelang", "ROLE:MERCHANT": "Saudagar"}
+const STAND := {"ROLE:BANK": "bank", "ROLE:AUCTION": "auction", "ROLE:MERCHANT": "shop", "ROLE:STABLE": "stable", "ROLE:PET": "stable", "ROLE:ALCHEMIST": "shop", "ROLE:SMITH": "smith"}
+const STAND_NAME := {"ROLE:BANK": "Gudang Kota", "ROLE:AUCTION": "Balai Lelang", "ROLE:MERCHANT": "Saudagar", "ROLE:STABLE": "Kandang · Tunggangan & Pet", "ROLE:PET": "Toko Pet", "ROLE:ALCHEMIST": "Alkemis · Potion", "ROLE:SMITH": "Pandai Besi"}
 const ZMAX := {"mini": 6.0, "lmap": 8.0, "fmap": 5.0, "wmap": 4.0}
 
 var hud: Control
