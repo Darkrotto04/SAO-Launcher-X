@@ -14,9 +14,12 @@ const RAR_NAME := {"COMMON": "Common", "RARE": "Rare", "EPIC": "Epic", "LEGENDAR
 const TITLES := {
 	"SMITH": ["Pandai Besi", "Beli dan jual perlengkapan"], "ALCHEMIST": ["Alkemis", "Beli dan jual ramuan"], "MERCHANT": ["Saudagar", "Beli barang langka, jual hasil buruan"],
 	"MALL": ["Mall", "Beli praktis dari mana saja, langsung masuk tas"], "SELL": ["Dagang", "Pilih barang dari tasmu, lalu jual langsung atau lelang"],
-	"STORE": ["Gudang Kota", "Dipakai bersama semua karakter di akunmu"], "AUCTION": ["Balai Lelang", "Harga lebih tinggi, menunggu pembeli"]}
+	"STORE": ["Gudang Kota", "Dipakai bersama semua karakter di akunmu"], "AUCTION": ["Balai Lelang", "Harga lebih tinggi, menunggu pembeli"],
+	"ENHANCE": ["Enhance", "Perkuat senjata dan zirah sampai +10"], "MELT": ["Lebur", "Ubah perlengkapan menjadi Poin Tempa"], "CRAFT": ["Tempa", "Buat perlengkapan dari bahan"],
+	"COOK": ["Masak", "Makanan dengan efek lama, bisa dijual"], "STALL": ["Toko Pribadi", "Duduk, pajang barang, tunggu pembeli"]}
 const HOURS := [12, 24, 48]
 
+var panel_id := "desk"         # nama panel di HUD; bengkel (workshop.gd) memakai "work"
 var hud: Control
 var main: Node
 var d := {}                    # balasan terakhir launcher
@@ -123,7 +126,7 @@ func send(op: String, args := {}) -> void:
 			_wait = [op, a]
 		return
 	_last_op = op
-	main.call("desk_send", op, a)
+	main.call(panel_id + "_send", op, a)
 
 ## Balasan launcher.
 func apply(r: Dictionary, toast := "") -> void:
@@ -217,7 +220,7 @@ func bag_items() -> Array:
 	for it in Bridge.session.get("gear", []):
 		if it is Dictionary and not worn.has(str(it.get("id", ""))):
 			out.append({"k": "GEAR", "id": str(it["id"]), "name": str(it.get("name", "")), "n": 1, "slot": str(it.get("slot", "")), "rarity": str(it.get("rarity", "COMMON")), "lv": int(it.get("lv", 1)),
-				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": int(it.get("sell", 0)), "usable": bool(it.get("usable", true)), "desc": ""})
+				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": int(it.get("sell", 0)), "usable": bool(it.get("usable", true)), "desc": "", "plus": int(it.get("plus", 0))})
 	# perlengkapan diurutkan menurut kualitas lalu level, supaya yang murah mudah dipilih
 	var goods := out.filter(func(e): return e["k"] == "BAG")
 	var gears := out.filter(func(e): return e["k"] == "GEAR")
@@ -389,6 +392,8 @@ func _cell_icon(ci: CanvasItem, r: Rect2, e: Dictionary, count := true) -> void:
 	var t := _icon_of(e)
 	if t:
 		ci.draw_texture_rect(t, r.grow(-r.size.x * (0.05 if str(e.get("k")) == "GEAR" else 0.11)), false, hud.call("gear_tint", e) if str(e.get("k")) == "GEAR" else Color.WHITE)
+	if int(e.get("plus", 0)) > 0:
+		_t(ci, Vector2(r.position.x + 5, r.position.y + 6 + r.size.x * 0.17), "+%d" % int(e["plus"]), 12, hud.call("plus_col", int(e["plus"])), r.size.x - 10)
 	if count and int(e.get("n", 1)) > 1:
 		_t(ci, Vector2(r.position.x + 3, r.end.y - 6), "×%d" % int(e["n"]), 13, Color(1, 1, 1), r.size.x - 8, 2)
 
@@ -447,7 +452,7 @@ func _compare(e: Dictionary) -> Array:
 func _process(_dt: float) -> void:
 	if not visible:
 		return
-	if str(hud.get("panel")) != "desk":
+	if str(hud.get("panel")) != panel_id:
 		close()
 		return
 	size = hud.call("_sz")
@@ -456,7 +461,7 @@ func _process(_dt: float) -> void:
 		var w := _wait
 		_wait = []
 		_last_op = str(w[0])
-		main.call("desk_send", str(w[0]), w[1])
+		main.call(panel_id + "_send", str(w[0]), w[1])
 	# tombol + dan − yang ditahan mengulang sendiri
 	for k in _touch:
 		var t: Dictionary = _touch[k]
@@ -495,9 +500,8 @@ func _left_top() -> float:
 		return 148.0
 	return 48.0 if not _cats().is_empty() else (44.0 if mode == "AUCTION" or shop == "SELL" or tab == "back" else 4.0)
 
-func _draw() -> void:
-	if hud == null:
-		return
+## Latar, judul, tab, saldo, dan tombol tutup; sama untuk semua jendela.
+func _draw_header() -> void:
 	_hits["M"] = []
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.01, 0.03, 0.62))
 	var f := _frame()
@@ -528,6 +532,11 @@ func _draw() -> void:
 		var dw := _w(dt, _fs(16)) + 28.0
 		_box(self, Rect2(gx - gw - dw - 8, f.position.y + 13, dw, 36), Color(0.02, 0.03, 0.06, 0.8), Color(0.5, 0.9, 1.0, 0.5), 10)
 		_t(self, Vector2(gx - gw - dw - 8, f.position.y + 38), dt, 16, Color(0.6, 0.93, 1.0), dw, 1)
+	if (d.get("work") is Dictionary) and mode in ["ENHANCE", "MELT"]:
+		var pt := _g(int(d["work"].get("pts", 0))) + " " + Bridge.t("Poin Tempa")
+		var pw := _w(pt, _fs(15)) + 28.0
+		_box(self, Rect2(gx - gw - pw - 8, f.position.y + 13, pw, 36), Color(0.02, 0.03, 0.06, 0.8), Color(1.0, 0.6, 0.35, 0.6), 10)
+		_t(self, Vector2(gx - gw - pw - 8, f.position.y + 38), pt, 15, Color(1.0, 0.75, 0.5), pw, 1)
 	# tutup
 	var c := Vector2(f.end.x - 32, f.position.y + 31)
 	draw_circle(c, 19, Color(0.5, 0.14, 0.18, 0.95))
@@ -535,6 +544,12 @@ func _draw() -> void:
 	for k in [Vector2(7, 7), Vector2(7, -7)]:
 		draw_line(c - k, c + k, Color(1, 1, 1), 3.0, true)
 	(_hits["M"] as Array).append([Rect2(c - Vector2(26, 26), Vector2(52, 52)), "close", null])
+
+func _draw() -> void:
+	if hud == null:
+		return
+	_draw_header()
+	var f := _frame()
 	if d.is_empty():
 		_t(self, Vector2(f.position.x, f.get_center().y), Bridge.t("Memuat") + "…", 22, LINE, f.size.x, 1)
 		return
@@ -718,7 +733,7 @@ func _grid(ci: Control, reg: String, items: Array) -> void:
 			continue
 		_cell_icon(ci, r, e)
 		var src := "L" if reg == "L" else "B"
-		if reg == "B" and mode == "AUCTION" and unit_value(e) <= 0:
+		if reg == "B" and ((mode in ["AUCTION", "STALL"] and unit_value(e) <= 0) or int(e.get("plus", 0)) > 0):
 			_box(ci, r, Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), 9)
 			_t(ci, Vector2(r.position.x, r.get_center().y + 6), Bridge.t("terikat"), 10, DIM, r.size.x, 1)
 		if str(sel.get("src", "")) == src and _uid(sel) == _uid(e) and not multi:
@@ -735,7 +750,7 @@ func _bag_shown() -> Array:
 func _draw_bag_head() -> void:
 	var b := _bag_rect()
 	_box(self, b, Color(0.05, 0.09, 0.16, 0.85), Color(LINE, 0.18), 12)
-	var verb: String = {"STORE": "ketuk untuk menyimpan", "AUCTION": "ketuk untuk melelang"}.get(mode, "ketuk untuk menjual" if shop != "MALL" else "")
+	var verb: String = {"STORE": "ketuk untuk menyimpan", "AUCTION": "ketuk untuk melelang", "STALL": "ketuk untuk memajang"}.get(mode, "ketuk untuk menjual" if shop != "MALL" else "")
 	var used := Bridge.bag_used()
 	_t(self, b.position + Vector2(12, 28), Bridge.t("TASMU") + "  %d / %d" % [used, Bridge.bag_cap()], 14, RED if used >= Bridge.bag_cap() else LINE, 200)
 	if verb != "":
@@ -1012,7 +1027,7 @@ func _draw_ask() -> void:
 
 # ---------------------------------------------------------------- sentuhan
 
-const REPEAT := ["qty", "bid", "fqty", "fstart", "fbuy"]
+const REPEAT := ["qty", "price", "bid", "fqty", "fstart", "fbuy"]
 
 func press(idx: int, p: Vector2) -> void:
 	var reg := "M" if ask.is_empty() else "A"

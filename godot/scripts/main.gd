@@ -67,6 +67,7 @@ const CharViewScript = preload("res://scripts/charview.gd")
 const AllyScript = preload("res://scripts/ally.gd")
 var charview: Node
 var inn
+var stall: Node3D             # toko pribadi (stall.gd)
 var _door_pos := Vector3.ZERO
 var _door_face := 0.0
 var _saved_env: Environment = null
@@ -135,6 +136,10 @@ func _ready() -> void:
 	layer.add_child(hud)
 	gold = int(Bridge.session.get("gold", 0))
 	inn = InnScript.new(self)
+	stall = load("res://scripts/stall.gd").new()
+	stall.name = "Stall"
+	stall.main = self
+	add_child(stall)
 	npcs = NpcsScript.new()
 	npcs.name = "NpcManager"
 	npcs.main = self
@@ -187,7 +192,7 @@ func _notification(what: int) -> void:
 		if hud and str(hud.get("panel")) != "":
 			if str(hud.get("panel")) == "char":
 				hud.call("_close_window")
-			elif str(hud.get("panel")) == "desk" and hud.desk.back():
+			elif hud.window() and hud.window().back():
 				pass
 			else:
 				hud.set("panel", "")
@@ -1687,7 +1692,7 @@ func potion_of(b: String) -> String:
 func potion_list(b: String) -> Array:
 	var out := []
 	for g in Bridge.session.get("goods", []):
-		if g is Dictionary and str(g.get("kind", "")) != "MATERIAL" and (float(g.get(b, 0.0)) > 0.0 or str(g.get("kind", "")) == "TONIC"):
+		if g is Dictionary and not (str(g.get("kind", "")) in ["MATERIAL", "FOOD"]) and (float(g.get(b, 0.0)) > 0.0 or str(g.get("kind", "")) == "TONIC"):
 			out.append(str(g["id"]))
 	return out
 
@@ -1945,6 +1950,10 @@ func on_button(b: String) -> void:
 			quick_pet()
 		"sit_q":
 			player.call("rest", not player.get("resting"))
+		"stall_q":
+			hud.call("open_work", "STALL")
+		"cook_q":
+			hud.call("open_work", "COOK")
 		"guard_q":
 			player.call("toggle_guard")
 		"auto":
@@ -2044,9 +2053,7 @@ func _do_action() -> void:
 			else:
 				_enter_interior("villa", 500 + vn, "Villa %d" % vn, vn)
 		"cook":
-			player.call("set_meal", "food", Bridge.t("Makanan"), Color(1.0, 0.6, 0.3), 1800.0, 0.10, 0.0)
-			player.set("hp", player.get("max_hp"))
-			hud.toast(Bridge.t("Masakan rumahan: HP penuh, ATK +10% (30 menit)"))
+			hud.call("open_work", "COOK")
 		"bath":
 			player.set("mp", player.get("max_mp"))
 			hud.toast(Bridge.t("Air hangat menyegarkan: MP penuh"))
@@ -2388,14 +2395,19 @@ func desk_send(op: String, args: Dictionary) -> void:
 	_svc_quiet = true
 	Bridge.service({"npc": "DESK", "pick": op, "input": JSON.stringify(args), "area": area_id})
 
+## Aksi bengkel dan toko pribadi (workshop.gd, stall.gd).
+func work_send(op: String, args: Dictionary) -> void:
+	_svc_quiet = true
+	Bridge.service({"npc": "WORK", "pick": op, "input": JSON.stringify(args), "area": area_id})
+
 func _poll_service() -> void:
 	var r := Bridge.service_poll()
 	if r.is_empty():
 		return
 	hud.set("dlg_busy", false)
 	if r.has("error"):
-		if str(hud.get("panel")) == "desk":
-			hud.desk.failed()
+		if hud.window():
+			hud.window().failed()
 		else:
 			hud.toast(Bridge.t("Layanan belum siap, coba lagi"))
 		return
@@ -2403,12 +2415,19 @@ func _poll_service() -> void:
 		_apply_refreshed(true)
 	var t := str(r.get("toast", ""))
 	if t != "":
-		if not r.get("desk") is Dictionary:
+		if not r.get("desk") is Dictionary and not (r.get("work") is Dictionary and hud.window()):
 			hud.toast(t)
 		hud.feed(t)
 	if r.get("desk") is Dictionary:
 		gold = int(r["desk"].get("gold", gold))
 		hud.desk.apply(r["desk"], t)
+		return
+	if r.get("work") is Dictionary:
+		gold = int(r["work"].get("gold", gold))
+		stall.reply(r["work"])
+		if r["work"].get("result") is Dictionary and worn().values().has(str(r["work"]["result"]["id"])):
+			_refresh_gear_look()
+		hud.work.apply(r["work"], t)
 		return
 	var page = r.get("page")
 	if _svc_quiet or _npc.is_empty():
@@ -2429,6 +2448,8 @@ func _run_cmd(c: Dictionary) -> void:
 		player.set("mp", player.get("max_mp"))
 	if c.has("desk"):
 		hud.call("open_desk", str(c["desk"]), str(c.get("shop", "")))
+	if c.has("work"):
+		hud.call("open_work", str(c["work"]))
 	if c.has("map"):
 		hud.call("toggle_panel", "fmap")
 	if c.has("warp"):
@@ -2734,10 +2755,22 @@ func on_kill(m: Node3D) -> void:
 			_gear_local(info)
 			hud.feed("%s: %s" % [Bridge.t("Dapat"), info["name"]])
 		_sync_t = 1.5
-	var mt = (Bridge.session.get("mats", {}) as Dictionary).get(str(rep["mob"]))
-	if mt is Dictionary and randf() < float(mt["chance"]) + luck:
-		if Bridge.bag_add(str(mt["id"]), 1):
-			hud.feed("+1 " + str(mt["name"]))
+	var bl := int(st.get("boss", 0))
+	var ml = (Bridge.session.get("mats", {}) as Dictionary).get(str(rep["mob"]))
+	for mt in (ml if ml is Array else []):
+		if randf() < float(mt["chance"]) * (2.0 if bl > 0 else 1.0) + luck:
+			# boss menjatuhkan beberapa sekaligus
+			var mn := randi_range(3, 6) if bl == 2 else (randi_range(1, 3) if bl == 1 else 1)
+			if str(mt["id"]) in ["ruby", "opal"]:
+				mn = 1
+			if Bridge.bag_add(str(mt["id"]), mn):
+				hud.feed("+%d %s" % [mn, mt["name"]])
+	# batu enhance dari mini boss dan boss
+	for sg in [["ruby", 0.10, 0.35], ["opal", 0.025, 0.12]]:
+		if bl > 0 and randf() < float(sg[bl]) + luck * 0.3:
+			if Bridge.bag_add(str(sg[0]), 1):
+				hud.toast("%s: %s" % [Bridge.t("Dapat"), Bridge.item_name(str(sg[0]))])
+				hud.feed("%s: %s" % [Bridge.t("Dapat"), Bridge.item_name(str(sg[0]))])
 	# Space Ring: drop sangat langka dari boss LV 100 ke atas, tingkatnya mengikuti level boss
 	var blv := int(st.get("level", 1))
 	if int(st.get("boss", 0)) > 0 and blv >= 100 and randf() < (0.02 if int(st["boss"]) == 2 else 0.005):

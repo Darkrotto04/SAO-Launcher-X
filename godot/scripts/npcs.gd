@@ -20,7 +20,10 @@ const GATHER := {"PLAINS": ["herb", 12], "LAKE": ["herb", 10], "WOODS": ["herb",
 	"REEF": ["herb", 10], "LAGOON": ["herb", 14], "MANGROVE": ["herb", 12], "WRECK": ["ore", 12], "PEARL": ["ore", 12], "STORM": ["ore", 14],
 	"ASHLAND": ["herb", 10], "SULFUR": ["ore", 14], "BURIED": ["herb", 12], "LAVA": ["ore", 14], "TEMPLES": ["herb", 12], "CALDERA": ["ore", 14],
 	"SUNDIAL": ["herb", 12], "GEARWOOD": ["ore", 14], "KAMANDANU": ["herb", 14], "SANDS": ["ore", 14], "LIBRARY": ["herb", 12], "CLOCKS": ["ore", 14]}
+const Floors = preload("res://scripts/floors.gd")
 const RESPAWN := 40.0
+## Bijih tambahan dari titik tambang, menurut lantai.
+const BONUS_ORE := {1: ["iron_ore"], 2: ["iron_ore", "iron_ore", "mithril_ore"], 3: ["mithril_ore", "adamant_ore"], 4: ["adamant_ore", "celestial_ore"], 5: ["celestial_ore", "dragon_bone"], 6: ["star_iron", "star_iron", "primal_core"]}
 ## Tempat tetap tokoh tertentu: [titik, arah hadap]. Zarek berdiri di dermaga, memandang laut.
 const FIXED := {"PORT": {"darkknight": [Vector2(88.0, 30.2), 0.9]}}
 
@@ -500,6 +503,12 @@ func gather(g: Dictionary) -> void:
 	Bridge.report_event({"gather": g["kind"]})
 	if Bridge.bag_add("herb" if g["kind"] == "herb" else "copper_ore", 1):
 		main.call("feed", "+1 " + Bridge.t("Herbal" if g["kind"] == "herb" else "Bijih Tembaga"))
+	# bonus menurut lantai: bijih tempa dari tambang, bahan masak dari semak herbal
+	var pool: Array = BONUS_ORE.get(Floors.floor_of(area), ["iron_ore"]) if g["kind"] == "ore" else ["mushroom", "spice", "honey", "mushroom", "spice"]
+	if randf() < (0.65 if g["kind"] == "ore" else 0.45):
+		var x: String = pool[randi() % pool.size()]
+		if Bridge.bag_add(x, 1):
+			main.call("feed", "+1 " + Bridge.item_name(x))
 	main.call("quest_progress", "GATHER", str(g["kind"]))
 
 func _sync_pillars() -> void:

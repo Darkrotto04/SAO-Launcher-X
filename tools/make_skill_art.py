@@ -629,6 +629,36 @@ def act_block():
     return layer(it)
 
 
+def act_stall():
+    # tenda toko bergaris di atas meja
+    it = []
+    roof = np.maximum(np.abs(Y - 0.34) - 0.20, np.abs(X) - 0.52 - (0.54 - Y) * 0.35)
+    table = np.minimum(box(0, -0.30, 0.56, 0.10, 0.05), np.minimum(box(-0.44, -0.52, 0.05, 0.16, 0.03), box(0.44, -0.52, 0.05, 0.16, 0.03)))
+    posts = np.minimum(box(-0.50, 0.0, 0.03, 0.26, 0.02), box(0.50, 0.0, 0.03, 0.26, 0.02))
+    goods = np.minimum(np.hypot(X + 0.24, Y + 0.08) - 0.13, np.minimum(np.hypot(X - 0.06, Y + 0.10) - 0.11, np.hypot(X - 0.30, Y + 0.09) - 0.12))
+    al = np.minimum(np.minimum(roof, table), np.minimum(posts, goods))
+    it.append((np.exp(-np.maximum(al, 0) / 0.05) * 0.45, hexc("ffb63a")))
+    it.append((sm(0.012, -0.012, np.minimum(table, posts)), hexc("d89a5a")))
+    it.append((sm(0.012, -0.012, goods), hexc("8ff0d0")))
+    it.append((sm(0.012, -0.012, roof), hexc("fff4dc")))
+    it.append((sm(0.012, -0.012, roof) * (np.sin(X * 15.5) > 0), hexc("ff6a4a")))
+    return layer(it)
+
+
+def act_cook():
+    # kuali di atas api
+    pot = np.maximum(np.hypot(X / 1.15, Y + 0.02) - 0.48, Y - 0.06)
+    lid = box(0, 0.09, 0.62, 0.045, 0.04)
+    fire = np.minimum(capsule((-0.24, -0.72), (-0.16, -0.52), 0.10, 0.02), np.minimum(capsule((0.0, -0.74), (0.02, -0.50), 0.13, 0.02), capsule((0.24, -0.72), (0.18, -0.52), 0.10, 0.02)))
+    it = [(np.exp(-np.maximum(np.minimum(np.minimum(pot, lid), fire), 0) / 0.05) * 0.45, hexc("ff8a3a"))]
+    it.append((sm(0.012, -0.012, fire), grad("ff5a2a", "ffe070", (Y + 0.8) / 0.35)))
+    it.append((sm(0.012, -0.012, pot), grad("8a9ab0", "e4f0ff", (Y + 0.5) / 0.6)))
+    it.append((sm(0.012, -0.012, lid), hexc("ffffff")))
+    for x in (-0.22, 0.02, 0.26):
+        it.append((sm(0.03, 0.0, np.abs(X - x - 0.05 * np.sin(Y * 12)) + np.maximum(np.abs(Y - 0.42) - 0.20, 0) - 0.02) * 0.85, hexc("ffffff")))
+    return layer(it)
+
+
 def chev(up):
     it = []
     for i in range(3):
@@ -663,6 +693,8 @@ def menu():
     put("hall", "ffd24a", [(f(grips), "a"), (f(cup), "g"), (f(np.minimum(capsule((0, -0.25), (0, -0.52), 0.085), box(0, -0.64, 0.36, 0.10, 0.05))), "a"), (f(box(0, 0.62, 0.52, 0.06, 0.05)), "w")])
     star = lambda cx, cy, r: np.abs(X - cx) ** 0.55 + np.abs(Y - cy) ** 0.55 - r ** 0.55
     sd = np.minimum(capsule((-0.55, -0.55), (0.52, 0.52), 0.085, 0.07), np.minimum(capsule((-0.58, -0.14), (-0.14, -0.58), 0.075), capsule((-0.72, -0.72), (-0.55, -0.55), 0.09)))
+    anv = np.minimum(np.maximum(np.abs(Y - 0.16) - 0.16, np.abs(X + 0.02) - 0.50 - 0.25 * (Y - 0.16)), np.minimum(box(0.0, -0.18, 0.18, 0.22, 0.04), box(0.0, -0.46, 0.44, 0.10, 0.05)))
+    put("forge", "ff9a4a", [(f(anv), "g"), (f(box(0.0, 0.29, 0.50, 0.035, 0.03)), "w"), (sm(0.02, -0.02, star(0.10, 0.64, 0.30)), "a")])
     put("skills", "b48cff", [(f(sd), "w"), (sm(0.02, -0.02, star(0.55, -0.42, 0.34)), "a"), (sm(0.02, -0.02, star(-0.45, 0.50, 0.26)), "a")])
     put("questm", "ffc84a", [(f(box(0, -0.05, 0.54, 0.70, 0.16)), "g"), (f(box(0, 0.66, 0.24, 0.13, 0.08)), "w")] + [(f(capsule((-0.10, y), (0.32, y), 0.045)), "w") for y in (0.24, -0.08, -0.40)] + [(f(np.hypot(X + 0.30, Y - y) - 0.065), "w") for y in (0.24, -0.08, -0.40)])
     pin = smin(np.hypot(X, Y - 0.28) - 0.42, capsule((0, 0.10), (0, -0.62), 0.24, 0.02), 0.10)
@@ -732,7 +764,7 @@ def main():
                 g = g.transpose(Image.FLIP_LEFT_RIGHT)
             im.alpha_composite(g, (int(im.width * 0.13), int(im.height * 0.13)))
         save(im, "atkw_%s_s" % w)
-    for k, im in (("act_dodge", act_dodge()), ("act_jump", act_jump()), ("act_fly", act_fly()), ("act_sit", act_sit()), ("act_guard", act_guard()), ("act_block", act_block()), ("act_up", chev(True)), ("act_down", chev(False))):
+    for k, im in (("act_dodge", act_dodge()), ("act_jump", act_jump()), ("act_fly", act_fly()), ("act_sit", act_sit()), ("act_guard", act_guard()), ("act_stall", act_stall()), ("act_cook", act_cook()), ("act_block", act_block()), ("act_up", chev(True)), ("act_down", chev(False))):
         save(im, k)
     for k, (im, _) in menu().items():
         save(im, "hm_" + k)

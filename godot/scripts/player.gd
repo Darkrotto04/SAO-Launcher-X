@@ -962,6 +962,11 @@ static func _buff_power(b: Dictionary) -> float:
 
 ## Jenis barang tanpa tingkatnya: tonic_atk, tonic_atk2, tonic_atk3 = satu jenis.
 static func buff_family(id: String) -> String:
+	# semua makanan satu jenis, semua minuman satu jenis (sama dengan hidangan bar)
+	if id.begins_with("food_"):
+		return "meal_food"
+	if id.begins_with("drink_"):
+		return "meal_drink"
 	return id.rstrip("0123456789")
 
 ## Buff sejenis yang lebih kuat dari ini masih berjalan.

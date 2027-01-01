@@ -311,6 +311,7 @@ func set_arms(eq: Dictionary) -> void:
 ## Isi kedua tangan mengikuti senjata yang dipakai (arms.gd): simpul yang belum ada dibuat, yang lain disembunyikan.
 ## Dipanggil dua kali: sebelum pewarnaan (membuat) dan sesudahnya (menampilkan).
 const Arms = preload("res://scripts/arms.gd")
+const Aura = preload("res://scripts/aura.gd")
 var _quiver: Node3D = null
 
 func hold(gl: Dictionary, hidden: Array) -> void:
@@ -342,6 +343,7 @@ func hold(gl: Dictionary, hidden: Array) -> void:
 			(e[0] as Node3D).add_child(mi)
 			_arms.append(mi)
 		_forge(mi, e[1], e[2], e[3])
+		Aura.put(mi, int(gl.get("plus:SHIELD" if e[1] == o[0] and o[0] != "" else "plus:WEAPON", 0)))
 	for sl in [slot_r, slot_l]:
 		for c in sl.get_children():
 			if c is Node3D:

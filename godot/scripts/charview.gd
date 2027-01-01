@@ -101,13 +101,16 @@ static func gear_look(s: Dictionary) -> Dictionary:
 		return out
 	var rar := {}
 	var icons := {}
+	var plus := {}
 	for it in s.get("gear", []):
 		if it is Dictionary:
 			rar[str(it.get("id", ""))] = str(it.get("rarity", "COMMON"))
 			icons[str(it.get("id", ""))] = str(it.get("icon", ""))
+			plus[str(it.get("id", ""))] = int(it.get("plus", 0))
 	for slot in eq.keys():
 		out[str(slot)] = str(rar.get(str(eq[slot]), "COMMON"))
 		out["id:" + str(slot)] = str(eq[slot])
+		out["plus:" + str(slot)] = int(plus.get(str(eq[slot]), 0))
 		out["icon:" + str(slot)] = str(icons.get(str(eq[slot]), ""))
 	if not rar.is_empty():
 		out["hands"] = true       # isi tangan diketahui pasti (arms.gd)

@@ -120,11 +120,17 @@ func _layout() -> void:
 	bar_ids.append("pet_q")
 	bar_ids.append("sit_q")
 	bar_ids.append("guard_q")
+	# saat duduk di zona aman: buka toko pribadi dan memasak
+	var rest := pl != null and bool(pl.get("resting")) and bool(main.call("in_safe_zone", pl.position))
 	var bw := 78.0 if bar_ids.size() < 8 else 72.0
 	var x0 := s.x * 0.5 - (bar_ids.size() - 1) * bw * 0.5 + 10.0
 	for k in bar_ids.size():
 		_lay[bar_ids[k]] = [Vector2(x0 + k * bw, s.y - 48.0), 34.0]
 	_lay["_bar"] = [Vector2(x0 - bw * 0.5 - 6, s.y - 90.0), Vector2(bar_ids.size() * bw + 12, 84.0)]
+	if rest:
+		var sx: float = (_lay["sit_q"][0] as Vector2).x
+		_lay["stall_q"] = [Vector2(sx - bw * 0.5, s.y - 134.0), 34.0]
+		_lay["cook_q"] = [Vector2(sx + bw * 0.5, s.y - 134.0), 34.0]
 	# panah buka/tutup baris buff, tepat di atas bar ramuan
 	_lay["buff_t"] = [Vector2(x0 - bw * 0.5 + 10.0, s.y - 114.0), 15.0]
 	var mr := _map_rect()
@@ -172,7 +178,7 @@ func _btn(id: String) -> Array:
 		_layout()
 	return _lay.get(id, [Vector2(-999, -999), 0.0])
 
-const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "mount_q", "pet_q", "sit_q", "guard_q", "event", "mall", "trade", "social", "settings", "exit",
+const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "mount_q", "pet_q", "sit_q", "guard_q", "stall_q", "cook_q", "event", "mall", "trade", "social", "settings", "exit",
 	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "block", "buff_t", "act", "auto", "frag", "hall", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
 
 var _icons := {}
@@ -197,8 +203,9 @@ func gear_tex(g: Dictionary) -> Texture2D:
 			return mo.get_meta("vroid") if mo and mo.has_meta("vroid") else null)
 		add_child(thumbs)
 		thumbs.connect("ready_one", func() -> void:
-			if desk:
-				desk.call("redraw"))
+			for w in [desk, work]:
+				if w and w.visible:
+					w.call("redraw"))
 	var t: Texture2D = thumbs.call("of", str(g.get("id", "")), ic, str(g.get("rarity", "COMMON"))) if thumbs else null
 	if t:
 		return t
@@ -714,8 +721,8 @@ func _draw_modals() -> void:
 		_draw_x(lay2["close"])
 
 func _press(idx: int, p: Vector2) -> void:
-	if panel == "desk" and _dlg.is_empty():
-		desk.call("press", idx, p)
+	if window() and _dlg.is_empty():
+		window().call("press", idx, p)
 		return
 	if not _dlg.is_empty():
 		_dlg_press(idx, p)
@@ -824,8 +831,8 @@ func _try_pinch(idx: int, p: Vector2) -> bool:
 
 func _release(idx: int) -> void:
 	charwin.release()
-	if desk and desk.visible:
-		desk.call("release", idx)
+	if window() and window().visible:
+		window().call("release", idx)
 		return
 	if not _touch.has(idx):
 		return
@@ -883,8 +890,8 @@ func _release(idx: int) -> void:
 	queue_redraw()
 
 func _drag(idx: int, p: Vector2, rel: Vector2) -> void:
-	if desk and desk.visible:
-		desk.call("drag", idx, p, rel)
+	if window() and window().visible:
+		window().call("drag", idx, p, rel)
 		return
 	if _touch.has(idx) and str(_touch[idx]["role"]) in ["map", "mini"]:
 		_touch[idx]["pos"] = p
@@ -1008,6 +1015,9 @@ func _process(delta: float) -> void:
 		desk = Desk.new()
 		add_child(desk)
 		desk.call("setup", self, main)
+		work = Workshop.new()
+		add_child(work)
+		work.call("setup", self, main)
 		charwin.setup(self, main)
 		skilltree.setup(self, main)
 	charwin.tick()
@@ -1238,6 +1248,9 @@ func _draw() -> void:
 	for tb in ["mount", "pet"]:
 		_draw_quick(tb)
 	_draw_stance("sit_q", "act_sit", "BANGUN" if p.get("resting") else "DUDUK", bool(p.get("resting")), Color(0.6, 0.95, 0.75))
+	if _lay.has("stall_q"):
+		_draw_stance("stall_q", "act_stall", "TOKOKU", bool(main.stall.get("live")), Color(1.0, 0.78, 0.4))
+		_draw_stance("cook_q", "act_cook", "MASAK", false, Color(1.0, 0.65, 0.45))
 	var arm := bool(p.call("armed"))
 	_draw_stance("guard_q", "act_guard", "SANTAI" if arm else "SIAGA", arm, Color(1.0, 0.72, 0.42))
 	# lencana kelompok skill
@@ -2186,7 +2199,7 @@ func _bag_confirm_rect(s: Vector2, k: int) -> Rect2:
 	var c := _bag_area(s).get_center()
 	return Rect2(c.x + (-190.0 if k == 0 else 10.0), c.y + 34, 180, 46)
 
-const CONSUM := ["POTION", "ETHER", "ELIXIR", "TONIC", "SCROLL"]
+const CONSUM := ["POTION", "ETHER", "ELIXIR", "TONIC", "SCROLL", "FOOD"]
 
 func _bag_icon(id: String, kind: String, slot := "") -> String:
 	if kind == "GEAR":
@@ -2206,6 +2219,8 @@ func _bag_icon(id: String, kind: String, slot := "") -> String:
 		return "potion_elixir"
 	if kind == "TONIC":
 		return "potion_tonic"
+	if _icon("item_" + id):
+		return "item_" + id
 	for m in MAT_ICONS:
 		if id.find(str(m[0])) >= 0:
 			return str(m[1])
@@ -2401,7 +2416,7 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 		draw_texture_rect(big, Rect2(d.position.x + 15, d.position.y + 15, 82, 82), false, gear_tint(sel["g"]) if sel.has("g") else Color.WHITE)
 	_txt(d.position + Vector2(108, 40), str(sel["name"]), 18 if str(sel["name"]).length() < 26 else 15, rc2, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
 	var kind := str(sel["kind"])
-	var kl: String = {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan", "SPACE": "Space Ring", "ETHER": "Konsumsi", "ELIXIR": "Konsumsi", "TONIC": "Konsumsi", "SCROLL": "Konsumsi"}.get(kind, kind)
+	var kl: String = {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan", "SPACE": "Space Ring", "ETHER": "Konsumsi", "ELIXIR": "Konsumsi", "TONIC": "Konsumsi", "SCROLL": "Konsumsi", "FOOD": "Masakan"}.get(kind, kind)
 	var sub := Bridge.t(kl)
 	if kind == "GEAR":
 		sub += " · " + Bridge.slot_name(str(sel["slot"]))
@@ -3101,7 +3116,7 @@ func _fmt_num(v: int) -> String:
 	return ("-" if v < 0 else "") + t + out
 
 func _draw_panel(s: Vector2, p: Node3D) -> void:
-	if panel == "" or panel == "desk":
+	if panel == "" or window():
 		return
 	if panel == "char":
 		_draw_window(s, p)
@@ -3680,6 +3695,25 @@ var skilltree := SkillTree.new()
 var charwin := CharWin.new()      # sisi kanan jendela karakter: statistik dan perbandingan perlengkapan
 const Desk = preload("res://scripts/desk.gd")
 var desk: Control = null       # jendela toko, gudang, dan lelang
+const Workshop = preload("res://scripts/workshop.gd")
+var work: Control = null       # enhance, lebur, tempa, masak, toko pribadi
+
+## Jendela penuh yang sedang terbuka (toko atau bengkel), atau null.
+func window() -> Control:
+	return desk if panel == "desk" else (work if panel == "work" else null)
+
+func open_work(mode: String) -> void:
+	if panel == "char":
+		_close_window()
+	panel = "work"
+	move = Vector2.ZERO
+	attack_held = false
+	_touch.clear()
+	work.call("open", mode, "")
+
+## Warna tulisan "+n".
+static func plus_col(n: int) -> Color:
+	return {8: Color(0.5, 0.85, 1.0), 9: Color(0.85, 0.62, 1.0), 10: Color(1.0, 0.72, 0.3)}.get(n, Color(1.0, 0.93, 0.7))
 var _map_a := 1.0
 
 func _open_floors() -> int:

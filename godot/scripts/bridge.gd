@@ -16,6 +16,70 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Poin Tempa": "Forge Points",
+	"Perkuat senjata dan zirah sampai +10": "Strengthen weapons and armour up to +10",
+	"Lebur": "Melt",
+	"Ubah perlengkapan menjadi Poin Tempa": "Turn gear into Forge Points",
+	"Tempa": "Forge",
+	"Buat perlengkapan dari bahan": "Make gear from materials",
+	"Masak": "Cooking",
+	"Makanan dengan efek lama, bisa dijual": "Meals with long effects, can be sold",
+	"Toko Pribadi": "Private Shop",
+	"Duduk, pajang barang, tunggu pembeli": "Sit, put goods on display, wait for buyers",
+	"ketuk untuk memajang": "tap to display",
+	"LEBUR": "MELT",
+	"TEMPA": "FORGE",
+	"TOKOKU": "MY SHOP",
+	"BUAT": "MAKE",
+	"KOSONGKAN": "CLEAR",
+	"Keahlian tempa": "Smithing skill",
+	"Keahlian masak": "Cooking skill",
+	"Belum ada perlengkapan yang bisa di-enhance": "No gear that can be enhanced yet",
+	"Tidak ada perlengkapan untuk dilebur\nYang sedang dipakai tidak ditampilkan": "No gear to melt\nGear you are wearing is not shown",
+	"Etalase masih kosong\nPilih barang dari tasmu, atur harga, lalu tekan PAJANG": "Nothing on display\nPick an item from your bag, set the price, then tap DISPLAY",
+	"per buah": "each",
+	"Terbuka di keahlian LV %d": "Unlocks at skill LV %d",
+	"Laku wajar": "Sells normally",
+	"Lama lakunya": "Sells slowly",
+	"Terlalu mahal": "Too expensive",
+	"Pilih perlengkapan di kiri": "Pick gear on the left",
+	"Sudah mencapai tingkat tertinggi": "Highest level reached",
+	"Jumlah batu": "Stones",
+	"Peluang berhasil": "Chance of success",
+	"Gagal: hanya biaya yang hilang, level tetap": "Failure: only the cost is lost, the level stays",
+	"Gagal: turun 1 tingkat. Opal menjaga level tetap": "Failure: drops 1 level. Opal keeps the level",
+	"Ketuk perlengkapan yang mau dilebur\nPoin Tempa dipakai untuk enhance\nYang sudah di-enhance mengembalikan 70% poinnya": "Tap the gear you want to melt\nForge Points pay for enhancing\nEnhanced gear returns 70% of its points",
+	"%d perlengkapan dipilih": "%d gear selected",
+	"Termasuk %d perlengkapan yang sudah di-enhance": "Includes %d enhanced gear",
+	"Pilih resep di kiri": "Pick a recipe on the left",
+	"Masakan": "Meal",
+	"Batu enhance": "Enhancing stone",
+	"Kualitas hasil acak, membaik dengan keahlian": "Quality is random and improves with skill",
+	"Peluang satu porsi ekstra": "Chance of an extra portion",
+	"Butuh keahlian LV %d": "Needs skill LV %d",
+	"ETALASE": "DISPLAY",
+	"Total penjualan": "Total sales",
+	"TUTUP TOKO": "CLOSE SHOP",
+	"BUKA TOKO": "OPEN SHOP",
+	"Pajang barang, lalu tekan BUKA TOKO. Pengunjung datang selama kamu duduk.": "Put goods on display, then tap OPEN SHOP. Visitors come while you sit.",
+	"Berdiri atau pindah area menutup toko; barang tetap tersimpan di etalase. Pembeli masih NPC sampai mode online tersedia.": "Standing up or leaving the area closes the shop; goods stay on display. Buyers are NPCs until online mode exists.",
+	"TARIK KE TAS": "BACK TO BAG",
+	"Barang ini terikat dan tidak bisa dijual": "This item is bound and cannot be sold",
+	"Harga per buah": "Price each",
+	"PAJANG": "DISPLAY",
+	"Lebur %d perlengkapan menjadi %s Poin Tempa?": "Melt %d gear into %s Forge Points?",
+	"Perlengkapan yang dilebur tidak bisa dikembalikan.": "Melted gear cannot be returned.",
+	"Duduk dulu di kota atau zona aman untuk membuka toko": "Sit down in a city or safe zone to open a shop",
+	"Toko dibuka. Pengunjung akan datang selama kamu duduk": "Shop opened. Visitors will come while you sit",
+	"Toko ditutup. Barang tetap tersimpan di etalase": "Shop closed. Your goods stay on display",
+	"Semua barang terjual": "Everything is sold",
+	"Hmm, lain kali saja": "Hmm, maybe next time",
+	"Harganya lumayan juga": "Quite a price",
+	"Cuma lihat-lihat dulu": "Just looking around",
+	"Aku pikir-pikir dulu ya": "Let me think about it",
+	"Aku ambil ini!": "I'll take this!",
+	"Wah, ini yang kucari!": "Oh, just what I was looking for!",
+	"Harganya cocok, aku beli": "Good price, I'll buy it",
 	"Batal": "Cancel",
 	"Hentakan Bumi": "Earth Slam",
 	"Lompatan Maut": "Death Leap",
@@ -1406,8 +1470,6 @@ func _ready() -> void:
 	var st = JSON.parse_string(str(session.get("w3d", "{}")))
 	if typeof(st) == TYPE_DICTIONARY:
 		state = st
-	for m in (session.get("mats", {}) as Dictionary).values():
-		names[str(m["id"])] = str(m["name"])
 	for g in session.get("goods", []):
 		if g is Dictionary:
 			names[str(g.get("id", ""))] = str(g.get("name", ""))
@@ -1447,6 +1509,48 @@ func service_poll() -> Dictionary:
 	service_busy = false
 	var r = JSON.parse_string(raw)
 	return r if r is Dictionary else {"error": "json"}
+
+## Balasan contoh jendela bengkel dan toko pribadi untuk uji di desktop / CI.
+func _demo_work(req: Dictionary) -> Dictionary:
+	var a: Dictionary = JSON.parse_string(str(req.get("input", "{}")))
+	for m in [["iron_ore", "Bijih Besi", 60], ["leather", "Kulit Tebal", 25], ["ruby", "Batu Ruby", 2], ["opal", "Batu Opal", 1], ["meat", "Daging Segar", 12], ["spice", "Rempah", 9], ["egg", "Telur", 8], ["honey", "Madu", 3], ["food_rendang", "Rendang Raja", 4]]:
+		if not bag.has(m[0]):
+			bag[m[0]] = {"name": m[1], "n": m[2]}
+			names[m[0]] = m[1]
+			if session.get("goods") is Array:
+				session["goods"].append({"id": m[0], "name": m[1], "kind": "FOOD" if str(m[0]).begins_with("food") else "MATERIAL", "sell": 20, "buy": 0, "desc": "Contoh", "lv": 1})
+	var out := {"mode": a.get("mode"), "op": req.get("pick"), "ok": true, "gold": 482500, "work": {"pts": 5400, "craft": {"lv": 4, "exp": 130, "next": 280}, "cook": {"lv": 6, "exp": 90, "next": 430}}}
+	var gear := []
+	var src := [["Epic Steel Sword", "WEAPON", "EPIC", "eq_sword", 7, 58, 0], ["Legendary Mithril Armor", "ARMOR", "LEGENDARY", "eq_plate", 8, 0, 66], ["Rare Iron Helm", "HEAD", "RARE", "eq_helm", 2, 0, 9], ["Common Steel Shield", "SHIELD", "COMMON", "eq_shield", 0, 0, 14], ["Myth Adamant Sword", "WEAPON", "MYTH", "eq_sword", 10, 140, 0], ["Rare Gloves", "GLOVES", "RARE", "eq_gloves", 0, 2, 6]]
+	for i in src.size():
+		var g: Array = src[i]
+		gear.append({"k": "GEAR", "id": "w%d" % i, "n": 1, "name": g[0], "slot": g[1], "rarity": g[2], "icon": g[3], "lv": 24, "plus": g[4], "worn": i < 2, "can": true, "melt": 300 * (i + 1), "pts": 2100, "cost": 38000, "chance": [100, 100, 95, 90, 80, 70, 60, 30, 20, 10, 0][g[4]],
+			"now": {"ATK": g[5], "DEF": g[6], "STR": 12, "VIT": 4}, "then": {"ATK": int(g[5] * 1.1), "DEF": int(g[6] * 1.1), "STR": 14, "VIT": 5}})
+	match str(a.get("mode")):
+		"ENHANCE", "MELT":
+			out["gear"] = gear
+			if str(req.get("pick")) == "enhance":
+				out["result"] = {"win": true, "id": "w0", "plus": 8, "from": 7}
+		"CRAFT":
+			var need := [{"id": "iron_ore", "n": 14}, {"id": "leather", "n": 5}]
+			out.merge({"tier": 3, "skill": 3, "cost": 3600, "lv": 20, "odds": [{"r": "COMMON", "p": 54.2}, {"r": "RARE", "p": 30.0}, {"r": "EPIC", "p": 12.1}, {"r": "LEGENDARY", "p": 3.7}], "recipes": []})
+			for g in [["Sword", "WEAPON", "eq_sword"], ["Greatsword", "WEAPON", "eq_greatsword"], ["Axe", "WEAPON", "eq_axe"], ["Helm", "HEAD", "eq_helm"], ["Armor", "ARMOR", "eq_plate"], ["Shield", "SHIELD", "eq_shield"], ["Ring", "RING", "eq_ring"], ["Boots", "BOOTS", "eq_boots"]]:
+				out["recipes"].append({"k": "GEAR", "id": "g3_%s_common" % str(g[0]).to_lower(), "key": str(g[0]).to_lower(), "n": 1, "name": g[0], "slot": g[1], "icon": g[2], "rarity": "COMMON", "lv": 20, "job": "", "need": need})
+			out["stones"] = [{"k": "BAG", "id": "ruby", "key": "ruby", "n": 1, "name": "Batu Ruby", "kind": "MATERIAL", "desc": "Batu enhance. Tiap buah menaikkan peluang +14% untuk menuju +8 ke atas.", "skill": 4, "cost": 20000, "need": [{"id": "iron_ore", "n": 15}]}]
+		"COOK":
+			out["extra"] = 24
+			out["recipes"] = []
+			for g in [["food_telur", "Telur Madu", 1, "egg", "honey"], ["food_sate", "Sate Bumbu", 4, "meat", "spice"], ["food_rendang", "Rendang Raja", 6, "meat", "spice"], ["food_gulai", "Gulai Naga", 8, "meat", "spice"]]:
+				out["recipes"].append({"k": "BAG", "id": g[0], "n": 1, "name": g[1], "kind": "FOOD", "skill": g[2], "desc": "Memulihkan seluruh HP. ATK +16% dan DEF +8% selama 30 menit.", "need": [{"id": g[3], "n": 3}, {"id": g[4], "n": 2}]})
+		"STALL":
+			out.merge({"name": "", "earned": 128400, "slots": 12, "log": [{"who": "Melati", "what": "Rendang Raja ×2", "g": 1500}], "items": [], "val": {"iron_ore": 99, "leather": 132, "ruby": 48000, "food_rendang": 726, "herb": 20}})
+			for g in [["food_rendang", "Rendang Raja", 8, 720, 60], ["ruby", "Batu Ruby", 2, 60000, 12], ["iron_ore", "Bijih Besi", 40, 70, 95], ["meat", "Daging Segar", 20, 40, 60], ["food_sate", "Sate Bumbu", 5, 370, 60], ["honey", "Madu", 9, 26, 60]]:
+				out["items"].append({"k": "BAG", "id": g[0], "n": g[2], "name": g[1], "kind": "MATERIAL", "price": g[3], "value": int(g[3]), "appeal": g[4]})
+			if str(req.get("pick")) == "visit":
+				out["visitor"] = "Kirana"
+				if randf() < 0.6:
+					out["sold"] = {"who": "Kirana", "what": "Rendang Raja ×2", "g": 1440}
+	return out
 
 ## Balasan contoh jendela transaksi untuk uji di desktop / CI.
 func _demo_desk(req: Dictionary) -> Dictionary:
@@ -1495,6 +1599,8 @@ func _demo_desk(req: Dictionary) -> Dictionary:
 	return {"toast": "" if str(req.get("pick")) == "open" else "Demo: %s" % req.get("pick"), "desk": out}
 
 func _demo_page(req: Dictionary) -> Dictionary:
+	if str(req.get("npc", "")) == "WORK":
+		return {"toast": "Berhasil! Pedang Besi menjadi +9" if str(req.get("pick")) == "enhance" else "", "work": _demo_work(req)}
 	if str(req.get("npc", "")) == "DESK":
 		return _demo_desk(req)
 	if str(req.get("pick", "")) == "bye":
@@ -1527,8 +1633,6 @@ func refresh_session() -> bool:
 	_session_raw = raw
 	session = s
 	bag.clear()
-	for m in (session.get("mats", {}) as Dictionary).values():
-		names[str(m["id"])] = str(m["name"])
 	for g in session.get("goods", []):
 		if g is Dictionary:
 			names[str(g.get("id", ""))] = str(g.get("name", ""))
