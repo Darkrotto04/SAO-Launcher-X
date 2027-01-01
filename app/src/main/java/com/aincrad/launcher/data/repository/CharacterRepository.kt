@@ -18,6 +18,7 @@ import com.aincrad.launcher.domain.model.usableBy
 import com.aincrad.launcher.domain.model.ClassRanks
 import com.aincrad.launcher.domain.model.ScrollSkill
 import com.aincrad.launcher.domain.model.HiddenClass
+import com.aincrad.launcher.domain.model.ItemDef
 import com.aincrad.launcher.domain.model.armorWeight
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.domain.model.BagItems

@@ -753,7 +753,7 @@ func cast(d: Dictionary, target: Node3D, center: Vector3) -> bool:
 				var disc := MeshInstance3D.new()
 				disc.mesh = Sig.mesh("Sig_Nightfall", 1.25 + 0.12 * lv)
 				disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var side := Vector3(fwd.z, 0, -fwd.x) * sd
+				var side: Vector3 = Vector3(fwd.z, 0, -fwd.x) * sd
 				var far := center + Vector3(0, 1.0, 0)
 				var from: Vector3 = chest.call()
 				s.call("_add", disc, 0.95, func(n, k, _dt):
