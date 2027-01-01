@@ -190,6 +190,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 col : source_color = vec3(0.60, 0.45, 1.0);
 uniform float phase = 0.0;
+uniform float pale = 0.35;
 void fragment() {
 	float s = UV.x;
 	float head = fract(TIME * 0.22 + phase);
@@ -198,7 +199,7 @@ void fragment() {
 	float n = texture(noise_tex, vec2(s * 5.0 - TIME * 0.5, UV.y * 0.5 + phase)).r;
 	float edge = 1.0 - abs(UV.y * 2.0 - 1.0);
 	float ends = smoothstep(0.0, 0.08, s) * smoothstep(1.0, 0.85, s);
-	ALBEDO = mix(col, vec3(1.0), 0.35) * tail * ends * pow(edge, 1.4) * smoothstep(0.30, 0.65, n) * 0.85;
+	ALBEDO = mix(col, vec3(1.0), pale) * tail * ends * pow(edge, 1.4) * smoothstep(0.30, 0.65, n) * 0.85;
 }
 """
 
@@ -584,7 +585,8 @@ static func _helix(r: float, h: float, turns: float, wide: float) -> ArrayMesh:
 	return st.commit()
 
 ## Portal antar area di titik asal `root` (hadap +Z). col = warna tujuan, accent = warna pusarannya.
-static func gate(root: Node3D, col: Color, accent: Color, locked: bool, q: int) -> void:
+## wild = labirin yang belum ditaklukkan: pusaran kedua berlawanan arah, angin berlapis, dan percikan merah.
+static func gate(root: Node3D, col: Color, accent: Color, locked: bool, q: int, wild := false) -> void:
 	var bag := Bag.new()
 	var body := Surf.mat("ashlar", Color(0.58, 0.57, 0.55), false, 0.35)
 	var carved := Surf.mat("marble", Color(0.72, 0.71, 0.69))
@@ -622,7 +624,12 @@ static func gate(root: Node3D, col: Color, accent: Color, locked: bool, q: int) 
 		for z in [-0.40, 0.40]:
 			rb.add(gem(0.11 if i % 2 else 0.16, 0.40 if i % 2 else 0.62), _at(c + Vector3(0, 0, z), Basis(Vector3.BACK, a - PI * 0.5)), light)
 	rb.flush(spin)
-	_fx(root, _disc(gr * 1.01), smat(PORTAL, {"col": col, "accent": accent, "speed": 0.35 if locked else 1.0}), _at(Vector3(0, cy, 0), Basis(Vector3.RIGHT, PI * 0.5))).name = "Vortex"
+	_fx(root, _disc(gr * 1.01), smat(PORTAL, {"col": col, "accent": accent, "speed": 0.35 if locked else 2.4 if wild else 1.0}), _at(Vector3(0, cy, 0), Basis(Vector3.RIGHT, PI * 0.5))).name = "Vortex"
+	if wild:
+		for s in [[1.38, 0.55, -1.5], [1.75, -0.55, 1.1]]:
+			_fx(root, _disc(gr * float(s[0])), smat(PORTAL, {"col": Color(0.35, 0.02, 0.05), "accent": col, "speed": s[2]}), _at(Vector3(0, cy, s[1]), Basis(Vector3.RIGHT, PI * 0.5))).name = "Wind"
+		for i in 5:
+			_fx(root, _helix(5.2 + i * 0.5, 10.0 + i * 2.2, 2.6 + i * 0.3, 0.62), smat(WIND, {"col": Color(1.0, 0.03, 0.02) if i % 2 else Color(1.0, 0.16, 0.04), "phase": i * 0.23, "pale": 0.0}), _at(Vector3(0, 0.2, 0), Basis(Vector3.UP, i * TAU / 5.0))).name = "Wind"
 	_fx(root, _disc(3.1), smat(RUNE, {"col": col}), _at(Vector3(0, 0.19, 0)))
 	var h := 150.0
 	var beam := CylinderMesh.new()
@@ -637,7 +644,7 @@ static func gate(root: Node3D, col: Color, accent: Color, locked: bool, q: int) 
 	if locked:
 		return
 	for i in 3:
-		_fx(root, _helix(3.5 - i * 0.25, 7.5 + i * 1.6, 1.6 + i * 0.35, 0.42), smat(WIND, {"col": accent, "phase": i * 0.37}), _at(Vector3(0, 0.3, 0), Basis(Vector3.UP, i * TAU / 3.0))).name = "Wind"
+		_fx(root, _helix(3.5 - i * 0.25, 7.5 + i * 1.6, 1.6 + i * 0.35, 0.42), smat(WIND, {"col": Color(1.0, 0.05, 0.03) if wild else accent, "phase": i * 0.37, "pale": 0.0 if wild else 0.35}), _at(Vector3(0, 0.3, 0), Basis(Vector3.UP, i * TAU / 3.0))).name = "Wind"
 	if q >= 1:
 		var sp := CPUParticles3D.new()
 		sp.amount = 26

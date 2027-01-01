@@ -409,6 +409,16 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - Sky: own shader `world.SKY_SHADER` instead of `ProceduralSkyMaterial`. Suspected cause of the black patches on the underside of rocks and trunks on the phone: `pow(0, 30)` = NaN straight down, spread by the ambient light. Not reproducible in CI, so confirm on the phone.
 - Landing compares `jump_h` with 0.002, not 0: positions are 32-bit, and "airborne" could stay on for ever.
 
+## Next patch (owner request 2027-01-01; remind the owner once v1.0.190 is out)
+
+1. **World events**: a dungeon or open map with its own boss appears in the world for a limited time, not necessarily a maze. Its level varies and the portal colour follows the level.
+   Death inside costs more than usual, e.g. one whole level (normal deaths never take a level: see `main.death_loss`).
+2. **Sound**: background music per area, sound effects for attacks, explosions and skills, voices of the characters when attacking, roars of mini bosses and floor bosses. Only own or CC0/CC BY audio.
+3. **Enhancement** of weapons and armour, maximum +10. From +7 to +8 on, a special extra item (ruby or opal stone) is needed to raise the chance of success. Weapons can be melted down into points that pay for enhancing.
+   From +8 the weapon glows in a colour that follows its level. Keep the glow subtle (not glaring): at the grip and at the tip of the blade, at the tip of a staff, and so on.
+4. **Crafting** at the blacksmith, and a **cooking** skill.
+5. **Private shop**: the player sits down in a safe zone and opens his own shop (buyers stay NPCs until an online server exists; rules like `AuctionHouse`: never above `value()`).
+
 ## Checkpoints, mounted combat, buffs, hidden quest, wolf and pixie (since v1.0.185)
 
 - Labyrinths: the entrance is saved on arrival, and an altar in front of the boss room (`world.checkpoint`, `Bridge.state["cp"]` = area id) saves when the player comes within 9 m. Safe zone 6 m around it.
@@ -505,6 +515,14 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - Skill level (1-4) changes the choreography: `skillfx.play` runs the basic one (`_choreo`) and `skilldance.gd` adds an encore per style (BLADE, MAGIC, BOW, SHADOW), ghosts of the body (`ghost`), and larger effects (`grow`). The encore takes its share of the damage from the
   same total (`SHARE`), so all `hit(n)` parts of a skill must still add up to 1. A new skill only needs its entry in `_choreo`.
 - Dark Requiem (`BLACK_ROSE`, `skilldance.requiem`): dance, sword raised straight up (`vroid.lift`) under lightning, slam with `fissure` (cracked ground shader), `slabs`, ring of bolts.
+
+- Boss skills: `godot/scripts/mobfx.gd` (one node for all monsters, own timers). `KIT` = element and three moves per monster kind; mini bosses use the first, field and floor bosses two, the third when enraged or from phase 2, final bosses also `ULT` in the last phase.
+  Moves: SLAM, LEAP, CHARGE, CLEAVE, SPIN, VOLLEY, RAIN, NOVA (safe next to the boss), ERUPT, BREATH, ULT. `zone()` draws the warning (circle, ring, cone, line) and strikes player and party; AUTO reads `danger_dir`.
+  `monster.cast_id` cancels all pending parts of a skill; a stun interrupts every boss except final bosses. Body motion per move in `monster._cast_pose` (works for every rig). A new monster kind needs a `KIT` entry.
+- Labyrinth difficulty (`main.DIFF`, same numbers as the 2D `DungeonDifficulty`) is asked at the portal (`_ask_difficulty`; AUTO takes the last choice), scales monsters in `_dungeon_scale`, and is kept with the running clock in `Bridge.state["dun"]` (`d`, `t`).
+- Hall of Fame: file `hall_of_fame.json` of the launcher (shared by all characters), `repo.hall()` / `recordHall`, session `hall`, event `hall`; {area: {first, EASY: [runs by time], ...}}. HUD panel `hall` (world and floor tabs). First conquest and records are announced with `hud.notice_big`.
+  Real results only, no invented names. Labyrinth portals: red with a wild vortex until first conquered, white afterwards, locked = grey.
+- Death (`main.death_loss`): 0 below LV 10, 2% of the level's EXP at LV 10 rising to 5% at LV 200, times the difficulty factor in labyrinths, half if he died within the last 10 minutes; never loses a level. Revive Scroll 0, Gold half, save point full. Event `expLoss`.
 
 ## Last released
 

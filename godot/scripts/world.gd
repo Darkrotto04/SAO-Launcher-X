@@ -2408,9 +2408,17 @@ func _make_gate(g: Dictionary) -> void:
 	# warna = jenis tujuan: kota emas, lapangan biru, antar lantai ungu, terkunci merah; aksen = warna pusaran
 	var col := Color(1.0, 0.70, 0.26)
 	var acc := Color(0.35, 0.90, 0.80)
+	# labirin: putih bila sudah pernah ditaklukkan; merah dengan pusaran dimensi dan angin kencang bila belum
+	var lab: bool = Areas.AREAS.has(g["id"]) and str(Areas.AREAS[g["id"]]["biome"]) == "dungeon"
+	var wild := false
 	if g["locked"]:
-		col = Color(0.95, 0.22, 0.20)
-		acc = Color(1.0, 0.50, 0.15)
+		col = Color(0.52, 0.50, 0.58)
+		acc = Color(0.36, 0.34, 0.44)
+	elif lab:
+		var hl = Bridge.session.get("hall")
+		wild = not (hl is Dictionary and (hl as Dictionary).has(g["id"]))
+		col = Color(1.0, 0.10, 0.08) if wild else Color(0.86, 0.94, 1.0)
+		acc = Color(1.0, 0.32, 0.16) if wild else Color(0.58, 0.80, 1.0)
 	elif bool(g.get("stair", false)):
 		col = Color(0.60, 0.42, 1.0)
 		acc = Color(1.0, 0.55, 0.85)
@@ -2419,9 +2427,9 @@ func _make_gate(g: Dictionary) -> void:
 		acc = Color(0.55, 0.48, 1.0)
 	var to_hub: Vector3 = hub - (g["pos"] as Vector3)
 	root.rotation.y = atan2(to_hub.x, to_hub.z)
-	Monument.gate(root, col, acc, bool(g["locked"]), quality)
+	Monument.gate(root, col, acc, bool(g["locked"]), quality, wild)
 	var label := Label3D.new()
-	label.text = (Bridge.t("Terkunci") + " · " if g["locked"] else Bridge.t("Portal keluar") + " · " if g.get("exit", false) else "") + Areas.display_name(g["id"])
+	label.text = (Bridge.t("Terkunci") + " · " if g["locked"] else Bridge.t("Portal keluar") + " · " if g.get("exit", false) else "") + Areas.display_name(g["id"]) + ("\n" + Bridge.t("Belum ditaklukkan") if wild else "")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.font_size = 96
 	label.pixel_size = 0.012

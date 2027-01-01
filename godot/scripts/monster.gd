@@ -45,6 +45,17 @@ var slow_t := 0.0
 var poison_t := 0.0
 var poison_dps := 0
 var _poison_tick := 0.0
+# skill (mobfx.gd): id bertambah tiap skill atau saat dihentikan, sehingga sisa jadwal lama batal sendiri
+const MobFx = preload("res://scripts/mobfx.gd")
+var cast_id := 0
+var cast_t := 0.0
+var cast_len := 0.0
+var cast_mv := ""
+var turn := 0
+var leap: Array = []       # [asal, tujuan, detik]
+var dash: Array = []       # [arah, laju, sisa detik]
+var combo := 0             # sisa serangan beruntun
+var _pose_k := 0.0
 
 var world: Node3D
 var fx: Node3D
@@ -108,7 +119,7 @@ func setup(s: Dictionary, pos: Vector3, w: Node3D, f: Node3D, m: Node) -> void:
 	home = pos
 	position = pos
 	yaw = randf() * TAU
-	skill_cd = randf_range(3.0, 6.0)
+	skill_cd = randf_range(1.5, 3.0) if rank > 0 else 5.0
 	var size := 1.0
 	if rank == 1:
 		size = 1.55
@@ -125,10 +136,14 @@ func setup(s: Dictionary, pos: Vector3, w: Node3D, f: Node3D, m: Node) -> void:
 	radius *= size
 	height *= size
 	if rank == 2:
-		aggro_r = 22.0
+		aggro_r = 26.0
 		leash = 60.0
+		speed *= 1.25
 	elif rank == 1:
-		aggro_r = 17.0
+		aggro_r = 20.0
+		speed *= 1.18
+	else:
+		speed *= 1.08
 	body = Node3D.new()
 	add_child(body)
 	_build_body(size)
@@ -312,6 +327,8 @@ func update(delta: float, player: Node3D) -> void:
 	if stun_t > 0.0:
 		stun_t -= delta
 		windup = -1.0
+		if cast_t > 0.0 and int(stats.get("final", 0)) == 0:
+			_stop_cast(true)      # skill mini boss dan boss lapangan bisa digagalkan
 		position.y = world.call("height_at", position.x, position.z)
 		_animate(delta, false)
 		return
@@ -324,6 +341,9 @@ func update(delta: float, player: Node3D) -> void:
 		if state == "idle":
 			state = "chase"
 			engaged = true
+	if cast_t > 0.0:
+		_casting(delta, real_player)
+		return
 	# pemain yang terbang tidak terkejar
 	var p_alive: bool = player.get("alive") and not (foe == null and player.get("flying") == true)
 	var d := flat_dist(player.position)
@@ -346,14 +366,17 @@ func update(delta: float, player: Node3D) -> void:
 			if not p_alive or from_home > leash or main.call("in_safe_zone", player.position):
 				state = "return"
 			elif d <= radius + 1.6:
-				_face(player.position, delta * 10.0)
+				_face(player.position, delta * 14.0)
 				if attack_cd <= 0.0 and windup < 0.0:
-					windup = 0.38 if rank == 0 else 0.5
+					windup = _wind_len()
 					_play_attack()
 			else:
 				moving = _step_toward(player.position, speed * (1.3 if enraged else 1.0) * (0.5 if slow_t > 0.0 else 1.0), delta)
-			if rank > 0 and skill_cd <= 0.0 and d < 16.0 and p_alive:
+			if rank > 0 and skill_cd <= 0.0 and windup < 0.0 and d < 18.0 and p_alive:
 				_cast_skill(player)
+				if cast_t > 0.0:
+					_casting(0.0, real_player)
+					return
 		"return":
 			moving = _step_toward(home, speed * 1.2, delta)
 			hp = mini(max_hp, hp + int(max_hp * 0.25 * delta) + 1)
@@ -365,13 +388,24 @@ func update(delta: float, player: Node3D) -> void:
 	if windup >= 0.0:
 		windup -= delta
 		if windup < 0.0:
-			attack_cd = (1.6 if rank == 0 else 1.3) * (0.7 if enraged else 1.0)
-			if p_alive and flat_dist(player.position) <= radius + 2.2:
-				player.call("hurt", _roll_damage(1.0), position)
+			# boss menyerang beruntun 2-3 kali, lalu jeda sebentar
+			if combo > 0:
+				combo -= 1
+				attack_cd = 0.16
+			else:
+				combo = 0 if rank == 0 else (randi() % 2 if rank == 1 else 1 + randi() % 2)
+				attack_cd = (1.35 if rank == 0 else 1.0) * (0.7 if enraged else 1.0)
+			var mf: Node3D = main.call("mobfx")
+			if flat_dist(real_player.position) < 30.0:
+				mf.call("swipe", self, rank > 0 and combo == 0)
+			if p_alive and flat_dist(player.position) <= radius + 2.3:
+				player.call("hurt", _roll_damage(1.0 if rank == 0 else 0.8), position)
 	if rank == 2 and not enraged and hp < max_hp / 2:
 		enraged = true
 		fx.call("number", position + Vector3(0, height + 1.5, 0), "ENRAGE!", 2)
-		fx.call("ring", position, Color(1.0, 0.3, 0.1), 10.0, 0.6)
+		skill_cd = minf(skill_cd, 1.0)
+		if int(stats.get("final", 0)) == 0:
+			_roar(false)
 	_final_phase()
 	walk_amt = lerpf(walk_amt, 1.0 if moving else 0.0, clampf(delta * 8.0, 0.0, 1.0))
 	position.y = world.call("height_at", position.x, position.z)
@@ -398,7 +432,7 @@ func _final_phase() -> void:
 	stage = st
 	skill_cd = 0.6
 	fx.call("number", position + Vector3(0, height + 1.5, 0), "%s %d" % [Bridge.t("FASE"), stage + 1], 2)
-	fx.call("ring", position, Color(1.0, 0.25, 0.1) if mob == "taurus_king" else Color(0.2, 0.7, 1.0) if mob == "thalassa" else Color(1.0, 0.5, 0.2) if mob == "malvegar" else Color(0.3, 1.0, 0.9) if mob == "kala" else Color(0.5, 1.0, 0.2), 14.0, 0.7)
+	_roar(stage == n - 1)
 	var guard := "golem"
 	match mob:
 		"taurus_king": guard = "taurus"
@@ -466,31 +500,182 @@ func _step_toward(target: Vector3, spd: float, delta: float) -> bool:
 	_face(Vector3(np.x, 0, np.y) + Vector3(step.x, 0, step.y) * 10.0, delta * 8.0)
 	return true
 
+## Lama ancang-ancang serangan biasa.
+func _wind_len() -> float:
+	return 0.30 if rank == 0 else (0.36 if combo == 0 else 0.26)
+
 func _cast_skill(player: Node3D) -> void:
-	skill_cd = (6.5 if rank == 2 else 9.0) * (0.65 if enraged else 1.0)
-	var r := 7.0 if rank == 2 else 5.0
-	var spots := [player.position]
-	if rank == 2 and enraged:
-		for k in 3:
-			var a := k * TAU / 3.0 + randf()
-			spots.append(player.position + Vector3(cos(a) * 7.0, 0, sin(a) * 7.0))
-	for sp in spots:
-		var p: Vector3 = sp
-		p.y = world.call("height_at", p.x, p.z)
-		var pl := player
-		fx.call("telegraph", p, r, 1.15, func():
-			if not alive:
-				return
-			fx.call("burst", p + Vector3(0, 0.5, 0), Color(1.0, 0.4, 0.1), 22, 7.0)
-			fx.call("ring", p, Color(1.0, 0.35, 0.1), r, 0.35)
-			if pl.get("alive") and Vector2(pl.position.x - p.x, pl.position.z - p.z).length() < r:
-				pl.call("hurt", _roll_damage(1.8), p)
-		, true)
-	_play(["2H_Melee_Attack_Spin", "1H_Melee_Attack_Jump_Chop", "Spellcast_Raise", "1H_Melee_Attack_Chop"], 0.1, 1.0, true)
+	var mv := MobFx.pick(self, flat_dist(player.position))
+	if mv == "":
+		skill_cd = 0.4
+		return
+	skill_cd = (5.5 if rank == 2 else 7.5) * (0.7 if enraged else 1.0) * (1.0 - 0.08 * stage)
+	cast_id += 1
+	cast_mv = mv
+	leap = []
+	dash = []
+	windup = -1.0
+	yaw = atan2(player.position.x - position.x, player.position.z - position.z)
+	cast_len = float(main.call("mobfx").call("cast", self, mv, player))
+	cast_t = cast_len
+	_play({"SPIN": ["2H_Melee_Attack_Spin", "2H_Melee_Attack_Spinning"], "CLEAVE": ["2H_Melee_Attack_Slice", "1H_Melee_Attack_Slice_Diagonal"], "LEAP": ["1H_Melee_Attack_Jump_Chop", "2H_Melee_Attack_Chop"],
+		"SLAM": ["2H_Melee_Attack_Chop", "1H_Melee_Attack_Chop"], "CHARGE": ["Running_B", "Running_A"]}.get(mv, ["Spellcast_Raise", "1H_Melee_Attack_Chop"]), 0.1, 0.8, true)
+
+func _stop_cast(tell := false) -> void:
+	cast_id += 1
+	cast_t = 0.0
+	leap = []
+	dash = []
+	body.position = Vector3.ZERO
+	body.rotation = Vector3.ZERO
+	body.scale = Vector3.ONE
+	skill_cd = maxf(skill_cd, 3.0)
+	if tell:
+		fx.call("number", position + Vector3(0, height + 1.3, 0), Bridge.t("SKILL GAGAL"), 3)
+
+func _roar(big: bool) -> void:
+	_stop_cast()
+	cast_mv = "ROAR"
+	cast_len = 1.1
+	cast_t = 1.1
+	skill_cd = 0.3
+	main.call("mobfx").call("roar", self, big)
+	_play(["Cheer", "Spellcast_Raise", "1H_Melee_Attack_Chop"], 0.1, 1.0, true)
+
+## Selama skill: badan mengikuti ancang-ancang, lompatan, terjangan, atau putaran.
+func _casting(delta: float, pl: Node3D) -> void:
+	cast_t -= delta
+	var t := cast_len - cast_t
+	var up := 0.0
+	if not leap.is_empty():
+		var full: float = leap[2]
+		var start := full * 0.32
+		var k := clampf((t - start) / (full - start), 0.0, 1.0)
+		var at: Vector3 = (leap[0] as Vector3).lerp(leap[1], smoothstep(0.0, 1.0, k))
+		position.x = at.x
+		position.z = at.z
+		up = sin(k * PI) * (4.0 + height * 0.5)
+	if not dash.is_empty():
+		# menerjang menembus kerumunan; hanya dinding, rumah, dan air yang menahan
+		var np := Vector2(position.x, position.z) + Vector2(dash[0].x, dash[0].z) * float(dash[1]) * delta
+		if world.call("walkable", np.x, np.y) and not world.call("blocked_by_solid", np, radius * 0.5):
+			position.x = np.x
+			position.z = np.y
+		dash[2] = float(dash[2]) - delta
+		if float(dash[2]) <= 0.0:
+			dash = []
+	position.y = world.call("height_at", position.x, position.z)
+	rotation.y = yaw
+	_cast_pose(t, up)
+	if rank == 2 and not enraged and hp < max_hp / 2:
+		enraged = true
+	hp_bar.visible = true
+	hp_mat.set_shader_parameter("fill", float(hp) / float(max_hp))
+	name_label.visible = flat_dist(pl.position) < 45.0
+	if cast_t <= 0.0:
+		cast_t = 0.0
+		leap = []
+		dash = []
+		attack_cd = 0.35
+		body.position = Vector3.ZERO
+		body.rotation = Vector3.ZERO
+		body.scale = Vector3.ONE
+
+## Gerak seluruh badan untuk tiap skill, berlaku untuk semua rangka; lengan dan kepala ikut lewat nilai ayunan rangka.
+func _cast_pose(t: float, up: float) -> void:
+	var k := clampf(t / maxf(cast_len, 0.1), 0.0, 1.0)
+	var rot := Vector3.ZERO
+	var pos := Vector3(0, up, 0)
+	var sc := Vector3.ONE
+	var wind := 0.0
+	var shake := 0.0
+	var run := 0.0
+	match cast_mv:
+		"SLAM":
+			# bangkit tinggi, menahan, lalu menghujam
+			var hit := 0.62 if not enraged else 0.45
+			var rise := smoothstep(0.0, hit * 0.75, k)
+			var drop := smoothstep(hit * 0.90, hit, k)
+			rot.x = -0.42 * rise * (1.0 - drop) + 0.30 * drop * (1.0 - smoothstep(hit, hit + 0.3, k))
+			pos.y += height * 0.22 * rise * (1.0 - drop)
+			sc.y = 1.0 - 0.16 * drop * (1.0 - smoothstep(hit, hit + 0.25, k))
+			wind = 0.5 * rise * (1.0 - drop) + drop * (1.0 - smoothstep(hit, 1.0, k))
+			shake = rise * (1.0 - drop) * 0.5
+		"LEAP":
+			var crouch := smoothstep(0.0, 0.14, k) * (1.0 - smoothstep(0.20, 0.26, k))
+			sc.y = 1.0 - 0.22 * crouch
+			rot.x = 0.15 * crouch - clampf(up * 0.06, 0.0, 0.35) + 0.25 * smoothstep(0.55, 0.70, k) * (1.0 - smoothstep(0.74, 1.0, k))
+			wind = 0.45 if up > 0.2 else 0.0
+			wind += smoothstep(0.62, 0.70, k) * (1.0 - smoothstep(0.75, 1.0, k))
+		"CHARGE":
+			if dash.is_empty():
+				rot.x = -0.14 * smoothstep(0.0, 0.3, k)
+				pos.z = -0.5 * smoothstep(0.0, 0.3, k) * (1.0 - smoothstep(0.55, 0.6, k))
+				shake = 0.8
+				wind = 0.35
+			else:
+				rot.x = 0.28
+				wind = 0.9
+				run = 1.0
+		"CLEAVE":
+			# memutar badan ke belakang, lalu menyapu ke depan; berulang sebanyak tebasannya
+			var n := 1 if rank < 2 else (3 if enraged else 2)
+			var one := (cast_len - 0.35) / n
+			var i := mini(int(t / one), n - 1)
+			var u := clampf(t / one - i, 0.0, 1.0) if t < one * n else 1.0
+			var side := 1.0 if i % 2 == 0 else -1.0
+			rot.y = side * (-0.95 * smoothstep(0.0, 0.55, u) + 2.0 * smoothstep(0.72, 0.90, u) - 1.05 * smoothstep(0.92, 1.0, u))
+			rot.x = 0.16 * smoothstep(0.72, 0.9, u)
+			wind = 0.5 * smoothstep(0.0, 0.5, u) + 0.5 * smoothstep(0.72, 0.88, u) - smoothstep(0.92, 1.0, u)
+		"SPIN":
+			var a := smoothstep(0.42, 0.50, k) * (1.0 - smoothstep(0.86, 0.95, k))
+			rot.y = -0.8 * smoothstep(0.0, 0.35, k) * (1.0 - a) + (t * 15.0 if a > 0.01 else 0.0) * (1.0 if k < 0.95 else 0.0)
+			rot.z = 0.12 * a
+			pos.y += 0.25 * a
+			wind = 0.4 + 0.4 * a
+		"BREATH":
+			var inh := smoothstep(0.0, 0.38, k)
+			var blow := smoothstep(0.42, 0.50, k) * (1.0 - smoothstep(0.86, 1.0, k))
+			rot.x = -0.30 * inh * (1.0 - blow) + 0.22 * blow
+			rot.y = sin(t * 7.0) * 0.16 * blow
+			sc = Vector3(1.0 + 0.06 * inh * (1.0 - blow), 1.0, 1.0 + 0.06 * inh * (1.0 - blow))
+			wind = 0.45 * inh + 0.5 * blow
+			shake = blow
+		"ROAR":
+			var a := smoothstep(0.0, 0.2, k) * (1.0 - smoothstep(0.8, 1.0, k))
+			rot.x = -0.35 * a
+			pos.y += height * 0.06 * a
+			sc = Vector3.ONE * (1.0 + 0.10 * a)
+			wind = 0.5 * a
+			shake = a * 1.4
+		_:
+			# merapal: melayang sedikit, bergetar, lalu mendorong ke depan
+			var a := smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.85, 1.0, k))
+			rot.x = -0.20 * a + 0.28 * sin(clampf((fmod(t, 0.44)) / 0.44, 0.0, 1.0) * PI) * a * (1.0 if cast_mv == "VOLLEY" else 0.25)
+			pos.y += height * (0.10 if cast_mv != "ULT" else 0.28) * a + sin(t * 5.0) * 0.08 * a
+			wind = a * (0.5 + 0.35 * sin(t * 9.0))
+			shake = a * (0.4 if cast_mv != "ULT" else 1.2)
+			if cast_mv == "ULT":
+				sc = Vector3.ONE * (1.0 + 0.14 * a)
+	pos.x += sin(t * 61.0) * 0.035 * shake
+	pos.z += cos(t * 53.0) * 0.035 * shake
+	body.position = pos
+	body.rotation = rot
+	body.scale = sc
+	if boss and anim == null:
+		boss.set("run", run > 0.0)
+		boss.set("hurt", clampf(hurt_t / 0.18, 0.0, 1.0))
+		boss.call("animate", phase, phase * speed * 2.6, run, clampf(wind, 0.0, 1.0))
+	elif anim and not anim.is_playing():
+		_play(["Idle_Combat", "Idle"], 0.2)
+	if parts.has("aura"):
+		(parts["aura"] as Node3D).rotation.y += 0.05
+	_hurt_flash()
 
 func _play_attack() -> void:
 	if anim:
-		_play(["1H_Melee_Attack_Chop", "1H_Melee_Attack_Slice_Diagonal", "Unarmed_Melee_Attack_Punch_A"], 0.08, 1.3, true)
+		var l := ["1H_Melee_Attack_Chop", "1H_Melee_Attack_Slice_Diagonal", "1H_Melee_Attack_Slice_Horizontal", "1H_Melee_Attack_Stab"]
+		_play([l[randi() % l.size()], l[0], "Unarmed_Melee_Attack_Punch_A"], 0.06, 1.7, true)
 
 # ---------------------------------------------------------------------------
 # Damage & kematian
@@ -515,6 +700,7 @@ func take_damage(amount: int, crit: bool, from: Vector3) -> bool:
 			position.z = np.y
 	if hp <= 0:
 		hp = 0
+		_stop_cast()
 		alive = false
 		state = "dead"
 		dead_t = 0.0
@@ -524,7 +710,7 @@ func take_damage(amount: int, crit: bool, from: Vector3) -> bool:
 		_play(["Death_A", "Death_B"], 0.1, 1.0, true)
 		fx.call("burst", position + Vector3(0, height * 0.5, 0), Color(0.6, 0.85, 1.0), 28, 6.0)
 		return true
-	if anim and windup < 0.0:
+	if anim and windup < 0.0 and cast_t <= 0.0:
 		_play(["Hit_A", "Hit_B"], 0.05, 1.4, true)
 	return false
 
@@ -556,6 +742,8 @@ func _revive() -> void:
 	state = "idle"
 	enraged = false
 	stage = 0
+	combo = 0
+	_stop_cast()
 	engaged = false
 	windup = -1.0
 	position = home
@@ -586,7 +774,7 @@ func _animate(delta: float, moving: bool) -> void:
 	var cyc := phase * (speed * 2.2 if state == "chase" else speed * 1.4)
 	var wind := 0.0
 	if windup >= 0.0:
-		wind = sin(clampf(1.0 - windup / 0.5, 0.0, 1.0) * PI)
+		wind = sin(clampf(1.0 - windup / _wind_len(), 0.0, 1.0) * PI)
 	if boss:
 		boss.set("run", state == "chase")
 		boss.set("hurt", clampf(hurt_t / 0.18, 0.0, 1.0))

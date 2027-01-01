@@ -222,6 +222,8 @@ func load_area(id: String, from: String) -> void:
 	area_id = id
 	target = null
 	fx.call("clear_all")
+	if _mobfx:
+		_mobfx.call("clear")
 	npcs.clear()
 	for m in monsters:
 		(m as Node).queue_free()
@@ -249,13 +251,13 @@ func load_area(id: String, from: String) -> void:
 			if int(sp["sid"]) in dungeon_dead():
 				continue
 			ms["sid"] = int(sp["sid"])
-		_spawn(Areas.make_elite(ms) if bool(sp.get("elite", false)) else ms, sp["pos"])
+		_spawn(_dungeon_scale(Areas.make_elite(ms) if bool(sp.get("elite", false)) else ms), sp["pos"])
 	for bp in world.get("boss_points"):
 		if bp.has("sid"):
 			if int(bp["sid"]) in dungeon_dead():
 				continue
 			bp["stats"]["sid"] = int(bp["sid"])
-		_spawn(bp["stats"], bp["pos"])
+		_spawn(_dungeon_scale(bp["stats"]), bp["pos"])
 	npcs.enter(world, id)
 	if in_dungeon():
 		_door_item()
@@ -329,6 +331,122 @@ func load_area(id: String, from: String) -> void:
 # Satu kunjungan = satu keadaan di Bridge.state["dun"]: monster yang kalah tidak muncul lagi, dua mini boss memegang kunci,
 # pintu besar ruang boss dibuka dengan kedua kunci, dan portal keluar terbuka setelah final boss kalah.
 
+# ---- kesulitan, waktu, dan Hall of Fame labirin
+## id: [nama, warna, pengali HP, serangan, hadiah, penalti EXP saat mati]
+const DIFF := {
+	"EASY": ["Easy", "66bb6a", 0.7, 0.75, 0.7, 0.5], "NORMAL": ["Normal", "42a5f5", 1.0, 1.0, 1.0, 1.0],
+	"HARD": ["Hard", "ff7043", 1.8, 1.35, 1.8, 1.25], "EXTREME": ["Extreme", "d500f9", 3.5, 1.9, 3.2, 1.5],
+}
+
+func hall() -> Dictionary:
+	var h = Bridge.session.get("hall")
+	return h if h is Dictionary else {}
+
+## Labirin [id] sudah pernah ditaklukkan (oleh karakter mana pun di akun ini).
+func conquered(id: String) -> bool:
+	return hall().has(id) and (hall()[id] as Dictionary).has("first")
+
+## Catatan waktu tercepat [id] di kesulitan [d], urut dari yang tercepat.
+func hall_runs(id: String, d: String) -> Array:
+	var h = hall().get(id)
+	var l = (h as Dictionary).get(d, []) if h is Dictionary else []
+	return l if l is Array else []
+
+static func clock(sec: float) -> String:
+	var t := maxi(0, int(sec))
+	return "%d:%02d:%02d" % [t / 3600, t / 60 % 60, t % 60] if t >= 3600 else "%02d:%02d" % [t / 60, t % 60]
+
+func dungeon_diff() -> Array:
+	return DIFF[str(dungeon_state().get("d", "NORMAL"))] if DIFF.has(str(dungeon_state().get("d", "NORMAL"))) else DIFF["NORMAL"]
+
+var _diff_pick := ""
+
+static func is_labyrinth(id: String) -> bool:
+	return Areas.AREAS.has(id) and str(Areas.AREAS[id]["biome"]) == "dungeon"
+
+## Portal labirin: pilih kesulitan sebelum masuk.
+func _ask_difficulty(id: String) -> void:
+	if auto_on:
+		# AUTO memakai pilihan terakhir supaya tidak berhenti di portal
+		_diff_pick = str(Bridge.state.get("dun_diff", "NORMAL"))
+		load_area(id, area_id)
+		return
+	player.set("nav_path", [])
+	var lv: Array = Areas.AREAS[id]["lv"]
+	var opts := []
+	for d in DIFF:
+		var e: Array = DIFF[d]
+		var l := hall_runs(id, d)
+		opts.append(["%s  ·  HP ×%s · %s ×%s · %s ×%s" % [e[0], _mul(e[2]), "ATK", _mul(e[3]), Bridge.t("hadiah"), _mul(e[4])], d,
+			("🏆 %s · %s" % [clock(float(l[0]["t"])), str(l[0]["n"])]) if not l.is_empty() else Bridge.t("Belum ada rekor")])
+	opts.append([Bridge.t("Lihat Hall of Fame"), "hall", ""])
+	opts.append([Bridge.t("Batal"), "no", ""])
+	var first = (hall().get(id, {}) as Dictionary).get("first")
+	var txt := "Lv %d–%d\n" % [lv[0], lv[1]]
+	txt += (Bridge.t("Penakluk pertama: %s") % ("%s · LV %d" % [str(first["n"]), int(first["lv"])])) if first is Dictionary else Bridge.t("Labirin ini belum pernah ditaklukkan. Jadilah yang pertama!")
+	txt += "\n" + Bridge.t("Waktu dihitung sejak masuk sampai final boss kalah. Pilih tingkat kesulitan.")
+	open_dialog(Areas.display_name(id), txt, opts, func(v: String) -> void:
+		if DIFF.has(v):
+			_diff_pick = v
+			Bridge.state["dun_diff"] = v
+			Bridge.save_state()
+			load_area(id, area_id)
+		elif v == "hall":
+			_gate_cool = 3.0
+			hud.hall_area = id
+			hud.panel = "hall"
+		else:
+			_gate_cool = 3.0
+	, {"name": Areas.display_name(id), "who": "labyrinth", "board": true, "icon": "eq_key"})
+
+static func _mul(v: float) -> String:
+	return ("%.2f" % v).rstrip("0").rstrip(".")
+
+## Sesuaikan monster labirin dengan kesulitan yang dipilih.
+func _dungeon_scale(st: Dictionary) -> Dictionary:
+	if not is_labyrinth(area_id):
+		return st
+	var e := dungeon_diff()
+	st["hp"] = maxi(1, int(int(st["hp"]) * float(e[2])))
+	st["atk"] = maxi(1, int(int(st["atk"]) * float(e[3])))
+	for k in ["exp", "col"]:
+		st[k] = int(int(st.get(k, 0)) * float(e[4]))
+	return st
+
+## Final boss kalah: catat waktu, umumkan penaklukan pertama dan rekor.
+func _dungeon_record(d: Dictionary) -> void:
+	var t := float(d.get("t", 0.0))
+	var df := str(d.get("d", "NORMAL"))
+	if t <= 0.0:
+		return
+	var run := {"a": area_id, "d": df, "t": snappedf(t, 0.1), "n": str(player.get("display")), "lv": int(player.get("level")), "at": int(Time.get_unix_time_from_system())}
+	var old := hall_runs(area_id, df)
+	var is_first := not conquered(area_id)
+	var best := old.is_empty() or t < float(old[0]["t"])
+	var all := hall()
+	var h: Dictionary = all.get(area_id, {})
+	if is_first:
+		h["first"] = run
+	var list := old.duplicate()
+	list.append(run)
+	list.sort_custom(func(a, b): return float(a["t"]) < float(b["t"]))
+	h[df] = list.slice(0, 10)
+	all[area_id] = h
+	Bridge.session["hall"] = all
+	Bridge.report_event({"hall": run})
+	var nm := Areas.display_name(area_id)
+	var tail := "%s · %s" % [DIFF[df][0], clock(t)]
+	if is_first:
+		hud.notice_big(Bridge.t("PENAKLUKAN PERTAMA"), "%s · %s" % [nm, tail], Color(1.0, 0.82, 0.36))
+		hud.feed("🏆 " + Bridge.t("%s menjadi penakluk pertama %s!") % [run["n"], nm])
+	elif best:
+		hud.notice_big(Bridge.t("REKOR BARU"), "%s · %s  (%s)" % [nm, tail, "-" + clock(float(old[0]["t"]) - t)], Color(0.45, 0.95, 1.0))
+		hud.feed("🏆 " + Bridge.t("Rekor baru %s: %s") % [nm, tail])
+	else:
+		hud.feed("⏱ %s · %s: %s" % [nm, tail, Bridge.t("rekor") + " " + clock(float(old[0]["t"]))])
+	fx.call("ring", player.position, Color(1.0, 0.85, 0.4), 10.0, 1.0)
+	Bridge.vibrate(120)
+
 func in_dungeon() -> bool:
 	return world != null and world.get("door_node") != null
 
@@ -357,7 +475,8 @@ func _dungeon_run(id: String, from: String) -> Dictionary:
 		return {}
 	var d := dungeon_state()
 	if from != "" or str(d.get("a", "")) != id:
-		d = {"a": id, "seed": randi() % 1000000 + 1, "dead": [], "keys": 0, "open": false, "done": false}
+		d = {"a": id, "seed": randi() % 1000000 + 1, "dead": [], "keys": 0, "open": false, "done": false, "d": _diff_pick if _diff_pick != "" else str(Bridge.state.get("dun_diff", "NORMAL")), "t": 0.0}
+		_diff_pick = ""
 		Bridge.state["dun"] = d
 		if from != "":
 			Bridge.state.erase("cp")
@@ -414,6 +533,7 @@ func _dungeon_kill(st: Dictionary) -> void:
 			Bridge.vibrate(40)
 		2:
 			d["done"] = true
+			_dungeon_record(d)
 			world.call("_exit_gate")
 			hud.banner(Bridge.t("Labirin ditaklukkan"), Bridge.t("Portal keluar terbuka di ruang boss"))
 			hud.feed(Bridge.t("Portal keluar terbuka di ruang boss"))
@@ -457,6 +577,8 @@ func _check_checkpoint() -> void:
 
 ## Bangkit di titik simpan terakhir, walau itu di area lain.
 func _revive() -> void:
+	if revive_ask:
+		_pay_death(1.0)
 	revive_ask = false
 	if hud.call("dialog_open"):
 		dialog_close()
@@ -709,6 +831,16 @@ func pet_skill(id: String, i: int, sid: String) -> void:
 func ally_of(i: int) -> Node3D:
 	return allies[i] if i < allies.size() and is_instance_valid(allies[i]) else null
 
+var _mobfx: Node3D = null
+
+## Efek dan jadwal skill monster (mobfx.gd), satu untuk semua.
+func mobfx() -> Node3D:
+	if _mobfx == null:
+		_mobfx = load("res://scripts/mobfx.gd").new()
+		add_child(_mobfx)
+		_mobfx.call("setup", player, fx, self)
+	return _mobfx
+
 func _spawn(stats: Dictionary, pos: Vector3) -> void:
 	var m: Node3D = MonsterScript.new()
 	monster_root.add_child(m)
@@ -772,7 +904,7 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 	# keluar dari lingkaran serangan boss
 	_auto_dodge -= delta
 	if _auto_dodge <= 0.0:
-		var away: Vector2 = fx.call("danger_dir", player.position)
+		var away: Vector2 = mobfx().call("danger_dir", player.position)
 		if away != Vector2.ZERO:
 			_auto_dodge = 0.7
 			player.call("dodge_to", away)
@@ -2743,7 +2875,7 @@ func _flush_summons() -> void:
 	for q in _summons:
 		if monsters.size() > 140:
 			break
-		_spawn(Areas.mob_stats(q[0], int(q[1])), q[2])
+		_spawn(_dungeon_scale(Areas.mob_stats(q[0], int(q[1]))), q[2])
 		var m: Node3D = monsters[-1]
 		m.set("summoned", true)
 		m.set("state", "chase")
@@ -2764,6 +2896,30 @@ func on_player_dead() -> void:
 		hud.call("_close_window") if hud.has_method("_close_window") else null
 		_ask_revive()
 
+## Penalti mati, dalam EXP. Di bawah LV 10 tidak ada; LV 10 = 2% dari EXP level itu, naik lurus sampai 5% di LV 200.
+## Labirin mengalikannya dengan kesulitan (Easy 0,5 sampai Extreme 1,5). Mati lagi dalam 10 menit = setengahnya.
+## Tidak pernah turun level. [part] = porsi menurut cara bangkit (Revive Scroll 0, Gold 0,5, titik simpan 1).
+func death_loss(part := 1.0) -> int:
+	var lv := int(player.get("level"))
+	if lv < 10:
+		return 0
+	var pct := lerpf(0.02, 0.05, clampf((lv - 10) / 190.0, 0.0, 1.0))
+	if in_dungeon():
+		pct *= float(dungeon_diff()[5])
+	if Time.get_unix_time_from_system() - float(Bridge.state.get("died", 0)) < 600.0:
+		pct *= 0.5
+	return mini(exp_now, int(exp_next * pct * part))
+
+func _pay_death(part: float) -> void:
+	var n := death_loss(part)
+	Bridge.state["died"] = int(Time.get_unix_time_from_system())
+	Bridge.save_state()
+	if n <= 0:
+		return
+	exp_now -= n
+	Bridge.report_event({"expLoss": n})
+	hud.feed("☠ -%s EXP" % hud.call("_fmt_num", n))
+
 func revive_price() -> int:
 	return maxi(1, int(_good(REVIVE_ITEM).get("buy", 3000))) * 3
 
@@ -2774,11 +2930,14 @@ func _ask_revive() -> void:
 	var where := Areas.display_name(save_area if save_area != "" else area_id)
 	if save_area == area_id and world.get("checkpoint") != Vector3.INF:
 		where += " · " + Bridge.t("depan ruang boss")
+	var lose := func(part: float) -> String:
+		var x := death_loss(part)
+		return Bridge.t("EXP utuh") if x <= 0 else "-%s EXP (%.1f%%)" % [hud.call("_fmt_num", x), 100.0 * x / maxf(exp_next, 1.0)]
 	var opts := [
-		[Bridge.t("Bangkit di sini · Revive Scroll"), "scroll", Bridge.t("Punya: %d") % n if n > 0 else Bridge.t("Tidak punya · dijual di toko kota")],
-		[Bridge.t("Bangkit di sini · Gold"), "gold", "%s Gold · %s %s" % [hud.call("_fmt_num", cost), Bridge.t("punya"), hud.call("_fmt_num", gold)]],
-		[Bridge.t("Kembali ke titik simpan"), "back", where]]
-	open_dialog(Bridge.t("Lanjutkan?"), Bridge.t("Kamu tumbang. Bangkit di tempat ini memakai Revive Scroll atau Gold. Kalau tidak, kamu kembali ke titik simpan terakhir."), opts, func(v: String) -> void:
+		[Bridge.t("Bangkit di sini · Revive Scroll"), "scroll", lose.call(0.0) + " · " + (Bridge.t("Punya: %d") % n if n > 0 else Bridge.t("Tidak punya · dijual di toko kota"))],
+		[Bridge.t("Bangkit di sini · Gold"), "gold", lose.call(0.5) + " · %s Gold · %s %s" % [hud.call("_fmt_num", cost), Bridge.t("punya"), hud.call("_fmt_num", gold)]],
+		[Bridge.t("Kembali ke titik simpan"), "back", lose.call(1.0) + " · " + where]]
+	open_dialog(Bridge.t("Lanjutkan?"), Bridge.t("Kamu tumbang. Revive Scroll menjaga EXP tetap utuh, Gold memotong penalti menjadi setengah, kembali ke titik simpan kena penalti penuh. Level tidak akan turun."), opts, func(v: String) -> void:
 		match v:
 			"scroll":
 				if not Bridge.bag_remove(REVIVE_ITEM, 1):
@@ -2793,6 +2952,7 @@ func _ask_revive() -> void:
 					return
 				gold -= cost
 				Bridge.report_event({"spend": cost})
+				_pay_death(0.5)
 				_revive_here()
 			_:
 				revive_t = 0.0
@@ -2821,6 +2981,9 @@ func _process(delta: float) -> void:
 		_smoke_step()
 	var stick: Vector2 = hud.move
 	_collect_bodies()
+	if in_dungeon() and not bool(dungeon_state().get("done", false)):
+		var ds := dungeon_state()
+		ds["t"] = float(ds.get("t", 0.0)) + delta
 	_spot_t -= delta
 	if _spot_t <= 0.0:
 		_spot_t = 5.0
@@ -2954,7 +3117,7 @@ func _check_gates(delta: float) -> void:
 		if Vector2(player.position.x - gp.x, player.position.z - gp.z).length() < GATE_R:
 			on = g["id"]
 			locked = g["locked"]
-	if on == "" or _gate_cool > 0.0 or not player.get("alive"):
+	if on == "" or _gate_cool > 0.0 or hud.call("dialog_open") or hud.panel == "hall" or not player.get("alive"):
 		gate_progress = 0.0
 		_gate_id = ""
 		return
@@ -2972,7 +3135,10 @@ func _check_gates(delta: float) -> void:
 	if gate_progress >= 1.0:
 		gate_progress = 0.0
 		_gate_id = ""
-		if Areas.is_field(on) or Areas.is_city(on):
+		if is_labyrinth(on):
+			_gate_cool = 1.0
+			_ask_difficulty(on)
+		elif Areas.is_field(on) or Areas.is_city(on):
 			load_area(on, area_id)
 		else:
 			# kota & tangga Floor 2 tetap di launcher (2D)

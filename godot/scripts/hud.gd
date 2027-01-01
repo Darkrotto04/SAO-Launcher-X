@@ -51,13 +51,13 @@ func _ring(c: Vector2, deg: float) -> Vector2:
 const MAP_W := 300.0
 ## Dua baris ikon menu di kiri minimap (baris 1 fitur, baris 2 karakter), ditulis kanan ke kiri.
 const MENU_ROW1 := ["event", "mall", "trade", "social", "settings", "exit"]
-const MENU_ROW2 := ["frag", "status", "skills", "ride", "team"]
+const MENU_ROW2 := ["hall", "frag", "status", "skills", "ride", "team"]
 ## Baris di bawah minimap.
 const MENU_ROW3 := ["questm", "map", "bag", "auto"]
 const MENU_ICON := {"status": "menu_status", "skills": "menu_skill", "questm": "menu_quest", "map": "menu_map", "settings": "menu_gfx",
-	"exit": "menu_exit", "bag": "menu_bag", "event": "menu_event", "mall": "menu_mall", "trade": "menu_trade", "social": "menu_social", "ride": "menu_mount", "team": "menu_party", "auto": "menu_party", "frag": "menu_party"}
+	"exit": "menu_exit", "bag": "menu_bag", "event": "menu_event", "mall": "menu_mall", "trade": "menu_trade", "social": "menu_social", "ride": "menu_mount", "team": "menu_party", "auto": "menu_party", "frag": "menu_party", "hall": "menu_party"}
 const MENU_LABEL := {"status": "STATUS", "skills": "SKILL", "questm": "QUEST", "map": "PETA", "settings": "SETELAN", "exit": "KELUAR",
-	"bag": "TAS", "event": "EVENT", "mall": "MALL", "trade": "DAGANG", "social": "SOSIAL", "ride": "TUNGGANG", "team": "TIM", "auto": "AUTO", "frag": "FRAGMENT"}
+	"bag": "TAS", "event": "EVENT", "mall": "MALL", "trade": "DAGANG", "social": "SOSIAL", "ride": "TUNGGANG", "team": "TIM", "auto": "AUTO", "frag": "FRAGMENT", "hall": "HALL"}
 const BASIC_ICON := {"SWORDSMAN": "flurry", "KNIGHT": "shield_bash", "ASSASSIN": "daggers", "ARCHER": "arrow_rain", "MAGE": "meteor", "CLERIC": "holy_light"}
 const EFF_ICON := {"HEAL": "heal", "GUARD": "heal", "DEF_UP": "aegis", "TAUNT_DEF": "taunt", "ATK_UP": "rage", "BLESS": "rage", "DASH": "dash", "DASH_STUN": "dash", "POISON": "poison", "STUN": "shield_bash"}
 const AIMABLE := ["skill", "s1", "s2", "s3", "s4"]
@@ -173,7 +173,7 @@ func _btn(id: String) -> Array:
 	return _lay.get(id, [Vector2(-999, -999), 0.0])
 
 const BUTTONS := ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "hp", "mp", "mount_q", "pet_q", "sit_q", "guard_q", "event", "mall", "trade", "social", "settings", "exit",
-	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "block", "buff_t", "act", "auto", "frag", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
+	"status", "skills", "questm", "map", "bag", "ride", "team", "fly", "jump", "block", "buff_t", "act", "auto", "frag", "hall", "left_x", "g1", "g2", "g3", "g4", "g5", "g6"]
 
 var _icons := {}
 
@@ -1126,6 +1126,7 @@ func _draw() -> void:
 		_draw_panel(s, p)
 		return
 	_draw_left(s)
+	_draw_big(s, get_process_delta_time())
 	# --- target (tengah atas)
 	var tg: Node3D = main.get("target")
 	if tg and is_instance_valid(tg) and tg.get("alive"):
@@ -1402,7 +1403,7 @@ func _draw_art(id: String, art: String, cd: float, cd_num: int, col: Color, dim 
 
 ## Ubin menu: kotak kaca bersudut bulat, ikon dua warna, garis aksen, label kecil.
 const TILE_COL := {"auto": "ffb63a", "event": "ff6a9a", "mall": "ffb63a", "trade": "7fe06a", "social": "4fd0e8", "settings": "a8b8d0", "exit": "ff6a5a",
-	"status": "5ac8ff", "skills": "b48cff", "questm": "ffc84a", "map": "4fe0a0", "bag": "ffa04a", "ride": "ff9c6a", "team": "5ab4ff", "frag": "9af0ff"}
+	"status": "5ac8ff", "skills": "b48cff", "questm": "ffc84a", "map": "4fe0a0", "bag": "ffa04a", "ride": "ff9c6a", "team": "5ab4ff", "frag": "9af0ff", "hall": "ffd24a"}
 
 func _draw_tile(id: String, label: String) -> void:
 	var b: Array = _btn(id)
@@ -1660,6 +1661,12 @@ func _draw_dungeon() -> void:
 		var t := _icon("eq_key_g")
 		if t:
 			draw_texture_rect(t, Rect2(r.position + Vector2(8 + i * 28, 2), Vector2(26, 26)), false, Color(1, 1, 1, 1.0 if got else 0.25))
+	# kesulitan dan waktu berjalan
+	var df: Array = main.call("dungeon_diff")
+	var r2 := Rect2(14, 137, 346, 24)
+	draw_rect(r2, UI_BG)
+	_txt(r2.position + Vector2(10, 17), str(df[0]), 14, Color.html("#" + str(df[1])))
+	_txt(r2.position + Vector2(0, 17), "⏱ " + str(main.call("clock", float(d.get("t", 0.0)))), 14, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT, r2.size.x - 10)
 	_txt(r.position + Vector2(70, 21), Bridge.t("terbuka") if opened else "%d / 2" % int(d.get("keys", 0)), 15, GOLD)
 	_txt(r.position + Vector2(0, 20), "%s: %d" % [Bridge.t("Monster tersisa"), int(main.call("dungeon_left"))], 13, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10)
 
@@ -1749,7 +1756,7 @@ func _buff_press(p: Vector2) -> bool:
 	return false
 
 func _left_y0() -> float:
-	return 176.0
+	return 202.0 if main.call("in_dungeon") else 176.0
 
 const CAT_ORDER := {"MAIN": 0, "SIDE": 1, "SPECIAL": 2}
 const CAT_NAME := {"MAIN": "UTAMA", "SIDE": "SAMPINGAN", "SPECIAL": "TERSEMBUNYI"}
@@ -2004,7 +2011,7 @@ func _bag_area(s: Vector2) -> Rect2:
 func _panel_rect(s: Vector2) -> Rect2:
 	if panel == "bag":
 		return Rect2(24, 16, s.x - 48, s.y - 32)
-	var big := panel in ["ride", "frag"]
+	var big := panel in ["ride", "frag", "hall"]
 	var w := minf(1230.0 if big else 900.0, s.x - (60.0 if big else 120.0))
 	var h := minf(672.0 if big else 560.0, s.y - (36.0 if big else 80.0))
 	return Rect2((s.x - w) * 0.5, (s.y - h) * 0.5, w, h)
@@ -3158,6 +3165,8 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		_txt(Vector2(x, r.end.y - 18), Bridge.t("Skill diganti lewat jendela SKILL atau tahan tombol skill."), 13, Color(1, 1, 1, 0.55))
 	elif panel == "frag":
 		_draw_fragments(r)
+	elif panel == "hall":
+		_draw_hall(r)
 	elif panel == "settings":
 		_txt(r.position + Vector2(20, 34), Bridge.t("SETELAN"), 22, GOLD)
 		for row in SETTING_ROWS.size():
@@ -3314,6 +3323,9 @@ func _panel_press(p: Vector2) -> bool:
 				if _opt_rect(s, row, k, opts.size()).has_point(p):
 					main.call("apply_setting", def[0], opts[k][0])
 					return true
+		return true
+	if panel == "hall":
+		_hall_press(p)
 		return true
 	if panel == "event":
 		if _claim_rect(s).has_point(p):
@@ -3799,3 +3811,130 @@ func _draw_minimap(r0: Rect2) -> void:
 	draw_rect(Rect2(r0.position.x, r0.end.y - 24, r0.size.x, 24), Color(0.02, 0.04, 0.09, 0.72))
 	_txt(Vector2(r0.position.x, r0.end.y - 6), "%s  ·  %d , %d  ·  FPS %d" % [Bridge.t(str(wd.get("area").get("name", ""))), int(p.position.x + W * 0.5), int(p.position.z + H * 0.5), Engine.get_frames_per_second()], 12, Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, r0.size.x)
 
+
+
+# ---------------------------------------------------------------- Hall of Fame
+var hall_area := ""            # "" = papan dunia
+var _hall_hits: Array = []     # [Rect2, kunci]
+const HALL_LIST := ["DUNGEON", "LABYRINTH2", "LABYRINTH3", "LABYRINTH4", "LABYRINTH6", "LABYRINTH5"]      # urut lantai 1-6
+
+func _draw_hall(r: Rect2) -> void:
+	_hall_hits.clear()
+	_txt(r.position + Vector2(20, 36), Bridge.t("HALL OF FAME"), 22, GOLD)
+	# tab: dunia, lalu tiap lantai (merah = belum ditaklukkan)
+	var x := r.position.x + 20.0
+	var y := r.position.y + 54.0
+	var w := (r.size.x - 40.0 - 6 * 8.0) / 7.0
+	for i in 7:
+		var key: String = "" if i == 0 else HALL_LIST[i - 1]
+		var b := Rect2(x + i * (w + 8.0), y, w, 38)
+		var done: bool = key == "" or main.call("conquered", key)
+		var col := GOLD if key == hall_area else (Color(0.55, 0.80, 1.0) if done else Color(1.0, 0.35, 0.30))
+		_round(self, b, Color(col.r, col.g, col.b, 0.28 if key == hall_area else 0.10), Color(col.r, col.g, col.b, 0.8), 8, 1)
+		_txt(Vector2(b.position.x, b.position.y + 25), Bridge.t("DUNIA") if key == "" else "FLOOR %d" % i, 15, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, w)
+		_hall_hits.append([b, key])
+	y += 66.0
+	if hall_area == "":
+		_hall_world(r, y)
+	else:
+		_hall_floor(r, y)
+
+func _hall_world(r: Rect2, y: float) -> void:
+	var all: Dictionary = main.call("hall")
+	var n := 0
+	for a in HALL_LIST:
+		n += 1 if main.call("conquered", a) else 0
+	_txt(Vector2(r.position.x + 20, y + 4), Bridge.t("Labirin ditaklukkan") + "  %d / 6" % n, 17, Color(1, 1, 1))
+	y += 20.0
+	var cols := [20.0, 350.0, 620.0, 770.0, 920.0, 1070.0]
+	var heads := ["LABIRIN", "PENAKLUK PERTAMA", "Easy", "Normal", "Hard", "Extreme"]
+	for i in 6:
+		_txt(Vector2(r.position.x + cols[i] * r.size.x / 1230.0, y + 18), Bridge.t(heads[i]), 13, GOLD)
+	y += 30.0
+	var rh := minf(62.0, (r.end.y - y - 20.0) / 6.0)
+	for i in HALL_LIST.size():
+		var a: String = HALL_LIST[i]
+		var row := Rect2(r.position.x + 14, y + i * rh, r.size.x - 28, rh - 6)
+		var ok: bool = main.call("conquered", a)
+		_round(self, row, Color(0.4, 0.7, 1.0, 0.08) if ok else Color(1.0, 0.2, 0.15, 0.10), Color(1, 1, 1, 0.10) if ok else Color(1.0, 0.3, 0.25, 0.35), 8, 1)
+		var ty := row.position.y + row.size.y * 0.5
+		_txt(Vector2(r.position.x + cols[0] * r.size.x / 1230.0 + 6, ty - 2), "F%d · %s" % [i + 1, _hall_name(a)], 15, Color(1, 1, 1))
+		if not ok:
+			_txt(Vector2(r.position.x + cols[1] * r.size.x / 1230.0, ty + 5), Bridge.t("Belum ditaklukkan"), 14, Color(1.0, 0.5, 0.45))
+			continue
+		var f: Dictionary = all[a]["first"]
+		_txt(Vector2(r.position.x + cols[1] * r.size.x / 1230.0, ty - 2), "%s · LV %d" % [f["n"], int(f["lv"])], 15, Color(1.0, 0.9, 0.6))
+		_txt(Vector2(r.position.x + cols[1] * r.size.x / 1230.0, ty + 16), _hall_date(f), 12, Color(1, 1, 1, 0.6))
+		for k in 4:
+			var d: String = ["EASY", "NORMAL", "HARD", "EXTREME"][k]
+			var l: Array = main.call("hall_runs", a, d)
+			var cx := r.position.x + float(cols[2 + k]) * r.size.x / 1230.0
+			_txt(Vector2(cx, ty - 2), str(main.call("clock", float(l[0]["t"]))) if not l.is_empty() else "—", 16, Color.html("#" + str(main.DIFF[d][1])).lightened(0.25) if not l.is_empty() else Color(1, 1, 1, 0.35))
+			if not l.is_empty():
+				_txt(Vector2(cx, ty + 16), str(l[0]["n"]).left(14), 12, Color(1, 1, 1, 0.65))
+
+func _hall_name(a: String) -> String:
+	return Areas.display_name(a)
+
+func _hall_date(f: Dictionary) -> String:
+	var d := Time.get_datetime_dict_from_unix_time(int(f.get("at", 0)) + int(Time.get_time_zone_from_system()["bias"]) * 60)
+	return "%02d/%02d/%d" % [d["day"], d["month"], d["year"]]
+
+func _hall_floor(r: Rect2, y: float) -> void:
+	var a := hall_area
+	_txt(Vector2(r.position.x + 20, y + 4), _hall_name(a), 19, Color(1, 1, 1))
+	var ok: bool = main.call("conquered", a)
+	if ok:
+		var f: Dictionary = main.call("hall")[a]["first"]
+		_txt(Vector2(r.position.x, y + 4), Bridge.t("Penakluk pertama: %s") % ("%s · LV %d · %s" % [f["n"], int(f["lv"]), _hall_date(f)]), 15, Color(1.0, 0.9, 0.6), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 24)
+	else:
+		_txt(Vector2(r.position.x, y + 4), Bridge.t("Belum ditaklukkan"), 15, Color(1.0, 0.5, 0.45), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 24)
+	y += 22.0
+	var w := (r.size.x - 40.0 - 36.0) / 4.0
+	for k in 4:
+		var d: String = ["EASY", "NORMAL", "HARD", "EXTREME"][k]
+		var col := Color.html("#" + str(main.DIFF[d][1]))
+		var b := Rect2(r.position.x + 20 + k * (w + 12.0), y, w, r.end.y - y - 20.0)
+		_round(self, b, Color(col.r, col.g, col.b, 0.08), Color(col.r, col.g, col.b, 0.55), 10, 1)
+		_txt(Vector2(b.position.x, b.position.y + 28), str(main.DIFF[d][0]), 19, col.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER, w)
+		var l: Array = main.call("hall_runs", a, d)
+		if l.is_empty():
+			_txt(Vector2(b.position.x, b.get_center().y), Bridge.t("Belum ada rekor"), 14, Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, w)
+		var step := minf(40.0, (b.size.y - 50.0) / 10.0)
+		for i in mini(l.size(), 10):
+			var ry := b.position.y + 58.0 + i * step
+			_txt(Vector2(b.position.x + 12, ry), "%d" % (i + 1), 15, GOLD if i == 0 else Color(1, 1, 1, 0.6))
+			_txt(Vector2(b.position.x + 38, ry), "%s" % str(l[i]["n"]).left(13), 14, Color(1, 1, 1))
+			_txt(Vector2(b.position.x, ry), str(main.call("clock", float(l[i]["t"]))), 15, col.lightened(0.35), HORIZONTAL_ALIGNMENT_RIGHT, w - 12)
+
+func _hall_press(at: Vector2) -> bool:
+	for q in _hall_hits:
+		if (q[0] as Rect2).has_point(at):
+			hall_area = q[1]
+			return true
+	return false
+
+## Pengumuman besar di tengah layar (penaklukan pertama, rekor baru).
+var _big: Dictionary = {}
+func notice_big(title: String, sub: String, col: Color) -> void:
+	_big = {"a": title, "b": sub, "c": col, "t": 5.5}
+
+func _draw_big(s: Vector2, delta: float) -> void:
+	if _big.is_empty() or not main.get("player").get("alive"):
+		return
+	_big["t"] = float(_big["t"]) - delta
+	var t := float(_big["t"])
+	if t <= 0.0:
+		_big = {}
+		return
+	var a := clampf(t, 0.0, 1.0) * clampf((5.5 - t) * 3.0, 0.0, 1.0)
+	var col: Color = _big["c"]
+	var y := s.y * 0.47
+	for i in 24:
+		# pita memudar ke kiri dan kanan
+		var k := 1.0 - absf(i - 11.5) / 12.0
+		draw_rect(Rect2(s.x * (0.14 + 0.03 * i), y - 52, s.x * 0.03 + 1.0, 112), Color(0.02, 0.03, 0.07, 0.80 * k * a))
+		draw_rect(Rect2(s.x * (0.14 + 0.03 * i), y - 54, s.x * 0.03 + 1.0, 2), Color(col.r, col.g, col.b, k * a))
+		draw_rect(Rect2(s.x * (0.14 + 0.03 * i), y + 60, s.x * 0.03 + 1.0, 2), Color(col.r, col.g, col.b, k * a))
+	_txt(Vector2(0, y), str(_big["a"]), 42, Color(col.r, col.g, col.b, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_txt(Vector2(0, y + 38), str(_big["b"]), 21, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
