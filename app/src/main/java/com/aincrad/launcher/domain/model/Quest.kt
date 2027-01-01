@@ -8,8 +8,8 @@ import androidx.compose.runtime.Immutable
  */
 enum class QuestType { KILL, GATHER, MEET, DELIVER, FIND }
 
-/** Kelas barang: Potion = HP, Ether = MP, Elixir = HP & MP, Tonik = buff sementara, Material = bahan, Space = Space Ring (tas kedua). */
-enum class GoodKind { POTION, ETHER, ELIXIR, TONIC, MATERIAL, SPACE, SCROLL }
+/** Kelas barang: Potion = HP, Ether = MP, Elixir = HP & MP, Tonik = buff sementara, Material = bahan, Space = Space Ring (tas kedua), Food = masakan sendiri. */
+enum class GoodKind { POTION, ETHER, ELIXIR, TONIC, MATERIAL, SPACE, SCROLL, FOOD }
 
 @Immutable
 data class GoodDef(
@@ -69,6 +69,34 @@ object BagItems {
         GoodDef("kobold_badge", "Lencana Kobold", GoodKind.MATERIAL, 0, 60, "Drop Kobold Scout."),
         GoodDef("treant_branch", "Ranting Treant", GoodKind.MATERIAL, 0, 90, "Drop Little Treant."),
         GoodDef("chief_crown", "Mahkota Chieftain", GoodKind.MATERIAL, 0, 1_500, "Drop langka Kobold Chieftain."),
+        GoodDef("iron_ore", "Bijih Besi", GoodKind.MATERIAL, 0, 45, "Bahan tempa. Drop kobold, atau tambang di Floor 2."),
+        GoodDef("mithril_ore", "Bijih Mithril", GoodKind.MATERIAL, 0, 140, "Bahan tempa. Drop Taurus dan kalajengking, atau tambang di Floor 2 dan 3."),
+        GoodDef("adamant_ore", "Bijih Adamant", GoodKind.MATERIAL, 0, 360, "Bahan tempa. Drop gargoyle, golem, dan peri gelap, atau tambang di Floor 3."),
+        GoodDef("celestial_ore", "Bijih Celestial", GoodKind.MATERIAL, 0, 900, "Bahan tempa. Drop monster laut Floor 4 dan garuda, atau tambang di Floor 4 dan 5."),
+        GoodDef("dragon_bone", "Tulang Naga", GoodKind.MATERIAL, 0, 2000, "Bahan tempa. Drop golem pasir dan buto, atau tambang di Floor 5."),
+        GoodDef("star_iron", "Besi Meteor", GoodKind.MATERIAL, 0, 4200, "Bahan tempa. Drop monster api Floor 6, atau tambang di Floor 6."),
+        GoodDef("primal_core", "Inti Purba", GoodKind.MATERIAL, 0, 9000, "Bahan tempa tertinggi. Drop dwarapala, magma, dan final boss."),
+        GoodDef("leather", "Kulit Tebal", GoodKind.MATERIAL, 0, 60, "Bahan tempa. Drop serigala, banteng, kadal, dan kura-kura."),
+        GoodDef("silk", "Benang Sutra", GoodKind.MATERIAL, 0, 80, "Bahan tempa. Drop laba-laba, roh, dan wayang."),
+        GoodDef("ruby", "Batu Ruby", GoodKind.MATERIAL, 80000, 15000, "Batu enhance. Tiap buah menaikkan peluang +14% untuk menuju +8 ke atas.", color = 0xFFFF3B4E),
+        GoodDef("opal", "Batu Opal", GoodKind.MATERIAL, 220000, 40000, "Batu enhance. Peluang +9% tiap buah, dan level senjata tidak turun saat gagal.", color = 0xFFB8F0FF),
+        GoodDef("rice", "Beras", GoodKind.MATERIAL, 20, 4, "Bahan masak."),
+        GoodDef("egg", "Telur", GoodKind.MATERIAL, 25, 5, "Bahan masak. Drop kadal dan garuda."),
+        GoodDef("spice", "Rempah", GoodKind.MATERIAL, 35, 7, "Bahan masak. Drop nepenthes."),
+        GoodDef("honey", "Madu", GoodKind.MATERIAL, 45, 9, "Bahan masak. Drop Giant Hornet."),
+        GoodDef("mushroom", "Jamur", GoodKind.MATERIAL, 30, 6, "Bahan masak. Drop treant dan katak."),
+        GoodDef("meat", "Daging Segar", GoodKind.MATERIAL, 70, 14, "Bahan masak. Drop banteng, buto, dan komodo."),
+        GoodDef("fish", "Ikan Segar", GoodKind.MATERIAL, 60, 12, "Bahan masak. Drop monster laut."),
+        GoodDef("food_telur", "Telur Madu", GoodKind.FOOD, 0, 40, "Memulihkan 50% HP. DEF +4% selama 10 menit.", hp = 0.5f, def = 0.04f, minLevel = 1, color = 0xFFFFCC66, secs = 600),
+        GoodDef("food_jamur", "Tumis Jamur", GoodKind.FOOD, 0, 55, "Memulihkan 50% HP. ATK +4% selama 10 menit.", hp = 0.5f, atk = 0.04f, minLevel = 1, color = 0xFFD7A86E, secs = 600),
+        GoodDef("drink_teh", "Teh Herbal", GoodKind.FOOD, 0, 45, "Memulihkan seluruh MP.", mp = 1f, minLevel = 1, color = 0xFFB5E08A, secs = 600),
+        GoodDef("food_goreng", "Nasi Goreng", GoodKind.FOOD, 0, 70, "Memulihkan 70% HP. ATK +7% selama 15 menit.", hp = 0.7f, atk = 0.07f, minLevel = 1, color = 0xFFFFB04A, secs = 900),
+        GoodDef("food_sup", "Sup Ikan", GoodKind.FOOD, 0, 110, "Memulihkan seluruh HP. DEF +9% selama 15 menit.", hp = 1f, def = 0.09f, minLevel = 1, color = 0xFF8FD0F0, secs = 900),
+        GoodDef("food_sate", "Sate Bumbu", GoodKind.FOOD, 0, 170, "Memulihkan seluruh HP. ATK +11% selama 20 menit.", hp = 1f, atk = 0.11f, minLevel = 20, color = 0xFFE08040, secs = 1200),
+        GoodDef("drink_jamu", "Jamu Kuat", GoodKind.FOOD, 0, 120, "Memulihkan seluruh MP. ATK +5% dan DEF +6% selama 20 menit.", mp = 1f, atk = 0.05f, def = 0.06f, minLevel = 20, color = 0xFFE8B030, secs = 1200),
+        GoodDef("food_rendang", "Rendang Raja", GoodKind.FOOD, 0, 330, "Memulihkan seluruh HP. ATK +16% dan DEF +8% selama 30 menit.", hp = 1f, atk = 0.16f, def = 0.08f, minLevel = 40, color = 0xFFB0603A, secs = 1800),
+        GoodDef("food_gulai", "Gulai Naga", GoodKind.FOOD, 0, 1600, "Memulihkan seluruh HP. ATK +22% dan DEF +12% selama 30 menit.", hp = 1f, atk = 0.22f, def = 0.12f, minLevel = 80, color = 0xFFFF8A3A, secs = 1800),
+        GoodDef("food_tumpeng", "Tumpeng Agung", GoodKind.FOOD, 0, 620, "Memulihkan seluruh HP dan MP. ATK +25% dan DEF +18% selama 45 menit.", hp = 1f, mp = 1f, atk = 0.25f, def = 0.18f, minLevel = 100, color = 0xFFFFD54F, secs = 2700),
         GoodDef("space_ring_1", "Space Ring I", GoodKind.SPACE, 5_000_000, 2_000_000, "Tas kedua sebesar 2x tas biasa. Senjata bisa ikut disembunyikan di dalamnya.", minLevel = 100, color = 0xFF4DD0E1),
         GoodDef("space_ring_2", "Space Ring II", GoodKind.SPACE, 20_000_000, 8_000_000, "Tas kedua sebesar 3x tas biasa. Senjata bisa ikut disembunyikan di dalamnya.", minLevel = 120, color = 0xFF7986CB),
         GoodDef("space_ring_3", "Space Ring III", GoodKind.SPACE, 60_000_000, 24_000_000, "Tas kedua sebesar 4x tas biasa. Senjata bisa ikut disembunyikan di dalamnya.", minLevel = 145, color = 0xFFBA68C8),
@@ -80,15 +108,46 @@ object BagItems {
 
     val names: Map<String, String> = goods.associate { it.id to it.name }
 
-    /** Drop material per monster: id monster → (id material, peluang). */
-    val monsterMaterial: Map<String, Pair<String, Float>> = mapOf(
-        "boar" to ("boar_hide" to 0.6f),
-        "slime" to ("slime_jelly" to 0.6f),
-        "wolf" to ("wolf_fang" to 0.5f),
-        "hornet" to ("hornet_stinger" to 0.5f),
-        "kobold" to ("kobold_badge" to 0.45f),
-        "treant" to ("treant_branch" to 0.5f),
-        "chief" to ("chief_crown" to 0.5f),
+    /** Drop bahan per monster: id monster → daftar (id bahan, peluang). */
+    val monsterMaterial: Map<String, List<Pair<String, Float>>> = mapOf(
+        "boar" to listOf("boar_hide" to 0.6f, "leather" to 0.25f),
+        "slime" to listOf("slime_jelly" to 0.6f),
+        "wolf" to listOf("wolf_fang" to 0.5f, "leather" to 0.35f),
+        "hornet" to listOf("hornet_stinger" to 0.5f, "honey" to 0.35f),
+        "kobold" to listOf("kobold_badge" to 0.45f, "iron_ore" to 0.3f),
+        "treant" to listOf("treant_branch" to 0.5f, "mushroom" to 0.35f, "silk" to 0.15f),
+        "chief" to listOf("chief_crown" to 0.5f, "iron_ore" to 0.8f),
+        "bull" to listOf("leather" to 0.45f, "meat" to 0.5f),
+        "toad" to listOf("mushroom" to 0.45f, "silk" to 0.25f),
+        "lizard" to listOf("leather" to 0.5f, "egg" to 0.35f, "iron_ore" to 0.3f),
+        "scorpion" to listOf("mithril_ore" to 0.3f, "iron_ore" to 0.3f),
+        "taurus" to listOf("mithril_ore" to 0.4f, "leather" to 0.3f),
+        "taurus_king" to listOf("mithril_ore" to 1f, "ruby" to 0.25f),
+        "nepenthes" to listOf("spice" to 0.45f, "silk" to 0.35f),
+        "wisp" to listOf("silk" to 0.5f),
+        "spider" to listOf("silk" to 0.6f),
+        "gargoyle" to listOf("adamant_ore" to 0.35f, "mithril_ore" to 0.3f),
+        "dark_elf" to listOf("adamant_ore" to 0.35f, "silk" to 0.3f),
+        "golem" to listOf("adamant_ore" to 0.5f),
+        "nerius" to listOf("adamant_ore" to 1f, "ruby" to 0.3f),
+        "crab" to listOf("fish" to 0.4f, "celestial_ore" to 0.2f),
+        "jelly" to listOf("silk" to 0.45f, "celestial_ore" to 0.15f),
+        "turtle" to listOf("leather" to 0.5f, "celestial_ore" to 0.35f),
+        "sahagin" to listOf("fish" to 0.5f, "celestial_ore" to 0.3f),
+        "serpent" to listOf("fish" to 0.45f, "celestial_ore" to 0.35f),
+        "thalassa" to listOf("celestial_ore" to 1f, "opal" to 0.25f),
+        "wayang" to listOf("silk" to 0.5f, "celestial_ore" to 0.2f),
+        "garuda" to listOf("egg" to 0.45f, "celestial_ore" to 0.35f),
+        "lontar" to listOf("silk" to 0.5f, "dragon_bone" to 0.15f),
+        "pasir" to listOf("dragon_bone" to 0.3f),
+        "buto" to listOf("dragon_bone" to 0.35f, "meat" to 0.45f),
+        "kala" to listOf("dragon_bone" to 1f, "opal" to 0.3f),
+        "komodo" to listOf("leather" to 0.5f, "meat" to 0.45f, "star_iron" to 0.25f),
+        "arwah" to listOf("silk" to 0.5f, "star_iron" to 0.15f),
+        "banaspati" to listOf("star_iron" to 0.3f),
+        "magma" to listOf("star_iron" to 0.4f, "primal_core" to 0.1f),
+        "dwarapala" to listOf("primal_core" to 0.25f, "star_iron" to 0.3f),
+        "malvegar" to listOf("primal_core" to 1f, "opal" to 0.4f),
     )
 
     val starter = mapOf(HP_POTION to 10, MP_POTION to 5)

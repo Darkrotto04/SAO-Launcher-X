@@ -187,11 +187,13 @@ object World3dSession {
             .put("gear", org.json.JSONArray().also { arr ->
                 // Semua perlengkapan milik pemain (yang dipakai lebih dulu)
                 val worn = c.equipped.values.toSet()
-                c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(500).forEach { it ->
+                c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(500).forEach { base ->
+                    val lvUp = c.plusOf(base.id)
+                    val it = base.plus(lvUp)
                     val usable = c.canUse(it) && c.level >= it.requiredLevel
-                    arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.nameFor(c.charClass))).put("slot", it.slot.name).put("icon", it.iconFor(c.charClass)).put("hands", if (it.twoHanded()) 2 else if (it.offhandSword()) 1 else 0)
+                    arr.put(org.json.JSONObject().put("id", it.id).put("name", (if (lvUp > 0) "+$lvUp " else "") + com.aincrad.launcher.ui.i18n.tr(it.nameFor(c.charClass))).put("slot", it.slot.name).put("icon", it.iconFor(c.charClass)).put("hands", if (it.twoHanded()) 2 else if (it.offhandSword()) 1 else 0)
                         .put("desc", com.aincrad.launcher.ui.i18n.tr(it.description)).put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
-                        .put("sell", it.sellPrice).put("usable", usable).put("score", it.scoreFor(c)).put("job", if (c.canUse(it)) "" else it.jobLabel())
+                        .put("sell", it.sellPrice).put("usable", usable).put("score", base.scoreFor(c)).put("plus", lvUp).put("job", if (c.canUse(it)) "" else it.jobLabel())
                         .put("st", org.json.JSONObject().also { b -> it.bonus.forEach { (st, v) -> b.put(st.name, v) } }))
                 }
             })
@@ -236,6 +238,7 @@ object World3dSession {
             .put("marks", NpcScripts.marks(c))
             .put("npcs", NpcScripts.npcs3d())
             .put("hall", hall)
+            .put("work", WorkDesk.skills(c))
             .put("w3d", c.w3dState.ifBlank { "{}" })
             .put("bag", org.json.JSONArray().also { arr ->
                 c.bag.forEach { (id, n) ->
@@ -252,7 +255,7 @@ object World3dSession {
             .put("tree", tree(c))
             .put("bagCosts", org.json.JSONArray(com.aincrad.launcher.domain.model.BagRules.COSTS.toList()))
             .put("mats", org.json.JSONObject().also { o ->
-                BagItems.monsterMaterial.forEach { (mob, m) -> o.put(mob, org.json.JSONObject().put("id", m.first).put("name", com.aincrad.launcher.ui.i18n.tr(BagItems.names[m.first] ?: m.first)).put("chance", m.second.toDouble())) }
+                BagItems.monsterMaterial.forEach { (mob, l) -> o.put(mob, org.json.JSONArray().also { a -> l.forEach { m -> a.put(org.json.JSONObject().put("id", m.first).put("name", com.aincrad.launcher.ui.i18n.tr(BagItems.names[m.first] ?: m.first)).put("chance", m.second.toDouble())) } }) }
             })
             .put("drops", org.json.JSONObject().also { o ->
                 // nama & kualitas semua kemungkinan drop, untuk kartu "tas penuh"

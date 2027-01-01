@@ -61,12 +61,14 @@ internal object NpcScripts {
         val close: Boolean = false,
         /** Pilihan tersembunyi: panah kecil samar di pojok dialog mengirim nilai ini. */ val hint: String = "",
         /** Isi jendela transaksi (toko, gudang, lelang); lihat [EconomyDesk]. */ val desk: JSONObject? = null,
+        /** Isi jendela bengkel dan toko pribadi; lihat [WorkDesk]. */ val work: JSONObject? = null,
         /** Chip penyaring di atas daftar pilihan; [Opt.on] = sedang dipilih. */ val chips: List<Opt> = emptyList(),
     ) {
         fun json(): JSONObject {
             val o = JSONObject().put("toast", toast)
             cmd?.let { o.put("cmd", it) }
             desk?.let { o.put("desk", it) }
+            work?.let { o.put("work", it) }
             if (!close) o.put("page", JSONObject().put("text", text).put("input", input).put("hint", hint).put("opts", rows(opts)).put("chips", rows(chips)))
             return o
         }
@@ -218,6 +220,7 @@ internal object NpcScripts {
         val r = when {
             op == "bye" || npc == "SYNC" -> Reply(close = true)
             npc == "DESK" -> EconomyDesk.run(repo, city, areaOf(areaName)?.city == true, pick, input)
+            npc == "WORK" -> WorkDesk.run(repo, pick, input)
             npc == "TREE" -> Reply(close = true, toast = if (pick == "reset") {
                 if (repo.resetSkills()) "" else ln("Gold tidak cukup.", "Not enough Gold.")
             } else skillText(repo.raiseSkill(input)))
@@ -574,7 +577,16 @@ internal object NpcScripts {
     // ---------------------------------------------------------------- layanan kota
 
     private suspend fun role(repo: CharacterRepository, role: NpcRole, city: WorldArea, op: String, arg: String, input: String): Reply = when (role) {
-        NpcRole.SMITH -> desk("SHOP", "SMITH")
+        NpcRole.SMITH -> when (op) {
+            "shop" -> desk("SHOP", "SMITH")
+            "work" -> Reply(close = true, cmd = JSONObject().put("work", arg))
+            else -> Reply(ln("Api tungkuku tidak pernah padam. Mau beli, memperkuat, atau menempa sendiri?", "My forge never goes cold. Buy, strengthen, or forge your own?"), listOf(
+                Opt(ln("Beli perlengkapan", "Buy gear"), "shop"),
+                Opt(ln("Enhance senjata dan zirah", "Enhance weapons and armour"), "work:ENHANCE", ln("+1 sampai +10", "+1 to +10"), col = AMBER),
+                Opt(ln("Lebur perlengkapan", "Melt down gear"), "work:MELT", ln("Menjadi Poin Tempa", "Into Forge Points"), col = AMBER),
+                Opt(ln("Tempa perlengkapan", "Forge gear"), "work:CRAFT", ln("Dari bahan hasil buruan", "From hunting materials"), col = AMBER),
+                back()))
+        }
         NpcRole.ALCHEMIST -> desk("SHOP", "ALCHEMIST")
         NpcRole.MERCHANT -> merchant(repo, op, arg, input)
         NpcRole.STABLE, NpcRole.PET -> stable(repo, op, arg)

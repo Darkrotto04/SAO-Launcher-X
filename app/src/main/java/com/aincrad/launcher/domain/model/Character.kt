@@ -478,7 +478,11 @@ data class CharacterState(
     val ringTier: Int = 0,
     val ringIds: Set<String> = emptySet(),
     val storeInRing: Boolean = false,
+    /** Level enhance perlengkapan: id barang -> 1..10 (lihat [Forge]). */
+    val enhance: Map<String, Int> = emptyMap(),
+    val work: WorkState = WorkState(),
 ) {
+    fun plusOf(id: String): Int = enhance[id] ?: 0
     /** Anggota party yang kontraknya masih berlaku (dibeli, atau sewa belum habis). */
     fun activeCompanions(now: Long = System.currentTimeMillis()): List<String> =
         companions.filter { it in ownedCompanions || (companionUntil[it] ?: Long.MAX_VALUE) > now }
@@ -642,7 +646,7 @@ data class CharacterState(
 
     /** Jumlah nilai semua perlengkapan yang dipakai; pedang di tangan kiri dihitung separuh. */
     private fun gearSum(f: (ItemDef) -> Int): Int = equipped.entries.sumOf { (s, id) ->
-        val i = ItemCatalog.get(id)
+        val i = ItemCatalog.get(id)?.plus(plusOf(id))
         if (i == null) 0 else if (s == EquipSlot.SHIELD && i.slot == EquipSlot.WEAPON) f(i) / 2 else f(i)
     }
 
@@ -803,7 +807,9 @@ fun CharacterState.statWeight(stat: StatType): Double = when (stat) {
 }
 
 /** Skor kekuatan item untuk [c]: ATK dan DEF x2, bonus atribut sesuai gunanya bagi kelas itu. */
-fun ItemDef.scoreFor(c: CharacterState): Int = (attack * 2 + defense * 2 + bonus.entries.sumOf { (st, v) -> c.statWeight(st) * v }).roundToInt()
+fun ItemDef.scoreFor(c: CharacterState): Int = plus(c.plusOf(id)).rawScore(c)
+
+private fun ItemDef.rawScore(c: CharacterState): Int = (attack * 2 + defense * 2 + bonus.entries.sumOf { (st, v) -> c.statWeight(st) * v }).roundToInt()
 
 /** Item terbaik per slot yang sudah dimiliki dan levelnya cukup. */
 fun CharacterState.bestLoadout(): Map<EquipSlot, ItemDef> {

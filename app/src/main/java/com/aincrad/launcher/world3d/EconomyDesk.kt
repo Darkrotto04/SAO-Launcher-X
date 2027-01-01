@@ -31,6 +31,8 @@ internal object EconomyDesk {
     /** Menjual lewat menu DAGANG di luar kota: ongkos kurir 20%. */
     private const val COURIER_RATE = 80
     private const val BUYBACK = 40
+    /** Bahan masak yang dijual Saudagar. */
+    private val INGREDIENTS = listOf("rice", "egg", "spice", "honey", "mushroom", "meat", "fish")
 
     private class Pack(val id: String, val name: String, val desc: String, val goods: Map<String, Int>, val percent: Int, val icon: String) {
         val price: Long get() = goods.entries.sumOf { (id, n) -> (BagItems.get(id)?.buyPrice ?: 0L) * n } * percent / 100
@@ -86,14 +88,14 @@ internal object EconomyDesk {
     // ---------------------------------------------------------------- barang
 
     private fun kindOf(o: JSONObject) = if (o.optString("k") == "GEAR") Kind.GEAR else Kind.BAG
-    private fun nameOf(kind: Kind, id: String) = tr(if (kind == Kind.GEAR) ItemCatalog.get(id)?.name ?: id else BagItems.names[id] ?: id)
-    private fun label(kind: Kind, id: String, n: Int) = nameOf(kind, id) + if (n > 1) " ×$n" else ""
+    internal fun nameOf(kind: Kind, id: String) = tr(if (kind == Kind.GEAR) ItemCatalog.get(id)?.name ?: id else BagItems.names[id] ?: id)
+    internal fun label(kind: Kind, id: String, n: Int) = nameOf(kind, id) + if (n > 1) " ×$n" else ""
 
     /** Keterangan lengkap satu barang untuk jendela 3D. */
-    private fun describe(c: CharacterState, kind: Kind, id: String, n: Int): JSONObject {
+    internal fun describe(c: CharacterState, kind: Kind, id: String, n: Int): JSONObject {
         val o = JSONObject().put("k", kind.name).put("id", id).put("n", n).put("name", nameOf(kind, id))
         if (kind == Kind.GEAR) ItemCatalog.get(id)?.let { i ->
-            o.put("name", tr(i.nameFor(c.charClass))).put("slot", i.slot.name).put("icon", i.iconFor(c.charClass)).put("rarity", i.rarity.name).put("lv", i.requiredLevel).put("atk", i.attack).put("def", i.defense)
+            o.put("name", tr(i.nameFor(c.charClass))).put("tier", i.tier).put("slot", i.slot.name).put("icon", i.iconFor(c.charClass)).put("rarity", i.rarity.name).put("lv", i.requiredLevel).put("atk", i.attack).put("def", i.defense)
                 .put("bonus", i.bonus.entries.joinToString(" · ") { "${it.key.name} +${it.value}" }).put("desc", tr(i.description))
                 .put("job", if (c.canUse(i)) "" else tr(i.jobLabel())).put("usable", c.canUse(i) && c.level >= i.requiredLevel)
                 .put("owned", id in c.ownedItems).put("sell", i.sellPrice)
@@ -104,20 +106,20 @@ internal object EconomyDesk {
     }
 
     /** Alasan barang tidak muat di tas, atau null bila bisa diterima. */
-    private fun refuse(c: CharacterState, kind: Kind, id: String): String? = when {
+    internal fun refuse(c: CharacterState, kind: Kind, id: String): String? = when {
         kind == Kind.GEAR && id in c.ownedItems -> ln("Karakter ini sudah punya ${nameOf(kind, id)}.", "This character already owns ${nameOf(kind, id)}.")
         !c.roomFor(if (kind == Kind.GEAR) listOf(id) else emptyList(), if (kind == Kind.BAG) listOf(id) else emptyList()) -> tr(BagRules.FULL)
         else -> null
     }
 
-    private suspend fun give(repo: CharacterRepository, kind: Kind, id: String, n: Int) {
+    internal suspend fun give(repo: CharacterRepository, kind: Kind, id: String, n: Int) {
         if (kind == Kind.GEAR) repo.grant(id, force = true) else repo.changeBag(id, n)
     }
 
-    private suspend fun remove(repo: CharacterRepository, kind: Kind, id: String, n: Int): Boolean =
+    internal suspend fun remove(repo: CharacterRepository, kind: Kind, id: String, n: Int): Boolean =
         if (kind == Kind.GEAR) repo.takeGear(id) else repo.takeGood(id, n)
 
-    private fun missing() = ln("Barang itu tidak ada di tas atau sedang dipakai.", "That item is not in the bag, or it is equipped.")
+    internal fun missing() = ln("Barang itu tidak ada di tas, sedang dipakai, atau terikat karena sudah di-enhance.", "That item is not in the bag, is equipped, or is bound because it was enhanced.")
 
     // ---------------------------------------------------------------- toko & Mall
 
@@ -138,7 +140,7 @@ internal object EconomyDesk {
                         .put("desc", ln("Tukar Diamond menjadi Gold.", "Exchange Diamond for Gold.")).put("dia", n))
                 }
             }
-            "MERCHANT" -> { listOf(BagItems.HP_POTION, BagItems.MP_POTION, "elixir", BagItems.REVIVE_SCROLL).forEach { good(it) }; premium() }
+            "MERCHANT" -> { (listOf(BagItems.HP_POTION, BagItems.MP_POTION, "elixir", BagItems.REVIVE_SCROLL) + INGREDIENTS + listOf("ruby", "opal")).forEach { good(it) }; premium() }
             "SELL" -> {}
             else -> BagItems.goods.filter { it.buyPrice > 0 && (it.consumable || it.id == BagItems.REVIVE_SCROLL) }.forEach { good(it.id) }
         }

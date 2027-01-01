@@ -316,6 +316,7 @@ class CharacterRepository(context: Context) {
     suspend fun discardEquipment(ids: Collection<String>) {
         store.edit { prefs ->
             val gone = ids.toSet() - decodeEquipped(prefs).values.toSet()
+            prefs[KEY_ENHANCE] = com.aincrad.launcher.domain.model.Forge.encode(enhanceOf(prefs) - gone)
             prefs[KEY_OWNED] = decodeOwned(prefs).filter { it !in gone }.joinToString(",")
         }
     }
@@ -494,7 +495,7 @@ class CharacterRepository(context: Context) {
         var gained: Long? = null
         store.edit { prefs ->
             val owned = decodeOwned(prefs)
-            if (itemId !in owned || itemId in decodeEquipped(prefs).values) return@edit
+            if (itemId !in owned || itemId in decodeEquipped(prefs).values || (enhanceOf(prefs)[itemId] ?: 0) > 0) return@edit
             prefs[KEY_OWNED] = (owned - itemId).joinToString(",")
             prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + item.sellPrice
             gained = item.sellPrice
@@ -957,13 +958,74 @@ class CharacterRepository(context: Context) {
         var ok = false
         store.edit { prefs ->
             val owned = decodeOwned(prefs)
-            if (id in owned && id !in decodeEquipped(prefs).values) {
+            // perlengkapan yang sudah di-enhance terikat pada karakter: hanya bisa dilebur atau dibuang
+            if (id in owned && id !in decodeEquipped(prefs).values && (enhanceOf(prefs)[id] ?: 0) <= 0) {
                 prefs[KEY_OWNED] = (owned - id).joinToString(",")
                 ok = true
             }
         }
         return ok
     }
+
+    // ---------------- Bengkel: enhance, lebur, tempa, masak, toko pribadi ----------------
+
+    private fun enhanceOf(p: Preferences) = com.aincrad.launcher.domain.model.Forge.decode(p[KEY_ENHANCE])
+    private fun workOf(p: Preferences) = com.aincrad.launcher.domain.model.WorkState(p[KEY_FORGE_PTS] ?: 0L, p[KEY_CRAFT_EXP] ?: 0, p[KEY_COOK_EXP] ?: 0)
+
+    suspend fun setEnhance(id: String, level: Int) {
+        store.edit { it[KEY_ENHANCE] = com.aincrad.launcher.domain.model.Forge.encode(enhanceOf(it) + (id to level)) }
+    }
+
+    suspend fun addWork(points: Long = 0, craft: Int = 0, cook: Int = 0) {
+        store.edit {
+            if (points != 0L) it[KEY_FORGE_PTS] = ((it[KEY_FORGE_PTS] ?: 0L) + points).coerceAtLeast(0L)
+            if (craft != 0) it[KEY_CRAFT_EXP] = (it[KEY_CRAFT_EXP] ?: 0) + craft
+            if (cook != 0) it[KEY_COOK_EXP] = (it[KEY_COOK_EXP] ?: 0) + cook
+        }
+    }
+
+    /** Lebur perlengkapan yang tidak dipakai. @return jumlah barang dan Poin Tempa yang didapat. */
+    suspend fun melt(ids: Collection<String>): Pair<Int, Long> {
+        var n = 0
+        var sum = 0L
+        store.edit { prefs ->
+            val owned = decodeOwned(prefs)
+            val worn = decodeEquipped(prefs).values.toSet()
+            val lv = enhanceOf(prefs)
+            val gone = ids.toSet().filter { id ->
+                val i = ItemCatalog.get(id)
+                i != null && id in owned && id !in worn && com.aincrad.launcher.domain.model.Forge.melt(i, lv[id] ?: 0) > 0
+            }
+            gone.forEach { sum += com.aincrad.launcher.domain.model.Forge.melt(ItemCatalog.get(it)!!, lv[it] ?: 0) }
+            n = gone.size
+            prefs[KEY_OWNED] = owned.filter { it !in gone }.joinToString(",")
+            prefs[KEY_ENHANCE] = com.aincrad.launcher.domain.model.Forge.encode(lv - gone.toSet())
+            prefs[KEY_FORGE_PTS] = (prefs[KEY_FORGE_PTS] ?: 0L) + sum
+        }
+        return n to sum
+    }
+
+    /** Ambil semua bahan dan Gold sekaligus, atau tidak sama sekali. */
+    suspend fun consume(goods: Map<String, Int>, gold: Long = 0, points: Long = 0): Boolean {
+        var ok = false
+        store.edit { prefs ->
+            val bag = decodeBag(prefs).toMutableMap()
+            val bal = prefs[KEY_COL] ?: 0L
+            val pts = prefs[KEY_FORGE_PTS] ?: 0L
+            if (bal < gold || pts < points || goods.any { (id, n) -> (bag[id] ?: 0) < n }) return@edit
+            goods.forEach { (id, n) -> val left = (bag[id] ?: 0) - n; if (left <= 0) bag.remove(id) else bag[id] = left }
+            prefs[KEY_BAG] = encodeBag(bag)
+            prefs[KEY_COL] = bal - gold
+            prefs[KEY_FORGE_PTS] = pts - points
+            ok = true
+        }
+        return ok
+    }
+
+    /** Isi toko pribadi karakter ini: {"items": [{k, id, n, p}], "earned", "name"}. */
+    suspend fun stall(): org.json.JSONObject = runCatching { org.json.JSONObject(store.data.first()[KEY_STALL] ?: "{}") }.getOrDefault(org.json.JSONObject())
+
+    suspend fun setStall(data: org.json.JSONObject) { store.edit { it[KEY_STALL] = data.toString() } }
 
     // ---------------- Layanan Wilwatikta ----------------
 
@@ -1584,6 +1646,8 @@ class CharacterRepository(context: Context) {
             mailDay = prefs[KEY_MAIL_DAY] ?: -1L,
             skillTree = com.aincrad.launcher.domain.model.SkillTree.decode(prefs[KEY_TREE]),
             ringTier = prefs[KEY_RING] ?: 0,
+            enhance = enhanceOf(prefs),
+            work = workOf(prefs),
             ringIds = if ((prefs[KEY_RING] ?: 0) > 0) ringSet(prefs) else emptySet(),
             storeInRing = prefs[KEY_STORE_RING] ?: false,
             petGearEquip = decodePetEquip(prefs),
@@ -1697,6 +1761,11 @@ class CharacterRepository(context: Context) {
         val KEY_BAG = stringPreferencesKey("bag")
         val KEY_BAG_UP = intPreferencesKey("bag_up")
         val KEY_TREE = stringPreferencesKey("skill_tree")
+        val KEY_ENHANCE = stringPreferencesKey("enhance")
+        val KEY_FORGE_PTS = longPreferencesKey("forge_points")
+        val KEY_CRAFT_EXP = intPreferencesKey("craft_exp")
+        val KEY_COOK_EXP = intPreferencesKey("cook_exp")
+        val KEY_STALL = stringPreferencesKey("stall")
         val KEY_RING = intPreferencesKey("space_ring")
         val KEY_RING_IN = stringPreferencesKey("space_ring_items")
         val KEY_STORE_RING = booleanPreferencesKey("store_in_ring")

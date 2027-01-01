@@ -1894,7 +1894,7 @@ class LauncherViewModel(
                     fieldNotice("Drop ${item.name} (duplikat) dijual: +${item.sellPrice} Gold")
                 }
             }
-            BagItems.monsterMaterial[monster.id]?.let { (materialId, chance) ->
+            BagItems.monsterMaterial[monster.id]?.firstOrNull()?.let { (materialId, chance) ->
                 if (kotlin.random.Random.nextFloat() < chance) characterRepo.changeBag(materialId, 1)
             }
             fieldLevelUp(exp)
