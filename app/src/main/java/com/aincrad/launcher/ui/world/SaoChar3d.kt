@@ -74,7 +74,7 @@ import kotlinx.coroutines.withContext
 object Char3dFrames {
     const val ANGLES = 16
     /** Versi model/bingkai potret; naikkan bersama VERSION di godot/scripts/portrait.gd agar potret lama dibuat ulang. */
-    private const val VERSION = "6"
+    private const val VERSION = "7"
     private val cache = LruCache<String, ImageBitmap>(20)
 
     /** Folder potret karakter aktif ("slot0"..), untuk HUD dan jendela status. */

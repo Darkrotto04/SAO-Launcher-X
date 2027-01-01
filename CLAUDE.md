@@ -472,6 +472,14 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
   the edge is computed per pixel from the rest position. Skirts get the leg capsules each frame (`Outfit.legs`) so legs do not poke through, and always have leggings under them.
 - Portrait `VERSION` is 6.
 
+## Tier colours, helmets, Zarek (after v1.0.188)
+
+- Owner rule: gear is coloured by its tier (Common grey, Rare blue, Epic purple, Legendary gold, Myth red, God white with gold), the same as the bag frames. `weapons.theme_of` returns `T_<RARITY>`, `Armor.METAL`, `charview.tier_hat` (mage hat).
+  The item name only decides the weapon shape and the armour engraving (overrides the v1.0.188 notes on `NAMED` colours). Only a future custom dye chosen by the player may differ: `tone_of` keeps an empty colour field for it.
+- Hair is hidden while a closed helmet is worn (`vroid._show_hair`), also cat ears; the short hairline of the head mesh stays. Tiara and mage hat keep the hair. `vroid.plain(false)` respects hidden parts (the editor showed the helmet over the hair before).
+- `npcs.gd` `FIXED`: NPCs with a fixed place. Zarek stands on the pier of Hujung Galuh; before that his place was random, far in the north of the city.
+- Portrait `VERSION` is 7.
+
 ## Last released
 
 - v1.0.188 (2027-01-01): **Own names and models for all tiered items, realistic weapons (also from the owner's Drive), 3D item pictures, item card with comparison, OPTIMIZE in the bag, radar chart, selectable clothes, 2x EXP text for Black Knight.** See the section above.

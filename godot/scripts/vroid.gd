@@ -725,6 +725,7 @@ func _make_hair(style: String, hair: Color, race: String) -> void:
 		head_at.remove_child(c)
 		c.free()
 	_sway.clear()
+	_hair.clear()
 	var files := ["hair_%s.glb" % style.to_lower()]
 	if race == "BEASTKIN":
 		files.append("ears_cat.glb")
@@ -735,6 +736,7 @@ func _make_hair(style: String, hair: Color, race: String) -> void:
 		if h == null:
 			continue
 		head_at.add_child(h)
+		_hair.append(h)
 		for mi in h.find_children("*", "MeshInstance3D", true, false):
 			for i in (mi as MeshInstance3D).mesh.get_surface_count():
 				var base := (mi as MeshInstance3D).mesh.surface_get_material(i)
@@ -751,6 +753,7 @@ func _make_hair(style: String, hair: Color, race: String) -> void:
 				m.set_shader_parameter("brim", 1.0 if hat else 0.0)
 				_sway.append(m)
 				(mi as MeshInstance3D).set_surface_override_material(i, m)
+	_show_hair()
 
 func _piece(mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> void:
 	Look._piece(head_at, mesh, mat, pos, rot, scl)
@@ -815,15 +818,28 @@ func set_gear(gl: Dictionary, hidden: Array, style := "") -> void:
 		_helm = {"sallet": 0.10, "hood": 0.085, "tiara": 0.0}.get(Armor.helm_of(style if style != "" else cls, str(gl.get("id:HEAD", ""))), 0.115)
 	if hat and gl.has("HEAD") and not hidden.has("HEAD"):
 		_helm = HAT_Y + 0.02
+	_helmet = helm_on and _helm > 0.0 and not hat
+	_show_hair()
 	for m in _sway:
 		(m as ShaderMaterial).set_shader_parameter("brim", 1.0 if hat else 0.0)
 		(m as ShaderMaterial).set_shader_parameter("helm", _helm)
+
+## Rambut (dan telinga kucing) tidak terlihat selama helm dipakai; tiara dan topi penyihir tetap memperlihatkannya.
+var _hair: Array = []
+var _helmet := false
+func _show_hair() -> void:
+	for h in _hair:
+		if is_instance_valid(h):
+			(h as Node3D).visible = not _helmet
+
 ## Baju dasar saja: zirah, senjata, dan perisai tidak ditampilkan (editor tampilan).
 func plain(on: bool) -> void:
 	for p in _armor:
 		for n in _armor[p]:
 			if is_instance_valid(n):
-				(n as Node3D).visible = not on
+				(n as Node3D).visible = not on and not (_gear_args.size() > 1 and (_gear_args[1] as Array).has(p))
+	_helmet = _helmet and not on
+	_show_hair()
 	vanish = on
 	sheath = 1.0 if on else 0.0
 	sheath_goal = sheath

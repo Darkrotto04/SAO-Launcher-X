@@ -21,6 +21,8 @@ const GATHER := {"PLAINS": ["herb", 12], "LAKE": ["herb", 10], "WOODS": ["herb",
 	"ASHLAND": ["herb", 10], "SULFUR": ["ore", 14], "BURIED": ["herb", 12], "LAVA": ["ore", 14], "TEMPLES": ["herb", 12], "CALDERA": ["ore", 14],
 	"SUNDIAL": ["herb", 12], "GEARWOOD": ["ore", 14], "KAMANDANU": ["herb", 14], "SANDS": ["ore", 14], "LIBRARY": ["herb", 12], "CLOCKS": ["ore", 14]}
 const RESPAWN := 40.0
+## Tempat tetap tokoh tertentu: [titik, arah hadap]. Zarek berdiri di dermaga, memandang laut.
+const FIXED := {"PORT": {"darkknight": [Vector2(88.0, 30.2), 0.9]}}
 
 var main: Node
 var world: Node3D
@@ -90,6 +92,11 @@ func _place_city(list: Array) -> void:
 		var id := str(e.get("id", ""))
 		if inside.has(id):
 			_add_door(e, inside[id])
+			continue
+		var fx: Array = (FIXED.get(area, {}) as Dictionary).get(id, [])
+		if not fx.is_empty() and _ok(fx[0], 0.6):
+			placed.append(fx[0])
+			_add(e, fx[0], fx[1])
 			continue
 		# petugas layanan berdiri di tempat kerjanya; hanya pemandu, papan quest, dan yang tak punya tempat tetap di alun-alun
 		var post := _post(tw, id, hub, placed, spots)

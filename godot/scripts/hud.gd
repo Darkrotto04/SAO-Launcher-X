@@ -204,12 +204,12 @@ func gear_tex(g: Dictionary) -> Texture2D:
 		return t
 	return _icon((ic if ic != "" else Bridge.slot_icon(str(g.get("slot", "")))) + "_g")
 
-## Ikon jenis (bukan ilustrasi) diberi warna menurut nama barangnya.
+## Ikon jenis (bukan ilustrasi) diberi warna tier-nya.
 func gear_tint(g: Dictionary) -> Color:
 	var id := str(g.get("id", ""))
-	if thumbs and thumbs.call("has", id, str(g.get("icon", ""))) or Weapons.name_index(id) < 0:
+	if thumbs and thumbs.call("has", id, str(g.get("icon", ""))) or id == "":
 		return Color.WHITE
-	return Color.html(Weapons.colors(Weapons.theme_of(id, ""))[1]).lerp(Color.WHITE, 0.25)
+	return (RARITY_COL.get(str(g.get("rarity", "")), Color.WHITE) as Color).lerp(Color.WHITE, 0.25)
 const Weapons = preload("res://scripts/weapons.gd")
 
 func _hit_button(p: Vector2) -> String:

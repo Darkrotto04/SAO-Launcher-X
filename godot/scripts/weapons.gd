@@ -71,10 +71,10 @@ static func _real_mat(tex: String, theme: String) -> ShaderMaterial:
 	m.set_shader_parameter("edge_col", Color.html(t[1]))
 	m.set_shader_parameter("glow", Color(g.r, g.g, g.b))
 	m.set_shader_parameter("glow_amt", g.a * 1.6)
-	m.set_shader_parameter("keep", 0.75 if theme in ["STEEL", "IRON"] else 0.15)
+	m.set_shader_parameter("keep", 0.75 if theme in ["STEEL", "IRON"] else 0.45 if theme == "T_COMMON" else 0.08)
 	# kayu, kulit, dan cat perisai ikut sedikit mewarnai sesuai namanya
 	m.set_shader_parameter("dye", Color.html(t[2]))
-	m.set_shader_parameter("dye_amt", 0.0 if theme in ["STEEL", "IRON"] else 0.75 if tex == "R_Kite_0" else 0.45)
+	m.set_shader_parameter("dye_amt", 0.0 if theme in ["STEEL", "IRON", "T_COMMON"] else 0.75 if tex == "R_Kite_0" else 0.45)
 	_mats[k] = m
 	return m
 
@@ -99,8 +99,12 @@ const THEME := {
 	"SHADOW": ["2a2438", "8f6bff", "1a1622", "14101a", "8a4bff66"], "MOSS": ["5f6a4a", "a8c06a", "4b3a22", "3a2a1a", "7adf4a44"],
 	"HONEY": ["c08a1a", "ffd24a", "2a2018", "2a1c12", "ffb42a44"], "HOLY": ["d8dce6", "ffffff", "e0b34a", "4a3a5a", "ffe9a044"],
 	"SLIME": ["3a78d8", "a8e0ff", "2a4a8a", "20305a", "4aa8ff66"],
+	# tier barang: abu-abu, biru, ungu, emas, merah, putih-emas bercahaya (sama dengan bingkai di tas)
+	"T_COMMON": ["9aa2ac", "e6ebf0", "7c828c", "3b352e", "00000000"], "T_RARE": ["3a7fdc", "cfe6ff", "2f68b8", "22304a", "00000000"],
+	"T_EPIC": ["8a48dc", "e6ccff", "6f38b4", "2e1f45", "a45cff44"], "T_LEGENDARY": ["e39a24", "fff0b0", "c07a1c", "4a2f14", "ffb02a44"],
+	"T_MYTH": ["cc2430", "ffa090", "a01824", "3a1418", "ff2a1a55"], "T_GOD": ["f4efdc", "ffffff", "f3ead0", "6a5630", "ffe9a088"],
 }
-## Barang bertingkat punya nama diri (GearNames di Kotlin): kata depannya menentukan warna logam. Urutan = urutan kata depan.
+## Barang bertingkat punya nama diri (GearNames di Kotlin): kata depannya menentukan bentuk senjata dan motif zirah. Urutan = urutan kata depan.
 const NAMED := {
 	"WATU": ["6f6a62", "a8a196", "5b4a38", "3a2f26", "00000000"], "TIRTA": ["6f93ad", "cfe8f5", "3f6f8f", "2b3d4a", "00000000"],
 	"JATI": ["8a6844", "c9a06a", "6b4526", "4a2f1b", "00000000"], "LEMBU": ["7d5a52", "c69a8c", "a5793a", "3a2620", "00000000"], "MACAN": ["d08a2c", "ffd28a", "2a1c14", "3a2414", "00000000"],
@@ -499,19 +503,10 @@ const FORMS := {
 	"Round_Shield": [["R_Kite", "R_Round", "Shield_Heater", "Shield_Celtic_Golden"], 0.86],
 	"Barbarian_Round_Shield": [["R_Round", "Shield_Round"], 0.78], "Badge_Shield": [["Shield_Heater"], 0.8], "Rectangle_Shield": [["R_Kite"], 0.9], "Spike_Shield": [["R_Round"], 0.8],
 }
-const RARITY_THEME := {"COMMON": "IRON", "RARE": "STEEL", "EPIC": "SHADOW", "LEGENDARY": "GOLD", "MYTH": "BLOOD", "GOD": "HOLY"}
-const WORDS := [["frost", "FROST"], ["ice", "FROST"], ["mirror", "FROST"], ["tide", "FROST"], ["ghost", "FROST"], ["shadow", "SHADOW"], ["dark", "SHADOW"], ["night", "SHADOW"], ["whisper", "SHADOW"],
-	["ember", "BLOOD"], ["fire", "BLOOD"], ["flame", "BLOOD"], ["blood", "BLOOD"], ["overlord", "BLOOD"], ["bronze", "BRONZE"], ["copper", "BRONZE"], ["foreman", "BRONZE"],
-	["gold", "GOLD"], ["queen", "HONEY"], ["honey", "HONEY"], ["holy", "HOLY"], ["light", "HOLY"], ["moss", "MOSS"], ["eldroot", "MOSS"], ["wood", "MOSS"], ["steel", "STEEL"]]
 
-static func theme_of(id: String, rarity: String) -> String:
-	var ni := name_index(id)
-	if ni >= 0:
-		return NAMED.keys()[ni]
-	for w in WORDS:
-		if id.contains(w[0]):
-			return w[1]
-	return RARITY_THEME.get(rarity, "STEEL")
+## Warna barang = warna tier-nya (aturan pemilik), supaya kelangkaan langsung terlihat. Nama barang hanya menentukan bentuk.
+static func theme_of(_id: String, rarity: String) -> String:
+	return "T_" + rarity if THEME.has("T_" + rarity) else "T_COMMON"
 
 ## Bentuk dari id barang: kata di id menentukan (katana, claymore, ...), selain itu tetap acak per id.
 static func form_of(node: String, id: String, icon := "") -> String:

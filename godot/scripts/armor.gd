@@ -7,12 +7,12 @@ extends RefCounted
 const PARTS := ["HEAD", "ARMOR", "PAULDRON", "GLOVES", "BOOTS"]
 ## warna logam & hiasan per kelangkaan: [pelat, hiasan, pendar hiasan]
 const METAL := {
-	"COMMON": [Color("8f98a6"), Color("5a4634"), 0.0], "RARE": [Color("5f8fd6"), Color("d9e6f5"), 0.0],
-	"EPIC": [Color("7a55c4"), Color("e6c25a"), 0.15], "LEGENDARY": [Color("e0a63a"), Color("fff2c9"), 0.3],
-	"MYTH": [Color("a8242e"), Color("ffcf5a"), 0.5], "GOD": [Color("f0ecdf"), Color("ffd24a"), 0.8],
+	"COMMON": [Color("8f98a6"), Color("5a4634"), 0.0], "RARE": [Color("3f80dc"), Color("d9e6f5"), 0.0],
+	"EPIC": [Color("8448d4"), Color("e9d8ff"), 0.15], "LEGENDARY": [Color("e09a28"), Color("fff2c9"), 0.3],
+	"MYTH": [Color("c0222e"), Color("ffc8b8"), 0.4], "GOD": [Color("f4efdf"), Color("ffd24a"), 0.8],
 }
 const Weapons = preload("res://scripts/weapons.gd")
-## Kunci warna satu barang: "KELANGKAAN#WARNA#MOTIF". Warna mengikuti nama barang (Weapons.NAMED), motif ukirannya 0-6.
+## Kunci warna satu barang: "KELANGKAAN#WARNA#MOTIF". Warna selalu mengikuti tier (WARNA kosong; disediakan untuk warna pilihan pemain), motif ukiran 0-6 dari namanya.
 static func tone(look: Dictionary, slot: String) -> String:
 	var r := str(look.get(slot, "COMMON"))
 	var id := str(look.get("id:" + slot, ""))
@@ -22,13 +22,7 @@ static func tone_of(id: String, r: String) -> String:
 	if id == "":
 		return r
 	var ni := Weapons.name_index(id)
-	return "%s#%s#%d" % [r, Weapons.theme_of(id, r) if ni >= 0 or WORDED.call(id) else "", (ni if ni >= 0 else absi(id.hash())) % 7]
-
-static var WORDED := func(id: String) -> bool:
-	for w in Weapons.WORDS:
-		if id.contains(w[0]):
-			return true
-	return false
+	return "%s##%d" % [r, (ni if ni >= 0 else absi(id.hash())) % 7]
 
 static func metal(r: String) -> Array:
 	var b: Array = METAL.get(r.get_slice("#", 0), METAL["COMMON"])

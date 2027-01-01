@@ -134,7 +134,10 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 			(c as Node3D).visible = on
 			if on:
 				has_helm = true
-				_tint_node(c, look["HEAD"], 0.45, 0.0)
+				if n == "Mage_Hat":
+					tier_hat(c, str(look["HEAD"]))
+				else:
+					_tint_node(c, look["HEAD"], 0.45, 0.0)
 	Look.set_helm(m, has_helm)
 	for n in SHIELDS:
 		if base_hide.has(n):
@@ -168,6 +171,38 @@ static func apply_gear(m: Node3D, base_hide: Array, look: Dictionary, hidden: Ar
 				break
 	if m.has_meta("vroid"):
 		(m.get_meta("vroid") as Node).call("hold", look, hidden)
+
+## Topi penyihir sewarna tier-nya: gambar asli dibuat abu-abu lalu diwarnai, pita dan gespernya memakai warna hiasan.
+const HAT_CODE := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform vec3 plate : source_color = vec3(0.5);
+uniform vec3 trim : source_color = vec3(1.0);
+void fragment() {
+	vec3 c = texture(tex, UV).rgb;
+	float l = dot(c, vec3(0.30, 0.50, 0.20));
+	ALBEDO = mix(plate * clamp(l * 3.4, 0.45, 0.92), trim * clamp(l * 2.5, 0.5, 1.0), smoothstep(0.0, 0.12, c.r - c.b));
+	ROUGHNESS = 0.85;
+}
+"""
+static var _hat_sh: Shader = null
+static func tier_hat(n: Node, rarity: String) -> void:
+	var mi := n as MeshInstance3D
+	if mi == null or mi.mesh == null:
+		return
+	if _hat_sh == null:
+		_hat_sh = Shader.new()
+		_hat_sh.code = HAT_CODE
+	var me: Array = load("res://scripts/armor.gd").metal(rarity)
+	for i in mi.mesh.get_surface_count():
+		var base := mi.mesh.surface_get_material(i) as StandardMaterial3D
+		var m := ShaderMaterial.new()
+		m.shader = _hat_sh
+		m.set_shader_parameter("tex", base.albedo_texture if base else null)
+		m.set_shader_parameter("plate", me[0])
+		m.set_shader_parameter("trim", me[1])
+		mi.set_surface_override_material(i, m)
 
 ## Warnai ulang dari material asli (disimpan di meta) supaya bisa diterapkan berkali-kali.
 static func _tint_node(n: Node, rarity: String, k: float, glow: float) -> void:
