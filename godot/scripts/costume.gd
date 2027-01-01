@@ -6,11 +6,17 @@ extends RefCounted
 const DIR := "res://costumes/"
 ## id: nama, jenis kelamin, job yang boleh memakai (pertama = utama), lengan santai dari pinggul, pembuat (costumes/CREDITS.txt)
 const LIST := {
+	"lancer": {"name": "Ksatria Naga Perak", "sex": "MALE", "cls": ["KNIGHT"], "arm": 0.12, "by": "dnovak2"},
+	"white": {"name": "Pedang Putih", "sex": "MALE", "cls": ["SWORDSMAN"], "arm": 0.08, "by": "larskeller"},
 	"knight": {"name": "Ksatria Api Hitam", "sex": "MALE", "cls": ["KNIGHT"], "arm": 0.12, "by": "ItsKrish7"},
 	"paladin": {"name": "Paladin Bersayap", "sex": "FEMALE", "cls": ["KNIGHT"], "arm": 0.10, "by": "sarayilmaz65"},
 	"protector": {"name": "Pelindung Nemesis", "sex": "MALE", "cls": ["SWORDSMAN"], "arm": 0.16, "by": "Atahan3D"},
 	"swordf": {"name": "Pendekar Utara", "sex": "FEMALE", "cls": ["SWORDSMAN"], "arm": 0.10, "by": "Abrazafarolas"},
 	"wraith": {"name": "Bayangan Malam", "sex": "MALE", "cls": ["ASSASSIN"], "arm": 0.10, "by": "Atahan3D"},
+	"ronin": {"name": "Ronin", "sex": "MALE", "cls": ["ASSASSIN", "SWORDSMAN"], "arm": 0.12, "by": "diegokelly96"},
+	"bard": {"name": "Pemburu Rimba", "sex": "MALE", "cls": ["ARCHER"], "arm": 0.12, "by": "gjansen1"},
+	"demon": {"name": "Raja Kegelapan", "sex": "MALE", "cls": ["MAGE"], "arm": 0.14, "by": "alinatan55"},
+	"light": {"name": "Pembawa Cahaya", "sex": "MALE", "cls": ["CLERIC"], "arm": 0.16, "by": "rebusitwendell.pdm"},
 	"assassin": {"name": "Kunoichi Merah", "sex": "FEMALE", "cls": ["ASSASSIN"], "arm": -0.02, "by": "rubennakamura"},
 	"archer": {"name": "Valkyrie Merah", "sex": "FEMALE", "cls": ["ARCHER"], "arm": 0.05, "by": "Atahan3D"},
 	"mage": {"name": "Penyihir Senja", "sex": "FEMALE", "cls": ["MAGE"], "arm": 0.02, "by": "Atahan3D"},
@@ -18,7 +24,7 @@ const LIST := {
 }
 const SHADER := """
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
+render_mode cull_back, specular_disabled;      // patungnya tertutup; sisi dalam kain tipis tidak boleh tembus
 uniform sampler2D a_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D n_tex : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform vec3 skin = vec3(1.0);

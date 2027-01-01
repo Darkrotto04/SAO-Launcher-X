@@ -10,3 +10,9 @@ nun       "Dark Nun Gunslinger - Image to STL - Snapshapy" by lucianasser  https
 swordf    "Stylized Female Warrior" by Abrazafarolas      https://sketchfab.com/Abrazafarolas
 protector "Protector Nemesis" by Atahan3D                  https://sketchfab.com/Atahan3D
 wraith    "Shadow Wraith" by Atahan3D                      https://sketchfab.com/Atahan3D
+lancer    "Silver Dragon Lancer - Image to 3D - Snapshapy" by dnovak2      https://sketchfab.com/3d-models/f2d9415d80384a50b8c268a4d456c07b
+white     "White-Haired Swordsman - Image to 3D - Snapshapy" by larskeller https://sketchfab.com/3d-models/207fa4fd788f43e0b45f68a80410521d
+bard      "Wandering Bard Swordsman - PNG to STL" by gjansen1     https://sketchfab.com/3d-models/72d520d50a9d4c0eb2158d34bb4cda01
+demon     "Demon King - PNG to STL - Snapshapy" by alinatan55     https://sketchfab.com/3d-models/e7d1170f21f24abaafe4bb14277031bb
+light     "Lightbringer Cleric" by rebusitwendell.pdm             https://sketchfab.com/3d-models/6981d41dddf94f5fa54cadc5a94e36eb
+ronin     "Ronin Samurai - PNG to STL - Snapshapy" by diegokelly96 https://sketchfab.com/3d-models/4894a0433a5446898f9b4bb1cbff9ee1

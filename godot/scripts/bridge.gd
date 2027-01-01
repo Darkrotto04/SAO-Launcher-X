@@ -17,6 +17,11 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Ksatria Naga Perak": "Silver Dragon Knight",
+	"Pedang Putih": "White Blade",
+	"Pemburu Rimba": "Forest Hunter",
+	"Raja Kegelapan": "Dark King",
+	"Pembawa Cahaya": "Lightbringer",
 	"Paladin Bersayap": "Winged Paladin",
 	"Pelindung Nemesis": "Nemesis Protector",
 	"Pendekar Utara": "Northern Blade",

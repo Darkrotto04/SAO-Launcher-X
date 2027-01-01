@@ -547,8 +547,8 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
   (`CFG`, measured on front/side pictures with a 0.1 grid). It removes weapons (`prop`, `cut`, loose scraps), makes the skin weights (`pin` = stiff parts, `ribbon` = loose cloth, `not_arm` = skirt touching the sleeves), lifts very dark textures (`lift`) and matches the face colour (`match_skin`).
   The sculpture's own pose is the bind pose. `costume.gd` `put` moves the joints of the VRoid skeleton there, and the VRoid meshes are hidden with `layers = 0`.
   A new model = one `CFG` entry + one line in `Costume.LIST` + the two `.webp.import` files (copy an existing one, compress/mode 2) + credits.
-- Have: Knight m/f, Swordsman m/f, Assassin m/f, Archer f, Mage f, Cleric f. Missing ones use the anime model. Proposed downloads (all CC Attribution, the owner must download them, Sketchfab needs a login):
-  Silver Dragon Lancer (Knight m), White-Haired Swordsman, Wandering Bard Swordsman (Archer m), Demon King (Mage m), Lightbringer Cleric (Cleric m), Ronin Samurai (Assassin m).
+- Every job has a model for both sexes. Extra choices for men: Knight 2, Swordsman 3, Assassin 2 (the first entry of a job in `LIST` is the default).
+- `feet` = shoes below a closed robe (`cloth` radius 0), `sleeve` = wide sleeves hang from the upper arm, `tone` = skin colour factor, `blue` = repaints grey and blue patches on a white cape. Thin cloth gets the same weights on both sides, and the shader culls back faces, otherwise the lining shows through.
 - Not usable although tagged CC Attribution, because they show characters of other games or series: anime-swordswoman and anime-dark-lady (Honkai), cyberpunk-gunslinger (Devil May Cry), scarlet-armored-knight (Fairy Tail), Blue-Haired Qilin Archer (Genshin), black-ponytail-priestess (unclear).
 
 ## Last released
