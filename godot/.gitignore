@@ -3,5 +3,6 @@ assets/
 *.import
 !textures/*.import
 !nature/*.png.import
+!weapons/R_*.webp.import
 creatures/*.jpg
 scripts/*.uid
