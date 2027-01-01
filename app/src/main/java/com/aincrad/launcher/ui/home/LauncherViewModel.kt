@@ -1230,7 +1230,7 @@ class LauncherViewModel(
     private fun session3D(area: WorldArea, cOverride: CharacterState? = null): org.json.JSONObject =
         com.aincrad.launcher.world3d.World3dSession.build(
             cOverride ?: uiState.value.character, area, uiState.value.organizer.gfxQuality,
-            systemActions.char3dDir("slot${characterRepo.currentSlot}").absolutePath,
+            systemActions.char3dDir("slot${characterRepo.currentSlot}").absolutePath, characterRepo.hall(),
         )
 
     /** Terapkan hasil dunia 3D (EXP, Gold, drop, quest, perlengkapan), lalu tujuan saat keluar (kota). */

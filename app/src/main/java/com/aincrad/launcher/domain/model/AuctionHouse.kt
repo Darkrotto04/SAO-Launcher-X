@@ -120,7 +120,7 @@ object AuctionHouse {
             kind = Kind.GEAR
             item = pool[r.nextInt(pool.size)].id
             qty = 1
-        } else if (r.nextInt(100) < (if (near > 0) 100 else 38)) {
+        } else if (near > 0 || r.nextInt(100) < 38) {
             val pool = if (near > 0) goods.filter { it.kind != GoodKind.MATERIAL && it.minLevel in near / 2..near + 8 }.ifEmpty { goods } else goods
             val g = pool[r.nextInt(pool.size)]
             kind = Kind.BAG

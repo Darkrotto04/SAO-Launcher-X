@@ -120,7 +120,7 @@ object World3dSession {
             .put("npc", m.key)
     }
 
-    fun build(c: CharacterState, area: WorldArea, gfx: Int, portraitDir: String): org.json.JSONObject {
+    fun build(c: CharacterState, area: WorldArea, gfx: Int, portraitDir: String, hall: org.json.JSONObject): org.json.JSONObject {
         val locked = org.json.JSONArray()
         WorldArea.entries.forEach { a ->
             val lock = !com.aincrad.launcher.ui.world.floorOpen(c, a.floor) ||
@@ -235,6 +235,7 @@ object World3dSession {
             .put("questMax", com.aincrad.launcher.domain.model.SideQuests.MAX_ACTIVE)
             .put("marks", NpcScripts.marks(c))
             .put("npcs", NpcScripts.npcs3d())
+            .put("hall", hall)
             .put("w3d", c.w3dState.ifBlank { "{}" })
             .put("bag", org.json.JSONArray().also { arr ->
                 c.bag.forEach { (id, n) ->

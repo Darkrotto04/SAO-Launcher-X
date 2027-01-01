@@ -64,6 +64,8 @@ object World3dSync {
                     }
                     k.has("gold") -> k.optLong("gold").takeIf { it > 0 }?.let { repo.addCol(it) }
                     k.has("spend") -> k.optLong("spend").takeIf { it > 0 }?.let { repo.addCol(-it) }
+                    k.has("expLoss") -> repo.loseExp(k.optLong("expLoss"))
+                    k.has("hall") -> repo.recordHall(k.getJSONObject("hall"))
                     k.has("visit") -> k.getString("visit").takeIf { c -> WorldArea.entries.any { it.name == c && it.city } }?.let { repo.markCityVisited(it) }
                     k.has("gather") -> {
                         val node = k.getString("gather")

@@ -44,7 +44,7 @@ class World3dProvider : ContentProvider() {
                     val dir = box.systemActions.char3dDir("slot${box.characterRepository.currentSlot}").absolutePath
                     val f = World3dLink.sessionFile(ctx)
                     val tmp = java.io.File(f.path + ".tmp")
-                    tmp.writeText(World3dSession.build(c, area, gfx, dir).toString())
+                    tmp.writeText(World3dSession.build(c, area, gfx, dir, box.characterRepository.hall()).toString())
                     tmp.renameTo(f)
                     if (r.toast.isBlank()) synced.notices.lastOrNull()?.let { r.toast = com.aincrad.launcher.ui.i18n.tr(it) }
                     r.json()

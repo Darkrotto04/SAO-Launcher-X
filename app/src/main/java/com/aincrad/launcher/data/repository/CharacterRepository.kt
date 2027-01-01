@@ -278,6 +278,11 @@ class CharacterRepository(context: Context) {
         return result
     }
 
+    /** Penalti mati: EXP level ini berkurang, tidak pernah sampai turun level. */
+    suspend fun loseExp(amount: Long) {
+        store.edit { it[KEY_EXP] = ((it[KEY_EXP] ?: 0L) - amount.coerceAtLeast(0L)).coerceAtLeast(0L) }
+    }
+
     suspend fun addCol(amount: Long) {
         store.edit { it[KEY_COL] = ((it[KEY_COL] ?: 0L) + amount).coerceAtLeast(0L) }
     }
@@ -897,6 +902,31 @@ class CharacterRepository(context: Context) {
             }
         }
         return error
+    }
+
+    // ---------------- Hall of Fame labirin (tingkat akun) ----------------
+
+    private val hallFile get() = java.io.File(ctx.filesDir, "hall_of_fame.json")
+
+    /** {area: {"first": {n, lv, d, t, at}, "<kesulitan>": [{n, lv, t, at}, ... urut tercepat]}} */
+    fun hall(): org.json.JSONObject = runCatching { org.json.JSONObject(hallFile.readText()) }.getOrDefault(org.json.JSONObject())
+
+    /** Catat penaklukan labirin. [run]: {a, d, t (detik), n, lv, at}. */
+    @Synchronized
+    fun recordHall(run: org.json.JSONObject) {
+        val area = run.optString("a")
+        val diff = run.optString("d")
+        if (area.isBlank() || diff.isBlank() || run.optDouble("t", 0.0) <= 0.0) return
+        val all = hall()
+        val h = all.optJSONObject(area) ?: org.json.JSONObject()
+        if (!h.has("first")) h.put("first", run)
+        val old = h.optJSONArray(diff) ?: org.json.JSONArray()
+        val list = (List(old.length()) { old.getJSONObject(it) } + run).sortedBy { it.optDouble("t") }.take(10)
+        h.put(diff, org.json.JSONArray(list))
+        all.put(area, h)
+        val tmp = java.io.File(hallFile.path + ".tmp")
+        tmp.writeText(all.toString())
+        tmp.renameTo(hallFile)
     }
 
     // ---------------- Gudang & Balai Lelang (tingkat akun) ----------------
