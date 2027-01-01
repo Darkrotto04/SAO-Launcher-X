@@ -159,6 +159,7 @@ object World3dSession {
             .put("rank", c.classRank)
             .put("rankName", com.aincrad.launcher.ui.i18n.tr(c.jobName))
             .put("classes", if (c.isSecretClass) c.hybridLabel else "")
+            .put("hybrid", org.json.JSONArray(if (c.isSecretClass) c.hybrid.map { it.name } else emptyList<String>()))
             .put("dual", CharClass.SWORDSMAN in c.gearClasses()).put("duel", if (c.isSecretClass) com.aincrad.launcher.domain.model.SecretClass.duel(c.level).toDouble() else 0.0)
             .put("god", c.godTierUnlocked)
             .put("pointMul", SkillTree.pointMul(c).toDouble())

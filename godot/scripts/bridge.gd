@@ -17,6 +17,14 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"KOSTUM": "COSTUME",
+	"tidak dipakai": "none",
+	"KEPALA: MILIKKU": "HEAD: MINE",
+	"KEPALA: KOSTUM": "HEAD: COSTUME",
+	"Ksatria Api Hitam": "Black Flame Knight",
+	"Kunoichi Merah": "Crimson Kunoichi",
+	"Valkyrie Merah": "Scarlet Valkyrie",
+	"Penyihir Senja": "Twilight Witch",
 	"FRAGMENT AINCRAD": "AINCRAD FRAGMENTS",
 	"KE QUEST": "TO QUEST",
 	"TERKUNCI": "LOCKED",

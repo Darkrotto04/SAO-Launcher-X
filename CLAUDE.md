@@ -537,6 +537,14 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 
 - Every HUD menu tile needs its id in `main.on_button`; the smoke test (`_smoke_menu`) presses them all (HALL and FRAGMENT were not connected in v1.0.190).
 
+## Costumes (trial, on dev since 2027-01-02)
+
+- Full-body costumes from sculptures in the owner's Drive folder: knight, assassin, archer, mage (`godot/costumes/`, licences in `CREDITS.txt`, names also in the 3D settings panel). Looks only, no stats, free for now. Weapons stay the player's.
+- Pipeline: `tools/costume_decimate.py` (1 M faces to 40 k, needs `bpy`), then `tools/make_costumes.py` with hand-set joints per sculpture (`CFG`, measured on front/side pictures with a 0.1 grid). It splits costume / head / props, makes the skin weights, and closes the holes left by the head (`fill`).
+  The sculpture's own pose is the bind pose. `costume.gd` `put` moves the joints of the VRoid skeleton to the sculpture's joints, and `vroid._wear` hides the VRoid meshes with `layers = 0`. A new costume = one `CFG` entry + one line in `Costume.LIST`.
+- Character window: button KOSTUM (next costume of the job) and KEPALA (own head or the costume's head). Stored per character in `Bridge.state["costume"]`; `CharView.gear_look` passes it on, so portraits show it too.
+- Not usable although tagged CC Attribution, because they show characters of other games or series: anime-swordswoman and anime-dark-lady (Honkai), cyberpunk-gunslinger (Devil May Cry), scarlet-armored-knight (Fairy Tail), black-ponytail-priestess (unclear).
+
 ## Last released
 
 - v1.0.191 (2027-01-02): **Enhancement to +10 with glowing blades, forging and cooking, private shop, music, effects, voices and roars, three dimension rifts per day, enhanced gear can be sold, Epic gear in silver, HALL and FRAGMENT open.** See the section above.

@@ -1,0 +1,7 @@
+Costumes: static character sculptures, licence CC Attribution 4.0 (checked with the Sketchfab API on 2027-01-02).
+Changed: reduced to about 40,000 faces, props removed, split into costume and head, skin weights added (tools/make_costumes.py).
+
+knight    "Armored Knight Warrior" by ItsKrish7                     https://sketchfab.com/3d-models/beda597f5d7541dcafe300081cce20b9
+assassin  "Crimson Kunoichi - Image to STL - Snapshapy" by rubennakamura   https://sketchfab.com/rubennakamura
+archer    "SERAPHYNE // The Scarlet Valkyrie" by Atahan3D          https://sketchfab.com/Atahan3D
+mage      "LUMIPOPPY // The Blushing Hexwitch" by Atahan3D         https://sketchfab.com/3d-models/119359062cb94c489aaa457f5aa71578

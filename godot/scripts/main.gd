@@ -1645,6 +1645,33 @@ func _refresh_gear_look() -> void:
 	charview.call("set_hidden", h)
 	player.call("apply_hidden", h)
 
+## Kostum yang cocok untuk job karakter (Black Knight: kedua job-nya).
+const Costume = preload("res://scripts/costume.gd")
+func costumes() -> Array:
+	var more = Bridge.session.get("hybrid", [])
+	return Costume.ids_for(str(player.get("cls")), more if more is Array else [])
+
+func costume() -> Dictionary:
+	var c = Bridge.state.get("costume", {})
+	return c if c is Dictionary and Costume.has(str(c.get("id", ""))) else {}
+
+## Kostum berikutnya dalam daftar, lalu kembali ke tanpa kostum. Hanya tampilan, angka tidak berubah.
+func next_costume() -> void:
+	var l := costumes()
+	var i := l.find(str(costume().get("id", ""))) + 1
+	set_costume({"id": l[i], "own": bool(Bridge.state.get("costume_own", false))} if i < l.size() else {})
+
+func toggle_costume_head() -> void:
+	var c := costume()
+	if not c.is_empty():
+		Bridge.state["costume_own"] = not bool(c.get("own", true))
+		set_costume({"id": c["id"], "own": Bridge.state["costume_own"]})
+
+func set_costume(c: Dictionary) -> void:
+	Bridge.state["costume"] = c
+	Bridge.save_state()
+	_refresh_gear_look()
+
 func unequip_slot(slot: String) -> void:
 	var eq = Bridge.session.get("equipped", {})
 	if eq is Dictionary and eq.has(slot):

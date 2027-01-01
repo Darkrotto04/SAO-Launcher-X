@@ -467,6 +467,7 @@ func apply_look(lk: Dictionary) -> void:
 	var ref := Color(1.0, 0.89, 0.81).srgb_to_linear()
 	# pangkat < 1: kulit gelap tetap hangat, bayangan tekstur tidak menjadi hitam
 	var skin_t := Vector3(pow(skin.r / ref.r, 0.55), pow(skin.g / ref.g, 0.55), pow(skin.b / ref.b, 0.55))
+	_skin_t = skin_t
 	var hair := Look.col(lk.get("hair", ""), Color(0.11, 0.11, 0.13))
 	var eye := Look.col(lk.get("eye", ""), Color(0.18, 0.48, 0.88))
 	var outfit := Look.col(lk.get("outfit", ""), Color(0.13, 0.15, 0.18))
@@ -482,6 +483,8 @@ func apply_look(lk: Dictionary) -> void:
 					m = _mat(base, "solid", 0, Color.WHITE, 0.75)
 					m.set_shader_parameter("tint", skin_t)
 				"BodySkin":
+					if base is BaseMaterial3D:
+						_skin_tex = (base as BaseMaterial3D).albedo_texture
 					m = _mat(base, "solid", 4, Color.WHITE, 0.35)
 					m.set_shader_parameter("tint", skin_t)
 				"Mouth", "White":
@@ -599,11 +602,18 @@ func _set_body(type: String, female: bool) -> void:
 	_girth = ex[1]
 	var a := BodyShape.amounts(type, female)
 	hip_add = maxf(a[3] * 0.9 + a[1] * 0.25, 0.0) if not a.is_empty() else 0.0
-	for sd in [["J_Bip_L_UpperArm", 1.0], ["J_Bip_R_UpperArm", -1.0]]:
-		var b := sk.find_bone(sd[0])
-		sk.set_bone_pose_position(b, sk.get_bone_rest(b).origin + Vector3(sd[1] * float(ex[0]) * (0.6 if female else 1.0), 0, 0))
+	_wide = float(ex[0]) * (0.6 if female else 1.0)
+	_set_shoulders()
 	if cape:
 		cape.position.z = -(maxf(a[0], a[1]) * 0.6) if not a.is_empty() else 0.0
+
+var _wide := 0.0           # bahu lebih lebar menurut bentuk badan
+func _set_shoulders() -> void:
+	if not _costume.is_empty():
+		return                # letak sendi ditentukan kostum
+	for sd in [["J_Bip_L_UpperArm", 1.0], ["J_Bip_R_UpperArm", -1.0]]:
+		var b := sk.find_bone(sd[0])
+		sk.set_bone_pose_position(b, sk.get_bone_rest(b).origin + Vector3(sd[1] * _wide, 0, 0))
 
 func _make_beard(kind: String, hair: Color) -> void:
 	if kind == "NONE" or face == null or not BodyShape.BEARDS.has(kind):
@@ -632,6 +642,8 @@ func _make_avatar(body: String) -> void:
 	_built = body
 	_armor = {}
 	_armor_sig = ""
+	_costume = {}
+	_costume_sig = ""
 	avatar = _spawn(body)
 	if avatar == null:
 		avatar = _spawn("body_m.glb")
@@ -799,6 +811,8 @@ func show_cape(on: bool) -> void:
 		cape.visible = on
 
 ## Zirah yang dipakai: look {slot: kelangkaan}, hidden = bagian yang disembunyikan pemain.
+var _skin_t := Vector3.ONE
+var _skin_tex: Texture2D = null
 var _armor := {}
 var _armor_sig := ""
 var _gear_args: Array = []
@@ -833,11 +847,71 @@ func set_gear(gl: Dictionary, hidden: Array, style := "") -> void:
 		_helm = {"sallet": 0.10, "hood": 0.085, "tiara": 0.0}.get(Armor.helm_of(style if style != "" else cls, str(gl.get("id:HEAD", ""))), 0.115)
 	if hat and gl.has("HEAD") and not hidden.has("HEAD"):
 		_helm = HAT_Y + 0.02
+	_wear(gl.get("costume", {}))
+	if not _costume.is_empty():
+		_helm = 0.0
+		helm_on = false
+		_arm_out = float(Costume.LIST[str(gl["costume"]["id"])]["arm"])
 	_helmet = helm_on and _helm > 0.0 and not hat
 	_show_hair()
 	for m in _sway:
 		(m as ShaderMaterial).set_shader_parameter("brim", 1.0 if hat else 0.0)
 		(m as ShaderMaterial).set_shader_parameter("helm", _helm)
+
+## Kostum badan penuh (costume.gd): badan, baju, dan zirah VRoid disembunyikan lewat layer, jadi sakelar lain tetap bekerja.
+const Costume = preload("res://scripts/costume.gd")
+var _costume := {}
+var _costume_sig := ""
+func _wear(c: Dictionary) -> void:
+	var id := str(c.get("id", ""))
+	var own := bool(c.get("own", true))
+	var sig := "" if id == "" else "%s|%s|%s|%s" % [id, own, _built, look.get("skin", "")]
+	if sig != _costume_sig:
+		_costume_sig = sig
+		for n in _costume.get("nodes", []):
+			if is_instance_valid(n):
+				(n as Node).get_parent().remove_child(n)
+				(n as Node).free()
+		_costume = {}
+		for i in sk.get_bone_count():
+			sk.set_bone_pose_position(i, sk.get_bone_rest(i).origin)
+		_set_shoulders()
+		if id != "":
+			_costume = Costume.put(sk, id, own, _skin_t)
+			if own and not _costume.is_empty():
+				var b := avatar.find_child("Body", true, false) as MeshInstance3D
+				var nk := Costume.neck(b, sk) if b else null
+				if nk:
+					var mi := MeshInstance3D.new()
+					mi.name = "Costume_neck"
+					mi.mesh = nk
+					mi.skin = b.skin
+					var m := _mat(null, "solid", 0, Color.WHITE, 0.35)
+					m.set_shader_parameter("albedo_tex", _skin_tex)
+					m.set_shader_parameter("tint", _skin_t)
+					mi.material_override = m
+					sk.add_child(mi)
+					mi.skeleton = NodePath("..")
+					(_costume["nodes"] as Array).append(mi)
+	_feet_rest()
+	var on := not _costume.is_empty()
+	for n in avatar.find_children("*", "VisualInstance3D", true, false):
+		var nm := str(n.name)
+		if nm.begins_with("Costume_") or nm == "Quiver" or n.get_parent() == _quiver:
+			continue
+		var keep: bool = not on or own and (n == face or _is_hair(n))
+		(n as VisualInstance3D).layers = 1 if keep else 0
+
+func _is_hair(n: Node) -> bool:
+	for h in _hair:
+		if is_instance_valid(h) and (n == h or (h as Node).is_ancestor_of(n)):
+			return true
+	return str(n.name).begins_with("Beard") or str(n.name).begins_with("Sao_Beard")
+
+func _feet_rest() -> void:
+	var at: Dictionary = _costume.get("at", {})
+	for f in _feet:
+		f[1] = (at.get(sk.get_bone_name(f[0]), sk.get_bone_global_rest(f[0]).origin) as Vector3).y
 
 ## Rambut (dan telinga kucing) tidak terlihat selama helm dipakai; tiara dan topi penyihir tetap memperlihatkannya.
 var _hair: Array = []
@@ -921,6 +995,8 @@ func _process(delta: float) -> void:
 		(m as ShaderMaterial).set_shader_parameter("lean", _lean)
 	if cape:
 		(cape.get_meta("look_mat") as ShaderMaterial).set_shader_parameter("lean", _lean)
+	if _costume.has("mat"):
+		(_costume["mat"] as ShaderMaterial).set_shader_parameter("lean", _lean)
 	_push_shapes(delta)
 
 ## Senjata di punggung: 0 = di tangan, 1 = di punggung. [stowed] = selalu disimpan (duduk di gondola).
@@ -1109,7 +1185,7 @@ func _retarget() -> void:
 		var pq: Quaternion = _rot[_parent[i]] if _parent[i] >= 0 else Quaternion.IDENTITY
 		sk.set_bone_pose_rotation(pr[0], (pq.inverse() * q).normalized())
 	# pinggul: telapak kaki dijaga setinggi telapak model asal
-	var rest := sk.get_bone_rest(_hips).origin
+	var rest: Vector3 = _costume["hips"] if _costume.has("hips") else sk.get_bone_rest(_hips).origin
 	sk.set_bone_pose_position(_hips, rest)
 	var sh := src.get_bone_global_pose(_src_hips).origin
 	var sr := src.get_bone_global_rest(_src_hips).origin

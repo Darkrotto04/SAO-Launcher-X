@@ -3211,7 +3211,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 				_pill(orc, Bridge.t(str(opts[k][1])), on)
 		_txt(Vector2(r.position.x + 24, r.end.y - 104), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
 		# kredit aset (wajib untuk CC BY)
-		draw_multiline_string(_font, Vector2(r.position.x + 24, r.end.y - 84), "Audio: original music played with FluidR3 GM (MIT) · Roars based on Freedoom (BSD) · Voices made with Kokoro-82M (Apache 2.0)\nCredits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0) · Creatures: Grab3D (CC0) · Characters: VRoid samples (CC0)\nWeapons (CC BY 4.0, modified): The Oakeshott Institute, Lisov1k, Artem Goyko, For Everall, Zeyad Hamed, captanpro111, Red_Ilya, tboiston, nodgerty, Normal Map Enjoyer, collinsweeney, brandon_grey · Poly Haven, Quaternius (CC0)", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 48, 11, 6, Color(1, 1, 1, 0.5))
+		draw_multiline_string(_font, Vector2(r.position.x + 24, r.end.y - 84), "Audio: original music played with FluidR3 GM (MIT) · Roars based on Freedoom (BSD) · Voices made with Kokoro-82M (Apache 2.0)\nCredits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0) · Creatures: Grab3D (CC0) · Characters: VRoid samples (CC0)\nWeapons (CC BY 4.0, modified): The Oakeshott Institute, Lisov1k, Artem Goyko, For Everall, Zeyad Hamed, captanpro111, Red_Ilya, tboiston, nodgerty, Normal Map Enjoyer, collinsweeney, brandon_grey · Costumes (CC BY 4.0, modified): ItsKrish7, rubennakamura, Atahan3D · Poly Haven, Quaternius (CC0)", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 48, 11, 6, Color(1, 1, 1, 0.5))
 	elif panel == "event":
 		_txt(r.position + Vector2(20, 34), Bridge.t("EVENT · Hadiah Login Harian"), 22, GOLD)
 		var ev: Dictionary = main.call("event_state")
@@ -3475,6 +3475,12 @@ func _view_rect(s: Vector2) -> Rect2:
 ## Bagian yang bisa disembunyikan (hanya tampilan): ikon mata di sudut kotaknya. Jubah punggung ikut kotak zirah.
 const EYES := ["HEAD", "PAULDRON", "ARMOR", "GLOVES", "BOOTS", "SHIELD"]
 
+const Costume = preload("res://scripts/costume.gd")
+## 0 = pilih kostum, 1 = kepala sendiri atau kepala kostum.
+func _costume_rect(s: Vector2, i: int) -> Rect2:
+	var vr := _view_rect(s)
+	return Rect2(vr.position.x + 2, vr.end.y - 66 + i * 34, vr.size.x - 4, 31)
+
 func _eye_rect(s: Vector2, slot: String) -> Rect2:
 	var r := _slot_rect(s, "ARMOR" if slot == "CAPE" else slot)
 	return Rect2(r.end.x - 25, r.end.y - 21, 28, 24) if slot == "CAPE" else Rect2(r.position.x - 3, r.position.y - 3, 28, 24)
@@ -3507,6 +3513,13 @@ func _doll_press(s: Vector2, p: Vector2) -> String:
 		if str(eq.get("ARMOR" if sl == "CAPE" else sl, "")) != "" and _eye_rect(s, sl).grow(5.0).has_point(p):
 			main.call("toggle_hide", sl)
 			return "-"
+	if not (main.call("costumes") as Array).is_empty():
+		if _costume_rect(s, 0).has_point(p):
+			main.call("next_costume")
+			return "-"
+		if _costume_rect(s, 1).has_point(p) and not (main.call("costume") as Dictionary).is_empty():
+			main.call("toggle_costume_head")
+			return "-"
 	for sl in SLOT_ORDER_L + SLOT_ORDER_R:
 		if _slot_rect(s, sl).has_point(p):
 			return sl
@@ -3524,7 +3537,14 @@ func _draw_doll(s: Vector2, picked: String) -> void:
 		var h := minf(vr.size.y, (vr.size.x + 90.0) * 640.0 / 512.0)
 		var w := h * 512.0 / 640.0
 		draw_texture_rect(tex, Rect2(vr.get_center().x - w * 0.5, vr.get_center().y - h * 0.5, w, h), false)
-	_txt(Vector2(vr.position.x, vr.end.y - 6), Bridge.t("geser untuk memutar"), 11, Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, vr.size.x)
+	var cs: Array = main.call("costumes")
+	_txt(Vector2(vr.position.x, vr.end.y - (72 if not cs.is_empty() else 6)), Bridge.t("geser untuk memutar"), 11, Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, vr.size.x)
+	if not cs.is_empty():
+		var c: Dictionary = main.call("costume")
+		var id := str(c.get("id", ""))
+		_pill(_costume_rect(s, 0), Bridge.t("KOSTUM") + ": " + (Bridge.t(str(Costume.LIST[id]["name"])) if id != "" else Bridge.t("tidak dipakai")), id != "")
+		if id != "":
+			_pill(_costume_rect(s, 1), Bridge.t("KEPALA: MILIKKU") if bool(c.get("own", true)) else Bridge.t("KEPALA: KOSTUM"), false)
 	var eq: Dictionary = main.call("worn")
 	var hidden: Array = main.call("hidden_gear")
 	for slot in SLOT_ORDER_L + SLOT_ORDER_R:
