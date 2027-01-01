@@ -3209,11 +3209,9 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 				var orc := _opt_rect(s, row, k, opts.size())
 				var on: bool = str(cur) == str(opts[k][0])
 				_pill(orc, Bridge.t(str(opts[k][1])), on)
-		_txt(Vector2(r.position.x + 24, r.end.y - 62), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
+		_txt(Vector2(r.position.x + 24, r.end.y - 104), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
 		# kredit aset (wajib untuk CC BY)
-		_txt(Vector2(r.position.x + 24, r.end.y - 39), "Audio: original music played with FluidR3 GM (MIT) · Roars based on Freedoom (BSD) · Voices made with Kokoro-82M (Apache 2.0)", 11, Color(1, 1, 1, 0.45))
-		_txt(Vector2(r.position.x + 24, r.end.y - 24), "Credits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0) · Creatures: Grab3D (CC0) · Characters: VRoid samples (CC0)", 11, Color(1, 1, 1, 0.45))
-		_txt(Vector2(r.position.x + 24, r.end.y - 9), "Weapons (CC BY 4.0, modified): The Oakeshott Institute, Lisov1k, Artem Goyko, For Everall, Zeyad Hamed, captanpro111, Red_Ilya, tboiston, nodgerty, Normal Map Enjoyer, collinsweeney, brandon_grey · Poly Haven, Quaternius (CC0)", 11, Color(1, 1, 1, 0.45))
+		draw_multiline_string(_font, Vector2(r.position.x + 24, r.end.y - 84), "Audio: original music played with FluidR3 GM (MIT) · Roars based on Freedoom (BSD) · Voices made with Kokoro-82M (Apache 2.0)\nCredits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0) · Creatures: Grab3D (CC0) · Characters: VRoid samples (CC0)\nWeapons (CC BY 4.0, modified): The Oakeshott Institute, Lisov1k, Artem Goyko, For Everall, Zeyad Hamed, captanpro111, Red_Ilya, tboiston, nodgerty, Normal Map Enjoyer, collinsweeney, brandon_grey · Poly Haven, Quaternius (CC0)", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 48, 11, 6, Color(1, 1, 1, 0.5))
 	elif panel == "event":
 		_txt(r.position + Vector2(20, 34), Bridge.t("EVENT · Hadiah Login Harian"), 22, GOLD)
 		var ev: Dictionary = main.call("event_state")

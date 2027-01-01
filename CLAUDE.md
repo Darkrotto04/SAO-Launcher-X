@@ -409,16 +409,6 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - Sky: own shader `world.SKY_SHADER` instead of `ProceduralSkyMaterial`. Suspected cause of the black patches on the underside of rocks and trunks on the phone: `pow(0, 30)` = NaN straight down, spread by the ambient light. Not reproducible in CI, so confirm on the phone.
 - Landing compares `jump_h` with 0.002, not 0: positions are 32-bit, and "airborne" could stay on for ever.
 
-## Next patch (owner request 2027-01-01; remind the owner once v1.0.190 is out)
-
-1. **World events**: a dungeon or open map with its own boss appears in the world for a limited time, not necessarily a maze. Its level varies and the portal colour follows the level.
-   Death inside costs more than usual, e.g. one whole level (normal deaths never take a level: see `main.death_loss`).
-2. **Sound**: background music per area, sound effects for attacks, explosions and skills, voices of the characters when attacking, roars of mini bosses and floor bosses. Only own or CC0/CC BY audio.
-3. **Enhancement** of weapons and armour, maximum +10. From +7 to +8 on, a special extra item (ruby or opal stone) is needed to raise the chance of success. Weapons can be melted down into points that pay for enhancing.
-   From +8 the weapon glows in a colour that follows its level. Keep the glow subtle (not glaring): at the grip and at the tip of the blade, at the tip of a staff, and so on.
-4. **Crafting** at the blacksmith, and a **cooking** skill.
-5. **Private shop**: the player sits down in a safe zone and opens his own shop (buyers stay NPCs until an online server exists; rules like `AuctionHouse`: never above `value()`).
-
 ## Checkpoints, mounted combat, buffs, hidden quest, wolf and pixie (since v1.0.185)
 
 - Labyrinths: the entrance is saved on arrival, and an altar in front of the boss room (`world.checkpoint`, `Bridge.state["cp"]` = area id) saves when the player comes within 9 m. Safe zone 6 m around it.
@@ -523,6 +513,25 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - Hall of Fame: file `hall_of_fame.json` of the launcher (shared by all characters), `repo.hall()` / `recordHall`, session `hall`, event `hall`; {area: {first, EASY: [runs by time], ...}}. HUD panel `hall` (world and floor tabs). First conquest and records are announced with `hud.notice_big`.
   Real results only, no invented names. Labyrinth portals: red with a wild vortex until first conquered, white afterwards, locked = grey.
 - Death (`main.death_loss`): 0 below LV 10, 2% of the level's EXP at LV 10 rising to 5% at LV 200, times the difficulty factor in labyrinths, half if he died within the last 10 minutes; never loses a level. Revive Scroll 0, Gold half, save point full. Event `expLoss`.
+
+## Workshop, private shop, sound, world events (since v1.0.191)
+
+- Rules: `domain/model/Workshop.kt` (`Forge`, `Crafting`, `Cooking`, `Stall`, `WorkSkill`), pure and without storage. Service: `world3d/WorkDesk.kt` (`npc = "WORK"`, ops `enhance, melt, craft, stone, cook, put, take, visit, name`),
+  same pattern as `EconomyDesk`: one action in, the whole new state out (`Reply.work`). Window: `godot/scripts/workshop.gd` extends `desk.gd` (panel id `work`; `hud.window()` = the open desk or workshop, `hud.open_work(mode)`), modes ENHANCE, MELT, CRAFT, COOK, STALL.
+- Enhancement: pref `enhance` id -> 1..10. `ItemDef.plus(level)` raises the numbers; `gearSum`, `scoreFor` and the session `gear[]` (`plus`, already raised values, name with "+n") use it, so 2D and 3D agree.
+  Enhanced gear is bound: it can be worn, melted or discarded, never sold, stored, auctioned or displayed. Starter gear cannot be enhanced. To +7 a failure only costs the price; from +8 on 1-3 stones are needed: ruby +14% each, a failure drops one level; opal +9% each, the level stays.
+  Forge Points come from melting (rank squared x quality; 70% of the spent points come back).
+- Glow from +8: `godot/scripts/aura.gd` (one MultiMesh per weapon, sizes in metres): blue +8, violet +9, orange +10 at the grip and the tip; orbs, tomes and shields in the centre. Owner rule: keep it subtle.
+- Materials: `BagItems.monsterMaterial` lists several drops per monster (session `mats` = arrays); bosses drop more and can drop ruby/opal (`main.on_kill`). Gather nodes give a bonus by floor (`npcs.BONUS_ORE`). Ingredients are sold by the merchant. Pictures: `tools/goods_art.py` (`item_<id>`); a new good needs an entry there.
+- Meals are goods of kind `FOOD` (`food_*`, `drink_*`): one food and one drink buff at a time, shared with the bar menu (`player.buff_family`). Cooking: villa kitchen, or the MASAK button while sitting in a safe zone.
+- Private shop: `godot/scripts/stall.gd`. Sit down in a safe zone, button TOKOKU, put goods on display (12 places, price up to 130% of `AuctionHouse.value`), BUKA TOKO. Visitors are NPCs, one at a time; `WorkDesk.visit` decides the purchase (at most one per 8 s). Standing up closes it, the goods stay stored in the pref `stall`.
+- Sound: `godot/scripts/sound.gd` (`Snd`), static functions that do nothing when the node is missing: `play`, `any`, `elem` (explosion by element), `tint` (element guessed from a colour), `voice`, `mob`. Music per area `BGM`, ambience `AMB`, boss music while an engaged boss is within 42 m.
+  The effect primitives of `skillfx.gd` play their own sound (`loud`), `mobfx.gd` is silent there and uses `impact`. Settings: Musik, Efek suara, Suara karakter.
+- Audio files in `godot/audio` are committed; sources and licences in `CREDITS.txt`. `tools/make_music.py` composes and renders the music (FluidSynth + FluidR3 GM), `tools/make_sfx.py` makes effects, ambience, roars (Freedoom, BSD) and voices (Kokoro TTS, Apache 2.0, reshaped with pyworld).
+  A new monster kind needs an entry in `Snd.FAMILY`, a new area in `BGM`/`AMB`.
+- World events: `godot/scripts/rift.gd`. Three dimension rifts per hour (`Bridge.state["rifts"]`, same for the whole hour), one near the player's level; portal colour by level band (`BANDS`: green, blue, violet, orange, red, gold). The portal stands in a field as gate `RIFT`.
+  Inside: area id `RIFT`, built from a random field (`Areas.AREAS` is a static var for this reason, `Floors.extra`), own seed, sky and monsters; 3 seal guardians, then the world boss. One reward per rift. No save point, minimizing puts the player back outside.
+  Death inside: Revive Scroll 10% EXP, Gold 30%, back to the save point = one level down (`repo.loseLevel`, never below LV 10; `peak_level` keeps stat points from being given twice).
 
 ## Last released
 
