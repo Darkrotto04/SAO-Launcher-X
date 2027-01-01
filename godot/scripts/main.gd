@@ -69,6 +69,8 @@ const AllyScript = preload("res://scripts/ally.gd")
 var charview: Node
 var inn
 var snd: Node
+const Rift = preload("res://scripts/rift.gd")
+var rift: RefCounted            # event dunia
 var stall: Node3D             # toko pribadi (stall.gd)
 var _door_pos := Vector3.ZERO
 var _door_face := 0.0
@@ -138,6 +140,8 @@ func _ready() -> void:
 	layer.add_child(hud)
 	gold = int(Bridge.session.get("gold", 0))
 	inn = InnScript.new(self)
+	rift = Rift.new()
+	rift.main = self
 	snd = Snd.new()
 	snd.name = "Sound"
 	add_child(snd)
@@ -186,6 +190,8 @@ func _save_spot() -> void:
 	if _loading or world == null or player == null or player.get("model") == null or not _stack.is_empty() or player.get("seated") or not player.get("alive"):
 		return
 	var p: Vector3 = player.position
+	if area_id == "RIFT":
+		return      # kembali dari minimize = di luar retakan, di tempat terakhir sebelum masuk
 	Bridge.save_spot({"slot": int(Bridge.session.get("slot", 0)), "area": area_id, "x": p.x, "y": p.y, "z": p.z, "yaw": float(player.get("yaw")),
 		"hp": float(player.get("hp")) / maxf(float(player.get("max_hp")), 1.0), "mp": float(player.get("mp")) / maxf(float(player.get("max_mp")), 1.0)})
 
@@ -245,6 +251,8 @@ func load_area(id: String, from: String) -> void:
 		world.queue_free()
 		world = null
 		await get_tree().process_frame
+	id = rift.before(id)
+	area_id = id
 	world = WorldScript.new()
 	world.name = "World"
 	world.set("run", _dungeon_run(id, from))
@@ -270,8 +278,11 @@ func load_area(id: String, from: String) -> void:
 			if int(bp["sid"]) in dungeon_dead():
 				continue
 			bp["stats"]["sid"] = int(bp["sid"])
+		if not rift.allow(bp):
+			continue
 		_spawn(_dungeon_scale(bp["stats"]), bp["pos"])
 	npcs.enter(world, id)
+	rift.enter(id)
 	if in_dungeon():
 		_door_item()
 	# posisi awal: di gerbang asal (masuk dari area tetangga) atau alun-alun
@@ -334,6 +345,8 @@ func load_area(id: String, from: String) -> void:
 		if travel_goal == area_id:
 			travel_goal = ""
 			hud.toast(Bridge.t("Sampai di tujuan"))
+			if not rift.cur.is_empty() and not rift.done(rift.cur) and _quest_goal.is_empty():
+				go_rift()
 			if not _quest_goal.is_empty():
 				_quest_arrived()
 		else:
@@ -558,6 +571,8 @@ func _dungeon_kill(st: Dictionary) -> void:
 var save_area := ""
 
 func save_here(tell := true) -> void:
+	if area_id == "RIFT":
+		return      # dimensi sementara tidak bisa menjadi titik simpan
 	if save_area == area_id:
 		return
 	save_area = area_id
@@ -1218,6 +1233,11 @@ func world_travel(id: String) -> void:
 		travel_goal = ""
 		hud.toast(Bridge.t("Kamu sudah di sini"))
 		return
+	if area_id == "RIFT":
+		# keluar dari retakan dulu, lalu perjalanan dilanjutkan
+		travel_goal = id
+		load_area(rift.origin(), "RIFT")
+		return
 	var locked: Array = Bridge.session.get("locked", [])
 	if id in locked:
 		hud.toast(Bridge.t("Area ini masih terkunci"))
@@ -1235,6 +1255,14 @@ func world_travel(id: String) -> void:
 			hud.feed("➜ %s %s (%d %s)" % [Bridge.t("Menuju"), Areas.display_name(id), route.size() - 1, Bridge.t("gerbang")])
 			return
 	hud.toast(Bridge.t("Gerbang tidak ditemukan"))
+
+## Jalan ke portal retakan dimensi di area ini.
+func go_rift() -> void:
+	for g in world.get("gates"):
+		if str(g["id"]) == "RIFT":
+			walk_to(g["pos"], true)
+			return
+	hud.toast(Bridge.t("Tujuan tidak ditemukan di area ini"))
 
 ## Menuju master kelas: di kotanya langsung ke NPC-nya, dari area lain lewat gerbang.
 func go_master(city: String) -> void:
@@ -2778,6 +2806,7 @@ func on_kill(m: Node3D) -> void:
 	_smoke_kills += 1
 	gold += int(rep["col"])
 	exp_now += int(rep["exp"])
+	rift.killed(m)
 	if exp_now >= exp_next and int(player.get("level")) < 200:
 		_sync_t = 0.3      # launcher menghitung kenaikan level
 	quest_progress("KILL", str(rep["mob"]))
@@ -2979,6 +3008,8 @@ func death_loss(part := 1.0) -> int:
 	var lv := int(player.get("level"))
 	if lv < 10:
 		return 0
+	if area_id == "RIFT":
+		return mini(exp_now, int(exp_next * float({0.0: 0.10, 0.5: 0.30}.get(part, 0.0))))
 	var pct := lerpf(0.02, 0.05, clampf((lv - 10) / 190.0, 0.0, 1.0))
 	if in_dungeon():
 		pct *= float(dungeon_diff()[5])
@@ -2987,6 +3018,12 @@ func death_loss(part := 1.0) -> int:
 	return mini(exp_now, int(exp_next * pct * part))
 
 func _pay_death(part: float) -> void:
+	if area_id == "RIFT" and part >= 1.0 and int(player.get("level")) > 10:
+		Bridge.report_event({"levelLoss": 1})
+		_sync_t = 0.3
+		hud.notice_big(Bridge.t("LEVEL TURUN"), "LV %d → LV %d" % [int(player.get("level")), int(player.get("level")) - 1], Color(1.0, 0.35, 0.3))
+		hud.feed("☠ LV %d" % (int(player.get("level")) - 1))
+		return
 	var n := death_loss(part)
 	Bridge.state["died"] = int(Time.get_unix_time_from_system())
 	Bridge.save_state()
@@ -3012,14 +3049,17 @@ func _ask_revive() -> void:
 	var opts := [
 		[Bridge.t("Bangkit di sini · Revive Scroll"), "scroll", lose.call(0.0) + " · " + (Bridge.t("Punya: %d") % n if n > 0 else Bridge.t("Tidak punya · dijual di toko kota"))],
 		[Bridge.t("Bangkit di sini · Gold"), "gold", lose.call(0.5) + " · %s Gold · %s %s" % [hud.call("_fmt_num", cost), Bridge.t("punya"), hud.call("_fmt_num", gold)]],
-		[Bridge.t("Kembali ke titik simpan"), "back", lose.call(1.0) + " · " + where]]
-	open_dialog(Bridge.t("Lanjutkan?"), Bridge.t("Kamu tumbang. Revive Scroll menjaga EXP tetap utuh, Gold memotong penalti menjadi setengah, kembali ke titik simpan kena penalti penuh. Level tidak akan turun."), opts, func(v: String) -> void:
+		[Bridge.t("Kembali ke titik simpan"), "back", (Bridge.t("TURUN 1 LEVEL") if area_id == "RIFT" else lose.call(1.0)) + " · " + where]]
+	var why := Bridge.t("Kamu tumbang di dalam retakan dimensi. Revive Scroll kehilangan 10% EXP, Gold 30%, kembali ke titik simpan membuat levelmu turun satu.") if area_id == "RIFT" else Bridge.t("Kamu tumbang. Revive Scroll menjaga EXP tetap utuh, Gold memotong penalti menjadi setengah, kembali ke titik simpan kena penalti penuh. Level tidak akan turun.")
+	open_dialog(Bridge.t("Lanjutkan?"), why, opts, func(v: String) -> void:
 		match v:
 			"scroll":
 				if not Bridge.bag_remove(REVIVE_ITEM, 1):
 					hud.toast(Bridge.t("Tidak punya Revive Scroll"))
 					_ask_revive()
 					return
+				if area_id == "RIFT":
+					_pay_death(0.0)
 				_revive_here()
 			"gold":
 				if gold < cost:
@@ -3057,6 +3097,7 @@ func _process(delta: float) -> void:
 		_smoke_step()
 	var stick: Vector2 = hud.move
 	_collect_bodies()
+	rift.tick(delta)
 	if in_dungeon() and not bool(dungeon_state().get("done", false)):
 		var ds := dungeon_state()
 		ds["t"] = float(ds.get("t", 0.0)) + delta
@@ -3211,6 +3252,10 @@ func _check_gates(delta: float) -> void:
 	if gate_progress >= 1.0:
 		gate_progress = 0.0
 		_gate_id = ""
+		if on == "RIFT":
+			_gate_cool = 2.5
+			rift.ask()
+			return
 		if is_labyrinth(on):
 			_gate_cool = 1.0
 			_ask_difficulty(on)

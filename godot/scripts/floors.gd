@@ -106,7 +106,10 @@ const LINKS := [
 ## Lantai yang sudah punya dunia 3D.
 const READY_3D := [1, 2, 3, 4, 5, 6]
 
+static var extra := {}        # area sementara (event dunia) -> lantai
 static func floor_of(id: String) -> int:
+	if extra.has(id):
+		return extra[id]
 	for f in NODES:
 		if (NODES[f] as Dictionary).has(id):
 			return f

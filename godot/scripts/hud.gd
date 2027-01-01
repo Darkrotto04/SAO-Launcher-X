@@ -1666,6 +1666,16 @@ func _draw_player_frame(p: Node3D, s: Vector2) -> void:
 
 ## Di labirin: kunci boss yang sudah didapat dan monster yang tersisa, di samping bingkai pemain.
 func _draw_dungeon() -> void:
+	if str(main.get("area_id")) == "RIFT":
+		var rf = main.get("rift")
+		var rr := Rect2(14, 105, 346, 30)
+		var rc: Color = rf.col(rf.cur)
+		draw_rect(rr, UI_BG)
+		draw_rect(Rect2(rr.position, Vector2(4, 30)), rc)
+		var sl: int = rf.seals()
+		var rt: String = Bridge.t("Retakan ditaklukkan") if rf.done(rf.cur) else (Bridge.t("Penjaga Segel") + "  %d / 3" % sl if sl < 3 else Bridge.t("Kalahkan") + " " + rf.boss_name(rf.cur))
+		_txt(rr.position + Vector2(14, 20), rt, 14, rc.lightened(0.4), HORIZONTAL_ALIGNMENT_LEFT, 330)
+		return
 	if not main.call("in_dungeon"):
 		return
 	var d: Dictionary = main.call("dungeon_state")
@@ -2027,7 +2037,7 @@ func _bag_area(s: Vector2) -> Rect2:
 func _panel_rect(s: Vector2) -> Rect2:
 	if panel == "bag":
 		return Rect2(24, 16, s.x - 48, s.y - 32)
-	var big := panel in ["ride", "frag", "hall", "settings"]
+	var big := panel in ["ride", "frag", "hall", "settings", "event"]
 	var w := minf(1230.0 if big else 900.0, s.x - (60.0 if big else 120.0))
 	var h := minf(672.0 if big else 560.0, s.y - (36.0 if big else 80.0))
 	return Rect2((s.x - w) * 0.5, (s.y - h) * 0.5, w, h)
@@ -3222,6 +3232,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 				_txt(cell3.position + Vector2(0, 74), "✔", 30, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, cell3.size.x)
 		var cb := _claim_rect(s)
 		_pill(cb, Bridge.t("KLAIM HADIAH") if bool(ev["can"]) else Bridge.t("Sudah diklaim hari ini"), bool(ev["can"]))
+		_draw_rifts(s)
 	elif panel == "social":
 		_txt(r.position + Vector2(20, 34), Bridge.t("SOSIAL"), 22, GOLD)
 		var card := Rect2(r.position + Vector2(20, 56), Vector2(r.size.x * 0.42, 190))
@@ -3306,11 +3317,48 @@ func _grid_cell(s: Vector2, i: int, cols: int, h: float) -> Rect2:
 func _event_cell(s: Vector2, i: int) -> Rect2:
 	var r := _panel_rect(s)
 	var cw := (r.size.x - 40.0 - 6 * 8.0) / 7.0
-	return Rect2(r.position.x + 20 + i * (cw + 8.0), r.position.y + 80, cw, 130)
+	return Rect2(r.position.x + 20 + i * (cw + 8.0), r.position.y + 50, cw, 126)
+
+## Event dunia: tiga retakan dimensi jam ini.
+func _rift_cell(s: Vector2, i: int) -> Rect2:
+	var r := _panel_rect(s)
+	var cw := (r.size.x - 40.0 - 2 * 12.0) / 3.0
+	return Rect2(r.position.x + 20 + i * (cw + 12.0), r.position.y + 290, cw, r.size.y - 306)
+
+func _rift_go(s: Vector2, i: int) -> Rect2:
+	var c := _rift_cell(s, i)
+	return Rect2(c.position.x + 12, c.end.y - 52, c.size.x - 24, 42)
+
+func _draw_rifts(s: Vector2) -> void:
+	var r := _panel_rect(s)
+	var rf = main.get("rift")
+	_txt(r.position + Vector2(20, 274), Bridge.t("EVENT DUNIA · Retakan Dimensi"), 20, GOLD)
+	_txt(r.position + Vector2(0, 274), Bridge.t("Berganti dalam") + "  " + rf.clock(), 16, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 24)
+	var l: Array = rf.list()
+	for i in l.size():
+		var e: Dictionary = l[i]
+		var c := _rift_cell(s, i)
+		var col: Color = rf.col(e)
+		var ok: bool = rf.done(e)
+		_round(self, c, Color(col.r * 0.14, col.g * 0.14, col.b * 0.17, 0.95), Color(col, 0.75), 12, 2)
+		var o := c.position + Vector2(50, 54)
+		var t := Time.get_ticks_msec() / 1000.0
+		for k in 4:
+			draw_arc(o, 12.0 + k * 8.0, t * (1.6 - k * 0.3) + k, t * (1.6 - k * 0.3) + k + 4.2, 30, Color(col.lightened(0.15 * k), 0.95 - k * 0.18), 4.5 - k * 0.6, true)
+		draw_circle(o, 8.0, col.lightened(0.6))
+		_txt(c.position + Vector2(100, 44), "LV %d" % int(e["lv"]), 24, col.lightened(0.35))
+		_txt(c.position + Vector2(100, 70), Bridge.t(str(e["n"])), 13, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_LEFT, c.size.x - 108)
+		_txt(c.position + Vector2(14, 118), Bridge.t("Lokasi") + ": " + _floor_tag(str(e["a"])), 13, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_LEFT, c.size.x - 24)
+		_txt(c.position + Vector2(14, 142), "Boss: " + rf.boss_name(e), 13, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_LEFT, c.size.x - 24)
+		_txt(c.position + Vector2(14, 166), Bridge.t("Mati: turun 1 level"), 12, Color(1.0, 0.55, 0.5), HORIZONTAL_ALIGNMENT_LEFT, c.size.x - 24)
+		_pill(_rift_go(s, i), Bridge.t("DITAKLUKKAN") if ok else Bridge.t("PERGI"), not ok)
+
+func _floor_tag(a: String) -> String:
+	return "%s (F%d)" % [preload("res://scripts/areas.gd").display_name(a), preload("res://scripts/floors.gd").floor_of(a)]
 
 func _claim_rect(s: Vector2) -> Rect2:
 	var r := _panel_rect(s)
-	return Rect2(r.position.x + r.size.x * 0.5 - 140, r.position.y + 250, 280, 52)
+	return Rect2(r.position.x + r.size.x * 0.5 - 140, r.position.y + 186, 280, 44)
 
 ## Kartu kaca: latar gelap transparan bergradasi + garis tipis.
 func _card(r: Rect2, glow := false) -> void:
@@ -3354,6 +3402,14 @@ func _panel_press(p: Vector2) -> bool:
 	if panel == "event":
 		if _claim_rect(s).has_point(p):
 			main.call("event_claim")
+		var rl: Array = main.get("rift").list()
+		for i in rl.size():
+			if _rift_go(s, i).has_point(p) and not main.get("rift").done(rl[i]):
+				panel = ""
+				if str(rl[i]["a"]) == str(main.get("area_id")):
+					main.call("go_rift")
+				else:
+					main.call("world_travel", str(rl[i]["a"]))
 		return true
 	if panel == "bag":
 		_bag_press(s, p)

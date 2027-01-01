@@ -110,7 +110,8 @@ const LINKS := [
 ]
 
 ## biome: meadow / lake / highland / forest / hive / lair / dungeon
-const AREAS := {
+## "RIFT" (event dunia) ditambahkan saat berjalan oleh rift.gd.
+static var AREAS: Dictionary = {
 	"PLAINS": {
 		"name": "Padang Verdant", "lv": [1, 6], "biome": "meadow", "amp": 5.0, "trees": 0.5, "flowers": 1.0,
 		"mood": "Padang hijau berangin dengan kincir tua dan kolam jernih.",

@@ -77,7 +77,8 @@ func build(id: String, q: int) -> void:
 			area["bosses"] = []
 	quality = q
 	Surf.detail = q >= 1
-	rng.seed = hash(id)
+	var skey := id + str(area.get("seed", ""))
+	rng.seed = hash(skey)
 	for c in get_children():
 		c.queue_free()
 	gates.clear(); spawn_points.clear(); boss_points.clear(); solid_circles.clear(); dungeon_walls.clear(); _solid_grid.clear()
@@ -89,11 +90,11 @@ func build(id: String, q: int) -> void:
 		H = town.H
 	nx = int(W / RES) + 1
 	nz = int(H / RES) + 1
-	_noise.seed = hash(id) & 0xffff
+	_noise.seed = hash(skey) & 0xffff
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 0.0075
 	_noise.fractal_octaves = 4
-	_detail.seed = (hash(id) >> 3) & 0xffff
+	_detail.seed = (hash(skey) >> 3) & 0xffff
 	_detail.frequency = 0.03
 	var hb: Array = area["hub"]
 	hub = Vector3((hb[0] - 0.5) * W, 0.0, (hb[1] - 0.5) * H)
@@ -202,7 +203,7 @@ func _setup_pond() -> void:
 		pond = {"c": Vector2((p[0] - 0.5) * W, (p[1] - 0.5) * H), "rx": p[2], "rz": p[3]}
 
 func _place_gates() -> void:
-	var me: Vector2 = Areas.MAP[area_id]
+	var me: Vector2 = Areas.MAP.get(area_id, Vector2(0.5, 0.5))
 	var locked: Array = Bridge.session.get("locked", [])
 	for nb in Areas.neighbors(area_id):
 		var d: Vector2 = Areas.MAP.get(nb, me + Vector2(0, -1)) - me
@@ -937,6 +938,15 @@ const FILL := 0.45
 
 func _build_environment() -> void:
 	var pal := _palette()
+	if area.has("rift"):
+		# dimensi lain: langit gelap berpendar dengan warna retakannya
+		var k: Color = area["rift"]["col"]
+		pal = pal.duplicate()
+		pal["top"] = Color(k.r * 0.10, k.g * 0.10, k.b * 0.16).lerp(Color(0.05, 0.03, 0.12), 0.4)
+		pal["hor"] = (pal["hor"] as Color).lerp(Color(k.r * 0.62, k.g * 0.62, k.b * 0.62), 0.75)
+		pal["fog"] = (pal["fog"] as Color).lerp(Color(k.r * 0.55, k.g * 0.55, k.b * 0.55), 0.6)
+		pal["sun"] = (pal["sun"] as Color).lerp(k.lightened(0.55), 0.35)
+		pal["amb"] = maxf(float(pal.get("amb", 0.7)), 0.95)
 	var sky_mat := ShaderMaterial.new()
 	if _sky_shader == null:
 		_sky_shader = Shader.new()
@@ -978,6 +988,12 @@ func _build_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = float(pal.get("sat", 1.06))
 	env.adjustment_contrast = 1.06
+	if area.has("rift"):
+		# dimensi lain: kabut dan cahaya memakai warna retakannya
+		var rc: Color = area["rift"]["col"]
+		env.fog_density *= 1.5
+		env.fog_sky_affect = 0.75
+		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.75, 0.75, 0.8).lerp(rc, 0.35), 0.5)
 	env_node = WorldEnvironment.new()
 	env_node.environment = env
 	add_child(env_node)
@@ -2425,11 +2441,15 @@ func _make_gate(g: Dictionary) -> void:
 	elif not g["city"]:
 		col = Color(0.22, 0.68, 1.0)
 		acc = Color(0.55, 0.48, 1.0)
+	if g.has("col"):
+		col = g["col"]
+		acc = (g["col"] as Color).lerp(Color.WHITE, 0.45)
+		wild = not g.get("exit", false)
 	var to_hub: Vector3 = hub - (g["pos"] as Vector3)
 	root.rotation.y = atan2(to_hub.x, to_hub.z)
 	Monument.gate(root, col, acc, bool(g["locked"]), quality, wild)
 	var label := Label3D.new()
-	label.text = (Bridge.t("Terkunci") + " · " if g["locked"] else Bridge.t("Portal keluar") + " · " if g.get("exit", false) else "") + Areas.display_name(g["id"]) + ("\n" + Bridge.t("Belum ditaklukkan") if wild else "")
+	label.text = (Bridge.t("Terkunci") + " · " if g["locked"] else Bridge.t("Portal keluar") + " · " if g.get("exit", false) else "") + Areas.display_name(g["id"]) + ("\n" + str(g["sub"]) if g.has("sub") else "\n" + Bridge.t("Belum ditaklukkan") if wild else "")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.font_size = 96
 	label.pixel_size = 0.012

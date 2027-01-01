@@ -625,11 +625,12 @@ static func gate(root: Node3D, col: Color, accent: Color, locked: bool, q: int, 
 			rb.add(gem(0.11 if i % 2 else 0.16, 0.40 if i % 2 else 0.62), _at(c + Vector3(0, 0, z), Basis(Vector3.BACK, a - PI * 0.5)), light)
 	rb.flush(spin)
 	_fx(root, _disc(gr * 1.01), smat(PORTAL, {"col": col, "accent": accent, "speed": 0.35 if locked else 2.4 if wild else 1.0}), _at(Vector3(0, cy, 0), Basis(Vector3.RIGHT, PI * 0.5))).name = "Vortex"
+	var red := col.r > 0.95 and col.g < 0.15
 	if wild:
 		for s in [[1.38, 0.55, -1.5], [1.75, -0.55, 1.1]]:
-			_fx(root, _disc(gr * float(s[0])), smat(PORTAL, {"col": Color(0.35, 0.02, 0.05), "accent": col, "speed": s[2]}), _at(Vector3(0, cy, s[1]), Basis(Vector3.RIGHT, PI * 0.5))).name = "Wind"
+			_fx(root, _disc(gr * float(s[0])), smat(PORTAL, {"col": Color(0.35, 0.02, 0.05) if red else col.darkened(0.7), "accent": col, "speed": s[2]}), _at(Vector3(0, cy, s[1]), Basis(Vector3.RIGHT, PI * 0.5))).name = "Wind"
 		for i in 5:
-			_fx(root, _helix(5.2 + i * 0.5, 10.0 + i * 2.2, 2.6 + i * 0.3, 0.62), smat(WIND, {"col": Color(1.0, 0.03, 0.02) if i % 2 else Color(1.0, 0.16, 0.04), "phase": i * 0.23, "pale": 0.0}), _at(Vector3(0, 0.2, 0), Basis(Vector3.UP, i * TAU / 5.0))).name = "Wind"
+			_fx(root, _helix(5.2 + i * 0.5, 10.0 + i * 2.2, 2.6 + i * 0.3, 0.62), smat(WIND, {"col": (Color(1.0, 0.03, 0.02) if i % 2 else Color(1.0, 0.16, 0.04)) if red else (col if i % 2 else accent), "phase": i * 0.23, "pale": 0.0}), _at(Vector3(0, 0.2, 0), Basis(Vector3.UP, i * TAU / 5.0))).name = "Wind"
 	_fx(root, _disc(3.1), smat(RUNE, {"col": col}), _at(Vector3(0, 0.19, 0)))
 	var h := 150.0
 	var beam := CylinderMesh.new()
@@ -644,7 +645,7 @@ static func gate(root: Node3D, col: Color, accent: Color, locked: bool, q: int, 
 	if locked:
 		return
 	for i in 3:
-		_fx(root, _helix(3.5 - i * 0.25, 7.5 + i * 1.6, 1.6 + i * 0.35, 0.42), smat(WIND, {"col": Color(1.0, 0.05, 0.03) if wild else accent, "phase": i * 0.37, "pale": 0.0 if wild else 0.35}), _at(Vector3(0, 0.3, 0), Basis(Vector3.UP, i * TAU / 3.0))).name = "Wind"
+		_fx(root, _helix(3.5 - i * 0.25, 7.5 + i * 1.6, 1.6 + i * 0.35, 0.42), smat(WIND, {"col": (Color(1.0, 0.05, 0.03) if red else col) if wild else accent, "phase": i * 0.37, "pale": 0.0 if wild else 0.35}), _at(Vector3(0, 0.3, 0), Basis(Vector3.UP, i * TAU / 3.0))).name = "Wind"
 	if q >= 1:
 		var sp := CPUParticles3D.new()
 		sp.amount = 26

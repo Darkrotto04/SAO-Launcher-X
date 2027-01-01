@@ -283,6 +283,17 @@ class CharacterRepository(context: Context) {
         store.edit { it[KEY_EXP] = ((it[KEY_EXP] ?: 0L) - amount.coerceAtLeast(0L)).coerceAtLeast(0L) }
     }
 
+    /** Mati di event dunia: turun satu level (paling rendah LV 10), EXP kembali ke setengah. Poin stat yang sudah didapat tetap. */
+    suspend fun loseLevel() {
+        store.edit { prefs ->
+            val lv = prefs[KEY_LEVEL] ?: 1
+            if (lv <= 10) { prefs[KEY_EXP] = 0L; return@edit }
+            prefs[KEY_PEAK] = maxOf(prefs[KEY_PEAK] ?: 0, lv)
+            prefs[KEY_LEVEL] = lv - 1
+            prefs[KEY_EXP] = CharacterState.expForLevel(lv - 1) / 2
+        }
+    }
+
     suspend fun addCol(amount: Long) {
         store.edit { it[KEY_COL] = ((it[KEY_COL] ?: 0L) + amount).coerceAtLeast(0L) }
     }
@@ -1565,7 +1576,8 @@ class CharacterRepository(context: Context) {
             exp -= CharacterState.expForLevel(level) * mul
             level++
             gained++
-            points += CharacterState.pointsFor(level)
+            // level yang pernah hilang karena mati di event dunia tidak memberi poin dua kali
+            if (level > (prefs[KEY_PEAK] ?: 0)) points += CharacterState.pointsFor(level)
         }
         if (level >= CharacterState.MAX_LEVEL) exp = 0
         prefs[KEY_LEVEL] = level
@@ -1765,6 +1777,7 @@ class CharacterRepository(context: Context) {
         val KEY_FORGE_PTS = longPreferencesKey("forge_points")
         val KEY_CRAFT_EXP = intPreferencesKey("craft_exp")
         val KEY_COOK_EXP = intPreferencesKey("cook_exp")
+        val KEY_PEAK = intPreferencesKey("peak_level")
         val KEY_STALL = stringPreferencesKey("stall")
         val KEY_RING = intPreferencesKey("space_ring")
         val KEY_RING_IN = stringPreferencesKey("space_ring_items")
