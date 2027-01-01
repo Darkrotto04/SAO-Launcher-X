@@ -3,8 +3,11 @@ extends RefCounted
 ## dan busur di ujungnya. Semua punya cahaya di tangan yang memegang. +8 putih kebiruan, +9 putih ke jingga, +10 merah.
 
 const FROM := 8
-const COL := {8: Color(0.36, 0.68, 1.0), 9: Color(1.0, 0.34, 0.0), 10: Color(1.0, 0.05, 0.03)}      # pendar luar
-const CORE := {8: Color(0.90, 0.97, 1.0), 9: Color(1.0, 0.86, 0.66), 10: Color(1.0, 0.42, 0.32)}       # inti
+const COL := {8: Color(0.36, 0.68, 1.0), 9: Color(1.0, 0.24, 0.0), 10: Color(1.0, 0.05, 0.03)}      # pendar luar
+const CORE := {8: Color(0.90, 0.97, 1.0), 9: Color(1.0, 0.76, 0.48), 10: Color(1.0, 0.42, 0.32)}       # inti
+
+## makin tinggi tingkatnya, makin terang dan makin besar: [terang, ukuran cahaya tangan/ujung, lebar pita mata tajam (m)]
+const POWER := {8: [0.85, 1.0, 0.040], 9: [1.25, 1.30, 0.058], 10: [1.75, 1.65, 0.080]}
 
 static var _mats := {}
 static var _quad: QuadMesh
@@ -15,6 +18,7 @@ const SHADER := "shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec4 col : source_color = vec4(1.0);
 uniform vec4 core_col : source_color = vec4(1.0);
+uniform float gain = 1.0;
 varying float seed;
 void vertex() {
 	// selalu menghadap kamera; ukuran dalam meter, tidak ikut skala tangan
@@ -35,7 +39,8 @@ void fragment() {
 	float core = exp(-r * r * 26.0) * 0.75;
 	float fade = smoothstep(1.0, 0.7, r);
 	ALBEDO = mix(col.rgb, core_col.rgb, clamp(core * 1.2 + star * 0.6, 0.0, 0.9));
-	ALPHA = clamp((halo + star + core) * fade, 0.0, 1.0);
+	ALBEDO *= max(gain, 1.0);
+	ALPHA = clamp((halo + star + core) * fade * min(gain, 1.25), 0.0, 1.0);
 }"
 
 static func _mat(lv: int) -> ShaderMaterial:
@@ -46,6 +51,7 @@ static func _mat(lv: int) -> ShaderMaterial:
 		m.shader = sh
 		m.set_shader_parameter("col", COL[lv])
 		m.set_shader_parameter("core_col", CORE[lv])
+		m.set_shader_parameter("gain", POWER[lv][0])
 		_mats[lv] = m
 	return _mats[lv]
 
@@ -53,6 +59,7 @@ const EDGE := "shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec4 col : source_color = vec4(1.0);
 uniform vec4 core_col : source_color = vec4(1.0);
+uniform float gain = 1.0;
 uniform float width = 0.05;
 void vertex() {
 	// NORMAL = arah mata pisau; pita selalu melebar menghadap kamera, lebarnya dalam meter
@@ -70,7 +77,8 @@ void fragment() {
 	float core = exp(-x * x * 55.0) * (0.42 + 0.30 * run);
 	float halo = pow(1.0 - x, 2.2) * (0.42 + 0.14 * run);
 	ALBEDO = mix(col.rgb, core_col.rgb, clamp(core, 0.0, 0.9));
-	ALPHA = clamp((core + halo) * ends, 0.0, 1.0);
+	ALBEDO *= max(gain, 1.0);
+	ALPHA = clamp((core + halo) * ends * min(gain, 1.25), 0.0, 1.0);
 }"
 
 static func _edge_mat(lv: int) -> ShaderMaterial:
@@ -81,7 +89,8 @@ static func _edge_mat(lv: int) -> ShaderMaterial:
 		m.shader = sh
 		m.set_shader_parameter("col", COL[lv])
 		m.set_shader_parameter("core_col", CORE[lv])
-		m.set_shader_parameter("width", 0.045 + 0.007 * (lv - FROM))
+		m.set_shader_parameter("gain", POWER[lv][0])
+		m.set_shader_parameter("width", POWER[lv][2])
 		_edge_mats[lv] = m
 	return _edge_mats[lv]
 
@@ -241,7 +250,7 @@ static func put(mi: MeshInstance3D, lv: int, form := "") -> void:
 	var tip := hi if absf(hi[ax]) >= absf(lo[ax]) else lo
 	var grip := Vector3.ZERO
 	grip[ax] = tip[ax] * 0.13
-	var k := 1.0 + 0.10 * (lv - FROM)
+	var k: float = POWER[lv][1]
 	var blade := nm.contains("Sword") or nm.contains("Axe") or nm.contains("Knife")
 	var pts := []
 	if nm.contains("Shield") or nm.contains("Orb") or nm.contains("orb") or nm.contains("Tome"):

@@ -73,8 +73,10 @@ static func _real_mat(tex: String, theme: String) -> ShaderMaterial:
 	m.set_shader_parameter("glow_amt", g.a * 1.6)
 	m.set_shader_parameter("keep", 0.75 if theme in ["STEEL", "IRON"] else 0.45 if theme == "T_COMMON" else 0.08)
 	# kayu, kulit, dan cat perisai ikut sedikit mewarnai sesuai namanya
-	m.set_shader_parameter("dye", Color.html(t[2]))
-	m.set_shader_parameter("dye_amt", 0.0 if theme in ["STEEL", "IRON", "T_COMMON"] else 0.75 if tex == "R_Kite_0" else 0.45)
+	# Epic: bidang besar (perisai, bilah bercat) tetap perak, ungu hanya di lilitan dan hiasan
+	var big := theme == "T_EPIC" and (tex.begins_with("R_Kite") or tex.begins_with("R_Round") or tex.begins_with("R_Demon"))
+	m.set_shader_parameter("dye", Color("a4abb8") if big else Color.html(t[2]))
+	m.set_shader_parameter("dye_amt", 0.0 if theme in ["STEEL", "IRON", "T_COMMON"] else 0.9 if big else 0.75 if tex == "R_Kite_0" else 0.45)
 	_mats[k] = m
 	return m
 
@@ -99,9 +101,9 @@ const THEME := {
 	"SHADOW": ["2a2438", "8f6bff", "1a1622", "14101a", "8a4bff66"], "MOSS": ["5f6a4a", "a8c06a", "4b3a22", "3a2a1a", "7adf4a44"],
 	"HONEY": ["c08a1a", "ffd24a", "2a2018", "2a1c12", "ffb42a44"], "HOLY": ["d8dce6", "ffffff", "e0b34a", "4a3a5a", "ffe9a044"],
 	"SLIME": ["3a78d8", "a8e0ff", "2a4a8a", "20305a", "4aa8ff66"],
-	# tier barang: abu-abu, biru, ungu, emas, merah, putih-emas bercahaya (sama dengan bingkai di tas)
+	# tier barang: abu-abu, biru, perak beraksen ungu, emas, merah, putih-emas bercahaya
 	"T_COMMON": ["9aa2ac", "e6ebf0", "7c828c", "3b352e", "00000000"], "T_RARE": ["3a7fdc", "cfe6ff", "2f68b8", "22304a", "00000000"],
-	"T_EPIC": ["8a48dc", "e6ccff", "6f38b4", "2e1f45", "a45cff44"], "T_LEGENDARY": ["e39a24", "fff0b0", "c07a1c", "4a2f14", "ffb02a44"],
+	"T_EPIC": ["b4bcc9", "f4f6fb", "7440c0", "3c3b46", "a45cff18"], "T_LEGENDARY": ["e39a24", "fff0b0", "c07a1c", "4a2f14", "ffb02a44"],
 	"T_MYTH": ["cc2430", "ffa090", "a01824", "3a1418", "ff2a1a55"], "T_GOD": ["f4efdc", "ffffff", "f3ead0", "6a5630", "ffe9a088"],
 }
 ## Barang bertingkat punya nama diri (GearNames di Kotlin): kata depannya menentukan bentuk senjata dan motif zirah. Urutan = urutan kata depan.

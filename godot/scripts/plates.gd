@@ -1103,10 +1103,12 @@ static func mat(mk: String, c: Array, motif := 0) -> ShaderMaterial:
 		_shader.code = CODE
 	var p: Color = c[0]
 	var t: Color = c[1]
+	# pelat netral dengan hiasan berwarna (Epic): tepi kulit ikut memakai warna hiasan
+	var le := t if p.s < 0.15 and t.s > 0.5 else p.lightened(0.18)
 	var m := ShaderMaterial.new()
 	m.shader = _shader
 	var set_of: Array = {
-		"M": [0, p, t, 0.0055], "T": [0, t, t, 0.0], "L": [1, p.darkened(0.38).lerp(Color("4a3222"), 0.16), p.lightened(0.18), 0.0045], "N": [1, Color("4b3120"), Color("4b3120"), 0.0],
+		"M": [0, p, t, 0.0055], "T": [0, t, t, 0.0], "L": [1, p.darkened(0.38).lerp(Color("4a3222"), 0.16), le, 0.0045], "N": [1, Color("4b3120"), Color("4b3120"), 0.0],
 		"U": [7, p.darkened(0.40).lerp(Color("4a3222"), 0.14), t, 0.0045], "R": [2, Color("8d949e").lerp(p, 0.22), t, 0.006], "S": [3, p, t, 0.0055], "K": [6, p, t, 0.0045],
 		"C": [4, p.darkened(0.30), t, 0.0075], "F": [5, Color("8a7560").lerp(p, 0.15), p, 0.0], "G": [0, p, p, 0.0]}[mk]
 	m.set_shader_parameter("kind", set_of[0])

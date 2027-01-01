@@ -474,11 +474,11 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 
 ## Tier colours, helmets, Zarek (since v1.0.189)
 
-- Owner rule: gear is coloured by its tier (Common grey, Rare blue, Epic purple, Legendary gold, Myth red, God white with gold), the same as the bag frames. `weapons.theme_of` returns `T_<RARITY>`, `Armor.METAL`, `charview.tier_hat` (mage hat).
+- Owner rule: gear is coloured by its tier (Common grey, Rare blue, Epic silver with purple only as accent (since v1.0.191; frames and names stay purple), Legendary gold, Myth red, God white with gold), the same as the bag frames. `weapons.theme_of` returns `T_<RARITY>`, `Armor.METAL`, `charview.tier_hat` (mage hat).
   The item name only decides the weapon shape and the armour engraving (overrides the v1.0.188 notes on `NAMED` colours). Only a future custom dye chosen by the player may differ: `tone_of` keeps an empty colour field for it.
 - Hair is hidden while a closed helmet is worn (`vroid._show_hair`), also cat ears; the short hairline of the head mesh stays. Tiara and mage hat keep the hair. `vroid.plain(false)` respects hidden parts (the editor showed the helmet over the hair before).
 - `npcs.gd` `FIXED`: NPCs with a fixed place. Zarek stands on the pier of Hujung Galuh; before that his place was random, far in the north of the city.
-- Portrait `VERSION` is 7.
+- Portrait `VERSION` is 8 (since v1.0.191).
 
 ## Armour by weight, relaxed stance (since v1.0.189)
 
@@ -522,7 +522,7 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
   Enhanced gear is bound: it can be worn, melted or discarded, never sold, stored, auctioned or displayed. Starter gear cannot be enhanced. To +7 a failure only costs the price; from +8 on 1-3 stones are needed: ruby +14% each, a failure drops one level; opal +9% each, the level stays.
   Forge Points come from melting (rank squared x quality; 70% of the spent points come back).
 - Glow from +8 (owner rules 2027-01-01): `godot/scripts/aura.gd`. Swords, daggers and axes glow along the whole sharp edge (`_edges` finds it from the mesh outline, `_ribbon` draws a camera-facing strip), not at the tip. Staffs, maces and bows glow at the tip, orbs, tomes and shields in the centre.
-  The holding hand always has a clearly visible glow. Colours: +8 bluish white, +9 white to orange, +10 red. A new single-edged or curved weapon form may need a case in `_edges`.
+  The holding hand always has a clearly visible glow. Colours: +8 bluish white, +9 white to orange, +10 red; each level is brighter and larger (`POWER`). A new single-edged or curved weapon form may need a case in `_edges`.
 - Materials: `BagItems.monsterMaterial` lists several drops per monster (session `mats` = arrays); bosses drop more and can drop ruby/opal (`main.on_kill`). Gather nodes give a bonus by floor (`npcs.BONUS_ORE`). Ingredients are sold by the merchant. Pictures: `tools/goods_art.py` (`item_<id>`); a new good needs an entry there.
 - Meals are goods of kind `FOOD` (`food_*`, `drink_*`): one food and one drink buff at a time, shared with the bar menu (`player.buff_family`). Cooking: villa kitchen, or the MASAK button while sitting in a safe zone.
 - Private shop: `godot/scripts/stall.gd`. Sit down in a safe zone, button TOKOKU, put goods on display (12 places, price up to 130% of `AuctionHouse.value`), BUKA TOKO. Visitors are NPCs, one at a time; `WorkDesk.visit` decides the purchase (at most one per 8 s). Standing up closes it, the goods stay stored in the pref `stall`.

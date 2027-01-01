@@ -88,7 +88,7 @@ func set_hidden(hidden: Array) -> void:
 static func apply_hidden(m: Node3D, base_hide: Array, hidden: Array) -> void:
 	apply_gear(m, base_hide, gear_look(Bridge.session), hidden)
 
-const RARITY_COL := {"COMMON": Color(0.85, 0.88, 0.9), "RARE": Color(0.4, 0.75, 1.0), "EPIC": Color(0.75, 0.45, 1.0), "LEGENDARY": Color(1.0, 0.7, 0.2), "MYTH": Color(1.0, 0.35, 0.35), "GOD": Color(1.0, 0.95, 0.5)}
+const RARITY_COL := {"COMMON": Color(0.85, 0.88, 0.9), "RARE": Color(0.4, 0.75, 1.0), "EPIC": Color(0.84, 0.84, 0.94), "LEGENDARY": Color(1.0, 0.7, 0.2), "MYTH": Color(1.0, 0.35, 0.35), "GOD": Color(1.0, 0.95, 0.5)}
 const RARITY_RANK := {"COMMON": 0, "RARE": 1, "EPIC": 2, "LEGENDARY": 3, "MYTH": 4, "GOD": 5}
 const BODY_PARTS := ["_Body", "_ArmLeft", "_ArmRight", "_LegLeft", "_LegRight"]
 const WEAPON_HINTS := ["Sword", "Axe", "Staff", "Wand", "Crossbow", "Knife", "Spellbook", "Mace", "Hammer", "Whip"]

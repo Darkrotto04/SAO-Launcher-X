@@ -4,10 +4,10 @@ extends RefCounted
 ## Helm dan hiasannya dibentuk di sini lalu dipasang ke tulang kepala.
 
 const PARTS := ["HEAD", "ARMOR", "PAULDRON", "GLOVES", "BOOTS"]
-## warna logam & hiasan per kelangkaan: [pelat, hiasan, pendar hiasan]
+## warna logam & hiasan per kelangkaan: [pelat, hiasan, pendar hiasan]. Epic = perak dengan aksen ungu (permintaan pemilik: ungu tidak dominan)
 const METAL := {
 	"COMMON": [Color("8f98a6"), Color("5a4634"), 0.0], "RARE": [Color("3f80dc"), Color("d9e6f5"), 0.0],
-	"EPIC": [Color("8448d4"), Color("e9d8ff"), 0.15], "LEGENDARY": [Color("e09a28"), Color("fff2c9"), 0.3],
+	"EPIC": [Color("b9c0cc"), Color("7440c0"), 0.12], "LEGENDARY": [Color("e09a28"), Color("fff2c9"), 0.3],
 	"MYTH": [Color("c0222e"), Color("ffc8b8"), 0.4], "GOD": [Color("f4efdf"), Color("ffd24a"), 0.8],
 }
 const Weapons = preload("res://scripts/weapons.gd")
