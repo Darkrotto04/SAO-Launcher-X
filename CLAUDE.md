@@ -472,7 +472,7 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
   the edge is computed per pixel from the rest position. Skirts get the leg capsules each frame (`Outfit.legs`) so legs do not poke through, and always have leggings under them.
 - Portrait `VERSION` is 6.
 
-## Tier colours, helmets, Zarek (after v1.0.188)
+## Tier colours, helmets, Zarek (since v1.0.189)
 
 - Owner rule: gear is coloured by its tier (Common grey, Rare blue, Epic purple, Legendary gold, Myth red, God white with gold), the same as the bag frames. `weapons.theme_of` returns `T_<RARITY>`, `Armor.METAL`, `charview.tier_hat` (mage hat).
   The item name only decides the weapon shape and the armour engraving (overrides the v1.0.188 notes on `NAMED` colours). Only a future custom dye chosen by the player may differ: `tone_of` keeps an empty colour field for it.
@@ -480,7 +480,7 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - `npcs.gd` `FIXED`: NPCs with a fixed place. Zarek stands on the pier of Hujung Galuh; before that his place was random, far in the north of the city.
 - Portrait `VERSION` is 7.
 
-## Armour by weight, relaxed stance (after v1.0.188)
+## Armour by weight, relaxed stance (since v1.0.189)
 
 - `godot/scripts/plates.gd` builds body armour, pauldrons, gloves and boots by weight (replaces the shells cut from the body in `armor.gd`, which now only makes helmets and assembles the parts):
   LIGHT (leather: laced vest, studded + bandolier, long coat, fur collar), MEDIUM (mail + disc, scale, lamellar), HEAVY (plate, gothic fluted, bands, Surya emblem; with gorget, faulds, tassets, elbow and knee cops, thigh plates, sabatons), ROBE (tabards).
@@ -493,6 +493,8 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - Standing (`Idle`, `Idle_B`, `Unarmed_Idle`): `vroid._hang_goal` lets the arms hang beside the body, palms towards the thighs; `_arm_out` keeps them off thick armour.
 
 ## Last released
+
+- v1.0.189 (2027-01-01): **Armour models by weight (14 body armours), gear coloured by tier, hair hidden under helmets, relaxed arms when standing, waving flags with city emblems, Zarek at a fixed place on the pier.** See the sections above.
 
 - v1.0.188 (2027-01-01): **Own names and models for all tiered items, realistic weapons (also from the owner's Drive), 3D item pictures, item card with comparison, OPTIMIZE in the bag, radar chart, selectable clothes, 2x EXP text for Black Knight.** See the section above.
 
