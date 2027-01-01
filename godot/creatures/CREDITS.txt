@@ -1,7 +1,9 @@
 Creature models (all CC0 1.0, public domain dedication)
 
-dragon, wyvern (crystal-dragon, recoloured), griffin, phoenix, baby_dragon, unicorn, pegasus (unicorn + griffin wings):
+dragon, wyvern (crystal-dragon, recoloured), griffin, phoenix, baby_dragon, pegasus wings (from the griffin):
   Grab3D models from https://github.com/oosawak/cc0-monsters (commit 2e7d7170f86916bacc5e4198728c406f4210c9ce).
   Simplified, scaled and rigged by tools/make_creatures.py.
-wolf, fox, horse:
+wolf:
   "Ultimate Animated Animals" by Quaternius (https://quaternius.com), only Idle/Walk/Gallop/Attack kept.
+r_horse, r_pony, r_unicorn, r_pegasus, r_fox:
+  own work, sculpted and textured by code in tools/mobs_f1.py (BEASTS).

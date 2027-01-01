@@ -784,6 +784,29 @@ func _nav_clear(a: Vector2, b: Vector2) -> bool:
 	return true
 
 ## Rute dari from ke to yang mengitari rintangan. Kosong bila tidak ada rute sama sekali.
+## Sel terbuka terdekat di luar kantong kecil tempat [ia] berada; kosong bila [ia] di wilayah luas.
+func _nav_exits(ia: Vector2i) -> Array:
+	var seen := {ia: true}
+	var q: Array[Vector2i] = [ia]
+	var i := 0
+	while i < q.size():
+		if q.size() > 300:
+			return []
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = q[i] + d
+			if not seen.has(n) and _nav.is_in_boundsv(n) and not _nav.is_point_solid(n):
+				seen[n] = true
+				q.append(n)
+		i += 1
+	var out: Array = []
+	for z in range(-7, 8):
+		for x in range(-7, 8):
+			var n := ia + Vector2i(x, z)
+			if not seen.has(n) and _nav.is_in_boundsv(n) and not _nav.is_point_solid(n):
+				out.append(n)
+	out.sort_custom(func(a, b): return (a - ia).length_squared() < (b - ia).length_squared())
+	return out.slice(0, 8)
+
 func find_path(from: Vector3, to: Vector3) -> Array:
 	if _nav == null:
 		_nav_begin()
@@ -796,6 +819,14 @@ func find_path(from: Vector3, to: Vector3) -> Array:
 	if ib == fb and _nav_clear(a, b):
 		return [to]
 	var pts := _nav.get_point_path(ia, fb, true)
+	if not pts.is_empty() and pts[-1].distance_to(_nav.get_point_position(fb)) > NAV_CELL * 2.0:
+		# berdiri di kantong sel yang terpisah (sela pagar, sudut gerbang): mulai dari jalan terdekat di luarnya
+		for c in _nav_exits(ia):
+			var alt := _nav.get_point_path(c, fb, false)
+			if not alt.is_empty():
+				pts = alt
+				ia = c
+				break
 	if pts.is_empty():
 		return []
 	# luruskan: lompat ke titik terjauh yang terlihat langsung

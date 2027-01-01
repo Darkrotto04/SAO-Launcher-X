@@ -492,6 +492,20 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
   `town.banner`, `Nusa.umbul` and `world._hub_flags` all use it. Do not use the KayKit `flag_*` models again.
 - Standing (`Idle`, `Idle_B`, `Unarmed_Idle`): `vroid._hang_goal` lets the arms hang beside the body, palms towards the thighs; `_arm_out` keeps them off thick armour.
 
+## Sculpted monsters, living mounts, skill levels, Dark Requiem (since v1.0.190)
+
+- Monsters: `tools/make_mobs.py` (+ `tools/mobs_f1.py` for Floor 1 and the horses, `tools/sculpt.py` for surface detail) builds SDF bodies, decimates them, unwraps with xatlas and bakes `<name>_a.webp` (colour + AO) and
+  `_n.webp` (normal + roughness in blue) from the SDF. Needs `xatlas trimesh fast_simplification scikit-image scipy`. `make_mobs.py <out> [names]`; `make_mobs.py godot/creatures horse pony unicorn pegasus fox` writes `r_*`.
+  The `.webp.import` files are committed (VRAM compression). Every monster goes through `mob_rig.gd` (fur shells, slime, wing shaders); only the humanoid bosses (`boss_rig.gd`), the wolf and the dark elves differ. Do not build monsters from primitive meshes again.
+- Mount and pet motion is in `beast.gd` `_pose`: walk = tail straight back swinging sideways, run and flight = tail wave up and down, wings dip with the steps, neck stretched forward except when walking calmly, `_aim_tail` straightens curled tails (dragon, wyvern).
+- Auto-walk: `world.find_path` keeps away from water and walls (`NAV_TIGHT`), `in_water` includes the trench behind the canal lip, `_nav_exits` leaves small isolated pockets, `player._nav_unstick` / `_rescue` free a stuck player.
+  After changing a town or field layout, simulate `walk_to` to all gates and doors with `--fixed-fps 60` and count failures; only goals that are themselves on a rock or in a pond may fail.
+- Gear tiers 7-9 (`GearTiers`: LV 90, 115, 145; names 26-43 in `GearNames.FIRST` and `weapons.gd` `NAMED` / `TIER_AT`, keep in sync). Prices rise x2.2 per tier above 6. Cities of Floors 4-6 sell them.
+- Auction: `AuctionHouse.lots(now, level)` adds lots near the player's level (band of 10 levels), whatever floor he is on.
+- Skill level (1-4) changes the choreography: `skillfx.play` runs the basic one (`_choreo`) and `skilldance.gd` adds an encore per style (BLADE, MAGIC, BOW, SHADOW), ghosts of the body (`ghost`), and larger effects (`grow`). The encore takes its share of the damage from the
+  same total (`SHARE`), so all `hit(n)` parts of a skill must still add up to 1. A new skill only needs its entry in `_choreo`.
+- Dark Requiem (`BLACK_ROSE`, `skilldance.requiem`): dance, sword raised straight up (`vroid.lift`) under lightning, slam with `fissure` (cracked ground shader), `slabs`, ring of bolts.
+
 ## Last released
 
 - v1.0.189 (2027-01-01): **Armour models by weight (14 body armours), gear coloured by tier, hair hidden under helmets, relaxed arms when standing, waving flags with city emblems, Zarek at a fixed place on the pier.** See the sections above.
