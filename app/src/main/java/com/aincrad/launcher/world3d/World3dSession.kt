@@ -17,6 +17,7 @@ import com.aincrad.launcher.domain.model.iconFor
 import com.aincrad.launcher.domain.model.iconKey
 import com.aincrad.launcher.domain.model.jobLabel
 import com.aincrad.launcher.domain.model.nameFor
+import com.aincrad.launcher.domain.model.plus
 import com.aincrad.launcher.domain.model.offhandSword
 import com.aincrad.launcher.domain.model.scoreFor
 import com.aincrad.launcher.domain.model.twoHanded
