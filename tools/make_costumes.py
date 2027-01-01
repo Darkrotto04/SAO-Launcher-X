@@ -63,7 +63,7 @@ CFG = {
             "R_UpperLeg": (-.055, .555, .09), "R_LowerLeg": (-.07, .345, .105), "R_Foot": (-.075, .075, .065), "R_ToeBase": (-.075, .03, .125)},
         "head": [(0, .93, .08, .05), (-.07, .75, -.015, .018), (-.08, .68, -.03, .018), (-.095, .60, -.035, .018), (-.06, .82, .0, .015), (-.115, .52, -.035, .02)],
         "body": [(0, .83, .09, .02), (0, .84, .035, .02), (0, .75, .1, .06), (0, .75, .04, .05), (-.07, .8, .07, .03), (-.05, .62, .06, .04), (-.1, .45, .02, .03)], "prop": [],
-        "cloth": (.57, .052), "hair_loose": 1.0, "fingers": True, "tabard": (0., .03, .11)},
+        "cloth": (.57, .052), "tone": (.80, .74, .68), "hair_loose": 1.0, "fingers": True, "tabard": (0., .03, .11)},
     "mage": {
         "sex": "f", "j": {
             "Hips": (-.005, .53, .035), "Spine": (-.005, .575, .045), "Chest": (-.005, .635, .05), "UpperChest": (-.005, .70, .04), "Neck": (-.005, .765, .035), "Head": (-.005, .80, .045),
@@ -233,7 +233,7 @@ def skin_mask(c):
     return np.clip((L - 52) / 10, 0, 1) * np.clip((a - 1) / 4, 0, 1) * np.clip((24 - a) / 4, 0, 1) * np.clip((b - 3) / 4, 0, 1) * np.clip((34 - b) / 6, 0, 1)
 
 
-def match_skin(tex, uv, v, f, fp, head, name):
+def match_skin(tex, uv, v, f, fp, head, name, tone=(1, 1, 1)):
     """One skin colour for the whole figure: the face gets the colour of the chest, arms and legs."""
     from PIL import Image, ImageDraw, ImageFilter
     lin = lambda c: np.where(c > .04045, ((c + .055) / 1.055) ** 2.4, c / 12.92)
@@ -253,6 +253,7 @@ def match_skin(tex, uv, v, f, fp, head, name):
     k = np.clip(med[0][1] / med[1][1], .72, 1.3)
     soft = np.asarray(Image.fromarray(((il == 2) * sm * 255).astype("u1")).filter(ImageFilter.GaussianBlur(size[0] / 900)), float)[..., None] / 255
     out = lin(px) * (1 + (k - 1) * np.maximum(soft, ((il == 2) * sm)[..., None]))
+    out *= 1 + (np.array(tone) - 1) * ((il > 0) * sm)[..., None]            # skin that is too pale for the light of the game
     out = np.clip(np.where(out > .0031308, 1.055 * np.maximum(out, 1e-9) ** (1 / 2.4) - .055, out * 12.92), 0, 1)
     print(name, "face skin x", k.round(2))
     return Image.fromarray((out * 255).round().astype("u1"))
@@ -422,7 +423,7 @@ def build(name, folder, out):
     open(f"{out}/{name}.cos", "wb").write(gzip.compress(bytes(raw), 9, mtime=0)); info["size"] = len(raw)
     json.dump(info, open(f"{out}/{name}.json", "w"), separators=(",", ":"))
     mt = m.visual.material
-    tex = match_skin(tex, uv[:len(inv)], v, f[(f < len(inv)).all(1)], fp[(f < len(inv)).all(1)], J["Head"], name)
+    tex = match_skin(tex, uv[:len(inv)], v, f[(f < len(inv)).all(1)], fp[(f < len(inv)).all(1)], J["Head"], name, cfg.get("tone", (1, 1, 1)))
     if "lift" in cfg: tex = Image.fromarray(((np.asarray(tex, float) / 255) ** (1 / cfg["lift"]) * 255).astype("u1"))      # very dark textures
     tex.resize((2048, 2048), Image.LANCZOS).save(f"{out}/{name}_a.webp", quality=88)
     nt, orm = mt.normalTexture.convert("RGB").resize((1024, 1024), Image.LANCZOS), mt.metallicRoughnessTexture.convert("RGB").resize((1024, 1024), Image.LANCZOS)
