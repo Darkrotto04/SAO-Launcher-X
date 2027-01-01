@@ -3776,7 +3776,7 @@ func open_work(mode: String) -> void:
 
 ## Warna tulisan "+n".
 static func plus_col(n: int) -> Color:
-	return {8: Color(0.5, 0.85, 1.0), 9: Color(0.85, 0.62, 1.0), 10: Color(1.0, 0.72, 0.3)}.get(n, Color(1.0, 0.93, 0.7))
+	return {8: Color(0.72, 0.9, 1.0), 9: Color(1.0, 0.74, 0.42), 10: Color(1.0, 0.36, 0.3)}.get(n, Color(1.0, 0.93, 0.7))
 var _map_a := 1.0
 
 func _open_floors() -> int:
