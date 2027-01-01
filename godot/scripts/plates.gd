@@ -83,7 +83,8 @@ static func tuck_r(t: float) -> float:
 static var _tucked := {}
 
 ## Salinan mesh dengan ujung celana di bawah lutut dirapatkan ke betis, supaya masuk ke dalam sepatu.
-static func tuck(id: String, mesh: ArrayMesh, sk: Skeleton3D) -> ArrayMesh:
+## pants = betis tertutup celana panjang: kulitnya dikecilkan supaya tidak menembus kain.
+static func tuck(id: String, mesh: ArrayMesh, sk: Skeleton3D, pants: bool) -> ArrayMesh:
 	if _tucked.has(id):
 		return _tucked[id]
 	var kn := sk.get_bone_global_rest(sk.find_bone("J_Bip_L_LowerLeg")).origin
@@ -93,6 +94,7 @@ static func tuck(id: String, mesh: ArrayMesh, sk: Skeleton3D) -> ArrayMesh:
 		var arr := mesh.surface_get_arrays(s)
 		var mt := mesh.surface_get_material(s)
 		if mt == null or str(mt.resource_name) in ["Bottoms", "BodySkin"]:
+			var skin := mt != null and str(mt.resource_name) == "BodySkin"
 			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			for i in vs.size():
 				var p := vs[i]
@@ -103,7 +105,10 @@ static func tuck(id: String, mesh: ArrayMesh, sk: Skeleton3D) -> ArrayMesh:
 				var q := Vector2(p.x, p.z) - c
 				var l := q.length()
 				var lim := tuck_r(maxf(t, 0.0)) - 0.002
-				if l > lim:
+				if skin and pants:
+					q *= lerpf(minf(lim * 0.80 / maxf(l, 0.001), 0.90), 1.0, smoothstep(0.90, 1.0, t))
+					vs[i] = Vector3(c.x + q.x, p.y, c.y + q.y)
+				elif l > lim:
 					q *= lerpf(lim / l, 1.0, smoothstep(0.86, 1.0, t))
 					vs[i] = Vector3(c.x + q.x, maxf(p.y, ft.y - 0.03), c.y + q.y)
 			arr[Mesh.ARRAY_VERTEX] = vs

@@ -848,13 +848,15 @@ func _show_hair() -> void:
 
 ## Ujung celana masuk ke dalam sepatu zirah.
 func _tuck_in(on: bool) -> void:
+	var bt := str(look.get("bottom", "DEFAULT"))
+	var pants: bool = bt == "TROUSERS" or bt.begins_with("LONG") or (bt == "DEFAULT" and not _built.contains("body_f"))
 	for n in avatar.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if not str(mi.name) in ["Body", "Cloth_Bottom", "Cloth_Under"] or not (mi.mesh is ArrayMesh):
 			continue
 		if on and not mi.has_meta("full"):
 			mi.set_meta("full", mi.mesh)
-			mi.mesh = Armor.Plates.tuck("%s|%s|%s|%d" % [_built, body_type, mi.name, mi.mesh.get_instance_id()], mi.mesh, sk)
+			mi.mesh = Armor.Plates.tuck("%s|%s|%s|%s|%d" % [_built, body_type, mi.name, pants, mi.mesh.get_instance_id()], mi.mesh, sk, pants)
 		elif not on and mi.has_meta("full"):
 			mi.mesh = mi.get_meta("full")
 			mi.remove_meta("full")
