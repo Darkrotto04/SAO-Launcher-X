@@ -112,6 +112,9 @@ var nav_path: Array = []
 var nav_done: Callable
 var _nav_stuck := 0.0
 var _nav_retry := 0
+var _nav_side := 0.0      # belok sementara saat jalan otomatis tertahan (rad)
+var _nav_side_t := 0.0
+var _sunk_t := 0.0        # lama berada di tempat yang tidak bisa diinjak (misalnya kanal)
 var _chase_t := 0.0
 var _chase_path: Array = []
 var _nav_last := Vector3.ZERO
@@ -447,17 +450,18 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		else:
 			move = to2.normalized()
 			spd = RUN
+			# tertahan orang atau benda kecil: serong ke samping dulu
+			if _nav_side_t > 0.0:
+				_nav_side_t -= delta
+				move = move.rotated(Vector3.UP, _nav_side)
 			_nav_stuck += delta
-			if _nav_stuck > 1.2:
-				if _nav_last.distance_to(position) < 0.6:
-					# tersangkut: cari rute baru dari sini, setelah beberapa kali gagal lewati titik ini
-					_nav_retry += 1
-					if _nav_retry % 3 == 0 or nav_path.size() < 1:
-						nav_path.pop_front()
-					else:
-						nav_path = main.call("plan_path", position, nav_path[-1])
-				else:
+			if _nav_stuck > 0.45:
+				if _nav_last.distance_to(position) < 0.7:
+					_nav_unstick(move)
+				elif _nav_retry > 0 and _nav_last.distance_to(position) > 1.6:
 					_nav_retry = 0
+					if world.has_method("nav_calm"):
+						world.call("nav_calm")
 				_nav_stuck = 0.0
 				_nav_last = position
 	else:
@@ -470,6 +474,7 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		spd *= 1.35
 	moving = spd > 0.0 and move.length() > 0.01
 	if mount_node:
+		mount_node.set("hurry", 1.0 if spd > RUN * 1.02 or flying else 0.0)
 		mount_node.call("animate", delta, moving, 1.0 + mount_speed + (0.4 if dodge_t > 0.0 else 0.0))
 		# melompat: moncong naik saat lepas landas, turun saat mendarat
 		var tilt := clampf(-jump_v * 0.028, -0.26, 0.26) if airborne else 0.0
@@ -500,6 +505,16 @@ func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 		position.z = np.y
 		if dodge_t <= 0.0 and busy <= 0.0:
 			yaw = lerp_angle(yaw, atan2(move.x, move.z), clampf(delta * 14.0, 0.0, 1.0))
+	# terperosok ke kanal atau celah (terdorong, tersimpan di versi lama): naik sendiri setelah sebentar
+	if not flying and not airborne and world.has_method("safe_spot") and not world.call("open_for_player", position.x, position.z):
+		_sunk_t += delta
+		if _sunk_t > 0.7:
+			_sunk_t = 0.0
+			_rescue()
+			if not nav_path.is_empty():
+				nav_path = main.call("plan_path", position, nav_path[-1])
+	else:
+		_sunk_t = 0.0
 	var gy := _ground(position.x, position.z)
 	if _has_steps():
 		var top: float = world.call("perch_at", position.x, position.z, position.y)
@@ -539,6 +554,32 @@ const PROBE := 0.6        # jarak periksa di depan kaki (m)
 var _step_say := 0
 var _step_block := false
 var _perched := false     # berdiri di atas rintangan rendah (tembok, pagar, peti)
+
+## Jalan otomatis tidak maju: 1) serong kiri, 2) serong kanan, 3) rute lain yang menjauhi titik ini, 4) pindah ke tempat aman terdekat.
+func _nav_unstick(dir: Vector3) -> void:
+	_nav_retry += 1
+	if _nav_retry <= 2:
+		_nav_side = 1.0 if _nav_retry == 1 else -1.0
+		_nav_side_t = 0.5
+		return
+	var goal: Vector3 = nav_path[-1]
+	if world.has_method("nav_avoid"):
+		world.call("nav_avoid", position, dir)
+	if _nav_retry >= 6:
+		_nav_retry = 0
+		_rescue()
+	nav_path = main.call("plan_path", position, goal)
+
+## Angkat pemain ke tempat berdiri yang sah terdekat (terperosok atau terjepit).
+func _rescue() -> void:
+	if not world.has_method("safe_spot"):
+		return
+	var q: Vector3 = world.call("safe_spot", position)
+	position = Vector3(q.x, world.call("height_at", q.x, q.z), q.z)
+	airborne = false
+	jump_h = 0.0
+	jump_v = 0.0
+	fx.call("ring", position, Color(0.5, 0.85, 1.0), 2.0, 0.5)
 
 func _has_steps() -> bool:
 	return world.has_method("ground_at")
@@ -1596,7 +1637,7 @@ func _deal(m: Node3D, mul: float, force_crit := false, parts := 1.0) -> void:
 	var mdef: int = int(m.get("defense"))
 	var dmg := maxi(1, int((atk * (1.0 + buff_sum("atk")) * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if is_crit else 1.0) / parts))
 	var killed: bool = m.call("take_damage", dmg, is_crit, position)
-	var hp_at: Vector3 = m.position + Vector3(0, float(m.get("height")) * 0.6 + (2.2 if m.get("flying") else 0.0), 0)
+	var hp_at: Vector3 = m.position + Vector3(0, float(m.get("height")) * 0.6, 0)
 	fx.call("burst", hp_at, cdata["col"], 8, 4.0)
 	hit_spark(hp_at, Color(1.0, 0.85, 0.35) if is_crit else (cdata["col"] as Color).lightened(0.3))
 	if killed:

@@ -6,3 +6,5 @@ assets/
 !weapons/R_*.webp.import
 creatures/*.jpg
 scripts/*.uid
+!monsters/*.webp.import
+!creatures/r_*.webp.import

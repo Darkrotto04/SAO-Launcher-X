@@ -1,18 +1,20 @@
 extends Node3D
-## Makhluk tunggangan dan pet di dunia 3D. Model ada di res://creatures (CC0, lihat CREDITS.txt):
-## naga, wyvern, griffin, phoenix, bayi naga, unicorn, pegasus diberi rangka oleh tools/make_creatures.py dan
-## dianimasikan di sini (jalan, diam, kepak, terbang); kuda, serigala, rubah memakai animasi Quaternius.
-## Peri, slime, dan burung hantu dibentuk langsung di skrip ini.
+## Makhluk tunggangan dan pet di dunia 3D. Model ada di res://creatures (lihat CREDITS.txt): naga, wyvern, griffin,
+## phoenix, bayi naga (Grab3D, CC0) diberi rangka oleh tools/make_creatures.py; kuda, poni, unicorn, pegasus, rubah
+## (r_*.glb) dipahat sendiri oleh tools/mobs_f1.py; serigala dari tools/make_wolf.py. Semua selain serigala
+## dianimasikan di sini: jalan, lari, diam, kepak, terbang, ekor. Slime dan burung hantu memakai mob_rig.gd.
 
+const MobRig = preload("res://scripts/mob_rig.gd")
 const DIR := "res://creatures/"
 ## file, skala tunggangan, tinggi duduk, letak pinggul penunggang (z, + = ke arah leher), tinggi model; ukuran di ruang model
 const RIG := {
 	"DRAGON": ["dragon", 1.24, 3.46, 0.3, 6.0], "WYVERN": ["wyvern", 0.65, 3.78, 0.17, 6.5],
-	"GRIFFIN": ["griffin", 0.86, 2.50, 0.1, 4.3], "UNICORN": ["unicorn", 0.72, 1.96, -0.08, 3.6],
-	"PEGASUS": ["pegasus", 0.74, 1.97, -0.12, 3.1], "PHOENIX": ["phoenix", 0.2, 3.4, 0.0, 7.5], "BABY": ["baby_dragon", 1.0, 0.5, 0.0, 1.0],
+	"GRIFFIN": ["griffin", 0.86, 2.50, 0.1, 4.3], "HORSE": ["r_horse", 1.04, 1.44, 0.08, 2.25], "PONY": ["r_pony", 0.86, 1.44, 0.08, 2.25],
+	"UNICORN": ["r_unicorn", 1.08, 1.44, 0.08, 2.5], "PEGASUS": ["r_pegasus", 1.10, 1.44, 0.02, 2.25], "FOX": ["r_fox", 1.0, 0.6, 0.0, 1.0],
+	"PHOENIX": ["phoenix", 0.2, 3.4, 0.0, 7.5], "BABY": ["baby_dragon", 1.0, 0.5, 0.0, 1.0],
 }
 ## file, tinggi (m), tinggi duduk (bagian dari tinggi), letak pinggul penunggang (m)
-const REAL := {"HORSE": ["horse", 2.15, 0.655, 0.19], "PONY": ["horse", 1.75, 0.655, 0.13], "WOLF": ["wolf", 1.95, 0.70, 0.28], "FOX": ["fox", 0.8, 0.6, 0.0]}
+const REAL := {"WOLF": ["wolf", 1.95, 0.70, 0.28]}
 ## Pose dasar beberapa model menoleh ke samping: koreksi yaw (derajat) agar kepala lurus ke depan.
 const STRAIGHT := {
 	"dragon": {"neck1": -20.0, "neck2": -28.0, "head": -32.0},
@@ -21,11 +23,6 @@ const STRAIGHT := {
 }
 ## tinggi pet (m)
 const PET_H := {"DRAGON": 0.85, "PHOENIX": 1.05, "WOLF": 0.85, "FOX": 0.75}
-## warna ulang bahan Quaternius per makhluk
-const RECOLOR := {
-	"PONY": {"Main": Color("a9713f"), "Main_Dark": Color("7d4f2a"), "Main_Light": Color("e6c79c"), "Hair": Color("f0dcb4")},
-}
-
 var kind := "HORSE"
 var body: Node3D
 var saddle := 1.1         # tinggi duduk penunggang (m)
@@ -51,6 +48,17 @@ var _look_t := 1.5
 var wings: Array = []     # [Node3D, sisi] untuk makhluk rakitan
 var tail: Node3D
 var pixie: Node3D = null      # peri bermodel anime (pixie.gd)
+var mob: Node3D = null        # slime dan burung hantu memakai rangka monster (mob_rig.gd)
+var hurry := 1.0              # 0 = jalan santai, 1 = lari (diisi penunggang)
+var graze := false            # merumput (kuda di kandang kota)
+var _grz := 0.0
+var _run := 0.0               # lari, dihaluskan
+var _gk := 0.0                # jenis langkah 0 jalan .. 1 derap, dihaluskan
+var _flap := 0.0              # fase kepakan
+var _wsk: Skeleton3D = null   # rangka sayap pegasus (model terpisah)
+var _wbone := {}
+static var _tips := {}        # ujung tulang ekor terakhir per model
+var _file := ""
 
 static func can_fly(k: String) -> bool:
 	return k in ["DRAGON", "WYVERN", "GRIFFIN", "PEGASUS"]
@@ -150,11 +158,15 @@ func _build_rig(key: String, pet: bool) -> bool:
 	saddle = float(r[2]) * sc
 	seat_z = float(r[3]) * sc
 	_fix = STRAIGHT.get(str(r[0]), {})
+	_file = str(r[0])
 	for n in inst.find_children("*", "Skeleton3D", true, false):
 		_skel = n as Skeleton3D
 	if _skel:
 		for i in _skel.get_bone_count():
 			_bone[_skel.get_bone_name(i)] = i
+		_measure_tail(inst)
+		if _file.begins_with("r_"):
+			_dress_own(inst)
 	if kind == "PHOENIX":
 		hover = 0.75
 		_glow(inst, Color(1.0, 0.45, 0.12), 0.35)
@@ -165,6 +177,47 @@ func _build_rig(key: String, pet: bool) -> bool:
 		l.position.y = 0.5
 		body.add_child(l)
 	return true
+
+## Model pahatan sendiri: bahan kulit panggangan, bulu rubah, dan sayap pegasus.
+func _dress_own(inst: Node3D) -> void:
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.extra_cull_margin = 1.0
+		for i in mi.mesh.get_surface_count():
+			if str(mi.mesh.surface_get_material(i).resource_name) == "Glow":
+				mi.set_surface_override_material(i, MobRig.glow_of(Color(0.95, 0.9, 1.0)))
+			else:
+				mi.set_surface_override_material(i, MobRig.skin_of(DIR + _file))
+		if _file == "r_fox":
+			MobRig.fur_on(mi, DIR + _file, Color.WHITE, 0.045, 330.0)
+	if kind != "PEGASUS":
+		return
+	# sayap berbulu diambil dari model lama; rangkanya ditempel di tulang dada yang baru
+	var old := _scene("pegasus")
+	if old == null:
+		return
+	for n in old.find_children("*", "Skeleton3D", true, false):
+		_wsk = n as Skeleton3D
+	for i in _wsk.get_bone_count():
+		_wbone[_wsk.get_bone_name(i)] = i
+	for n in old.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if not str(m.resource_name if m else "").begins_with("Wing"):
+				var hide := StandardMaterial3D.new()
+				hide.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				hide.albedo_color = Color(1, 1, 1, 0)
+				mi.set_surface_override_material(i, hide)
+	var at := BoneAttachment3D.new()
+	at.bone_name = "chest"
+	_skel.add_child(at)
+	at.add_child(old)
+	# pangkal sayap lama di ruang modelnya -> sisi punuk kuda baru
+	var k := 0.66
+	old.scale = Vector3.ONE * k
+	var root := _wsk.get_bone_global_rest(_wbone["wingL1"]).origin * k
+	old.position = Vector3(0, 1.40, 0.30) - Vector3(0, root.y, root.z) - _skel.get_bone_global_rest(_bone["chest"]).origin
 
 ## Tekstur ikut berpendar (api phoenix).
 func _glow(inst: Node, c: Color, e: float) -> void:
@@ -189,7 +242,6 @@ func _build_real(k: String, pet: bool) -> bool:
 	body.add_child(inst)
 	var aabb := AABB()
 	var first := true
-	var cols: Dictionary = RECOLOR.get(k, {})
 	for n in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var xf := Transform3D.IDENTITY
@@ -201,16 +253,6 @@ func _build_real(k: String, pet: bool) -> bool:
 		var bb: AABB = xf * mi.get_aabb()
 		aabb = bb if first else aabb.merge(bb)
 		first = false
-		for s in mi.mesh.get_surface_count():
-			var m := mi.mesh.surface_get_material(s) as BaseMaterial3D
-			if m and cols.has(m.resource_name):
-				m = m.duplicate()
-				m.albedo_color = cols[m.resource_name]
-				if str(m.resource_name).begins_with("Eyes"):
-					m.emission_enabled = true
-					m.emission = cols[m.resource_name]
-					m.emission_energy_multiplier = 1.6
-				mi.set_surface_override_material(s, m)
 	if k == "WOLF":
 		load("res://scripts/wolf.gd").dress(inst, "STORM" if pet else "SHADOW")
 	var h: float = float(PET_H.get(k, r[1])) if pet else float(r[1])
@@ -223,6 +265,8 @@ func _build_real(k: String, pet: bool) -> bool:
 	if real_anim:
 		for a in real_anim.get_animation_list():
 			real_anim.get_animation(a).loop_mode = Animation.LOOP_NONE if str(a) == "Attack" else Animation.LOOP_LINEAR
+		# dijalankan manual supaya ayunan ekor bisa ditambahkan di atas klip
+		real_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		_real_play("Idle")
 	return true
 
@@ -233,6 +277,14 @@ func _real_play(a: String) -> void:
 
 ## Makhluk kecil rakitan: peri, slime, burung hantu.
 func _build_small(k: String) -> void:
+	if k in ["SLIME", "OWL"]:
+		var MR = load("res://scripts/mob_rig.gd")
+		var id := "slime" if k == "SLIME" else "owl"
+		if MR.has(id):
+			mob = MR.build(id, 0.78 if k == "SLIME" else 0.72)
+			body.add_child(mob)
+			hover = 0.0 if k == "SLIME" else 1.15
+			return
 	match k:
 		"FAIRY":
 			hover = 0.85
@@ -320,6 +372,9 @@ func _build_small(k: String) -> void:
 				_part(tail, _sph(0.06, 12), dk, Vector3((c - 1) * 0.06, -0.09, -0.1), Vector3(0.9, 0, (c - 1) * -0.25), Vector3(0.7, 2.2, 0.35))
 
 func _rot(b: String, x: float, y := 0.0, z := 0.0) -> void:
+	if _wsk and b.begins_with("wing"):
+		_wsk.set_bone_pose_rotation(_wbone[b], Quaternion.from_euler(Vector3(x, y, z)))
+		return
 	var i: int = _bone.get(b, -1)
 	if i >= 0:
 		_skel.set_bone_pose_rotation(i, Quaternion.from_euler(Vector3(x, y, z)))
@@ -361,72 +416,186 @@ func animate(delta: float, is_moving: bool, fast := 1.0) -> void:
 	_t += delta
 	_strike = maxf(_strike - delta, 0.0)
 	moving = lerpf(moving, 1.0 if is_moving else 0.0, clampf(delta * 7.0, 0.0, 1.0))
+	_run = lerpf(_run, hurry if is_moving else 0.0, clampf(delta * 4.0, 0.0, 1.0))
+	_gk = move_toward(_gk, 1.0 if hurry > 0.5 else 0.0, delta * 3.0)
 	fly = move_toward(fly, 1.0 if fly_on else 0.0, delta * 2.0)
 	if real_anim:
+		var sp := 1.4
 		if _strike <= 0.0:
-			_real_play(("Gallop" if fast > 1.05 else "Walk") if is_moving else "Idle")
-			real_anim.speed_scale = clampf(fast, 0.8, 1.35) if is_moving else 1.0
-		else:
-			real_anim.speed_scale = 1.4
+			_real_play(("Gallop" if fast > 1.05 and hurry > 0.5 else "Walk") if is_moving else "Idle")
+			sp = clampf(fast, 0.8, 1.35) if is_moving else 1.0
+		real_anim.advance(delta * sp)
+	elif mob:
+		_pose_mob(delta, fast)
 	elif _skel:
 		_pose(delta, fast)
 	else:
 		_pose_small(is_moving, fast)
 
+## Panjang ruas ekor terakhir: titik kulit terjauh dari sendi ekor terakhir (sekali per model).
+func _measure_tail(inst: Node) -> void:
+	if _tips.has(_file):
+		return
+	var last := -1
+	for i in range(1, 8):
+		if _bone.has("tail%d" % i):
+			last = _bone["tail%d" % i]
+	if last < 0:
+		return
+	var at := _skel.get_bone_global_rest(last).origin
+	var far := 0.0
+	var tip := Vector3(0, -0.2, -1)
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.skin == null:
+			continue
+		var bind := -1
+		for k in mi.skin.get_bind_count():
+			if mi.skin.get_bind_bone(k) == last or str(mi.skin.get_bind_name(k)) == _skel.get_bone_name(last):
+				bind = k
+		for s in mi.mesh.get_surface_count():
+			var ar := mi.mesh.surface_get_arrays(s)
+			var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			var bs = ar[Mesh.ARRAY_BONES]
+			var ws = ar[Mesh.ARRAY_WEIGHTS]
+			if bs == null or ws == null or vs.is_empty():
+				continue
+			var per: int = (bs as PackedInt32Array).size() / vs.size() if bs is PackedInt32Array else 4
+			for v in range(0, vs.size(), 3):
+				for q in per:
+					if int(bs[v * per + q]) == bind and float(ws[v * per + q]) > 0.6:
+						var d := vs[v] - at
+						if d.length() > far:
+							far = d.length()
+							tip = d
+	_tips[_file] = tip
+
+## Arahkan rantai tulang: ruas ke-i menghadap dirs[i] di ruang badan, apa pun pose istirahatnya (ekor naga yang
+## aslinya melingkar menjadi lurus). mix 0..1 = seberapa jauh dari pose istirahat. Kembali tanpa apa-apa bila tulang tidak ada.
+func _aim_tail(dirs: Array) -> void:
+	var chain := []
+	for i in range(1, 8):
+		if _bone.has("tail%d" % i):
+			chain.append(_bone["tail%d" % i])
+	if chain.is_empty():
+		return
+	var prev := Quaternion.IDENTITY
+	for i in chain.size():
+		var r: Vector3 = _skel.get_bone_rest(chain[i + 1]).origin if i + 1 < chain.size() else _tips.get(_file, Vector3(0, -0.2, -1))
+		var d: Vector3 = dirs[mini(i, dirs.size() - 1)]
+		var g := Quaternion(r.normalized(), d.normalized()) if r.normalized().dot(d.normalized()) > -0.999 else Quaternion(Vector3.UP, PI)
+		_skel.set_bone_pose_rotation(chain[i], prev.inverse() * g)
+		prev = g
+
+func _tail_count() -> int:
+	var n := 0
+	while _bone.has("tail%d" % (n + 1)):
+		n += 1
+	return n
+
+func _pose_mob(delta: float, fast: float) -> void:
+	var st := sin(clampf(_strike / 0.7, 0.0, 1.0) * PI)
+	_gait += delta * (7.0 if kind == "SLIME" else 9.0) * clampf(fast, 0.8, 1.5)
+	mob.call("animate", _t, _gait, moving, st)
+	body.position.y = hover + (sin(_t * 1.7) * 0.07 if hover > 0.0 else 0.0)
+
 func _pose(delta: float, fast: float) -> void:
 	var small := _size < 0.6
-	_gait += delta * (12.0 if small else 8.5) * clampf(fast, 0.8, 1.5)
+	var big := kind in ["DRAGON", "WYVERN"] and not small
+	_gait += delta * (12.0 if small else lerpf(5.6, 8.6, _run)) * clampf(fast, 0.8, 1.5) * (0.8 if big else 1.0)
 	var ground := 1.0 - fly
 	var w := moving * ground
+	var run := _run * ground
+	var idle := 1.0 - moving
 	var br := sin(_t * 1.8)
 	var st := sin(clampf(_strike / 0.7, 0.0, 1.0) * PI)
 	var air := maxf(fly, 1.0 if kind == "PHOENIX" else 0.0)
-	# kaki: trot diagonal; di udara dilipat ke belakang
-	for lg in [["legFL", 0.0, 1.0], ["legHR", 0.0, -1.0], ["legFR", PI, 1.0], ["legHL", PI, -1.0]]:
-		var ph: float = _gait + float(lg[1])
-		var sw := -sin(ph) * 0.42 * w
-		var lift := maxf(0.0, cos(ph)) * 0.55 * w
-		var front: bool = float(lg[2]) > 0.0
-		# di udara: kaki depan ditarik ke dada (lutut maju, cakar terlipat), kaki belakang lurus ke belakang
-		_rot(str(lg[0]) + "1", sw + air * (-0.80 if front else 0.75), 0, 0)
-		_rot(str(lg[0]) + "2", lift + air * (1.85 if front else 0.40), 0, 0)
-	# badan & leher
-	var bob := absf(sin(_gait)) * 0.07 * w
-	var beat := _t * (11.0 if small else 4.2)
+	_cruise = lerpf(_cruise, moving * fly, clampf(delta * 2.5, 0.0, 1.0))
+	var hang := fly - _cruise     # terbang diam di tempat: kepala mendongak
+	# kepakan: cepat saat menanjak / melayang diam, lebih tenang saat melaju dan sesekali meluncur
+	var glide := smoothstep(0.55, 0.95, sin(_t * 0.55)) * _cruise
+	_flap += delta * (11.0 if small else lerpf(4.9, 3.9, _cruise)) * (1.0 - glide * 0.75)
+	var beat := _flap
+	# kaki: jalan empat ketukan, lari berderap (pasangan depan dan belakang hampir serempak); di udara dilipat
+	var amp := lerpf(0.34, 0.60 if not big else 0.46, _gk) * w
+	for lg in [["legHL", 0.0, 0.0, -1.0], ["legFL", PI * 0.5, 2.9, 1.0], ["legHR", PI, 0.5, -1.0], ["legFR", PI * 1.5, 3.4, 1.0]]:
+		var ph: float = _gait + lerpf(float(lg[1]), float(lg[2]), _gk)
+		var front: bool = float(lg[3]) > 0.0
+		var sw := -sin(ph) * amp
+		var lift := maxf(0.0, cos(ph)) * lerpf(0.62, 1.0, _gk) * w
+		# di udara: kaki depan ditarik ke dada, kaki belakang lurus ke belakang, keduanya ikut terayun kepakan
+		var dang := sin(beat - 1.2 + (0.5 if front else 0.0)) * 0.09 * air
+		_rot(str(lg[0]) + "1", sw - lift * (0.28 if front else 0.20) + air * (-0.80 if front else 0.75) + dang, 0, 0)
+		_rot(str(lg[0]) + "2", lift + air * (1.85 if front else 0.40) + dang * 1.4, 0, 0)
+		# ruas ketiga (kuda, rubah): kuku depan menekuk ke belakang saat diangkat, tumit belakang melipat ke depan
+		_rot(str(lg[0]) + "3", lift * (0.75 if front else -0.95) + air * (0.5 if front else 0.15) + (-maxf(0.0, sin(ph)) * 0.25 * w if front else maxf(0.0, sin(ph)) * 0.18 * w), 0, 0)
+	# badan: naik-turun mengikuti langkah; saat lari dada dan pinggul menekuk bergantian; di udara terangkat tiap kepakan turun
+	var gal := sin(_gait + 0.4)
+	var bob := lerpf(absf(sin(_gait)) * 0.035, absf(gal) * 0.10, _gk) * w
 	var hip: int = _bone.get("hips", -1)
 	if hip >= 0:
 		var rp := _skel.get_bone_rest(hip).origin
-		_skel.set_bone_pose_position(hip, rp * (1.0 + 0.004 * br) + Vector3(0, bob - cos(beat) * 0.10 * air, 0))
-		_rot("hips", -0.10 * fly * moving + sin(_gait * 2.0) * 0.02 * w - st * 0.12)
-	_rot("spine", 0, sin(_gait) * 0.03 * w)
-	_rot("chest", 0.01 * br, -sin(_gait) * 0.03 * w)
+		_skel.set_bone_pose_position(hip, rp * (1.0 + 0.004 * br) + Vector3(0, bob - cos(beat) * (0.13 - 0.05 * _cruise) * air * rp.y * 0.5, 0))
+		_rot("hips", -0.10 * _cruise + sin(beat - 0.6) * 0.045 * air + gal * 0.07 * run + sin(_gait * 2.0) * 0.012 * (w - run) - st * 0.12, 0, sin(_gait) * 0.025 * (w - run))
+	_rot("spine", -gal * 0.05 * run - sin(beat - 1.0) * 0.03 * air, sin(_gait) * 0.03 * (w - run))
+	_rot("chest", 0.01 * br - gal * 0.06 * run - sin(beat - 1.4) * 0.03 * air, -sin(_gait) * 0.03 * (w - run))
 	_glance(delta)
-	_cruise = lerpf(_cruise, moving * fly, clampf(delta * 2.5, 0.0, 1.0))
-	var hang := fly - _cruise     # terbang diam di tempat: kepala mendongak
-	var sway := sin(_t * 0.6) * 0.03 * (1.0 - moving)
-	# melaju: leher menjulur ke depan dan kepala tetap datar
+	# leher: santai tegak saat diam dan jalan pelan; lari dan terbang melaju menjulur ke depan, kepala tetap datar
+	var fwd := maxf(_cruise, run * (0.62 if kind in ["UNICORN", "PEGASUS", "GRIFFIN", "HORSE", "PONY"] else 0.25 if kind == "FOX" else 0.72))
+	var nod := sin(_gait * 2.0) * 0.045 * (w - run) + sin(_gait - 0.5) * 0.085 * run + sin(beat - 1.8) * 0.03 * air
+	var sway := sin(_t * 0.6) * 0.03 * idle
 	var acc := _yaw_fix("neck1")
-	_rot_neck("neck1", 0.025 * br + sin(_gait * 2.0) * 0.05 * w + 0.55 * _cruise - 0.06 * hang + st * 0.35, _yaw_fix("neck1") + _look * 0.3 + sway, 0.0, 0.0)
-	_rot_neck("neck2", 0.02 * br + 0.40 * _cruise - 0.10 * hang + st * 0.2, _yaw_fix("neck2") + _look * 0.35 + sway, 0.0, acc)
+	var two := _bone.has("neck2")
+	var eq := _file.begins_with("r_")
+	_grz = lerpf(_grz, 1.0 if graze and not moving > 0.2 else 0.0, clampf(delta * 1.2, 0.0, 1.0))
+	nod += _grz * sin(_t * 3.2) * 0.05
+	var n1 := _grz * 0.95 + (0.36 if eq else 0.55 if two else 0.62) * fwd
+	var n2 := _grz * 0.55 + (0.22 if eq else 0.40) * fwd
+	_rot_neck("neck1", 0.025 * br + nod + n1 - 0.06 * hang + st * 0.35, _yaw_fix("neck1") + _look * 0.3 + sway, 0.0, 0.0)
+	_rot_neck("neck2", 0.02 * br + nod * 0.6 + n2 - 0.10 * hang + st * 0.2, _yaw_fix("neck2") + _look * 0.35 + sway, 0.0, acc)
 	acc += _yaw_fix("neck2")
-	_rot_neck("head", -0.03 * br - 0.70 * _cruise - 0.32 * hang - st * 0.25 + absf(_look) * 0.08, _yaw_fix("head") + _look * 0.45, _look * 0.10, acc)
-	for i in 5:
-		var a := 0.07 + 0.05 * moving
-		_rot("tail%d" % (i + 1), sin(beat * 0.5 - i * 0.7) * 0.06 * air, sin(_t * (1.4 + 2.2 * moving) - i * 0.8) * a)
-	# sayap: di darat terlipat naik & bernapas, di udara terbuka lebar dan mengepak
+	_rot_neck("head", -0.03 * br - nod * 0.9 - (n1 + (n2 if two else 0.0) - _grz * 1.1) * 0.74 - 0.32 * hang - st * 0.25 + absf(_look) * 0.08, _yaw_fix("head") + _look * 0.45, _look * 0.10, acc)
+	# ekor: diam = menjuntai dan berayun pelan; jalan = lurus ke belakang, kiri-kanan; lari dan terbang = gelombang naik-turun
+	var n := _tail_count()
+	if n > 0:
+		var horse := kind in ["UNICORN", "PEGASUS", "HORSE", "PONY"]
+		var dirs := []
+		for i in n:
+			var u := float(i) / maxf(n - 1, 1)
+			var k := 0.35 + 0.65 * u
+			var side := sin(_t * (1.3 + 1.5 * moving) - i * 0.75) * (0.22 * idle + 0.34 * (moving - run) * ground + 0.16 * run + 0.10 * air) * k
+			side += sin(_gait - i * 0.8) * 0.10 * (w - run) * k
+			var wave := sin(_gait - 0.6 - i * 0.85) * 0.26 * run * k + sin(_gait * 2.0 - i * 0.8) * 0.06 * (w - run) * k + sin(beat - 1.5 - i * 0.85) * (0.30 if not small else 0.22) * air * k
+			# kemiringan dasar (rad, + = naik): ekor kuda jatuh ke bawah, naga dan griffin setengah menggantung
+			var droop := lerpf(-0.95, -1.25, u) if horse else lerpf(-0.50, -0.12, u) if kind != "PHOENIX" else -0.35
+			var trail := lerpf(-0.10, -0.42, u) if horse else lerpf(-0.16, 0.06, u)
+			var el := lerpf(lerpf(droop, droop * 0.92 if horse else trail, w), trail, maxf(run, air)) + wave + 0.03 * br * k
+			dirs.append(Vector3(sin(side) * cos(el), sin(el), -cos(side) * cos(el)))
+		_aim_tail(dirs)
+	# sayap: di darat terlipat, tetapi ikut terangkat dan turun tiap langkah; di udara terbuka lebar dan mengepak
 	var flap := sin(beat)
-	var flap2 := sin(beat - 0.9)
+	var flap2 := sin(beat - 0.95)
+	var tame := 1.0 - glide * 0.8
 	var open := (0.52 if kind != "PHOENIX" else 0.1)
+	var wf := 1.0 if big else 1.7
+	var step := (sin(_gait * 2.0 - 0.5) * 0.085 * (w - run) + sin(_gait - 0.9) * 0.20 * run) * wf
+	var step2 := (sin(_gait * 2.0 - 1.4) * 0.07 * (w - run) + sin(_gait - 1.9) * 0.17 * run) * wf
+	var ruffle := _ruffle() * idle * ground
 	for sd in [["L", 1.0], ["R", -1.0]]:
 		var s: float = sd[1]
-		var z1 := (0.035 * br + sin(_gait * 2.0) * 0.03 * w) * (1.0 - air) + (-open + flap * 0.46) * air + st * 0.25
-		var z2 := (0.03 * br) * (1.0 - air) + ((0.55 if kind != "PHOENIX" else 0.0) + flap2 * 0.34) * air + st * 0.3
-		_rot("wing%s1" % sd[0], 0.10 * cos(beat) * air, 0, s * z1)
-		_rot("wing%s2" % sd[0], 0.06 * cos(beat) * air, 0, s * z2)
+		var z1 := (0.045 * br + step + 0.10 * run + ruffle * 0.35) * (1.0 - air) + (-open + flap * 0.52 * tame + glide * 0.12) * air + st * 0.25
+		var z2 := (0.035 * br + step2 + ruffle * 0.25) * (1.0 - air) + ((0.55 if kind != "PHOENIX" else 0.0) + flap2 * 0.40 * tame - glide * 0.10) * air + st * 0.3
+		_rot("wing%s1" % sd[0], 0.16 * cos(beat) * air * tame, 0, s * z1)
+		_rot("wing%s2" % sd[0], 0.12 * cos(beat - 0.9) * air * tame, 0, s * z2)
 	body.position.y = hover + (sin(_t * 1.7) * 0.07 if hover > 0.0 else 0.0)
 	if small and kind == "DRAGON":
 		body.position.y += absf(sin(_gait * 0.8)) * 0.16 * moving   # bayi naga melompat kecil
 	body.position.z = st * 0.35 * (0.5 if small else 1.0)
+
+## Sesekali mengibaskan sayap saat diam.
+func _ruffle() -> float:
+	var q := fposmod(_t, 9.0)
+	return sin(q * 16.0) * sin(q / 1.1 * PI) if q < 1.1 else 0.0
 
 func _pose_small(is_moving: bool, fast: float) -> void:
 	var st := sin(clampf(_strike / 0.7, 0.0, 1.0) * PI)

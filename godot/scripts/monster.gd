@@ -1,6 +1,6 @@
 extends Node3D
-## Monster dunia 3D. Kobold & kepala suku memakai model tengkorak KayKit (beranimasi),
-## babi/slime/serigala/tawon/treant dibangun dari primitif dengan animasi prosedural.
+## Monster dunia 3D. Sebagian boss Floor 1 memakai boss_rig.gd,
+## monster lain dari mob_rig.gd (model pahatan bertekstur), serigala dari wolf.gd, peri gelap dari vroid.gd.
 ## AI: diam/berkeliaran → kejar → serang (ayunan) → kembali ke wilayah; boss memakai skill area bertelegraf.
 
 const Chars = preload("res://scripts/chars.gd")
@@ -35,7 +35,6 @@ var respawn_in := 0.0
 var wander_t := 0.0
 var wander_to := Vector3.ZERO
 var enraged := false
-var flying := false
 var phase := 0.0
 var walk_amt := 0.0
 var engaged := false
@@ -61,8 +60,8 @@ var name_label: Label3D
 
 ## kecepatan, jari-jari, tinggi (m) per jenis
 const BODY := {
-	"boar": [4.6, 0.9, 1.2], "slime": [3.2, 0.8, 1.0], "wolf": [6.0, 0.9, 1.2], "hornet": [5.0, 0.7, 1.0],
-	"treant": [2.8, 1.1, 2.6], "kobold": [4.4, 0.6, 1.75], "chief": [4.0, 0.8, 2.2],
+	"boar": [4.6, 0.8, 1.35], "slime": [3.2, 0.8, 1.15], "wolf": [6.0, 0.9, 1.2], "hornet": [5.0, 0.7, 1.95],
+	"treant": [2.8, 0.9, 2.6], "kobold": [4.4, 0.6, 1.70], "chief": [4.0, 0.8, 2.15],
 	"bull": [6.2, 1.0, 1.95], "toad": [4.2, 0.85, 1.25], "lizard": [4.6, 0.95, 1.15], "scorpion": [5.0, 1.0, 1.9], "taurus": [5.0, 0.75, 2.35], "taurus_king": [5.2, 0.8, 2.6],
 	"nepenthes": [3.0, 0.9, 2.2], "wisp": [5.2, 0.6, 1.9], "spider": [5.8, 1.1, 1.5], "gargoyle": [5.4, 0.75, 2.15], "golem": [3.6, 1.1, 2.65], "dark_elf": [5.8, 0.55, 1.85], "nerius": [4.0, 1.1, 3.0],
 	"crab": [5.4, 1.05, 1.35], "jelly": [4.6, 0.75, 2.3], "turtle": [3.2, 1.15, 1.75], "sahagin": [5.8, 0.6, 2.05], "serpent": [6.0, 0.85, 2.4], "thalassa": [4.4, 1.3, 3.3],
@@ -70,7 +69,7 @@ const BODY := {
 	"wayang": [6.2, 0.75, 2.1], "garuda": [6.4, 0.85, 2.3], "lontar": [5.8, 0.75, 2.0], "pasir": [4.0, 1.2, 2.7], "buto": [4.6, 1.15, 2.7], "kala": [4.8, 1.35, 4.3],
 }
 ## Besar mini boss dan boss utama Floor 2-3 (kali ukuran biasa).
-const BIG := {"bull": [1.55, 2.2], "toad": [2.0, 2.8], "lizard": [1.9, 2.9], "scorpion": [1.6, 2.4], "taurus": [1.5, 2.3], "taurus_king": [1.5, 2.45], "nepenthes": [1.6, 2.3], "wisp": [1.7, 2.6],
+const BIG := {"boar": [2.5, 3.9], "slime": [2.8, 4.4], "hornet": [1.75, 2.7], "treant": [1.5, 2.2], "kobold": [1.5, 2.2], "chief": [1.4, 2.1], "bull": [1.55, 2.2], "toad": [2.0, 2.8], "lizard": [1.9, 2.9], "scorpion": [1.6, 2.4], "taurus": [1.5, 2.3], "taurus_king": [1.5, 2.45], "nepenthes": [1.6, 2.3], "wisp": [1.7, 2.6],
 	"spider": [1.8, 2.8], "gargoyle": [1.6, 2.3], "golem": [1.5, 2.2], "dark_elf": [1.4, 2.0], "nerius": [1.6, 2.7],
 	"crab": [2.0, 2.9], "jelly": [1.6, 2.4], "turtle": [1.8, 2.6], "sahagin": [1.5, 2.2], "serpent": [1.7, 2.6], "thalassa": [1.6, 2.6],
 	"komodo": [1.7, 2.6], "arwah": [1.5, 2.2], "banaspati": [1.6, 2.3], "magma": [1.5, 2.1], "dwarapala": [1.4, 2.0], "malvegar": [1.4, 2.2],
@@ -82,7 +81,9 @@ render_mode unshaded, cull_disabled, depth_test_disabled, shadows_disabled;
 uniform float fill = 1.0;
 uniform vec4 col : source_color = vec4(0.9, 0.2, 0.2, 1.0);
 void vertex() {
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	// dekat kamera bilah dikecilkan supaya tidak menutupi layar
+	float near = clamp(-(VIEW_MATRIX * MODEL_MATRIX[3]).z / 9.0, 0.05, 1.0);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * near, INV_VIEW_MATRIX[1] * near, INV_VIEW_MATRIX[2] * near, MODEL_MATRIX[3]);
 }
 void fragment() {
 	float border = step(UV.x, 0.02) + step(0.98, UV.x) + step(UV.y, 0.12) + step(0.88, UV.y);
@@ -121,7 +122,6 @@ func setup(s: Dictionary, pos: Vector3, w: Node3D, f: Node3D, m: Node) -> void:
 	speed = dims[0]
 	radius = dims[1]
 	height = dims[2]
-	flying = mob == "hornet"
 	radius *= size
 	height *= size
 	if rank == 2:
@@ -138,39 +138,6 @@ func setup(s: Dictionary, pos: Vector3, w: Node3D, f: Node3D, m: Node) -> void:
 # Tubuh
 # ---------------------------------------------------------------------------
 
-func _mat(c: Color, rough := 0.8, emit := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = rough
-	m.rim_enabled = true
-	m.rim = 0.3
-	m.rim_tint = 0.4
-	if emit > 0.0:
-		m.emission_enabled = true
-		m.emission = c
-		m.emission_energy_multiplier = emit
-	return m
-
-func _part(key: String, mesh: PrimitiveMesh, mat: Material, pos: Vector3, parent: Node3D = null, sc := Vector3.ONE, rot := Vector3.ZERO) -> MeshInstance3D:
-	mesh.material = mat
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = pos
-	mi.scale = sc
-	mi.rotation = rot
-	(parent if parent else model_root).add_child(mi)
-	if key != "":
-		parts[key] = mi
-	return mi
-
-func _sphere(r: float, h := -1.0) -> SphereMesh:
-	var s := SphereMesh.new()
-	s.radius = r
-	s.height = r * 2.0 if h < 0.0 else h
-	s.radial_segments = 16
-	s.rings = 8
-	return s
-
 func _cyl(top: float, bot: float, h: float) -> CylinderMesh:
 	var c := CylinderMesh.new()
 	c.top_radius = top
@@ -180,9 +147,6 @@ func _cyl(top: float, bot: float, h: float) -> CylinderMesh:
 	c.rings = 1
 	return c
 
-func _cone(r: float, h: float) -> CylinderMesh:
-	return _cyl(0.001, r, h)
-
 func _build_body(size: float) -> void:
 	model_root = Node3D.new()
 	body.add_child(model_root)
@@ -191,7 +155,8 @@ func _build_body(size: float) -> void:
 	if mob == "dark_elf":
 		_build_elf()
 		return
-	if MobRig.has(mob):
+	# kepala suku kobold, golem, dan treant purba memakai badan boss_rig.gd; selain itu semua dari mob_rig.gd
+	if MobRig.has(mob) and not (rank > 0 and BossRig.has(bname)):
 		boss = MobRig.build(mob, height, bname if rank > 0 else "")
 		model_root.add_child(boss)
 		if rank > 0 or bool(stats.get("elite", false)):
@@ -202,29 +167,12 @@ func _build_body(size: float) -> void:
 		radius = height * 0.32
 		var bd: Dictionary = BossRig.build(bname, height)
 		boss = bd["root"]
-		flying = false
 		model_root.add_child(boss)
-		if str(boss.get("beast")) == "":
-			anim = bd["anim"]
-			_own_anim = bool(bd["own"])
-			_play(["Idle", "Idle_B"])
+		anim = bd["anim"]
+		_own_anim = bool(bd["own"])
+		_play(["Idle", "Idle_B"])
 		_aura()
 		return
-	if mob == "kobold" or mob == "chief":
-		var path := "res://assets/enemies/Skeleton_Rogue.glb" if mob == "kobold" and rank == 0 else "res://assets/enemies/Skeleton_Warrior.glb"
-		var d := Chars.load_model(path, [], height)
-		if d["root"]:
-			model_root.add_child(d["root"])
-			anim = d["anim"]
-			Chars.attach(d["root"], "handslot.r", "res://assets/enemies/%s.gltf" % ("Skeleton_Blade" if mob == "kobold" and rank == 0 else "Skeleton_Axe"))
-			if mob == "chief" or rank > 0:
-				Chars.attach(d["root"], "handslot.l", "res://assets/enemies/%s.gltf" % ("Skeleton_Shield_Large_A" if rank == 2 else "Skeleton_Shield_Small_A"))
-			var tint := Color(0.85, 0.72, 0.55) if mob == "kobold" else Color(0.9, 0.8, 0.7)
-			if rank == 2:
-				tint = Color(1.0, 0.55, 0.5)
-			Chars.tint(d["meshes"], tint)
-			Chars.play_any(anim, ["Idle", "Idle_B"])
-			return
 	if mob == "wolf":
 		# serigala berbulu (wolf.gd); elite lebih besar dan gelap
 		var elite := bool(stats.get("elite", false)) or rank > 0
@@ -237,115 +185,6 @@ func _build_body(size: float) -> void:
 			if elite:
 				_aura()
 			return
-	var s := size
-	match mob:
-		"boar":
-			var fur := _mat(Color(0.45, 0.3, 0.2) if rank < 2 else Color(0.35, 0.22, 0.16))
-			var dark := _mat(Color(0.25, 0.16, 0.1))
-			var tusk := _mat(Color(0.95, 0.92, 0.84), 0.4)
-			_part("torso", _sphere(0.55 * s), fur, Vector3(0, 0.75 * s, 0), null, Vector3(1.0, 0.85, 1.45))
-			_part("head", _sphere(0.38 * s), fur, Vector3(0, 0.78 * s, 0.75 * s), null, Vector3(1.0, 0.9, 1.1))
-			_part("", _cyl(0.16 * s, 0.2 * s, 0.25 * s), dark, Vector3(0, 0.7 * s, 1.12 * s), null, Vector3.ONE, Vector3(PI * 0.5, 0, 0))
-			for sx in [-1.0, 1.0]:
-				_part("", _cone(0.06 * s, 0.38 * s), tusk, Vector3(sx * 0.18 * s, 0.62 * s, 1.08 * s), null, Vector3.ONE, Vector3(-0.6, 0, sx * 0.4))
-				_part("", _cone(0.1 * s, 0.25 * s), dark, Vector3(sx * 0.2 * s, 1.08 * s, 0.62 * s), null, Vector3.ONE, Vector3(-0.3, 0, sx * 0.5))
-				_part("", _sphere(0.05 * s), _mat(Color(0.1, 0.05, 0.02), 0.2), Vector3(sx * 0.17 * s, 0.9 * s, 0.98 * s))
-			_part("", _cone(0.25 * s, 0.6 * s), dark, Vector3(0, 1.12 * s, 0.1 * s), null, Vector3(0.4, 1.0, 1.6), Vector3(-1.3, 0, 0))
-			var i := 0
-			for lp in [Vector3(-0.3, 0, 0.45), Vector3(0.3, 0, 0.45), Vector3(-0.3, 0, -0.45), Vector3(0.3, 0, -0.45)]:
-				var pivot := Node3D.new()
-				pivot.position = Vector3(lp.x * s, 0.5 * s, lp.z * s)
-				model_root.add_child(pivot)
-				parts["leg%d" % i] = pivot
-				_part("", _cyl(0.09 * s, 0.07 * s, 0.5 * s), dark, Vector3(0, -0.25 * s, 0), pivot)
-				i += 1
-		"slime":
-			var jelly := StandardMaterial3D.new()
-			jelly.albedo_color = Color(0.3, 0.62, 1.0, 0.78) if rank == 0 else Color(0.55, 0.4, 1.0, 0.8)
-			jelly.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			jelly.roughness = 0.1
-			jelly.metallic_specular = 0.9
-			jelly.rim_enabled = true
-			jelly.rim = 0.8
-			jelly.emission_enabled = true
-			jelly.emission = jelly.albedo_color
-			jelly.emission_energy_multiplier = 0.25
-			_part("torso", _sphere(0.7 * s), jelly, Vector3(0, 0.6 * s, 0), null, Vector3(1.0, 0.8, 1.0))
-			_part("", _sphere(0.25 * s), _mat(Color(0.75, 0.9, 1.0), 0.2, 0.6), Vector3(0.05 * s, 0.55 * s, 0.05 * s))
-			var eye := _mat(Color(0.05, 0.05, 0.1), 0.2)
-			for sx in [-1.0, 1.0]:
-				_part("", _sphere(0.09 * s), _mat(Color(1, 1, 1), 0.3), Vector3(sx * 0.22 * s, 0.82 * s, 0.56 * s))
-				_part("", _sphere(0.05 * s), eye, Vector3(sx * 0.22 * s, 0.82 * s, 0.63 * s))
-		"wolf":
-			var fur := _mat(Color(0.48, 0.5, 0.55) if rank == 0 else Color(0.3, 0.3, 0.38))
-			var light := _mat(Color(0.82, 0.82, 0.86))
-			_part("torso", _sphere(0.42 * s), fur, Vector3(0, 0.85 * s, 0), null, Vector3(0.9, 0.85, 1.8))
-			var neck := Node3D.new()
-			neck.position = Vector3(0, 1.0 * s, 0.68 * s)
-			model_root.add_child(neck)
-			parts["head"] = neck
-			_part("", _sphere(0.3 * s), fur, Vector3(0, 0.1 * s, 0.1 * s), neck, Vector3(0.9, 0.85, 1.05))
-			_part("", _cyl(0.1 * s, 0.16 * s, 0.4 * s), light, Vector3(0, 0.02 * s, 0.42 * s), neck, Vector3.ONE, Vector3(PI * 0.5, 0, 0))
-			_part("", _sphere(0.06 * s), _mat(Color(0.05, 0.05, 0.05), 0.2), Vector3(0, 0.06 * s, 0.63 * s), neck)
-			for sx in [-1.0, 1.0]:
-				_part("", _cone(0.1 * s, 0.26 * s), fur, Vector3(sx * 0.15 * s, 0.4 * s, 0.0), neck, Vector3(1.0, 1.0, 0.5))
-				_part("", _sphere(0.045 * s), _mat(Color(1.0, 0.8, 0.2), 0.2, 1.5), Vector3(sx * 0.13 * s, 0.17 * s, 0.32 * s), neck)
-			var tail := Node3D.new()
-			tail.position = Vector3(0, 1.0 * s, -0.72 * s)
-			model_root.add_child(tail)
-			parts["tail"] = tail
-			_part("", _cyl(0.04 * s, 0.11 * s, 0.6 * s), fur, Vector3(0, 0, -0.3 * s), tail, Vector3.ONE, Vector3(-PI * 0.35, 0, 0))
-			var i := 0
-			for lp in [Vector3(-0.2, 0, 0.5), Vector3(0.2, 0, 0.5), Vector3(-0.2, 0, -0.5), Vector3(0.2, 0, -0.5)]:
-				var pivot := Node3D.new()
-				pivot.position = Vector3(lp.x * s, 0.72 * s, lp.z * s)
-				model_root.add_child(pivot)
-				parts["leg%d" % i] = pivot
-				_part("", _cyl(0.07 * s, 0.05 * s, 0.72 * s), fur, Vector3(0, -0.36 * s, 0), pivot)
-				i += 1
-		"hornet":
-			var yel := _mat(Color(1.0, 0.78, 0.1), 0.5)
-			var blk := _mat(Color(0.08, 0.06, 0.04), 0.5)
-			_part("torso", _sphere(0.28 * s), blk, Vector3(0, 0, 0.1 * s), null, Vector3(1.0, 1.0, 1.2))
-			_part("", _sphere(0.36 * s), yel, Vector3(0, -0.05 * s, -0.42 * s), null, Vector3(0.9, 0.9, 1.3))
-			for k in 3:
-				_part("", _cyl(0.33 * s, 0.33 * s, 0.07 * s), blk, Vector3(0, -0.05 * s, (-0.25 - k * 0.17) * s), null, Vector3(0.9 - k * 0.12, 1.0, 0.9 - k * 0.12), Vector3(PI * 0.5, 0, 0))
-			_part("", _cone(0.08 * s, 0.3 * s), blk, Vector3(0, -0.12 * s, -0.95 * s), null, Vector3.ONE, Vector3(-PI * 0.5, 0, 0))
-			_part("head", _sphere(0.22 * s), yel, Vector3(0, 0.05 * s, 0.45 * s))
-			for sx in [-1.0, 1.0]:
-				_part("", _sphere(0.1 * s), _mat(Color(0.6, 0.05, 0.05), 0.2, 0.6), Vector3(sx * 0.14 * s, 0.1 * s, 0.58 * s))
-			var wing := StandardMaterial3D.new()
-			wing.albedo_color = Color(0.85, 0.95, 1.0, 0.45)
-			wing.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			wing.cull_mode = BaseMaterial3D.CULL_DISABLED
-			wing.roughness = 0.1
-			for sx in [-1.0, 1.0]:
-				var wp := Node3D.new()
-				wp.position = Vector3(sx * 0.18 * s, 0.22 * s, 0.05 * s)
-				model_root.add_child(wp)
-				parts["wing%d" % (0 if sx < 0 else 1)] = wp
-				_part("", _sphere(0.5 * s), wing, Vector3(sx * 0.45 * s, 0, -0.1 * s), wp, Vector3(1.0, 0.04, 0.42))
-			model_root.position.y = 2.2
-		"treant":
-			var bark := _mat(Color(0.38, 0.26, 0.16) if rank < 2 else Color(0.3, 0.22, 0.18))
-			var leaf := _mat(Color(0.3, 0.55, 0.2) if rank < 2 else Color(0.42, 0.5, 0.25))
-			_part("torso", _cyl(0.38 * s, 0.55 * s, 1.6 * s), bark, Vector3(0, 0.9 * s, 0))
-			_part("head", _sphere(0.95 * s), leaf, Vector3(0, 2.0 * s, 0), null, Vector3(1.0, 0.8, 1.0))
-			_part("", _sphere(0.6 * s), leaf, Vector3(0.55 * s, 2.3 * s, -0.2 * s))
-			_part("", _sphere(0.55 * s), leaf, Vector3(-0.5 * s, 2.25 * s, 0.25 * s))
-			var glow := _mat(Color(0.9, 1.0, 0.3), 0.2, 2.0)
-			for sx in [-1.0, 1.0]:
-				_part("", _sphere(0.08 * s), glow, Vector3(sx * 0.16 * s, 1.35 * s, 0.4 * s))
-				var arm := Node3D.new()
-				arm.position = Vector3(sx * 0.42 * s, 1.35 * s, 0)
-				model_root.add_child(arm)
-				parts["arm%d" % (0 if sx < 0 else 1)] = arm
-				_part("", _cyl(0.08 * s, 0.14 * s, 1.0 * s), bark, Vector3(sx * 0.3 * s, -0.4 * s, 0.1 * s), arm, Vector3.ONE, Vector3(0, 0, sx * 0.6))
-				var leg := Node3D.new()
-				leg.position = Vector3(sx * 0.25 * s, 0.4 * s, 0)
-				model_root.add_child(leg)
-				parts["leg%d" % (0 if sx < 0 else 1)] = leg
-				_part("", _cyl(0.14 * s, 0.2 * s, 0.5 * s), bark, Vector3(0, -0.2 * s, 0), leg)
 	if rank > 0:
 		_aura()
 
@@ -413,7 +252,7 @@ func _aura() -> void:
 	parts["aura"] = aura
 
 func _build_ui() -> void:
-	var top := height + (2.2 if flying else 0.0) + 0.5
+	var top := height + 0.5
 	hp_bar = MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(1.6 if rank == 0 else 2.6, 0.16 if rank == 0 else 0.24)
@@ -666,7 +505,7 @@ func take_damage(amount: int, crit: bool, from: Vector3) -> bool:
 	engaged = true
 	if state == "idle":
 		state = "chase"
-	fx.call("number", position + Vector3(0, height * 0.8 + (2.2 if flying else 0.0), 0), str(amount), 1 if crit else 0)
+	fx.call("number", position + Vector3(0, height * 0.8, 0), str(amount), 1 if crit else 0)
 	# dorongan kecil (monster biasa)
 	if rank == 0:
 		var push := Vector2(position.x - from.x, position.z - from.z).normalized() * 0.4
@@ -749,49 +588,17 @@ func _animate(delta: float, moving: bool) -> void:
 	if windup >= 0.0:
 		wind = sin(clampf(1.0 - windup / 0.5, 0.0, 1.0) * PI)
 	if boss:
+		boss.set("run", state == "chase")
+		boss.set("hurt", clampf(hurt_t / 0.18, 0.0, 1.0))
 		boss.call("animate", phase, cyc, w, wind)
 		if parts.has("aura"):
 			(parts["aura"] as Node3D).rotation.y += delta * 2.0
 		_hurt_flash()
 		return
-	match mob:
-		"boar", "wolf":
-			for i in 4:
-				var lg: Node3D = parts.get("leg%d" % i)
-				if lg:
-					var ph := 0.0 if (i == 0 or i == 3) else PI
-					lg.rotation.x = sin(cyc + ph) * 0.7 * w
-			model_root.position.y = abs(sin(cyc)) * 0.08 * w
-			model_root.rotation.x = -wind * 0.35
-			model_root.position.z = wind * 0.4
-			if parts.has("tail"):
-				(parts["tail"] as Node3D).rotation.y = sin(phase * 6.0) * 0.4
-			if parts.has("head") and mob == "wolf":
-				(parts["head"] as Node3D).rotation.x = -wind * 0.5 + sin(phase * 1.3) * 0.05
-		"slime":
-			var b := sin(cyc * 1.2) * (0.18 * w + 0.05)
-			model_root.scale = Vector3(1.0 - b * 0.4, 1.0 + b, 1.0 - b * 0.4) * (1.0 + wind * 0.25)
-			model_root.position.y = maxf(0.0, b) * 0.6 + wind * 0.5
-		"hornet":
-			for k in 2:
-				var wg: Node3D = parts.get("wing%d" % k)
-				if wg:
-					wg.rotation.z = sin(phase * 48.0) * 0.6 * (1.0 if k == 0 else -1.0)
-			model_root.position.y = 2.2 + sin(phase * 2.4) * 0.3 - wind * 1.2
-			model_root.rotation.x = 0.15 * w + wind * 0.6
-		"treant":
-			for k in 2:
-				var lg: Node3D = parts.get("leg%d" % k)
-				if lg:
-					lg.rotation.x = sin(cyc + k * PI) * 0.5 * w
-				var ar: Node3D = parts.get("arm%d" % k)
-				if ar:
-					ar.rotation.x = sin(cyc + k * PI + PI) * 0.4 * w - wind * 1.6
-			model_root.rotation.z = sin(phase * 0.8) * 0.04
 	if parts.has("aura"):
 		(parts["aura"] as Node3D).rotation.y += delta * 2.0
 	_hurt_flash()
 
 func _hurt_flash() -> void:
-	var k := 1.0 + hurt_t * 2.5
-	model_root.scale = model_root.scale.lerp(Vector3.ONE * k, 0.5) if mob != "slime" or anim else model_root.scale
+	var k := 1.0 + hurt_t * (0.5 if boss else 2.5)
+	model_root.scale = model_root.scale.lerp(Vector3.ONE * k, 0.5)

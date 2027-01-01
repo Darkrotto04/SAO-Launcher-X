@@ -1624,17 +1624,40 @@ func paddock(x: float, z: float, rw: float, rd: float) -> void:
 	for i in 3:
 		var hx := x + rng.randf_range(-rw * 0.6, rw * 0.6)
 		var hz := z + rng.randf_range(-rd * 0.6, rd * 0.6)
-		_horse(hx, hz, rng.randf() * TAU, [Color(0.45, 0.28, 0.15), Color(0.92, 0.9, 0.86), Color(0.2, 0.15, 0.12)][i])
+		_horse(hx, hz, rng.randf() * TAU, ["HORSE", "PONY", "HORSE"][i])
 	solid(x, z, minf(rw, rd))
 
-func _horse(x: float, z: float, rot: float, _c: Color) -> void:
+var animals: Array = []       # kuda kandang: [node, pewaktu, sudut tujuan]
+
+func _horse(x: float, z: float, rot: float, kind: String) -> void:
 	var n: Node3D = load("res://scripts/beast.gd").new()
 	w.add_child(n)
 	n.set_meta("solid", true)
-	n.call("build", "HORSE")
+	n.call("build", kind)
 	n.position = Vector3(x, gy(x, z), z)
 	n.rotation.y = rot
+	n.set("_t", randf() * 20.0)
 	n.call("animate", 0.05, false)
+	animals.append([n, randf() * 6.0, rot])
+
+## Kuda kandang hidup: merumput, menoleh, sesekali berputar di tempat. Hanya yang dekat dengan pemain.
+func _update_animals(delta: float) -> void:
+	for a in animals:
+		var n: Node3D = a[0]
+		if n.position.distance_squared_to(player_pos) > 3600.0:
+			continue
+		a[1] = float(a[1]) - delta
+		if float(a[1]) <= 0.0:
+			a[1] = randf_range(5.0, 12.0)
+			n.set("graze", randf() < 0.55)
+			if randf() < 0.4:
+				a[2] = n.rotation.y + randf_range(-1.1, 1.1)
+		var off := angle_difference(n.rotation.y, float(a[2]))
+		var turn := absf(off) > 0.05
+		n.set("hurry", 0.0)
+		if turn:
+			n.rotation.y += signf(off) * minf(absf(off), delta * 0.5)
+		n.call("animate", delta, turn)
 
 ## Naga sederhana yang terbang memutar di langit (Tumapel).
 func dragon_flyer(center: Vector3, radius: float, speed: float, c: Color) -> void:
@@ -2979,6 +3002,7 @@ func _elf_ears(root: Node) -> void:
 
 func update(delta: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
+	_update_animals(delta)
 	if guards:
 		guards.update(delta, player_pos)
 	for s in spinners:

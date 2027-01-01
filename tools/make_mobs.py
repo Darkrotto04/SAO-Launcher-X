@@ -14,6 +14,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fast_simplification  # noqa: E402
+import sculpt  # noqa: E402
 from make_boar import cap, ell, mesh, noise, smin  # noqa: E402
 
 V3 = np.array
@@ -92,26 +94,36 @@ def crystal(at, d, r, h, m=6):
 class Mob:
     def __init__(self, step=0.045):
         self.bones = []          # [nama, induk, posisi, ujung, jari]
-        self.parts = []          # (V, F, N, C, mat, bone|None)
+        self.parts = []          # [V, F, N, C, mat, bone|None, sumber]; sumber = {fn, col, kind, flow}
         self.step = step
+        self.kind = "skin"       # butiran kulit (sculpt.KIND); tiap skin()/tube() boleh memakai miliknya sendiri
+        self.horn = "horn"
+        self.flow = sculpt.back_flow
+        self.tris = 9000
+        self.size = 1024
+        self.gamma = 1.0         # palet lama ditulis lebih terang; dipekatkan saat dipanggang
+        self.fur = None          # panjang bulu 0..1 per titik (lapis bulu dekat kamera)
 
     def bone(self, name, parent, at, end=None, r=0.1):
         self.bones.append([name, parent, V3(at, float), V3(end if end is not None else at, float), r])
 
-    def skin(self, fn, lo, hi, col, step=None):
-        v, f, n = mesh(fn, lo, hi, step or self.step)
+    def skin(self, fn, lo, hi, col, step=None, kind=None, share=1.0, bone=None):
+        """share = porsi segitiga bagian ini terhadap bagian lain."""
+        v, f, n = mesh(fn, lo, hi, (step or self.step) * 0.72)
         fnv = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
         if (fnv * n[f[:, 0]]).sum() < 0:
             f = f[:, ::-1]
-        self.parts.append([v, f, n, np.clip(col(v, n), 0, 1), 0, None])
+        self.parts.append([v, f, n, np.clip(col(v, n), 0, 1), 0, bone, {"fn": fn, "col": col, "kind": kind, "share": share}])
 
-    def tube(self, pts, rad, c, mat=1, bone=None, m=8, both=False):
+    def tube(self, pts, rad, c, mat=1, bone=None, m=8, both=False, kind=None):
         for s in ((1, -1) if both else (1,)):
             q = [V3(p, float) * V3([s, 1, 1]) for p in pts]
             v, f = tube(q, rad, m)
+            if s < 0:
+                f = f[:, ::-1] if (np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]) * (v[f].mean(1) - v.mean(0))).sum() < 0 else f
             n = normals(v, f)
             b = bone.replace("?", "L" if s > 0 else "R") if bone else None
-            self.parts.append([v, f, n, np.tile(np.array(c, float), (len(v), 1)), mat, b])
+            self.parts.append([v, f, n, np.tile(np.array(c, float), (len(v), 1)), mat, b, {"kind": kind or self.horn, "keep": True}])
 
     def crystal(self, at, d, r, h, c, bone=None, mat=2, both=False):
         for s in ((1, -1) if both else (1,)):
@@ -121,19 +133,21 @@ class Mob:
             f2 = np.arange(len(v2)).reshape(-1, 3)
             b = bone.replace("?", "L" if s > 0 else "R") if bone else None
             shade = np.repeat(np.random.default_rng(3).uniform(0.7, 1.15, len(f)), 3)[:, None]
-            self.parts.append([v2, f2, normals(v2, f2), np.tile(np.array(c, float), (len(v2), 1)) * shade, mat, b])
+            self.parts.append([v2, f2, normals(v2, f2), np.tile(np.array(c, float), (len(v2), 1)) * shade, mat, b, {"kind": "plain", "keep": True}])
 
-    def sheet(self, V, F, c, bone):
+    def sheet(self, V, F, c, bone, kind=None):
         """Lembar tipis dua sisi (sayap)."""
         V, F = V3(V, float), V3(F)
         n = normals(V, F)
         c = np.array(c, float)
         C = np.tile(c, (len(V), 1)) if c.ndim == 1 else c
-        self.parts.append([np.vstack([V, V]), np.vstack([F, F[:, ::-1] + len(V)]), np.vstack([n, -n]), np.vstack([C, C]), 0, bone])
+        self.parts.append([np.vstack([V, V]), np.vstack([F, F[:, ::-1] + len(V)]), np.vstack([n, -n]), np.vstack([C, C]), 0, bone, {"kind": kind, "keep": True}])
 
-    def weights(self, v):
+    def weights(self, v, only=None):
         W = np.zeros((len(v), len(self.bones)))
-        for i, (_, _, a, b, r) in enumerate(self.bones):
+        for i, (nm, _, a, b, r) in enumerate(self.bones):
+            if only and nm not in only:
+                continue
             ab = b - a
             L = ab @ ab
             t = np.clip(((v - a) @ ab) / L, 0, 1) if L > 1e-9 else np.zeros(len(v))
@@ -151,13 +165,47 @@ class Mob:
         J[w == 0] = 0
         return J.astype(np.uint8), w.astype(np.float32)
 
+    def _thin(self):
+        """Kurangi segitiga bagian SDF sampai anggaran, lalu tempelkan lagi ke permukaan aslinya."""
+        fixed = sum(len(p[1]) for p in self.parts if p[6].get("keep"))
+        soft = [p for p in self.parts if not p[6].get("keep") and p[4] < 2]
+        tot = sum(len(p[1]) * p[6].get("share", 1.0) for p in soft)
+        room = max(self.tris - fixed, 2500)
+        for p in self.parts:
+            if p[6].get("keep"):
+                continue
+            want = int(room * len(p[1]) * p[6].get("share", 1.0) / tot) if p[4] < 2 and tot > 0 else 1500
+            if want < len(p[1]):
+                v, f = fast_simplification.simplify(p[0].astype(np.float32), p[1].astype(np.int32), target_count=max(want, 120), agg=4)
+                v, f = v.astype(float), f.astype(int)
+                for _ in range(3):
+                    g, m = sculpt.grad(p[6]["fn"], v, 0.004)
+                    v = v - g * np.clip(p[6]["fn"](v) / np.maximum(m, 0.4), -0.015, 0.015)[:, None]
+                g, _ = sculpt.grad(p[6]["fn"], v, 0.007)
+                p[0], p[1], p[2], p[3] = v, f, g, np.clip(p[6]["col"](v, g), 0, 1)
+
     def save(self, out):
+        import xatlas
+        from PIL import Image
+        for p in self.parts:
+            if len(p) < 7:
+                p.append({"kind": self.horn if p[4] == 1 else None, "keep": True})
+        cf = CONF.get(os.path.basename(out)[:-4])
+        if cf:
+            self.kind, self.horn, self.flow, self.tris = cf[0], cf[1], cf[2], cf[3]
+            self.gamma = 1.55
+            self.fur = FURF.get(os.path.basename(out)[:-4])
+            for p in self.parts:
+                if p[6]["kind"] == "horn":
+                    p[6]["kind"] = cf[1]
+            for p, k in zip([p for p in self.parts if p[6].get("fn") and p[4] < 2], cf[4:]):
+                p[6]["kind"] = k
+        self._thin()
         names = [b[0] for b in self.bones]
         blob = bytearray()
         j = {"asset": {"version": "2.0", "generator": "make_mobs.py"}, "scene": 0, "scenes": [{"nodes": [0]}],
              "nodes": [{"name": "Mob", "children": []}], "meshes": [{"name": "Body", "primitives": []}], "accessors": [], "bufferViews": [], "skins": [],
              "materials": [{"name": "Skin", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.85}},
-                           {"name": "Horn", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.4}},
                            {"name": "Glow", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.2}}]}
 
         def acc(a, typ, ct, target=None):
@@ -175,33 +223,58 @@ class Mob:
             return len(j["accessors"]) - 1
 
         tri = 0
-        for mat in (0, 1, 2):
-            ps = [p for p in self.parts if p[4] == mat]
+        for mi, mats in enumerate(((0, 1), (2,))):
+            ps = [p for p in self.parts if p[4] in mats]
             if not ps:
                 continue
             off = 0
-            Vs, Fs, Ns, Cs, Js, Ws = [], [], [], [], [], []
-            for v, f, n, c, _, b in ps:
-                if b is None:
-                    J, w = self.weights(v)
+            Vs, Fs, Ns, Cs, Js, Ws, Pt = [], [], [], [], [], [], []
+            for i, (v, f, n, c, _, b, src) in enumerate(ps):
+                if b is None or isinstance(b, (list, tuple)):
+                    J, w = self.weights(v, b)
                 else:
                     J = np.zeros((len(v), 4), np.uint8)
                     J[:, 0] = names.index(b)
                     w = np.zeros((len(v), 4), np.float32)
                     w[:, 0] = 1
                 Vs.append(v); Fs.append(f + off); Ns.append(n); Cs.append(c); Js.append(J); Ws.append(w)
+                Pt.append(np.full(len(f), i))
                 off += len(v)
-            v = np.vstack(Vs).astype(np.float32)
-            f = np.vstack(Fs).astype(np.uint32)
-            n = np.vstack(Ns).astype(np.float32)
-            # UV kotak dari posisi istirahat, untuk tekstur butiran kulit
-            a = np.abs(n).argmax(1)
-            uv = np.where((a == 0)[:, None], v[:, [2, 1]], np.where((a == 1)[:, None], v[:, [0, 2]], v[:, [0, 1]])).astype(np.float32)
+            v, f, n, c, J, w, pt = np.vstack(Vs), np.vstack(Fs), np.vstack(Ns), np.vstack(Cs), np.vstack(Js), np.vstack(Ws), np.concatenate(Pt)
             tri += len(f)
-            j["meshes"][0]["primitives"].append({"material": mat, "indices": acc(f.reshape(-1, 1), "SCALAR", 5125, 34963), "attributes": {
-                "POSITION": acc(v, "VEC3", 5126, 34962), "NORMAL": acc(n, "VEC3", 5126, 34962), "TEXCOORD_0": acc(uv, "VEC2", 5126, 34962),
-                "COLOR_0": acc(np.vstack(Cs).astype(np.float32), "VEC3", 5126, 34962), "JOINTS_0": acc(np.vstack(Js), "VEC4", 5121, 34962),
-                "WEIGHTS_0": acc(np.vstack(Ws), "VEC4", 5126, 34962)}})
+            at = {}
+            if mi == 0:
+                atlas = xatlas.Atlas()
+                atlas.add_mesh(v.astype(np.float32), f.astype(np.uint32), n.astype(np.float32))
+                co, po = xatlas.ChartOptions(), xatlas.PackOptions()
+                co.max_iterations = 2
+                co.normal_deviation_weight = 1.4
+                po.padding, po.resolution, po.bilinear = 3, self.size, True
+                atlas.generate(co, po)
+                vm, f, uv = atlas[0]
+                v, n, c, J, w = v[vm], n[vm], c[vm], J[vm], w[vm]
+                srcs = []
+                for p in ps:
+                    s = p[6]
+                    srcs.append({"fn": s.get("fn"), "col": s.get("col"), "kind": s.get("kind") or self.kind, "flow": self.flow, "cols": c})
+                a, m = sculpt.bake(v, n, uv, f, pt, srcs, self.size, self.gamma)
+                base = out[:-4]
+                Image.fromarray(a).save(base + "_a.webp", quality=88, method=6)
+                Image.fromarray(m).save(base + "_n.webp", quality=90, method=6)
+                at["TANGENT"] = acc(sculpt.tangents(v, n, uv, f).astype(np.float32), "VEC4", 5126, 34962)
+                if self.fur:
+                    fc = np.ones((len(v), 4), np.float32)
+                    sdf = np.zeros(len(v))
+                    sdf[np.unique(f[np.isin(pt, [i for i, p in enumerate(ps) if p[6].get("fn") and not p[6].get("kind")])])] = 1
+                    fc[:, 3] = np.clip(self.fur(v) * sdf, 0, 1)
+                    at["COLOR_0"] = acc(fc, "VEC4", 5126, 34962)
+            else:
+                uv = np.zeros((len(v), 2))
+                at["COLOR_0"] = acc(c.astype(np.float32), "VEC3", 5126, 34962)
+            v, n, uv, f = v.astype(np.float32), n.astype(np.float32), uv.astype(np.float32), f.astype(np.uint32)
+            at.update({"POSITION": acc(v, "VEC3", 5126, 34962), "NORMAL": acc(n, "VEC3", 5126, 34962), "TEXCOORD_0": acc(uv, "VEC2", 5126, 34962),
+                       "JOINTS_0": acc(J, "VEC4", 5121, 34962), "WEIGHTS_0": acc(w, "VEC4", 5126, 34962)})
+            j["meshes"][0]["primitives"].append({"material": mi, "indices": acc(f.reshape(-1, 1), "SCALAR", 5125, 34963), "attributes": at})
         base = 2
         j["nodes"].append({"name": "Body", "mesh": 0, "skin": 0})
         ibm = []
@@ -237,7 +310,7 @@ def eyes(m, at, r, c, bone):
         fnv = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
         if (fnv * n[f[:, 0]]).sum() < 0:
             f = f[:, ::-1]
-        m.parts.append([v, f, n, np.tile(np.array(c, float), (len(v), 1)), 2, bone])
+        m.parts.append([v, f, n, np.tile(np.array(c, float), (len(v), 1)), 2, bone, {"kind": "plain", "keep": True}])
 
 
 # ---------------------------------------------------------------- Floor 2
@@ -454,6 +527,21 @@ def spider():
     for x, y, r in ((0.05, 0.70, 0.036), (0.13, 0.71, 0.026), (0.07, 0.62, 0.022), (0.16, 0.63, 0.018)):
         eyes(m, (x, y, 0.71 - x * 0.45), r, (1.0, 0.15, 0.1), "Head")
     return m
+
+
+def hand(Q, w, d, r, side=(1, 0, 0), curl=0.5):
+    """Tangan berjari setengah menggenggam di pergelangan w, arah jari d."""
+    w, d, sd = V3(w, float), V3(d, float), V3(side, float)
+    d = d / np.linalg.norm(d)
+    nrm = np.cross(sd, d)
+    h = ell(Q, w + d * r * 0.55, (r * 0.92, r * 0.80, r * 0.72))
+    for i in range(4):
+        b = w + d * r * (1.05 - 0.10 * abs(i - 1.3)) + sd * (i - 1.5) * r * 0.46
+        m = b + d * r * 0.62 + nrm * r * 0.25 * curl
+        e = m + d * r * 0.28 * (1 - curl) + nrm * r * 0.62 * curl
+        h = smin(h, union(cap(Q, b, m, r * 0.27, r * 0.24), cap(Q, m, e, r * 0.24, r * 0.18), k=r * 0.10), r * 0.14)
+    t = w + d * r * 0.35 + nrm * r * 0.55 - sd * r * 0.45
+    return smin(h, union(cap(Q, w + d * r * 0.2 - sd * r * 0.4, t, r * 0.34, r * 0.28), cap(Q, t, t + d * r * 0.55 + sd * r * 0.20, r * 0.27, r * 0.18), k=r * 0.1), r * 0.16)
 
 
 def biped_bones(m, hip, neck, sh, elbow, wrist, lx, knee, ank, head_end, torso=0.3, arm=0.13, leg=0.15):
@@ -1273,8 +1361,11 @@ def dwarapala():
     def body(P):
         Q = ax(P)
         d = union(ell(Q, (0, 1.38, 0.02), (0.50, 0.36, 0.34)), ell(Q, (0, 1.02, 0.12), (0.48, 0.36, 0.42)), k=0.14)
-        d = smin(d, union(ell(Q, (0.56, 1.52, 0.03), (0.20, 0.18, 0.20)), cap(Q, sh, el, 0.17, 0.15), cap(Q, el, wr, 0.15, 0.115), ell(Q, (0.83, 0.67, 0.36), (0.125, 0.125, 0.14)), k=0.07), 0.07)
-        d = smin(d, union(cap(Q, (0.26, 0.86, 0.02), kn, 0.25, 0.20), cap(Q, kn, an, 0.20, 0.15), box(Q, (0.40, 0.09, 0.12), (0.17, 0.10, 0.30), 0.07), k=0.07), 0.08)
+        d = smin(d, union(ell(Q, (0.56, 1.52, 0.03), (0.20, 0.18, 0.20)), cap(Q, sh, el, 0.17, 0.15), cap(Q, el, wr, 0.15, 0.115), k=0.07), 0.07)
+        d = smin(d, hand(Q, wr, (0.0, -0.80, 0.45), 0.135, (0.25, 0.42, 0.87), 0.9), 0.03)
+        d = smin(d, union(cap(Q, (0.26, 0.86, 0.02), kn, 0.25, 0.20), cap(Q, kn, an, 0.20, 0.15), box(Q, (0.39, 0.09, 0.08), (0.15, 0.10, 0.24), 0.07), k=0.07), 0.08)
+        for i in range(4):
+            d = smin(d, cap(Q, (0.27 + i * 0.085, 0.065, 0.30 - 0.02 * i), (0.265 + i * 0.092, 0.050, 0.42 - 0.025 * i), 0.050, 0.046), 0.02)
         h = union(ell(Q, (0, 1.94, 0.12), (0.32, 0.32, 0.31)), ell(Q, (0.14, 1.86, 0.36), (0.12, 0.09, 0.10)), ell(Q, (0, 1.92, 0.44), (0.085, 0.075, 0.09)), cap(Q, (0.05, 2.06, 0.38), (0.25, 2.11, 0.30), 0.05, 0.045), k=0.04)
         mouth = ell(Q, (0, 1.77, 0.44), (0.17, 0.045, 0.14))
         h = np.maximum(h, -mouth)
@@ -1799,8 +1890,11 @@ def buto():
         Q = ax(P)
         d = union(ell(Q, (0, 1.46, 0.0), (0.52, 0.36, 0.34)), ell(Q, (0, 1.10, 0.14), (0.50, 0.42, 0.46)), k=0.14)
         d = smin(d, ell(Q, (0.20, 1.52, 0.24), (0.22, 0.15, 0.13)), 0.05)
-        d = smin(d, union(ell(Q, (0.60, 1.62, 0.03), (0.21, 0.20, 0.20)), cap(Q, sh, el, 0.165, 0.14), cap(Q, el, wr, 0.15, 0.11), ell(Q, (0.89, 0.68, 0.38), (0.125, 0.125, 0.14)), k=0.07), 0.07)
-        d = smin(d, union(cap(Q, (0.26, 0.86, 0.02), kn, 0.24, 0.18), cap(Q, kn, an, 0.18, 0.13), box(Q, (0.38, 0.08, 0.12), (0.17, 0.09, 0.28), 0.07), k=0.07), 0.08)
+        d = smin(d, union(ell(Q, (0.60, 1.62, 0.03), (0.21, 0.20, 0.20)), cap(Q, sh, el, 0.165, 0.14), cap(Q, el, wr, 0.15, 0.11), k=0.07), 0.07)
+        d = smin(d, hand(Q, wr, (0.0, -0.80, 0.45), 0.130, (0.25, 0.42, 0.87), 0.9), 0.03)
+        d = smin(d, union(cap(Q, (0.26, 0.86, 0.02), kn, 0.24, 0.18), cap(Q, kn, an, 0.18, 0.13), box(Q, (0.37, 0.08, 0.08), (0.15, 0.09, 0.23), 0.07), k=0.07), 0.08)
+        for i in range(4):
+            d = smin(d, cap(Q, (0.25 + i * 0.085, 0.060, 0.29 - 0.02 * i), (0.245 + i * 0.092, 0.048, 0.40 - 0.025 * i), 0.050, 0.044), 0.02)
         h = union(ell(Q, (0, 2.02, 0.16), (0.28, 0.28, 0.28)), ell(Q, (0, 1.90, 0.32), (0.21, 0.13, 0.17)), ell(Q, (0, 2.00, 0.46), (0.085, 0.07, 0.08)), cap(Q, (0.04, 2.13, 0.40), (0.22, 2.19, 0.32), 0.05, 0.04), ell(Q, (0.29, 2.02, 0.12), (0.05, 0.10, 0.07)), k=0.04)
         h = np.maximum(h, -ell(Q, (0, 1.87, 0.47), (0.16, 0.040, 0.12)))
         d = smin(d, h, 0.07)
@@ -1969,9 +2063,46 @@ def kala():
 
 
 ALL = {f.__name__: f for f in (bull, toad, lizard, scorpion, spider, taurus, nepenthes, wisp, gargoyle, golem, nerius, crab, jelly, turtle, sahagin, serpent, thalassa, komodo, banaspati, arwah, dwarapala, magma, malvegar, wayang, lontar, pasir, garuda, buto, kala)}
-NAMES = {"golem": "ice_golem"}   # golem.glb sudah dipakai boss Floor 1
+NAMES = {"golem": "ice_golem", "hornet": "hornet2"}   # golem.glb dan hornet.glb dipakai boss Floor 1 (boss_rig.gd)
+
+BACK, DOWN = sculpt.back_flow, sculpt.down_flow
+
+
+def shell(P, n):
+    """Kura-kura: cangkang bertulang di atas, kulit bersisik di kaki dan kepala."""
+    f = np.clip((P[:, 1] - 0.78) * 9, 0, 1) * np.clip((0.95 - P[:, 2]) * 8, 0, 1)
+    return [(f, "bone", 2.2), (1 - f, "scale", 0.8)]
+
+
+def _st(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+FURF = {
+    "spider": lambda v: 0.45 + 0.55 * _st(-0.2, -0.5, v[:, 2]),
+}
+## nama berkas -> butiran kulit, butiran tanduk/tabung, arah bulu, jumlah segitiga, [butiran tiap bagian SDF menurut urutan]
+CONF = {
+    "toad": ["wet", "horn", BACK, 8000], "lizard": [("scale", 1.0), "horn", BACK, 9000],
+    "spider": [("fur", 0.8), ("fur", 0.45), BACK, 9500],
+    "nepenthes": ["leaf", "horn", DOWN, 9000], "wisp": ["bark", "bark", DOWN, 6000, ("bark", 0.6)], "gargoyle": ["stone", "horn", DOWN, 10000],
+    "ice_golem": [("stone", 1.2), "horn", DOWN, 10000], "nerius": [("bark", 1.5), "bark", DOWN, 12000],
+    "crab": ["chitin", "chitin", BACK, 9500], "jelly": ["wet", "wet", DOWN, 7000], "turtle": ["scale", "horn", BACK, 9500, shell],
+    "sahagin": [("scale", 0.6), "horn", DOWN, 9500], "serpent": [("scale", 0.9), "horn", DOWN, 9500], "thalassa": [("scale", 0.8), "horn", DOWN, 15000, None, "bone", ("scale", 1.0)],
+    "komodo": [("scale", 1.0), "horn", BACK, 10000], "banaspati": ["bone", "bone", DOWN, 8000], "arwah": ["cloth", "bone", DOWN, 9000, "cloth", "bone"],
+    "dwarapala": [("stone", 0.9), "stone", DOWN, 11000], "magma": [("stone", 1.3), "stone", DOWN, 11000], "malvegar": ["skin", "metal", DOWN, 14000, "stone", "bone"],
+    "wayang": [("skin", 0.6), "metal", DOWN, 11000], "lontar": [("bark", 0.5), "metal", DOWN, 9000], "pasir": [("stone", 1.0), "metal", DOWN, 11000],
+    "garuda": ["feather", "metal", DOWN, 12000], "buto": ["skin", "metal", DOWN, 12000], "kala": [("skin", 1.3), "metal", DOWN, 15000],
+}
 
 if __name__ == "__main__":
+    import mobs_f1
+    ALL.update(mobs_f1.ALL)
     out = sys.argv[1]
+    if out.rstrip("/").endswith("creatures"):       # tunggangan dan pet: make_mobs.py godot/creatures [horse pony unicorn pegasus fox]
+        for n in (sys.argv[2:] or mobs_f1.BEASTS):
+            mobs_f1.BEASTS[n]().save(os.path.join(out, "r_" + n + ".glb"))
+        sys.exit()
     for n in (sys.argv[2:] or ALL):
         ALL[n]().save(os.path.join(out, NAMES.get(n, n) + ".glb"))

@@ -425,9 +425,22 @@ func normal_at(x: float, z: float) -> Vector3:
 func in_water(x: float, z: float) -> bool:
 	if town:
 		var p := Vector2(x, z)
+		var h := INF
 		for wr in town.waters:
-			if (wr[0] as Rect2).has_point(p) and height_at(x, z) < float(wr[1]) - 0.4:
-				return true
+			var r: Rect2 = wr[0]
+			if r.has_point(p):
+				if h == INF:
+					h = height_at(x, z)
+				if h < float(wr[1]) - 0.4:
+					return true
+		# bibir kanal: celah sempit di kaki tembok, di luar bidang air tetapi di bawah permukaan jalan.
+		# Dulu bisa diinjak, dan pemain yang terperosok ke sana tidak bisa naik lagi.
+		for c in town.canals:
+			if (c as Rect2).grow(1.8).has_point(p):
+				if h == INF:
+					h = height_at(x, z)
+				if h < _canal_lip(c):
+					return true
 		return false
 	if sea_level > -900.0 and height_at(x, z) < sea_level - 0.4:
 		return true
@@ -438,6 +451,16 @@ func in_water(x: float, z: float) -> bool:
 	if absf(x - pc.x) > pond["rx"] * 1.3 or absf(z - pc.y) > pond["rz"] * 1.3:
 		return false
 	return height_at(x, z) < water_level - 0.4
+
+var _lips := {}
+func _canal_lip(c: Rect2) -> float:
+	if not _lips.has(c):
+		var y := -INF
+		for wr in town.waters:
+			if (wr[0] as Rect2).has_point(c.get_center()):
+				y = maxf(y, float(wr[1]))
+		_lips[c] = y + 0.3
+	return _lips[c]
 
 ## Titik bisa dilalui pemain/monster (dalam batas, bukan air dalam, bukan dinding labirin / batang pohon).
 func walkable(x: float, z: float) -> bool:
@@ -627,6 +650,10 @@ const NAV_CELL := 2.0
 var _nav: AStarGrid2D = null
 var _nav_row := 0
 
+const NAV_TIGHT := 5.0        # ongkos petak sempit (dekat air, tembok, atau benda): dipakai hanya bila perlu
+var _nav_tight := PackedByteArray()
+var _nav_hot := {}            # petak tempat pemain baru saja tersangkut -> ongkos semula
+
 func _nav_begin() -> void:
 	_nav = AStarGrid2D.new()
 	_nav.region = Rect2i(0, 0, int(W / NAV_CELL), int(H / NAV_CELL))
@@ -637,6 +664,9 @@ func _nav_begin() -> void:
 	_nav.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_nav.update()
 	_nav_row = 0
+	_nav_hot.clear()
+	_nav_tight.resize(_nav.region.size.x * _nav.region.size.y)
+	_nav_tight.fill(0)
 
 ## Isi beberapa baris petak; dicicil tiap frame setelah area dimuat.
 func _nav_fill(rows: int) -> void:
@@ -648,15 +678,44 @@ func _nav_fill(rows: int) -> void:
 		for ix in rg.x:
 			var x := -W * 0.5 + (ix + 0.5) * NAV_CELL
 			var bad := not walkable(x, z) or blocked_by_solid(Vector2(x, z), 0.5)
-			if not bad and path_at(x, z) < 0.35:
+			var tight := false
+			if not bad:
+				var easy := path_at(x, z) > 0.35 or easy_at(x, z)
 				var h := height_at(x, z)
-				bad = absf(height_at(x + 1.0, z) - h) > 0.95 or absf(height_at(x, z + 1.0) - h) > 0.95
-				if bad and easy_at(x, z):
-					bad = false
+				for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+					var q := Vector2(x + o.x, z + o.y)
+					if not walkable(q.x, q.y):
+						tight = true
+					elif not easy and absf(height_at(q.x, q.y) - h) > 0.95:
+						# tebing memotong petak; sisi yang hanya menyentuh tepi cukup dihindari
+						if o.x + o.y > 0.0:
+							bad = true
+							break
+						tight = true
+				if not bad and not tight:
+					tight = blocked_by_solid(Vector2(x, z), 1.15)
 			if bad:
 				_nav.set_point_solid(Vector2i(ix, _nav_row))
+			elif tight:
+				_nav.set_point_weight_scale(Vector2i(ix, _nav_row), NAV_TIGHT)
+				_nav_tight[_nav_row * rg.x + ix] = 1
 		_nav_row += 1
 		rows -= 1
+
+## Tempat pemain tersangkut dibuat mahal sehingga rute berikutnya mencari jalan lain.
+func nav_avoid(at: Vector3, dir: Vector3) -> void:
+	if _nav == null:
+		return
+	for k in 3:
+		var id := _nav_id(Vector2(at.x, at.z) + Vector2(dir.x, dir.z) * (0.8 + k * NAV_CELL))
+		if not _nav.is_point_solid(id) and not _nav_hot.has(id):
+			_nav_hot[id] = _nav.get_point_weight_scale(id)
+			_nav.set_point_weight_scale(id, 40.0)
+
+func nav_calm() -> void:
+	for id in _nav_hot:
+		_nav.set_point_weight_scale(id, float(_nav_hot[id]))
+	_nav_hot.clear()
 
 func _nav_id(p: Vector2) -> Vector2i:
 	var rg := _nav.region.size
@@ -690,10 +749,37 @@ func standable(p: Vector3) -> Vector3:
 	var q := _nav.get_point_position(_nav_free(_nav_id(Vector2(p.x, p.z))))
 	return Vector3(q.x, p.y, q.y)
 
+## Petak lapang terdekat yang tersambung dengan alun-alun / titik muncul.
+func safe_spot(p: Vector3) -> Vector3:
+	if _nav == null:
+		_nav_begin()
+	_nav_fill(100000)
+	var hubc := _nav_free(_nav_id(Vector2(hub.x, hub.z)))
+	var id := _nav_id(Vector2(p.x, p.z))
+	for r in 14:
+		var best := Vector2i(-1, -1)
+		var bd := INF
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var q := id + Vector2i(dx, dy)
+				var d := Vector2(dx, dy).length()
+				if d < bd and _nav.is_in_boundsv(q) and not _nav.is_point_solid(q) and not _nav.get_id_path(q, hubc).is_empty():
+					bd = d
+					best = q
+		if best.x >= 0:
+			var g := _nav.get_point_position(best)
+			return Vector3(g.x, p.y, g.y)
+	return standable(p)
+
 func _nav_clear(a: Vector2, b: Vector2) -> bool:
 	var n := int(a.distance_to(b) / 0.8) + 1
+	var w := _nav.region.size.x
 	for i in n + 1:
-		if _nav.is_point_solid(_nav_id(a.lerp(b, float(i) / n))):
+		var id := _nav_id(a.lerp(b, float(i) / n))
+		# garis lurus tidak boleh menyerempet petak sempit: di sana rute diikuti petak demi petak
+		if _nav.is_point_solid(id) or _nav_tight[id.y * w + id.x] == 1 or _nav_hot.has(id):
 			return false
 	return true
 
