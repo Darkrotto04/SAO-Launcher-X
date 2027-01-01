@@ -183,7 +183,7 @@ private data class GearBase(
 )
 
 /**
- * Nama diri perlengkapan bertingkat, mis. "Nagapuspa". Kata depan ditentukan tier dan kualitas (26 macam, masing-masing
+ * Nama diri perlengkapan bertingkat, mis. "Nagapuspa". Kata depan ditentukan tier dan kualitas (44 macam, masing-masing
  * dengan warna logam sendiri di godot/scripts/weapons.gd `NAMED`), kata belakang digeser per jenis barang,
  * jadi tidak ada dua barang dengan nama yang sama.
  */
@@ -196,9 +196,27 @@ object GearNames {
         "Gajah" to "Seberat langkah gajah perang.", "Samudra" to "Ditempa pelaut Nusantara di tengah laut.", "Candra" to "Bersinar pucat di bawah bulan purnama.", "Naga" to "Bersisik naga penjaga bumi.", "Agni" to "Baranya tidak pernah padam.",
         "Bayu" to "Bergerak secepat angin timur.", "Kencana" to "Berlapis emas istana.", "Bajra" to "Menyimpan satu sambaran petir.", "Garuda" to "Dihiasi bulu garuda emas.", "Kala" to "Ditempa pada malam tanpa bulan.", "Mahameru" to "Diambil dari puncak gunung para dewa.",
         "Kartika" to "Bertabur cahaya bintang.", "Kumala" to "Permatanya berdenyut seperti jantung.", "Prahara" to "Badai terkurung di dalamnya.", "Rajasa" to "Pusaka wangsa raja-raja Singhasari.", "Taksaka" to "Berbisa seperti raja ular.", "Nirwana" to "Cahayanya tidak berasal dari dunia ini.",
+        "Brama" to "Ditempa di kawah Brama yang tak pernah tidur.",
+        "Singa" to "Menyimpan keberanian singa barong.",
+        "Wisnu" to "Diberkati pemelihara dunia.",
+        "Gandiwa" to "Dibuat dari sisa busur pusaka Arjuna.",
+        "Basuki" to "Dililit naga penyangga gunung.",
+        "Antaboga" to "Bersisik naga purba di dasar bumi.",
+        "Lintang" to "Dicor dari bintang yang jatuh di Laut Jawa.",
+        "Guntur" to "Gemuruhnya terdengar sebelum bilahnya terlihat.",
+        "Cakra" to "Berputar seperti cakra sang raja.",
+        "Bathara" to "Hanya patuh kepada darah para dewa.",
+        "Sudarsana" to "Tidak pernah meleset dari musuhnya.",
+        "Pasopati" to "Pusaka yang sanggup membelah langit.",
+        "Purwa" to "Dibuat sebelum matahari pertama terbit.",
+        "Akasa" to "Terbuat dari langit yang dipadatkan.",
+        "Triloka" to "Dikenal di tiga dunia.",
+        "Jagat" to "Seluruh dunia bergetar saat ia diayun.",
+        "Mahadewa" to "Hadiah Mahadewa bagi penakluk waktu.",
+        "Hyang" to "Tidak dibuat oleh tangan siapa pun.",
     )
     private val LAST = listOf("sakti", "wijaya", "pati", "laksana", "puspa", "kusuma", "murti", "pralaya", "jaya", "wangsa", "netra", "sukma", "mulya", "raksa", "dipa", "loka", "nala", "mandala", "kerta", "braja")
-    private val START = listOf(0, 2, 5, 9, 14, 20)
+    private val START = listOf(0, 2, 5, 9, 14, 20, 26, 32, 38)
 
     fun index(tier: Int, quality: Int): Int = START[tier - 1] + quality
 
@@ -219,6 +237,9 @@ object GearTiers {
         GearTier(4, "Mithril", 35, R.take(5)),
         GearTier(5, "Adamant", 50, R),
         GearTier(6, "Celestial", 70, R),
+        GearTier(7, "Dragonbone", 90, R),
+        GearTier(8, "Meteorite", 115, R),
+        GearTier(9, "Primordial", 145, R),
     )
 
     fun forLevel(level: Int): GearTier = all.last { it.level <= level.coerceAtLeast(1) }
@@ -251,7 +272,9 @@ object GearTiers {
     fun generate(): List<ItemDef> = all.flatMap { t ->
         val tierMult = 1f + (t.tier - 1) * 0.9f
         val bonusMult = 1f + (t.tier - 1) * 0.7f
-        val basePrice = 150L * (1L shl (2 * (t.tier - 1)))
+        // tier 1-6: harga x4 tiap tier; di atasnya x2,2 supaya tetap terjangkau pemain LV 90+
+        var basePrice = 150L * (1L shl (2 * (minOf(t.tier, 6) - 1)))
+        repeat((t.tier - 6).coerceAtLeast(0)) { basePrice = basePrice * 22 / 10 }
         bases.flatMapIndexed { bi, b ->
             t.qualities.mapIndexed { qi, q ->
                 val gold = goldMult[q]?.let { basePrice * it } ?: 0L

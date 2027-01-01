@@ -385,11 +385,11 @@ internal object EconomyDesk {
             return changed
         }
 
-        private fun find(id: String) = AuctionHouse.lots(now).firstOrNull { it.id == id && !gone.has(it.id) } ?: bids.firstOrNull { it.lot.id == id }?.lot
+        private fun find(id: String, level: Int) = AuctionHouse.lots(now, level).firstOrNull { it.id == id && !gone.has(it.id) } ?: bids.firstOrNull { it.lot.id == id }?.lot
         private fun ended() = ln("Lelang itu sudah berakhir.", "That auction has ended.")
 
         suspend fun bid(repo: CharacterRepository, id: String, amount: Long, fail: (String) -> String): String {
-            val l = find(id) ?: return fail(ended())
+            val l = find(id, repo.now().level) ?: return fail(ended())
             val old = bids.firstOrNull { it.lot.id == id }
             val q = AuctionHouse.quote(l, old, now)
             if (q.mine) return fail(ln("Tawaranmu sudah yang tertinggi.", "You already hold the highest bid."))
@@ -403,7 +403,7 @@ internal object EconomyDesk {
         }
 
         suspend fun buyout(repo: CharacterRepository, id: String, fail: (String) -> String): String {
-            val l = find(id) ?: return fail(ended())
+            val l = find(id, repo.now().level) ?: return fail(ended())
             if (!repo.pay(l.buyout)) return fail(tr("Gold tidak cukup."))
             bids.firstOrNull { it.lot.id == id }?.let { b -> if (!b.refunded) boxGold(b.amount, "OUTBID:${l.item}:${l.kind}") }
             bids.removeAll { it.lot.id == id }
@@ -484,7 +484,7 @@ internal object EconomyDesk {
                     .put("buy", l.buyout).put("left", (l.end - now) / 1000).put("val", AuctionHouse.value(l.kind, l.item) * l.qty).put("my", b?.amount ?: 0L)
             }
             val mine = bids.associateBy { it.lot.id }
-            out.put("lots", JSONArray(AuctionHouse.lots(now).filter { !gone.has(it.id) }.sortedBy { it.end }.map { quoted(it, mine[it.id]) }))
+            out.put("lots", JSONArray(AuctionHouse.lots(now, c.level).filter { !gone.has(it.id) }.sortedBy { it.end }.map { quoted(it, mine[it.id]) }))
             out.put("mine", JSONArray(bids.map { quoted(it.lot, it) }))
             out.put("sales", JSONArray(sales.map { s ->
                 val st = AuctionHouse.saleState(s, now)

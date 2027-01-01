@@ -1866,6 +1866,24 @@ object L {
         m["Rok panjang"] = "Long skirt"
         m["Terusan pendek"] = "Short dress"
         m["Terusan panjang"] = "Long dress"
+        m["Ditempa di kawah Brama yang tak pernah tidur."] = "Forged in the crater of Brama, which never sleeps."
+        m["Menyimpan keberanian singa barong."] = "Holds the courage of the barong lion."
+        m["Diberkati pemelihara dunia."] = "Blessed by the keeper of the world."
+        m["Dibuat dari sisa busur pusaka Arjuna."] = "Made from the remains of Arjuna's heirloom bow."
+        m["Dililit naga penyangga gunung."] = "Wrapped by the dragon that holds up the mountain."
+        m["Bersisik naga purba di dasar bumi."] = "Scaled like the ancient dragon beneath the earth."
+        m["Dicor dari bintang yang jatuh di Laut Jawa."] = "Cast from a star that fell into the Java Sea."
+        m["Gemuruhnya terdengar sebelum bilahnya terlihat."] = "Its thunder is heard before the blade is seen."
+        m["Berputar seperti cakra sang raja."] = "Spins like the king's own chakra."
+        m["Hanya patuh kepada darah para dewa."] = "Obeys only the blood of the gods."
+        m["Tidak pernah meleset dari musuhnya."] = "Never misses its foe."
+        m["Pusaka yang sanggup membelah langit."] = "An heirloom able to split the sky."
+        m["Dibuat sebelum matahari pertama terbit."] = "Made before the first sun rose."
+        m["Terbuat dari langit yang dipadatkan."] = "Made of condensed sky."
+        m["Dikenal di tiga dunia."] = "Known in all three worlds."
+        m["Seluruh dunia bergetar saat ia diayun."] = "The whole world trembles when it is swung."
+        m["Hadiah Mahadewa bagi penakluk waktu."] = "Mahadewa's gift to the conqueror of time."
+        m["Tidak dibuat oleh tangan siapa pun."] = "Made by no hand at all."
         m["Ahli kombo cepat: serangan beruntun tanpa jeda."] = "Fast combo master: relentless strikes without pause."
         m["Kecepatan serang +25%. Tiap pukulan ke-4 menebas dua kali."] = "Attack speed +25%. Every 4th hit strikes twice."
         m["8 tebasan beruntun ke target (0.6x tiap tebasan) + kecepatan +20% 5 dtk."] = "8 rapid slashes on the target (0.6x each) + speed +20% for 5 s."
@@ -1969,6 +1987,9 @@ object L {
         m["Kemah Pengelana"] = "Traveler Camp"
         m["Kemah Danau"] = "Lake Camp"
         m["Kemah Hutan"] = "Forest Camp"
+    }
+
+    private fun en12(m: HashMap<String, String>) {
         m["Kemah Tambang"] = "Mine Camp"
         m["Kemah Arkeolog"] = "Dig Camp"
         m["Kemah Peternak"] = "Beekeeper Camp"
@@ -1987,9 +2008,6 @@ object L {
         m["Kuda putih bersayap: bisa terbang."] = "Winged white horse: can fly."
         m["Wyvern putih ramping: sayap jadi kaki depan, terbang jauh."] = "Slim white wyvern: wings double as front legs, long flights."
         m["Tunggangan tertinggi: naga bersayap."] = "Top mount: a winged dragon."
-    }
-
-    private fun en12(m: HashMap<String, String>) {
         m["Perkecil"] = "Minimize"
         m["Buka quest"] = "Open quests"
         m["KAFE"] = "CAFE"
@@ -2122,6 +2140,9 @@ object L {
         m["Gagal memasang wallpaper"] = "Could not set the wallpaper"
         m["Di Setelan pilih «SAO Screen Saver». Android menyalakan screen saver saat HP diisi daya / di dock. «Coba sekarang» bisa dipakai kapan saja (ketuk layar untuk keluar)."] = "In Settings pick «SAO Screen Saver». Android starts the screen saver while charging / docked. «Try now» works any time (tap the screen to exit)."
         m["PILIH GAME · maks 15 game"] = "CHOOSE GAME · up to 15 games"
+    }
+
+    private fun en13(m: HashMap<String, String>) {
         m["Memuat game…"] = "Loading games…"
         m["MULAI ›"] = "START ›"
         m["Aplikasi"] = "App"
@@ -2140,9 +2161,6 @@ object L {
         m["Analog SAO"] = "SAO Analog"
         m["Awan"] = "Clouds"
         m["Bagus"] = "Good"
-    }
-
-    private fun en13(m: HashMap<String, String>) {
         m["Baik"] = "Good"
         m["Baterai"] = "Battery"
         m["Bentuk"] = "Shape"
@@ -2275,6 +2293,9 @@ object L {
         m["CARI DI WEB"] = "SEARCH THE WEB"
         m["BAGIKAN"] = "SHARE"
         m["Periksa alamatnya dulu sebelum membuka. QR bisa berisi tautan palsu."] = "Check the address before opening. A QR code can hold a fake link."
+    }
+
+    private fun en14(m: HashMap<String, String>) {
         m["Ini QR pembayaran. Untuk membayar, pindai dengan aplikasi bank atau e-wallet resmi."] = "This is a payment QR. To pay, scan it with your official bank or e-wallet app."
         m["RIWAYAT PINDAI"] = "SCAN HISTORY"
         m["Belum ada hasil pindai."] = "No scans yet."
@@ -2293,9 +2314,6 @@ object L {
         m["PENGELOLA SANDI"] = "PASSWORD MANAGER"
         m["+ TAMBAH"] = "+ ADD"
         m["IMPOR CHROME"] = "IMPORT CHROME"
-    }
-
-    private fun en14(m: HashMap<String, String>) {
         m["EKSPOR"] = "EXPORT"
         m["PERIKSA"] = "CHECK"
         m["Tawarkan simpan"] = "Offer to save"
@@ -2428,6 +2446,9 @@ object L {
         m["Tongkat Permata"] = "Gem Staff"
         m["Busur Basilisk Kristal"] = "Crystal Basilisk Bow"
         m["Helm Penjaga Gerbang"] = "Gatekeeper Helm"
+    }
+
+    private fun en15(m: HashMap<String, String>) {
         m["Zirah Banteng"] = "Bull Plate"
         m["Buku Rune Taurus"] = "Taurus Rune Tome"
         m["Kapak Asterion"] = "Asterion's Axe"
@@ -2446,9 +2467,6 @@ object L {
         m["Jubah yang menyatu dengan kabut."] = "A robe that blends into the mist."
         m["Dari kulit Banteng Hitam."] = "Made from the Black Bull's hide."
         m["Pusaka desa yang dirampas taurus."] = "A village heirloom stolen by the taurus."
-    }
-
-    private fun en15(m: HashMap<String, String>) {
         m["Golok lebar Jenderal Taurus."] = "The Taurus General's broad cleaver."
         m["Berdenyut seirama jurang."] = "Pulses in rhythm with the gorge."
         m["Perisai benteng tanduk taurus."] = "Shield of the taurus horn fortress."
@@ -2581,6 +2599,9 @@ object L {
         m["Nerius, Raja Treant"] = "Nerius, the Treant King"
         m["Akar Raksasa"] = "Giant Roots"
         m["Hutan Bercahaya"] = "Glowing Forest"
+    }
+
+    private fun en16(m: HashMap<String, String>) {
         m["Mahkota Rimba"] = "Grove Crown"
         m["Nepenthes Ratu"] = "Queen Nepenthes"
         m["Roh Lentera Tua"] = "Old Lantern Spirit"
@@ -2599,9 +2620,6 @@ object L {
         m["Penenun Kabut"] = "Mist Weaver"
         m["Selenaria, Roh Bulan"] = "Selenaria, the Moon Spirit"
         m["Lereng Salju"] = "Snow Slope"
-    }
-
-    private fun en16(m: HashMap<String, String>) {
         m["Gua Es"] = "Ice Cave"
         m["Menara Es Runtuh"] = "Fallen Ice Tower"
         m["Gargoyle Es"] = "Ice Gargoyle"
@@ -2734,6 +2752,9 @@ object L {
         m["Inti Lentera Roh"] = "Spirit Lantern Core"
         m["Roh hutan yang terkurung di kaca."] = "A forest spirit trapped in glass."
         m["Zirah Kulit Pohon Menara"] = "Towerbark Armor"
+    }
+
+    private fun en17(m: HashMap<String, String>) {
         m["Kulit kayu sekeras besi."] = "Bark as hard as iron."
         m["Sepatu Percik Air Terjun"] = "Waterfall Spray Boots"
         m["Licin seperti batu di bawah air terjun."] = "Slick as a stone under a waterfall."
@@ -2752,9 +2773,6 @@ object L {
         m["Gada Es Abadi"] = "Eternal Ice Mace"
         m["Tidak pernah mencair."] = "It never melts."
         m["Perisai Gletser"] = "Glacier Shield"
-    }
-
-    private fun en17(m: HashMap<String, String>) {
         m["Bongkah gletser berlapis rune."] = "A rune-lined glacier block."
         m["Inti Golem Kristal"] = "Crystal Golem Core"
         m["Berdenyut seperti jantung."] = "It pulses like a heart."
@@ -2887,6 +2905,9 @@ object L {
         m["Muatan Dicuri"] = "Stolen Cargo"
         m["Rina melapor muatan dicuri Kobold. Kalahkan 10 Kobold Scout."] = "Rina reports Kobolds stole the cargo. Defeat 10 Kobold Scouts."
         m["Utusan ke Benteng"] = "Envoy to the Fortress"
+    }
+
+    private fun en18(m: HashMap<String, String>) {
         m["Antar laporan bajak laut kepada Kapten Bram di Benteng Tumapel."] = "Take the pirate report to Captain Bram at Tumapel Fortress."
         m["Suara Hutan"] = "Voice of the Forest"
         m["Temui Penjaga Lisel: pohon-pohon gelisah."] = "Meet Warden Lisel: the trees are restless."
@@ -2905,9 +2926,6 @@ object L {
         m["Gerbang Labirin"] = "Labyrinth Gate"
         m["Tumbangkan Kobold Overlord di Labirin Kobold (kesulitan apa saja)."] = "Bring down the Kobold Overlord in the Kobold Labyrinth (any difficulty)."
         m["Dicari: Kurir"] = "Wanted: Courier"
-    }
-
-    private fun en18(m: HashMap<String, String>) {
         m["Antar paket kepada Nelayan Dido di Pelabuhan Hujung Galuh."] = "Take a parcel to Fisher Dido at Hujung Galuh Harbor."
         m["Hama Slime"] = "Slime Pests"
         m["Hadiah untuk 10 Blue Slime yang dibasmi."] = "Bounty for 10 Blue Slimes."
@@ -3040,6 +3058,9 @@ object L {
         m["Ubur-ubur Palka"] = "Hold Jellyfish"
         m["Juru Meriam Sahagin"] = "Sahagin Cannoneer"
         m["Kapten Dagan"] = "Captain Dagan"
+    }
+
+    private fun en19(m: HashMap<String, String>) {
         m["Penjaga Mutiara"] = "Pearl Guardian"
         m["Kepiting Mutiara"] = "Pearl Crab"
         m["Kura-kura Purba"] = "Ancient Turtle"
@@ -3058,11 +3079,8 @@ object L {
         m["Tebing hitam disambar petir tanpa henti. Hujan deras, menara penangkal petir, dan ombak di kejauhan."] = "Black cliffs struck by endless lightning, with heavy rain and tall lightning towers."
         m["Labirin karang biru yang bergema suara ombak. Thalassa menunggu di ruang utara."] = "A blue coral maze echoing with waves. Thalassa waits in the northern hall."
         m["Kota kanal bergondola, 3 kampung, 6 area open world, dan Labirin Pasang."] = "A canal city with gondolas, 3 villages, 6 open-world areas and the Tidal Labyrinth."
-    }
-
-    private fun en19(m: HashMap<String, String>) {
         m["Kota kanal bergondola, 3 kampung, 6 area open world, 18 mini boss, 2 boss utama & Labirin Pasang."] = "A canal city with gondolas, 3 villages, 6 open-world areas, 18 mini bosses, 2 main bosses & the Tidal Labyrinth."
-        m["Kota kanal di atas laguna: istana pasang, pasar terapung, dan gondola antar dermaga. Semua tier equipment & tunggangan."] = "A canal city on a lagoon: the Tide Palace, a floating market and gondolas between docks. All equipment tiers & mounts."
+        m["Kota kanal di atas laguna: istana pasang, pasar terapung, dan gondola antar dermaga. Equipment tier 4-7 dan semua tunggangan."] = "A canal city on a lagoon: the Tide Palace, a floating market and gondolas between docks. Tier 4-7 equipment and every mount."
         m["Kota · Floor 4 · LV 70+"] = "City · Floor 4 · LV 70+"
         m["Pantai karang tempat Tangga Aincrad tiba: kepiting & ubur-ubur. 3 mini boss."] = "The reef beach where the Aincrad Stairs arrive: crabs & jellyfish. 3 mini bosses."
         m["Laguna teratai dan kuil air: ubur-ubur, kura-kura & sahagin."] = "Lotus lagoon and water shrine: jellyfish, turtles & sahagin."
@@ -3193,6 +3211,9 @@ object L {
         m["Tangis Tambora"] = "Tears of Tambora"
         m["Komodo Purba"] = "Primal Komodo"
         m["Dataran abu kelabu di kaki gunung. Atap rumah tersembul dari timbunan, Tangga Aincrad dari Floor 4 berakhir di sini."] = "Grey ash plains at the foot of the volcano. Roofs stick out of the drifts, and the Aincrad Stairs from Floor 4 end here."
+    }
+
+    private fun en20(m: HashMap<String, String>) {
         m["Danau asam biru kehijauan di tengah tambang belerang. Uap kuning mengepul dari celah batu."] = "A turquoise acid lake inside a sulfur mine, with yellow steam rising from the cracks."
         m["Desa yang tertimbun letusan dan baru tergali separuh. Penghuninya masih menjaga rumah mereka."] = "A village buried by the eruption and only half dug out. Its people still guard their homes."
         m["Aliran lahar membelah tiang-tiang basal hitam. Panasnya membuat udara bergetar."] = "Lava splits the black basalt columns, and the air shimmers with heat."
@@ -3201,7 +3222,7 @@ object L {
         m["Lorong candi yang menyimpan ingatan kerajaan. Malvegar menunggu di ruang utara."] = "Temple corridors that hold the kingdom's memories. Malvegar waits in the northern hall."
         m["Kerajaan yang terkubur abu, 3 desa, 6 area open world, dan Labirin Kenangan."] = "A kingdom buried in ash, 3 villages, 6 open-world areas and the Labyrinth of Memories."
         m["Kerajaan yang terkubur abu, 3 desa, 6 area open world, 18 mini boss, 2 boss utama & Labirin Kenangan."] = "A kingdom buried in ash, 3 villages, 6 open-world areas, 18 mini bosses, 2 main bosses & the Labyrinth of Memories."
-        m["Kerajaan yang bangkit dari abu: candi agung, pendopo, keris raksasa, dan kampung yang sedang digali. Semua tier equipment & tunggangan."] = "A kingdom rising from the ash: a great temple, pavilions, a giant keris and a village being excavated. All equipment tiers & mounts."
+        m["Kerajaan yang bangkit dari abu: candi agung, pendopo, keris raksasa, dan kampung yang sedang digali. Equipment tier 6-9 dan semua tunggangan."] = "A kingdom rising from the ash: a great temple, pavilions, a giant keris and a village being excavated. Tier 6-9 equipment and every mount."
         m["Kota · Floor 5 · LV 90+"] = "City · Floor 5 · LV 90+"
         m["Dataran abu tempat Tangga Aincrad tiba: komodo bara & arwah abu. 3 mini boss."] = "The ash plains where the Aincrad Stairs arrive: ember komodos & ash spirits. 3 mini bosses."
         m["Danau asam dan tambang belerang: banaspati & komodo."] = "Acid lake and sulfur mine: banaspati & komodos."
@@ -3211,9 +3232,6 @@ object L {
         m["Kaldera yang masih menyala. Boss utama: Rangga Wesi, Senapati Kaldera."] = "A caldera that still glows. Main boss: Rangga Wesi, Caldera General."
         m["Labirin candi penyimpan ingatan. Boss lantai: Malvegar, Raja Abu."] = "A temple labyrinth of memories. Floor boss: Malvegar, King of Ash."
         m["Kalahkan Thalassa di Labirin Pasang dan selesaikan quest utama Floor 4, lalu naik Tangga Aincrad di Tebing Badai."] = "Defeat Thalassa in the Tidal Labyrinth and finish the Floor 4 main quests, then climb the Aincrad Stairs at the Storm Cliffs."
-    }
-
-    private fun en20(m: HashMap<String, String>) {
         m["Jejak di Atas Abu"] = "Footprints on the Ash"
         m["Naik Tangga Aincrad ke Floor 5 dan kalahkan Komodo Bara di Padang Abu."] = "Climb the Aincrad Stairs to Floor 5 and defeat Ember Komodos in the Ash Fields."
         m["Api yang Tertawa"] = "The Laughing Fire"
@@ -3346,6 +3364,9 @@ object L {
         m["Tetua Harihara"] = "Elder Harihara"
         m["Empu Wesi"] = "Smith Wesi"
         m["Tabib Sekarwangi"] = "Healer Sekarwangi"
+    }
+
+    private fun en21(m: HashMap<String, String>) {
         m["Saudagar Manik"] = "Merchant Manik"
         m["Pawang Lembu Arga"] = "Tamer Arga"
         m["Lurah Sumberjati"] = "Headman Sumberjati"
@@ -3364,9 +3385,6 @@ object L {
         m["Saudagar Sela"] = "Merchant Sela"
         m["Pawang Gunung Wira"] = "Tamer Wira"
         m["Lurah Macan Kuping"] = "Headman Macan Kuping"
-    }
-
-    private fun en21(m: HashMap<String, String>) {
         m["Kampung Minanga"] = "Minanga Village"
         m["Kampung nelayan berumah panggung, tempat armada Sriwijaya pertama kali berangkat."] = "A stilt-house fishing village where Srivijaya's first fleet set sail."
         m["Desa · Floor 4 · LV 70+"] = "Village · Floor 4 · LV 70+"
@@ -3499,6 +3517,9 @@ object L {
         m["Kitab Air Suci"] = "Holy Water Tome"
         m["Garuda Telaga"] = "Lake Garuda"
         m["Penjaga Tirta"] = "Tirta Guardian"
+    }
+
+    private fun en22(m: HashMap<String, String>) {
         m["Raja Pasir"] = "Sand King"
         m["Garuda Gurun"] = "Dune Garuda"
         m["Buto Gurun"] = "Dune Ogre"
@@ -3517,9 +3538,6 @@ object L {
         m["Garuda Tembaga"] = "Copper Garuda"
         m["Kitab Lontar"] = "Lontar Tome"
         m["Golem Jam Pasir"] = "Hourglass Golem"
-    }
-
-    private fun en22(m: HashMap<String, String>) {
         m["Buto Roda"] = "Gear Ogre"
         m["Padang rumput dengan jam matahari raksasa. Bayangannya bergerak mundur, dan Tangga Aincrad dari Floor 5 berakhir di sini."] = "Grassland with a giant sundial. Its shadow moves backwards, and the Aincrad Stairs from Floor 5 end here."
         m["Hutan jati yang tumbuh menembus mesin tua. Roda gigi raksasa masih berputar di antara akar."] = "A teak forest that has grown through old machines. Giant gears still turn among the roots."
@@ -3530,7 +3548,7 @@ object L {
         m["Lorong di dalam jam semesta. Batara Kala menunggu di ruang utara, menelan detik demi detik."] = "Corridors inside the clock of the universe. Batara Kala waits in the northern hall, swallowing second after second."
         m["Kota waktu Raja Jayabaya, 3 desa, 6 area open world, dan Labirin Roda Waktu."] = "King Jayabaya's city of time, 3 villages, 6 open-world areas and the Labyrinth of the Time Wheel."
         m["Kota waktu Raja Jayabaya, 3 desa, 6 area open world, 18 mini boss, 2 boss utama & Labirin Roda Waktu."] = "King Jayabaya's city of time, 3 villages, 6 open-world areas, 18 mini bosses, 2 main bosses & the Labyrinth of the Time Wheel."
-        m["Ibu kota Kediri di zaman Raja Jayabaya: keraton ramalan, menara jam besar, dan kanal berkincir. Semua tier equipment & tunggangan."] = "Capital of Kediri in King Jayabaya's time: the palace of prophecy, a great clock tower and canals with water wheels. All equipment tiers & mounts."
+        m["Ibu kota Kediri di zaman Raja Jayabaya: keraton ramalan, menara jam besar, dan kanal berkincir. Equipment tier 5-8 dan semua tunggangan."] = "Capital of Kediri in King Jayabaya's time: the palace of prophecy, a great clock tower and canals with water wheels. Tier 5-8 equipment and every mount."
         m["Kota · Floor 6 · LV 115+"] = "City · Floor 6 · LV 115+"
         m["Padang jam matahari tempat Tangga Aincrad tiba: prajurit wayang & garuda tembaga. 3 mini boss."] = "The sundial plains where the Aincrad Stairs arrive: wayang soldiers & copper garudas. 3 mini bosses."
         m["Hutan jati yang menyatu dengan mesin tua: garuda tembaga & buto roda."] = "A teak forest fused with old machines: copper garudas & gear ogres."
@@ -3643,7 +3661,7 @@ object L {
         m["Lurah Panjalu"] = "Headman Panjalu"
         m["Lurah Gajah Kuning"] = "Headman Gajah Kuning"
         m["Padang jam matahari tempat jalan dari Floor 3 tiba: prajurit wayang & garuda tembaga. 3 mini boss."] = "A sundial field where the road from Floor 3 arrives: wayang soldiers & copper garudas. 3 mini bosses."
-        m["Kota gaib berlapis emas yang hanya tampak bagi mereka yang menamatkan Tambora. Semua tier equipment & tunggangan."] = "A hidden gilded city seen only by those who have finished Tambora. All equipment tiers & mounts."
+        m["Kota gaib berlapis emas yang hanya tampak bagi mereka yang menamatkan Tambora. Equipment tier 6-9 dan semua tunggangan."] = "A hidden gilded city seen only by those who have finished Tambora. Tier 6-9 equipment and every mount."
         m["Kota Rahasia · Floor 6 · LV 155+"] = "Secret City · Floor 6 · LV 155+"
         m["Kota · Floor 6 · LV 120+"] = "City · Floor 6 · LV 120+"
         m["Kota · Floor 5 · LV 75+"] = "City · Floor 5 · LV 75+"
@@ -3652,6 +3670,9 @@ object L {
         m["Desa · Floor 4 · LV 85+"] = "Village · Floor 4 · LV 85+"
         m["Desa · Floor 6 · LV 125+"] = "Village · Floor 6 · LV 125+"
         m["Desa · Floor 6 · LV 136+"] = "Village · Floor 6 · LV 136+"
+    }
+
+    private fun en23(m: HashMap<String, String>) {
         m["Desa · Floor 6 · LV 142+"] = "Village · Floor 6 · LV 142+"
         m["Desa · Floor 5 · LV 80+"] = "Village · Floor 5 · LV 80+"
         m["Desa · Floor 5 · LV 93+"] = "Village · Floor 5 · LV 93+"
@@ -3670,9 +3691,6 @@ object L {
         m["Tumbangkan Asterion di Labirin Taurus demi ketenteraman Medang."] = "Bring down Asterion in the Taurus Labyrinth for the peace of Medang."
         m["Titah untuk Kudadu"] = "Decree for Kudadu"
         m["Antar titah raja kepada Lurah Desa Kudadu."] = "Deliver the king's decree to the headman of Kudadu Village."
-    }
-
-    private fun en23(m: HashMap<String, String>) {
         m["Pagar Kota Raja"] = "The Royal City's Shield"
         m["Kalahkan 18 Peri Gelap yang mengintai Wilwatikta."] = "Defeat 18 Dark Elves spying on Wilwatikta."
         m["Sumpah Nusantara"] = "Oath of the Archipelago"

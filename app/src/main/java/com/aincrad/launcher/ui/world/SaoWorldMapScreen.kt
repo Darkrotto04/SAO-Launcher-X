@@ -140,7 +140,7 @@ enum class WorldArea(
     ELFWOOD("Hutan Peri Gelap", "Benteng peri gelap di hutan ungu abadi. Boss utama: Komandan Kalvorn.", "LV 61-67", Icons.Filled.Park, 0.58f, 0.18f, floor = 3),
     LABYRINTH3("Labirin Akar", "Labirin batu berlumut yang dililit akar raksasa. Boss lantai: Nerius, Raja Treant.", "LV 66-72", Icons.Filled.AccountBalance, 0.30f, 0.10f, floor = 3),
     // ---------------- Floor 4: Sriwijaya ----------------
-    TIDEWATER("Kota Sriwijaya", "Kota kanal di atas laguna: istana pasang, pasar terapung, dan gondola antar dermaga. Semua tier equipment & tunggangan.", "Kota · Floor 4 · LV 70+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 4),
+    TIDEWATER("Kota Sriwijaya", "Kota kanal di atas laguna: istana pasang, pasar terapung, dan gondola antar dermaga. Equipment tier 4-7 dan semua tunggangan.", "Kota · Floor 4 · LV 70+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 4..7, mountGrades = 1..5, floor = 4),
     REEF("Karang Dangkal", "Pantai karang tempat Tangga Aincrad tiba: kepiting & ubur-ubur. 3 mini boss.", "LV 70-76", Icons.Filled.Water, 0.50f, 0.88f, floor = 4),
     LAGOON("Laguna Teratai", "Laguna teratai dan kuil air: ubur-ubur, kura-kura & sahagin.", "LV 73-80", Icons.Filled.Water, 0.16f, 0.70f, floor = 4),
     MANGROVE("Hutan Bakau", "Hutan bakau gelap: sahagin, kepiting lumpur & ular laut.", "LV 77-84", Icons.Filled.Forest, 0.18f, 0.32f, floor = 4),
@@ -149,7 +149,7 @@ enum class WorldArea(
     STORM("Tebing Badai", "Tebing hitam penuh petir. Boss utama: Raijura, Naga Badai.", "LV 89-96", Icons.Filled.Terrain, 0.58f, 0.18f, floor = 4),
     LABYRINTH4("Labirin Pasang", "Labirin karang biru. Boss lantai: Thalassa, Ratu Pasang.", "LV 94-102", Icons.Filled.AccountBalance, 0.30f, 0.10f, floor = 4),
     // ---------------- Floor 5: Tambora ----------------
-    TAMBORA("Kota Tambora", "Kerajaan yang bangkit dari abu: candi agung, pendopo, keris raksasa, dan kampung yang sedang digali. Semua tier equipment & tunggangan.", "Kota · Floor 6 · LV 120+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 6),
+    TAMBORA("Kota Tambora", "Kerajaan yang bangkit dari abu: candi agung, pendopo, keris raksasa, dan kampung yang sedang digali. Equipment tier 6-9 dan semua tunggangan.", "Kota · Floor 6 · LV 120+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 6..9, mountGrades = 1..5, floor = 6),
     ASHLAND("Padang Abu", "Dataran abu tempat Tangga Aincrad tiba: komodo bara & arwah abu. 3 mini boss.", "LV 120-127", Icons.Filled.Landscape, 0.50f, 0.88f, floor = 6),
     SULFUR("Kawah Belerang", "Danau asam dan tambang belerang: banaspati & komodo.", "LV 125-132", Icons.Filled.Water, 0.16f, 0.70f, floor = 6),
     BURIED("Desa Terkubur", "Desa yang tertimbun letusan: arwah abu & dwarapala.", "LV 130-138", Icons.Filled.Landscape, 0.18f, 0.32f, floor = 6),
@@ -158,7 +158,7 @@ enum class WorldArea(
     CALDERA("Kaldera Tambora", "Kaldera yang masih menyala. Boss utama: Rangga Wesi, Senapati Kaldera.", "LV 148-156", Icons.Filled.Terrain, 0.58f, 0.18f, floor = 6),
     LABYRINTH5("Labirin Kenangan", "Labirin candi penyimpan ingatan. Boss lantai: Malvegar, Raja Abu.", "LV 154-162", Icons.Filled.AccountBalance, 0.30f, 0.10f, floor = 6),
     // ---------------- Floor 6: Daha ----------------
-    DAHA("Kota Daha", "Ibu kota Kediri di zaman Raja Jayabaya: keraton ramalan, menara jam besar, dan kanal berkincir. Semua tier equipment & tunggangan.", "Kota · Floor 5 · LV 75+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 5),
+    DAHA("Kota Daha", "Ibu kota Kediri di zaman Raja Jayabaya: keraton ramalan, menara jam besar, dan kanal berkincir. Equipment tier 5-8 dan semua tunggangan.", "Kota · Floor 5 · LV 75+", Icons.Filled.Castle, 0.50f, 0.52f, city = true, tiers = 5..8, mountGrades = 1..5, floor = 5),
     SUNDIAL("Padang Bayang", "Padang jam matahari tempat jalan dari Floor 3 tiba: prajurit wayang & garuda tembaga. 3 mini boss.", "LV 75-82", Icons.Filled.Grass, 0.50f, 0.88f, floor = 5),
     GEARWOOD("Hutan Roda Gigi", "Hutan jati yang menyatu dengan mesin tua: garuda tembaga & buto roda.", "LV 80-88", Icons.Filled.Forest, 0.16f, 0.70f, floor = 5),
     KAMANDANU("Telaga Kamandanu", "Telaga suci Raja Jayabaya: kitab lontar & garuda tembaga.", "LV 86-95", Icons.Filled.Water, 0.18f, 0.32f, floor = 5),
@@ -167,7 +167,7 @@ enum class WorldArea(
     CLOCKS("Menara Candrasengkala", "Dataran tinggi menara jam. Boss utama: Kalamakara, Mahapatih Jam.", "LV 107-116", Icons.Filled.Terrain, 0.58f, 0.18f, floor = 5),
     LABYRINTH6("Labirin Roda Waktu", "Labirin di dalam jam semesta. Boss lantai: Batara Kala, Penelan Waktu.", "LV 114-122", Icons.Filled.AccountBalance, 0.30f, 0.10f, floor = 5),
     /** Kota rahasia: terbuka setelah quest utama Floor 6 selesai. */
-    SARANJANA("Saranjana", "Kota gaib berlapis emas yang hanya tampak bagi mereka yang menamatkan Tambora. Semua tier equipment & tunggangan.", "Kota Rahasia · Floor 6 · LV 155+", Icons.Filled.Diamond, 0.56f, 0.05f, city = true, tiers = 1..6, mountGrades = 1..5, floor = 6),
+    SARANJANA("Saranjana", "Kota gaib berlapis emas yang hanya tampak bagi mereka yang menamatkan Tambora. Equipment tier 6-9 dan semua tunggangan.", "Kota Rahasia · Floor 6 · LV 155+", Icons.Filled.Diamond, 0.56f, 0.05f, city = true, tiers = 6..9, mountGrades = 1..5, floor = 6),
     // ---------------- Desa Floor 2-5 (hanya di dunia 3D) ----------------
     POHPITU("Desa Poh Pitu", "Desa candi dan ladang jagung di kaki meja batu, bekas letak keraton Medang.", "Desa · Floor 2 · LV 30+", Icons.Filled.Park, 0.16f, 0.84f, city = true, tiers = 4..5, mountGrades = 1..3, floor = 2, village = true),
     WATUGALUH("Desa Watugaluh", "Desa sawah di tepi sungai dengan batu permata besar di alun-alunnya.", "Desa · Floor 2 · LV 33+", Icons.Filled.Park, 0.80f, 0.88f, city = true, tiers = 4..5, mountGrades = 1..3, floor = 2, village = true),
@@ -175,15 +175,15 @@ enum class WorldArea(
     CANGGU("Desa Canggu", "Pelabuhan sungai Majapahit: pasar ramai, perahu, dan sawah berteras.", "Desa · Floor 3 · LV 50+", Icons.Filled.Park, 0.78f, 0.90f, city = true, tiers = 4..6, mountGrades = 1..3, floor = 3, village = true),
     SIMPING("Desa Simping", "Desa penjaga candi pendharmaan Raden Wijaya, teduh oleh bambu.", "Desa · Floor 3 · LV 53+", Icons.Filled.Park, 0.18f, 0.90f, city = true, tiers = 4..6, mountGrades = 1..3, floor = 3, village = true),
     KUDADU("Desa Kudadu", "Desa berpagar kayu di kaki gunung es, tempat Raden Wijaya pernah bersembunyi.", "Desa · Floor 3 · LV 57+", Icons.Filled.Park, 0.80f, 0.13f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 3, village = true),
-    MINANGA("Kampung Minanga", "Kampung nelayan berumah panggung, tempat armada Sriwijaya pertama kali berangkat.", "Desa · Floor 4 · LV 73+", Icons.Filled.Park, 0.18f, 0.90f, city = true, tiers = 4..6, mountGrades = 1..3, floor = 4, village = true),
-    KOTAKAPUR("Kampung Kota Kapur", "Kampung pantai dengan prasasti kutukan Sriwijaya di alun-alunnya.", "Desa · Floor 4 · LV 81+", Icons.Filled.Park, 0.78f, 0.90f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 4, village = true),
-    MUARAJAMBI("Kampung Muara Jambi", "Kampung candi bata di tepi sungai, pusat belajar para biksu.", "Desa · Floor 4 · LV 85+", Icons.Filled.Park, 0.80f, 0.13f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 4, village = true),
-    PEKAT("Desa Pekat", "Desa kebun kopi di lereng Tambora. Separuh rumahnya masih tertimbun abu.", "Desa · Floor 6 · LV 125+", Icons.Filled.Landscape, 0.18f, 0.90f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 6, village = true),
-    SANGGAR("Desa Sanggar", "Desa uma lengge di tepi sungai lahar, saksi letusan Tambora.", "Desa · Floor 6 · LV 136+", Icons.Filled.Landscape, 0.78f, 0.90f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 6, village = true),
-    DOMPU("Desa Dompu", "Desa padang kuda dan ladang jagung, tempat pengungsi Tambora berlindung.", "Desa · Floor 6 · LV 142+", Icons.Filled.Landscape, 0.80f, 0.13f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 6, village = true),
-    MAMENANG("Desa Mamenang", "Desa kediaman Raja Jayabaya di tepi hutan roda gigi.", "Desa · Floor 5 · LV 80+", Icons.Filled.Park, 0.18f, 0.90f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 5, village = true),
-    HANTANG("Desa Hantang", "Desa sawah di tepi gurun waktu, setia kepada Raja Jayabaya.", "Desa · Floor 5 · LV 93+", Icons.Filled.Park, 0.78f, 0.90f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 5, village = true),
-    JARING("Desa Jaring", "Desa tepi hutan bambu tempat para pejabat bernama hewan.", "Desa · Floor 5 · LV 100+", Icons.Filled.Park, 0.80f, 0.13f, city = true, tiers = 5..6, mountGrades = 1..3, floor = 5, village = true),
+    MINANGA("Kampung Minanga", "Kampung nelayan berumah panggung, tempat armada Sriwijaya pertama kali berangkat.", "Desa · Floor 4 · LV 73+", Icons.Filled.Park, 0.18f, 0.90f, city = true, tiers = 5..7, mountGrades = 1..3, floor = 4, village = true),
+    KOTAKAPUR("Kampung Kota Kapur", "Kampung pantai dengan prasasti kutukan Sriwijaya di alun-alunnya.", "Desa · Floor 4 · LV 81+", Icons.Filled.Park, 0.78f, 0.90f, city = true, tiers = 5..7, mountGrades = 1..3, floor = 4, village = true),
+    MUARAJAMBI("Kampung Muara Jambi", "Kampung candi bata di tepi sungai, pusat belajar para biksu.", "Desa · Floor 4 · LV 85+", Icons.Filled.Park, 0.80f, 0.13f, city = true, tiers = 5..7, mountGrades = 1..3, floor = 4, village = true),
+    PEKAT("Desa Pekat", "Desa kebun kopi di lereng Tambora. Separuh rumahnya masih tertimbun abu.", "Desa · Floor 6 · LV 125+", Icons.Filled.Landscape, 0.18f, 0.90f, city = true, tiers = 7..8, mountGrades = 1..3, floor = 6, village = true),
+    SANGGAR("Desa Sanggar", "Desa uma lengge di tepi sungai lahar, saksi letusan Tambora.", "Desa · Floor 6 · LV 136+", Icons.Filled.Landscape, 0.78f, 0.90f, city = true, tiers = 7..9, mountGrades = 1..3, floor = 6, village = true),
+    DOMPU("Desa Dompu", "Desa padang kuda dan ladang jagung, tempat pengungsi Tambora berlindung.", "Desa · Floor 6 · LV 142+", Icons.Filled.Landscape, 0.80f, 0.13f, city = true, tiers = 7..9, mountGrades = 1..3, floor = 6, village = true),
+    MAMENANG("Desa Mamenang", "Desa kediaman Raja Jayabaya di tepi hutan roda gigi.", "Desa · Floor 5 · LV 80+", Icons.Filled.Park, 0.18f, 0.90f, city = true, tiers = 6..7, mountGrades = 1..3, floor = 5, village = true),
+    HANTANG("Desa Hantang", "Desa sawah di tepi gurun waktu, setia kepada Raja Jayabaya.", "Desa · Floor 5 · LV 93+", Icons.Filled.Park, 0.78f, 0.90f, city = true, tiers = 6..8, mountGrades = 1..3, floor = 5, village = true),
+    JARING("Desa Jaring", "Desa tepi hutan bambu tempat para pejabat bernama hewan.", "Desa · Floor 5 · LV 100+", Icons.Filled.Park, 0.80f, 0.13f, city = true, tiers = 6..8, mountGrades = 1..3, floor = 5, village = true),
 }
 
 /** Jumlah quest utama Floor 1; selesai semua = Kobold Overlord kalah dan Floor 2 terbuka. */

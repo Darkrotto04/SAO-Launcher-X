@@ -1062,6 +1062,19 @@ func _float_goal(i: int) -> Quaternion:
 		16, 17: return x.call(1.45)
 	return x.call(1.05 + 0.3 * g)
 
+## Senjata diangkat lurus ke langit (Dark Requiem): 1 = penuh. Tangan berperisai tetap mengikuti animasi.
+var lift := 0.0
+
+func _lift_goal(i: int) -> Quaternion:
+	var d := 1.0 if i < 10 else -1.0
+	match i:
+		0, 1: return Quaternion.IDENTITY
+		2, 3: return Quaternion(RIGHT, -0.14)
+		4, 5: return Quaternion(RIGHT, -0.32)
+		6, 10: return Quaternion(Vector3(0, 0, 1), d * 0.25)
+		7, 11: return Quaternion(RIGHT * d, Vector3(d * 0.10, 0.96, 0.22).normalized())
+	return Quaternion(RIGHT * d, Vector3(-d * 0.20, 0.97, 0.10).normalized())
+
 func _retarget() -> void:
 	var now := str(anim.current_animation) if anim else ""
 	var calm := 0.0 if now.contains("Attack") or now.contains("Shoot") or now.contains("Spell") or now.contains("Cheer") or now.contains("Block") or now.begins_with("2H") else 1.0
@@ -1086,6 +1099,8 @@ func _retarget() -> void:
 			q = q.slerp(_pose_goal(i, true), astride * hold)
 		if floating > 0.0:
 			q = _float_goal(i)
+		if lift > 0.0 and i < 14 and not (i >= 6 and i <= 9 and _shielded()):
+			q = q.slerp(_lift_goal(i), lift)
 		if tuck > 0.0:
 			q = q.slerp(_pose_goal(i, false), tuck)
 		_rot[i] = q
@@ -1127,6 +1142,10 @@ func _retarget() -> void:
 		var palm := hand * Vector3((-0.075 if i == 0 else 0.075), -0.026, 0.004)
 		var b := src.get_bone_global_pose(_slot_bone[i]).basis.orthonormalized()
 		slot.transform = Transform3D(b.scaled(Vector3.ONE * src_scale * (0.70 if i == 0 else 0.74) * _grip), palm * _scale)
+		if lift > 0.0 and not (i == 1 and _shielded()):
+			var tip := Vector3(0.0 if i == 0 else 0.22, 1.0, 0.03).normalized()
+			var fwd := (Vector3(0, 0, 1) - tip * tip.z).normalized()
+			slot.basis = Basis(slot.basis.get_rotation_quaternion().slerp(Basis(tip.cross(fwd), tip, fwd).get_rotation_quaternion(), lift)).scaled(Vector3.ONE * slot.scale.x)
 	# pedang besar: saat tidak diayunkan dua tangan, tangan kanan menggenggam tepat di bawah pelindung
 	for c in slot_r.get_children():
 		if c.name == "2H_Sword":
@@ -1244,6 +1263,12 @@ func _relax(i: int, q: Quaternion, calm: float) -> Quaternion:
 	var dir := q * Vector3(d, 0, 0)
 	var hang := clampf((-dir.y - 0.25) / 0.5, 0.0, 1.0) * calm
 	return Quaternion(Vector3(0, 0, 1), -d * hang * ((0.26 if i == 7 or i == 11 else 0.34) - _girth)) * q
+
+func _shielded() -> bool:
+	for c in slot_l.get_children():
+		if (c as Node3D).visible and (c == _bow or str(c.name).contains("Shield")):
+			return true
+	return false
 
 var _stand := 0.0
 func _bow_up() -> bool:

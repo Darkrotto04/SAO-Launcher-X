@@ -30,7 +30,10 @@ object WarehouseRules {
 object AuctionHouse {
     const val HOUR = 3_600_000L
     private const val WAVE = 2 * HOUR
-    private const val PER_WAVE = 14
+    private const val PER_WAVE = 9
+    /** Lelang tambahan tiap gelombang yang levelnya dekat dengan level pemain, di lantai mana pun ia berada. */
+    private const val PER_WAVE_NEAR = 9
+    private const val BAND = 10
     private const val MAX_HOURS = 12
     /** Lelang milik pemain yang boleh berjalan bersamaan (per akun). */
     const val MAX_SALES = 10
@@ -93,22 +96,39 @@ object AuctionHouse {
         return rarityOdds.first { n -= it.second; n < 0 }.first
     }
 
-    private fun lot(wave: Long, i: Int): Lot? {
-        val seed = (wave * 7_919L + i * 104_729L).hashCode() * 31 + i
+    private val gearByLevel: List<ItemDef> by lazy { ItemCatalog.all.filter { value(Kind.GEAR, it.id) > 0 }.sortedBy { it.requiredLevel } }
+
+    /** Perlengkapan yang levelnya sekitar [level]: dari 15 di bawah sampai 8 di atas; bila kosong, yang tertinggi di bawahnya. */
+    private fun nearGear(level: Int): List<ItemDef> = gearByLevel.filter { it.requiredLevel in level - 15..level + 8 }.ifEmpty {
+        val top = gearByLevel.last { it.requiredLevel <= maxOf(level, gearByLevel.first().requiredLevel) }.requiredLevel
+        gearByLevel.filter { it.requiredLevel in top - 12..top }
+    }
+
+    /** [near] = level yang dituju (0 = barang campuran untuk semua level). */
+    private fun lot(wave: Long, i: Int, near: Int = 0): Lot? {
+        val seed = (wave * 7_919L + i * 104_729L + near * 1_299_709L).hashCode() * 31 + i
         val r = Random(seed)
         val from = wave * WAVE + r.nextLong(WAVE)
         val end = from + (4 + r.nextInt(MAX_HOURS - 3)) * HOUR
         val kind: Kind
         val item: String
         val qty: Int
-        if (r.nextInt(100) < 38) {
-            val g = goods[r.nextInt(goods.size)]
+        if (near > 0 && r.nextInt(100) < 80) {
+            val want = rarity(r)
+            val l = nearGear(near)
+            val pool = l.filter { it.rarity == want }.ifEmpty { l }
+            kind = Kind.GEAR
+            item = pool[r.nextInt(pool.size)].id
+            qty = 1
+        } else if (r.nextInt(100) < (if (near > 0) 100 else 38)) {
+            val pool = if (near > 0) goods.filter { it.kind != GoodKind.MATERIAL && it.minLevel in near / 2..near + 8 }.ifEmpty { goods } else goods
+            val g = pool[r.nextInt(pool.size)]
             kind = Kind.BAG
             item = g.id
             qty = if (g.kind == GoodKind.SPACE) 1 else if (g.kind == GoodKind.MATERIAL) listOf(10, 20, 30, 50, 99)[r.nextInt(5)] else listOf(5, 10, 20, 30)[r.nextInt(4)]
         } else {
             // tier 0 = barang unik drop boss
-            val tier = r.nextInt(0, 7)
+            val tier = r.nextInt(0, GearTiers.all.size + 1)
             val want = rarity(r)
             val pool = gearByTier[tier to want] ?: gearByTier[tier to Rarity.EPIC] ?: gearByTier[tier to Rarity.RARE] ?: return null
             kind = Kind.GEAR
@@ -119,13 +139,16 @@ object AuctionHouse {
         val start = (v * (0.45 + r.nextDouble() * 0.25)).toLong().coerceAtLeast(1L)
         val buyout = (v * (1.0 + r.nextDouble() * 0.35)).toLong().coerceAtLeast(start + 2)
         val cap = (v * (0.72 + r.nextDouble() * 0.26)).toLong().coerceIn(start + 1, buyout - 1)
-        return Lot("$wave-$i", kind, item, qty, trader(seed + 5), start, buyout, from, end, cap, seed)
+        return Lot(if (near > 0) "$wave-$i-$near" else "$wave-$i", kind, item, qty, trader(seed + 5), start, buyout, from, end, cap, seed)
     }
 
-    /** Semua lelang NPC yang sedang berjalan pada saat [now]. */
-    fun lots(now: Long): List<Lot> {
+    /** Semua lelang NPC yang sedang berjalan pada saat [now] untuk pemain ber-[level]. */
+    fun lots(now: Long, level: Int): List<Lot> {
         val w = now / WAVE
-        return ((w - (MAX_HOURS + 2) * HOUR / WAVE)..w).flatMap { wave -> (0 until PER_WAVE).mapNotNull { lot(wave, it) } }.filter { now >= it.from && now < it.end }
+        val near = (level / BAND * BAND + BAND / 2).coerceAtLeast(1)
+        return ((w - (MAX_HOURS + 2) * HOUR / WAVE)..w).flatMap { wave ->
+            (0 until PER_WAVE).mapNotNull { lot(wave, it) } + (0 until PER_WAVE_NEAR).mapNotNull { lot(wave, it, near) }
+        }.filter { now >= it.from && now < it.end }
     }
 
     /** Tawaran NPC sejauh ini, bila pemain tidak ikut. */

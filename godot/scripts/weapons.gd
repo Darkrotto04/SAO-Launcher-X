@@ -112,17 +112,35 @@ const NAMED := {
 	"GAJAH": ["55585e", "9aa0a8", "c7b48a", "2c2a2a", "00000000"], "SAMUDRA": ["1f5f9a", "8fd0f5", "d8b45a", "16283c", "2a8ae033"], "CANDRA": ["b9c2e0", "ffffff", "6f7fd0", "2a2f55", "b8c8ff55"], "NAGA": ["2f7f56", "b6f0a0", "e0b23a", "1e3a2a", "4affa066"], "AGNI": ["a82a14", "ffb04a", "3a1410", "2a0f0c", "ff5a1a77"],
 	"BAYU": ["4f9f9a", "d0fff4", "e6efe8", "24403e", "6affe033"], "KENCANA": ["d9a93a", "fff3bf", "8a1f2a", "4a1c20", "00000000"], "BAJRA": ["4a55c0", "ffe86a", "c9ccd8", "20244a", "8a9aff66"], "GARUDA": ["c8641e", "ffe0a0", "f0c24a", "4a1f14", "ff9a2a55"], "KALA": ["2a2130", "a06bff", "5a1f3a", "141018", "8a3aff77"], "MAHAMERU": ["e6e8f0", "ffffff", "4fa8d8", "3a4a66", "c8f0ff77"],
 	"KARTIKA": ["33407a", "e8ecff", "d8c27a", "1a2048", "9ab0ff66"], "KUMALA": ["c04a7a", "ffd0e0", "e8c8a0", "4a1a30", "ff6aa066"], "PRAHARA": ["37505f", "a8f0ff", "8a98a8", "18242c", "4ae0ff77"], "RAJASA": ["6a2a8f", "ffe27a", "e0b23a", "2f143f", "c05aff66"], "TAKSAKA": ["3f6f1e", "e0ff5a", "2a2a14", "1c2a10", "a0ff2a77"], "NIRWANA": ["f2dfc0", "ffffff", "ff9ab8", "6a3a5a", "ffd0a088"],
+	"BRAMA": ["b03a1a", "ffffff", "d8b45a", "2a2030", "b03a1a66"],
+	"SINGA": ["c98a2e", "ffffff", "d8b45a", "2a2030", "c98a2e66"],
+	"WISNU": ["2f5fb0", "ffffff", "d8b45a", "2a2030", "2f5fb066"],
+	"GANDIWA": ["d8c27a", "ffffff", "d8b45a", "2a2030", "d8c27a66"],
+	"BASUKI": ["3f8f6a", "ffffff", "d8b45a", "2a2030", "3f8f6a66"],
+	"ANTABOGA": ["2a5a3a", "ffffff", "d8b45a", "2a2030", "2a5a3a66"],
+	"LINTANG": ["8a9ad8", "ffffff", "d8b45a", "2a2030", "8a9ad866"],
+	"GUNTUR": ["5a5ac0", "ffffff", "d8b45a", "2a2030", "5a5ac066"],
+	"CAKRA": ["d9a93a", "ffffff", "d8b45a", "2a2030", "d9a93a66"],
+	"BATHARA": ["e6d8b0", "ffffff", "d8b45a", "2a2030", "e6d8b066"],
+	"SUDARSANA": ["c0a0e0", "ffffff", "d8b45a", "2a2030", "c0a0e066"],
+	"PASOPATI": ["b02a4a", "ffffff", "d8b45a", "2a2030", "b02a4a66"],
+	"PURWA": ["6a5a4a", "ffffff", "d8b45a", "2a2030", "6a5a4a66"],
+	"AKASA": ["7ab0e0", "ffffff", "d8b45a", "2a2030", "7ab0e066"],
+	"TRILOKA": ["5a3a9a", "ffffff", "d8b45a", "2a2030", "5a3a9a66"],
+	"JAGAT": ["3a6a5a", "ffffff", "d8b45a", "2a2030", "3a6a5a66"],
+	"MAHADEWA": ["d0d8f0", "ffffff", "d8b45a", "2a2030", "d0d8f066"],
+	"HYANG": ["fff4d8", "ffffff", "d8b45a", "2a2030", "fff4d866"],
 }
-const TIER_AT := [0, 2, 5, 9, 14, 20]
+const TIER_AT := [0, 2, 5, 9, 14, 20, 26, 32, 38]
 const QUALITY := ["common", "rare", "epic", "legendary", "myth", "god"]
 
-## Nomor nama diri 0-25 dari id "g<tier>_<jenis>_<kualitas>", atau -1 untuk barang lain.
+## Nomor nama diri 0-43 dari id "g<tier>_<jenis>_<kualitas>", atau -1 untuk barang lain.
 static func name_index(id: String) -> int:
 	if id.length() < 6 or id[0] != "g" or not id[1].is_valid_int() or id[2] != "_":
 		return -1
 	var q := QUALITY.find(id.get_slice("_", id.get_slice_count("_") - 1))
 	var t := int(id[1])
-	return TIER_AT[t - 1] + q if q >= 0 and t >= 1 and t <= 6 else -1
+	return TIER_AT[t - 1] + q if q >= 0 and t >= 1 and t <= TIER_AT.size() else -1
 
 static func colors(theme: String) -> Array:
 	return NAMED.get(theme, THEME.get(theme, THEME["STEEL"]))

@@ -4,6 +4,10 @@ extends Node3D
 ## Semua bentuk dibuat dari kode, berumur pendek, dan dibebaskan sendiri.
 
 const Chars = preload("res://scripts/chars.gd")
+const Dance = preload("res://scripts/skilldance.gd")
+
+var dance: RefCounted          # babak tambahan menurut level skill
+var grow := 1.0                # besar efek menurut level skill yang sedang dilepas
 
 var p: Node3D          # pemain
 var fx: Node3D
@@ -11,12 +15,13 @@ var main: Node
 var _live: Array = []  # {node, t, dur, up: Callable(node, k, delta)}
 var _shaders := {}
 var _noise: NoiseTexture2D
-const MAX_LIVE := 90
+const MAX_LIVE := 130
 
 func setup(player: Node3D, f: Node3D, m: Node) -> void:
 	p = player
 	fx = f
 	main = m
+	dance = Dance.new(self, player)
 	var n := FastNoiseLite.new()
 	n.frequency = 0.03
 	_noise = NoiseTexture2D.new()
@@ -42,7 +47,11 @@ func _process(delta: float) -> void:
 
 func _add(n: Node3D, dur: float, up := Callable()) -> Node3D:
 	if _live.size() >= MAX_LIVE:
-		var old: Dictionary = _live.pop_front()
+		# yang tertua dibuang; efek panjang (tanah retak, batu) dipertahankan
+		var at := 0
+		while at < _live.size() - 1 and float(_live[at]["dur"]) > 3.0:
+			at += 1
+		var old: Dictionary = _live.pop_at(at)
 		if is_instance_valid(old["node"]):
 			(old["node"] as Node).queue_free()
 	add_child(n)
@@ -88,6 +97,10 @@ else { float t = TIME * 0.6; float ring = 1.0 - smoothstep(0.0, 0.03, abs(r - 0.
  m = ring + rune * 0.6 + star * step(r, 0.78) * 0.7; m *= step(r, prog); }
 ALBEDO = mix(col.rgb, vec3(1.0), 0.08) * 1.9; ALPHA = clamp(m, 0.0, 1.0) * a * (1.0 - smoothstep(0.96, 1.0, r)); }""",
 }
+
+## Ukuran efek menurut level: benda kecil membesar penuh, area besar hanya sedikit (jangkauan damage tetap terbaca).
+func _g(r: float) -> float:
+	return r * (1.0 + (grow - 1.0) * clampf(3.0 / maxf(r, 0.1), 0.2, 1.0))
 
 func _mat(kind: String, col: Color, extra := {}) -> ShaderMaterial:
 	if not _shaders.has(kind):
@@ -164,8 +177,9 @@ static func _arc_mesh(span: float, thick := 0.42) -> ArrayMesh:
 
 ## Tebasan: roll = kemiringan bidang (0 mendatar, PI/2 tegak), dir 1/-1 = arah ayun.
 func cut(at: Vector3, yaw: float, roll: float, r: float, col: Color, span := 3.4, dur := 0.26, dir := 1.0) -> void:
+	r = _g(r)
 	var mat := _mat("arc", col)
-	var mi := _mi(_arc_mesh(span), mat)
+	var mi := _mi(_arc_mesh(span, snappedf(0.42 * clampf(3.0 / maxf(r, 0.1), 0.42, 1.0), 0.03)), mat)
 	mi.basis = Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), roll) * Basis().scaled(Vector3(r * dir, r, r))
 	mi.position = at
 	_add(mi, dur, func(_n, k, _d):
@@ -174,6 +188,7 @@ func cut(at: Vector3, yaw: float, roll: float, r: float, col: Color, span := 3.4
 
 ## Gelombang sabit yang melesat dari [from] ke [to].
 func wave(from: Vector3, to: Vector3, col: Color, r: float, roll := 0.0, cb := Callable()) -> void:
+	r = _g(r)
 	var mat := _mat("arc", col, {"prog": 0.72})
 	var mi := _mi(_arc_mesh(2.4, 0.5), mat)
 	var yaw := atan2(to.x - from.x, to.z - from.z)
@@ -185,6 +200,7 @@ func wave(from: Vector3, to: Vector3, col: Color, r: float, roll := 0.0, cb := C
 
 ## Petir bergerigi dari atas ke bawah (dua pita bersilang, inti putih), kilat, dan percikan tanah.
 func bolt(at: Vector3, col := Color(0.65, 0.8, 1.0), h := 16.0, w := 0.5) -> void:
+	w *= grow
 	var top := at + Vector3(randf_range(-2.5, 2.5), h, randf_range(-2.5, 2.5))
 	_zap(top, at, col, w, 0.34, 9)
 	for k in 2:
@@ -235,6 +251,8 @@ func _zap(a: Vector3, b: Vector3, col: Color, w: float, dur: float, seg: int) ->
 
 ## Kolom api / cahaya.
 func pillar(at: Vector3, r: float, h: float, col: Color, dur := 0.8, rough := 1.0) -> void:
+	r = _g(r)
+	h *= sqrt(grow)
 	for q in [[1.0, 1.0], [0.55, 1.25]]:
 		var cm := CylinderMesh.new()
 		cm.top_radius = r * q[0] * (1.25 if rough > 0.5 else 1.0)
@@ -254,6 +272,7 @@ func pillar(at: Vector3, r: float, h: float, col: Color, dur := 0.8, rough := 1.
 
 ## Ledakan bola yang mengembang lalu termakan derau.
 func boom(at: Vector3, r: float, col: Color, dur := 0.45) -> void:
+	r = _g(r)
 	var sm := SphereMesh.new()
 	sm.radius = 1.0
 	sm.height = 2.0
@@ -270,6 +289,7 @@ func boom(at: Vector3, r: float, col: Color, dur := 0.45) -> void:
 
 ## Bola sihir melesat (api, es, cahaya, bayangan) dengan ekor partikel.
 func ball(from: Vector3, to: Vector3, r: float, col: Color, arc: float, cb := Callable(), speed := 22.0) -> void:
+	r = _g(r)
 	var sm := SphereMesh.new()
 	sm.radius = r
 	sm.height = r * 2.0
@@ -327,6 +347,7 @@ func _drape(at: Vector3, r: float) -> ArrayMesh:
 
 ## Retakan bercahaya + bongkahan tanah terangkat (gempa).
 func crack(at: Vector3, r: float, col: Color, dur := 1.1) -> void:
+	r = _g(r)
 	var mat := _mat("ground", col)
 	var mi := _mi(_drape(at, r), mat)
 	mi.position = at
@@ -338,16 +359,14 @@ func quake(at: Vector3, r: float, col: Color) -> void:
 	crack(at, r, col, 1.3)
 	fx.call("ring", at, col, r, 0.4)
 	_after(0.1, func(): fx.call("ring", at, col.lightened(0.3), r * 1.25, 0.5))
-	var stone := _solid_mat(Color(0.42, 0.36, 0.3))
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.5, 0.4, 0.45)
+	var stone := Dance.Surf.rock(Color(0.50, 0.46, 0.43), 0.0)
 	for i in 11:
 		var a := randf() * TAU
 		var d := r * randf_range(0.25, 0.85)
 		var q := _on_ground(at + Vector3(cos(a) * d, 0, sin(a) * d))
-		var mi := _mi(bm, stone)
+		var mi := _mi(Dance._slab(i % 4), stone)
 		mi.position = q
-		mi.scale = Vector3.ONE * randf_range(0.5, 1.3)
+		mi.scale = Vector3.ONE * randf_range(0.14, 0.40)
 		var v := randf_range(3.5, 6.5)
 		var spin := Vector3(randf(), randf(), randf()).normalized()
 		_add(mi, 0.75, func(n, k, dl):
@@ -475,6 +494,7 @@ func aura(col: Color, dur := 1.2) -> void:
 
 ## Pedang cahaya raksasa jatuh menancap di tanah.
 func giant_sword(at: Vector3, h: float, col: Color, cb := Callable(), lean := 0.0) -> void:
+	h = _g(h)
 	var root := Node3D.new()
 	var glow := _solid_mat(col.lightened(0.35), 2.2, 0.2)
 	var gold := _solid_mat(Color(1.0, 0.8, 0.35), 0.9, 0.3)
@@ -633,7 +653,65 @@ func branch(to: Node3D, from: Node3D, col: Color, melee: bool) -> void:
 	var st: Vector3 = _chest() + _fwd() * 0.6 + Vector3(0, 0.3, 0)
 	ball(st, goal, 0.20, col.lightened(0.2), randf_range(-1.4, 1.6), func(): boom(goal, 0.9, col, 0.28), 30.0)
 
+## Skill id dengan level c.lv (1-4). Level 2-4 menambah babak gerak baru dan membesarkan efek (skilldance.gd).
 func play(id: String, c: Dictionary) -> void:
+	var lv := clampi(int(c.get("lv", 1)), 1, 4)
+	grow = Dance.GROW[lv]
+	if id == "BLACK_ROSE":
+		var sec: float = dance.call("requiem", lv, maxf(c["r"], 4.0), Color(0.62, 0.25, 0.95), c["hit"])
+		p.set("busy", sec)
+		p.set("cast_t", sec)
+		return
+	if lv <= 1:
+		_choreo(id, c)
+		return
+	var st := Dance.style(id, bool(c.get("melee", true)))
+	var share: float = Dance.SHARE[lv]
+	var hit: Callable = c["hit"]
+	c = c.duplicate()
+	c["hit"] = func(n: float): hit.call(n / (1.0 - share))
+	var bonus := func(part: float): hit.call(1.0 / maxf(share * part, 0.001))
+	var tg = c["target"]
+	var at := _on_ground(p.position if bool(c.get("self", false)) else c["center"])
+	var aim := func() -> Vector3:
+		if is_instance_valid(tg):
+			return tg.position + Vector3(0, float(tg.get("height")) * 0.55, 0)
+		return at + Vector3(0, 0.8, 0)
+	var r := maxf(c["r"], 2.8)
+	var col: Color = c["col"]
+	if id in Dance.LEAD:
+		# pembuka: putaran dan pusaran tebasan, lalu skill utamanya
+		var open := 0.22 + 0.13 * lv
+		p.set("busy", open + 0.1)
+		p.set("cast_t", open + 0.1)
+		dance.call("_twirl", col, r * 0.5 + 1.5)
+		for i in lv + 1:
+			_after(0.24 + 0.09 * i, func():
+				dance.call("ghost", col, 0.45, Vector3(sin(i * 2.1), 0.2, cos(i * 2.1)) * 1.5)
+				_slash_at(i + 2, 3.0 + 0.3 * i, col, 2.4)
+				bonus.call(1.0 / (lv + 1)))
+		_after(open, func():
+			if not is_instance_valid(c["target"]):
+				c["target"] = null
+			var b := _choreo(id, c)
+			if lv >= 3:
+				_after(b + 0.02, func():
+					var g := _on_ground(p.position)
+					pillar(g, r * 0.3, 7.0 + lv, col, 0.9)
+					dance.call("_star", g, r * 1.2, col, 4 + lv)))
+		return
+	var b := _choreo(id, c)
+	if st == "MAGIC":
+		dance.call("orbs", lv, Dance.element(id, col)[1], b + 0.1)
+	elif lv >= 3:
+		for i in lv:
+			_after(b * (i + 0.5) / lv, func(): dance.call("ghost", col, 0.38))
+	var more := Dance.length(st, lv)
+	p.set("busy", b + more)
+	p.set("cast_t", b + more)
+	_after(b, func(): dance.call("encore", st, id, lv, at, r, col, aim, bonus))
+
+func _choreo(id: String, c: Dictionary) -> float:
 	var col: Color = c["col"]
 	var r: float = maxf(c["r"], 2.4)
 	var hit: Callable = c["hit"]
@@ -814,18 +892,6 @@ func play(id: String, c: Dictionary) -> void:
 					boom(aim.call(), 1.8, light, 0.4)
 					pillar(_on_ground(aim.call()), 0.9, 9.0, light, 0.9, 0.2)
 					hit.call(1)))
-		"BLACK_ROSE":
-			busy = 1.7
-			circle(p.position, r, dark, 1.9)
-			flakes(p.position, r * 0.8, Color(0.75, 0.1, 0.35), 1.3, 90, 7.0)
-			for i in 6:
-				_after(0.15 * i, func():
-					_slash_at(i, 4.2 + 0.4 * i, dark, 2.0)
-					hit.call(12))
-			_after(1.0, func(): _plunge(func():
-				pillar(p.position, r * 0.5, 8.0, dark, 0.9)
-				quake(p.position, r, dark)
-				hit.call(2), 8.0))
 		# ---- Swordsman
 		"SW_VARC":
 			_pose(["2H_Melee_Attack_Chop"], 1.9)
@@ -1189,6 +1255,7 @@ func play(id: String, c: Dictionary) -> void:
 						hit.call(1)))
 	p.set("busy", busy)
 	p.set("cast_t", busy)
+	return busy
 
 ## Burung api: badan bola + sepasang sayap sabit yang mengepak.
 func _phoenix(from: Vector3, to: Vector3, col: Color, cb: Callable) -> void:
@@ -1225,8 +1292,18 @@ func tier_glow(tier: int, at: Vector3, col: Color) -> void:
 			flakes(g, 4.0, gold, 1.4, 60, 3.0)
 			main.call("shake", 0.45))
 
-func support(id: String, eff: String, col: Color) -> void:
+func support(id: String, eff: String, col: Color, lv := 1) -> void:
 	p.set("busy", 0.6)
+	grow = Dance.GROW[clampi(lv, 1, 4)]
+	if lv >= 2:
+		dance.call("orbs", lv, col, 0.9 + 0.2 * lv)
+	if lv >= 3:
+		for k in lv - 1:
+			_after(0.1 * k, func(): dance.call("sky_circle", p.position + Vector3(0, 2.6 + 0.9 * k, 0), 1.7 - 0.35 * k, col, 1.5, 1.0 - 2.0 * (k % 2)))
+	if lv >= 4:
+		_after(0.3, func():
+			pillar(p.position, 1.5, 12.0, col, 1.2, 0.2)
+			fx.call("ring", p.position, col, 6.0, 0.6))
 	var light := Color(1.0, 0.80, 0.30)
 	match id:
 		"SW_CRY":

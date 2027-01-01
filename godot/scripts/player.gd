@@ -893,6 +893,7 @@ func skill() -> void:
 		center = tg.position if tg else position + Vector3(sin(yaw), 0, cos(yaw)) * 8.0
 	var self_ := kind == "spin" or kind == "heal"
 	var crit := kind == "shadow"
+	_cast_lv = clampi(int(Bridge.session.get("basicLv", 1)), 1, 4)
 	_cast_fx("BASIC_" + cls, tg, center, float(spec[1]) * float(Bridge.session.get("basicArea", 1.0)), float(spec[2]), col, self_, "NONE", 0.0, "", crit, int(Bridge.session.get("basicN", 1)))
 
 var _fxn: Node3D = null
@@ -905,6 +906,7 @@ func _sfx() -> Node3D:
 	return _fxn
 
 ## Jalankan koreografi skill [id]. Tiap pukulan memanggil hit(n): 1/n dari damage total ke semua sasaran.
+var _cast_lv := 1          # level skill 1-4: menentukan panjang tarian dan besar efek
 var _cast_tier := 0        # tingkat gulungan yang sedang dilepas (3 Bintang, 4 Surgawi, 5 Dewa)
 
 func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: float, col: Color, is_self: bool, eff: String, ev: float, nm: String, crit := false, count := 1) -> void:
@@ -936,7 +938,7 @@ func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: floa
 		if st["sum"] > 0.97 and not st["done"]:
 			st["done"] = true
 			_support(eff, ev, nm, col, list, st["dealt"])
-	_sfx().call("play", id, {"target": target, "center": center, "r": r_m, "col": col, "hit": hit, "extra": extra})
+	_sfx().call("play", id, {"target": target, "center": center, "r": r_m, "col": col, "hit": hit, "extra": extra, "lv": _cast_lv, "melee": is_melee(), "self": is_self})
 	if _cast_tier >= 3:
 		_sfx().call("tier_glow", _cast_tier, position if is_self or r_m <= 0.0 else center, col)
 	_cast_tier = 0
@@ -1129,11 +1131,11 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 		_start_cd(d, 10.0)
 		var sfxid := str(d.get("fx", ""))
 		if eff == "SUMMON":
-			_sfx().call("support", "CL_BLESS", eff, col)
+			_sfx().call("support", "CL_BLESS", eff, col, int(d.get("lvl", 1)))
 			fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
 			main.call("summon_spirit", sfxid, ev)
 			return
-		_sfx().call("support", sfxid if sfxid != "" else str(d.get("id", "")), eff, col)
+		_sfx().call("support", sfxid if sfxid != "" else str(d.get("id", "")), eff, col, int(d.get("lvl", 1)))
 		fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
 		_support(eff, ev, nm, col, [], 0)
 		return
@@ -1168,6 +1170,7 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 	slash_trail(trail_for(col), col, 1.8)
 	fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
 	_cast_tier = int(d.get("tier", 0))
+	_cast_lv = clampi(int(d.get("lvl", 1)), 1, 4)
 	var fxid := str(d.get("fx", ""))
 	_cast_fx(fxid if fxid != "" else str(d.get("id", "")), target, center, r_m, mul, col, is_self, eff, ev, nm, false, maxi(1, int(d.get("n", 1))))
 
