@@ -949,7 +949,7 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 		_auto_potion("mp")
 	if player.get("flying") or not (player.get("nav_path") as Array).is_empty() and travel_goal != "":
 		return
-	var q := _auto_quest() if not in_dungeon() else {}      # labirin dibersihkan dulu, tidak keluar demi quest lain
+	var q := _auto_quest() if not in_dungeon() and area_id != "RIFT" else {}      # labirin dibersihkan dulu, tidak keluar demi quest lain
 	var in_field: bool = world.get("town") == null and (world.get("is_interior") != true or str(world.get("kind")) == "arena")
 	if not in_field:
 		if world.get("is_interior") == true or not (player.get("nav_path") as Array).is_empty():
@@ -981,6 +981,10 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 	var hall := Labyrinth.hall_rect()
 	if dun:
 		want = ""           # di labirin semua pos dibersihkan berurutan
+	# retakan dimensi: langsung ke penjaga segel, lalu boss dunia
+	var in_rift: bool = area_id == "RIFT" and not rift.done(rift.cur)
+	if in_rift:
+		want = "-"
 	for m in monsters:
 		var mn: Node3D = m
 		if not mn.get("alive"):
@@ -989,9 +993,9 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 			continue
 		var d := mn.position.distance_to(player.position)
 		var eng: bool = mn.get("engaged") and d < 14.0
-		if int(mn.get("rank")) > (2 if dun else 0) and not eng and str(mn.get("mob")) != want:
+		var is_want: bool = want != "" and str(mn.get("mob")) == want or in_rift and (mn.get("stats").has("seal") or mn.get("stats").has("world"))
+		if int(mn.get("rank")) > (2 if dun else 0) and not eng and not is_want:
 			continue   # boss tidak dicari sendiri, tetapi dilawan bila sudah menyerang
-		var is_want := want != "" and str(mn.get("mob")) == want
 		if not eng and not is_want and (want != "" or mn.position.distance_to(_auto_anchor) > AUTO_R):
 			continue
 		if in_safe_zone(mn.position):

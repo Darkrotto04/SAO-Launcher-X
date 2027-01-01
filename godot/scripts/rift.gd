@@ -88,7 +88,7 @@ func boss_name(e: Dictionary) -> String:
 	return Bridge.t(str(BANDS[int(e["b"])]["boss"][int(e["boss"])][0]))
 
 func done(e: Dictionary) -> bool:
-	return str(e["k"]) in Bridge.state.get("rift_done", [])
+	return not e.is_empty() and str(e["k"]) in Bridge.state.get("rift_done", [])
 
 func origin() -> String:
 	return str(cur.get("a", "TOWN"))
