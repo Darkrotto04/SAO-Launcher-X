@@ -1044,11 +1044,9 @@ func lamp(x: float, z: float, light := false) -> void:
 		l.position = Vector3(x, y + 3.8, z)
 		w.add_child(l)
 
+const Flags = preload("res://scripts/flags.gd")
 func banner(x: float, z: float, c: Color, hgt := 6.0) -> void:
-	var y := gy(x, z)
-	cyl(Vector3(x, y, z), 0.08, hgt, Color(0.35, 0.3, 0.25))
-	box(Vector3(x + 0.6, y + hgt - 2.6, z), Vector3(1.1, 2.4, 0.06), c)
-	box(Vector3(x + 0.6, y + hgt - 2.75, z), Vector3(1.15, 0.2, 0.08), Color(0.95, 0.8, 0.3))
+	Flags.put(w, Vector3(x, gy(x, z), z), 0.0, c, hgt * 0.92, 1, Flags.emblem_of(id))
 
 func cypress(x: float, z: float, s := 1.0) -> void:
 	tree_at("cypress", x, z, s)
@@ -1408,7 +1406,8 @@ func boat(x: float, z: float, rot: float, s := 1.0, sail := Color(0.95, 0.93, 0.
 		nest.mesh = nc
 		nest.position = Vector3(0, mh - 1.2, mz)
 		root.add_child(nest)
-		add_box.call(Vector3(0.6, mh + 0.3, mz), Vector3(1.2, 0.6, 0.04), _banner_color(), 0.0)
+		var fl := Flags.hang(root, Vector2(1.5, 0.85), 0, _banner_color(), Flags.emblem_of(id))
+		fl.position = Vector3(0.03, mh + 0.75, mz)
 	# tali-temali: puncak tiang ke haluan, buritan dan sisi kapal
 	var rope_c := Color(0.55, 0.45, 0.32)
 	for t in tops:

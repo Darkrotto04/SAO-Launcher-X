@@ -379,14 +379,7 @@ static func beringin(t: RefCounted, x: float, z: float, s: float) -> void:
 
 ## Umbul-umbul: tiang bambu melengkung dengan kain panjang.
 static func umbul(t: RefCounted, x: float, z: float, c: Color, h := 7.0) -> void:
-	var y: float = t.call("gy", x, z)
-	t.set("skin", "plain")
-	t.call("cyl", Vector3(x, y - 0.3, z), 0.06, h + 0.3, Color(0.72, 0.62, 0.34))
-	for i in 5:
-		var u := i / 4.0
-		t.call("box", Vector3(x + 0.42 - u * 0.06, y + h * (0.22 + u * 0.155), z), Vector3(0.75 - u * 0.10, h * 0.16, 0.05), c if i % 2 == 0 else GOLD)
-	t.call("box", Vector3(x + 0.35, y + h - 0.05, z), Vector3(0.75, 0.07, 0.07), Color(0.72, 0.62, 0.34))
-	t.set("skin", "")
+	load("res://scripts/flags.gd").put(t.get("w"), Vector3(x, float(t.call("gy", x, z)), z), 0.0, c, h, 2)
 
 ## Obor batu atau lentera; cahaya sungguhan hanya bila light.
 static func obor(t: RefCounted, x: float, z: float, light := false) -> void:

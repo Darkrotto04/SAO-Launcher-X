@@ -2265,12 +2265,17 @@ func _dungeon_roots(boxes: Array, r: RandomNumberGenerator) -> void:
 # Gerbang (portal berputar + label tujuan)
 # ---------------------------------------------------------------------------
 
+const Flags = preload("res://scripts/flags.gd")
 func _hub_flags() -> void:
 	if area["biome"] == "dungeon":
 		return
 	for i in 4:
 		var a := i * TAU / 4.0 + PI * 0.25
-		place(PR + "flag_blue.gltf", hub.x + cos(a) * 14.0, hub.z + sin(a) * 14.0, KS * 0.9, a)
+		var p := Vector2(hub.x + cos(a) * 14.0, hub.z + sin(a) * 14.0)
+		var c := Color(0.10, 0.24, 0.58)
+		if town != null:
+			c = town.call("_banner_color")
+		Flags.put(self, Vector3(p.x, height_at(p.x, p.y), p.y), 0.35 - a * 0.1, c, 5.2, 0, Flags.emblem_of(area_id))
 
 func _build_gates() -> void:
 	_hub_flags()

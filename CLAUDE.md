@@ -488,6 +488,8 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - Shapes come from a radius profile of the body (`Build.prof`), so they fit every body type. One part = one skinned mesh in rest space; surfaces are split by material key (meta `mk`: M plate, T trim, L leather, N brown leather, U studded, R mail, S scale, K lamellar, C cloth, F fur, G gem). NPCs use `lod` 0.6.
   The edge distance is in COLOR.r (signed for `plates.gd`, `signed_edge` false for helmets); the shader discards below 0, so cut lines are clean.
 - `vroid._tuck_in`: trouser ends are pulled into the boots (`Plates.tuck`; the original mesh stays in meta `full`). The cape is pushed out by `push`.
+- Flags: `godot/scripts/flags.gd` (`put(world, p, rot, colour, h, kind, emblem)`, kind 0 pole flag, 1 hanging banner, 2 umbul-umbul; `hang` = cloth only, used on ship masts). The cloth waves in the vertex shader; city emblems are SDFs (`EMBLEM` by area id).
+  `town.banner`, `Nusa.umbul` and `world._hub_flags` all use it. Do not use the KayKit `flag_*` models again.
 - Standing (`Idle`, `Idle_B`, `Unarmed_Idle`): `vroid._hang_goal` lets the arms hang beside the body, palms towards the thighs; `_arm_out` keeps them off thick armour.
 
 ## Last released
