@@ -338,7 +338,7 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
 - `godot/scripts/desk.gd` is the only trade window (goods on the left, bag on the right, action bar at the bottom). Kotlin `world3d/EconomyDesk.kt` executes every operation
   (`buy, sell, back, put, take, gold, up, bid, buyout, post, cancel, collect`) and returns the whole new state; Godot never changes Gold or items itself there.
   Opened from an NPC dialog (reply `cmd {desk, shop}`) or from the HUD tiles; call path `main.desk_send` → `npc == "DESK"` in `NpcScripts.run`.
-- Modes: SHOP (`SMITH`, `ALCHEMIST`, `MERCHANT`, `MALL`, `SELL`), STORE, AUCTION. MALL = buy from anywhere; SELL ("Dagang") = sell the bag from anywhere, 100% price in cities, 80% outside. Buy-back keeps 12 entries.
+- Modes: SHOP (`SMITH`, `ALCHEMIST`, `MERCHANT`, `MALL`, `SELL`), STORE, AUCTION. MALL = buy from anywhere; SELL ("Dagang") = sell the bag from anywhere, 100% price in cities, 80% outside. Buy-back keeps 40 entries.
 - `domain/model/AuctionHouse.kt`: a pure simulation. NPC lots come in 2-hour waves, NPC bidders outbid the player, NPC buyers visit the player's sales every 1-6 h. Tax 5%, listing fee 1/2/3% for 12/24/48 h, 10 sales at most.
   Other sellers and bidders stay NPCs until an online server exists. Diamond goods and starter gear are bound. An item must never sell for more than `value()` allows, so buying in a shop and auctioning is always a loss.
 - Warehouse (`WarehouseRules`): shared by all characters of the account; 40 slots (+20 per upgrade), Gold cap 1M up to 10B. Account data: `repo.account("store")`, `repo.account("auction")`, vault Gold `bank_gold`.
@@ -455,7 +455,7 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 
 ## Last released
 
-- v1.0.187 (not released yet): **Models hold the worn weapon, dual swords and greatswords, Black Knight with 2 classes, dungeon-style labyrinths with keys and a boss door, tiered class scrolls, branch skills with summons, automatic gathering, SELL button fixed.** See the section above.
+- v1.0.187 (2027-01-01): **Models hold the worn weapon, dual swords and greatswords, Black Knight with 2 classes, dungeon-style labyrinths with keys and a boss door, tiered class scrolls, branch skills with summons, automatic gathering, trade window fixed and reworked, twelve equipment slots with eye toggles, character beside the bag, NPC button on the area map.** See the section above.
 
 - v1.0.186 (2027-01-01): **Rider sits behind the withers, Dark Knight shown as class, 2.5-3x proficiency points for Dark Knight.** See the section above.
 
