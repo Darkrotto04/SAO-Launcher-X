@@ -6,9 +6,11 @@ import com.aincrad.launcher.domain.model.AuctionHouse.Kind
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.BagRules
 import com.aincrad.launcher.domain.model.CharacterState
+import com.aincrad.launcher.domain.model.Forge
 import com.aincrad.launcher.domain.model.ItemCatalog
 import com.aincrad.launcher.domain.model.iconFor
 import com.aincrad.launcher.domain.model.nameFor
+import com.aincrad.launcher.domain.model.plus
 import com.aincrad.launcher.domain.model.WarehouseRules
 import com.aincrad.launcher.domain.model.canUse
 import com.aincrad.launcher.domain.model.formatAmount
@@ -88,17 +90,23 @@ internal object EconomyDesk {
     // ---------------------------------------------------------------- barang
 
     private fun kindOf(o: JSONObject) = if (o.optString("k") == "GEAR") Kind.GEAR else Kind.BAG
-    internal fun nameOf(kind: Kind, id: String) = tr(if (kind == Kind.GEAR) ItemCatalog.get(id)?.name ?: id else BagItems.names[id] ?: id)
+    private fun plusText(id: String) = Forge.levelOf(id).let { if (it > 0) "+$it " else "" }
+    internal fun nameOf(kind: Kind, id: String) = if (kind == Kind.GEAR) plusText(id) + tr(ItemCatalog.get(Forge.baseOf(id))?.name ?: id) else tr(BagItems.names[id] ?: id)
+    /** Id barang di tas beserta tingkat enhance-nya. */
+    internal fun held(c: CharacterState, kind: Kind, id: String) = if (kind == Kind.GEAR) Forge.tag(id, c.plusOf(id)) else id
     internal fun label(kind: Kind, id: String, n: Int) = nameOf(kind, id) + if (n > 1) " ×$n" else ""
 
-    /** Keterangan lengkap satu barang untuk jendela 3D. */
+    /** Keterangan lengkap satu barang untuk jendela 3D. Perlengkapan ber-enhance: "id" tetap id dasarnya (untuk gambar), "key" membawa tingkatnya. */
     internal fun describe(c: CharacterState, kind: Kind, id: String, n: Int): JSONObject {
         val o = JSONObject().put("k", kind.name).put("id", id).put("n", n).put("name", nameOf(kind, id))
-        if (kind == Kind.GEAR) ItemCatalog.get(id)?.let { i ->
-            o.put("name", tr(i.nameFor(c.charClass))).put("tier", i.tier).put("slot", i.slot.name).put("icon", i.iconFor(c.charClass)).put("rarity", i.rarity.name).put("lv", i.requiredLevel).put("atk", i.attack).put("def", i.defense)
+        if (kind == Kind.GEAR) ItemCatalog.get(Forge.baseOf(id))?.let { base ->
+            val lv = Forge.levelOf(id)
+            val i = base.plus(lv)
+            if (lv > 0) o.put("id", base.id).put("key", id).put("plus", lv)
+            o.put("name", plusText(id) + tr(i.nameFor(c.charClass))).put("tier", i.tier).put("slot", i.slot.name).put("icon", i.iconFor(c.charClass)).put("rarity", i.rarity.name).put("lv", i.requiredLevel).put("atk", i.attack).put("def", i.defense)
                 .put("bonus", i.bonus.entries.joinToString(" · ") { "${it.key.name} +${it.value}" }).put("desc", tr(i.description))
                 .put("job", if (c.canUse(i)) "" else tr(i.jobLabel())).put("usable", c.canUse(i) && c.level >= i.requiredLevel)
-                .put("owned", id in c.ownedItems).put("sell", i.sellPrice)
+                .put("owned", base.id in c.ownedItems).put("sell", Forge.sell(base, lv))
         } else BagItems.get(id)?.let { b ->
             o.put("kind", b.kind.name).put("lv", b.minLevel).put("desc", tr(b.description)).put("have", c.bag[id] ?: 0).put("sell", b.sellPrice).put("usable", c.level >= b.minLevel)
         }
@@ -107,19 +115,20 @@ internal object EconomyDesk {
 
     /** Alasan barang tidak muat di tas, atau null bila bisa diterima. */
     internal fun refuse(c: CharacterState, kind: Kind, id: String): String? = when {
-        kind == Kind.GEAR && id in c.ownedItems -> ln("Karakter ini sudah punya ${nameOf(kind, id)}.", "This character already owns ${nameOf(kind, id)}.")
-        !c.roomFor(if (kind == Kind.GEAR) listOf(id) else emptyList(), if (kind == Kind.BAG) listOf(id) else emptyList()) -> tr(BagRules.FULL)
+        kind == Kind.GEAR && Forge.baseOf(id) in c.ownedItems -> ln("Karakter ini sudah punya ${nameOf(kind, id)}.", "This character already owns ${nameOf(kind, id)}.")
+        !c.roomFor(if (kind == Kind.GEAR) listOf(Forge.baseOf(id)) else emptyList(), if (kind == Kind.BAG) listOf(id) else emptyList()) -> tr(BagRules.FULL)
         else -> null
     }
 
     internal suspend fun give(repo: CharacterRepository, kind: Kind, id: String, n: Int) {
-        if (kind == Kind.GEAR) repo.grant(id, force = true) else repo.changeBag(id, n)
+        if (kind == Kind.GEAR) repo.giveGear(id) else repo.changeBag(id, n)
     }
 
-    internal suspend fun remove(repo: CharacterRepository, kind: Kind, id: String, n: Int): Boolean =
-        if (kind == Kind.GEAR) repo.takeGear(id) else repo.takeGood(id, n)
+    /** Keluarkan dari tas. @return id yang harus disimpan (perlengkapan membawa tingkat enhance-nya), atau null bila gagal. */
+    internal suspend fun remove(repo: CharacterRepository, kind: Kind, id: String, n: Int): String? =
+        if (kind == Kind.GEAR) repo.takeGear(id) else id.takeIf { repo.takeGood(id, n) }
 
-    internal fun missing() = ln("Barang itu tidak ada di tas, sedang dipakai, atau terikat karena sudah di-enhance.", "That item is not in the bag, is equipped, or is bound because it was enhanced.")
+    internal fun missing() = ln("Barang itu tidak ada di tas atau sedang dipakai.", "That item is not in the bag or is equipped.")
 
     // ---------------------------------------------------------------- toko & Mall
 
@@ -180,16 +189,18 @@ internal object EconomyDesk {
         var count = 0
         val store = repo.account("store")
         val back = store.list("back")
+        val c = repo.now()
         for (o in r.optJSONArray("items")?.objects() ?: emptyList()) {
             val kind = kindOf(o)
             val id = o.optString("id")
             val n = o.optInt("n", 1).coerceAtLeast(1)
-            val unit = if (kind == Kind.GEAR) ItemCatalog.get(id)?.sellPrice ?: 0L else BagItems.get(id)?.sellPrice ?: 0L
-            if (unit <= 0L || !remove(repo, kind, id, n)) continue
+            val unit = if (kind == Kind.GEAR) ItemCatalog.get(id)?.let { Forge.sell(it, c.plusOf(id)) } ?: 0L else BagItems.get(id)?.sellPrice ?: 0L
+            if (unit <= 0L) continue
+            val got = remove(repo, kind, id, n) ?: continue
             val gain = (unit * n * rate / 100).coerceAtLeast(1L)
             total += gain
             count += n
-            back.add(0, JSONObject().put("k", kind.name).put("id", id).put("n", n).put("g", gain).put("slot", repo.currentSlot))
+            back.add(0, JSONObject().put("k", kind.name).put("id", got).put("n", n).put("g", gain).put("slot", repo.currentSlot))
         }
         if (count == 0) return fail(missing())
         repo.addCol(total)
@@ -251,10 +262,10 @@ internal object EconomyDesk {
             val n = o.optInt("n", 1).coerceAtLeast(1)
             val fits = kind == Kind.BAG && goods.has(id) || goods.length() + gear.length() < WarehouseRules.slots(s.optInt("up"))
             if (!fits) { if (moved == 0) return fail(ln("Gudang penuh. Perluas dulu.", "The warehouse is full. Expand it first.")); break }
-            if (!remove(repo, kind, id, n)) continue
-            if (kind == Kind.GEAR) gear.put(id) else goods.put(id, goods.optInt(id) + n)
+            val got = remove(repo, kind, id, n) ?: continue
+            if (kind == Kind.GEAR) gear.put(got) else goods.put(id, goods.optInt(id) + n)
             moved++
-            last = label(kind, id, n)
+            last = label(kind, got, n)
         }
         if (moved == 0) return fail(missing())
         repo.setAccount("store", s.put("goods", goods).put("gear", gear))
@@ -424,15 +435,15 @@ internal object EconomyDesk {
             val buy = r.optLong("buy")
             val hours = r.optInt("hours", 24)
             val fee = AuctionHouse.fee(start, hours)
-            if (AuctionHouse.value(kind, id) <= 0L) return fail(ln("Barang ini terikat dan tidak bisa dilelang.", "This item is bound and cannot be auctioned."))
+            if (AuctionHouse.value(kind, held(repo.now(), kind, id)) <= 0L) return fail(ln("Barang ini terikat dan tidak bisa dilelang.", "This item is bound and cannot be auctioned."))
             if (sales.size >= AuctionHouse.MAX_SALES) return fail(ln("Paling banyak ${AuctionHouse.MAX_SALES} lelang sekaligus.", "At most ${AuctionHouse.MAX_SALES} auctions at a time."))
             if (start <= 0 || hours !in AuctionHouse.DURATIONS || (buy > 0 && buy < start)) return fail(ln("Harga beli langsung harus di atas harga awal.", "The buyout must be above the starting price."))
             if (repo.now().col < fee) return fail(tr("Gold tidak cukup."))
-            if (!remove(repo, kind, id, n)) return fail(missing())
+            val got = remove(repo, kind, id, n) ?: return fail(missing())
             repo.pay(fee)
-            sales.add(0, AuctionHouse.Sale("s$now", kind, id, n, start, buy, now, now + hours * AuctionHouse.HOUR, (now xor id.hashCode().toLong()).toInt(), repo.now().name))
+            sales.add(0, AuctionHouse.Sale("s$now", kind, got, n, start, buy, now, now + hours * AuctionHouse.HOUR, (now xor id.hashCode().toLong()).toInt(), repo.now().name))
             save()
-            return ln("Dilelang: ", "Listed: ") + label(kind, id, n)
+            return ln("Dilelang: ", "Listed: ") + label(kind, got, n)
         }
 
         fun cancel(id: String, fail: (String) -> String): String {
@@ -500,7 +511,7 @@ internal object EconomyDesk {
             val worn = c.equipped.values.toSet()
             out.put("val", JSONObject().also { v ->
                 c.bag.filter { it.value > 0 }.keys.forEach { v.put(it, AuctionHouse.value(Kind.BAG, it)) }
-                c.ownedItems.filter { it !in worn }.forEach { v.put(it, AuctionHouse.value(Kind.GEAR, it)) }
+                c.ownedItems.filter { it !in worn }.forEach { v.put(it, AuctionHouse.value(Kind.GEAR, held(c, Kind.GEAR, it))) }
             })
         }
     }

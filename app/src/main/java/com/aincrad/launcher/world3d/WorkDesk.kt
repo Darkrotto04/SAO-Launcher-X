@@ -87,7 +87,7 @@ internal object WorkDesk {
             val can = Forge.canEnhance(i)
             val m = Forge.melt(i, lv)
             if (!can && m <= 0) return@forEach
-            val o = EconomyDesk.describe(c, Kind.GEAR, i.id, 1).put("plus", lv).put("worn", i.id in worn).put("melt", m).put("can", can)
+            val o = EconomyDesk.describe(c, Kind.GEAR, i.id, 1).put("plus", lv).put("sell", Forge.sell(i, lv)).put("worn", i.id in worn).put("melt", m).put("can", can)
             stats(o, "now", i.plus(lv))
             if (can && lv < Forge.MAX) {
                 stats(o, "then", i.plus(lv + 1))
@@ -217,7 +217,7 @@ internal object WorkDesk {
         // harga pasar barang di tas, untuk saran harga
         out.put("val", JSONObject().also { m ->
             c.bag.keys.forEach { m.put(it, AuctionHouse.value(Kind.BAG, it)) }
-            c.ownedItems.forEach { m.put(it, if (c.plusOf(it) > 0) 0L else AuctionHouse.value(Kind.GEAR, it)) }
+            c.ownedItems.forEach { m.put(it, AuctionHouse.value(Kind.GEAR, EconomyDesk.held(c, Kind.GEAR, it))) }
         })
     }
 
@@ -227,15 +227,15 @@ internal object WorkDesk {
         val kind = kindOf(r)
         val id = r.optString("id")
         val n = if (kind == Kind.GEAR) 1 else r.optInt("n", 1).coerceIn(1, 999)
-        val value = AuctionHouse.value(kind, id)
+        val value = AuctionHouse.value(kind, EconomyDesk.held(repo.now(), kind, id))
         val p = r.optLong("p").coerceAtLeast(1L)
         if (value <= 0) return fail(tr("Barang ini tidak bisa dijual di toko pribadi."))
         if (p > Stall.cap(value)) return fail(ln("Harga paling tinggi ${Stall.cap(value)} Gold per buah.", "The highest price is ${Stall.cap(value)} Gold each."))
         if (items.length() >= Stall.SLOTS) return fail(tr("Etalase sudah penuh."))
-        if (!EconomyDesk.remove(repo, kind, id, n)) return fail(EconomyDesk.missing())
-        items.put(JSONObject().put("k", kind.name).put("id", id).put("n", n).put("p", p))
+        val got = EconomyDesk.remove(repo, kind, id, n) ?: return fail(EconomyDesk.missing())
+        items.put(JSONObject().put("k", kind.name).put("id", got).put("n", n).put("p", p))
         repo.setStall(s.put("items", items))
-        return ln("Dipajang: ", "On display: ") + EconomyDesk.label(kind, id, n)
+        return ln("Dipajang: ", "On display: ") + EconomyDesk.label(kind, got, n)
     }
 
     private suspend fun take(repo: CharacterRepository, i: Int, fail: (String) -> String): String {

@@ -2197,7 +2197,7 @@ func _bag_toggle_filter(rar: String) -> void:
 	var keep_tab := bag_tab
 	if rar != "" and bag_tab in ["use", "mat"]:
 		bag_tab = "gear"
-	var hit := _bag_entries().filter(func(e): return not bool(e.get("worn", false)) and (str(e["rarity"]) == rar if rar != "" else str(e["kind"]) == "MATERIAL"))
+	var hit := _bag_entries().filter(func(e): return not bool(e.get("worn", false)) and (str(e["rarity"]) == rar and int(e.get("plus", 0)) == 0 if rar != "" else str(e["kind"]) == "MATERIAL"))
 	if hit.is_empty() and rar == "" and keep_tab == "gear":
 		bag_tab = "mat"
 		hit = _bag_entries().filter(func(e): return str(e["kind"]) == "MATERIAL")
@@ -2271,7 +2271,7 @@ func _bag_entries() -> Array:
 			out.append({"id": gid, "name": str(it.get("name", gid)), "n": 1, "kind": "GEAR", "slot": str(it.get("slot", "")),
 				"icon": _bag_icon(gid, "GEAR", str(it.get("slot", ""))), "rarity": str(it.get("rarity", "COMMON")),
 				"worn": worn.has(gid), "usable": bool(it.get("usable", true)), "lv": int(it.get("lv", 1)),
-				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": 0 if int(it.get("plus", 0)) > 0 else int(it.get("sell", 0)), "plus": int(it.get("plus", 0)), "desc": "", "g": it})
+				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": int(it.get("sell", 0)), "plus": int(it.get("plus", 0)), "desc": "", "g": it})
 	return out
 
 func _bag_grid(s: Vector2) -> Rect2:
@@ -2532,13 +2532,13 @@ func _bag_request(list: Array, sell: bool) -> void:
 	var top := 0
 	for e in list:
 		v += int(e["sell"]) * int(e["n"])
-		if str(e["rarity"]) in ["LEGENDARY", "MYTH", "GOD"]:
+		if str(e["rarity"]) in ["LEGENDARY", "MYTH", "GOD"] or int(e.get("plus", 0)) > 0:
 			top += 1
 	var t: String = (Bridge.t("Jual") + " %d " + Bridge.t("barang") + "?  +%s G") % [list.size(), _fmt_num(v)] if sell else (Bridge.t("Buang") + " %d " + Bridge.t("barang") + "? " + Bridge.t("Tidak bisa dikembalikan.")) % list.size()
 	if list.size() == 1:
 		t = str(list[0]["name"]) + "\n" + t
 	if top > 0:
-		t += "\n⚠ " + Bridge.t("Termasuk Legendary ke atas") + ": %d" % top
+		t += "\n⚠ " + Bridge.t("Termasuk Legendary ke atas atau ber-enhance") + ": %d" % top
 	bag_ask = {"text": t, "do": func():
 		main.call("bag_remove_many", list, sell)
 		bag_marks.clear()
@@ -3317,7 +3317,7 @@ func _event_cell(s: Vector2, i: int) -> Rect2:
 	var cw := (r.size.x - 40.0 - 6 * 8.0) / 7.0
 	return Rect2(r.position.x + 20 + i * (cw + 8.0), r.position.y + 50, cw, 126)
 
-## Event dunia: tiga retakan dimensi jam ini.
+## Event dunia: tiga retakan dimensi hari ini.
 func _rift_cell(s: Vector2, i: int) -> Rect2:
 	var r := _panel_rect(s)
 	var cw := (r.size.x - 40.0 - 2 * 12.0) / 3.0

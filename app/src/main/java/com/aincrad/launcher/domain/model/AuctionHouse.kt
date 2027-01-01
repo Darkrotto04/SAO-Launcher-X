@@ -49,11 +49,12 @@ object AuctionHouse {
 
     enum class Kind { GEAR, BAG }
 
-    /** Harga pasar satu buah; 0 = tidak bisa dilelang (barang premium Diamond & perlengkapan awal). */
+    /** Harga pasar satu buah; 0 = tidak bisa dilelang (perlengkapan awal dan barang premium Diamond yang belum di-enhance). [id] boleh membawa tingkat ("id+8"). */
     fun value(kind: Kind, id: String): Long = when (kind) {
         Kind.BAG -> BagItems.get(id)?.let { if (it.buyPrice > 0) it.buyPrice * 6 / 10 else it.sellPrice * 22 / 10 } ?: 0L
-        Kind.GEAR -> ItemCatalog.get(id)?.let { i ->
+        Kind.GEAR -> ItemCatalog.get(Forge.baseOf(id))?.let { i ->
             when {
+                Forge.levelOf(id) > 0 -> Forge.market(i, Forge.levelOf(id))
                 id in ItemCatalog.starterItems || i.diamondPrice > 0 -> 0L
                 i.price > 0 -> i.price * 6 / 10
                 else -> i.sellPrice * 3 * (40 + i.requiredLevel) / 40

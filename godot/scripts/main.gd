@@ -2934,7 +2934,6 @@ func bag_remove_many(list: Array, sell: bool) -> void:
 	var count := 0
 	for e in list:
 		if str(e["kind"]) == "GEAR":
-			# perlengkapan yang sudah di-enhance terikat: bisa dilebur atau dibuang, tidak dijual
 			if sell and int(e["sell"]) <= 0:
 				continue
 			ids.append(str(e["id"]))

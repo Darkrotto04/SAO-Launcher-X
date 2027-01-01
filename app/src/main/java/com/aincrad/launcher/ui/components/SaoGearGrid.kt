@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.components
 
+import com.aincrad.launcher.domain.model.sellPriceOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -266,7 +267,7 @@ fun GearInventoryGrid(
             Spacer(Modifier.height(6.dp))
             GearCompare(character, shown, equippedItems[shown.slot], colors.textPrimary, colors.textSecondary)
             Text("Job: ${shown.jobLabel()}", style = SaoTypography.itemCaption, color = if (wrongJob) GearDown else colors.textSecondary)
-            Text("Harga jual: ${formatAmount(shown.sellPrice)} Gold", style = SaoTypography.itemCaption, color = colors.textSecondary)
+            Text("Harga jual: ${formatAmount(character.sellPriceOf(shown))} Gold", style = SaoTypography.itemCaption, color = colors.textSecondary)
             Spacer(Modifier.height(8.dp))
             Box(
                 Modifier

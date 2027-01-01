@@ -65,6 +65,51 @@ object Forge {
     fun melt(i: ItemDef, level: Int): Long =
         if (i.id in ClassStarter.ids) 0L else 3L * rank(i) * rank(i) * MELT[i.rarity.ordinal] + 3 + (1..level).sumOf { points(i, it) } * 7 / 10
 
+    // ---------------- harga jual ----------------
+
+    /** Nilai Gold satu Poin Tempa dan satu Ruby untuk taksiran harga; sedikit di bawah biaya sebenarnya. */
+    private const val POINT_GOLD = 20L
+    private const val RUBY_GOLD = 25_000L
+
+    /** Biaya rata-rata (Gold) untuk membawa [i] dari +0 ke [level], termasuk kegagalan, dengan tiga Ruby mulai +8. */
+    fun invest(i: ItemDef, level: Int): Long {
+        var sum = 0.0
+        var last = 0.0
+        for (to in 1..level.coerceAtMost(MAX)) {
+            val stones = if (to >= STONE_FROM) MAX_STONES else 0
+            val p = chance(to, RUBY, stones) / 100.0
+            val once = gold(i, to) + points(i, to) * POINT_GOLD + stones * RUBY_GOLD
+            // gagal dari +8 ke atas menurunkan satu tingkat, jadi tingkat sebelumnya harus diulang
+            val redo = if (to > STONE_FROM) (1 - p) * last else 0.0
+            last = (once + redo) / p
+            sum += last
+        }
+        return sum.toLong()
+    }
+
+    /**
+     * Harga pasar perlengkapan yang sudah di-enhance: nilai barangnya (naik menurut tingkat) ditambah sebagian besar biaya enhance.
+     * Batas atas toko pribadi (130%) tetap di bawah harga toko + biaya, jadi membeli, memperkuat, lalu menjual bukan mesin Gold;
+     * untungnya ada pada barang hasil drop dan tempa. Barang Myth dan God baru bernilai pasar setelah di-enhance.
+     */
+    fun market(i: ItemDef, level: Int): Long {
+        if (level <= 0 || i.id in ClassStarter.ids) return 0L
+        val base = when {
+            i.price > 0 -> i.price * (60 + level * 16 / 10) / 100
+            i.diamondPrice > 0 -> i.diamondPrice * ItemCatalog.DIAMOND_TO_GOLD * 76 * level / 1000
+            else -> i.sellPrice * 3 * (40 + i.requiredLevel) / 40 * (100 + 5 * level) / 100
+        }
+        return maxOf(base + invest(i, level) * 76 / 100, i.sellPrice * 6 / 5)
+    }
+
+    /** Harga jual ke pedagang NPC pada [level]. */
+    fun sell(i: ItemDef, level: Int): Long = if (level <= 0) i.sellPrice else maxOf(i.sellPrice, market(i, level) / 2)
+
+    /** Id yang membawa tingkat enhance ("id+8"), dipakai saat barang berada di luar tas: gudang, lelang, toko, beli kembali. */
+    fun tag(id: String, level: Int): String = if (level > 0) "$id+$level" else id
+    fun baseOf(tagged: String): String = tagged.substringBefore('+')
+    fun levelOf(tagged: String): Int = tagged.substringAfter('+', "").toIntOrNull()?.coerceIn(0, MAX) ?: 0
+
     fun encode(m: Map<String, Int>): String = m.entries.filter { it.value > 0 }.joinToString(",") { "${it.key}:${it.value}" }
     fun decode(s: String?): Map<String, Int> = s.orEmpty().split(",").mapNotNull { e ->
         val p = e.split(":")
@@ -76,6 +121,9 @@ object Forge {
 fun ItemDef.plus(level: Int): ItemDef = if (level <= 0) this else copy(
     attack = Forge.boost(attack, level), defense = Forge.boost(defense, level), bonus = bonus.mapValues { Forge.boost(it.value, level) },
 )
+
+/** Harga jual ke pedagang untuk barang milik karakter ini, termasuk tingkat enhance-nya. */
+fun CharacterState.sellPriceOf(i: ItemDef): Long = Forge.sell(i, plusOf(i.id))
 
 /** Menempa perlengkapan bertingkat di pandai besi. Kualitas hasilnya acak dan membaik seiring level keahlian. */
 object Crafting {

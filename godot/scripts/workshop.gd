@@ -440,7 +440,7 @@ func _draw_stall_bar() -> void:
 		_t(self, Vector2(x, r.position.y + 92), "%s G  ·  %s" % [_g(int(sel.get("price", 0))), a[0]], 13, a[1], 330)
 		_button(self, "M", bb, Bridge.t("TARIK KE TAS"), "take", null, "blue")
 		return
-	if int(sel.get("plus", 0)) > 0 or v <= 0:
+	if v <= 0:
 		_t(self, Vector2(x, r.position.y + 92), Bridge.t("Barang ini terikat dan tidak bisa dijual"), 13, RED, 480)
 		return
 	var q := price * 100 / maxi(v, 1)

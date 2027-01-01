@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.world
 
+import com.aincrad.launcher.domain.model.sellPriceOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -361,7 +362,7 @@ private fun SellGridTab(character: CharacterState, onSellEquipment: (String) -> 
                     val item = gear[i]
                     com.aincrad.launcher.ui.components.GearCell(item, selected?.id == item.id, null, Modifier) {
                         selected = item
-                        onSay("${item.name}? Kuhargai ${formatAmount(item.sellPrice)} Gold.")
+                        onSay("${item.name}? Kuhargai ${formatAmount(character.sellPriceOf(item))} Gold.")
                     }
                 }
             }
@@ -372,7 +373,7 @@ private fun SellGridTab(character: CharacterState, onSellEquipment: (String) -> 
                 Text(it.name, style = SaoTypography.chip, color = it.rarity.color())
                 com.aincrad.launcher.ui.components.GearCompare(character, it, character.equipped[it.slot]?.let { id -> ItemCatalog.get(id) }, Color(0xFFFFF59D), Color(0xFF9FC6E8))
                 Spacer(Modifier.height(4.dp))
-                SmallAction("JUAL +${formatAmount(it.sellPrice)}", true, Modifier.fillMaxWidth()) { onSellEquipment(it.id); selected = null }
+                SmallAction("JUAL +${formatAmount(character.sellPriceOf(it))}", true, Modifier.fillMaxWidth()) { onSellEquipment(it.id); selected = null }
                 Spacer(Modifier.height(8.dp))
             }
             Text("MATERIAL & POTION", style = SaoTypography.chip, color = GoldColor)
@@ -674,7 +675,7 @@ private fun SellTab(character: CharacterState, onSellEquipment: (String) -> Unit
                 title = item.name,
                 titleColor = item.rarity.color(),
                 subtitle = "${item.slot.label} · ${itemStats(item)}",
-                priceText = "+" + formatAmount(item.sellPrice),
+                priceText = "+" + formatAmount(character.sellPriceOf(item)),
                 priceColor = GoldColor,
                 priceIcon = Icons.Filled.MonetizationOn,
                 buttonLabel = "JUAL",

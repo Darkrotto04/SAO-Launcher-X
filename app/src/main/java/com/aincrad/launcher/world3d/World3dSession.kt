@@ -194,7 +194,7 @@ object World3dSession {
                     val usable = c.canUse(it) && c.level >= it.requiredLevel
                     arr.put(org.json.JSONObject().put("id", it.id).put("name", (if (lvUp > 0) "+$lvUp " else "") + com.aincrad.launcher.ui.i18n.tr(it.nameFor(c.charClass))).put("slot", it.slot.name).put("icon", it.iconFor(c.charClass)).put("hands", if (it.twoHanded()) 2 else if (it.offhandSword()) 1 else 0)
                         .put("desc", com.aincrad.launcher.ui.i18n.tr(it.description)).put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
-                        .put("sell", it.sellPrice).put("usable", usable).put("score", base.scoreFor(c)).put("plus", lvUp).put("job", if (c.canUse(it)) "" else it.jobLabel())
+                        .put("sell", com.aincrad.launcher.domain.model.Forge.sell(base, lvUp)).put("usable", usable).put("score", base.scoreFor(c)).put("plus", lvUp).put("job", if (c.canUse(it)) "" else it.jobLabel())
                         .put("st", org.json.JSONObject().also { b -> it.bonus.forEach { (st, v) -> b.put(st.name, v) } }))
                 }
             })

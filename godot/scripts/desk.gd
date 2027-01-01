@@ -171,8 +171,12 @@ func _reselect(op: String) -> void:
 			return
 	_pick({})
 
+## Id barang untuk launcher; di gudang, perlengkapan ber-enhance membawa tingkatnya ("id+8").
+func _key(e: Dictionary) -> String:
+	return str(e.get("key", e.get("id", ""))) if str(e.get("k", "")) == "GEAR" else str(e.get("id", ""))
+
 func _uid(e: Dictionary) -> String:
-	return str(e.get("k", "")) + str(e.get("id", "")) + str(e.get("lot", "")) + str(e.get("sale", "")) + str(e.get("i", ""))
+	return str(e.get("k", "")) + _key(e) + str(e.get("lot", "")) + str(e.get("sale", "")) + str(e.get("i", ""))
 
 func _pick(e: Dictionary, src := "") -> void:
 	sel = e.duplicate()
@@ -733,12 +737,12 @@ func _grid(ci: Control, reg: String, items: Array) -> void:
 			continue
 		_cell_icon(ci, r, e)
 		var src := "L" if reg == "L" else "B"
-		if reg == "B" and ((mode in ["AUCTION", "STALL"] and unit_value(e) <= 0) or int(e.get("plus", 0)) > 0):
+		if reg == "B" and mode in ["AUCTION", "STALL"] and unit_value(e) <= 0:
 			_box(ci, r, Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), 9)
 			_t(ci, Vector2(r.position.x, r.get_center().y + 6), Bridge.t("terikat"), 10, DIM, r.size.x, 1)
 		if str(sel.get("src", "")) == src and _uid(sel) == _uid(e) and not multi:
 			_box(ci, r.grow(1), Color(1, 1, 1, 0.08), GOLD, 10, 3)
-		if multi and (marks if reg == "B" else lmarks).has(e["k"] + ":" + e["id"]):
+		if multi and (marks if reg == "B" else lmarks).has(e["k"] + ":" + _key(e)):
 			_box(ci, r.grow(1), Color(0.3, 0.9, 0.5, 0.2), GREEN, 10, 3)
 			ci.draw_circle(r.position + Vector2(r.size.x - 13, 13), 11, Color(0.12, 0.5, 0.25))
 			_t(ci, Vector2(r.end.x - 24, r.position.y + 19), "✔", 11, Color(1, 1, 1), 22, 1)
@@ -1060,7 +1064,7 @@ func release(idx: int) -> void:
 	_act(str(t["hit"][1]), t["hit"][2])
 
 func _args() -> Dictionary:
-	return {"k": sel.get("k"), "id": sel.get("id"), "n": qty}
+	return {"k": sel.get("k"), "id": _key(sel), "n": qty}
 
 ## Harga dinaikkan/diturunkan kira-kira 5% lalu dibulatkan supaya angkanya rapi.
 func _bump(v: int, dir: int) -> int:
@@ -1105,7 +1109,7 @@ func _act(id: String, arg: Variant) -> void:
 		"cell":
 			var e: Dictionary = arg[1]
 			if str(arg[0]) == "L" and multi and mode == "STORE":
-				var lk := str(e["k"]) + ":" + str(e["id"])
+				var lk := str(e["k"]) + ":" + _key(e)
 				if lmarks.has(lk):
 					lmarks.erase(lk)
 				elif bool(e.get("owned", false)):
@@ -1130,7 +1134,7 @@ func _act(id: String, arg: Variant) -> void:
 				marks.clear()
 				lmarks.clear()
 			else:
-				var hit := bag_items().filter(func(e): return (_in_cat(e, "mat") if str(arg) == "mat" else str(e.get("rarity", "")) == str(arg)) and (mode == "STORE" or int(e.get("sell", 0)) > 0))
+				var hit := bag_items().filter(func(e): return (_in_cat(e, "mat") if str(arg) == "mat" else str(e.get("rarity", "")) == str(arg) and int(e.get("plus", 0)) == 0) and (mode == "STORE" or int(e.get("sell", 0)) > 0))
 				var all := not hit.is_empty() and hit.all(func(e): return marks.has(e["k"] + ":" + e["id"]))
 				for e in hit:
 					if all:
@@ -1154,7 +1158,7 @@ func _act(id: String, arg: Variant) -> void:
 			var big: bool = int(sel.get("dia", 0)) > 0 or int(sel.get("price", 0)) * qty >= maxi(20000, gold() / 10)
 			_confirm(big, Bridge.t("Beli %s?") % (str(sel["name"]) + (" ×%d" % qty if qty > 1 else "")) + "\n" + ("%s ◆" % _g(int(sel["dia"]) * qty) if int(sel.get("price", 0)) <= 0 else "%s G" % _g(int(sel["price"]) * qty)), "BELI", "buy", _args())
 		"sell":
-			var rare: bool = str(sel.get("rarity", "")) in ["EPIC", "LEGENDARY", "MYTH", "GOD"]
+			var rare: bool = str(sel.get("rarity", "")) in ["EPIC", "LEGENDARY", "MYTH", "GOD"] or int(sel.get("plus", 0)) > 0
 			_confirm(rare, Bridge.t("Jual %s?") % str(sel["name"]) + "\n+%s G" % _g(_sell_total(sel, qty)), "JUAL", "sell", {"items": [_args()]})
 		"back": send("back", {"i": int(sel.get("i", -1))})
 		"put": send("put", {"items": [_args()]})
@@ -1162,8 +1166,8 @@ func _act(id: String, arg: Variant) -> void:
 		"multi_take":
 			var out := []
 			for e in d.get("items", []):
-				if lmarks.has(str(e["k"]) + ":" + str(e["id"])):
-					out.append({"k": e["k"], "id": e["id"], "n": e["n"]})
+				if lmarks.has(str(e["k"]) + ":" + _key(e)):
+					out.append({"k": e["k"], "id": _key(e), "n": e["n"]})
 			send("take", {"items": out})
 		"wear":
 			main.call("equip_item", str(sel["id"]))
@@ -1177,9 +1181,9 @@ func _act(id: String, arg: Variant) -> void:
 				var fine := 0
 				for e in _marked():
 					sum += _sell_total(e, int(e["n"]))
-					if str(e.get("rarity", "")) in ["EPIC", "LEGENDARY", "MYTH", "GOD"]:
+					if str(e.get("rarity", "")) in ["EPIC", "LEGENDARY", "MYTH", "GOD"] or int(e.get("plus", 0)) > 0:
 						fine += 1
-				_confirm(true, Bridge.t("Jual %d jenis barang?") % items.size() + "\n+%s G" % _g(sum) + ("\n" + Bridge.t("Termasuk %d barang Epic ke atas") % fine if fine > 0 else ""), "JUAL", "sell", {"items": items})
+				_confirm(true, Bridge.t("Jual %d jenis barang?") % items.size() + "\n+%s G" % _g(sum) + ("\n" + Bridge.t("Termasuk %d barang Epic ke atas atau ber-enhance") % fine if fine > 0 else ""), "JUAL", "sell", {"items": items})
 		"up":
 			var slot: bool = str(arg) == "slot"
 			var cost := int(d.get("upCost" if slot else "vaultCost", 0))

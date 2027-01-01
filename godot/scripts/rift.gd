@@ -1,5 +1,5 @@
 extends RefCounted
-## Event dunia: retakan dimensi. Setiap jam tiga retakan terbuka di lapangan yang berbeda dengan level berbeda;
+## Event dunia: retakan dimensi. Setiap hari tiga retakan terbuka di lapangan yang berbeda dengan level berbeda;
 ## warna portalnya menurut level. Di dalamnya ada dunia terbuka sementara: kalahkan tiga penjaga segel,
 ## lalu boss dunia muncul. Mati di dalam jauh lebih mahal daripada biasanya (lihat main._pay_death).
 
@@ -29,15 +29,24 @@ var main: Node
 var cur := {}                 # retakan yang sedang dimasuki, atau yang portalnya ada di area ini
 var hold := {}                # boss dunia yang menunggu segel terbuka
 var _t := 0.0
-var _hour := -1
+var _today := -1
 
 # ---------------------------------------------------------------- jadwal
 
 static func _unix() -> int:
 	return int(Time.get_unix_time_from_system())
 
+const DAY := 86400
+
+## Detik sejak 1970 menurut jam setempat, supaya retakan berganti tepat tengah malam di HP pemain.
+static func _local() -> int:
+	return _unix() + int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+
+static func day() -> int:
+	return _local() / DAY
+
 static func left() -> int:
-	return 3600 - _unix() % 3600
+	return DAY - _local() % DAY
 
 static func band_of(lv: int) -> int:
 	for i in BANDS.size():
@@ -45,9 +54,9 @@ static func band_of(lv: int) -> int:
 			return i
 	return BANDS.size() - 1
 
-## Tiga retakan jam ini. Disimpan supaya tidak berubah walau area baru terbuka atau level naik.
+## Tiga retakan hari ini. Disimpan supaya tidak berubah walau area baru terbuka atau level naik.
 func list() -> Array:
-	var h := _unix() / 3600
+	var h := day()
 	var st = Bridge.state.get("rifts")
 	if st is Dictionary and int(st.get("h", -1)) == h:
 		return st["l"]
@@ -105,7 +114,7 @@ func _register(e: Dictionary) -> void:
 	var mobs: Array = (b["mobs"] as Array).duplicate()
 	a["name"] = e["n"]
 	a["lv"] = [lv - 2, lv + 2]
-	a["mood"] = "Dimensi yang terbuka hanya satu jam."
+	a["mood"] = "Dimensi yang terbuka hanya satu hari."
 	a["seed"] = e["s"]
 	a["rift"] = {"col": b["col"], "k": e["k"]}
 	for z in a["zones"]:
@@ -240,7 +249,7 @@ func ask() -> void:
 
 static func clock() -> String:
 	var l := left()
-	return "%d:%02d" % [l / 60, l % 60]
+	return Bridge.t("%d jam %d mnt") % [l / 3600, l % 3600 / 60] if l >= 3600 else "%d:%02d" % [l / 60, l % 60]
 
 # ---------------------------------------------------------------- jalannya event
 
@@ -249,11 +258,11 @@ func tick(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 1.0
-	var h := _unix() / 3600
-	if _hour < 0:
-		_hour = h
-	elif h != _hour:
-		_hour = h
+	var h := day()
+	if _today < 0:
+		_today = h
+	elif h != _today:
+		_today = h
 		var near: Dictionary = list()[0]
 		main.hud.notice_big(Bridge.t("RETAKAN DIMENSI TERBUKA"), "LV %d · %s" % [int(near["lv"]), Areas.display_name(str(near["a"]))], col(near))
 		Snd.play("portal", null, 0.0, 0.0)

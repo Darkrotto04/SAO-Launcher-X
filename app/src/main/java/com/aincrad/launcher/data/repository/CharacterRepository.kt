@@ -506,10 +506,13 @@ class CharacterRepository(context: Context) {
         var gained: Long? = null
         store.edit { prefs ->
             val owned = decodeOwned(prefs)
-            if (itemId !in owned || itemId in decodeEquipped(prefs).values || (enhanceOf(prefs)[itemId] ?: 0) > 0) return@edit
+            if (itemId !in owned || itemId in decodeEquipped(prefs).values) return@edit
+            val lv = enhanceOf(prefs)
+            val price = com.aincrad.launcher.domain.model.Forge.sell(item, lv[itemId] ?: 0)
             prefs[KEY_OWNED] = (owned - itemId).joinToString(",")
-            prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + item.sellPrice
-            gained = item.sellPrice
+            prefs[KEY_ENHANCE] = com.aincrad.launcher.domain.model.Forge.encode(lv - itemId)
+            prefs[KEY_COL] = (prefs[KEY_COL] ?: 0L) + price
+            gained = price
         }
         return gained
     }
@@ -964,18 +967,25 @@ class CharacterRepository(context: Context) {
     /** Keluarkan [n] barang tumpukan dari tas. */
     suspend fun takeGood(id: String, n: Int): Boolean = n > 0 && changeBag(id, -n) >= 0
 
-    /** Keluarkan perlengkapan dari tas; yang sedang dipakai tidak bisa. */
-    suspend fun takeGear(id: String): Boolean {
-        var ok = false
+    /** Keluarkan perlengkapan dari tas; yang sedang dipakai tidak bisa. @return id beserta tingkat enhance-nya ("id+8"), atau null. */
+    suspend fun takeGear(id: String): String? {
+        var out: String? = null
         store.edit { prefs ->
             val owned = decodeOwned(prefs)
-            // perlengkapan yang sudah di-enhance terikat pada karakter: hanya bisa dilebur atau dibuang
-            if (id in owned && id !in decodeEquipped(prefs).values && (enhanceOf(prefs)[id] ?: 0) <= 0) {
+            if (id in owned && id !in decodeEquipped(prefs).values) {
+                val lv = enhanceOf(prefs)
                 prefs[KEY_OWNED] = (owned - id).joinToString(",")
-                ok = true
+                prefs[KEY_ENHANCE] = com.aincrad.launcher.domain.model.Forge.encode(lv - id)
+                out = com.aincrad.launcher.domain.model.Forge.tag(id, lv[id] ?: 0)
             }
         }
-        return ok
+        return out
+    }
+
+    /** Masukkan perlengkapan dari gudang, lelang, atau toko; tingkat enhance pada [tagged] ikut kembali. */
+    suspend fun giveGear(tagged: String) {
+        val id = com.aincrad.launcher.domain.model.Forge.baseOf(tagged)
+        if (grant(id, force = true) == Grant.ADDED) setEnhance(id, com.aincrad.launcher.domain.model.Forge.levelOf(tagged))
     }
 
     // ---------------- Bengkel: enhance, lebur, tempa, masak, toko pribadi ----------------

@@ -1,5 +1,6 @@
 package com.aincrad.launcher.ui.world
 
+import com.aincrad.launcher.domain.model.sellPriceOf
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -517,7 +518,7 @@ private fun Inventory(
                 Text("${it.slot.label} · ${it.rarity.label}" + (if (it.tier > 0) " · Tier ${it.tier}" else ""), style = SaoTypography.itemCaption, color = Color.White)
                 Text("Level limit: ${it.requiredLevel}", style = SaoTypography.itemCaption, color = if (character.level >= it.requiredLevel) Color.White else Color(0xFFFF8A80))
                 com.aincrad.launcher.ui.components.GearCompare(character, it, character.equipped[it.slot]?.let { id -> ItemCatalog.get(id) }, Color(0xFFFFF59D), Label)
-                Text("Harga jual: ${formatAmount(it.sellPrice)} Gold", style = SaoTypography.itemCaption, color = Label)
+                Text("Harga jual: ${formatAmount(character.sellPriceOf(it))} Gold", style = SaoTypography.itemCaption, color = Label)
                 Spacer(Modifier.height(4.dp))
                 Box(
                     Modifier
