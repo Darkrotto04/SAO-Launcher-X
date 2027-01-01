@@ -1,6 +1,7 @@
 extends Node3D
 ## Akar dunia 3D Floor 1: memuat area, pemain, kamera, monster, HUD; gerbang antar area;
 ## laporan kill ke launcher; mode uji otomatis (--smoke) untuk CI.
+const Snd = preload("res://scripts/sound.gd")
 
 const Areas = preload("res://scripts/areas.gd")
 const WorldScript = preload("res://scripts/world.gd")
@@ -67,6 +68,7 @@ const CharViewScript = preload("res://scripts/charview.gd")
 const AllyScript = preload("res://scripts/ally.gd")
 var charview: Node
 var inn
+var snd: Node
 var stall: Node3D             # toko pribadi (stall.gd)
 var _door_pos := Vector3.ZERO
 var _door_face := 0.0
@@ -136,6 +138,10 @@ func _ready() -> void:
 	layer.add_child(hud)
 	gold = int(Bridge.session.get("gold", 0))
 	inn = InnScript.new(self)
+	snd = Snd.new()
+	snd.name = "Sound"
+	add_child(snd)
+	snd.call("setup", self)
 	stall = load("res://scripts/stall.gd").new()
 	stall.name = "Stall"
 	stall.main = self
@@ -218,6 +224,8 @@ func load_area(id: String, from: String) -> void:
 	if _loading:
 		return
 	_loading = true
+	if from != "" or world != null:
+		Snd.play("portal", null, -6.0, 0.0)
 	_gondola_end()
 	hud.loading = true
 	hud.loading_text = "%s %s…" % [Bridge.t("Memuat"), Areas.display_name(id)]
@@ -427,6 +435,7 @@ func _dungeon_record(d: Dictionary) -> void:
 	var run := {"a": area_id, "d": df, "t": snappedf(t, 0.1), "n": str(player.get("display")), "lv": int(player.get("level")), "at": int(Time.get_unix_time_from_system())}
 	var old := hall_runs(area_id, df)
 	var is_first := not conquered(area_id)
+	Snd.play("victory", null, 0.0, 0.0)
 	var best := old.is_empty() or t < float(old[0]["t"])
 	var all := hall()
 	var h: Dictionary = all.get(area_id, {})
@@ -518,6 +527,7 @@ func _open_door() -> void:
 	d["open"] = true
 	Bridge.save_state()
 	world.call("unlock_door")
+	Snd.play("door", null, 0.0, 0.0)
 	npcs.interacts = npcs.interacts.filter(func(i: Dictionary) -> bool: return str(i["action"]) != "bossdoor")
 	shake(0.6)
 	Bridge.vibrate(60)
@@ -1649,6 +1659,7 @@ func setting_value(key: String):
 		"cam": return int(setting("cam", 1))
 		"vibrate": return bool(setting("vibrate", true))
 		"text": return int(setting("text", 1))
+		"music", "sfx", "voice": return int(setting(key, 2))
 	return null
 
 const CAM_DIST := [6.5, 9.0, 12.5]
@@ -1661,6 +1672,13 @@ func apply_setting(key: String, v) -> void:
 			set_setting("cam", int(v))
 			if _stack.is_empty():
 				cam.set("dist", CAM_DIST[clampi(int(v), 0, 2)])
+		"music", "sfx", "voice":
+			set_setting(key, int(v))
+			snd.call("volumes")
+			if key == "voice":
+				Snd.voice(Snd.player_voice(), "atk")
+			elif key == "sfx":
+				Snd.play("crit_1", null, -3.0)
 		"auto_target":
 			set_setting("auto_target", bool(v))
 			if bool(v):
@@ -1994,6 +2012,7 @@ func _apply_refreshed(silent := false) -> void:
 		hud.feed(Bridge.t("Data karakter diperbarui"))
 
 func _level_up(lv: int) -> void:
+	Snd.play("level", null, 0.0, 0.0)
 	player.set("hp", player.get("max_hp"))
 	player.set("mp", player.get("max_mp"))
 	fx.call("burst", player.position + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.35), 40, 6.0)
@@ -2395,6 +2414,20 @@ func desk_send(op: String, args: Dictionary) -> void:
 	_svc_quiet = true
 	Bridge.service({"npc": "DESK", "pick": op, "input": JSON.stringify(args), "area": area_id})
 
+func _work_sound(w: Dictionary) -> void:
+	if not bool(w.get("ok", true)):
+		Snd.play("error", null, -5.0)
+		return
+	match str(w.get("op", "")):
+		"enhance": Snd.play("enh_win" if w.get("result") is Dictionary and bool(w["result"]["win"]) else "enh_fail", null, 0.0, 0.0)
+		"craft", "stone": Snd.any("anvil", 2, null, -2.0)
+		"melt": Snd.play("fire_2", null, -7.0)
+		"cook": Snd.play("cook", null, -3.0)
+		"put", "take": Snd.play("item", null, -9.0)
+		"visit":
+			if w.get("sold") is Dictionary:
+				Snd.play("coin", null, -4.0)
+
 ## Aksi bengkel dan toko pribadi (workshop.gd, stall.gd).
 func work_send(op: String, args: Dictionary) -> void:
 	_svc_quiet = true
@@ -2421,10 +2454,13 @@ func _poll_service() -> void:
 	if r.get("desk") is Dictionary:
 		gold = int(r["desk"].get("gold", gold))
 		hud.desk.apply(r["desk"], t)
+		if str(r["desk"].get("op", "open")) != "open":
+			Snd.play("coin" if bool(r["desk"].get("ok", true)) else "error", null, -6.0)
 		return
 	if r.get("work") is Dictionary:
 		gold = int(r["work"].get("gold", gold))
 		stall.reply(r["work"])
+		_work_sound(r["work"])
 		if r["work"].get("result") is Dictionary and worn().values().has(str(r["work"]["result"]["id"])):
 			_refresh_gear_look()
 		hud.work.apply(r["work"], t)
@@ -2629,6 +2665,7 @@ func quest_progress(type: String, target_id: String) -> void:
 			q["prog"] = int(q["prog"]) + 1
 			if int(q["prog"]) >= int(q["count"]):
 				hud.toast("✔ " + str(q.get("title", "")))
+				Snd.play("quest", null, -2.0, 0.0)
 				hud.feed("✔ " + Bridge.t("Quest selesai") + ": " + str(q.get("title", "")) + " · " + str(q.get("giverName", "")))
 	npcs.refresh()
 
@@ -2675,6 +2712,7 @@ func _guide_pick(v: String) -> void:
 		open_guide(int(v.substr(1)))
 
 func dialog_choice(i: int) -> void:
+	Snd.play("ui_tap", null, -7.0)
 	if not _npc.is_empty():
 		var rows: Array = hud.call("dialog_rows")
 		if i >= 0 and i < rows.size() and bool(rows[i].get("on", true)):
@@ -2753,6 +2791,7 @@ func on_kill(m: Node3D) -> void:
 			hud.feed("%s: %s" % [Bridge.t("Sudah punya, dijual"), info["name"]])
 		else:
 			_gear_local(info)
+			Snd.play("item", null, -3.0)
 			hud.feed("%s: %s" % [Bridge.t("Dapat"), info["name"]])
 		_sync_t = 1.5
 	var bl := int(st.get("boss", 0))
@@ -2862,6 +2901,9 @@ func bag_remove_many(list: Array, sell: bool) -> void:
 	var count := 0
 	for e in list:
 		if str(e["kind"]) == "GEAR":
+			# perlengkapan yang sudah di-enhance terikat: bisa dilebur atau dibuang, tidak dijual
+			if sell and int(e["sell"]) <= 0:
+				continue
 			ids.append(str(e["id"]))
 			v += int(e["sell"])
 			count += 1
@@ -2918,6 +2960,7 @@ func _flush_summons() -> void:
 
 
 func on_player_dead() -> void:
+	Snd.play("down", null, -2.0, 0.0)
 	revive_t = REVIVE_TIME
 	revive_ask = _stack.is_empty() and not Bridge.smoke
 	if not revive_ask:

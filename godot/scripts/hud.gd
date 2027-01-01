@@ -2,6 +2,7 @@ extends Control
 ## HUD sentuh multi-jari bergaya SAO: joystick mengambang (kiri), tombol SERANG / SKILL / HINDAR (kanan),
 ## geser untuk memutar kamera, cubit untuk zoom, bar HP/MP, bingkai target, minimap, toast, banner area.
 ## Digambar sendiri dengan _draw (tanpa node UI) agar ringan.
+const Snd = preload("res://scripts/sound.gd")
 
 const Areas = preload("res://scripts/areas.gd")
 
@@ -761,6 +762,8 @@ func _press(idx: int, p: Vector2) -> void:
 	var b := _hit_button(p)
 	if b != "":
 		_touch[idx] = {"role": b, "pos": p, "start": p}
+		if not (b in ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "jump", "block"]):
+			Snd.play("ui_tap", null, -8.0)
 		if b.length() == 2 and b[0] == "s" and not ((main.get("player").get("slots") as Array)[int(b[1]) - 1] is Dictionary):
 			_touch.erase(idx)
 			open_slot_pick(int(b[1]) - 1)
@@ -2024,7 +2027,7 @@ func _bag_area(s: Vector2) -> Rect2:
 func _panel_rect(s: Vector2) -> Rect2:
 	if panel == "bag":
 		return Rect2(24, 16, s.x - 48, s.y - 32)
-	var big := panel in ["ride", "frag", "hall"]
+	var big := panel in ["ride", "frag", "hall", "settings"]
 	var w := minf(1230.0 if big else 900.0, s.x - (60.0 if big else 120.0))
 	var h := minf(672.0 if big else 560.0, s.y - (36.0 if big else 80.0))
 	return Rect2((s.x - w) * 0.5, (s.y - h) * 0.5, w, h)
@@ -2258,7 +2261,7 @@ func _bag_entries() -> Array:
 			out.append({"id": gid, "name": str(it.get("name", gid)), "n": 1, "kind": "GEAR", "slot": str(it.get("slot", "")),
 				"icon": _bag_icon(gid, "GEAR", str(it.get("slot", ""))), "rarity": str(it.get("rarity", "COMMON")),
 				"worn": worn.has(gid), "usable": bool(it.get("usable", true)), "lv": int(it.get("lv", 1)),
-				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": int(it.get("sell", 0)), "desc": "", "g": it})
+				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": 0 if int(it.get("plus", 0)) > 0 else int(it.get("sell", 0)), "plus": int(it.get("plus", 0)), "desc": "", "g": it})
 	return out
 
 func _bag_grid(s: Vector2) -> Rect2:
@@ -2378,6 +2381,8 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 				_txt(Vector2(cell.end.x - 22, cell.position.y + 18), "▲", 14, Color(0.5, 1.0, 0.6))
 		if int(e["n"]) > 1:
 			_txt(Vector2(cell.position.x, cell.end.y - 8), "×%d" % int(e["n"]), 14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_RIGHT, cell.size.x - 6)
+		if int(e.get("plus", 0)) > 0:
+			_txt(Vector2(cell.position.x + 5, cell.end.y - 9), "+%d" % int(e["plus"]), 13, plus_col(int(e["plus"])))
 		if bool(e.get("worn", false)):
 			draw_rect(Rect2(cell.position + Vector2(4, 4), Vector2(20, 18)), Color(0.85, 0.62, 0.18, 0.95))
 			_txt(cell.position + Vector2(4, 18), "E", 13, Color(0.1, 0.06, 0.0), HORIZONTAL_ALIGNMENT_CENTER, 20)
@@ -3186,7 +3191,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		_txt(r.position + Vector2(20, 34), Bridge.t("SETELAN"), 22, GOLD)
 		for row in SETTING_ROWS.size():
 			var def: Array = SETTING_ROWS[row]
-			var y := r.position.y + 78 + row * 66
+			var y := r.position.y + 66 + row * 60
 			_txt(Vector2(r.position.x + 24, y + 26), Bridge.t(str(def[1])), 17, Color(1, 1, 1))
 			var cur = main.call("setting_value", def[0])
 			var opts: Array = def[2]
@@ -3194,8 +3199,9 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 				var orc := _opt_rect(s, row, k, opts.size())
 				var on: bool = str(cur) == str(opts[k][0])
 				_pill(orc, Bridge.t(str(opts[k][1])), on)
-		_txt(Vector2(r.position.x + 24, r.end.y - 38), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
+		_txt(Vector2(r.position.x + 24, r.end.y - 62), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
 		# kredit aset (wajib untuk CC BY)
+		_txt(Vector2(r.position.x + 24, r.end.y - 39), "Audio: original music played with FluidR3 GM (MIT) · Roars based on Freedoom (BSD) · Voices made with Kokoro-82M (Apache 2.0)", 11, Color(1, 1, 1, 0.45))
 		_txt(Vector2(r.position.x + 24, r.end.y - 24), "Credits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0) · Creatures: Grab3D (CC0) · Characters: VRoid samples (CC0)", 11, Color(1, 1, 1, 0.45))
 		_txt(Vector2(r.position.x + 24, r.end.y - 9), "Weapons (CC BY 4.0, modified): The Oakeshott Institute, Lisov1k, Artem Goyko, For Everall, Zeyad Hamed, captanpro111, Red_Ilya, tboiston, nodgerty, Normal Map Enjoyer, collinsweeney, brandon_grey · Poly Haven, Quaternius (CC0)", 11, Color(1, 1, 1, 0.45))
 	elif panel == "event":
@@ -3280,6 +3286,9 @@ const SETTING_ROWS := [
 	["text", "Ukuran tulisan", [[0, "Kecil"], [1, "Besar"], [2, "Sangat besar"]]],
 	["gfx", "Grafis", [[0, "Hemat"], [1, "Seimbang"], [2, "Tinggi"]]],
 	["cam", "Jarak kamera", [[0, "Dekat"], [1, "Sedang"], [2, "Jauh"]]],
+	["music", "Musik", [[0, "Mati"], [1, "Pelan"], [2, "Sedang"], [3, "Keras"]]],
+	["sfx", "Efek suara", [[0, "Mati"], [1, "Pelan"], [2, "Sedang"], [3, "Keras"]]],
+	["voice", "Suara karakter", [[0, "Mati"], [1, "Pelan"], [2, "Sedang"], [3, "Keras"]]],
 	["vibrate", "Getar", [[true, "Nyala"], [false, "Mati"]]],
 ]
 
@@ -3287,7 +3296,7 @@ func _opt_rect(s: Vector2, row: int, k: int, n: int) -> Rect2:
 	var r := _panel_rect(s)
 	var x0 := r.position.x + 260.0
 	var w := minf(150.0, (r.end.x - x0 - 30.0) / n - 10.0)
-	return Rect2(x0 + k * (w + 10.0), r.position.y + 78 + row * 66 + 4, w, 40)
+	return Rect2(x0 + k * (w + 10.0), r.position.y + 66 + row * 60 + 4, w, 40)
 
 func _grid_cell(s: Vector2, i: int, cols: int, h: float) -> Rect2:
 	var r := _panel_rect(s)

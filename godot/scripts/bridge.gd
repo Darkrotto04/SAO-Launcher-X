@@ -1,6 +1,7 @@
 extends Node
 ## Jembatan ke SAO Launcher (plugin Android "SaoBridge").
 ## Di luar Android (uji headless di CI) memakai sesi contoh.
+const Snd = preload("res://scripts/sound.gd")
 
 var plugin: Object = null
 var session: Dictionary = {}
@@ -16,6 +17,11 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Musik": "Music",
+	"Efek suara": "Sound effects",
+	"Suara karakter": "Character voices",
+	"Pelan": "Low",
+	"Keras": "Loud",
 	"Poin Tempa": "Forge Points",
 	"Perkuat senjata dan zirah sampai +10": "Strengthen weapons and armour up to +10",
 	"Lebur": "Melt",
@@ -1846,6 +1852,8 @@ func exit_world(goto: String = "") -> void:
 		get_tree().quit()
 
 func vibrate(ms: int) -> void:
+	if ms <= 12:
+		Snd.play("ui_tap", null, -8.0)
 	var st = state.get("settings")
 	if st is Dictionary and st.get("vibrate", true) == false:
 		return

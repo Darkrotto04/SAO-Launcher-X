@@ -1,6 +1,7 @@
 extends RefCounted
 ## Gerak dan efek tambahan menurut level skill (2-4), bayangan gerak, dan Dark Requiem.
 ## Level 1 = koreografi dasar di skillfx.gd. Tiap level di atasnya menambah satu babak: putaran, lompatan, lalu penutup besar.
+const Snd = preload("res://scripts/sound.gd")
 
 const Vroid = preload("res://scripts/vroid.gd")
 const Surf = preload("res://scripts/surf.gd")
@@ -494,6 +495,7 @@ static var _fsh: Shader
 
 ## Tanah retak: celah gelap menganga, membara dalam warna skill, mendingin, lalu memudar.
 func fissure(at: Vector3, r: float, col: Color, dur: float) -> void:
+	Snd.play("earth", at, 4.0, 0.05, 0.7)
 	if _fsh == null:
 		_fsh = Shader.new()
 		_fsh.code = FISSURE

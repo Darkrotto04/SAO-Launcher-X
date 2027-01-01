@@ -2,6 +2,7 @@ extends Node3D
 ## Koreografi dan efek tiap skill: petir, bola api beruntun, meteor, duri es/batu, pedang cahaya raksasa,
 ## hujan panah, tarian pedang, retakan gempa, dan seterusnya. Dipanggil player.gd lewat play() / support().
 ## Semua bentuk dibuat dari kode, berumur pendek, dan dibebaskan sendiri.
+const Snd = preload("res://scripts/sound.gd")
 
 const Chars = preload("res://scripts/chars.gd")
 const Dance = preload("res://scripts/skilldance.gd")
@@ -16,6 +17,13 @@ var _live: Array = []  # {node, t, dur, up: Callable(node, k, delta)}
 var _shaders := {}
 var _noise: NoiseTexture2D
 const MAX_LIVE := 130
+
+## false = efek berjalan tanpa bunyi sendiri (pemanggilnya sudah membunyikan yang tepat)
+var loud := true
+
+func _snd(n: String, at: Vector3, db := 0.0, speed := 1.0) -> void:
+	if loud:
+		Snd.play(n, at, db, 0.07, speed)
 
 func setup(player: Node3D, f: Node3D, m: Node) -> void:
 	p = player
@@ -177,6 +185,7 @@ static func _arc_mesh(span: float, thick := 0.42) -> ArrayMesh:
 
 ## Tebasan: roll = kemiringan bidang (0 mendatar, PI/2 tegak), dir 1/-1 = arah ayun.
 func cut(at: Vector3, yaw: float, roll: float, r: float, col: Color, span := 3.4, dur := 0.26, dir := 1.0) -> void:
+	_snd("slash_big" if r > 2.6 else "swing_%d" % (1 + randi() % 3), at, -2.0)
 	r = _g(r)
 	var mat := _mat("arc", col)
 	var mi := _mi(_arc_mesh(span, snappedf(0.42 * clampf(3.0 / maxf(r, 0.1), 0.42, 1.0), 0.03)), mat)
@@ -188,6 +197,7 @@ func cut(at: Vector3, yaw: float, roll: float, r: float, col: Color, span := 3.4
 
 ## Gelombang sabit yang melesat dari [from] ke [to].
 func wave(from: Vector3, to: Vector3, col: Color, r: float, roll := 0.0, cb := Callable()) -> void:
+	_snd("slash_big", from, -3.0)
 	r = _g(r)
 	var mat := _mat("arc", col, {"prog": 0.72})
 	var mi := _mi(_arc_mesh(2.4, 0.5), mat)
@@ -200,6 +210,7 @@ func wave(from: Vector3, to: Vector3, col: Color, r: float, roll := 0.0, cb := C
 
 ## Petir bergerigi dari atas ke bawah (dua pita bersilang, inti putih), kilat, dan percikan tanah.
 func bolt(at: Vector3, col := Color(0.65, 0.8, 1.0), h := 16.0, w := 0.5) -> void:
+	_snd("thunder_%d" % (1 + randi() % 2), at, -1.0)
 	w *= grow
 	var top := at + Vector3(randf_range(-2.5, 2.5), h, randf_range(-2.5, 2.5))
 	_zap(top, at, col, w, 0.34, 9)
@@ -251,6 +262,8 @@ func _zap(a: Vector3, b: Vector3, col: Color, w: float, dur: float, seg: int) ->
 
 ## Kolom api / cahaya.
 func pillar(at: Vector3, r: float, h: float, col: Color, dur := 0.8, rough := 1.0) -> void:
+	if loud:
+		Snd.elem(Snd.tint(col), at, 2.0)
 	r = _g(r)
 	h *= sqrt(grow)
 	for q in [[1.0, 1.0], [0.55, 1.25]]:
@@ -272,6 +285,8 @@ func pillar(at: Vector3, r: float, h: float, col: Color, dur := 0.8, rough := 1.
 
 ## Ledakan bola yang mengembang lalu termakan derau.
 func boom(at: Vector3, r: float, col: Color, dur := 0.45) -> void:
+	if loud:
+		Snd.elem(Snd.tint(col), at, r)
 	r = _g(r)
 	var sm := SphereMesh.new()
 	sm.radius = 1.0
@@ -289,6 +304,7 @@ func boom(at: Vector3, r: float, col: Color, dur := 0.45) -> void:
 
 ## Bola sihir melesat (api, es, cahaya, bayangan) dengan ekor partikel.
 func ball(from: Vector3, to: Vector3, r: float, col: Color, arc: float, cb := Callable(), speed := 22.0) -> void:
+	_snd("cast_magic", from, -3.0)
 	r = _g(r)
 	var sm := SphereMesh.new()
 	sm.radius = r
@@ -347,6 +363,7 @@ func _drape(at: Vector3, r: float) -> ArrayMesh:
 
 ## Retakan bercahaya + bongkahan tanah terangkat (gempa).
 func crack(at: Vector3, r: float, col: Color, dur := 1.1) -> void:
+	_snd("earth", at, -4.0)
 	r = _g(r)
 	var mat := _mat("ground", col)
 	var mi := _mi(_drape(at, r), mat)
@@ -356,6 +373,7 @@ func crack(at: Vector3, r: float, col: Color, dur := 1.1) -> void:
 		mat.set_shader_parameter("a", 1.0 - smoothstep(0.45, 1.0, k)))
 
 func quake(at: Vector3, r: float, col: Color) -> void:
+	_snd("earth", at, 1.0)
 	crack(at, r, col, 1.3)
 	fx.call("ring", at, col, r, 0.4)
 	_after(0.1, func(): fx.call("ring", at, col.lightened(0.3), r * 1.25, 0.5))
@@ -427,6 +445,7 @@ static func _soft() -> GradientTexture2D:
 
 ## Duri runcing menyembul dari tanah (es tembus cahaya atau batu).
 func spike(at: Vector3, h: float, ice: bool, delay := 0.0) -> void:
+	_snd("ice_2" if ice else "earth", at, -2.0)
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.0
 	cm.bottom_radius = h * 0.17
@@ -447,6 +466,7 @@ func spike(at: Vector3, h: float, ice: bool, delay := 0.0) -> void:
 
 ## Lingkaran sihir berputar di tanah.
 func circle(at: Vector3, r: float, col: Color, dur := 1.0) -> void:
+	_snd("charge", at, -12.0, 1.3)
 	var mat := _mat("ground", col, {"kind": 1.0})
 	var mi := _mi(_drape(at, r), mat)
 	mi.position = at
@@ -456,6 +476,7 @@ func circle(at: Vector3, r: float, col: Color, dur := 1.0) -> void:
 
 ## Kubah pelindung di sekitar pemain.
 func dome(col: Color, r := 1.6, dur := 1.6) -> void:
+	_snd("buff", p.position if p else Vector3.ZERO, -3.0)
 	var sm := SphereMesh.new()
 	sm.radius = 1.0
 	sm.height = 2.0
@@ -468,6 +489,7 @@ func dome(col: Color, r := 1.6, dur := 1.6) -> void:
 
 ## Partikel naik mengelilingi pemain (aura buff).
 func aura(col: Color, dur := 1.2) -> void:
+	_snd("buff", p.position if p else Vector3.ZERO, -6.0)
 	var t := CPUParticles3D.new()
 	t.amount = 34
 	t.lifetime = 0.8
@@ -494,6 +516,7 @@ func aura(col: Color, dur := 1.2) -> void:
 
 ## Pedang cahaya raksasa jatuh menancap di tanah.
 func giant_sword(at: Vector3, h: float, col: Color, cb := Callable(), lean := 0.0) -> void:
+	_snd("slash_big", at, 3.0, 0.7)
 	h = _g(h)
 	var root := Node3D.new()
 	var glow := _solid_mat(col.lightened(0.35), 2.2, 0.2)
@@ -523,6 +546,7 @@ func giant_sword(at: Vector3, h: float, col: Color, cb := Callable(), lean := 0.
 
 ## Hujan panah di lingkaran r.
 func arrow_rain(at: Vector3, r: float, n: int, sec: float, fire := false) -> void:
+	_snd("arrows", at, 0.0)
 	for i in n:
 		_after(sec * i / n, func():
 			var a := randf() * TAU
@@ -545,6 +569,7 @@ func _arrow(from: Vector3, to: Vector3, dur: float, col: Color, w := 0.05) -> vo
 
 ## Angin puting beliung mengelilingi titik (atau pemain bila follow).
 func tornado(at: Vector3, r: float, col: Color, dur: float, follow := false) -> void:
+	_snd("wind", at, 2.0, 0.75)
 	for i in 5:
 		var mat := _mat("arc", col, {"prog": 0.78})
 		var mi := _mi(_arc_mesh(5.2, 0.3), mat)
@@ -1293,6 +1318,9 @@ func tier_glow(tier: int, at: Vector3, col: Color) -> void:
 			main.call("shake", 0.45))
 
 func support(id: String, eff: String, col: Color, lv := 1) -> void:
+	Snd.play("heal" if eff == "HEAL" else ("summon" if eff == "SUMMON" else "buff"), p.position, 0.0)
+	loud = false
+	_after(0.8, func(): loud = true)
 	p.set("busy", 0.6)
 	grow = Dance.GROW[clampi(lv, 1, 4)]
 	if lv >= 2:

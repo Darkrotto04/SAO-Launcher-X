@@ -1,6 +1,7 @@
 extends Node3D
 ## Anggota party NPC di dunia 3D: mengikuti pemain, menyerang monster terdekat,
 ## Penjaga memancing serangan (taunt), Penyembuh memulihkan pemain dan teman, mati lalu bangkit 20 dtk.
+const Snd = preload("res://scripts/sound.gd")
 
 const Chars = preload("res://scripts/chars.gd")
 const Vroid = preload("res://scripts/vroid.gd")
@@ -203,6 +204,8 @@ func _attack(m: Node3D) -> void:
 	_busy = 0.45
 	var atks: Array = role["atk"]
 	Chars.play_any(anim, [atks[randi() % atks.size()]], 0.08, 1.2, true)
+	Snd.any("swing", 3, position, -7.0)
+	Snd.voice(_voice(), "atk", position, 0.22)
 	var dmg := maxi(1, int(atk * randf_range(0.85, 1.15)))
 	var crit := randf() < 0.1
 	if crit:
@@ -273,3 +276,6 @@ func hurt(dmg: int, from: Vector3) -> void:
 		main.get("hud").call("feed", "✖ %s %s" % [display, Bridge.t("tumbang · bangkit 20 dtk")])
 	elif _busy <= 0.0:
 		Chars.play_any(anim, ["Hit_A", "Hit_B"], 0.05, 1.3, true)
+
+func _voice() -> String:
+	return Snd.voice_of(str(info.get("name", info.get("id", ""))), str((info.get("look", {}) as Dictionary).get("gender", "MALE")) == "FEMALE")

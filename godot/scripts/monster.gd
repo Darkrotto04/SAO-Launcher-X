@@ -2,6 +2,7 @@ extends Node3D
 ## Monster dunia 3D. Sebagian boss Floor 1 memakai boss_rig.gd,
 ## monster lain dari mob_rig.gd (model pahatan bertekstur), serigala dari wolf.gd, peri gelap dari vroid.gd.
 ## AI: diam/berkeliaran → kejar → serang (ayunan) → kembali ke wilayah; boss memakai skill area bertelegraf.
+const Snd = preload("res://scripts/sound.gd")
 
 const Chars = preload("res://scripts/chars.gd")
 const BossRig = preload("res://scripts/boss_rig.gd")
@@ -340,6 +341,8 @@ func update(delta: float, player: Node3D) -> void:
 		player = foe
 		if state == "idle":
 			state = "chase"
+			if not engaged:
+				Snd.mob(self, "roar" if rank > 0 else "atk", 1.0 if rank > 0 else 0.5)
 			engaged = true
 	if cast_t > 0.0:
 		_casting(delta, real_player)
@@ -361,6 +364,8 @@ func update(delta: float, player: Node3D) -> void:
 				moving = _step_toward(wander_to, speed * 0.35, delta)
 			if p_alive and d < aggro_r and not main.call("in_safe_zone", player.position):
 				state = "chase"
+				if not engaged:
+					Snd.mob(self, "roar" if rank > 0 else "atk", 1.0 if rank > 0 else 0.5)
 				engaged = true
 		"chase":
 			if not p_alive or from_home > leash or main.call("in_safe_zone", player.position):
@@ -687,6 +692,13 @@ func take_damage(amount: int, crit: bool, from: Vector3) -> bool:
 		return false
 	hp -= amount
 	hurt_t = 0.18
+	Snd.any("crit" if crit else "hit", 2 if crit else 3, position + Vector3(0, 1, 0), 0.0 if crit else -2.0, clampf(1.2 - height * 0.08, 0.75, 1.15))
+	if hp <= 0:
+		Snd.mob(self, "die")
+	elif rank > 0 and not engaged:
+		Snd.mob(self, "roar")
+	else:
+		Snd.mob(self, "hurt", 0.3)
 	engaged = true
 	if state == "idle":
 		state = "chase"

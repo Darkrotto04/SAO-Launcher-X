@@ -1,6 +1,7 @@
 extends Node3D
 ## Karakter pemain: model KayKit per job, gerak dari joystick relatif kamera, kombo 3 langkah,
 ## skill job, dodge dengan i-frame, proyektil untuk job jarak jauh, regen di luar pertempuran.
+const Snd = preload("res://scripts/sound.gd")
 
 const Chars = preload("res://scripts/chars.gd")
 const CharView = preload("res://scripts/charview.gd")
@@ -822,6 +823,13 @@ func attack() -> void:
 	var names: Array = cdata["combo"]
 	Chars.play_any(anim, [names[step], names[0]], 0.06, 1.35, true)
 	_class_trail(1.0 if step < 2 else 1.6)
+	var who := Snd.player_voice()
+	match str(cdata.get("shot", "")):
+		"": Snd.any("heavy" if str(cdata.get("style", "")) in ["GREAT", "AXE2", "HAMMER", "AXE"] else "swing", 2 if str(cdata.get("style", "")) in ["GREAT", "AXE2", "HAMMER", "AXE"] else 3, null, -3.0, 0.92 if step == 2 else 1.0)
+		"arrow": Snd.any("bow", 2, null, -3.0)
+		"holy": Snd.play("cast_holy", null, -9.0)
+		_: Snd.play("cast_magic", null, -6.0)
+	Snd.voice(who, "atk", null, 0.85 if step == 2 else 0.4)
 	var mul := (1.0 if step < 2 else 1.5) * float(cdata.get("pow", 1.0))
 	var col: Color = cdata["col"]
 	if is_melee():
@@ -870,6 +878,7 @@ func skill() -> void:
 	mp -= SKILL_MP
 	alert()
 	skill_cd = SKILL_CD
+	Snd.voice(Snd.player_voice(), "skill")
 	_skill_t = 2.2
 	_basic_t = 2.2
 	var col: Color = cdata["col"]
@@ -1025,6 +1034,7 @@ func use_item(id: String) -> bool:
 		main.call("toast", Bridge.t("Potion habis"))
 		return false
 	potion_cd = POTION_CD
+	Snd.play("heal", null, -9.0, 0.03, 1.25)
 	var h := float(g.get("hp", 0.4 if id == "hp_potion" else 0.0))
 	var m := float(g.get("mp", 0.5 if id == "mp_potion" else 0.0))
 	var col := Color.html("#" + str(g.get("col", "FF5A5A")))
@@ -1129,6 +1139,7 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 	var ev := float(d.get("ev", 0.0))
 	var col := _skill_col(d)
 	var nm := str(d.get("name", ""))
+	Snd.voice(Snd.player_voice(), "say" if randf() < 0.3 else "skill", null, 0.9)
 	# skill pendukung tanpa damage
 	if mul <= 0.0:
 		mp -= cost
@@ -1247,6 +1258,8 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 	if mount_node:
 		_mount_leap(dir, rel)
 		return
+	Snd.play("dash", null, -6.0)
+	Snd.voice(Snd.player_voice(), "jump", null, 0.25)
 	if _dodge_age < 0.7 and not _rolled:
 		# ketuk kedua: berguling penuh di tanah; mundur = guling ke belakang
 		_rolled = true
@@ -1278,6 +1291,8 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 	if rel == "Forward" or rel == "Backward":
 		yaw = atan2(dir.x, dir.z)
 	airborne = true
+	Snd.play("jump", null, -7.0)
+	Snd.voice(Snd.player_voice(), "jump", null, 0.3)
 	_jumps = 1
 	jump_v = 6.5
 	jump_h = maxf(jump_h, 0.01)
@@ -1287,6 +1302,7 @@ func dodge(stick: Vector2, cam_yaw: float) -> void:
 ## Menghindar di atas tunggangan: ketuk 1x = satu lompatan ke arah joystick (ke samping tanpa berbalik),
 ## ketuk 2x cepat = lompatan kedua yang langsung menyambung, lebih cepat dan lebih jauh.
 func _mount_leap(dir: Vector3, rel: String) -> void:
+	Snd.play("dash", null, -4.0, 0.06, 0.8)
 	var second := _dodge_age < 0.7 and not _rolled
 	if not second and dodge_cd > 0.0:
 		return
@@ -1606,6 +1622,7 @@ func jump() -> void:
 		if _jumps >= 2 or _rolled and _spin_t > 0.0:
 			return
 		_jumps = 2
+		Snd.play("jump", null, -5.0, 0.05, 1.2)
 		if mount_node:
 			jump_v = 11.5
 			fx.call("ring", position, Color(0.75, 0.95, 1.0), 2.4, 0.3)
@@ -1665,11 +1682,15 @@ func hurt(dmg: int, from: Vector3) -> void:
 		# batas tahan sudah memuat buff DEF
 		dmg = _block_hit(dmg, from)
 		if dmg <= 0:
+			Snd.play("block", null, -3.0)
 			return
+		Snd.play("guard_break", null, 0.0)
 		broke = true
 	else:
 		dmg = maxi(1, int(dmg / (1.0 + buff_sum("def"))))
 	hp -= dmg
+	Snd.play("hurt", null, -3.0)
+	Snd.voice(Snd.player_voice(), "hurt" if hp > 0 else "die", null, 0.6 if hp > 0 else 1.0)
 	since_hurt = 0.0
 	alert()
 	fx.call("number", position + Vector3(0, 2.0, 0), str(dmg), 2)

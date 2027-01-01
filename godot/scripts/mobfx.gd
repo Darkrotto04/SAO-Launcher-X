@@ -31,6 +31,9 @@ const NEAR := {"SLAM": 2.0, "CLEAVE": 2.5, "SPIN": 2.0, "NOVA": 8.0, "BREATH": 7
 var _q: Array = []
 var _zones: Array = []      # {m, id, shape, at, yaw, r, w, t, dur, node}
 
+func _init() -> void:
+	loud = false      # bunyinya dari impact() sesuai unsur monster
+
 func _after(t: float, cb: Callable) -> void:
 	if cb.is_valid():
 		_q.append([maxf(t, 0.0), cb])
@@ -114,6 +117,8 @@ func _sheet(at: Vector3, r: float) -> ArrayMesh:
 
 ## shape: circle (r), ring (r luar, w = bagian dalam 0..1), cone (r, w = setengah sudut rad), line (r panjang, w = setengah lebar m).
 func zone(m: Node3D, shape: String, at: Vector3, yaw: float, r: float, w: float, dur: float, boom_cb: Callable, mul := 1.5) -> void:
+	if int(m.get("rank")) > 0:
+		Snd.play("warn", null, -12.0, 0.0)
 	if _tsh == null:
 		_tsh = Shader.new()
 		_tsh.code = TELE
@@ -187,6 +192,7 @@ func danger_dir(at: Vector3) -> Vector2:
 # ---------------------------------------------------------------------------
 
 func impact(el: String, at: Vector3, r: float, col: Color) -> void:
+	Snd.elem(el, at, r)
 	at = _on_ground(at)
 	match el:
 		"fire":
@@ -262,6 +268,8 @@ func _rock(at: Vector3, size: float, dur: float) -> void:
 
 ## Cakaran atau ayunan senjata biasa (serangan tanpa skill).
 func swipe(m: Node3D, heavy: bool) -> void:
+	Snd.any("heavy" if heavy else "swing", 2 if heavy else 3, m.position, -4.0)
+	Snd.mob(m, "atk", 0.9 if heavy else 0.45)
 	var mob := str(m.get("mob"))
 	var h := float(m.get("height"))
 	var yaw := float(m.get("yaw"))
@@ -316,6 +324,7 @@ static func pick(m: Node3D, dist: float) -> String:
 
 ## Lepas skill; mengembalikan lama perapalan (detik). tg = yang diincar.
 func cast(m: Node3D, mv: String, tg: Node3D) -> float:
+	Snd.mob(m, "atk")
 	var kit: Array = KIT.get(str(m.get("mob")), ["stone", "SLAM", "CHARGE", "RAIN"])
 	var el: String = kit[0]
 	var col := Color.html("#" + str(EL[el]))
@@ -554,6 +563,7 @@ func aura_at(m: Node3D, col: Color, dur: float) -> void:
 
 ## Pergantian fase atau mulai mengamuk: raungan, gelombang, dan aura.
 func roar(m: Node3D, big: bool) -> void:
+	Snd.mob(m, "roar")
 	var col := Color.html("#" + str(EL[KIT.get(str(m.get("mob")), ["blade"])[0]]))
 	var g := _on_ground(m.position)
 	grow = 1.3
