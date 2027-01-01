@@ -20,7 +20,7 @@ SECRET JOB · BLACK KNIGHT	SECRET JOB · BLACK KNIGHT
 \"Kau telah menaklukkan kegelapan Floor 1. Siap menghadapi ujian terakhir?\"	\"You have conquered the darkness of Floor 1. Ready for the final trial?\"
 TERIMA UJIAN TERAKHIR	ACCEPT THE FINAL TRIAL
 \"Ujian Ingatan Aincrad. Jawab semuanya dengan benar ({0}/{1}).\"	\"Trial of Aincrad's Memory. Answer everything correctly ({0}/{1}).\"
-\"Kau lulus. Black Knight menggabungkan {0} kelas. EXP naik level 2x, poin mahir 2,5x, kuat dalam duel. Pilih {1} kelas tambahan.\"	\"You passed. The Black Knight combines {0} classes. Levelling needs 2x EXP, 2.5x proficiency points, strong in duels. Pick {1} extra class.\"
+\"Kau lulus. Black Knight menggabungkan {0} kelas. Butuh EXP 2x lebih banyak untuk naik level, poin mahir 2,5x, kuat dalam duel. Pilih {1} kelas tambahan.\"	\"You passed. The Black Knight combines {0} classes. Levelling needs 2x EXP, 2.5x proficiency points, strong in duels. Pick {1} extra class.\"
 BANGKIT: BLACK KNIGHT ({0})	AWAKEN: BLACK KNIGHT ({0})
 Apa nama Secret Job yang ditawarkan Ksatria Hitam?	What is the Secret Job offered by the Black Knight?
 Dark Requiem	Dark Requiem
@@ -186,3 +186,4 @@ Pelindung bahu sederhana.	Simple shoulder guards.
 Sarung tangan kerja yang nyaman.	Comfortable work gloves.
 Pelindung bahu.	Shoulder guards.
 Pelindung tangan.	Hand guards.
+{0} · semua atribut +{1}, ATK/DEF +10%, duel +{2}%, butuh EXP 2x lebih banyak untuk naik level	{0} · all attributes +{1}, ATK/DEF +10%, duel +{2}%, needs 2x more EXP to level up

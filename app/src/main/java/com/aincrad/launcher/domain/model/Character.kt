@@ -530,7 +530,7 @@ data class CharacterState(
     val buffs: List<BuffInfo>
         get() = buildList {
             add(BuffInfo(race.label, race.passive, 0xFF81C784))
-            if (isSecretClass) add(BuffInfo("Black Knight", "$hybridLabel · semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%, duel +${(SecretClass.duel(level) * 100).toInt()}%, EXP naik level 2x", 0xFFB388FF))
+            if (isSecretClass) add(BuffInfo("Black Knight", "$hybridLabel · semua atribut +${SecretClass.STAT_BONUS}, ATK/DEF +10%, duel +${(SecretClass.duel(level) * 100).toInt()}%, butuh EXP 2x lebih banyak untuk naik level", 0xFFB388FF))
             add(BuffInfo(rankName, if (classRank > 1) ClassRanks.perk(charClass, classRank) else charClass.description, 0xFF64B5F6))
             branch?.let { b -> add(BuffInfo("${b.role.label} · ${b.names.first()}", b.passive, b.color)) }
             mountDef?.let { add(BuffInfo(it.name, "Kecepatan +${(it.speedBonus * 100).toInt()}%", 0xFFFFB74D)) }

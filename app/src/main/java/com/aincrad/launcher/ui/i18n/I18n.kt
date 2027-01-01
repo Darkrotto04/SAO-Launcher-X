@@ -3964,7 +3964,7 @@ object L {
         m["⚔ Kegelapan tunduk padamu: {0}."] = "⚔ The darkness bows to you: {0}."
         m["\"Selesaikan ketiga Special Story-ku ({0}/{1}). Setelah itu, ujian terakhir menunggumu.\""] = "\"Complete my three Special Stories ({0}/{1}). Then the final trial awaits you.\""
         m["\"Ujian Ingatan Aincrad. Jawab semuanya dengan benar ({0}/{1}).\""] = "\"Trial of Aincrad's Memory. Answer everything correctly ({0}/{1}).\""
-        m["\"Kau lulus. Black Knight menggabungkan {0} kelas. EXP naik level 2x, poin mahir 2,5x, kuat dalam duel. Pilih {1} kelas tambahan.\""] = "\"You passed. The Black Knight combines {0} classes. Levelling needs 2x EXP, 2.5x proficiency points, strong in duels. Pick {1} extra class.\""
+        m["\"Kau lulus. Black Knight menggabungkan {0} kelas. Butuh EXP 2x lebih banyak untuk naik level, poin mahir 2,5x, kuat dalam duel. Pilih {1} kelas tambahan.\""] = "\"You passed. The Black Knight combines {0} classes. Levelling needs 2x EXP, 2.5x proficiency points, strong in duels. Pick {1} extra class.\""
         m["BANGKIT: BLACK KNIGHT ({0})"] = "AWAKEN: BLACK KNIGHT ({0})"
         m["Black Knight ({0})"] = "Black Knight ({0})"
         m["KELAS RAHASIA BANGKIT!\nKamu sekarang {0}.\nSkill rahasia Dark Requiem terpasang di SKILL 2."] = "SECRET JOB AWAKENED!\nYou are now {0}.\nSecret skill Dark Requiem is set in SKILL 2."
@@ -3975,6 +3975,7 @@ object L {
         m["Kembali ke save point: {0}"] = "Back at save point: {0}"
         m["Gulungan ini khusus {0}."] = "This scroll is for {0} only."
         m["Diamond tidak cukup (butuh {0})."] = "Not enough Diamonds (need {0})."
+        m["{0} · semua atribut +{1}, ATK/DEF +10%, duel +{2}%, butuh EXP 2x lebih banyak untuk naik level"] = "{0} · all attributes +{1}, ATK/DEF +10%, duel +{2}%, needs 2x more EXP to level up"
         m["Pasif: {0}"] = "Passive: {0}"
         m["Skill cabang: {0} — {1} (MP {2}, CD {3} dtk)"] = "Branch skill: {0} — {1} (MP {2}, CD {3} s)"
         m["Rank 3: skill cabang cooldown -25% & lebih kuat · Rank 4: {0} bangkit 1.5x."] = "Rank 3: branch skill cooldown -25% & stronger · Rank 4: {0} awakens 1.5x."
@@ -4025,10 +4026,10 @@ object L {
         m["Menara Merah · {0}"] = "Red Tower · {0}"
         m["Musuh tumbang: {0}!"] = "Enemy down: {0}!"
         m["Menara musuh hancur! ({0})"] = "Enemy tower destroyed! ({0})"
-        m["Bangkit di markas dalam {0}..."] = "Respawning at base in {0}..."
     }
 
     private fun pat2(m: LinkedHashMap<String, String>) {
+        m["Bangkit di markas dalam {0}..."] = "Respawning at base in {0}..."
         m["BIRU {0}"] = "BLUE {0}"
         m["{0} MERAH"] = "{0} RED"
         m["Menara {0}/9 vs {1}/9"] = "Towers {0}/9 vs {1}/9"

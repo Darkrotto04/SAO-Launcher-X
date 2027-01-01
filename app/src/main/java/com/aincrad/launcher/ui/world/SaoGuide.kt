@@ -446,7 +446,7 @@ private fun SecretAwaken(character: CharacterState, onAwaken: (List<com.aincrad.
     var picked by remember { mutableStateOf(listOf<com.aincrad.launcher.domain.model.CharClass>()) }
     val base = character.charClass
     Text(
-        "\"Kau lulus. Black Knight menggabungkan ${sc.MAX_CLASSES} kelas. EXP naik level 2x, poin mahir 2,5x, kuat dalam duel. Pilih ${sc.MAX_CLASSES - 1} kelas tambahan.\"",
+        "\"Kau lulus. Black Knight menggabungkan ${sc.MAX_CLASSES} kelas. Butuh EXP 2x lebih banyak untuk naik level, poin mahir 2,5x, kuat dalam duel. Pilih ${sc.MAX_CLASSES - 1} kelas tambahan.\"",
         style = SaoTypography.itemCaption, color = Color.White,
     )
     Text(
