@@ -1645,30 +1645,25 @@ func _refresh_gear_look() -> void:
 	charview.call("set_hidden", h)
 	player.call("apply_hidden", h)
 
-## Kostum yang cocok untuk job karakter (Black Knight: kedua job-nya).
+## Model karakter yang cocok: job (Black Knight: kedua job-nya) dan jenis kelamin yang sama.
 const Costume = preload("res://scripts/costume.gd")
+func _sex() -> String:
+	var lk = Bridge.session.get("look", {})
+	return "FEMALE" if lk is Dictionary and str(lk.get("gender", "MALE")) == "FEMALE" else "MALE"
+
 func costumes() -> Array:
 	var more = Bridge.session.get("hybrid", [])
-	return Costume.ids_for(str(player.get("cls")), more if more is Array else [])
+	return Costume.ids_for(str(player.get("cls")), _sex(), more if more is Array else [])
 
-func costume() -> Dictionary:
-	var c = Bridge.state.get("costume", {})
-	return c if c is Dictionary and Costume.has(str(c.get("id", ""))) else {}
+## "" = model anime yang bisa diubah di editor tampilan.
+func costume() -> String:
+	var more = Bridge.session.get("hybrid", [])
+	return Costume.pick(Bridge.state.get("model"), str(player.get("cls")), _sex(), more if more is Array else [])
 
-## Kostum berikutnya dalam daftar, lalu kembali ke tanpa kostum. Hanya tampilan, angka tidak berubah.
+## Model berikutnya dalam daftar, lalu model anime. Hanya tampilan, angka tidak berubah.
 func next_costume() -> void:
-	var l := costumes()
-	var i := l.find(str(costume().get("id", ""))) + 1
-	set_costume({"id": l[i], "own": bool(Bridge.state.get("costume_own", false))} if i < l.size() else {})
-
-func toggle_costume_head() -> void:
-	var c := costume()
-	if not c.is_empty():
-		Bridge.state["costume_own"] = not bool(c.get("own", true))
-		set_costume({"id": c["id"], "own": Bridge.state["costume_own"]})
-
-func set_costume(c: Dictionary) -> void:
-	Bridge.state["costume"] = c
+	var l := costumes() + [""]
+	Bridge.state["model"] = {"id": l[(l.find(costume()) + 1) % l.size()]}
 	Bridge.save_state()
 	_refresh_gear_look()
 

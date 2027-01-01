@@ -537,13 +537,19 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 
 - Every HUD menu tile needs its id in `main.on_button`; the smoke test (`_smoke_menu`) presses them all (HALL and FRAGMENT were not connected in v1.0.190).
 
-## Costumes (trial, on dev since 2027-01-02)
+## Realistic character models (on dev since 2027-01-02)
 
-- Full-body costumes from sculptures in the owner's Drive folder: knight, assassin, archer, mage (`godot/costumes/`, licences in `CREDITS.txt`, names also in the 3D settings panel). Looks only, no stats, free for now. Weapons stay the player's.
-- Pipeline: `tools/costume_decimate.py` (1 M faces to 40 k, needs `bpy`), then `tools/make_costumes.py` with hand-set joints per sculpture (`CFG`, measured on front/side pictures with a 0.1 grid). It splits costume / head / props, makes the skin weights, and closes the holes left by the head (`fill`).
-  The sculpture's own pose is the bind pose. `costume.gd` `put` moves the joints of the VRoid skeleton to the sculpture's joints, and `vroid._wear` hides the VRoid meshes with `layers = 0`. A new costume = one `CFG` entry + one line in `Costume.LIST`.
-- Character window: button KOSTUM (next costume of the job) and KEPALA (own head or the costume's head). Stored per character in `Bridge.state["costume"]`; `CharView.gear_look` passes it on, so portraits show it too.
-- Not usable although tagged CC Attribution, because they show characters of other games or series: anime-swordswoman and anime-dark-lady (Honkai), cyberpunk-gunslinger (Devil May Cry), scarlet-armored-knight (Fairy Tail), black-ponytail-priestess (unclear).
+- Owner rules (2027-01-02): one complete model per class and sex (own head, hair and body); never a male head on a female body or the other way round; face and body have the same skin colour;
+  male and female models must be equally detailed (sculptures of about 1 million faces, no simple or stiff ones).
+- Looks only, no stats. `Costume.LIST` (`costume.gd`) gives name, `sex`, job and author. `Costume.pick(choice, cls, sex, hybrid)` = the player's choice (`Bridge.state["model"]` {id}, "" = anime) or the first model of the job; the realistic model is the default.
+  `vroid._wear` refuses a model of the other sex. Button MODEL under the character window doll switches between them and the anime model. Look editor settings only show on the anime model. Worn armour is not visible on a realistic model; weapons and shields are.
+- Files: `godot/costumes/` (licences in `CREDITS.txt`, names also in the 3D settings panel). Pipeline: `tools/costume_decimate.py` (1 M faces to 40 k, needs `bpy`; Snapshapy models need yaw -90), then `tools/make_costumes.py` with hand-set joints per sculpture
+  (`CFG`, measured on front/side pictures with a 0.1 grid). It removes weapons (`prop`, `cut`, loose scraps), makes the skin weights (`pin` = stiff parts, `ribbon` = loose cloth, `not_arm` = skirt touching the sleeves), lifts very dark textures (`lift`) and matches the face colour (`match_skin`).
+  The sculpture's own pose is the bind pose. `costume.gd` `put` moves the joints of the VRoid skeleton there, and the VRoid meshes are hidden with `layers = 0`.
+  A new model = one `CFG` entry + one line in `Costume.LIST` + the two `.webp.import` files (copy an existing one, compress/mode 2) + credits.
+- Have: Knight m/f, Swordsman m/f, Assassin m/f, Archer f, Mage f, Cleric f. Missing ones use the anime model. Proposed downloads (all CC Attribution, the owner must download them, Sketchfab needs a login):
+  Silver Dragon Lancer (Knight m), White-Haired Swordsman, Wandering Bard Swordsman (Archer m), Demon King (Mage m), Lightbringer Cleric (Cleric m), Ronin Samurai (Assassin m).
+- Not usable although tagged CC Attribution, because they show characters of other games or series: anime-swordswoman and anime-dark-lady (Honkai), cyberpunk-gunslinger (Devil May Cry), scarlet-armored-knight (Fairy Tail), Blue-Haired Qilin Archer (Genshin), black-ponytail-priestess (unclear).
 
 ## Last released
 

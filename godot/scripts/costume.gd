@@ -1,15 +1,20 @@
 extends RefCounted
 ## Kostum badan penuh (tools/make_costumes.py): satu set baju, zirah, sarung tangan, dan sepatu dari patung karakter.
 ## Kostum hanya tampilan: angka tetap dari perlengkapan yang dipakai. Senjata tetap milik pemain.
-## Kepala bisa milik pemain sendiri atau kepala bawaan kostum.
+## Setiap model dipakai utuh (kepala, rambut, badan), dan hanya untuk jenis kelamin yang sama dengan karakternya.
 
 const DIR := "res://costumes/"
-## id: nama, job yang boleh memakai, pembuat patung aslinya (lisensi di costumes/CREDITS.txt)
+## id: nama, jenis kelamin, job yang boleh memakai (pertama = utama), lengan santai dari pinggul, pembuat (costumes/CREDITS.txt)
 const LIST := {
-	"knight": {"name": "Ksatria Api Hitam", "cls": ["KNIGHT", "SWORDSMAN"], "arm": 0.12, "by": "ItsKrish7"},
-	"assassin": {"name": "Kunoichi Merah", "cls": ["ASSASSIN"], "arm": -0.02, "by": "rubennakamura"},
-	"archer": {"name": "Valkyrie Merah", "cls": ["ARCHER"], "arm": 0.05, "by": "Atahan3D"},
-	"mage": {"name": "Penyihir Senja", "cls": ["MAGE"], "arm": 0.02, "by": "Atahan3D"},
+	"knight": {"name": "Ksatria Api Hitam", "sex": "MALE", "cls": ["KNIGHT"], "arm": 0.12, "by": "ItsKrish7"},
+	"paladin": {"name": "Paladin Bersayap", "sex": "FEMALE", "cls": ["KNIGHT"], "arm": 0.10, "by": "sarayilmaz65"},
+	"protector": {"name": "Pelindung Nemesis", "sex": "MALE", "cls": ["SWORDSMAN"], "arm": 0.16, "by": "Atahan3D"},
+	"swordf": {"name": "Pendekar Utara", "sex": "FEMALE", "cls": ["SWORDSMAN"], "arm": 0.10, "by": "Abrazafarolas"},
+	"wraith": {"name": "Bayangan Malam", "sex": "MALE", "cls": ["ASSASSIN"], "arm": 0.10, "by": "Atahan3D"},
+	"assassin": {"name": "Kunoichi Merah", "sex": "FEMALE", "cls": ["ASSASSIN"], "arm": -0.02, "by": "rubennakamura"},
+	"archer": {"name": "Valkyrie Merah", "sex": "FEMALE", "cls": ["ARCHER"], "arm": 0.05, "by": "Atahan3D"},
+	"mage": {"name": "Penyihir Senja", "sex": "FEMALE", "cls": ["MAGE"], "arm": 0.02, "by": "Atahan3D"},
+	"nun": {"name": "Biarawati Malam", "sex": "FEMALE", "cls": ["CLERIC"], "arm": 0.08, "by": "lucianasser"},
 }
 const SHADER := """
 shader_type spatial;
@@ -54,17 +59,28 @@ void light() {
 static var _cache := {}
 static var _sh: Shader = null
 
-static func ids_for(cls: String, more: Array = []) -> Array:
+static func ids_for(cls: String, sex: String, more: Array = []) -> Array:
 	return LIST.keys().filter(func(k: String) -> bool:
+		if LIST[k]["sex"] != sex or not has(k):
+			return false
 		for c in [cls] + more:
 			if str(c) in LIST[k]["cls"]:
 				return true
 		return false)
 
+## Model yang dipakai karakter ini: pilihan pemain ("" = model anime), atau model utama job-nya.
+static func pick(choice, cls: String, sex: String, more: Array = []) -> String:
+	var l := ids_for(cls, sex, more)
+	if choice is Dictionary and choice.has("id"):
+		var id := str(choice["id"])
+		if id == "" or id in l:
+			return id
+	return "" if l.is_empty() else str(l[0])
+
 static func has(id: String) -> bool:
 	return LIST.has(id) and FileAccess.file_exists(DIR + id + ".json")
 
-## {"info": json, "body": Mesh, "head": Mesh, "fill": Mesh, "mat": ShaderMaterial}
+## {"info": json, "body": Mesh, "head": Mesh, "mat": ShaderMaterial}
 static func data(id: String) -> Dictionary:
 	if _cache.has(id):
 		return _cache[id]
@@ -124,7 +140,7 @@ static func data(id: String) -> Dictionary:
 
 ## Pasang pada kerangka VRoid. Sendi kerangka dipindah ke letak sendi patung, dan pose patung menjadi pose ikat,
 ## jadi bentuknya tidak berubah selama karakter berdiri. @return {"nodes", "hips", "feet", "k", "mat"}
-static func put(sk: Skeleton3D, id: String, own_head: bool, skin_t: Vector3) -> Dictionary:
+static func put(sk: Skeleton3D, id: String) -> Dictionary:
 	var d := data(id)
 	if d.is_empty():
 		return {}
@@ -147,9 +163,8 @@ static func put(sk: Skeleton3D, id: String, own_head: bool, skin_t: Vector3) -> 
 			sk.set_bone_pose_position(i, _v(b["at"]) * k)
 	var hr := sk.get_bone_rest(sk.find_bone("J_Bip_C_Hips")).origin
 	var mat: ShaderMaterial = (d["mat"] as ShaderMaterial).duplicate()
-	mat.set_shader_parameter("skin", skin_t if own_head else Vector3.ONE)
 	var nodes := []
-	for part in ["body", "fill" if own_head else "head"]:        # fill = penutup lubang bekas kepala dan rambut kostum
+	for part in ["body", "head"]:
 		if not d.has(part):
 			continue
 		var mi := MeshInstance3D.new()
@@ -165,25 +180,3 @@ static func put(sk: Skeleton3D, id: String, own_head: bool, skin_t: Vector3) -> 
 
 static func _v(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
-
-## Leher kulit milik pemain: potongan badan di atas kerah, untuk kostum dengan kepala sendiri.
-static func neck(body: MeshInstance3D, sk: Skeleton3D) -> ArrayMesh:
-	var y0 := sk.get_bone_global_rest(sk.find_bone("J_Bip_C_Neck")).origin.y - 0.035
-	for s in body.mesh.get_surface_count():
-		var m := body.mesh.surface_get_material(s)
-		if m == null or str(m.resource_name) != "BodySkin":
-			continue
-		var arr := body.mesh.surface_get_arrays(s)
-		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-		var keep := PackedInt32Array()
-		for t in range(0, ix.size(), 3):
-			if v[ix[t]].y > y0 and v[ix[t + 1]].y > y0 and v[ix[t + 2]].y > y0 and absf(v[ix[t]].x) < 0.09:
-				keep.append_array([ix[t], ix[t + 1], ix[t + 2]])
-		if keep.is_empty():
-			return null
-		arr[Mesh.ARRAY_INDEX] = keep
-		var out := ArrayMesh.new()
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		return out
-	return null

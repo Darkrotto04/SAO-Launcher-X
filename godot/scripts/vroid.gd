@@ -480,12 +480,12 @@ func apply_look(lk: Dictionary) -> void:
 			var m: ShaderMaterial = null
 			match str(base.resource_name):
 				"FaceSkin":
-					m = _mat(base, "solid", 0, Color.WHITE, 0.75)
+					m = _mat(base, "solid", 0, Color.WHITE, 0.55)        # sama dengan BodySkin: wajah dan badan satu warna
 					m.set_shader_parameter("tint", skin_t)
 				"BodySkin":
 					if base is BaseMaterial3D:
 						_skin_tex = (base as BaseMaterial3D).albedo_texture
-					m = _mat(base, "solid", 4, Color.WHITE, 0.35)
+					m = _mat(base, "solid", 4, Color.WHITE, 0.55)
 					m.set_shader_parameter("tint", skin_t)
 				"Mouth", "White":
 					m = _mat(base, "solid", 0, Color.WHITE, 1.0)
@@ -851,21 +851,23 @@ func set_gear(gl: Dictionary, hidden: Array, style := "") -> void:
 	if not _costume.is_empty():
 		_helm = 0.0
 		helm_on = false
-		_arm_out = float(Costume.LIST[str(gl["costume"]["id"])]["arm"])
+		_arm_out = float(Costume.LIST[str(_costume["id"])]["arm"])
 	_helmet = helm_on and _helm > 0.0 and not hat
 	_show_hair()
 	for m in _sway:
 		(m as ShaderMaterial).set_shader_parameter("brim", 1.0 if hat else 0.0)
 		(m as ShaderMaterial).set_shader_parameter("helm", _helm)
 
-## Kostum badan penuh (costume.gd): badan, baju, dan zirah VRoid disembunyikan lewat layer, jadi sakelar lain tetap bekerja.
+## Model utuh (costume.gd): semua bagian VRoid disembunyikan lewat layer, jadi sakelar lain tetap bekerja.
 const Costume = preload("res://scripts/costume.gd")
 var _costume := {}
 var _costume_sig := ""
 func _wear(c: Dictionary) -> void:
 	var id := str(c.get("id", ""))
-	var own := bool(c.get("own", true))
-	var sig := "" if id == "" else "%s|%s|%s|%s" % [id, own, _built, look.get("skin", "")]
+	# tidak pernah silang jenis kelamin, apa pun yang tersimpan
+	if id != "" and (not Costume.has(id) or Costume.LIST[id]["sex"] != ("FEMALE" if str(look.get("gender", "MALE")) == "FEMALE" else "MALE")):
+		id = ""
+	var sig := "" if id == "" else "%s|%s" % [id, _built]
 	if sig != _costume_sig:
 		_costume_sig = sig
 		for n in _costume.get("nodes", []):
@@ -877,36 +879,16 @@ func _wear(c: Dictionary) -> void:
 			sk.set_bone_pose_position(i, sk.get_bone_rest(i).origin)
 		_set_shoulders()
 		if id != "":
-			_costume = Costume.put(sk, id, own, _skin_t)
-			if own and not _costume.is_empty():
-				var b := avatar.find_child("Body", true, false) as MeshInstance3D
-				var nk := Costume.neck(b, sk) if b else null
-				if nk:
-					var mi := MeshInstance3D.new()
-					mi.name = "Costume_neck"
-					mi.mesh = nk
-					mi.skin = b.skin
-					var m := _mat(null, "solid", 0, Color.WHITE, 0.35)
-					m.set_shader_parameter("albedo_tex", _skin_tex)
-					m.set_shader_parameter("tint", _skin_t)
-					mi.material_override = m
-					sk.add_child(mi)
-					mi.skeleton = NodePath("..")
-					(_costume["nodes"] as Array).append(mi)
+			_costume = Costume.put(sk, id)
+			if not _costume.is_empty():
+				_costume["id"] = id
 	_feet_rest()
 	var on := not _costume.is_empty()
 	for n in avatar.find_children("*", "VisualInstance3D", true, false):
 		var nm := str(n.name)
 		if nm.begins_with("Costume_") or nm == "Quiver" or n.get_parent() == _quiver:
 			continue
-		var keep: bool = not on or own and (n == face or _is_hair(n))
-		(n as VisualInstance3D).layers = 1 if keep else 0
-
-func _is_hair(n: Node) -> bool:
-	for h in _hair:
-		if is_instance_valid(h) and (n == h or (h as Node).is_ancestor_of(n)):
-			return true
-	return str(n.name).begins_with("Beard") or str(n.name).begins_with("Sao_Beard")
+		(n as VisualInstance3D).layers = 0 if on else 1
 
 func _feet_rest() -> void:
 	var at: Dictionary = _costume.get("at", {})

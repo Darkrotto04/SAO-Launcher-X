@@ -114,11 +114,14 @@ static func gear_look(s: Dictionary) -> Dictionary:
 		out["icon:" + str(slot)] = str(icons.get(str(eq[slot]), ""))
 	if not rar.is_empty():
 		out["hands"] = true       # isi tangan diketahui pasti (arms.gd)
-	# kostum tersimpan di keadaan dunia 3D karakter itu
+	# model karakter: pilihan tersimpan di keadaan dunia 3D karakter itu
 	var st = Bridge.state if s == Bridge.session else JSON.parse_string(str(s.get("w3d", "{}")))
-	var c = st.get("costume") if st is Dictionary else null
-	if c is Dictionary and preload("res://scripts/costume.gd").has(str(c.get("id", ""))):
-		out["costume"] = c
+	var lk = s.get("look", {})
+	var more = s.get("hybrid", [])
+	var id: String = preload("res://scripts/costume.gd").pick(st.get("model") if st is Dictionary else null, str(s.get("cls", "KNIGHT")).to_upper(),
+		"FEMALE" if lk is Dictionary and str(lk.get("gender", "MALE")) == "FEMALE" else "MALE", more if more is Array else [])
+	if id != "":
+		out["costume"] = {"id": id}
 	return out
 
 ## Helm tampil hanya bila slot HEAD terisi, perisai bila SHIELD terisi, jubah bila ARMOR terisi.
