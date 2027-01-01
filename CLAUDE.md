@@ -526,6 +526,8 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 
 ## Last released
 
+- v1.0.190 (2027-01-01): **Sculpted monsters, living mounts and pets, safer auto-walk, gear up to LV 155 and level-matched auctions, skill dances by level, Dark Requiem finale, boss skills, labyrinth difficulty with Hall of Fame and red portals, EXP penalty on death.** See the section above.
+
 - v1.0.189 (2027-01-01): **Armour models by weight (14 body armours), gear coloured by tier, hair hidden under helmets, relaxed arms when standing, waving flags with city emblems, Zarek at a fixed place on the pier.** See the sections above.
 
 - v1.0.188 (2027-01-01): **Own names and models for all tiered items, realistic weapons (also from the owner's Drive), 3D item pictures, item card with comparison, OPTIMIZE in the bag, radar chart, selectable clothes, 2x EXP text for Black Knight.** See the section above.
