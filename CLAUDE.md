@@ -539,6 +539,8 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 
 ## Last released
 
+- v1.0.191 (2027-01-02): **Enhancement to +10 with glowing blades, forging and cooking, private shop, music, effects, voices and roars, three dimension rifts per day, enhanced gear can be sold, Epic gear in silver, HALL and FRAGMENT open.** See the section above.
+
 - v1.0.190 (2027-01-01): **Sculpted monsters, living mounts and pets, safer auto-walk, gear up to LV 155 and level-matched auctions, skill dances by level, Dark Requiem finale, boss skills, labyrinth difficulty with Hall of Fame and red portals, EXP penalty on death.** See the section above.
 
 - v1.0.189 (2027-01-01): **Armour models by weight (14 body armours), gear coloured by tier, hair hidden under helmets, relaxed arms when standing, waving flags with city emblems, Zarek at a fixed place on the pier.** See the sections above.
