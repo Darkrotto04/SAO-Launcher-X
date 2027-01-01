@@ -534,6 +534,8 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
   Inside: area id `RIFT`, built from a random field (`Areas.AREAS` is a static var for this reason, `Floors.extra`), own seed, sky and monsters; 3 seal guardians, then the world boss. One reward per rift. No save point, minimizing puts the player back outside.
   Death inside: Revive Scroll 10% EXP, Gold 30%, back to the save point = one level down (`repo.loseLevel`, never below LV 10; `peak_level` keeps stat points from being given twice).
 
+- Every HUD menu tile needs its id in `main.on_button`; the smoke test (`_smoke_menu`) presses them all (HALL and FRAGMENT were not connected in v1.0.190).
+
 ## Last released
 
 - v1.0.190 (2027-01-01): **Sculpted monsters, living mounts and pets, safer auto-walk, gear up to LV 155 and level-matched auctions, skill dances by level, Dark Requiem finale, boss skills, labyrinth difficulty with Hall of Fame and red portals, EXP penalty on death.** See the section above.

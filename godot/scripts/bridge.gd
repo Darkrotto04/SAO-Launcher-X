@@ -17,6 +17,14 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"FRAGMENT AINCRAD": "AINCRAD FRAGMENTS",
+	"KE QUEST": "TO QUEST",
+	"TERKUNCI": "LOCKED",
+	"DIMILIKI": "OWNED",
+	"SEGERA HADIR": "COMING SOON",
+	"Selesaikan quest utama tiap lantai sampai boss lantainya kalah untuk mendapat Fragment.": "Finish the main quests of a floor, up to its floor boss, to receive its Fragment.",
+	"Terikat pada karaktermu: tidak bisa dijual, dibuang, atau diberikan ke pemain lain.": "Bound to your character: cannot be sold, discarded or given to other players.",
+	"Ketuk labirin untuk melihat 10 rekor tercepat tiap kesulitan. Hasil asli, dicatat otomatis saat final boss kalah.": "Tap a labyrinth to see the 10 fastest runs per difficulty. Real results, recorded when the final boss falls.",
 	"EVENT DUNIA · Retakan Dimensi": "WORLD EVENT · Dimension Rifts",
 	"Berganti dalam": "Changes in",
 	"Lokasi": "Location",

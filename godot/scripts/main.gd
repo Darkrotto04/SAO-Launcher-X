@@ -1990,7 +1990,7 @@ func on_button(b: String) -> void:
 				player.call("jump")
 		"fly":
 			player.call("toggle_fly")
-		"status", "bag", "map", "quest", "questm", "skills", "left_x", "settings", "mall", "trade", "social", "event", "ride", "team":
+		"status", "bag", "map", "quest", "questm", "skills", "left_x", "settings", "mall", "trade", "social", "event", "ride", "team", "hall", "frag":
 			hud.call("toggle_panel", b)
 		"dodge":
 			player.call("dodge", hud.move, cam.get("yaw"))
@@ -3706,10 +3706,23 @@ func _smoke_step() -> void:
 		_smoke_f = 0
 		if _smoke_i >= _smoke_order.size():
 			# uji perubahan kualitas sekali
+			_smoke_menu()
 			print("SMOKE OK kills=%d" % _kills)
 			get_tree().quit(0)
 			return
 		load_area(_smoke_order[_smoke_i], area_id)
+
+## Setiap ubin menu harus membuka sesuatu (HALL dan FRAGMENT pernah tidak terhubung).
+func _smoke_menu() -> void:
+	for b in hud.MENU_ROW1 + hud.MENU_ROW2 + hud.MENU_ROW3:
+		if b in ["exit", "auto"]:
+			continue
+		hud.panel = ""
+		on_button(b)
+		if hud.panel == "":
+			printerr("SCRIPT ERROR: tombol menu tidak membuka apa pun: " + b)
+	hud.panel = ""
+	print("SMOKE menu ok")
 
 func _shot(tag: String) -> void:
 	var dir := OS.get_environment("SAO_SHOTS")

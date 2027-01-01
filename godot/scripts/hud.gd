@@ -110,7 +110,7 @@ func _layout() -> void:
 	# kelompok skill: lencana angka di tepi kanan, kelompok 1 paling bawah
 	if pl:
 		for g in int(pl.call("groups")):
-			_lay["g%d" % (g + 1)] = [Vector2(s.x - 24.0, c.y - 92.0 - g * 40.0), 18.0]
+			_lay["g%d" % (g + 1)] = [Vector2(s.x - 24.0, c.y - 92.0 - g * 35.5), 16.5]
 	if pl and bool(pl.call("can_fly")):
 		# di udara tombol LOMPAT = naik dan HINDAR = turun (ditahan), tempatnya tetap
 		_lay["fly"] = [Vector2(c.x - 326.0, s.y - 156.0), 38.0]
@@ -3394,6 +3394,9 @@ func _panel_press(p: Vector2) -> bool:
 					main.call("apply_setting", def[0], opts[k][0])
 					return true
 		return true
+	if panel == "frag":
+		_frag_press(p)
+		return true
 	if panel == "hall":
 		_hall_press(p)
 		return true
@@ -3826,40 +3829,72 @@ func _draw_fragments(r: Rect2) -> void:
 			n += 1
 	_txt(r.position + Vector2(20, 34), Bridge.t("FRAGMENT AINCRAD"), 22, GOLD)
 	_txt(Vector2(r.position.x, r.position.y + 34), "%d / 7" % n, 22, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	var cw := (r.size.x - 40.0) / 7.0
-	var gy := r.position.y + r.size.y * 0.27
+	_frag_hits.clear()
+	var cw := (r.size.x - 40.0 - 6 * 8.0) / 7.0
+	var top := r.position.y + 54.0
+	var ch := 322.0
+	var gy := top + 84.0
+	var next := -1
+	for i in list.size():
+		if next < 0 and not bool(list[i].get("have", false)):
+			next = i
+	var t0 := Time.get_ticks_msec() / 1000.0
 	for i in list.size():
 		var f: Dictionary = list[i]
 		var have := bool(f.get("have", false))
+		var ready := bool(f.get("ready", false))
 		var col := Color.html("#" + str(f.get("col", "ffffff")))
-		var x := r.position.x + 20.0 + cw * i
-		if i > 0:
-			draw_line(Vector2(x - cw * 0.5 + 44.0, gy), Vector2(x + cw * 0.5 - 44.0, gy), GOLD if have else Color(1, 1, 1, 0.2), 2.0, true)
-		_gem(Vector2(x + cw * 0.5, gy), 38.0, col, have)
-		_txt(Vector2(x, gy + 74), "FLOOR %d" % int(f.get("n", i + 1)), 13, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, cw)
-		_txt(Vector2(x, gy + 98), str(f.get("name", "")), 19, col.lerp(Color(1, 1, 1), 0.35) if have else Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, cw)
-		var boss: PackedStringArray = str(f.get("boss", "")).split(", ")
+		var c := Rect2(r.position.x + 20.0 + (cw + 8.0) * i, top, cw, ch)
+		var goal := i == next and ready
+		_round(self, c, Color(col.r * 0.16, col.g * 0.16, col.b * 0.20, 0.95) if have else Color(0.05, 0.08, 0.14, 0.9), Color(col, 0.85) if have else (Color(GOLD, 0.6 + 0.3 * sin(t0 * 3.0)) if goal else Color(1, 1, 1, 0.14)), 12, 2 if have or goal else 1)
+		if have:
+			for k in 3:
+				draw_circle(Vector2(c.get_center().x, gy), 50.0 + k * 9.0 + 3.0 * sin(t0 * 2.0 + i), Color(col.r, col.g, col.b, 0.10 - k * 0.025))
+		_gem(Vector2(c.get_center().x, gy), 42.0, col, have)
+		_txt(Vector2(c.position.x, gy + 82), "FLOOR %d" % int(f.get("n", i + 1)), 12, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_CENTER, cw)
+		_txt(Vector2(c.position.x + 4, gy + 108), Bridge.t(str(f.get("name", ""))), 18, col.lerp(Color(1, 1, 1), 0.45) if have else Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, cw - 8)
+		var boss: PackedStringArray = Bridge.t(str(f.get("boss", ""))).split(", ")
 		for k in boss.size():
-			_txt(Vector2(x, gy + 120 + k * 17), boss[k], 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, cw)
-		var st := "DIMILIKI" if have else ("KALAHKAN BOSS LANTAI" if bool(f.get("ready", false)) else "SEGERA HADIR")
-		_txt(Vector2(x, gy + 164), Bridge.t(st), 12, Color(0.55, 1.0, 0.65) if have else Color(1.0, 0.82, 0.45), HORIZONTAL_ALIGNMENT_CENTER, cw)
+			_txt(Vector2(c.position.x + 4, gy + 134 + k * 19), boss[k], 12, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_CENTER, cw - 8)
+		var b := Rect2(c.position.x + 8, c.end.y - 48, cw - 16, 38)
+		if goal:
+			_pill(b, Bridge.t("KE QUEST"), true)
+			_frag_hits.append(b)
+		else:
+			var sc := Color(0.45, 0.95, 0.6) if have else Color(0.62, 0.68, 0.78)
+			_round(self, b, Color(sc.r, sc.g, sc.b, 0.12), Color(sc, 0.45), 9, 1)
+			_txt(Vector2(b.position.x + 2, b.position.y + 25), Bridge.t("DIMILIKI" if have else ("TERKUNCI" if ready else "SEGERA HADIR")), 12, sc.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 4)
 	# enam Kunci Lantai dari pemimpin kerajaan: pembuka Floor 7
 	var keys: Array = Bridge.session.get("floorKeys", [])
-	var ky := r.end.y - 158.0
-	_txt(r.position + Vector2(20, r.size.y - 152.0), Bridge.t("KUNCI LANTAI") + "  %d / 6" % keys.size(), 17, GOLD)
+	var kb := Rect2(r.position.x + 20, top + ch + 12, r.size.x - 40, 92)
+	_round(self, kb, Color(0.10, 0.09, 0.05, 0.9), Color(GOLD, 0.35), 12, 1)
+	_txt(kb.position + Vector2(20, 40), Bridge.t("KUNCI LANTAI"), 17, GOLD)
+	_txt(kb.position + Vector2(20, 66), "%d / 6" % keys.size(), 17, Color(1, 1, 1))
 	for n2 in range(1, 7):
 		var got := false
 		for v in keys:
 			got = got or int(v) == n2
-		var kc := Vector2(r.get_center().x - 175.0 + n2 * 78.0, ky)
+		var kc := Vector2(kb.position.x + 280.0 + (n2 - 1) * (kb.size.x - 340.0) / 5.0, kb.position.y + 36)
 		_draw_key(kc, GOLD if got else Color(0.45, 0.50, 0.60, 0.75))
-		_txt(kc + Vector2(-30, 28), "F%d" % n2, 12, Color(1, 1, 1, 0.95 if got else 0.55), HORIZONTAL_ALIGNMENT_CENTER, 60)
-	var y := r.end.y - 92.0
+		_txt(kc + Vector2(-40, 36), "Floor %d" % n2, 12, Color(1, 1, 1, 0.95 if got else 0.55), HORIZONTAL_ALIGNMENT_CENTER, 80)
+	var y := kb.end.y + 30.0
 	for t in ["Selesaikan quest utama tiap lantai sampai boss lantainya kalah untuk mendapat Fragment.",
 		"Terikat pada karaktermu: tidak bisa dijual, dibuang, atau diberikan ke pemain lain.",
 		"Setelah Floor 6 selesai, enam pemimpin kerajaan Floor 1-6 memberi misi Kunci Lantai untuk membuka Floor 7."]:
-		_txt(Vector2(r.position.x, y), Bridge.t(t), 15, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		y += 26.0
+		_txt(Vector2(r.position.x + 20, y), Bridge.t(t), 14, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 40)
+		y += 25.0
+
+var _frag_hits: Array = []
+
+func _frag_press(p: Vector2) -> void:
+	for b in _frag_hits:
+		if (b as Rect2).has_point(p):
+			quest_sel = ""
+			panel = "quest"
+			for q in main.get("quests"):
+				if str(q.get("cat", "")) == "MAIN":
+					quest_sel = str(q.get("id", ""))
+					return
 
 ## Sentuhan di panel peta: tab, tombol lantai, lalu kanvas peta (geser, cubit, ketuk).
 func _map_press(idx: int, p: Vector2) -> bool:
@@ -3948,14 +3983,19 @@ func _hall_world(r: Rect2, y: float) -> void:
 	for i in 6:
 		_txt(Vector2(r.position.x + cols[i] * r.size.x / 1230.0, y + 18), Bridge.t(heads[i]), 13, GOLD)
 	y += 30.0
-	var rh := minf(62.0, (r.end.y - y - 20.0) / 6.0)
+	var rh := minf(78.0, (r.end.y - y - 46.0) / 6.0)
+	_txt(Vector2(r.position.x, r.end.y - 16), Bridge.t("Ketuk labirin untuk melihat 10 rekor tercepat tiap kesulitan. Hasil asli, dicatat otomatis saat final boss kalah."), 13, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	for i in HALL_LIST.size():
 		var a: String = HALL_LIST[i]
 		var row := Rect2(r.position.x + 14, y + i * rh, r.size.x - 28, rh - 6)
 		var ok: bool = main.call("conquered", a)
 		_round(self, row, Color(0.4, 0.7, 1.0, 0.08) if ok else Color(1.0, 0.2, 0.15, 0.10), Color(1, 1, 1, 0.10) if ok else Color(1.0, 0.3, 0.25, 0.35), 8, 1)
 		var ty := row.position.y + row.size.y * 0.5
-		_txt(Vector2(r.position.x + cols[0] * r.size.x / 1230.0 + 6, ty - 2), "F%d · %s" % [i + 1, _hall_name(a)], 15, Color(1, 1, 1))
+		_hall_hits.append([row, a])
+		var tro := _icon("hm_hall")
+		if tro:
+			draw_texture_rect(tro, Rect2(row.position.x + 8, ty - 18, 36, 36), false, Color.WHITE if ok else Color(0.35, 0.38, 0.45, 0.6))
+		_txt(Vector2(row.position.x + 52, ty + 6), "F%d · %s" % [i + 1, _hall_name(a)], 15, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_LEFT, 268.0 * r.size.x / 1230.0)
 		if not ok:
 			_txt(Vector2(r.position.x + cols[1] * r.size.x / 1230.0, ty + 5), Bridge.t("Belum ditaklukkan"), 14, Color(1.0, 0.5, 0.45))
 			continue
