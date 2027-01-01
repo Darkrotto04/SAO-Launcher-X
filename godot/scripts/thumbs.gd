@@ -119,15 +119,6 @@ func _place(id: String, icon: String, rarity: String) -> bool:
 				return false
 			Armor.helm(st, r, _hold)
 			_hold.rotation = Vector3(0.18, -0.6, 0)
-		"PAULDRON":
-			var cloth := icon == "eq_mantle"
-			for sd in [-1.0, 1.0]:
-				var n := Node3D.new()
-				_hold.add_child(n)
-				n.position.x = sd * 0.13
-				n.rotation.z = -sd * 0.45
-				Armor.pauldron(r, sd, n, 1.0, cloth)
-			_hold.rotation = Vector3(0.25, 0.0, 0)
 		_:
 			var v: Node = body.call() if body.is_valid() else null
 			if v == null or v.get("sk") == null:
@@ -139,13 +130,24 @@ func _place(id: String, icon: String, rarity: String) -> bool:
 					bd = n
 			if bd == null:
 				return false
-			var mi := MeshInstance3D.new()
-			mi.mesh = Armor.shell(str(v.get("_built")) + "|" + str(v.get("body_type")), sk, bd, part)
-			if mi.mesh == null:
-				mi.free()
+			var mi := Armor.piece(str(v.get("_built")) + "|" + str(v.get("body_type")), sk, bd, part, id, icon, r, str(Bridge.session.get("cls", "SWORDSMAN")))
+			if mi == null:
 				return false
-			mi.material_override = Armor.mat(r, 0.35 if icon in ["eq_robe", "eq_coat"] else 0.0, 0.012, {"ARMOR": 0.0, "GLOVES": 0.042, "BOOTS": 0.060}[part])
 			_hold.add_child(mi)
+			if part == "PAULDRON":
+				# satu bahu saja, dilihat agak dari depan
+				var lo := Vector3(INF, INF, INF)
+				var hi := -lo
+				for sf in mi.mesh.get_surface_count():
+					for p in mi.mesh.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+						if p.x > 0.0:
+							lo = lo.min(p)
+							hi = hi.max(p)
+				mi.position = -(lo + hi) * 0.5
+				_hold.rotation = Vector3(0.35, 0.35, 0)
+				_cam.size = maxf(hi.x - lo.x, hi.y - lo.y) * 1.25
+				_cam.position = Vector3(0, 0, 5)
+				return true
 			if part == "GLOVES":
 				# satu tangan saja, jari ke atas
 				var b := mi.mesh.get_aabb()
@@ -160,7 +162,8 @@ func _place(id: String, icon: String, rarity: String) -> bool:
 				_cam.size = (hw - gx) * 1.12
 				_cam.position = Vector3(0, 0, 5)
 				return true
-			_hold.rotation = Vector3(0.16, 0.55 if part == "BOOTS" else 0.35, 0)
+			elif part != "PAULDRON":
+				_hold.rotation = Vector3(0.16, 0.55 if part == "BOOTS" else 0.35, 0)
 	_frame(1.06)
 	return true
 

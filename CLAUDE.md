@@ -480,6 +480,16 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - `npcs.gd` `FIXED`: NPCs with a fixed place. Zarek stands on the pier of Hujung Galuh; before that his place was random, far in the north of the city.
 - Portrait `VERSION` is 7.
 
+## Armour by weight, relaxed stance (after v1.0.188)
+
+- `godot/scripts/plates.gd` builds body armour, pauldrons, gloves and boots by weight (replaces the shells cut from the body in `armor.gd`, which now only makes helmets and assembles the parts):
+  LIGHT (leather: laced vest, studded + bandolier, long coat, fur collar), MEDIUM (mail + disc, scale, lamellar), HEAVY (plate, gothic fluted, bands, Surya emblem; with gorget, faulds, tassets, elbow and knee cops, thigh plates, sabatons), ROBE (tabards).
+  `weight_of(slot, id, icon, cls)`: body armour from its icon (`eq_leather/coat`, `eq_chain`, `eq_plate`, `eq_robe`); other parts by class, then tier (T1 light, T2 medium, T3+ heavy). `variant_of` = item name index or hash.
+- Shapes come from a radius profile of the body (`Build.prof`), so they fit every body type. One part = one skinned mesh in rest space; surfaces are split by material key (meta `mk`: M plate, T trim, L leather, N brown leather, U studded, R mail, S scale, K lamellar, C cloth, F fur, G gem). NPCs use `lod` 0.6.
+  The edge distance is in COLOR.r (signed for `plates.gd`, `signed_edge` false for helmets); the shader discards below 0, so cut lines are clean.
+- `vroid._tuck_in`: trouser ends are pulled into the boots (`Plates.tuck`; the original mesh stays in meta `full`). The cape is pushed out by `push`.
+- Standing (`Idle`, `Idle_B`, `Unarmed_Idle`): `vroid._hang_goal` lets the arms hang beside the body, palms towards the thighs; `_arm_out` keeps them off thick armour.
+
 ## Last released
 
 - v1.0.188 (2027-01-01): **Own names and models for all tiered items, realistic weapons (also from the owner's Drive), 3D item pictures, item card with comparison, OPTIMIZE in the bag, radar chart, selectable clothes, 2x EXP text for Black Knight.** See the section above.

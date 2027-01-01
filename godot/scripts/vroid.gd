@@ -126,8 +126,10 @@ render_mode cull_disabled, specular_disabled;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float emit_e = 0.0;
 uniform float lean = 0.0;
+uniform float push = 0.0;      // ruang untuk zirah di punggung dan pinggul
 void vertex() {
 	float t = UV.y;
+	VERTEX.z -= push * smoothstep(0.03, 0.42, t);
 	VERTEX.z -= t * t * (lean * 0.55 + 0.02 * sin(TIME * 2.6 + UV.x * 5.0)) ;
 	VERTEX.y += t * t * lean * 0.16;
 	VERTEX.x += t * 0.012 * sin(TIME * 2.1 + t * 5.0);
@@ -588,6 +590,8 @@ func _set_body(type: String, female: bool) -> void:
 		var mi := n as MeshInstance3D
 		if not mi.has_meta("orig"):
 			mi.set_meta("orig", mi.mesh)
+		if mi.has_meta("full"):
+			mi.remove_meta("full")
 		mi.mesh = BodyShape.reshape(_built, mi.get_meta("orig"), sk, type, female)
 	var ex: Array = BodyShape.EXTRA.get(type, [0.0, 0.0, 0.0])
 	_girth = ex[1]
@@ -806,6 +810,15 @@ func set_gear(gl: Dictionary, hidden: Array, style := "") -> void:
 				if is_instance_valid(n):
 					n.queue_free()
 		_armor = Armor.make(self, sk, _built + "|" + body_type, gl, style if style != "" else cls)
+	_tuck_in(gl.has("BOOTS") and not hidden.has("BOOTS"))
+	_arm_out = 0.0
+	var push := 0.0
+	if gl.has("ARMOR") and not hidden.has("ARMOR"):
+		var w := Armor.Plates.weight_of("ARMOR", str(gl.get("id:ARMOR", "")), str(gl.get("icon:ARMOR", "")), style if style != "" else cls)
+		_arm_out = {"HEAVY": 0.07, "MEDIUM": 0.06, "LIGHT": 0.04, "ROBE": 0.05}[w] + ({"HEAVY": 0.0, "MEDIUM": 0.05, "LIGHT": 0.03, "ROBE": 0.20}[w] if _built.contains("body_f") else 0.0)
+		push = {"HEAVY": 0.085, "MEDIUM": 0.065, "LIGHT": 0.060, "ROBE": 0.060}[w]
+	if cape:
+		(cape.get_meta("look_mat") as ShaderMaterial).set_shader_parameter("push", push)
 	var helm_on := false
 	for p in _armor:
 		var on := not hidden.has(p)
@@ -832,6 +845,21 @@ func _show_hair() -> void:
 		if is_instance_valid(h):
 			(h as Node3D).visible = not _helmet
 
+
+## Ujung celana masuk ke dalam sepatu zirah.
+func _tuck_in(on: bool) -> void:
+	for n in avatar.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not str(mi.name) in ["Body", "Cloth_Bottom", "Cloth_Under"] or not (mi.mesh is ArrayMesh):
+			continue
+		if on and not mi.has_meta("full"):
+			mi.set_meta("full", mi.mesh)
+			mi.mesh = Armor.Plates.tuck("%s|%s|%s|%d" % [_built, body_type, mi.name, mi.mesh.get_instance_id()], mi.mesh, sk)
+		elif not on and mi.has_meta("full"):
+			mi.mesh = mi.get_meta("full")
+			mi.remove_meta("full")
+
+var _arm_out := 0.0         # zirah tebal: lengan santai sedikit lebih jauh dari pinggul
 ## Baju dasar saja: zirah, senjata, dan perisai tidak ditampilkan (editor tampilan).
 func plain(on: bool) -> void:
 	for p in _armor:
@@ -1036,6 +1064,8 @@ func _retarget() -> void:
 	var now := str(anim.current_animation) if anim else ""
 	var calm := 0.0 if now.contains("Attack") or now.contains("Shoot") or now.contains("Spell") or now.contains("Cheer") or now.contains("Block") or now.begins_with("2H") else 1.0
 	_calm = calm if _hip_y < 0.0 else lerpf(_calm, calm, 0.18)
+	var stand := 1.0 if now in ["Idle", "Idle_B", "Unarmed_Idle"] else 0.0
+	_stand = stand if _hip_y < 0.0 else lerpf(_stand, stand, 0.16)
 	_hip_y = 1.0
 	calm = _calm
 	_ride_act = move_toward(_ride_act, 1.0 if astride > 0.5 and (now.contains("Attack") or now.contains("Block") or now.contains("Spell") or now.contains("Shoot") or now.contains("Hit")) else 0.0, 0.14)
@@ -1202,11 +1232,29 @@ const ARMS := [7, 8, 9, 11, 12, 13]
 func _relax(i: int, q: Quaternion, calm: float) -> Quaternion:
 	var left := i < 10
 	var d := 1.0 if left else -1.0
+	if (i == 9 or i == 13) and _stand > 0.5:
+		return (_rot[i - 1] as Quaternion) * Quaternion(Vector3(0, 0, 1), -d * 0.06)
 	if i == 9 or i == 13:
 		return (_rot[i - 1] as Quaternion).slerp(q, lerpf(0.85, 0.45, calm))
+	if _stand > 0.0:
+		q = q.slerp(_hang_goal(i, d), _stand * (0.0 if left and _bow_up() else 0.92))
+		calm *= 1.0 - _stand
 	var dir := q * Vector3(d, 0, 0)
 	var hang := clampf((-dir.y - 0.25) / 0.5, 0.0, 1.0) * calm
 	return Quaternion(Vector3(0, 0, 1), -d * hang * ((0.26 if i == 7 or i == 11 else 0.34) - _girth)) * q
+
+var _stand := 0.0
+func _bow_up() -> bool:
+	return _bow != null and _bow.visible and sheath < 0.5
+
+## Berdiri santai: lengan tergantung di sisi badan, siku sedikit menekuk, telapak menghadap paha.
+func _hang_goal(i: int, d: float) -> Quaternion:
+	var fem := str(look.get("gender", "MALE")) == "FEMALE"
+	var out := (0.26 if fem else 0.17) + _arm_out + _girth * 0.9
+	var breathe := 0.012 * sin(Time.get_ticks_msec() * 0.0016)
+	if i == 7 or i == 11:
+		return Quaternion(Vector3(1, 0, 0), 0.05) * Quaternion(Vector3(0, 0, 1), -d * (PI * 0.5 - out - breathe))
+	return Quaternion(Vector3(1, 0, 0), -0.20) * Quaternion(Vector3(0, 0, 1), -d * (PI * 0.5 - out * 0.35 - breathe))
 
 func _holding(slot: Node3D) -> bool:
 	for c in slot.get_children():
