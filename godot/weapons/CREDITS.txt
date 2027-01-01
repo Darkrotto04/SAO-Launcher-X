@@ -1,2 +1,17 @@
 Weapon models: "Medieval Weapons Pack", "RPG Items Pack" and "Knight Pack" by Quaternius (https://quaternius.com), CC0 1.0.
 GLB files from https://github.com/trebeljahr/quaternius-showcase (public/glb). Colours and metal are set in scripts/weapons.gd.
+
+Realistic weapons (R_*), converted by tools/make_weapons.py (grip moved to the origin, size, metal brightness and textures changed;
+files taken from the public repositories abossard/quarter-life, meemknight/gl3d and Chakapif/mon-jeu):
+Poly Haven (https://polyhaven.com), CC0 1.0:
+  R_Estoc "Antique Estoc", R_Katana "Antique Katana 01", R_Dagger "Ornate Medieval Dagger", R_Mace "Ornate Medieval Mace",
+  R_Hammer "Ornate War Hammer", R_Kite "Kite Shield"
+Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/), modified as described above:
+  R_Arming     "German Arming Sword" by The Oakeshott Institute - https://sketchfab.com/3d-models/4c8da04032aa4d0386620148bb227ddc
+  R_Zwei       "Zweihänder sword" by Lisov1k - https://sketchfab.com/3d-models/a5dbfd4e49c44e1e8fac6652e064042b
+  R_Axe        "The ax Vikings" by Artem Goyko - https://sketchfab.com/3d-models/bf5e5f1b03b0402da238c344217250f2
+  R_Axe_Nordic "[Free] Ornate Nordic Axe" by For Everall - https://sketchfab.com/3d-models/free-ornate-nordic-axe-c973782dca6d4e129ef1d8b0c12cd6e4
+  R_Axe_War    "Viking War Axe" by Zeyad Hamed - https://sketchfab.com/3d-models/viking-war-axe-6fdf114a593e40788ab78ab39a784093
+  R_Staff      "sorcerer's staff" by captanpro111 - https://sketchfab.com/3d-models/6d308c44ee6e48b6bcd77c0382108387
+  R_Bow        "Wooden Bow Free" by Red_Ilya - https://sketchfab.com/3d-models/a762abcffc27478caf19dfaac086485d
+  R_Round      "Viking Shield" by tboiston - https://sketchfab.com/3d-models/40eb4b81abe94ec7a207ddaa23885731

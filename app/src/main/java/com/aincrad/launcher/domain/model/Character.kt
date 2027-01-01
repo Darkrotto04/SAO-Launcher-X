@@ -86,47 +86,47 @@ object ItemCatalog {
 
     private val classic: List<ItemDef> = listOf(
         // ---------------- Weapon ----------------
-        ItemDef("iron_sword", "Iron Sword", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 8, description = "Pedang besi standar untuk petualang pemula.", price = 200),
-        ItemDef("bronze_dagger", "Bronze Dagger", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 7, bonus = mapOf(StatType.AGI to 1), description = "Belati ringan.", price = 180),
-        ItemDef("oak_staff", "Oak Staff", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 5, bonus = mapOf(StatType.INT to 2), description = "Tongkat kayu ek pemula.", price = 180),
-        ItemDef("hunter_bow", "Hunter Bow", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 7, bonus = mapOf(StatType.DEX to 1), description = "Busur pemburu.", price = 190),
-        ItemDef("steel_rapier", "Steel Rapier", EquipSlot.WEAPON, Rarity.RARE, 5, attack = 14, bonus = mapOf(StatType.AGI to 3), description = "Rapier ringan, serangan cepat.", price = 1_500),
-        ItemDef("knight_blade", "Knight Blade", EquipSlot.WEAPON, Rarity.RARE, 6, attack = 16, bonus = mapOf(StatType.STR to 2), description = "Pedang panjang ksatria.", price = 1_800),
-        ItemDef("sage_rod", "Sage Rod", EquipSlot.WEAPON, Rarity.RARE, 6, attack = 10, bonus = mapOf(StatType.INT to 5), description = "Tongkat bertatah permata biru.", price = 1_800),
-        ItemDef("crystal_blade", "Crystal Blade", EquipSlot.WEAPON, Rarity.EPIC, 15, attack = 26, bonus = mapOf(StatType.STR to 4, StatType.DEX to 2), description = "Bilah kristal yang berkilau biru.", price = 12_000),
-        ItemDef("storm_bow", "Storm Bow", EquipSlot.WEAPON, Rarity.EPIC, 14, attack = 24, bonus = mapOf(StatType.DEX to 5), description = "Anak panah sekencang badai.", price = 11_000),
-        ItemDef("dusk_edge", "Dusk Edge", EquipSlot.WEAPON, Rarity.LEGENDARY, 30, attack = 45, bonus = mapOf(StatType.STR to 8, StatType.AGI to 4), description = "Pedang hitam dari lantai tertinggi.", diamondPrice = 980),
-        ItemDef("lumina_staff", "Lumina Staff", EquipSlot.WEAPON, Rarity.LEGENDARY, 25, attack = 30, bonus = mapOf(StatType.INT to 12), description = "Tongkat cahaya para bijak.", diamondPrice = 880),
+        ItemDef("iron_sword", "Kertabumi Sword", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 8, description = "Pedang besi standar untuk petualang pemula.", price = 200),
+        ItemDef("bronze_dagger", "Tunjung Dagger", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 7, bonus = mapOf(StatType.AGI to 1), description = "Belati ringan.", price = 180),
+        ItemDef("oak_staff", "Cendana Staff", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 5, bonus = mapOf(StatType.INT to 2), description = "Tongkat kayu ek pemula.", price = 180),
+        ItemDef("hunter_bow", "Wanara Bow", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 7, bonus = mapOf(StatType.DEX to 1), description = "Busur pemburu.", price = 190),
+        ItemDef("steel_rapier", "Jalak Rapier", EquipSlot.WEAPON, Rarity.RARE, 5, attack = 14, bonus = mapOf(StatType.AGI to 3), description = "Rapier ringan, serangan cepat.", price = 1_500),
+        ItemDef("knight_blade", "Satriya Blade", EquipSlot.WEAPON, Rarity.RARE, 6, attack = 16, bonus = mapOf(StatType.STR to 2), description = "Pedang panjang ksatria.", price = 1_800),
+        ItemDef("sage_rod", "Resi Rod", EquipSlot.WEAPON, Rarity.RARE, 6, attack = 10, bonus = mapOf(StatType.INT to 5), description = "Tongkat bertatah permata biru.", price = 1_800),
+        ItemDef("crystal_blade", "Tejamaya Blade", EquipSlot.WEAPON, Rarity.EPIC, 15, attack = 26, bonus = mapOf(StatType.STR to 4, StatType.DEX to 2), description = "Bilah kristal yang berkilau biru.", price = 12_000),
+        ItemDef("storm_bow", "Samirana Bow", EquipSlot.WEAPON, Rarity.EPIC, 14, attack = 24, bonus = mapOf(StatType.DEX to 5), description = "Anak panah sekencang badai.", price = 11_000),
+        ItemDef("dusk_edge", "Sandyakala Edge", EquipSlot.WEAPON, Rarity.LEGENDARY, 30, attack = 45, bonus = mapOf(StatType.STR to 8, StatType.AGI to 4), description = "Pedang hitam dari lantai tertinggi.", diamondPrice = 980),
+        ItemDef("lumina_staff", "Pramana Staff", EquipSlot.WEAPON, Rarity.LEGENDARY, 25, attack = 30, bonus = mapOf(StatType.INT to 12), description = "Tongkat cahaya para bijak.", diamondPrice = 880),
         // ---------------- Head ----------------
-        ItemDef("cloth_hood", "Cloth Hood", EquipSlot.HEAD, Rarity.COMMON, 1, defense = 2, description = "Tudung kain sederhana.", price = 100),
-        ItemDef("iron_helm", "Iron Helm", EquipSlot.HEAD, Rarity.RARE, 8, defense = 6, bonus = mapOf(StatType.VIT to 2), description = "Helm besi yang kokoh.", price = 1_400),
-        ItemDef("mystic_circlet", "Mystic Circlet", EquipSlot.HEAD, Rarity.EPIC, 12, defense = 8, bonus = mapOf(StatType.INT to 4), description = "Mahkota tipis penyalur mana.", price = 8_000),
-        ItemDef("dragon_crown", "Dragon Crown", EquipSlot.HEAD, Rarity.LEGENDARY, 25, defense = 18, bonus = mapOf(StatType.VIT to 6, StatType.LUK to 4), description = "Mahkota bersisik naga.", diamondPrice = 680),
+        ItemDef("cloth_hood", "Lurik Hood", EquipSlot.HEAD, Rarity.COMMON, 1, defense = 2, description = "Tudung kain sederhana.", price = 100),
+        ItemDef("iron_helm", "Jagabaya Helm", EquipSlot.HEAD, Rarity.RARE, 8, defense = 6, bonus = mapOf(StatType.VIT to 2), description = "Helm besi yang kokoh.", price = 1_400),
+        ItemDef("mystic_circlet", "Manikam Circlet", EquipSlot.HEAD, Rarity.EPIC, 12, defense = 8, bonus = mapOf(StatType.INT to 4), description = "Mahkota tipis penyalur mana.", price = 8_000),
+        ItemDef("dragon_crown", "Taksaka Crown", EquipSlot.HEAD, Rarity.LEGENDARY, 25, defense = 18, bonus = mapOf(StatType.VIT to 6, StatType.LUK to 4), description = "Mahkota bersisik naga.", diamondPrice = 680),
         // ---------------- Armor ----------------
-        ItemDef("leather_coat", "Leather Coat", EquipSlot.ARMOR, Rarity.COMMON, 1, defense = 5, description = "Mantel kulit ringan.", price = 250),
-        ItemDef("chain_mail", "Chain Mail", EquipSlot.ARMOR, Rarity.RARE, 6, defense = 11, bonus = mapOf(StatType.VIT to 2), description = "Zirah rantai baja.", price = 2_000),
-        ItemDef("midnight_coat", "Midnight Coat", EquipSlot.ARMOR, Rarity.EPIC, 12, defense = 16, bonus = mapOf(StatType.AGI to 3, StatType.VIT to 3), description = "Mantel panjang hitam, tahan tebasan.", price = 10_000),
-        ItemDef("seraph_armor", "Seraph Armor", EquipSlot.ARMOR, Rarity.LEGENDARY, 25, defense = 30, bonus = mapOf(StatType.VIT to 8), description = "Zirah bersayap emas.", diamondPrice = 880),
+        ItemDef("leather_coat", "Sogan Leather Coat", EquipSlot.ARMOR, Rarity.COMMON, 1, defense = 5, description = "Mantel kulit ringan.", price = 250),
+        ItemDef("chain_mail", "Waringin Chain Mail", EquipSlot.ARMOR, Rarity.RARE, 6, defense = 11, bonus = mapOf(StatType.VIT to 2), description = "Zirah rantai baja.", price = 2_000),
+        ItemDef("midnight_coat", "Ratri Coat", EquipSlot.ARMOR, Rarity.EPIC, 12, defense = 16, bonus = mapOf(StatType.AGI to 3, StatType.VIT to 3), description = "Mantel panjang hitam, tahan tebasan.", price = 10_000),
+        ItemDef("seraph_armor", "Sempati Armor", EquipSlot.ARMOR, Rarity.LEGENDARY, 25, defense = 30, bonus = mapOf(StatType.VIT to 8), description = "Zirah bersayap emas.", diamondPrice = 880),
         // ---------------- Perlengkapan awal khusus job ----------------
-        ItemDef("wooden_mace", "Wooden Mace", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 7, bonus = mapOf(StatType.VIT to 1), description = "Gada kayu sederhana untuk Cleric.", price = 150),
-        ItemDef("novice_robe", "Novice Robe", EquipSlot.ARMOR, Rarity.COMMON, 1, defense = 3, bonus = mapOf(StatType.INT to 2), description = "Jubah kain penyihir pemula.", price = 140),
-        ItemDef("apprentice_orb", "Apprentice Orb", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.INT to 2), description = "Orb kristal penguat mantra.", price = 150),
-        ItemDef("novice_quiver", "Novice Quiver", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.DEX to 2), description = "Tabung panah kulit.", price = 150),
-        ItemDef("novice_pauldron", "Novice Pauldron", EquipSlot.PAULDRON, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.VIT to 1), description = "Pelindung bahu sederhana.", price = 120),
-        ItemDef("novice_gloves", "Novice Gloves", EquipSlot.GLOVES, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.DEX to 1), description = "Sarung tangan kerja yang nyaman.", price = 120),
+        ItemDef("wooden_mace", "Galih Mace", EquipSlot.WEAPON, Rarity.COMMON, 1, attack = 7, bonus = mapOf(StatType.VIT to 1), description = "Gada kayu sederhana untuk Cleric.", price = 150),
+        ItemDef("novice_robe", "Cantrik Robe", EquipSlot.ARMOR, Rarity.COMMON, 1, defense = 3, bonus = mapOf(StatType.INT to 2), description = "Jubah kain penyihir pemula.", price = 140),
+        ItemDef("apprentice_orb", "Mustika Orb", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.INT to 2), description = "Orb kristal penguat mantra.", price = 150),
+        ItemDef("novice_quiver", "Endong Quiver", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.DEX to 2), description = "Tabung panah kulit.", price = 150),
+        ItemDef("novice_pauldron", "Bahureksa Pauldron", EquipSlot.PAULDRON, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.VIT to 1), description = "Pelindung bahu sederhana.", price = 120),
+        ItemDef("novice_gloves", "Tapak Gloves", EquipSlot.GLOVES, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.DEX to 1), description = "Sarung tangan kerja yang nyaman.", price = 120),
         // ---------------- Shield ----------------
-        ItemDef("bronze_buckler", "Bronze Buckler", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 4, description = "Perisai kecil perunggu.", price = 150),
-        ItemDef("knight_shield", "Knight Shield", EquipSlot.SHIELD, Rarity.RARE, 10, defense = 11, bonus = mapOf(StatType.VIT to 3), description = "Perisai ksatria berlambang salib.", price = 2_500),
-        ItemDef("aegis", "Aegis", EquipSlot.SHIELD, Rarity.LEGENDARY, 25, defense = 26, bonus = mapOf(StatType.VIT to 5, StatType.INT to 3), description = "Perisai legendaris penangkal sihir.", diamondPrice = 780),
+        ItemDef("bronze_buckler", "Tameng Buckler", EquipSlot.SHIELD, Rarity.COMMON, 1, defense = 4, description = "Perisai kecil perunggu.", price = 150),
+        ItemDef("knight_shield", "Bentengan Shield", EquipSlot.SHIELD, Rarity.RARE, 10, defense = 11, bonus = mapOf(StatType.VIT to 3), description = "Perisai ksatria berlambang salib.", price = 2_500),
+        ItemDef("aegis", "Tawangalun Aegis", EquipSlot.SHIELD, Rarity.LEGENDARY, 25, defense = 26, bonus = mapOf(StatType.VIT to 5, StatType.INT to 3), description = "Perisai legendaris penangkal sihir.", diamondPrice = 780),
         // ---------------- Accessory ----------------
-        ItemDef("silver_ring", "Silver Ring", EquipSlot.ACCESSORY, Rarity.COMMON, 1, bonus = mapOf(StatType.LUK to 2), description = "Cincin perak pembawa keberuntungan.", price = 120),
-        ItemDef("sage_pendant", "Sage Pendant", EquipSlot.ACCESSORY, Rarity.RARE, 6, bonus = mapOf(StatType.INT to 4, StatType.DEX to 1), description = "Liontin yang memperkuat konsentrasi.", price = 1_600),
-        ItemDef("ruby_amulet", "Ruby Amulet", EquipSlot.ACCESSORY, Rarity.EPIC, 12, bonus = mapOf(StatType.STR to 4, StatType.LUK to 3), description = "Jimat merah membara.", price = 9_000),
-        ItemDef("star_ring", "Ring of Stars", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 20, bonus = mapOf(StatType.LUK to 10, StatType.AGI to 4), description = "Berkilau seperti langit malam.", diamondPrice = 580),
+        ItemDef("silver_ring", "Salaka Ring", EquipSlot.ACCESSORY, Rarity.COMMON, 1, bonus = mapOf(StatType.LUK to 2), description = "Cincin perak pembawa keberuntungan.", price = 120),
+        ItemDef("sage_pendant", "Wening Pendant", EquipSlot.ACCESSORY, Rarity.RARE, 6, bonus = mapOf(StatType.INT to 4, StatType.DEX to 1), description = "Liontin yang memperkuat konsentrasi.", price = 1_600),
+        ItemDef("ruby_amulet", "Mirah Delima Amulet", EquipSlot.ACCESSORY, Rarity.EPIC, 12, bonus = mapOf(StatType.STR to 4, StatType.LUK to 3), description = "Jimat merah membara.", price = 9_000),
+        ItemDef("star_ring", "Lintang Ring", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 20, bonus = mapOf(StatType.LUK to 10, StatType.AGI to 4), description = "Berkilau seperti langit malam.", diamondPrice = 580),
         // ---------------- Boots ----------------
-        ItemDef("travel_boots", "Traveler's Boots", EquipSlot.BOOTS, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.AGI to 1), description = "Sepatu nyaman untuk perjalanan jauh.", price = 120),
-        ItemDef("wind_greaves", "Wind Greaves", EquipSlot.BOOTS, Rarity.RARE, 9, defense = 4, bonus = mapOf(StatType.AGI to 4), description = "Langkah seringan angin.", price = 1_700),
-        ItemDef("phoenix_boots", "Phoenix Boots", EquipSlot.BOOTS, Rarity.LEGENDARY, 20, defense = 10, bonus = mapOf(StatType.AGI to 8), description = "Jejak api yang tak pernah padam.", diamondPrice = 480),
+        ItemDef("travel_boots", "Lelana Boots", EquipSlot.BOOTS, Rarity.COMMON, 1, defense = 1, bonus = mapOf(StatType.AGI to 1), description = "Sepatu nyaman untuk perjalanan jauh.", price = 120),
+        ItemDef("wind_greaves", "Maruta Greaves", EquipSlot.BOOTS, Rarity.RARE, 9, defense = 4, bonus = mapOf(StatType.AGI to 4), description = "Langkah seringan angin.", price = 1_700),
+        ItemDef("phoenix_boots", "Jatayu Boots", EquipSlot.BOOTS, Rarity.LEGENDARY, 20, defense = 10, bonus = mapOf(StatType.AGI to 8), description = "Jejak api yang tak pernah padam.", diamondPrice = 480),
     )
 
     /** Aksesori lama dibagi menurut bentuknya: cincin, anting, sisanya (kalung dan jimat) tetap ACCESSORY. */
@@ -182,6 +182,34 @@ private data class GearBase(
     val description: String,
 )
 
+/**
+ * Nama diri perlengkapan bertingkat, mis. "Nagapuspa". Kata depan ditentukan tier dan kualitas (26 macam, masing-masing
+ * dengan warna logam sendiri di godot/scripts/weapons.gd `NAMED`), kata belakang digeser per jenis barang,
+ * jadi tidak ada dua barang dengan nama yang sama.
+ */
+object GearNames {
+    /** kata depan → asal-usulnya */
+    private val FIRST = listOf(
+        "Watu" to "Dibentuk dari batu kali yang tak pernah retak.", "Tirta" to "Dibasuh tujuh mata air pegunungan.",
+        "Jati" to "Sekokoh jati tua di tepi desa.", "Lembu" to "Sekuat lembu penarik batu candi.", "Macan" to "Menyimpan auman macan rimba.",
+        "Wesi" to "Besi lipat para empu kampung.", "Kijang" to "Seringan lompatan kijang.", "Mega" to "Dingin seperti awan di puncak gunung.", "Surya" to "Hangat oleh cahaya matahari pagi.",
+        "Gajah" to "Seberat langkah gajah perang.", "Samudra" to "Ditempa pelaut Nusantara di tengah laut.", "Candra" to "Bersinar pucat di bawah bulan purnama.", "Naga" to "Bersisik naga penjaga bumi.", "Agni" to "Baranya tidak pernah padam.",
+        "Bayu" to "Bergerak secepat angin timur.", "Kencana" to "Berlapis emas istana.", "Bajra" to "Menyimpan satu sambaran petir.", "Garuda" to "Dihiasi bulu garuda emas.", "Kala" to "Ditempa pada malam tanpa bulan.", "Mahameru" to "Diambil dari puncak gunung para dewa.",
+        "Kartika" to "Bertabur cahaya bintang.", "Kumala" to "Permatanya berdenyut seperti jantung.", "Prahara" to "Badai terkurung di dalamnya.", "Rajasa" to "Pusaka wangsa raja-raja Singhasari.", "Taksaka" to "Berbisa seperti raja ular.", "Nirwana" to "Cahayanya tidak berasal dari dunia ini.",
+    )
+    private val LAST = listOf("sakti", "wijaya", "pati", "laksana", "puspa", "kusuma", "murti", "pralaya", "jaya", "wangsa", "netra", "sukma", "mulya", "raksa", "dipa", "loka", "nala", "mandala", "kerta", "braja")
+    private val START = listOf(0, 2, 5, 9, 14, 20)
+
+    fun index(tier: Int, quality: Int): Int = START[tier - 1] + quality
+
+    fun of(tier: Int, quality: Int, base: Int): String {
+        val i = index(tier, quality)
+        return FIRST[i].first + LAST[(base + i * 7) % LAST.size]
+    }
+
+    fun lore(tier: Int, quality: Int): String = FIRST[index(tier, quality)].second
+}
+
 object GearTiers {
     private val R = Rarity.entries
     val all = listOf(
@@ -224,7 +252,7 @@ object GearTiers {
         val tierMult = 1f + (t.tier - 1) * 0.9f
         val bonusMult = 1f + (t.tier - 1) * 0.7f
         val basePrice = 150L * (1L shl (2 * (t.tier - 1)))
-        bases.flatMap { b ->
+        bases.flatMapIndexed { bi, b ->
             t.qualities.mapIndexed { qi, q ->
                 val gold = goldMult[q]?.let { basePrice * it } ?: 0L
                 val diamond = when (q) {
@@ -234,14 +262,14 @@ object GearTiers {
                 }
                 ItemDef(
                     id = "g${t.tier}_${b.key}_${q.name.lowercase()}",
-                    name = "${q.label} ${t.material} ${b.label}",
+                    name = "${q.label} ${GearNames.of(t.tier, qi, bi)} ${b.label}",
                     slot = b.slot,
                     rarity = q,
                     requiredLevel = t.level + qi * 2,
                     attack = (b.attack * tierMult * q.power).toInt(),
                     defense = (b.defense * tierMult * q.power).toInt(),
                     bonus = b.bonus.mapValues { (_, v) -> (v * bonusMult * q.power).toInt().coerceAtLeast(1) },
-                    description = "${b.description} Material ${t.material} (Tier ${t.tier}), kualitas ${q.label}.",
+                    description = b.description + "\n" + GearNames.lore(t.tier, qi) + "\nMaterial ${t.material} (Tier ${t.tier}), kualitas ${q.label}.",
                     price = gold,
                     diamondPrice = diamond,
                     tier = t.tier,

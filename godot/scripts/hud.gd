@@ -185,6 +185,33 @@ func _icon(n: String) -> Texture2D:
 	_icons[n] = t
 	return t
 
+var thumbs: Node = null
+## Gambar perlengkapan: ilustrasi dari model 3D-nya; selama belum jadi (atau untuk perhiasan) ikon jenisnya.
+func gear_tex(g: Dictionary) -> Texture2D:
+	var ic := str(g.get("icon", ""))
+	if thumbs == null and main:
+		thumbs = load("res://scripts/thumbs.gd").new()
+		thumbs.set("body", func() -> Node:
+			var pl = main.get("player")
+			var mo = pl.get("model") if pl else null
+			return mo.get_meta("vroid") if mo and mo.has_meta("vroid") else null)
+		add_child(thumbs)
+		thumbs.connect("ready_one", func() -> void:
+			if desk:
+				desk.call("redraw"))
+	var t: Texture2D = thumbs.call("of", str(g.get("id", "")), ic, str(g.get("rarity", "COMMON"))) if thumbs else null
+	if t:
+		return t
+	return _icon((ic if ic != "" else Bridge.slot_icon(str(g.get("slot", "")))) + "_g")
+
+## Ikon jenis (bukan ilustrasi) diberi warna menurut nama barangnya.
+func gear_tint(g: Dictionary) -> Color:
+	var id := str(g.get("id", ""))
+	if thumbs and thumbs.call("has", id, str(g.get("icon", ""))) or Weapons.name_index(id) < 0:
+		return Color.WHITE
+	return Color.html(Weapons.colors(Weapons.theme_of(id, ""))[1]).lerp(Color.WHITE, 0.25)
+const Weapons = preload("res://scripts/weapons.gd")
+
 func _hit_button(p: Vector2) -> String:
 	for b in BUTTONS:
 		if b == "act" and str(main.get("interact_label")) == "":
@@ -2040,7 +2067,7 @@ func _draw_loot(s: Vector2) -> void:
 	var c: Color = RARITY_COL.get(str(info["rarity"]), Color(0.85, 0.92, 1.0))
 	var r := _loot_rect(s)
 	_round(self, r, Color(0.04, 0.07, 0.13, 0.92), Color(c.r, c.g, c.b, 0.9), 12)
-	var ic := _icon(_bag_icon(id, str(info["kind"]), str(info["slot"])))
+	var ic := gear_tex({"id": id, "icon": Bridge.gear_icon(id), "slot": str(info["slot"]), "rarity": str(info.get("rarity", "COMMON"))}) if str(info["kind"]) == "GEAR" else _icon(_bag_icon(id, str(info["kind"]), str(info["slot"])))
 	if ic:
 		draw_texture_rect(ic, Rect2(r.position + Vector2(10, 10), Vector2(54, 54)), false)
 	var many := Bridge.loot().size()
@@ -2118,6 +2145,11 @@ func _bag_cap_rect(s: Vector2) -> Rect2:
 func _bag_pick_rect(s: Vector2) -> Rect2:
 	var r := _bag_area(s)
 	return Rect2(r.position.x + 546, r.position.y + 12, minf(210, r.size.x - 616), 34)
+
+func _bag_opt_rect(s: Vector2) -> Rect2:
+	var g := _bag_grid(s)
+	var x := _bag_tab_rect(s, BAG_TABS.size() - 1).end.x + 10
+	return Rect2(x, _bag_tab_rect(s, 0).position.y, maxf(118.0, g.end.x - x), 34)
 
 func _bag_filter_rect(s: Vector2, i: int) -> Rect2:
 	var d := _bag_detail(s)
@@ -2204,7 +2236,7 @@ func _bag_entries() -> Array:
 			out.append({"id": gid, "name": str(it.get("name", gid)), "n": 1, "kind": "GEAR", "slot": str(it.get("slot", "")),
 				"icon": _bag_icon(gid, "GEAR", str(it.get("slot", ""))), "rarity": str(it.get("rarity", "COMMON")),
 				"worn": worn.has(gid), "usable": bool(it.get("usable", true)), "lv": int(it.get("lv", 1)),
-				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": int(it.get("sell", 0)), "desc": ""})
+				"atk": int(it.get("atk", 0)), "def": int(it.get("def", 0)), "sell": int(it.get("sell", 0)), "desc": "", "g": it})
 	return out
 
 func _bag_grid(s: Vector2) -> Rect2:
@@ -2294,6 +2326,8 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 	_pill(_bag_pick_rect(s), Bridge.t("PILIH BANYAK"), bag_pick)
 	for i in BAG_TABS.size():
 		_pill(_bag_tab_rect(s, i), Bridge.t(str(BAG_TABS[i][1])), bag_tab == str(BAG_TABS[i][0]))
+	var up := charwin.upgrades()
+	_pill(_bag_opt_rect(s), "OPTIMIZE ▲%d" % up if up > 0 else "OPTIMIZE", up > 0)
 	var sel := _bag_selected(list)
 	if not sel.is_empty():
 		bag_sel = str(sel["id"])
@@ -2312,11 +2346,14 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 		draw_rect(Rect2(cell.position, Vector2(cell.size.x, cell.size.y * 0.42)), Color(1, 1, 1, 0.05))
 		if str(e["rarity"]) != "":
 			draw_rect(Rect2(cell.position.x, cell.end.y - 4, cell.size.x, 4), Color(rc.r, rc.g, rc.b, 0.85))
-		var ic := _icon(str(e["icon"]))
-		var isz := minf(56.0, cell.size.x - 16)
+		var ic := gear_tex(e["g"]) if e.has("g") else _icon(str(e["icon"]))
+		var tnt := gear_tint(e["g"]) if e.has("g") else Color.WHITE
+		var isz := minf(60.0 if e.has("g") else 56.0, cell.size.x - 12)
 		if ic:
 			draw_texture_rect(ic, Rect2(cell.get_center() - Vector2(isz, isz) * 0.5 - Vector2(0, 4), Vector2(isz, isz)), false,
-				Color(1, 1, 1, 1) if bool(e.get("usable", true)) else Color(0.5, 0.5, 0.5, 0.8))
+				tnt if bool(e.get("usable", true)) else Color(0.5, 0.5, 0.5, 0.8))
+			if charwin.bag_up(e):
+				_txt(Vector2(cell.end.x - 22, cell.position.y + 18), "▲", 14, Color(0.5, 1.0, 0.6))
 		if int(e["n"]) > 1:
 			_txt(Vector2(cell.position.x, cell.end.y - 8), "×%d" % int(e["n"]), 14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_RIGHT, cell.size.x - 6)
 		if bool(e.get("worn", false)):
@@ -2351,10 +2388,11 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 		_draw_bag_ask(s)
 		return
 	var rc2: Color = RARITY_COL.get(str(sel["rarity"]), Color(0.9, 0.95, 1.0))
-	var big := _icon(str(sel["icon"]))
+	var big := gear_tex(sel["g"]) if sel.has("g") else _icon(str(sel["icon"]))
+	_round(self, Rect2(d.position.x + 12, d.position.y + 12, 88, 88), Color(rc2.r * 0.18, rc2.g * 0.18, rc2.b * 0.22, 0.9), Color(rc2, 0.6), 10)
 	if big:
-		draw_texture_rect(big, Rect2(d.position.x + 14, d.position.y + 14, 84, 84), false)
-	_txt(d.position + Vector2(108, 40), str(sel["name"]), 18, rc2, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
+		draw_texture_rect(big, Rect2(d.position.x + 15, d.position.y + 15, 82, 82), false, gear_tint(sel["g"]) if sel.has("g") else Color.WHITE)
+	_txt(d.position + Vector2(108, 40), str(sel["name"]), 18 if str(sel["name"]).length() < 26 else 15, rc2, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
 	var kind := str(sel["kind"])
 	var kl: String = {"POTION": "Konsumsi", "MATERIAL": "Bahan", "GEAR": "Perlengkapan", "SPACE": "Space Ring", "ETHER": "Konsumsi", "ELIXIR": "Konsumsi", "TONIC": "Konsumsi", "SCROLL": "Konsumsi"}.get(kind, kind)
 	var sub := Bridge.t(kl)
@@ -2368,13 +2406,13 @@ func _draw_bag(s: Vector2, r: Rect2) -> void:
 	var y := d.position.y + 122
 	var desc := str(sel["desc"])
 	if kind == "GEAR":
-		desc = "Lv %d" % int(sel["lv"])
-		if int(sel["atk"]) > 0:
-			desc += "   ATK +%d" % int(sel["atk"])
-		if int(sel["def"]) > 0:
-			desc += "   DEF +%d" % int(sel["def"])
+		var gd: Dictionary = sel["g"]
+		_txt(d.position + Vector2(108, 88), "Lv %d" % int(sel["lv"]), 13, Color(1, 1, 1, 0.85))
 		if not bool(sel["usable"]):
-			desc += "\n" + Bridge.t("Tidak bisa dipakai job/level ini")
+			_txt(d.position + Vector2(160, 88), Bridge.t("Khusus") + ": " + str(gd["job"]) if str(gd.get("job", "")) != "" else Bridge.t("Level belum cukup"), 13, Color(1.0, 0.55, 0.5), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 168)
+		desc = ""
+		var low := 184.0 if Bridge.ring_tier() > 0 and not bool(sel["worn"]) else 134.0
+		charwin.item_card(Rect2(d.position.x, d.position.y + 106, d.size.x, d.size.y - 106 - low), gd, _bag_slot_of(str(sel["id"])))
 	elif str(sel["kind"]) in CONSUM:
 		desc += "\n" + Bridge.t("Jeda pakai 3 detik.")
 	draw_multiline_string(_font, Vector2(d.position.x + 14, y), desc, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 28, _fs(13), 5, Color(1, 1, 1, 0.82))
@@ -2533,6 +2571,9 @@ func _bag_press(s: Vector2, p: Vector2) -> void:
 			bag_ask = {"text": "%s +%d slot?\n%s G" % [Bridge.t("Perluas tas"), int(Bridge.session.get("bagStep", 20)), _fmt_num(cost)], "do": func():
 				main.call("bag_upgrade")
 				_bag_swap_done()}
+		return
+	if _bag_opt_rect(s).has_point(p):
+		main.call("optimize_gear")
 		return
 	if _bag_pick_rect(s).has_point(p):
 		bag_pick = not bag_pick
@@ -3131,7 +3172,8 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 				_pill(orc, Bridge.t(str(opts[k][1])), on)
 		_txt(Vector2(r.position.x + 24, r.end.y - 38), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
 		# kredit aset (wajib untuk CC BY)
-		_txt(Vector2(r.position.x + 24, r.end.y - 16), "Credits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0) · Creatures: Grab3D (CC0) · Characters: VRoid samples (CC0)", 11, Color(1, 1, 1, 0.45))
+		_txt(Vector2(r.position.x + 24, r.end.y - 24), "Credits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0) · Creatures: Grab3D (CC0) · Characters: VRoid samples (CC0)", 11, Color(1, 1, 1, 0.45))
+		_txt(Vector2(r.position.x + 24, r.end.y - 9), "Weapons (CC BY 4.0, modified): The Oakeshott Institute, Lisov1k, Artem Goyko, For Everall, Zeyad Hamed, captanpro111, Red_Ilya, tboiston · Poly Haven, Quaternius (CC0)", 11, Color(1, 1, 1, 0.45))
 	elif panel == "event":
 		_txt(r.position + Vector2(20, 34), Bridge.t("EVENT · Hadiah Login Harian"), 22, GOLD)
 		var ev: Dictionary = main.call("event_state")
@@ -3399,10 +3441,9 @@ func _draw_doll(s: Vector2, picked: String) -> void:
 		var has := not g.is_empty()
 		var rc: Color = RARITY_COL.get(str(g.get("rarity", "COMMON")), Color(0.6, 0.7, 0.8)) if has else Color(0.45, 0.55, 0.65)
 		_glass_box(sr, rc, picked == slot)
-		var icn := Bridge.gear_icon(gid) if has else ""
-		var it := _icon((icn if icn != "" else Bridge.slot_icon(slot)) + "_g")
+		var it := gear_tex(g) if has else _icon(Bridge.slot_icon(slot) + "_g")
 		if it:
-			draw_texture_rect(it, sr.grow(-sr.size.x * 0.13), false, Color(1, 1, 1, 0.95 if has else 0.20))
+			draw_texture_rect(it, sr.grow(-sr.size.x * (0.06 if has else 0.13)), false, gear_tint(g) if has else Color(1, 1, 1, 0.20))
 		if slot == "WINGS" and not bool(Bridge.session.get("god", false)):
 			_draw_lock(sr.get_center())
 		elif slot == "SHIELD" and not has and main.call("two_handed"):

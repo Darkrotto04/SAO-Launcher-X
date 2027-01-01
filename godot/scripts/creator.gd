@@ -29,15 +29,23 @@ func _look() -> Dictionary:
 	return {"hair": _hex("hair"), "skin": _hex("skin"), "eye": _hex("eye"), "outfit": _hex("outfit"),
 		"style": str(idx.get("style", "SHORT")), "gender": str(idx.get("gender", "MALE")), "race": str(idx.get("race", "HUMAN")),
 		"eyeStyle": str(idx.get("eyeStyle", "ROUND")), "expression": str(idx.get("expression", "NEUTRAL")), "face": str(idx.get("face", "OVAL")),
-		"body": str(idx.get("body", "IDEAL")), "tallness": str(idx.get("tallness", "MEDIUM")), "beard": str(idx.get("beard", "NONE"))}
+		"body": str(idx.get("body", "IDEAL")), "tallness": str(idx.get("tallness", "MEDIUM")), "beard": str(idx.get("beard", "NONE")),
+		"top": str(idx.get("top", "DEFAULT")), "bottom": str(idx.get("bottom", "DEFAULT")), "bottomCol": "" if int(idx.get("bottomCol", -1)) < 0 else str((opts.get("outfit", [""]) as Array)[clampi(int(idx["bottomCol"]), 0, (opts.get("outfit", [""]) as Array).size() - 1)])}
 
 func _apply() -> void:
 	if model_root:
 		LookScript.apply(model_root, _look(), str(Bridge.session.get("cls", "")))
 		LookScript.set_helm(model_root, false)
+	_undress()
+
+## Di tab PAKAIAN zirah, senjata, dan perisai disembunyikan supaya model bajunya terlihat.
+func _undress() -> void:
+	if model_root and model_root.has_meta("vroid"):
+		(model_root.get_meta("vroid") as Node).call("plain", tab == "outfit")
 
 func _set_tab(t: String) -> void:
 	tab = t
+	_undress()
 	# wajah & rambut: kamera mendekat ke kepala
 	if (t == "face" or t == "hair") and model_root and model_root.has_meta("vroid"):
 		dist = 1.25 if t == "face" else 1.9
@@ -102,9 +110,15 @@ func _draw_ui() -> void:
 			y = _section(pr, y + 8, Bridge.t("Warna rambut"))
 			y = _swatches(pr, y, "hair")
 		"outfit":
-			y = _section(pr, y, Bridge.t("Warna pakaian (jubah)"))
-			y = _swatches(pr, y, "outfit")
-			ui.draw_string(f, Vector2(pr.position.x + 20, y + 24), Bridge.t("Bentuk zirah, helm dan senjata mengikuti perlengkapan yang dipakai."), HORIZONTAL_ALIGNMENT_LEFT, pr.size.x - 40, 14, Color(1, 1, 1, 0.6))
+			y = _section(pr, y, Bridge.t("Atasan"))
+			y = _chips(pr, y, opts.get("tops", []), "top")
+			y = _section(pr, y + 4, Bridge.t("Bawahan dan terusan"))
+			y = _chips(pr, y, _bottoms(), "bottom")
+			y = _section(pr, y + 4, Bridge.t("Warna atasan dan jubah"))
+			y = _swatches(pr, y, "outfit", 8, 42.0)
+			if str(idx.get("bottom", "DEFAULT")) != "DEFAULT":
+				y = _section(pr, y + 4, Bridge.t("Warna bawahan"))
+				y = _swatches(pr, y, "bottomCol", 8, 42.0)
 	# tombol bawah
 	var bw := (pr.size.x - 45) * 0.5
 	var cancel := Rect2(pr.position.x + 15, pr.end.y - 64, bw, 50)
@@ -131,6 +145,13 @@ func _styles() -> Array:
 		return all
 	return all.filter(func(e): return str(e.get("id", "")) != "TWIN_TAILS")
 
+## Rok dan terusan hanya untuk perempuan.
+func _bottoms() -> Array:
+	var all: Array = opts.get("bottoms", [])
+	if str(idx.get("gender", "MALE")) == "FEMALE":
+		return all
+	return all.filter(func(e): return not (str(e.get("id", "")).contains("SKIRT") or str(e.get("id", "")).contains("DRESS")))
+
 func _chips(pr: Rect2, y: float, list: Array, key: String, cols := 3) -> float:
 	var w := (pr.size.x - 30 - (cols - 1) * 8) / cols
 	for i in list.size():
@@ -140,10 +161,9 @@ func _chips(pr: Rect2, y: float, list: Array, key: String, cols := 3) -> float:
 		_hits.append([r, key, str(e.get("id", ""))])
 	return y + int(ceil(float(list.size()) / cols)) * 50
 
-func _swatches(pr: Rect2, y: float, key: String) -> float:
-	var l: Array = opts.get(key, [])
-	var per := 6
-	var d := minf(56.0, (pr.size.x - 40) / per - 10)
+func _swatches(pr: Rect2, y: float, key: String, per := 6, big := 56.0) -> float:
+	var l: Array = opts.get("outfit" if key == "bottomCol" else key, [])
+	var d := minf(big, (pr.size.x - 40) / per - 10)
 	for i in l.size():
 		var c := Vector2(pr.position.x + 20 + d * 0.5 + (i % per) * (d + 10), y + d * 0.5 + (i / per) * (d + 10))
 		var col := Color.html(str(l[i]))
@@ -176,10 +196,10 @@ func _tap(action: String, v) -> void:
 			Bridge.exit_world("")
 		"save":
 			_save()
-		"skin", "eye", "hair", "outfit":
+		"skin", "eye", "hair", "outfit", "bottomCol":
 			idx[action] = int(v)
 			_apply()
-		"style", "gender", "race", "eyeStyle", "expression", "face", "body", "tallness", "beard":
+		"style", "gender", "race", "eyeStyle", "expression", "face", "body", "tallness", "beard", "top", "bottom":
 			idx[action] = str(v)
 			if action == "gender":
 				# kumis/jenggot hanya laki-laki, gaya kuncir dua hanya perempuan
@@ -187,6 +207,8 @@ func _tap(action: String, v) -> void:
 					idx["beard"] = "NONE"
 				elif str(idx.get("style", "")) == "TWIN_TAILS":
 					idx["style"] = "PONYTAIL"
+				if str(v) != "FEMALE" and (str(idx.get("bottom", "")).contains("SKIRT") or str(idx.get("bottom", "")).contains("DRESS")):
+					idx["bottom"] = "DEFAULT"
 			_apply()
 			_set_tab(tab)
 

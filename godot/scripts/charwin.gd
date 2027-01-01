@@ -134,28 +134,31 @@ func _draw_stats(a: Rect2, p: Node3D) -> void:
 		_button(Rect2(r.end.x - 142, by, 42, bh), "−", "sub", k, "ghost", n > 0, 22)
 		_button(Rect2(r.end.x - 96, by, 42, bh), "+", "add", k, "gold" if left() > 0 else "ghost", left() > 0, 22)
 		_button(Rect2(r.end.x - 50, by, 44, bh), "+5", "add5", k, "ghost", left() > 0, 15)
-	# angka hasil
+	# grafik enam atribut, lalu angka hasil di bawahnya
 	var rx := x + lw + 16
 	var rw := a.end.x - rx
-	var dh := (bot - top) / ROWS.size()
+	var gh := (bot - top) * 0.58
+	h._round(h, Rect2(rx, top, rw, gh - 8), Color(0.05, 0.09, 0.17, 0.75), Color(0.6, 0.85, 1.0, 0.25), 12)
+	_radar(Rect2(rx, top, rw, gh - 8), main.call("derive", {}), now, nxt, mx)
+	var ry0 := top + gh
+	var dh := (bot - ry0) / 4.0
+	var cw := (rw - 8) * 0.5
 	for i in ROWS.size():
 		var row: Array = ROWS[i]
 		var k2: String = row[0]
-		var r2 := Rect2(rx, top + i * dh, rw, dh - 5)
+		var r2 := Rect2(rx + (i % 2) * (cw + 8), ry0 + (i / 2) * dh, cw, dh - 5)
 		h.draw_rect(r2, Color(0.06, 0.10, 0.18, 0.6))
 		h.draw_rect(Rect2(r2.position, Vector2(3, r2.size.y)), row[2])
 		var ty := r2.position.y + r2.size.y * 0.5 + 6
-		h._txt(Vector2(rx + 12, ty), Bridge.t(row[1]), 14, Color(1, 1, 1, 0.75))
+		h._txt(Vector2(r2.position.x + 10, ty), Bridge.t(row[1]), 12, Color(1, 1, 1, 0.75))
 		var d: float = float(nxt[k2]) - float(now[k2])
 		var changed := absf(d) > 0.0001
 		var val := _fmt(k2, nxt[k2])
-		if k2 in ["atk", "def"]:
-			var bf := float(p.call("buff_sum", k2))
-			if bf > 0.0:
-				val = "%s  (+%d%%)" % [val, roundi(bf * 100.0)]
-		h._txt(Vector2(rx, ty + 1), val, 17, GREEN if changed else Color(1, 1, 1), HORIZONTAL_ALIGNMENT_RIGHT, rw - (86 if changed else 12))
 		if changed:
-			h._txt(Vector2(rx, ty), _diff(k2, d), 13, GREEN, HORIZONTAL_ALIGNMENT_RIGHT, rw - 10)
+			val += " (%s)" % _diff(k2, d)
+		elif k2 in ["atk", "def"] and float(p.call("buff_sum", k2)) > 0.0:
+			val += " (+%d%%)" % roundi(float(p.call("buff_sum", k2)) * 100.0)
+		h._txt(Vector2(r2.position.x, ty + 1), val, 15, GREEN if changed else Color(1, 1, 1), HORIZONTAL_ALIGNMENT_RIGHT, cw - 8)
 	# baris aksi
 	var ay := a.end.y - 50
 	if ask_reset:
@@ -175,6 +178,139 @@ func _draw_stats(a: Rect2, p: Node3D) -> void:
 	_button(Rect2(bx + (bw + 8) * 2, ay, bw, 44), Bridge.t("SIMPAN POIN"), "save", null, "green", dirty)
 	_button(Rect2(bx + (bw + 8) * 3, ay, bw, 44), Bridge.t("RESET POIN"), "reset", null, "ghost", int(Bridge.session.get("pointsUsed", 0)) > 0 and not dirty)
 	_button(Rect2(bx + (bw + 8) * 4, ay, bw, 44), "OPTIMIZE ▲%d" % upgrades() if upgrades() > 0 else "OPTIMIZE", "opt", null, "gold", upgrades() > 0)
+
+## Barang di tas lebih baik daripada yang dipakai di slotnya (penanda ▲ di kotak TAS).
+func bag_up(e: Dictionary) -> bool:
+	if not e.has("g") or bool(e.get("worn", false)) or not bool(e.get("usable", true)):
+		return false
+	var sl := _slot_for(e["g"])
+	return int(e["g"].get("score", 0)) > int((h._gear_def(str((main.call("worn") as Dictionary).get(sl, ""))) as Dictionary).get("score", 0)) and not (sl == "SHIELD" and main.call("two_handed"))
+
+## Nilai kekuatan gabungan untuk perbandingan cepat.
+func power(v: Dictionary) -> int:
+	return int(float(v["atk"]) * 2.0 + float(v["def"]) * 1.6 + float(v["hp"]) * 0.12 + float(v["mp"]) * 0.06 + float(v["crit"]) * 400.0 + float(v["dodge"]) * 300.0)
+
+## Grafik radar: biru = atribut dasar, emas = dengan perlengkapan, hijau = setelah poin dibagikan.
+func _radar(r: Rect2, bare: Dictionary, now: Dictionary, nxt: Dictionary, mx: float) -> void:
+	var c := r.get_center() + Vector2(0, 8)
+	var rad := minf(r.size.y * 0.5 - 34.0, r.size.x * 0.5 - 74.0)
+	var at := func(i: int, t: float) -> Vector2:
+		var an := -PI * 0.5 + i * TAU / 6.0
+		return c + Vector2(cos(an), sin(an)) * rad * t
+	# akar (pangkat 0,6) supaya atribut kecil tetap terlihat di samping atribut utama
+	var len := func(v: float) -> float: return maxf(0.06, pow(clampf(v / mx, 0.0, 1.0), 0.6))
+	for ring in 4:
+		var pts := PackedVector2Array()
+		for i in 7:
+			pts.append(at.call(i % 6, (ring + 1) / 4.0))
+		if ring == 3:
+			h.draw_colored_polygon(pts.slice(0, 6), Color(0.10, 0.18, 0.32, 0.55))
+		h.draw_polyline(pts, Color(0.6, 0.85, 1.0, 0.45 if ring == 3 else 0.16), 1.6 if ring == 3 else 1.0, true)
+	for i in 6:
+		h.draw_line(c, at.call(i, 1.0), Color(0.6, 0.85, 1.0, 0.16), 1.0, true)
+	var shape := func(v: Dictionary, col: Color, fill: float) -> void:
+		var pts := PackedVector2Array()
+		for i in 6:
+			pts.append(at.call(i, len.call(float(v[KEYS[i]]))))
+		h.draw_colored_polygon(pts, Color(col, fill))
+		pts.append(pts[0])
+		h.draw_polyline(pts, col, 2.0, true)
+	if not add.is_empty():
+		shape.call(nxt, GREEN, 0.18)
+	shape.call(now, GOLD, 0.26)
+	shape.call(bare, Color(0.35, 0.70, 1.0), 0.30)
+	for i in 6:
+		var k: String = KEYS[i]
+		var col: Color = INFO[k][2]
+		h.draw_circle(at.call(i, len.call(float(nxt[k]))), 4.0, col)
+		var q: Vector2 = at.call(i, 1.0)
+		var al := HORIZONTAL_ALIGNMENT_CENTER if i in [0, 3] else HORIZONTAL_ALIGNMENT_LEFT if i < 3 else HORIZONTAL_ALIGNMENT_RIGHT
+		var bx := q.x - 60.0 if i in [0, 3] else q.x + 9.0 if i < 3 else q.x - 129.0
+		var by := q.y - 9.0 if i == 0 else q.y + 20.0 if i == 3 else q.y + 5.0
+		h._txt(Vector2(bx, by), "%s %d" % [k, int(nxt[k])], 14, col.lightened(0.25), al, 120)
+	h._txt(Vector2(r.position.x + 12, r.position.y + 20), Bridge.t("KEKUATAN"), 10, DIM)
+	h._txt(Vector2(r.position.x + 12, r.position.y + 42), h._fmt_num(power(nxt)), 20, GOLD)
+	h.draw_rect(Rect2(r.position.x + 12, r.end.y - 30, 10, 4), Color(0.35, 0.70, 1.0))
+	h._txt(Vector2(r.position.x + 26, r.end.y - 24), Bridge.t("Dasar"), 10, DIM)
+	h.draw_rect(Rect2(r.position.x + 12, r.end.y - 15, 10, 4), GOLD)
+	h._txt(Vector2(r.position.x + 26, r.end.y - 9), Bridge.t("+ perlengkapan"), 10, DIM)
+
+## Slot yang akan diisi [g] bila dipakai: cincin mengisi tempat kosong dulu.
+func _slot_for(g: Dictionary) -> String:
+	var sl := str(g.get("slot", ""))
+	var eq: Dictionary = main.call("worn")
+	if sl == "RING" and str(eq.get("RING", "")) != "" and str(eq.get("RING2", "")) == "":
+		return "RING2"
+	return sl
+
+## Panel keterangan barang di TAS: deskripsi, status, dan (bila belum dipakai) selisihnya dengan yang sedang dipakai.
+func item_card(r: Rect2, g: Dictionary, worn_slot: String) -> void:
+	var x := r.position.x + 14
+	var w := r.size.x - 28
+	var y := r.position.y
+	var eq: Dictionary = main.call("worn")
+	var slot := worn_slot if worn_slot != "" else _slot_for(g)
+	var cur: Dictionary = h._gear_def(str(eq.get(slot, ""))) if worn_slot == "" else {}
+	var desc := str(g.get("desc", ""))
+	if desc != "":
+		var fs: int = h._fs(12)
+		h.draw_multiline_string(h._font, Vector2(x, y + 12), desc, HORIZONTAL_ALIGNMENT_LEFT, w, fs, 4, Color(0.80, 0.88, 0.98, 0.85))
+		y += minf(4.0, ceilf(h._font.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y / (h._font.get_height(fs)))) * h._font.get_height(fs) + 8
+	var half := 2 if slot == "SHIELD" and str(g.get("slot", "")) == "WEAPON" else 1
+	var chalf := 2 if slot == "SHIELD" and str(cur.get("slot", "")) == "WEAPON" else 1
+	var rows := []
+	for k in ["atk", "def"] + KEYS:
+		var va := _raw_stat(cur, k) / chalf
+		var vb := _raw_stat(g, k) / half
+		if va != 0 or vb != 0:
+			rows.append([k.to_upper(), va, vb, INFO[k][2] if k in KEYS else Color(1.0, 0.6, 0.45) if k == "atk" else Color(0.6, 0.8, 1.0)])
+	h._txt(Vector2(x, y + 14), Bridge.t("STATUS BARANG"), 11, GOLD)
+	if worn_slot == "":
+		var vs := Bridge.t("slot ini masih kosong") if cur.is_empty() else Bridge.t("dibanding") + " " + str(cur.get("name", ""))
+		h._txt(Vector2(x + 110, y + 14), vs, 11, h.RARITY_COL.get(str(cur.get("rarity", "")), DIM), HORIZONTAL_ALIGNMENT_RIGHT, w - 110)
+	else:
+		h._txt(Vector2(x + 110, y + 14), Bridge.t("SEDANG DIPAKAI"), 11, GREEN, HORIZONTAL_ALIGNMENT_RIGHT, w - 110)
+	y += 20
+	var e2 := eq.duplicate()
+	var tot := []
+	if worn_slot == "":
+		e2[slot] = str(g["id"])
+		if slot == "WEAPON" and (int(g.get("hands", 0)) == 2 or str(eq.get("SHIELD", "")) == str(g["id"])):
+			e2.erase("SHIELD")
+	else:
+		e2.erase(slot)
+	var n1: Dictionary = main.call("derive", eq)
+	var n2: Dictionary = main.call("derive", e2)
+	if worn_slot == "":
+		for rr in ROWS:
+			if absf(float(n2[rr[0]]) - float(n1[rr[0]])) > 0.0005:
+				tot.append([Bridge.t(rr[1]), _diff(rr[0], float(n2[rr[0]]) - float(n1[rr[0]])), float(n2[rr[0]]) > float(n1[rr[0]])])
+	var left := r.end.y - y
+	var need := rows.size() + (tot.size() + 1) / 2 + (1 if not tot.is_empty() else 0)
+	var st := clampf(left / maxf(need, 1.0), 15.0, 25.0)
+	for q in rows:
+		h.draw_rect(Rect2(x, y + 1, w, st - 3), Color(1, 1, 1, 0.04))
+		h.draw_rect(Rect2(x, y + 1, 3, st - 3), q[3])
+		var ty := y + st * 0.5 + 5
+		h._txt(Vector2(x + 12, ty), q[0], 13, Color(1, 1, 1, 0.8))
+		var dv := int(q[2]) - int(q[1])
+		var cmp := worn_slot == "" and dv != 0
+		h._txt(Vector2(x, ty), "+%d" % int(q[2]), 15, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_RIGHT, w - (78 if worn_slot == "" else 12))
+		if worn_slot == "":
+			h._txt(Vector2(x, ty), ("▲ +%d" % dv if dv > 0 else "▼ −%d" % -dv) if cmp else "=", 13, GREEN if dv > 0 else RED if dv < 0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, w - 8)
+		y += st
+	if not tot.is_empty() and y + st * 1.5 < r.end.y:
+		h._txt(Vector2(x, y + 14), Bridge.t("JIKA DIPAKAI"), 11, GOLD)
+		var dp := power(n2) - power(n1)
+		h._txt(Vector2(x, y + 14), Bridge.t("KEKUATAN") + " %+d" % dp, 12, GREEN if dp > 0 else RED if dp < 0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, w - 4)
+		y += 20
+		for i in tot.size():
+			var cx := x + (i % 2) * (w * 0.5 + 4)
+			var ty2 := y + (i / 2) * 19.0 + 13
+			if ty2 > r.end.y:
+				break
+			h._txt(Vector2(cx, ty2), tot[i][0], 12, DIM)
+			h._txt(Vector2(cx, ty2), tot[i][1], 13, GREEN if tot[i][2] else RED, HORIZONTAL_ALIGNMENT_RIGHT, w * 0.5 - 8)
 
 ## Banyaknya slot yang punya barang lebih baik di tas.
 func upgrades() -> int:
@@ -274,11 +410,10 @@ func _draw_compare(a: Rect2, p: Node3D, slot: String) -> void:
 		var on := str(g["id"]) == pick
 		var ok := bool(g.get("usable", true))
 		h._round(h, r, Color(rc.r * 0.22 + 0.03, rc.g * 0.22 + 0.05, rc.b * 0.24 + 0.08, 0.9 if on else 0.55), Color(rc.r, rc.g, rc.b, 0.95 if on else 0.35), 10, 2 if on else 1)
-		var gk := Bridge.gear_icon(str(g["id"]))
-		var ic: Texture2D = h._icon((gk if gk != "" else Bridge.slot_icon(slot)) + "_g")
+		var ic: Texture2D = h.gear_tex(g)
 		var iz := minf(44.0, r.size.y - 8)
 		if ic:
-			h.draw_texture_rect(ic, Rect2(r.position.x + 6, r.position.y + (r.size.y - iz) * 0.5, iz, iz), false, Color(1, 1, 1, 1.0 if ok else 0.35))
+			h.draw_texture_rect(ic, Rect2(r.position.x + 6, r.position.y + (r.size.y - iz) * 0.5, iz, iz), false, Color(h.gear_tint(g), 1.0 if ok else 0.35))
 		h._txt(r.position + Vector2(iz + 14, r.size.y * 0.5 - 3), str(g.get("name", "")), 15, rc if ok else Color(0.6, 0.6, 0.6), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - iz - 100)
 		h._txt(r.position + Vector2(iz + 14, r.size.y * 0.5 + 15), "Lv%d%s%s" % [int(g.get("lv", 1)), "  ATK %d" % int(g["atk"]) if int(g.get("atk", 0)) > 0 else "", "  DEF %d" % int(g["def"]) if int(g.get("def", 0)) > 0 else ""], 11, DIM)
 		var tag := ""

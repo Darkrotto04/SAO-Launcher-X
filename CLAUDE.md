@@ -453,6 +453,22 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
   Results are shown by the window itself (`desk.note`), because HUD toasts are hidden behind it. `desk.send` queues one action while the launcher is busy, ignores double taps and recovers after a timeout (`failed`).
   Warehouse multi-select works both ways (`marks` = bag, `lmarks` = warehouse; op `take` with `items`). Owned gear in a shop shows USE. Starter gear (`ClassStarter.ids`) has no sell price, because it is given again for free.
 
+## Item names, realistic weapons, item card, clothes (since v1.0.188)
+
+- Names: `GearNames` (`Character.kt`) gives all 520 tiered items their own name: first word by tier and quality (26 words: Watu ... Naga ... Nirwana), last word shifted per item type, e.g. "Legendary Nagapuspa Sword".
+  Ids are unchanged. Kinds of tiered gear are guessed from the id only (`ItemDef.key()`), never from the name. Description = type, lore of the first word, material. Classic items have hand-made names with the same ids.
+- The first word also decides the look: `weapons.gd` `NAMED` (same order as `GearNames.FIRST`; keep both in sync), `name_index(id)` 0-25. Weapon shape = `FORMS[node][index % size]`, colour = `NAMED`.
+  Armour: `Armor.tone_of` = "RARITY#THEME#MOTIF" (colour and one of 7 engravings in the shader), `Armor.helm_of` = helmet model for Swordsman and Knight.
+- Realistic weapons `godot/weapons/R_*` are made by `tools/make_weapons.py` (sources and licences in `CREDITS.txt`; CC BY names are also shown in the 3D settings panel): length 1 along +Y, grip at the origin, `_a` = colour + metal in alpha, `_n` = normal + roughness in blue.
+  The `.import` files are committed (VRAM compression). `REAL_SHADER` tints only the metal. Keris blades are built in `_own`.
+- Grip: `DEF` and `SET` hold the grip just below the guard. A greatsword slides in the hand (`vroid._retarget`): right hand below the guard when calm, low on the handle when both hands swing.
+- `thumbs.gd`: item pictures are rendered from the real 3D model (weapon, shield, helmet, armour, ...), once per item; `hud.gear_tex(g)` falls back to the 2D icon, `gear_tint(g)` colours that icon.
+- Bag: OPTIMIZE button; `charwin.item_card` = description, item stats, and for items that are not worn the difference to the worn item plus the change of the character. Session `gear[].desc`.
+- Status window: radar chart of the six attributes (`charwin._radar`; blue = base, gold = with gear, green = with unsaved points) and a power value (`power`).
+- Basic clothes: `outfit.gd`, `TopStyle` / `BottomStyle` / `bottomColor` in `AvatarLook` (pref `clothes`, look keys `top`, `bottom`, `bottomCol`), editor tab PAKAIAN. Skirts and dresses for women only. Garments are cut from the body skin mesh;
+  the edge is computed per pixel from the rest position. Skirts get the leg capsules each frame (`Outfit.legs`) so legs do not poke through, and always have leggings under them.
+- Portrait `VERSION` is 6.
+
 ## Last released
 
 - v1.0.187 (2027-01-01): **Models hold the worn weapon, dual swords and greatswords, Black Knight with 2 classes, dungeon-style labyrinths with keys and a boss door, tiered class scrolls, branch skills with summons, automatic gathering, trade window fixed and reworked, twelve equipment slots with eye toggles, character beside the bag, NPC button on the area map.** See the section above.

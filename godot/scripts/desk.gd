@@ -363,7 +363,14 @@ func _button(ci: CanvasItem, reg: String, r: Rect2, label: String, id: String, a
 	if on:
 		(_hits[reg] as Array).append([Rect2(r.position + off, r.size), id, arg])
 
+func redraw() -> void:
+	for c in [_ca, _cn, _cl, _cb, self]:
+		if c and is_instance_valid(c):
+			c.queue_redraw()
+
 func _icon_of(e: Dictionary) -> Texture2D:
+	if str(e.get("k")) == "GEAR" and str(e.get("icon", "")) != "":
+		return hud.call("gear_tex", e)
 	var nm := str(e.get("icon", ""))
 	if str(e.get("k")) == "GOLD":
 		nm = "menu_mall"
@@ -381,7 +388,7 @@ func _cell_icon(ci: CanvasItem, r: Rect2, e: Dictionary, count := true) -> void:
 	_box(ci, r, Color(c.r * 0.20, c.g * 0.20, c.b * 0.24, 0.96), Color(c, 0.75), 9, 2)
 	var t := _icon_of(e)
 	if t:
-		ci.draw_texture_rect(t, r.grow(-r.size.x * 0.11), false)
+		ci.draw_texture_rect(t, r.grow(-r.size.x * (0.05 if str(e.get("k")) == "GEAR" else 0.11)), false, hud.call("gear_tint", e) if str(e.get("k")) == "GEAR" else Color.WHITE)
 	if count and int(e.get("n", 1)) > 1:
 		_t(ci, Vector2(r.position.x + 3, r.end.y - 6), "×%d" % int(e["n"]), 13, Color(1, 1, 1), r.size.x - 8, 2)
 

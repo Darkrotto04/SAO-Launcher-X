@@ -92,6 +92,8 @@ void fragment() {
 	}
 	// kulit yang selalu tertutup baju hitam pekat di tekstur: jangan sampai menembus pada badan ramping
 	if (mode == 4 && max(a.r, max(a.g, a.b)) < 0.004) discard;
+	// pakaian terbuka (tanktop, tanpa lengan): bagian hitam itu diberi warna kulit
+	if (mode == 5 && UV.y < 0.38) c = mix(vec3(0.97, 0.79, 0.70), a.rgb, smoothstep(0.30, 0.90, a.r));
 	ALBEDO = c * tint * 0.94;
 	ROUGHNESS = 1.0;
 	%s
@@ -503,6 +505,7 @@ func apply_look(lk: Dictionary) -> void:
 					m = _mat(base, "cut", 1, hair)
 			if m:
 				(mi as MeshInstance3D).set_surface_override_material(i, m)
+	_dress(lk, outfit, female)
 	_make_hair(str(lk.get("style", "SHORT")), hair, race)
 	_race_parts(race, female, hair, skin_t)
 	if cape:
@@ -524,6 +527,53 @@ func apply_look(lk: Dictionary) -> void:
 	_retarget()
 	if not _gear_args.is_empty() and not _armor_sig.ends_with("|" + body_type):
 		callv("set_gear", _gear_args)      # zirah dipotong ulang mengikuti badan baru
+
+const Outfit = preload("res://scripts/outfit.gd")
+var _clothes: Array = []
+var _skirt_mat: ShaderMaterial = null
+
+## Model pakaian dasar (outfit.gd). Atasan dan bawahan bawaan disembunyikan, bentuknya tetap ada untuk memotong zirah.
+func _dress(lk: Dictionary, outfit: Color, female: bool) -> void:
+	for n in _clothes:
+		if is_instance_valid(n):
+			n.free()
+	_clothes.clear()
+	_skirt_mat = null
+	var top := str(lk.get("top", "DEFAULT"))
+	var bottom := str(lk.get("bottom", "DEFAULT"))
+	if not female and bottom in Outfit.SKIRTS:
+		bottom = "TROUSERS"
+	if top == "DEFAULT" and bottom == "DEFAULT":
+		return
+	var body: MeshInstance3D = null
+	for n in avatar.find_children("Body", "MeshInstance3D", true, false):
+		body = n
+	if body == null:
+		return
+	var has_bottoms := false
+	for i in body.mesh.get_surface_count():
+		has_bottoms = has_bottoms or str(body.mesh.surface_get_material(i).resource_name) == "Bottoms"
+	# gaun bawaan tidak punya bawahan terpisah: atasan saja butuh pasangan, begitu juga sebaliknya
+	if bottom == "DEFAULT" and not has_bottoms:
+		bottom = "SKIRT" if female else "TROUSERS"
+	if top == "DEFAULT" and not has_bottoms:
+		top = "LONG"
+	var no_top := top != "DEFAULT" or bottom in ["DRESS", "LONG_DRESS"]
+	var gone := ShaderMaterial.new()
+	gone.shader = _shader("hide")
+	for i in body.mesh.get_surface_count():
+		var nm := str(body.mesh.surface_get_material(i).resource_name)
+		if nm == "Tops" and no_top or nm == "Bottoms" and bottom != "DEFAULT":
+			body.set_surface_override_material(i, gone)
+		elif nm == "BodySkin" and no_top:
+			(body.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("mode", 5)
+	var c2 := Look.col(lk.get("bottomCol", ""), outfit.darkened(0.35) if outfit.get_luminance() > 0.22 else Color("3a4152"))
+	_clothes = Outfit.make(_built + "|" + body_type, sk, body, top, bottom, outfit.lightened(0.06), c2)
+	for c in _clothes:
+		if c.name == "Cloth_Skirt":
+			_skirt_mat = c.material_override
+	if no_top:
+		_gear_mats.append(_clothes[0].material_override)
 
 var body_type := "IDEAL"
 var hip_add := 0.0          # tambahan lebar pinggul untuk sabuk zirah
@@ -762,12 +812,22 @@ func set_gear(gl: Dictionary, hidden: Array, style := "") -> void:
 			helm_on = true
 	_helm = 0.0
 	if helm_on:
-		_helm = {"sallet": 0.10, "hood": 0.085, "tiara": 0.0}.get(str(Armor.HELM.get(style if style != "" else cls, "wing")), 0.115)
+		_helm = {"sallet": 0.10, "hood": 0.085, "tiara": 0.0}.get(Armor.helm_of(style if style != "" else cls, str(gl.get("id:HEAD", ""))), 0.115)
 	if hat and gl.has("HEAD") and not hidden.has("HEAD"):
 		_helm = HAT_Y + 0.02
 	for m in _sway:
 		(m as ShaderMaterial).set_shader_parameter("brim", 1.0 if hat else 0.0)
 		(m as ShaderMaterial).set_shader_parameter("helm", _helm)
+## Baju dasar saja: zirah, senjata, dan perisai tidak ditampilkan (editor tampilan).
+func plain(on: bool) -> void:
+	for p in _armor:
+		for n in _armor[p]:
+			if is_instance_valid(n):
+				(n as Node3D).visible = not on
+	vanish = on
+	sheath = 1.0 if on else 0.0
+	sheath_goal = sheath
+
 var _helm := 0.0
 const HAT_Y := 0.095      # letak topi penyihir di atas tulang kepala (m)
 
@@ -799,6 +859,8 @@ func _process(delta: float) -> void:
 		_acc = 0.0
 	sheath = move_toward(sheath, 1.0 if stowed else sheath_goal, delta * (7.0 if not stowed and sheath_goal < sheath else 3.0))
 	_retarget()
+	if _skirt_mat:
+		Outfit.legs(_skirt_mat, sk, maxf(hip_add, 0.0) * 0.5)
 	# rambut & jubah tertinggal saat bergerak
 	var p := global_position
 	if _last != Vector3.INF and delta > 0.0:
@@ -1017,6 +1079,10 @@ func _retarget() -> void:
 		var palm := hand * Vector3((-0.075 if i == 0 else 0.075), -0.026, 0.004)
 		var b := src.get_bone_global_pose(_slot_bone[i]).basis.orthonormalized()
 		slot.transform = Transform3D(b.scaled(Vector3.ONE * src_scale * (0.70 if i == 0 else 0.74) * _grip), palm * _scale)
+	# pedang besar: saat tidak diayunkan dua tangan, tangan kanan menggenggam tepat di bawah pelindung
+	for c in slot_r.get_children():
+		if c.name == "2H_Sword":
+			(c as Node3D).position = Vector3(0, -float(LEFT_GRIP["2H_Sword"]) * 1.25 * (1.0 - _two), 0)
 	if show_arms:
 		# pajangan: bilah miring ke bawah-luar, tongkat tegak, supaya bentuk senjata terlihat penuh
 		for i in 2:

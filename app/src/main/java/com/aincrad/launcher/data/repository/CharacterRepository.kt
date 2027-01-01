@@ -1423,6 +1423,7 @@ class CharacterRepository(context: Context) {
             prefs[KEY_BODY] = look.body.name
             prefs[KEY_BODY_HEIGHT] = look.bodyHeight.name
             prefs[KEY_BEARD] = look.beard.name
+            prefs[KEY_CLOTHES] = "${look.top.name},${look.bottom.name},${look.bottomColor}"
             prefs[KEY_CREATED] = true
         }
     }
@@ -1516,6 +1517,9 @@ class CharacterRepository(context: Context) {
                 body = com.aincrad.launcher.domain.model.BodyType.entries.firstOrNull { it.name == prefs[KEY_BODY] } ?: com.aincrad.launcher.domain.model.BodyType.IDEAL,
                 bodyHeight = com.aincrad.launcher.domain.model.BodyHeight.entries.firstOrNull { it.name == prefs[KEY_BODY_HEIGHT] } ?: com.aincrad.launcher.domain.model.BodyHeight.MEDIUM,
                 beard = com.aincrad.launcher.domain.model.Beard.entries.firstOrNull { it.name == prefs[KEY_BEARD] } ?: com.aincrad.launcher.domain.model.Beard.NONE,
+                top = com.aincrad.launcher.domain.model.TopStyle.entries.firstOrNull { it.name == prefs[KEY_CLOTHES]?.split(",")?.getOrNull(0) } ?: com.aincrad.launcher.domain.model.TopStyle.DEFAULT,
+                bottom = com.aincrad.launcher.domain.model.BottomStyle.entries.firstOrNull { it.name == prefs[KEY_CLOTHES]?.split(",")?.getOrNull(1) } ?: com.aincrad.launcher.domain.model.BottomStyle.DEFAULT,
+                bottomColor = prefs[KEY_CLOTHES]?.split(",")?.getOrNull(2)?.toIntOrNull() ?: -1,
             ),
             hasCreatedCharacter = prefs[KEY_CREATED] ?: false,
             bag = decodeBag(prefs),
@@ -1687,6 +1691,7 @@ class CharacterRepository(context: Context) {
         val KEY_BODY = stringPreferencesKey("body_type")
         val KEY_BODY_HEIGHT = stringPreferencesKey("body_height")
         val KEY_BEARD = stringPreferencesKey("beard")
+        val KEY_CLOTHES = stringPreferencesKey("clothes")
         val KEY_MOUNT = stringPreferencesKey("active_mount")
         val KEY_CLASS_RANK = intPreferencesKey("class_rank")
         val KEY_CLASS_BRANCH = stringPreferencesKey("class_branch")

@@ -11,6 +11,41 @@ const METAL := {
 	"EPIC": [Color("7a55c4"), Color("e6c25a"), 0.15], "LEGENDARY": [Color("e0a63a"), Color("fff2c9"), 0.3],
 	"MYTH": [Color("a8242e"), Color("ffcf5a"), 0.5], "GOD": [Color("f0ecdf"), Color("ffd24a"), 0.8],
 }
+const Weapons = preload("res://scripts/weapons.gd")
+## Kunci warna satu barang: "KELANGKAAN#WARNA#MOTIF". Warna mengikuti nama barang (Weapons.NAMED), motif ukirannya 0-6.
+static func tone(look: Dictionary, slot: String) -> String:
+	var r := str(look.get(slot, "COMMON"))
+	var id := str(look.get("id:" + slot, ""))
+	return tone_of(id, r)
+
+static func tone_of(id: String, r: String) -> String:
+	if id == "":
+		return r
+	var ni := Weapons.name_index(id)
+	return "%s#%s#%d" % [r, Weapons.theme_of(id, r) if ni >= 0 or WORDED.call(id) else "", (ni if ni >= 0 else absi(id.hash())) % 7]
+
+static var WORDED := func(id: String) -> bool:
+	for w in Weapons.WORDS:
+		if id.contains(w[0]):
+			return true
+	return false
+
+static func metal(r: String) -> Array:
+	var b: Array = METAL.get(r.get_slice("#", 0), METAL["COMMON"])
+	var th := r.get_slice("#", 1) if r.contains("#") else ""
+	if th == "":
+		return b
+	var t := Weapons.colors(th)
+	return [Color.html(t[0]), Color.html(t[2]) if Color.html(t[2]).get_luminance() > 0.35 else Color.html(t[1]), b[2]]
+
+## Bentuk helm menurut kelas; kelas berhelm besi punya beberapa model.
+static func helm_of(cls: String, id := "") -> String:
+	var base := str(HELM.get(cls, "wing"))
+	var ni := Weapons.name_index(id)
+	if ni >= 0 and base in ["sallet", "wing"]:
+		return ["sallet", "wing", "feather", "horn"][(ni + (1 if base == "wing" else 0)) % 4]
+	return base
+
 const HELM := {"KNIGHT": "sallet", "SWORDSMAN": "wing", "ARCHER": "feather", "ASSASSIN": "hood", "CLERIC": "tiara", "MAGE": "hat", "TANK": "sallet", "FIGHTER": "wing", "RANGER": "feather"}
 
 const CODE := """
@@ -22,8 +57,40 @@ uniform float glow = 0.0;
 uniform float cloth = 0.0;
 uniform float trim_w = 0.012;
 uniform float lame = 0.0;
+uniform int motif = 0;
 varying float e;
 void vertex() { e = COLOR.r * 0.255; }
+// ukiran pelat: 1 kawung, 2 sisik, 3 parang, 4 paku keling, 5 ceplok bintang, 6 garis tegak. UV dalam meter.
+float carve(vec2 p) {
+	if (motif == 1) {
+		vec2 c = fract(p / 0.034) - 0.5;
+		float a = length(c - vec2(0.25, 0.25)), b = length(c + vec2(0.25, 0.25)), d = length(c - vec2(0.25, -0.25)), f = length(c - vec2(-0.25, 0.25));
+		return smoothstep(0.035, 0.0, abs(min(min(a, b), min(d, f)) - 0.20));
+	}
+	if (motif == 2) {
+		vec2 q = p / vec2(0.022, 0.018);
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		vec2 c = fract(q) - vec2(0.5, 1.0);
+		return smoothstep(0.10, 0.0, abs(length(c * vec2(1.0, 0.9)) - 0.52));
+	}
+	if (motif == 3) {
+		float k = fract((p.x + p.y * 1.1) / 0.045);
+		float w = 0.14 * sin((p.x - p.y) / 0.0062);
+		return smoothstep(0.10, 0.02, abs(k - 0.5 + w * 0.5));
+	}
+	if (motif == 4) {
+		vec2 c = (fract(p / 0.026) - 0.5) * 0.026;
+		return smoothstep(0.0048, 0.0030, length(c));
+	}
+	if (motif == 5) {
+		vec2 c = fract(p / 0.040) - 0.5;
+		float r = length(c), a = atan(c.y, c.x);
+		return smoothstep(0.05, 0.0, abs(r - 0.24 - 0.10 * cos(a * 8.0)));
+	}
+	if (motif == 6)
+		return smoothstep(0.16, 0.04, abs(fract(p.x / 0.020) - 0.5));
+	return 0.0;
+}
 void fragment() {
 	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	float up = n.y * 0.5 + 0.5;
@@ -34,7 +101,9 @@ void fragment() {
 		float f = fract((e - trim_w) / lame);
 		shade *= mix(0.55, 1.0, smoothstep(0.0, 0.14, f)) * mix(1.12, 1.0, smoothstep(0.14, 0.5, f));
 	}
-	vec3 c = base * shade;
+	float mk = motif > 0 && is_trim < 0.5 ? carve(UV) * (1.0 - 0.4 * cloth) * smoothstep(trim_w, trim_w + 0.006, e) : 0.0;
+	base = mix(base, trim, mk * 0.55);
+	vec3 c = base * shade * (1.0 + 0.10 * mk);
 	float sp = pow(max(dot(n, normalize(vec3(-0.35, 0.62, 0.70))), 0.0), 22.0) + 0.45 * pow(max(dot(n, normalize(vec3(0.75, 0.15, 0.45))), 0.0), 14.0);
 	c += mix(vec3(0.62), base, 0.35) * sp * (1.0 - cloth) * 0.75;
 	c += base * pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0) * 0.30;
@@ -54,7 +123,7 @@ static func mat(r: String, cloth := 0.0, trim_w := 0.012, lame := 0.0) -> Shader
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = CODE
-	var c: Array = METAL.get(r, METAL["COMMON"])
+	var c := metal(r)
 	var m := ShaderMaterial.new()
 	m.shader = _shader
 	m.set_shader_parameter("plate", (c[0] as Color).darkened(0.35) if cloth > 0.5 else c[0])
@@ -63,6 +132,7 @@ static func mat(r: String, cloth := 0.0, trim_w := 0.012, lame := 0.0) -> Shader
 	m.set_shader_parameter("cloth", cloth)
 	m.set_shader_parameter("trim_w", trim_w)
 	m.set_shader_parameter("lame", lame)
+	m.set_shader_parameter("motif", int(r.get_slice("#", 2)) if r.contains("#") else 0)
 	return m
 
 static func _enc(e: float) -> Color:
@@ -105,6 +175,7 @@ static func shell(key: String, sk: Skeleton3D, mi: MeshInstance3D, part: String)
 	var P := PackedVector3Array()
 	var N := PackedVector3Array()
 	var C := PackedColorArray()
+	var T := PackedVector2Array()
 	var B := PackedInt32Array()
 	var W := PackedFloat32Array()
 	var I := PackedInt32Array()
@@ -161,6 +232,10 @@ static func shell(key: String, sk: Skeleton3D, mi: MeshInstance3D, part: String)
 					P.append(p + n * off)
 					N.append(n)
 					C.append(_enc(maxf(float(edge.call(p)), 0.0)))
+					match part:
+						"ARMOR": T.append(Vector2(p.x if absf(n.z) > 0.35 else signf(p.x) * 0.16 + p.z, p.y))
+						"GLOVES": T.append(Vector2(p.x, atan2(p.y - elbow.y, p.z - elbow.z) * 0.045))
+						_: T.append(Vector2(atan2(p.x - signf(p.x) * foot.x, p.z - foot.z) * 0.055, p.y))
 					for w in 4:
 						B.append(bn[i * 4 + w])
 						W.append(wt[i * 4 + w])
@@ -172,6 +247,7 @@ static func shell(key: String, sk: Skeleton3D, mi: MeshInstance3D, part: String)
 		arr[Mesh.ARRAY_VERTEX] = P
 		arr[Mesh.ARRAY_NORMAL] = N
 		arr[Mesh.ARRAY_COLOR] = C
+		arr[Mesh.ARRAY_TEX_UV] = T
 		arr[Mesh.ARRAY_BONES] = B
 		arr[Mesh.ARRAY_WEIGHTS] = W
 		arr[Mesh.ARRAY_INDEX] = I
@@ -194,6 +270,8 @@ static func surf(key: String, nu: int, nv: int, f: Callable, flip := false) -> A
 		for i in nu + 1:
 			var r: Array = f.call(float(i) / nu, float(j) / nv)
 			st.set_color(_enc(r[1]))
+			var q0: Vector3 = r[0]
+			st.set_uv(Vector2(atan2(q0.x, q0.z) * maxf(Vector2(q0.x, q0.z).length(), 0.04), q0.y))
 			st.add_vertex(r[0])
 	for j in nv:
 		for i in nu:
@@ -220,7 +298,7 @@ static func _add(p: Node3D, mesh: Mesh, m: Material, xf := Transform3D.IDENTITY)
 
 static func _gem(r: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	var c: Color = {"COMMON": Color("7fb0c8"), "RARE": Color("3fc3ff"), "EPIC": Color("d36bff"), "LEGENDARY": Color("ff5a3c"), "MYTH": Color("ffb03c"), "GOD": Color("6ff0ff")}.get(r, Color.WHITE)
+	var c: Color = {"COMMON": Color("7fb0c8"), "RARE": Color("3fc3ff"), "EPIC": Color("d36bff"), "LEGENDARY": Color("ff5a3c"), "MYTH": Color("ffb03c"), "GOD": Color("6ff0ff")}.get(r.get_slice("#", 0), Color.WHITE)
 	m.albedo_color = c
 	m.emission_enabled = true
 	m.emission = c
@@ -251,6 +329,14 @@ static func _dome(key: String, rad: Vector3, th: Callable, flare := 0.0, back :=
 		p.z -= back * bk * bk
 		return [p, (1.0 - v) * tm * rad.x])
 
+## Jambul dan bulu: warna hiasan barangnya, lebih terang dari pelat.
+static func _plume(r: String) -> ShaderMaterial:
+	var m := mat("MYTH" if r.get_slice("#", 0) in ["COMMON", "RARE", "GOD"] else r, 1.0, 0.0)
+	if r.contains("#"):
+		m.set_shader_parameter("plate", (metal(r)[1] as Color).darkened(0.1))
+	m.set_shader_parameter("motif", 0)
+	return m
+
 static func helm(style: String, r: String, at: Node3D) -> void:
 	var m := mat(r, 0.0, 0.011)
 	match style:
@@ -268,8 +354,8 @@ static func helm(style: String, r: String, at: Node3D) -> void:
 				var hh := 0.012 + 0.085 * sin(minf(u * 1.25 + 0.12, 1.0) * PI * 0.5) * (1.0 - 0.25 * u)
 				var rr := 0.138 + hh * v
 				var z := sin(t) * rr - 0.05 * u * u * v
-				return [HC + Vector3(sin(u * 9.0 + v * 2.0) * 0.004 * v, cos(t) * rr, z), 0.05 + 0.1 * v]), mat("MYTH" if r in ["COMMON", "RARE", "GOD"] else r, 1.0, 0.0))
-		"wing", "feather":
+				return [HC + Vector3(sin(u * 9.0 + v * 2.0) * 0.004 * v, cos(t) * rr, z), 0.05 + 0.1 * v]), _plume(r))
+		"wing", "feather", "horn":
 			_add(at, _dome("half", Vector3(0.118, 0.124, 0.131), func(p: float) -> float:
 				return 60.0 + 34.0 * smoothstep(20.0, 80.0, p) + 10.0 * smoothstep(110.0, 180.0, p), 0.03), m)
 			_add(at, _ball(0.013), _gem(r), Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1.5, 0.7)), HC + Vector3(0, 0.072, 0.113)))
@@ -284,10 +370,17 @@ static func helm(style: String, r: String, at: Node3D) -> void:
 							var dir := Vector2(-cos(ang), sin(ang))
 							var c := dir * ln * u + Vector2(-dir.y, dir.x) * (w + 0.018 * sin(u * PI) * 0.6)
 							return [HC + Vector3(sd * (0.121 + 0.028 * u * u + k * 0.002), 0.018 + c.y - k * 0.006, 0.02 + c.x), 0.0 if v != 0.5 else 0.03], sd > 0.0), m)
+			elif style == "horn":
+				for sd in [-1.0, 1.0]:
+					_add(at, surf("horn%d" % int(sd), 10, 12, func(u: float, v: float) -> Array:
+						var a := u * TAU
+						var rr := 0.021 * pow(1.0 - v, 0.8) + 0.001
+						var c := Vector3(sd * (0.108 + 0.085 * sin(v * 1.9)), 0.045 + 0.13 * v * v, 0.02 + 0.03 * v)
+						return [HC + c + Vector3(cos(a) * rr * (1.0 - v * 0.5), sin(a) * rr, sin(a) * rr * 0.2 + cos(a) * rr * 0.4), 0.0 if fmod(v * 12.0, 3.0) < 1.0 else 0.04], sd > 0.0), m)
 			else:
 				_add(at, surf("feather", 14, 2, func(u: float, v: float) -> Array:
 					var w := 0.026 * sin(pow(u, 0.6) * PI) * (v - 0.5) * 2.0
-					return [HC + Vector3(-0.108 - 0.03 * u, 0.035 + 0.16 * u - 0.10 * u * u + w * 0.7, 0.01 - 0.24 * u + w * 0.4), 0.06 if v != 0.5 else 0.0]), mat("MYTH" if r != "MYTH" else "RARE", 1.0, 0.012))
+					return [HC + Vector3(-0.108 - 0.03 * u, 0.035 + 0.16 * u - 0.10 * u * u + w * 0.7, 0.01 - 0.24 * u + w * 0.4), 0.06 if v != 0.5 else 0.0]), _plume(r))
 		"hood":
 			_add(at, _dome("hood", Vector3(0.128, 0.136, 0.140), func(p: float) -> float:
 				return 50.0 + 34.0 * smoothstep(0.0, 42.0, p) + 62.0 * smoothstep(40.0, 66.0, p), 0.05, 0.045), mat(r, 1.0, 0.010))
@@ -315,7 +408,7 @@ static func pauldron(r: String, sd: float, at: Node3D, size: float, cloth: bool)
 			var rr := (0.083 - k * 0.010) * lerpf(0.55 if k == 0 else 0.90, 1.0, bulge) + 0.006 * v * v
 			var ed := minf(minf(u, 1.0 - u) * 0.30, (1.0 - v) * 0.055)
 			return [Vector3(sd * x, cos(a) * rr + 0.004, sin(a) * rr) * size, ed], sd > 0.0), m)
-	if int({"EPIC": 1, "LEGENDARY": 1, "MYTH": 1, "GOD": 1}.get(r, 0)) == 1 and not cloth:
+	if int({"EPIC": 1, "LEGENDARY": 1, "MYTH": 1, "GOD": 1}.get(r.get_slice("#", 0), 0)) == 1 and not cloth:
 		var c := CylinderMesh.new()
 		c.top_radius = 0.0
 		c.bottom_radius = 0.017 * size
@@ -338,7 +431,7 @@ static func make(v: Node3D, sk: Skeleton3D, key: String, look: Dictionary, cls: 
 		var slot: String = "ARMOR" if part in ["PAULDRON", "GLOVES"] and not look.has("hands") else part      # NPC: ikut zirah
 		if not look.has(slot):
 			continue
-		var r := str(look[slot])
+		var r := tone(look, slot)
 		var nodes := []
 		if part in ["ARMOR", "GLOVES", "BOOTS"] and body:
 			var sm := shell(key, sk, body, part)
@@ -354,7 +447,7 @@ static func make(v: Node3D, sk: Skeleton3D, key: String, look: Dictionary, cls: 
 				nodes.append(mi)
 		match part:
 			"HEAD":
-				var st := str(HELM.get(cls, "wing"))
+				var st := helm_of(cls, str(look.get("id:HEAD", "")))
 				if st != "hat":
 					var at := _at(sk, "C_Head")
 					helm(st, r, at)

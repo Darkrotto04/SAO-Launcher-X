@@ -16,6 +16,8 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Atasan": "Top", "Bawahan dan terusan": "Bottom and dresses", "Warna atasan dan jubah": "Top and cape colour", "Warna bawahan": "Bottom colour",
+	"KEKUATAN": "POWER", "Dasar": "Base", "+ perlengkapan": "+ gear", "STATUS BARANG": "ITEM STATS", "slot ini masih kosong": "this slot is empty", "dibanding": "compared with", "JIKA DIPAKAI": "IF EQUIPPED", "Level belum cukup": "Level too low",
 	"TITIPKAN": "STORE",
 	"Barang ini tidak laku dijual": "This item cannot be sold",
 	"Kurang %s": "%s short",
@@ -1359,7 +1361,9 @@ func _ready() -> void:
 			"genders": [{"id": "MALE", "label": "Pria"}, {"id": "FEMALE", "label": "Wanita"}], "races": [], "raceFree": false,
 			"bodies": [{"id": "SLIM", "label": "Langsing"}, {"id": "IDEAL", "label": "Ideal"}, {"id": "MUSCULAR", "label": "Kekar"}, {"id": "CHUBBY", "label": "Agak gemuk"}, {"id": "FAT", "label": "Gemuk"}],
 			"heights": [{"id": "SHORT", "label": "Pendek"}, {"id": "MEDIUM", "label": "Sedang"}, {"id": "TALL", "label": "Tinggi"}],
-			"beards": [{"id": "NONE", "label": "Tanpa"}, {"id": "MUSTACHE", "label": "Kumis"}, {"id": "GOATEE", "label": "Janggut tipis"}, {"id": "STUBBLE", "label": "Brewok tipis"}, {"id": "FULL", "label": "Jenggot penuh"}, {"id": "LONG", "label": "Jenggot panjang"}]}
+			"tops": [{"id": "DEFAULT", "label": "Bawaan"}, {"id": "TANK", "label": "Tanktop"}, {"id": "SLEEVELESS", "label": "Tanpa lengan"}, {"id": "SHORT", "label": "Lengan pendek"}, {"id": "LONG", "label": "Lengan panjang"}],
+				"bottoms": [{"id": "DEFAULT", "label": "Bawaan"}, {"id": "TROUSERS", "label": "Celana panjang"}, {"id": "SHORTS", "label": "Celana pendek"}, {"id": "SKIRT", "label": "Rok pendek"}, {"id": "LONG_SKIRT", "label": "Rok panjang"}, {"id": "DRESS", "label": "Terusan pendek"}, {"id": "LONG_DRESS", "label": "Terusan panjang"}],
+				"beards": [{"id": "NONE", "label": "Tanpa"}, {"id": "MUSTACHE", "label": "Kumis"}, {"id": "GOATEE", "label": "Janggut tipis"}, {"id": "STUBBLE", "label": "Brewok tipis"}, {"id": "FULL", "label": "Jenggot penuh"}, {"id": "LONG", "label": "Jenggot panjang"}]}
 	lang = str(session.get("lang", "id"))
 	var st = JSON.parse_string(str(session.get("w3d", "{}")))
 	if typeof(st) == TYPE_DICTIONARY:

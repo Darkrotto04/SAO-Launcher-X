@@ -41,6 +41,8 @@ object World3dSession {
             .put("style", l.hairStyle.name).put("gender", l.gender.name).put("race", l.race.name).put("hood", l.mageHood)
             .put("eyeStyle", l.eyeStyle.name).put("expression", l.expression.name).put("face", l.faceShape.name)
             .put("body", l.body.name).put("tallness", l.bodyHeight.name).put("beard", l.beard.name)
+            .put("top", l.top.name).put("bottom", l.bottom.name)
+            .put("bottomCol", com.aincrad.launcher.domain.model.AvatarPalette.outfit.getOrNull(l.bottomColor)?.let { String.format("%06X", it and 0xFFFFFF) } ?: "")
     }
 
     private fun basicLevel(c: CharacterState) = SkillTree.levelOf(c, SkillTree.of(c.charClass).first { it.basic })
@@ -188,7 +190,7 @@ object World3dSession {
                 c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(500).forEach { it ->
                     val usable = c.canUse(it) && c.level >= it.requiredLevel
                     arr.put(org.json.JSONObject().put("id", it.id).put("name", com.aincrad.launcher.ui.i18n.tr(it.nameFor(c.charClass))).put("slot", it.slot.name).put("icon", it.iconFor(c.charClass)).put("hands", if (it.twoHanded()) 2 else if (it.offhandSword()) 1 else 0)
-                        .put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
+                        .put("desc", com.aincrad.launcher.ui.i18n.tr(it.description)).put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
                         .put("sell", it.sellPrice).put("usable", usable).put("score", it.scoreFor(c)).put("job", if (c.canUse(it)) "" else it.jobLabel())
                         .put("st", org.json.JSONObject().also { b -> it.bonus.forEach { (st, v) -> b.put(st.name, v) } }))
                 }

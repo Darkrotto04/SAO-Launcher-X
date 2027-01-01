@@ -9,7 +9,8 @@ enum class WeaponKind { SWORD, AXE, MACE, DAGGER, WHIP, STAFF, BOW }
 enum class OffhandKind { SHIELD, ORB, QUIVER }
 enum class ArmorWeight { ROBE, LIGHT, MEDIUM, HEAVY }
 
-private fun ItemDef.key() = (id + " " + name).lowercase()
+/** Gear bertingkat ditebak dari id saja: nama dirinya ("Nagapuspa") bisa kebetulan memuat kata kunci jenis lain. */
+private fun ItemDef.key() = (if (tier > 0) id else "$id $name").lowercase()
 
 fun ItemDef.weaponKind(): WeaponKind {
     val k = key()
@@ -110,7 +111,7 @@ fun ItemDef.iconKey(): String {
                 else -> "helm"
             }
         }
-        EquipSlot.BOOTS -> if (has("greaves", "iron", "besi", "obsidian", "steel", "baja", "blackreef") || (id.startsWith("g") && tier >= 3)) "greaves" else "boots"
+        EquipSlot.BOOTS -> if (has("greaves", "iron", "besi", "obsidian", "steel", "baja", "blackreef") || (id.startsWith("g") && tier >= 2)) "greaves" else "boots"
         EquipSlot.PAULDRON -> "pauldron"
         EquipSlot.GLOVES -> "gauntlet"
         EquipSlot.EARRING -> "earring"

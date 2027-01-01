@@ -107,6 +107,13 @@ enum class BodyHeight(val label: String) { SHORT("Pendek"), MEDIUM("Sedang"), TA
 
 enum class Beard(val label: String) { NONE("Tanpa"), MUSTACHE("Kumis"), GOATEE("Janggut tipis"), STUBBLE("Brewok tipis"), FULL("Jenggot penuh"), LONG("Jenggot panjang") }
 
+/** Model pakaian dasar (model 3D: godot/scripts/outfit.gd). DEFAULT = baju bawaan. Rok dan terusan hanya untuk perempuan. */
+enum class TopStyle(val label: String) { DEFAULT("Bawaan"), TANK("Tanktop"), SLEEVELESS("Tanpa lengan"), SHORT("Lengan pendek"), LONG("Lengan panjang") }
+
+enum class BottomStyle(val label: String) {
+    DEFAULT("Bawaan"), TROUSERS("Celana panjang"), SHORTS("Celana pendek"), SKIRT("Rok pendek"), LONG_SKIRT("Rok panjang"), DRESS("Terusan pendek"), LONG_DRESS("Terusan panjang")
+}
+
 /** Palet warna yang bisa dipilih (ARGB). */
 object AvatarPalette {
     val hair = listOf(
@@ -137,6 +144,10 @@ data class AvatarLook(
     val body: BodyType = BodyType.IDEAL,
     val bodyHeight: BodyHeight = BodyHeight.MEDIUM,
     val beard: Beard = Beard.NONE,
+    val top: TopStyle = TopStyle.DEFAULT,
+    val bottom: BottomStyle = BottomStyle.DEFAULT,
+    /** Warna bawahan (indeks [AvatarPalette.outfit]); -1 = menyesuaikan warna atasan. */
+    val bottomColor: Int = -1,
     /** Khusus Mage: false = topi penyihir, true = jubah bertudung. */
     val mageHood: Boolean = false,
     /**

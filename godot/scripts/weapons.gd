@@ -6,12 +6,90 @@ extends RefCounted
 const DIR := "res://weapons/"
 ## nama → [skala agar panjangnya pas (m), letak genggaman dari ujung bawah (bagian panjang)]
 const DEF := {
-	"Sword": [1.15, 0.10], "Sword_2": [1.15, 0.10], "Sword_3": [1.1, 0.12], "Sword_Golden": [1.2, 0.10], "Katana": [1.25, 0.14], "ShortSword": [0.95, 0.12],
+	"Sword": [1.15, 0.18], "Sword_2": [1.15, 0.18], "Sword_3": [1.1, 0.20], "Sword_Golden": [1.2, 0.13], "Katana": [1.25, 0.14], "ShortSword": [0.95, 0.22],
 	"Claymore": [1.75, 0.14], "Sword_Big": [1.7, 0.13], "Sword_Big2": [1.65, 0.13], "Axe": [1.2, 0.30], "Axe_Double": [1.35, 0.28], "Axe_Small": [0.85, 0.25],
-	"Hammer_Double": [1.3, 0.28], "Hammer_Small": [0.95, 0.25], "Scythe": [1.75, 0.38], "Spear": [2.1, 0.40], "Dagger": [0.55, 0.16], "Dagger_2": [0.6, 0.16],
+	"Hammer_Double": [1.3, 0.28], "Hammer_Small": [0.95, 0.25], "Scythe": [1.75, 0.38], "Spear": [2.1, 0.40], "Dagger": [0.55, 0.22], "Dagger_2": [0.6, 0.27],
 	"Bow_Evil": [1.35, 0.5], "Bow_Golden": [1.35, 0.5], "Bow_Wooden": [1.3, 0.5], "Bow_Wooden2": [1.3, 0.5],
 	"Shield_Celtic_Golden": [0.95, 0.5], "Shield_Heater": [0.95, 0.5], "Shield_Heater_2": [0.95, 0.5], "Shield_Round": [0.85, 0.5], "Shield_Round_2": [0.85, 0.5],
 }
+## Model nyata (tools/make_weapons.py): panjang 1 searah +Y, genggaman di titik asal. nama → kali panjang bentuk.
+const REAL := {"R_Arming": 1.0, "R_Estoc": 1.08, "R_Katana": 1.08, "R_Zwei": 1.0, "R_Dagger": 1.0, "R_Mace": 1.0, "R_Hammer": 1.0, "R_Axe": 1.0, "R_Axe_Nordic": 1.0,
+	"R_Axe_War": 1.0, "R_Staff": 1.0, "R_Bow": 1.0, "R_Kite": 1.0, "R_Round": 1.0}
+## Logam diwarnai menurut tema; kayu, kulit, dan lilitan gagang memakai warna aslinya. Pantulan langit dibuat di shader,
+## karena pantulan lingkungan dimatikan di dunia luar.
+const REAL_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D tex_n : filter_linear_mipmap_anisotropic;
+uniform vec3 metal_col : source_color = vec3(0.6);
+uniform vec3 edge_col : source_color = vec3(0.9);
+uniform vec3 glow : source_color = vec3(0.0);
+uniform float glow_amt = 0.0;
+uniform float keep = 0.35;
+uniform vec3 dye : source_color = vec3(0.5);
+uniform float dye_amt = 0.0;
+void fragment() {
+	vec4 a = texture(tex_a, UV);
+	vec3 n = texture(tex_n, UV).rgb;
+	float m = smoothstep(0.25, 0.75, a.a);
+	float l = dot(a.rgb, vec3(0.33));
+	vec3 tinted = mix(metal_col * l * 1.7, edge_col, smoothstep(0.55, 1.0, l) * 0.55);
+	vec3 rest = mix(a.rgb, dye * l * 2.4, dye_amt);
+	vec3 c = mix(rest, mix(tinted, a.rgb, keep), m);
+	ALBEDO = c;
+	NORMAL_MAP = vec3(n.xy, 1.0);
+	NORMAL_MAP_DEPTH = 1.0;
+	ROUGHNESS = clamp(n.b, 0.22, 1.0);
+	METALLIC = m * 0.45;
+	SPECULAR = mix(0.4, 0.8, m);
+	RIM = m * 0.3;
+	RIM_TINT = 0.5;
+	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	float sky = smoothstep(-0.1, 0.9, r.y) * (1.0 - n.b * 0.7);
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+	EMISSION = c * m * sky * 0.22 + glow * glow_amt * m * (0.08 + f * 1.1 + smoothstep(0.5, 0.9, l) * 0.35);
+}
+"""
+static var _real_sh: Shader = null
+
+static func _real_mat(tex: String, theme: String) -> ShaderMaterial:
+	var k := tex + "|" + theme
+	if _mats.has(k):
+		return _mats[k]
+	if _real_sh == null:
+		_real_sh = Shader.new()
+		_real_sh.code = REAL_SHADER
+	var t: Array = colors(theme)
+	var g := Color.html(t[4])
+	var m := ShaderMaterial.new()
+	m.shader = _real_sh
+	m.set_shader_parameter("tex_a", load(DIR + tex + "_a.webp"))
+	m.set_shader_parameter("tex_n", load(DIR + tex + "_n.webp"))
+	m.set_shader_parameter("metal_col", Color.html(t[0]))
+	m.set_shader_parameter("edge_col", Color.html(t[1]))
+	m.set_shader_parameter("glow", Color(g.r, g.g, g.b))
+	m.set_shader_parameter("glow_amt", g.a * 1.6)
+	m.set_shader_parameter("keep", 0.75 if theme in ["STEEL", "IRON"] else 0.15)
+	# kayu, kulit, dan cat perisai ikut sedikit mewarnai sesuai namanya
+	m.set_shader_parameter("dye", Color.html(t[2]))
+	m.set_shader_parameter("dye_amt", 0.0 if theme in ["STEEL", "IRON"] else 0.75 if tex == "R_Kite_0" else 0.45)
+	_mats[k] = m
+	return m
+
+static func _real(n: String, theme: String, length: float) -> ArrayMesh:
+	var inst: Node3D = (load(DIR + n + ".glb") as PackedScene).instantiate()
+	var src: MeshInstance3D = inst.find_children("*", "MeshInstance3D", true, false)[0]
+	var out := ArrayMesh.new()
+	var xf := Transform3D(Basis().scaled(Vector3.ONE * length * float(REAL[n])), Vector3.ZERO)
+	for i in src.mesh.get_surface_count():
+		var st := SurfaceTool.new()
+		st.append_from(src.mesh, i, xf)
+		st.commit(out)
+		out.surface_set_material(i, _real_mat(str(src.mesh.surface_get_material(i).resource_name), theme))
+	inst.free()
+	return out
+
 ## tema: bilah, tepi terang, hiasan, gagang, pendar (alpha = kuat)
 const THEME := {
 	"STEEL": ["8f98a6", "dfe6ee", "8a6a35", "3b2a1e", "00000000"], "IRON": ["4c525c", "8b93a0", "5a4630", "2a1f18", "00000000"],
@@ -21,6 +99,29 @@ const THEME := {
 	"HONEY": ["c08a1a", "ffd24a", "2a2018", "2a1c12", "ffb42a44"], "HOLY": ["d8dce6", "ffffff", "e0b34a", "4a3a5a", "ffe9a044"],
 	"SLIME": ["3a78d8", "a8e0ff", "2a4a8a", "20305a", "4aa8ff66"],
 }
+## Barang bertingkat punya nama diri (GearNames di Kotlin): kata depannya menentukan warna logam. Urutan = urutan kata depan.
+const NAMED := {
+	"WATU": ["6f6a62", "a8a196", "5b4a38", "3a2f26", "00000000"], "TIRTA": ["6f93ad", "cfe8f5", "3f6f8f", "2b3d4a", "00000000"],
+	"JATI": ["8a6844", "c9a06a", "6b4526", "4a2f1b", "00000000"], "LEMBU": ["7d5a52", "c69a8c", "a5793a", "3a2620", "00000000"], "MACAN": ["d08a2c", "ffd28a", "2a1c14", "3a2414", "00000000"],
+	"WESI": ["5f6b78", "b9c6d3", "7f8a94", "2a2f36", "00000000"], "KIJANG": ["9a7b55", "ecd6ae", "4f6b3a", "46351f", "00000000"], "MEGA": ["9fb4cf", "f2f8ff", "6f86b8", "3b4560", "9fc8ff33"], "SURYA": ["e0a22c", "fff0a8", "c2451e", "4a2410", "ffb02a55"],
+	"GAJAH": ["55585e", "9aa0a8", "c7b48a", "2c2a2a", "00000000"], "SAMUDRA": ["1f5f9a", "8fd0f5", "d8b45a", "16283c", "2a8ae033"], "CANDRA": ["b9c2e0", "ffffff", "6f7fd0", "2a2f55", "b8c8ff55"], "NAGA": ["2f7f56", "b6f0a0", "e0b23a", "1e3a2a", "4affa066"], "AGNI": ["a82a14", "ffb04a", "3a1410", "2a0f0c", "ff5a1a77"],
+	"BAYU": ["4f9f9a", "d0fff4", "e6efe8", "24403e", "6affe033"], "KENCANA": ["d9a93a", "fff3bf", "8a1f2a", "4a1c20", "00000000"], "BAJRA": ["4a55c0", "ffe86a", "c9ccd8", "20244a", "8a9aff66"], "GARUDA": ["c8641e", "ffe0a0", "f0c24a", "4a1f14", "ff9a2a55"], "KALA": ["2a2130", "a06bff", "5a1f3a", "141018", "8a3aff77"], "MAHAMERU": ["e6e8f0", "ffffff", "4fa8d8", "3a4a66", "c8f0ff77"],
+	"KARTIKA": ["33407a", "e8ecff", "d8c27a", "1a2048", "9ab0ff66"], "KUMALA": ["c04a7a", "ffd0e0", "e8c8a0", "4a1a30", "ff6aa066"], "PRAHARA": ["37505f", "a8f0ff", "8a98a8", "18242c", "4ae0ff77"], "RAJASA": ["6a2a8f", "ffe27a", "e0b23a", "2f143f", "c05aff66"], "TAKSAKA": ["3f6f1e", "e0ff5a", "2a2a14", "1c2a10", "a0ff2a77"], "NIRWANA": ["f2dfc0", "ffffff", "ff9ab8", "6a3a5a", "ffd0a088"],
+}
+const TIER_AT := [0, 2, 5, 9, 14, 20]
+const QUALITY := ["common", "rare", "epic", "legendary", "myth", "god"]
+
+## Nomor nama diri 0-25 dari id "g<tier>_<jenis>_<kualitas>", atau -1 untuk barang lain.
+static func name_index(id: String) -> int:
+	if id.length() < 6 or id[0] != "g" or not id[1].is_valid_int() or id[2] != "_":
+		return -1
+	var q := QUALITY.find(id.get_slice("_", id.get_slice_count("_") - 1))
+	var t := int(id[1])
+	return TIER_AT[t - 1] + q if q >= 0 and t >= 1 and t <= 6 else -1
+
+static func colors(theme: String) -> Array:
+	return NAMED.get(theme, THEME.get(theme, THEME["STEEL"]))
+
 static var _mats := {}
 static var _size := {}
 
@@ -28,7 +129,7 @@ static func mat(theme: String, part: String) -> StandardMaterial3D:
 	var k := theme + part
 	if _mats.has(k):
 		return _mats[k]
-	var t: Array = THEME.get(theme, THEME["STEEL"])
+	var t: Array = colors(theme)
 	var m := StandardMaterial3D.new()
 	match part:
 		"blade", "edge", "trim":
@@ -114,7 +215,9 @@ static func baked(n: String, theme: String, length: float) -> ArrayMesh:
 	if _baked.has(k):
 		return _baked[k]
 	var out := ArrayMesh.new()
-	if n.begins_with("Staff") or n.begins_with("Scepter"):
+	if REAL.has(n):
+		out = _real(n, theme, length)
+	elif n.begins_with("Staff") or n.begins_with("Scepter"):
 		out = _staff(n, theme, length)
 	elif n.right(1).is_valid_int() and not DEF.has(n):
 		out = _own(n, theme, length)
@@ -199,6 +302,38 @@ static func _staff(n: String, theme: String, length: float) -> ArrayMesh:
 					parts["blade"].append([_cyl(0.017, 0.0, ln, 6), Transform3D(Basis(Vector3(0, 0, 1), -s * ang).scaled_local(Vector3(1, 1, 0.45)), Vector3(s * 0.045, hy - 0.05, 0) + dir * ln * 0.5)])
 	return _join(parts, theme, length / ((hy + 0.3) - lo))
 
+## Bilah keris: penampang belah ketupat, tengahnya berombak lalu lurus ke ujung. [rim] = hanya jalur tajam di kedua sisi.
+static func _wavy(y0: float, ln: float, luk: float, w0: float, rim: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var N := 56
+	var sec := func(i: int) -> Array:
+		var t := i / float(N)
+		var x := sin(t * luk * PI) * 0.016 * (1.0 - t) * smoothstep(0.0, 0.12, t)
+		var w := w0 * (1.0 + 0.55 * pow(1.0 - t, 9.0)) * (1.0 - pow(t, 3.2)) + 0.0006
+		var th := 0.0062 * (1.0 - t * 0.75)
+		return [Vector3(x, y0 + t * ln, 0), w, th]
+	for i in N:
+		var a: Array = sec.call(i)
+		var b: Array = sec.call(i + 1)
+		for sz in [-1.0, 1.0]:
+			for sx in [-1.0, 1.0]:
+				var q := []
+				for e in [a, b]:
+					var c: Vector3 = e[0]
+					if rim:
+						q.append(c + Vector3(sx * e[1] * 0.68, 0, sz * e[2] * 0.36))
+						q.append(c + Vector3(sx * e[1] * 1.04, 0, 0))
+					else:
+						q.append(c + Vector3(0, 0, sz * e[2]))
+						q.append(c + Vector3(sx * e[1] * 0.70, 0, sz * e[2] * 0.30))
+				var tri := [0, 1, 2, 1, 3, 2] if sx * sz < 0.0 else [0, 2, 1, 1, 2, 3]
+				for k in tri:
+					st.set_smooth_group(-1)
+					st.add_vertex(q[k])
+	st.generate_normals()
+	return st.commit()
+
 static func _box(x: float, y: float, z: float) -> BoxMesh:
 	var b := BoxMesh.new()
 	b.size = Vector3(x, y, z)
@@ -237,6 +372,23 @@ static func _own(n: String, theme: String, length: float) -> ArrayMesh:
 						P["edge"].append([_cyl(0.015, 0.0, 0.075, 6), Transform3D(Basis(Quaternion(Vector3.UP, d)), Vector3(0, 0.57, 0) + d * 0.115)])
 			if n == "Mace1":
 				P["blade"].append([_ball(0.088), at.call(0.57)])
+		"Keris0", "Keris1", "Keris2":      # bilah berluk; 1 = luk sedikit, 2 = pedang besar
+			var lk := 7.0 if n == "Keris0" else 3.0 if n == "Keris1" else 9.0
+			var big := n == "Keris2"
+			total = 1.0
+			var gl := 0.30 if big else 0.20
+			var g0 := -0.07
+			P["grip"].append([_cyl(0.014, 0.017, gl), at.call(g0 + gl * 0.5)])
+			P["grip"].append([_ball(0.024, 0.055), Transform3D(Basis(Vector3(1, 0, 0), 0.5), Vector3(0, g0 - 0.005, 0.008))])
+			for i in 4:
+				P["trim"].append([_tor(0.0175, 0.003), at.call(g0 + gl * (0.15 + i * 0.22))])
+			P["trim"].append([_ball(0.027, 0.030), at.call(g0 + gl)])
+			var y0 := g0 + gl
+			P["blade"].append([_wavy(y0, 1.0 - 0.07 - y0, lk, 0.030 if not big else 0.034, false), Transform3D.IDENTITY])
+			P["edge"].append([_wavy(y0, 1.0 - 0.07 - y0, lk, 0.030 if not big else 0.034, true), Transform3D.IDENTITY])
+			# ganja: sayap asimetris di pangkal bilah
+			for q in [[0.045, 0.010, 0.25], [-0.036, 0.016, -0.35]]:
+				P["trim"].append([_cyl(0.011, 0.002, 0.085, 6), Transform3D(Basis(Vector3(0, 0, 1), -PI * 0.5 * signf(q[0]) + q[2]), Vector3(q[0], y0 + q[1], 0))])
 		"Rapier0":
 			total = 1.10
 			P["grip"].append([_cyl(0.013, 0.015, 0.15), at.call(0.0)])
@@ -323,7 +475,7 @@ static func _paper() -> StandardMaterial3D:
 static func _gem(theme: String) -> StandardMaterial3D:
 	var k := theme + "gem"
 	if not _mats.has(k):
-		var t: Array = THEME.get(theme, THEME["STEEL"])
+		var t: Array = colors(theme)
 		var g := Color.html(t[4])
 		var c := Color(g.r, g.g, g.b) if g.a > 0.0 else Color(0.35, 0.75, 1.0)
 		var m := StandardMaterial3D.new()
@@ -338,13 +490,13 @@ static func _gem(theme: String) -> StandardMaterial3D:
 
 ## Bentuk senjata per jenis node rig KayKit: nama node → [varian, panjang (m)]
 const FORMS := {
-	"1H_Sword": [["Sword", "Sword_2", "Sword_3", "ShortSword", "Sword_Golden"], 1.02], "1H_Sword_Offhand": [["Sword_2", "Sword", "Sword_3"], 1.0],
-	"2H_Sword": [["Claymore", "Sword_Big", "Sword_Big2"], 1.62], "1H_Axe": [["Axe", "Axe_Small"], 0.95], "1H_Axe_Offhand": [["Axe_Small", "Axe"], 0.8],
-	"2H_Axe": [["Axe_Double", "Axe"], 1.42], "1H_Hammer": [["Hammer_Small"], 0.92], "2H_Hammer": [["Hammer_Double"], 1.42], "Mace": [["Mace0", "Mace1"], 0.86], "Whip": [["Whip0"], 1.25],
-	"Orb": [["Orb0"], 0.34], "Tome_book": [["Tome0"], 0.30], "Quiver": [["Quiver0"], 0.62], "Knife": [["Dagger", "Dagger_2"], 0.52], "Knife_Offhand": [["Dagger", "Dagger_2"], 0.52],
-	"2H_Staff": [["Staff0", "Staff1", "Staff2"], 1.72], "1H_Wand": [["Scepter0", "Scepter2", "Scepter1"], 0.92], "2H_Crossbow": [["Bow_Golden", "Bow_Wooden", "Bow_Evil", "Bow_Wooden2"], 1.35],
-	"Round_Shield": [["Shield_Heater", "Shield_Heater_2", "Shield_Celtic_Golden", "Shield_Round", "Shield_Round_2"], 0.82],
-	"Barbarian_Round_Shield": [["Shield_Round_2", "Shield_Round"], 0.78], "Badge_Shield": [["Shield_Heater"], 0.8], "Rectangle_Shield": [["Shield_Heater_2"], 0.85], "Spike_Shield": [["Shield_Round"], 0.8],
+	"1H_Sword": [["R_Arming", "Sword_3", "R_Katana", "Sword_Golden", "R_Arming", "Keris0", "Keris1"], 1.02], "1H_Sword_Offhand": [["R_Arming", "Sword_3", "R_Katana", "Sword_Golden", "R_Arming", "Keris0", "Keris1"], 1.0],
+	"2H_Sword": [["R_Zwei", "Claymore", "Sword_Big", "R_Zwei", "Keris2"], 1.62], "1H_Axe": [["R_Axe", "R_Axe_Nordic", "R_Axe_War", "Axe_Double"], 0.88], "1H_Axe_Offhand": [["R_Axe", "R_Axe_Nordic"], 0.8],
+	"2H_Axe": [["R_Axe", "R_Axe_Nordic", "R_Axe_War", "Axe_Double"], 1.42], "1H_Hammer": [["Hammer_Double", "R_Hammer"], 0.86], "2H_Hammer": [["Hammer_Double", "R_Hammer"], 1.42], "Mace": [["R_Mace", "Mace1"], 0.82], "Whip": [["Whip0"], 1.25],
+	"Orb": [["Orb0"], 0.34], "Tome_book": [["Tome0"], 0.30], "Quiver": [["Quiver0"], 0.62], "Knife": [["R_Dagger", "Keris1", "Dagger", "Keris0", "Dagger_2"], 0.52], "Knife_Offhand": [["R_Dagger", "Keris1", "Dagger", "Keris0", "Dagger_2"], 0.52],
+	"2H_Staff": [["R_Staff", "Staff0", "Staff1", "Staff2"], 1.80], "1H_Wand": [["Scepter0", "Scepter2", "Scepter1"], 0.92], "2H_Crossbow": [["R_Bow", "Bow_Golden", "R_Bow", "Bow_Evil"], 1.45],
+	"Round_Shield": [["R_Kite", "R_Round", "Shield_Heater", "Shield_Celtic_Golden"], 0.86],
+	"Barbarian_Round_Shield": [["R_Round", "Shield_Round"], 0.78], "Badge_Shield": [["Shield_Heater"], 0.8], "Rectangle_Shield": [["R_Kite"], 0.9], "Spike_Shield": [["R_Round"], 0.8],
 }
 const RARITY_THEME := {"COMMON": "IRON", "RARE": "STEEL", "EPIC": "SHADOW", "LEGENDARY": "GOLD", "MYTH": "BLOOD", "GOD": "HOLY"}
 const WORDS := [["frost", "FROST"], ["ice", "FROST"], ["mirror", "FROST"], ["tide", "FROST"], ["ghost", "FROST"], ["shadow", "SHADOW"], ["dark", "SHADOW"], ["night", "SHADOW"], ["whisper", "SHADOW"],
@@ -352,6 +504,9 @@ const WORDS := [["frost", "FROST"], ["ice", "FROST"], ["mirror", "FROST"], ["tid
 	["gold", "GOLD"], ["queen", "HONEY"], ["honey", "HONEY"], ["holy", "HOLY"], ["light", "HOLY"], ["moss", "MOSS"], ["eldroot", "MOSS"], ["wood", "MOSS"], ["steel", "STEEL"]]
 
 static func theme_of(id: String, rarity: String) -> String:
+	var ni := name_index(id)
+	if ni >= 0:
+		return NAMED.keys()[ni]
 	for w in WORDS:
 		if id.contains(w[0]):
 			return w[1]
@@ -360,9 +515,12 @@ static func theme_of(id: String, rarity: String) -> String:
 ## Bentuk dari id barang: kata di id menentukan (katana, claymore, ...), selain itu tetap acak per id.
 static func form_of(node: String, id: String, icon := "") -> String:
 	if icon == "eq_rapier":
-		return "Rapier0"
+		return "R_Estoc"
 	var l: Array = FORMS[node][0]
-	for w in [["katana", "Katana"], ["claymore", "Claymore"], ["great", "Sword_Big"], ["scythe", "Scythe"], ["double", "Axe_Double"]]:
-		if id.contains(w[0]) and (w[1] in l or w[1] == "Katana" and node.begins_with("1H_Sword")):
+	var ni := name_index(id)
+	if ni >= 0:
+		return l[ni % l.size()]
+	for w in [["katana", "R_Katana"], ["claymore", "Claymore"], ["great", "R_Zwei"], ["scythe", "Scythe"], ["double", "Axe_Double"]]:
+		if id.contains(w[0]) and (w[1] in l or w[1] == "R_Katana" and node.begins_with("1H_Sword")):
 			return w[1]
 	return l[absi(id.hash()) % l.size()] if id != "" else l[0]
