@@ -76,7 +76,14 @@ object SkillTree {
 
     fun of(b: ClassBranch): List<SkillNode> = branches.getValue(b)
 
-    private val byId: Map<String, SkillNode> = (trees.values.flatten() + branches.values.flatten()).filter { !it.basic }.associateBy { it.id }
+    /** Empat skill Hidden Class, satu baris di tab sendiri. */
+    private val hiddens: Map<HiddenClass, List<SkillNode>> = HiddenClass.entries.associateWith { h ->
+        h.skills.mapIndexed { i, s -> SkillNode(s.name, h.pair.first(), i + 1, 0, s.label, skill = s) }
+    }
+
+    fun of(h: HiddenClass): List<SkillNode> = hiddens.getValue(h)
+
+    private val byId: Map<String, SkillNode> = (trees.values.flatten() + branches.values.flatten() + hiddens.values.flatten()).filter { !it.basic }.associateBy { it.id }
 
     /** Simpul menurut id; gulungan skill yang dipelajari juga bisa dinaikkan (di luar pohon, tanpa syarat jalur). */
     fun node(id: String, c: CharacterState): SkillNode? = when {
@@ -84,24 +91,24 @@ object SkillTree {
         else -> byId[id] ?: ScrollSkill.get(id)?.takeIf { !it.isJob }?.let { SkillNode(it.name, c.charClass, 1, 0, it.label, skill = it) }
     }
 
-    fun parent(n: SkillNode): SkillNode? = if (n.col <= 1) null else n.skill?.branch?.let { b -> of(b).firstOrNull { it.col == n.col - 1 } } ?: of(n.cls).firstOrNull { it.col == n.col - 1 && it.row == n.row }
+    fun parent(n: SkillNode): SkillNode? = if (n.col <= 1 || n.skill?.hidden != null) null else n.skill?.branch?.let { b -> of(b).firstOrNull { it.col == n.col - 1 } } ?: of(n.cls).firstOrNull { it.col == n.col - 1 && it.row == n.row }
 
     private fun scroll(n: SkillNode) = n.skill != null && !n.skill.isJob
 
     /** Poin untuk naik ke level [lv]: skill kelas 3 dan 4 dua kali lipat. */
     fun cost(n: SkillNode, lv: Int): Int = (if (n.passive != null) lv else lv - 1).coerceAtLeast(0) * (if (n.col >= 3) 2 else 1)
 
-    fun levelNeeded(n: SkillNode, lv: Int): Int = (if (scroll(n)) n.skill!!.level else COL_LEVEL[n.col - 1]) + (lv - 1) * 6
+    fun levelNeeded(n: SkillNode, lv: Int): Int = (if (scroll(n) || n.skill?.hidden != null) n.skill!!.level else COL_LEVEL[n.col - 1]) + (lv - 1) * 6
 
     /** Total poin yang pernah didapat: 1 per level sampai LV 100, 2 per level di atasnya, dan 5 tiap naik kelas. */
     fun earned(level: Int, rank: Int): Int =
         (level.coerceAtMost(100) - 1) + (level - 100).coerceAtLeast(0) * 2 + (rank - 1).coerceAtLeast(0) * 5
 
-    /** Poin di skill kelas yang sudah tidak dimiliki (kelas ketiga Black Knight lama) tidak dihitung, jadi kembali sendiri. */
-    fun spent(c: CharacterState): Int = c.skillTree.entries.sumOf { (id, lv) -> node(id, c)?.takeIf { (it.basic || scroll(it) || it.cls in c.gearClasses()) && (it.skill?.branch == null || it.skill.branch == c.branch) }?.let { n -> (1..lv).sumOf { cost(n, it) } } ?: 0 }
+    /** Poin di skill kelas yang sudah tidak dimiliki (Hidden Class atau cabang lain) tidak dihitung, jadi kembali sendiri. */
+    fun spent(c: CharacterState): Int = c.skillTree.entries.sumOf { (id, lv) -> node(id, c)?.takeIf { (it.basic || scroll(it) || (if (it.skill?.hidden != null) it.skill.hidden == c.hidden else it.cls in c.gearClasses())) && (it.skill?.branch == null || it.skill.branch == c.branch) }?.let { n -> (1..lv).sumOf { cost(n, it) } } ?: 0 }
 
-    /** Black Knight belajar dari 2 kelas sekaligus: seluruh poin mahir x2,5. */
-    fun pointMul(c: CharacterState): Float = if (c.isSecretClass) 2.5f else 1f
+    /** Hidden Class menambah empat skill: seluruh poin mahir x1,5. */
+    fun pointMul(c: CharacterState): Float = if (c.hidden != null) HiddenClass.POINT_MUL else 1f
 
     fun earned(c: CharacterState): Int = (earned(c.level, c.classRank) * pointMul(c)).toInt()
 
@@ -113,6 +120,7 @@ object SkillTree {
     fun open(c: CharacterState, n: SkillNode): Boolean = when {
         scroll(n) -> n.id in c.learnedScrolls
         n.basic -> n.cls == c.charClass
+        n.skill?.hidden != null -> n.skill.jobUsable(c)
         else -> n.cls in c.gearClasses() && c.classRank >= n.col && (n.skill?.branch == null || n.skill.branch == c.branch)
     }
 

@@ -53,14 +53,14 @@ object World3dSession {
         val lv = SkillTree.levelOf(c, sk)
         val p = SkillTree.power(sk, lv)
         return org.json.JSONObject()
-            .put("id", sk.name).put("name", sk.label).put("rank", sk.rank).put("job", sk.isJob).put("lvl", lv).put("fx", sk.fx).put("tier", sk.tier?.let { it.ordinal + 1 } ?: 0)
+            .put("id", sk.name).put("name", sk.label).put("rank", sk.rank).put("job", sk.isJob).put("lvl", lv).put("fx", sk.fx).put("hc", sk.hidden?.name ?: "").put("tier", sk.tier?.let { it.ordinal + 1 } ?: 0)
             .put("col", String.format("%08X", sk.element.color.toInt()))
             .put("mul", p.mul.toDouble()).put("r", p.radius.toDouble()).put("cd", p.cooldown.toDouble()).put("mp", p.mp)
             .put("n", p.targets).put("self", sk.selfCentered).put("eff", sk.effect.name).put("ev", p.effect.toDouble())
             .put("desc", com.aincrad.launcher.ui.i18n.tr(sk.description)).put("icon", sk.glyphName())
     }
 
-    /** Pohon skill untuk jendela SKILL 3D: satu tab per job (Black Knight punya beberapa) dan satu tab gulungan. */
+    /** Pohon skill untuk jendela SKILL 3D: satu tab per job (ditambah tab Hidden Class) dan satu tab gulungan. */
     private fun tree(c: CharacterState): org.json.JSONObject {
         fun node(n: SkillNode): org.json.JSONObject {
             val lv = SkillTree.levelOf(c, n)
@@ -101,6 +101,10 @@ object World3dSession {
                 }))
                 .put("nodes", org.json.JSONArray().also { a -> (SkillTree.of(cl).filter { !it.basic || cl == c.charClass } + (if (cl == c.charClass) (c.chosenBranch ?: c.branch)?.let { SkillTree.of(it) }.orEmpty() else emptyList())).forEach { a.put(node(it)) } })
                 .put("up", if (cl == c.charClass) advance(c) else org.json.JSONObject.NULL))
+        }
+        c.hidden?.let { h ->
+            tabs.put(org.json.JSONObject().put("id", "HIDDEN").put("name", h.weapon.substringBefore(' ')).put("hc", true)
+                .put("nodes", org.json.JSONArray().also { a -> SkillTree.of(h).forEach { a.put(node(it)) } }))
         }
         val scrolls = c.learnedScrolls.mapNotNull { SkillTree.node(it, c) }.sortedByDescending { it.skill?.tier?.ordinal ?: 0 }.take(16)
         if (scrolls.isNotEmpty()) tabs.put(org.json.JSONObject().put("id", "SCROLL").put("name", com.aincrad.launcher.ui.i18n.tr("Gulungan"))
@@ -158,9 +162,15 @@ object World3dSession {
             .put("basicName", com.aincrad.launcher.ui.i18n.tr(c.basicSkillName))
             .put("rank", c.classRank)
             .put("rankName", com.aincrad.launcher.ui.i18n.tr(c.jobName))
-            .put("classes", if (c.isSecretClass) c.hybridLabel else "")
-            .put("hybrid", org.json.JSONArray(if (c.isSecretClass) c.hybrid.map { it.name } else emptyList<String>()))
-            .put("dual", CharClass.SWORDSMAN in c.gearClasses()).put("duel", if (c.isSecretClass) com.aincrad.launcher.domain.model.SecretClass.duel(c.level).toDouble() else 0.0)
+            .put("classes", if (c.hidden != null) com.aincrad.launcher.ui.i18n.tr(c.rankName) else "")
+            .put("hybrid", org.json.JSONArray(c.hidden?.pair?.filter { it != c.charClass }?.map { it.name } ?: emptyList<String>()))
+            .put("hc", c.hidden?.let { h ->
+                org.json.JSONObject().put("id", h.name).put("name", c.hiddenLabel).put("epithet", com.aincrad.launcher.ui.i18n.tr(h.epithetFor(c.look.gender)))
+                    .put("weapon", h.weapon).put("prefix", com.aincrad.launcher.domain.model.HiddenClass.PREFIX + h.name.lowercase() + "_").put("col", String.format("%06X", h.color and 0xFFFFFF))
+                    .put("trait", com.aincrad.launcher.ui.i18n.tr(h.traitName)).put("traitDesc", com.aincrad.launcher.ui.i18n.tr(h.trait))
+                    .put("duel", if (h == com.aincrad.launcher.domain.model.HiddenClass.ABYSSAL) com.aincrad.launcher.domain.model.HiddenClass.duel(c.level).toDouble() else 0.0)
+            } ?: org.json.JSONObject.NULL)
+            .put("dual", CharClass.SWORDSMAN in c.gearClasses())
             .put("god", c.godTierUnlocked)
             .put("pointMul", SkillTree.pointMul(c).toDouble())
             .put("exp", c.exp)
@@ -190,12 +200,13 @@ object World3dSession {
                 // Semua perlengkapan milik pemain (yang dipakai lebih dulu)
                 val worn = c.equipped.values.toSet()
                 c.ownedItems.distinct().mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).take(500).forEach { base ->
-                    val lvUp = c.plusOf(base.id)
-                    val it = base.plus(lvUp)
+                    val code = c.codeOf(base.id)
+                    val lvUp = com.aincrad.launcher.domain.model.Forge.lv(code)
+                    val it = base.plus(code)
                     val usable = c.canUse(it) && c.level >= it.requiredLevel
-                    arr.put(org.json.JSONObject().put("id", it.id).put("name", (if (lvUp > 0) "+$lvUp " else "") + com.aincrad.launcher.ui.i18n.tr(it.nameFor(c.charClass))).put("slot", it.slot.name).put("icon", it.iconFor(c.charClass)).put("hands", if (it.twoHanded()) 2 else if (it.offhandSword()) 1 else 0)
+                    arr.put(org.json.JSONObject().put("id", it.id).put("name", EconomyDesk.madeText(code) + com.aincrad.launcher.ui.i18n.tr(it.nameFor(c.charClass))).put("slot", it.slot.name).put("icon", it.iconFor(c.charClass)).put("hands", if (it.twoHanded()) 2 else if (it.offhandSword()) 1 else 0)
                         .put("desc", com.aincrad.launcher.ui.i18n.tr(it.description)).put("rarity", it.rarity.name).put("lv", it.requiredLevel).put("atk", it.attack).put("def", it.defense)
-                        .put("sell", com.aincrad.launcher.domain.model.Forge.sell(base, lvUp)).put("usable", usable).put("score", base.scoreFor(c)).put("plus", lvUp).put("job", if (c.canUse(it)) "" else it.jobLabel())
+                        .put("sell", com.aincrad.launcher.domain.model.Forge.sell(base, code)).put("usable", usable).put("score", base.scoreFor(c)).put("plus", lvUp).put("craft", com.aincrad.launcher.domain.model.Forge.craft(code)).put("job", if (c.canUse(it)) "" else it.jobLabel())
                         .put("st", org.json.JSONObject().also { b -> it.bonus.forEach { (st, v) -> b.put(st.name, v) } }))
                 }
             })

@@ -19,14 +19,8 @@ SECRET JOB · BLACK KNIGHT	SECRET JOB · BLACK KNIGHT
 \"Selesaikan ketiga Special Story-ku ({0}/{1}). Setelah itu, ujian terakhir menunggumu.\"	\"Complete my three Special Stories ({0}/{1}). Then the final trial awaits you.\"
 \"Kau telah menaklukkan kegelapan Floor 1. Siap menghadapi ujian terakhir?\"	\"You have conquered the darkness of Floor 1. Ready for the final trial?\"
 TERIMA UJIAN TERAKHIR	ACCEPT THE FINAL TRIAL
-\"Ujian Ingatan Aincrad. Jawab semuanya dengan benar ({0}/{1}).\"	\"Trial of Aincrad's Memory. Answer everything correctly ({0}/{1}).\"
-\"Kau lulus. Black Knight menggabungkan {0} kelas. Butuh EXP 2x lebih banyak untuk naik level, poin mahir 2,5x, kuat dalam duel. Pilih {1} kelas tambahan.\"	\"You passed. The Black Knight combines {0} classes. Levelling needs 2x EXP, 2.5x proficiency points, strong in duels. Pick {1} extra class.\"
 BANGKIT: BLACK KNIGHT ({0})	AWAKEN: BLACK KNIGHT ({0})
-Apa nama Secret Job yang ditawarkan Ksatria Hitam?	What is the Secret Job offered by the Black Knight?
 Dark Requiem	Dark Requiem
-Skill rahasia Black Knight: gelombang kegelapan menebas semua musuh di sekitar.	Black Knight secret skill: a wave of darkness slashes all nearby enemies.
-Aura Black Knight	Black Knight Aura
-Black Knight ({0})	Black Knight ({0})
 KELAS RAHASIA BANGKIT!\nKamu sekarang {0}.\nSkill rahasia Dark Requiem terpasang di SKILL 2.	SECRET JOB AWAKENED!\nYou are now {0}.\nSecret skill Dark Requiem is set in SKILL 2.
 Gabungan {0} kelas, semua atribut +{1}, ATK/DEF +10%	{0} classes combined, all attributes +{1}, ATK/DEF +10%
 Selesaikan\n\"{0}\"	Finish\n\"{0}\"

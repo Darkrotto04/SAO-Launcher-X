@@ -1218,7 +1218,9 @@ func _draw() -> void:
 			if ic == "":
 				ic = str(EFF_ICON.get(str(d.get("eff", "")), "crossed_swords"))
 			var low_mp: bool = int(p.get("mp")) < int(d.get("mp", 0))
-			_draw_art(id, _skill_art(d), float(scd[i]) / cd_total, int(ceil(float(scd[i]))), p.call("_skill_col", d), low_mp)
+			_draw_art(id, _skill_art(d), float(scd[i]) / cd_total, int(ceil(float(scd[i]))), p.call("_skill_col", d), low_mp or Hidden.locked(d))
+			if Hidden.locked(d):
+				_draw_lock(_btn(id))
 		else:
 			_draw_glass(id, "plus_g", 0.0, 0, Color(0.6, 0.65, 0.7))
 	if p.get("flying"):
@@ -1369,6 +1371,15 @@ func _skill_art(d: Dictionary) -> String:
 var _ready_t := {}         # tombol → sisa kilau "siap" setelah cooldown habis
 var _was_cd := {}
 var _group_t := 0.0
+
+const Hidden = preload("res://scripts/hidden.gd")
+## Gembok kecil di tepi tombol skill Hidden Class selama senjata khasnya tidak dipegang.
+func _draw_lock(b: Array) -> void:
+	var c: Vector2 = (b[0] as Vector2) + Vector2(float(b[1]) * 0.68, float(b[1]) * 0.62)
+	draw_circle(c, 14.0, Color(0.04, 0.05, 0.09, 0.95))
+	draw_arc(c, 14.0, 0, TAU, 28, Color(1.0, 0.80, 0.38, 0.95), 1.6, true)
+	draw_arc(c + Vector2(0, -2.5), 4.2, PI, TAU, 12, Color(1.0, 0.86, 0.5), 2.2, true)
+	draw_rect(Rect2(c + Vector2(-5.5, -2.0), Vector2(11, 8.5)), Color(1.0, 0.86, 0.5))
 
 ## Tombol skill: ilustrasi penuh, pendar berwarna yang berdenyut, kilau saat cooldown selesai, kilat saat ditekan.
 func _draw_art(id: String, art: String, cd: float, cd_num: int, col: Color, dim := false) -> void:

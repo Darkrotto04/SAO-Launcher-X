@@ -17,6 +17,10 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"Skill ini butuh %s. Pasang senjata khasmu.": "This skill needs the %s. Equip your signature weapon.",
+	"%s terpasang: semua skill aktif": "%s equipped: all skills active",
+	"Terkunci: pasang %s dulu": "Locked: equip the %s first",
+	"WAKTU DIPUTAR": "TIME REWOUND",
 	"Ksatria Naga Perak": "Silver Dragon Knight",
 	"Pedang Putih": "White Blade",
 	"Pemburu Rimba": "Forest Hunter",
@@ -1743,7 +1747,7 @@ func slot_name(slot: String) -> String:
 func slot_icon(slot: String) -> String:
 	return str((ICON_CLASS.get(slot, {}) as Dictionary).get(str(session.get("cls", "")), SLOT_ICONS.get(slot, "eq_ring")))
 
-## Nama kelas pemain; full = Black Knight beserta kelas gabungannya.
+## Nama kelas pemain; full = Hidden Class beserta kelas dasarnya.
 func job_name(p: Node, full := false) -> String:
 	var n := str(session.get("rankName", p.get("cls")))
 	var cl := str(session.get("classes", ""))

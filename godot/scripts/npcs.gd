@@ -24,8 +24,11 @@ const Floors = preload("res://scripts/floors.gd")
 const RESPAWN := 40.0
 ## Bijih tambahan dari titik tambang, menurut lantai.
 const BONUS_ORE := {1: ["iron_ore"], 2: ["iron_ore", "iron_ore", "mithril_ore"], 3: ["mithril_ore", "adamant_ore"], 4: ["adamant_ore", "celestial_ore"], 5: ["celestial_ore", "dragon_bone"], 6: ["star_iron", "star_iron", "primal_core"]}
-## Tempat tetap tokoh tertentu: [titik, arah hadap]. Zarek berdiri di dermaga, memandang laut.
-const FIXED := {"PORT": {"darkknight": [Vector2(88.0, 30.2), 0.9]}}
+## Tempat tetap tokoh tertentu: [titik, arah hadap]. Keenam penjaga Hidden Class berdiri agak jauh dari keramaian;
+## Vaelen di dermaga, memandang laut.
+const FIXED := {"PORT": {"hc_chrono": [Vector2(88.0, 30.2), 0.9]}, "TOWN": {"hc_aegis": [Vector2(-19.6, -44.8), -3.14]},
+	"SYLVARIA": {"hc_night": [Vector2(-32.1, -26.8), 3.14]}, "FORTRESS": {"darkknight": [Vector2(-24.0, -38.8), -3.14]},
+	"SARANJANA": {"hc_valkyrie": [Vector2(62.8, 27.2), 0.79]}}
 
 var main: Node
 var world: Node3D

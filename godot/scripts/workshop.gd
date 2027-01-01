@@ -444,7 +444,8 @@ func _draw_stall_bar() -> void:
 		_t(self, Vector2(x, r.position.y + 92), Bridge.t("Barang ini terikat dan tidak bisa dijual"), 13, RED, 480)
 		return
 	var q := price * 100 / maxi(v, 1)
-	var a2 := _appeal(95 if q <= 70 else (int(95 - (q - 70) / 30.0 * 35) if q <= 100 else (int(60 - (q - 100) / 30.0 * 52) if q <= 130 else 0)))
+	var top := int((d.get("cap", {}) as Dictionary).get(str(sel.get("id", "")), v * 13 / 10))
+	var a2 := _appeal(0 if price > top else (95 if q <= 70 else (int(95 - (q - 70) / 30.0 * 35) if q <= 100 else int(60 - (price - v) / float(maxi(top - v, 1)) * 52))))
 	_t(self, Vector2(x, r.position.y + 92), "%d%%  ·  %s" % [q, a2[0]], 13, a2[1], 330)
 	if int(sel.get("n", 1)) > 1:
 		_stepper(Rect2(x + 345, r.position.y + 22, 300, 66), Bridge.t("Jumlah"), "%d / %d" % [qty, int(sel["n"])], "qty", true)

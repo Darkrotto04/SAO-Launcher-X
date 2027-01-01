@@ -240,7 +240,9 @@ static func baked(n: String, theme: String, length: float) -> ArrayMesh:
 	if _baked.has(k):
 		return _baked[k]
 	var out := ArrayMesh.new()
-	if REAL.has(n):
+	if n.begins_with("Sig_"):
+		out = SigArms.mesh(n, length)
+	elif REAL.has(n):
 		out = _real(n, theme, length)
 	elif n.begins_with("Staff") or n.begins_with("Scepter"):
 		out = _staff(n, theme, length)
@@ -529,7 +531,15 @@ static func theme_of(_id: String, rarity: String) -> String:
 	return "T_" + rarity if THEME.has("T_" + rarity) else "T_COMMON"
 
 ## Bentuk dari id barang: kata di id menentukan (katana, claymore, ...), selain itu tetap acak per id.
+const SigArms = preload("res://scripts/sigarms.gd")
+
+## Senjata khas Hidden Class: "sig_abyssal_3" → "Sig_Abyssal".
+static func sig_of(id: String) -> String:
+	return "Sig_" + id.get_slice("_", 1).capitalize() if id.begins_with("sig_") else ""
+
 static func form_of(node: String, id: String, icon := "") -> String:
+	if id.begins_with("sig_"):
+		return sig_of(id)
 	if icon == "eq_rapier":
 		return "R_Estoc"
 	var l: Array = FORMS[node][0]

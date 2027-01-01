@@ -489,6 +489,12 @@ def family(name, el, cls, eff, radius):
 ELCOL = {"WIND": "2fe0b8", "FIRE": "ff6a28", "ICE": "5ac8ff", "EARTH": "e8a24a", "LIGHTNING": "ffd92e", "HOLY": "ffcf4a", "SHADOW": "b070ff"}
 
 
+# skill Hidden Class: ilustrasi dan warna kelasnya
+HIDDEN = {"HC_AB1": ("slash", "9c5cff"), "HC_AB3": ("vanish", "9c5cff"), "HC_AB4": ("dark_rose", "7a3cff"), "HC_AE1": ("aegis", "ffcf4a"), "HC_AE2": ("dash", "ffcf4a"), "HC_AE3": ("spin", "ffcf4a"), "HC_AE4": ("holy", "ffdf7a"),
+          "HC_CH1": ("holy_lance", "3ce4ff"), "HC_CH2": ("spin", "3ce4ff"), "HC_CH3": ("arrow_rain", "3ce4ff"), "HC_CH4": ("snowflake", "3ce4ff"), "HC_NI1": ("vanish", "ff3048"), "HC_NI2": ("spin", "ff3048"), "HC_NI3": ("rage", "ff3048"), "HC_NI4": ("daggers", "ff3048"),
+          "HC_WE1": ("summon", "6c8cff"), "HC_WE2": ("holy_lance", "6c8cff"), "HC_WE3": ("meteor", "6c8cff"), "HC_WE4": ("summon", "9ab4ff"), "HC_VA1": ("flurry", "c8ecff"), "HC_VA2": ("lightning", "ffd86a"), "HC_VA3": ("wind_blade", "c8ecff"), "HC_VA4": ("sword", "ffd86a")}
+
+
 def skills():
     src = open(os.path.join(ROOT, "app/src/main/java/com/aincrad/launcher/domain/model/Skills.kt"), encoding="utf-8").read()
     body = src[src.index("enum class ScrollSkill"):src.index("val isJob")]
@@ -741,6 +747,8 @@ def main():
     cnt = {}
     for sid, name, el, col, cls, eff, rad in skills():
         f = family(name, el, cls, eff, rad)
+        if sid in HIDDEN:
+            f, col = HIDDEN[sid]
         v = cnt.get(f, 0)
         cnt[f] = v + 1
         a = Art(col, zlib.crc32(sid.encode()) % 997)

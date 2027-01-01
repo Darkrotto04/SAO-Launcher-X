@@ -17,7 +17,8 @@ import com.aincrad.launcher.domain.model.jobLabel
 import com.aincrad.launcher.domain.model.usableBy
 import com.aincrad.launcher.domain.model.ClassRanks
 import com.aincrad.launcher.domain.model.ScrollSkill
-import com.aincrad.launcher.domain.model.SecretClass
+import com.aincrad.launcher.domain.model.HiddenClass
+import com.aincrad.launcher.domain.model.armorWeight
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.domain.model.BagItems
 import com.aincrad.launcher.domain.model.QuestBook
@@ -326,7 +327,7 @@ class CharacterRepository(context: Context) {
     /** Buang perlengkapan (tidak bisa dikembalikan). Yang sedang dipakai diabaikan. */
     suspend fun discardEquipment(ids: Collection<String>) {
         store.edit { prefs ->
-            val gone = ids.toSet() - decodeEquipped(prefs).values.toSet()
+            val gone = ids.filter { HiddenClass.ofItem(it) == null }.toSet() - decodeEquipped(prefs).values.toSet()
             prefs[KEY_ENHANCE] = com.aincrad.launcher.domain.model.Forge.encode(enhanceOf(prefs) - gone)
             prefs[KEY_OWNED] = decodeOwned(prefs).filter { it !in gone }.joinToString(",")
         }
@@ -421,7 +422,7 @@ class CharacterRepository(context: Context) {
             when {
                 itemId !in decodeOwned(prefs) -> error = "Item ini belum dimiliki."
                 level < item.requiredLevel -> error = "Butuh LV ${item.requiredLevel} untuk memakai ${item.name}."
-                !item.usableBy(gearClassesOf(prefs), branchOf(prefs)) -> error = "${item.name} tidak bisa dipakai job ini. Khusus: ${item.jobLabel()}."
+                !item.usableBy(gearClassesOf(prefs), branchOf(prefs), hiddenOf(prefs)) -> error = "${item.name} tidak bisa dipakai job ini. Khusus: ${item.jobLabel()}."
                 else -> {
                     val equipped = decodeEquipped(prefs).toMutableMap()
                     val classes = gearClassesOf(prefs)
@@ -506,7 +507,7 @@ class CharacterRepository(context: Context) {
         var gained: Long? = null
         store.edit { prefs ->
             val owned = decodeOwned(prefs)
-            if (itemId !in owned || itemId in decodeEquipped(prefs).values) return@edit
+            if (itemId !in owned || itemId in decodeEquipped(prefs).values || HiddenClass.ofItem(itemId) != null) return@edit
             val lv = enhanceOf(prefs)
             val price = com.aincrad.launcher.domain.model.Forge.sell(item, lv[itemId] ?: 0)
             prefs[KEY_OWNED] = (owned - itemId).joinToString(",")
@@ -972,7 +973,7 @@ class CharacterRepository(context: Context) {
         var out: String? = null
         store.edit { prefs ->
             val owned = decodeOwned(prefs)
-            if (id in owned && id !in decodeEquipped(prefs).values) {
+            if (id in owned && id !in decodeEquipped(prefs).values && HiddenClass.ofItem(id) == null) {
                 val lv = enhanceOf(prefs)
                 prefs[KEY_OWNED] = (owned - id).joinToString(",")
                 prefs[KEY_ENHANCE] = com.aincrad.launcher.domain.model.Forge.encode(lv - id)
@@ -985,7 +986,7 @@ class CharacterRepository(context: Context) {
     /** Masukkan perlengkapan dari gudang, lelang, atau toko; tingkat enhance pada [tagged] ikut kembali. */
     suspend fun giveGear(tagged: String) {
         val id = com.aincrad.launcher.domain.model.Forge.baseOf(tagged)
-        if (grant(id, force = true) == Grant.ADDED) setEnhance(id, com.aincrad.launcher.domain.model.Forge.levelOf(tagged))
+        if (grant(id, force = true) == Grant.ADDED) setEnhance(id, com.aincrad.launcher.domain.model.Forge.codeOf(tagged))
     }
 
     // ---------------- Bengkel: enhance, lebur, tempa, masak, toko pribadi ----------------
@@ -1393,46 +1394,112 @@ class CharacterRepository(context: Context) {
         }
     }
 
-    /** Bisikkan kode ke Tetua. true = kode benar & quest rahasia dimulai. */
-    suspend fun secretBegin(code: String): Boolean {
-        if (!SecretClass.matches(code)) return false
-        store.edit { prefs -> if ((prefs[KEY_SECRET] ?: 0) == 0) prefs[KEY_SECRET] = SecretClass.STAGE_QUIZ }
-        return true
+    /** Hidden Class yang tersimpan. Save lama "Black Knight" otomatis menjadi Abyssal Sovereign. */
+    private fun hiddenOf(prefs: Preferences): HiddenClass? =
+        HiddenClass.get(prefs[KEY_HIDDEN]) ?: HiddenClass.ABYSSAL.takeIf { (prefs[KEY_SECRET] ?: 0) >= OLD_AWAKENED }
+
+    /** Kembalikan semua poin atribut, lalu bagi menurut bobot [plan]. */
+    private fun freePoints(prefs: MutablePreferences, plan: Map<StatType, Int>) {
+        val used = StatType.entries.sumOf { ((prefs[statKey(it)] ?: BASE_STAT) - BASE_STAT).coerceAtLeast(0) }
+        val all = (prefs[KEY_POINTS] ?: 0) + used
+        StatType.entries.forEach { prefs[statKey(it)] = minOf(prefs[statKey(it)] ?: BASE_STAT, BASE_STAT) }
+        val sum = plan.values.sum()
+        var left = all
+        plan.forEach { (st, w) -> (all * w / sum).let { n -> prefs[statKey(st)] = (prefs[statKey(st)] ?: BASE_STAT) + n; left -= n } }
+        prefs[KEY_POINTS] = left
     }
 
-    suspend fun secretPassQuiz() {
-        store.edit { prefs -> if ((prefs[KEY_SECRET] ?: 0) == SecretClass.STAGE_QUIZ) prefs[KEY_SECRET] = SecretClass.STAGE_TRIAL }
+    /** Senjata khas dan zirah yang cocok masuk tas lalu langsung dipakai; skillnya menempati kelompok skill pertama. */
+    private fun dressHidden(prefs: MutablePreferences, h: HiddenClass) {
+        val level = prefs[KEY_LEVEL] ?: 1
+        val owned = decodeOwned(prefs).filter { HiddenClass.ofItem(it) == null }
+        val weapon = h.weaponId(h.tierFor(level))
+        val worn = decodeEquipped(prefs).toMutableMap()
+        val fits = { i: ItemDef -> i.slot == EquipSlot.ARMOR && i.requiredLevel <= level && i.armorWeight() in h.armor }
+        val armor = worn[EquipSlot.ARMOR]?.takeIf { id -> ItemCatalog.get(id)?.let(fits) == true }
+            ?: owned.mapNotNull { ItemCatalog.get(it) }.filter(fits).maxByOrNull { it.defense }?.id ?: h.armorId(level)
+        prefs[KEY_OWNED] = (owned + weapon + armor).distinct().joinToString(",")
+        worn[EquipSlot.WEAPON] = weapon
+        ItemCatalog.get(armor)?.takeIf { it.requiredLevel <= level }?.let { worn[EquipSlot.ARMOR] = armor }
+        prefs[KEY_EQUIPPED] = encodeEquipped(Hands.fix(worn, listOf(classOf(prefs))))
+        // kelompok skill pertama pindah ke kelompok kosong, supaya skill baru langsung di bawah jempol
+        val n = CharacterState.SKILL_SLOTS
+        val s = (prefs[KEY_SECOND] ?: "").split(",").let { l -> MutableList(n) { l.getOrNull(it).orEmpty() } }
+        val mine = h.skills.map { it.name }
+        for (i in s.indices) if (s[i] in mine) s[i] = ""
+        val free = (1 until n / 4).firstOrNull { gr -> (0..3).all { s[gr * 4 + it].isEmpty() } }
+        if (free != null) for (k in 0..3) { s[free * 4 + k] = s[k]; s[k] = mine[k] }
+        prefs[KEY_SECOND] = s.joinToString(",")
     }
 
-    /** Bangkit sebagai Black Knight dengan 2 kelas (harus termasuk kelas dasar). null = sukses. */
-    suspend fun secretAwaken(classes: List<CharClass>): String? {
+    /** Bangkit sebagai [h], sekali seumur karakter. [align] = semua poin atribut dikembalikan dan dibagi menurut kelas barunya (gratis). null = sukses. */
+    suspend fun awakenHidden(h: HiddenClass, align: Boolean): String? {
         var error: String? = null
         store.edit { prefs ->
-            val base = CharClass.entries.firstOrNull { it.name == prefs[KEY_CLASS] } ?: CharClass.SWORDSMAN
             val gold = prefs[KEY_COL] ?: 0L
-            val chosen = (listOf(base) + classes.filter { it != base }).distinct().take(SecretClass.MAX_CLASSES)
-            // save lama dengan 3 kelas: pilih ulang kelas kedua, gratis
-            if (hybridRaw(prefs).size > SecretClass.MAX_CLASSES && chosen.size == SecretClass.MAX_CLASSES) {
-                prefs[KEY_HYBRID] = chosen.joinToString(",") { it.name }
-                return@edit
-            }
+            val done = sideDoneOf(prefs)
             when {
-                (prefs[KEY_SECRET] ?: 0) != SecretClass.STAGE_TRIAL -> error = "Selesaikan ujian Tetua dulu."
-                (prefs[KEY_LEVEL] ?: 1) < SecretClass.MIN_LEVEL -> error = "Butuh LV ${SecretClass.MIN_LEVEL} untuk bangkit."
-                gold < SecretClass.COST -> error = "Butuh ${formatAmount(SecretClass.COST)} Gold."
-                chosen.size < 2 -> error = "Pilih minimal 1 kelas tambahan."
+                hiddenOf(prefs) != null -> error = "Karakter ini sudah memiliki Hidden Class."
+                h.quests.any { it.id !in done } -> error = "Selesaikan ketiga ujiannya dulu."
+                (prefs[KEY_LEVEL] ?: 1) < h.level -> error = "Level karakter belum cukup."
+                gold < HiddenClass.COST -> error = "Gold tidak cukup."
                 else -> {
-                    prefs[KEY_COL] = gold - SecretClass.COST
-                    prefs[KEY_SECRET] = SecretClass.STAGE_AWAKENED
-                    prefs[KEY_HYBRID] = chosen.joinToString(",") { it.name }
-                    val learned = prefs[KEY_SCROLLS]?.split(",")?.filter { it.isNotBlank() }?.toMutableSet() ?: mutableSetOf()
-                    learned += ScrollSkill.BLACK_ROSE.name
-                    prefs[KEY_SCROLLS] = learned.joinToString(",")
-                    prefs[KEY_SECOND] = ScrollSkill.BLACK_ROSE.name
+                    prefs[KEY_COL] = gold - HiddenClass.COST
+                    prefs[KEY_HIDDEN] = h.name
+                    if (align && !h.fits(classOf(prefs))) freePoints(prefs, h.plan)
+                    dressHidden(prefs, h)
+                    // ujian penjaga lain tidak berlaku lagi
+                    val others = HiddenClass.entries.filter { it != h }.flatMap { it.quests }.map { it.id }.toSet()
+                    prefs[KEY_SIDE] = encodeSide(decodeSide(prefs).filterKeys { it !in others })
                 }
             }
         }
         return error
+    }
+
+    /** Bangkitkan senjata khas ke tingkat yang sesuai level; enhance-nya ikut. Bila hilang, dipanggil kembali gratis. null = sukses. */
+    suspend fun evolveSignature(): String? {
+        var error: String? = null
+        store.edit { prefs ->
+            val h = hiddenOf(prefs) ?: return@edit
+            val owned = decodeOwned(prefs)
+            val old = owned.firstOrNull { HiddenClass.ofItem(it) == h }
+            val tier = h.tierFor(prefs[KEY_LEVEL] ?: 1)
+            val id = h.weaponId(tier)
+            val gold = prefs[KEY_COL] ?: 0L
+            val cost = if (old == null) 0L else HiddenClass.evolveCost(tier)
+            when {
+                old == id -> error = "Senjata khasmu sudah di tingkat tertinggi untuk levelmu."
+                gold < cost -> error = "Gold tidak cukup."
+                else -> {
+                    prefs[KEY_COL] = gold - cost
+                    prefs[KEY_OWNED] = (owned - setOfNotNull(old) + id).joinToString(",")
+                    val lv = enhanceOf(prefs)
+                    if (old != null) prefs[KEY_ENHANCE] = com.aincrad.launcher.domain.model.Forge.encode(lv - old + (id to (lv[old] ?: 0)))
+                    val worn = decodeEquipped(prefs).toMutableMap()
+                    if (old != null && worn[EquipSlot.WEAPON] == old) { worn[EquipSlot.WEAPON] = id; prefs[KEY_EQUIPPED] = encodeEquipped(worn) }
+                }
+            }
+        }
+        return error
+    }
+
+    /**
+     * Save lama "Black Knight" (gabungan 2 kelas) menjadi Abyssal Sovereign: Eclipse Runeblade dan zirah berat diberikan,
+     * atribut tidak disentuh. Hanya berjalan sekali.
+     */
+    suspend fun migrateHidden(): Boolean {
+        var moved = false
+        store.edit { prefs ->
+            if (prefs[KEY_HIDDEN] != null || (prefs[KEY_SECRET] ?: 0) < OLD_AWAKENED) return@edit
+            prefs[KEY_HIDDEN] = HiddenClass.ABYSSAL.name
+            // poin mahir kini x1,5 (dulu x2,5): pohon skill dikosongkan hanya bila isinya melebihi jatah baru
+            decode(prefs).let { c -> if (com.aincrad.launcher.domain.model.SkillTree.spent(c) > com.aincrad.launcher.domain.model.SkillTree.earned(c)) prefs[KEY_TREE] = "" }
+            prefs[KEY_SCROLLS] = prefs[KEY_SCROLLS]?.split(",")?.filter { it.isNotBlank() && it != ScrollSkill.BLACK_ROSE.name }?.joinToString(",") ?: ""
+            dressHidden(prefs, HiddenClass.ABYSSAL)
+            moved = true
+        }
+        return moved
     }
 
     /** Naik ke tingkat kelas berikutnya. null = sukses, selain itu pesan kesalahan. */
@@ -1581,9 +1648,9 @@ class CharacterRepository(context: Context) {
         var exp = (prefs[KEY_EXP] ?: 0L) + gain.coerceAtLeast(0L)
         var gained = 0
         var points = 0
-        val mul = if ((prefs[KEY_SECRET] ?: 0) >= SecretClass.STAGE_AWAKENED) SecretClass.EXP_MUL else 1
-        while (level < CharacterState.MAX_LEVEL && exp >= CharacterState.expForLevel(level) * mul) {
-            exp -= CharacterState.expForLevel(level) * mul
+        val mul = if (hiddenOf(prefs) != null) HiddenClass.EXP_MUL else 1f
+        while (level < CharacterState.MAX_LEVEL && exp >= (CharacterState.expForLevel(level) * mul).toLong()) {
+            exp -= (CharacterState.expForLevel(level) * mul).toLong()
             level++
             gained++
             // level yang pernah hilang karena mati di event dunia tidak memberi poin dua kali
@@ -1647,7 +1714,7 @@ class CharacterRepository(context: Context) {
             classBranchRaw = prefs[KEY_CLASS_BRANCH] ?: "",
             learnedScrolls = prefs[KEY_SCROLLS]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             secondSkill = prefs[KEY_SECOND],
-            secretStage = prefs[KEY_SECRET] ?: 0,
+            hidden = hiddenOf(prefs),
             sideQuests = decodeSide(prefs),
             pets = decodePets(prefs),
             activePet = prefs[KEY_ACTIVE_PET] ?: "pixie",
@@ -1675,8 +1742,6 @@ class CharacterRepository(context: Context) {
             petGearEquip = decodePetEquip(prefs),
             petSkillEquip = decodePetSkills(prefs),
             sideDone = prefs[KEY_SIDE_DONE]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
-            hybrid = hybridRaw(prefs).take(SecretClass.MAX_CLASSES),
-            hybridRepick = hybridRaw(prefs).size > SecretClass.MAX_CLASSES,
             mount = prefs[KEY_MOUNT]?.takeIf { id -> prefs[KEY_MOUNTS]?.split(",")?.contains(id) == true },
         )
     }
@@ -1706,13 +1771,8 @@ class CharacterRepository(context: Context) {
             ?: com.aincrad.launcher.domain.model.ClassBranch.of(cls).first()
     }
 
-    /** Job untuk aturan equipment: job dasar + job gabungan (Black Knight). */
-    private fun gearClassesOf(prefs: Preferences): Set<CharClass> =
-        setOf(classOf(prefs)) + hybridRaw(prefs).take(SecretClass.MAX_CLASSES)
-
-    /** Kelas gabungan seperti tersimpan, kelas dasar di depan (save lama bisa berisi 3). */
-    private fun hybridRaw(prefs: Preferences): List<CharClass> =
-        (prefs[KEY_HYBRID]?.split(",")?.mapNotNull { n -> CharClass.entries.firstOrNull { it.name == n } } ?: emptyList()).sortedBy { it != classOf(prefs) }
+    /** Job untuk aturan equipment. */
+    private fun gearClassesOf(prefs: Preferences): Set<CharClass> = setOf(classOf(prefs))
 
     /**
      * Item dimiliki. Belum pernah disimpan = set awal sesuai job. Bila belum punya satu pun senjata yang
@@ -1726,7 +1786,7 @@ class CharacterRepository(context: Context) {
         // Senjata, tangan kedua & zirah awal job ditambahkan bila belum ada satu pun yang cocok di slot itu
         val missing = ClassStarter.items(cls).mapNotNull { ItemCatalog.get(it) }
             .filter { s -> s.slot in setOf(EquipSlot.WEAPON, EquipSlot.SHIELD, EquipSlot.ARMOR, EquipSlot.PAULDRON, EquipSlot.GLOVES) && s.id !in owned }
-            .filter { s -> owns.none { it.slot == s.slot && it.usableBy(classes, branchOf(prefs)) } }
+            .filter { s -> owns.none { it.slot == s.slot && it.usableBy(classes, branchOf(prefs), hiddenOf(prefs)) } }
         return if (missing.isEmpty()) owned else owned + missing.map { it.id }
     }
 
@@ -1740,7 +1800,7 @@ class CharacterRepository(context: Context) {
                 val (slotName, id) = part.split("=").takeIf { it.size == 2 } ?: return@mapNotNull null
                 val slot = EquipSlot.entries.firstOrNull { it.name == slotName } ?: return@mapNotNull null
                 val item = ItemCatalog.get(id)
-                if (item == null || !item.usableBy(classes, branchOf(prefs))) null
+                if (item == null || !item.usableBy(classes, branchOf(prefs), hiddenOf(prefs))) null
                 else (if ((slot == EquipSlot.SHIELD && item.slot == EquipSlot.WEAPON) || (slot == EquipSlot.RING2 && item.slot == EquipSlot.RING)) slot else item.slot) to id
             }
             .toMap().let { Hands.fix(it, classes) }
@@ -1820,7 +1880,10 @@ class CharacterRepository(context: Context) {
         val KEY_SCROLLS = stringPreferencesKey("learned_scrolls")
         val KEY_SECOND = stringPreferencesKey("second_skill")
         val KEY_SECRET = intPreferencesKey("secret_stage")
-        val KEY_HYBRID = stringPreferencesKey("hybrid_classes")
+        /** Nama [HiddenClass]. */
+        val KEY_HIDDEN = stringPreferencesKey("hidden_class")
+        /** Nilai KEY_SECRET save lama yang sudah bangkit sebagai Black Knight. */
+        const val OLD_AWAKENED = 3
         val KEY_SIDE = stringPreferencesKey("side_quests")
         val KEY_SIDE_DONE = stringPreferencesKey("side_done")
         val KEY_PETS = stringPreferencesKey("pets")

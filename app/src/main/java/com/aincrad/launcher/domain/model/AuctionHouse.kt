@@ -54,12 +54,18 @@ object AuctionHouse {
         Kind.BAG -> BagItems.get(id)?.let { if (it.buyPrice > 0) it.buyPrice * 6 / 10 else it.sellPrice * 22 / 10 } ?: 0L
         Kind.GEAR -> ItemCatalog.get(Forge.baseOf(id))?.let { i ->
             when {
-                Forge.levelOf(id) > 0 -> Forge.market(i, Forge.levelOf(id))
-                id in ItemCatalog.starterItems || i.diamondPrice > 0 -> 0L
+                Forge.codeOf(id) > 0 -> Forge.market(i, Forge.codeOf(id))
+                i.bound || id in ItemCatalog.starterItems || i.diamondPrice > 0 -> 0L
                 i.price > 0 -> i.price * 6 / 10
                 else -> i.sellPrice * 3 * (40 + i.requiredLevel) / 40
             }
         } ?: 0L
+    }
+
+    /** Harga tertinggi yang mau dibayar pembeli untuk satu buah. */
+    fun ceiling(kind: Kind, id: String): Long {
+        val c = if (kind == Kind.GEAR) Forge.codeOf(id) else 0
+        return if (c > 0) ItemCatalog.get(Forge.baseOf(id))?.let { Forge.ceiling(it, c) } ?: 0L else value(kind, id) * 13 / 10
     }
 
     /** Barang yang dilelang pedagang NPC. [cap] = tawaran tertinggi yang mau dibayar penawar NPC lain. */
@@ -136,10 +142,12 @@ object AuctionHouse {
             item = pool[r.nextInt(pool.size)].id
             qty = 1
         }
-        val v = value(kind, item) * qty
-        val start = (v * (0.45 + r.nextDouble() * 0.25)).toLong().coerceAtLeast(1L)
+        // perlengkapan dari pedagang mendekati harga toko, karena barang yang sudah diolah laku di atas harga itu
+        val gear = if (kind == Kind.GEAR) ItemCatalog.get(item)?.price ?: 0L else 0L
+        val v = if (gear > 0) gear * 104 / 100 else value(kind, item) * qty
+        val start = (v * (if (gear > 0) 0.88 + r.nextDouble() * 0.04 else 0.45 + r.nextDouble() * 0.25)).toLong().coerceAtLeast(1L)
         val buyout = (v * (1.0 + r.nextDouble() * 0.35)).toLong().coerceAtLeast(start + 2)
-        val cap = (v * (0.72 + r.nextDouble() * 0.26)).toLong().coerceIn(start + 1, buyout - 1)
+        val cap = (v * (if (gear > 0) 0.94 + r.nextDouble() * 0.05 else 0.72 + r.nextDouble() * 0.26)).toLong().coerceIn(start + 1, buyout - 1)
         return Lot(if (near > 0) "$wave-$i-$near" else "$wave-$i", kind, item, qty, trader(seed + 5), start, buyout, from, end, cap, seed)
     }
 
@@ -184,6 +192,8 @@ object AuctionHouse {
     /** Pembeli NPC datang tiap 1-6 jam dengan harga taksiran masing-masing. */
     fun saleState(s: Sale, now: Long): SaleState {
         val ref = value(s.kind, s.item) * s.qty
+        val made = s.kind == Kind.GEAR && Forge.codeOf(s.item) > 0
+        val top0 = ceiling(s.kind, s.item) * s.qty
         val r = Random(s.seed)
         var t = s.from
         var price = s.start
@@ -193,7 +203,8 @@ object AuctionHouse {
         var last = s.from
         while (true) {
             t += ((1.0 + r.nextDouble() * 5.0) * HOUR).toLong()
-            val v = (ref * (0.55 + r.nextDouble() * 0.65)).toLong()
+            val roll = r.nextDouble()
+            val v = if (made) (ref * 0.9 + (top0 - ref * 0.9) * roll).toLong() else (ref * (0.55 + roll * 0.65)).toLong()
             val who = trader(r.nextInt())
             if (t > now || t >= s.end) break
             if (s.buyout > 0 && v >= s.buyout) return SaleState(s.buyout, bids + 1, true, true, t, who)

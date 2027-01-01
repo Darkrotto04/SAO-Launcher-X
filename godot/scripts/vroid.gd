@@ -279,7 +279,8 @@ func _forge(mi: MeshInstance3D, id: String, rarity: String, icon := "") -> void:
 	if mi.get_meta("forge", "") == key:
 		return
 	var form := Weapons.form_of(nm, id, icon)
-	var mesh := Weapons.baked(form, Weapons.theme_of(id, rarity) if id != "" else "STEEL", float(Weapons.FORMS[nm][1]) / ARM_UNIT)
+	var length: float = Weapons.SigArms.LEN[form] if form.begins_with("Sig_") else float(Weapons.FORMS[nm][1])
+	var mesh := Weapons.baked(form, Weapons.theme_of(id, rarity) if id != "" else "STEEL", length / ARM_UNIT)
 	if mesh == null:
 		_slim_handle(mi)
 		return
@@ -293,7 +294,7 @@ func _forge(mi: MeshInstance3D, id: String, rarity: String, icon := "") -> void:
 		if mi.get_parent() != slot_l:
 			mi.get_parent().remove_child(mi)
 			slot_l.add_child(mi)
-		mi.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+		mi.transform = Transform3D(Basis(Vector3.UP, 0.0 if form == "Sig_Chrono" else PI * 0.5), Vector3.ZERO)
 		_bow = mi
 	elif nm.contains("Shield"):
 		mi.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.10 / ARM_UNIT))

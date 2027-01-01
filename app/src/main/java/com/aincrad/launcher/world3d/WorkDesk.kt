@@ -83,14 +83,16 @@ internal object WorkDesk {
         val worn = c.equipped.values.toSet()
         val out = JSONArray()
         c.ownedItems.mapNotNull { ItemCatalog.get(it) }.sortedWith(compareBy({ it.id !in worn }, { it.slot.ordinal }, { -it.rarity.ordinal }, { -it.requiredLevel })).forEach { i ->
-            val lv = c.plusOf(i.id)
+            val code = c.codeOf(i.id)
+            val lv = Forge.lv(code)
             val can = Forge.canEnhance(i)
-            val m = Forge.melt(i, lv)
+            val m = Forge.melt(i, code)
             if (!can && m <= 0) return@forEach
-            val o = EconomyDesk.describe(c, Kind.GEAR, i.id, 1).put("plus", lv).put("sell", Forge.sell(i, lv)).put("worn", i.id in worn).put("melt", m).put("can", can)
-            stats(o, "now", i.plus(lv))
+            val o = EconomyDesk.describe(c, Kind.GEAR, i.id, 1).put("plus", lv).put("craft", Forge.craft(code)).put("sell", Forge.sell(i, code)).put("worn", i.id in worn).put("melt", m).put("can", can)
+            stats(o, "now", i.plus(code))
             if (can && lv < Forge.MAX) {
-                stats(o, "then", i.plus(lv + 1))
+                stats(o, "then", i.plus(code + 1))
+                o.put("sellNext", Forge.sell(i, code + 1))
                 o.put("pts", Forge.points(i, lv + 1)).put("cost", Forge.gold(i, lv + 1)).put("chance", Forge.chance(lv + 1))
             }
             out.put(o)
@@ -113,7 +115,7 @@ internal object WorkDesk {
         if (!repo.consume(if (n > 0) mapOf(stone to n) else emptyMap(), Forge.gold(i, to), Forge.points(i, to))) return fail(tr("Gold, Poin Tempa, atau batu belum cukup."))
         val win = Random.nextInt(100) < Forge.chance(to, stone, n)
         val lv = if (win) to else Forge.afterFail(to, stone)
-        repo.setEnhance(i.id, lv)
+        repo.setEnhance(i.id, Forge.code(lv, Forge.craft(c.codeOf(i.id))))
         out.put("result", JSONObject().put("win", win).put("id", i.id).put("plus", lv).put("from", to - 1))
         val name = tr(i.nameFor(c.charClass))
         return when {
@@ -156,11 +158,19 @@ internal object WorkDesk {
         if (tier !in 1..GearTiers.all.size || ItemCatalog.tierItems(tier).none { keyOf(it) == key }) return fail(tr("Item tidak dikenal."))
         if (c.work.craftLevel < Crafting.skillFor(tier)) return fail(ln("Butuh keahlian tempa level ${Crafting.skillFor(tier)}.", "Needs smithing level ${Crafting.skillFor(tier)}."))
         val made = ItemCatalog.tierItems(tier).first { keyOf(it) == key && it.rarity == Crafting.roll(tier, c.work.craftLevel, Random) }
+        val grade = Crafting.rollGrade(c.work.craftLevel, Random)
+        val old = c.codeOf(made.id)
         val twin = made.id in c.ownedItems
         if (!twin) EconomyDesk.refuse(c, Kind.GEAR, made.id)?.let { return fail(it) }
         if (!repo.consume(Crafting.cost(key, tier), Crafting.gold(tier))) return fail(tr("Bahan atau Gold belum cukup."))
-        val name = tr(made.nameFor(c.charClass))
-        out.put("made", EconomyDesk.describe(c, Kind.GEAR, made.id, 1))
+        val name = EconomyDesk.madeText(Forge.code(0, grade)) + tr(made.nameFor(c.charClass))
+        out.put("made", EconomyDesk.describe(c, Kind.GEAR, Forge.tag(made.id, Forge.code(0, grade)), 1))
+        if (twin && grade > Forge.craft(old)) {
+            // barang yang sama dengan mutu lebih baik menggantikan yang lama; tingkat enhance-nya tetap
+            repo.setEnhance(made.id, Forge.code(Forge.lv(old), grade))
+            repo.addWork(craft = Crafting.exp(tier))
+            return ln("Ditempa: $name. Mutu barangmu yang lama naik.", "Forged: $name. Your old one is now of this quality.")
+        }
         if (twin) {
             // barang yang sama tidak bisa dimiliki dua: langsung menjadi Poin Tempa
             val pts = Forge.melt(made, 0)
@@ -168,6 +178,7 @@ internal object WorkDesk {
             return ln("$name sudah dimiliki, dilebur menjadi +$pts Poin Tempa", "You already own $name, melted into +$pts Forge Points")
         }
         repo.grant(made.id, force = true)
+        repo.setEnhance(made.id, Forge.code(0, grade))
         repo.addWork(craft = Crafting.exp(tier))
         return ln("Ditempa: $name", "Forged: $name")
     }
@@ -211,10 +222,13 @@ internal object WorkDesk {
         out.put("items", JSONArray().also { a ->
             (s.optJSONArray("items")?.objects() ?: emptyList()).forEach { o ->
                 val v = AuctionHouse.value(kindOf(o), o.getString("id"))
-                a.put(EconomyDesk.describe(c, kindOf(o), o.getString("id"), o.optInt("n", 1)).put("price", o.optLong("p")).put("value", v).put("appeal", Stall.appeal(o.optLong("p"), v)))
+                a.put(EconomyDesk.describe(c, kindOf(o), o.getString("id"), o.optInt("n", 1)).put("price", o.optLong("p")).put("value", v).put("cap", AuctionHouse.ceiling(kindOf(o), o.getString("id"))).put("appeal", Stall.appeal(o.optLong("p"), v, AuctionHouse.ceiling(kindOf(o), o.getString("id")))))
             }
         })
         // harga pasar barang di tas, untuk saran harga
+        out.put("cap", JSONObject().also { m ->
+            c.ownedItems.filter { c.codeOf(it) > 0 }.forEach { m.put(it, AuctionHouse.ceiling(Kind.GEAR, EconomyDesk.held(c, Kind.GEAR, it))) }
+        })
         out.put("val", JSONObject().also { m ->
             c.bag.keys.forEach { m.put(it, AuctionHouse.value(Kind.BAG, it)) }
             c.ownedItems.forEach { m.put(it, AuctionHouse.value(Kind.GEAR, EconomyDesk.held(c, Kind.GEAR, it))) }
@@ -230,7 +244,8 @@ internal object WorkDesk {
         val value = AuctionHouse.value(kind, EconomyDesk.held(repo.now(), kind, id))
         val p = r.optLong("p").coerceAtLeast(1L)
         if (value <= 0) return fail(tr("Barang ini tidak bisa dijual di toko pribadi."))
-        if (p > Stall.cap(value)) return fail(ln("Harga paling tinggi ${Stall.cap(value)} Gold per buah.", "The highest price is ${Stall.cap(value)} Gold each."))
+        val top = AuctionHouse.ceiling(kind, EconomyDesk.held(repo.now(), kind, id))
+        if (p > top) return fail(ln("Harga paling tinggi $top Gold per buah.", "The highest price is $top Gold each."))
         if (items.length() >= Stall.SLOTS) return fail(tr("Etalase sudah penuh."))
         val got = EconomyDesk.remove(repo, kind, id, n) ?: return fail(EconomyDesk.missing())
         items.put(JSONObject().put("k", kind.name).put("id", got).put("n", n).put("p", p))
@@ -266,7 +281,7 @@ internal object WorkDesk {
         val id = o.getString("id")
         val p = o.optLong("p")
         out.put("visitor", who).put("look", EconomyDesk.nameOf(kind, id))
-        val a = Stall.appeal(p, AuctionHouse.value(kind, id))
+        val a = Stall.appeal(p, AuctionHouse.value(kind, id), AuctionHouse.ceiling(kind, id))
         if (Random.nextInt(100) >= (if (kind == Kind.GEAR) a / 2 else a)) return ""
         val have = o.optInt("n", 1)
         val n = if (have <= 1) 1 else 1 + Random.nextInt(minOf(have, 20))

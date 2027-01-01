@@ -505,6 +505,8 @@ ART = {
     "eq_hat": (hat, "#2a2f66", "#d0d0ff"), "eq_bandana": (bandana, "#263f30", "#c8ffd8"),
     "eq_spacering": (spacering, "#1c2450", "#c8b8ff"),
     "eq_sword": (sword, "#33465f", "#cfe6ff"), "eq_greatsword": (greatsword, "#4a3a3a", "#ffe0c8"), "eq_rapier": (rapier, "#4e3a66", "#f0dcff"),
+    "eq_sig_abyssal": (greatsword, "#3a2060", "#d8b8ff"), "eq_sig_aegis": (axe, "#6a5020", "#ffe8a8"), "eq_sig_valkyrie": (sword, "#5a5238", "#fff0c0"), "eq_sig_nightfall": (dagger, "#561a24", "#ffc0c4"),
+    "eq_sig_chrono": (bow, "#174a58", "#b0f4ff"), "eq_sig_weaver": (tome, "#26326e", "#c8d4ff"),
     "eq_axe": (axe, "#5a3826", "#ffd8b0"), "eq_hammer": (hammer, "#4a4036", "#ffe6c0"), "eq_dagger": (dagger, "#3d2c58", "#d9c2ff"),
     "eq_whip": (whip, "#5a2f2a", "#ffc8a0"), "eq_staff": (staff, "#2a2f66", "#a8e8ff"), "eq_wand": (wand, "#5a2a52", "#ffd0f0"),
     "eq_bow": (bow, "#2f5a3a", "#d0ffd8"), "eq_buckler": (buckler, "#33465f", "#e0ecf8"), "eq_orb": (orb, "#22305e", "#a8d8ff"),

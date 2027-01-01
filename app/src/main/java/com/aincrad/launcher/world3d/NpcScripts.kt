@@ -25,7 +25,8 @@ import com.aincrad.launcher.domain.model.Rarity
 import com.aincrad.launcher.domain.model.RedeemKind
 import com.aincrad.launcher.domain.model.ScrollSkill
 import com.aincrad.launcher.domain.model.ScrollTier
-import com.aincrad.launcher.domain.model.SecretClass
+import com.aincrad.launcher.domain.model.ArmorWeight
+import com.aincrad.launcher.domain.model.HiddenClass
 import com.aincrad.launcher.domain.model.SideQuests
 import com.aincrad.launcher.domain.model.formatAmount
 import com.aincrad.launcher.ui.i18n.ln
@@ -163,7 +164,7 @@ internal object NpcScripts {
             val run = qs.filter { it.id in c.sideQuests }
             when {
                 run.any { (c.sideQuests[it.id] ?: 0) >= it.count } -> o.put(gv.key, "ok")
-                gv.key == SideQuests.DARK_KNIGHT && !secretFound(c) -> {}
+                HiddenClass.byNpc(gv.key)?.let { !hiddenFound(c, it) } == true -> {}
                 qs.any { available(it, c) } -> o.put(gv.key, "!")
                 run.isNotEmpty() -> o.put(gv.key, "?")
             }
@@ -311,9 +312,10 @@ internal object NpcScripts {
         }
         val master = JobTrials.masterByKey(key)
         if (master != null && op in CLASS_OPS) return classMaster(repo, op, arg)
-        if (key == SideQuests.DARK_KNIGHT && op.startsWith("dk")) return darkKnight(repo, op, arg)
+        val hc = HiddenClass.byNpc(key)
+        if (hc != null && op.startsWith("hc")) return hiddenPath(repo, hc, op, arg)
         val c = repo.now()
-        if (key == SideQuests.DARK_KNIGHT && !secretFound(c)) return wanderer(c, op, arg)
+        if (hc != null && !hiddenFound(c, hc)) return wanderer(c, hc, op, arg)
         val board = key.startsWith("board_")
         if (master != null && master.cls != c.charClass) {
             val own = JobTrials.master(c.charClass)
@@ -342,7 +344,7 @@ internal object NpcScripts {
             opts += Opt((if (lock.isEmpty()) "! " else "") + tr(q.title), "q:${q.id}", lock.ifEmpty { reward(q) }, on = lock.isEmpty(), col = if (lock.isEmpty()) AMBER else 0)
         }
         if (master != null) opts += Opt(ln("Naik kelas & cabang job", "Class advancement & branch"), "class", c.rankName, col = VIOLET)
-        if (key == SideQuests.DARK_KNIGHT) opts += Opt("Secret Job · Black Knight", "dk", if (c.isSecretClass) c.className else ln("Ujian rahasia", "Secret trial"), col = VIOLET)
+        if (hc != null) opts += Opt(c.takeIf { it.hidden == hc }?.hiddenLabel ?: hc.labelFor(c.look.gender), "hc", if (c.hidden == hc) ln("Jalanmu · senjata khas", "Your path · signature weapon") else ln("Hidden Class · hanya satu kali seumur karakter", "Hidden Class · once per character"), col = hc.color)
         val doneN = all.count { it.id in c.sideDone }
         val text = when {
             opts.isEmpty() -> ln("Semua permintaanku sudah kau selesaikan. Terima kasih, ${c.name}!", "You have finished everything I asked. Thank you, ${c.name}!")
@@ -370,114 +372,99 @@ internal object NpcScripts {
         return Reply(head, opts)
     }
 
-    /** Jalur kelas rahasia sudah pernah dipicu (quest pertama diterima, selesai, atau ujian sudah dimulai). */
-    private fun secretFound(c: CharacterState) = c.secretStage > SecretClass.STAGE_NONE ||
-        SideQuests.of(SideQuests.DARK_KNIGHT).any { it.id in c.sideQuests || it.id in c.sideDone }
+    /** Jalan Hidden Class [h] sudah ditemukan: kelasnya dimiliki, atau ujian pertamanya pernah diterima selagi belum memilih kelas lain. */
+    private fun hiddenFound(c: CharacterState, h: HiddenClass) = c.hidden == h || (c.hidden == null && h.quests.any { it.id in c.sideQuests || it.id in c.sideDone })
 
     /**
-     * Zarek sebagai pengembara biasa: obrolan tentang para pahlawan dan legenda para dewa. Tidak ada tanda atau pilihan yang
-     * menyebut quest. Di akhir obrolan hanya ada panah kecil samar ([Reply.hint]) yang membuka pertanyaan rahasia.
+     * Penjaga Hidden Class sebagai warga biasa: obrolan tentang para pahlawan dan legenda. Tidak ada tanda atau pilihan yang
+     * menyebut quest. Di akhir obrolan hanya ada panah kecil samar ([Reply.hint]) yang membuka teka-tekinya.
+     * Karakter yang sudah memilih Hidden Class lain hanya mendengar ceritanya.
      */
-    private fun wanderer(c: CharacterState, op: String, arg: String): Reply {
+    private fun wanderer(c: CharacterState, h: HiddenClass, op: String, arg: String): Reply {
+        val t = HiddenTales.of(h)
         val bye = Opt(ln("Selamat tinggal", "Farewell"), "bye")
-        val more = Opt(ln("Ceritakan yang lain", "Tell me something else"), "root")
-        fun talk(id: String, text: String, vararg o: Opt) = if (arg == id) Reply(text, o.toList()) else null
+        val end = Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end")
         if (op == "bye") return Reply(close = true)
-        if (op == "talk") {
-            talk("hero", ln("\"Dulu ada panglima yang bersumpah tidak akan menikmati hidup sebelum Nusantara bersatu. Menurutmu, apa yang membuat namanya abadi?\"",
-                "\"There was once a commander who swore to taste no pleasure until Nusantara was one. What do you think made his name eternal?\""),
-                Opt(ln("Pedangnya", "His blade"), "talk:hero_a"), Opt(ln("Sumpahnya", "His oath"), "talk:hero_b"))?.let { return it }
-            talk("hero_a", ln("\"Pedang bisa berkarat. Yang tersisa hanya janji yang ditepati. Banyak pahlawan jatuh karena lupa hal itu.\"",
-                "\"Blades rust. Only a kept promise remains. Many heroes fell because they forgot that.\""), more, Opt(ln("Lalu siapa pahlawan terkuat?", "Then who was the strongest hero?"), "talk:hero_c"))?.let { return it }
-            talk("hero_b", ln("\"Benar. Janji lebih tajam daripada baja. Kau mendengarkan dengan baik.\"", "\"Indeed. A promise is sharper than steel. You listen well.\""),
-                more, Opt(ln("Lalu siapa pahlawan terkuat?", "Then who was the strongest hero?"), "talk:hero_c"))?.let { return it }
-            talk("hero_c", ln("\"Yang terkuat tidak pernah tercatat. Ia menguasai lebih dari satu jalan, lalu menghilang bersama malam. Orang hanya ingat zirahnya yang hitam.\"",
-                "\"The strongest was never written down. He mastered more than one path, then vanished with the night. People only recall his black armour.\""),
-                Opt(ln("Ceritakan legenda para dewa", "Tell me the legends of the gods"), "talk:god"), Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
-            talk("god", ln("\"Di atas awan ada Kahyangan Dihyang. Para dewa memegang tujuh pecahan dunia: waktu, ingatan, dan lainnya. Apa yang akan kau minta kalau bertemu mereka?\"",
-                "\"Above the clouds lies Kahyangan Dihyang. The gods hold seven fragments of the world: time, memory and more. What would you ask of them?\""),
-                Opt(ln("Kekuatan", "Power"), "talk:god_a"), Opt(ln("Jawaban", "Answers"), "talk:god_b"), Opt(ln("Tidak ada", "Nothing"), "talk:god_c"))?.let { return it }
-            talk("god_a", ln("\"Semua orang memintanya. Batara Kala menelan mereka lebih dulu, karena kekuatan tanpa waktu tidak ada gunanya.\"",
-                "\"Everyone asks for that. Batara Kala swallows them first, for power without time is worthless.\""), more, Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
-            talk("god_b", ln("\"Bijak. Bima pun menyelam ke dasar samudra hanya untuk bertemu dirinya sendiri. Jawaban sering sekecil itu.\"",
-                "\"Wise. Even Bima dived to the ocean floor only to meet himself. Answers are often that small.\""), more, Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
-            talk("god_c", ln("\"Ha! Itu jawaban yang paling ditakuti para dewa.\"", "\"Ha! That is the answer the gods fear most.\""), more, Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
-            talk("sea", ln("\"Laut menyimpan nama orang yang tidak pulang. Aku hanya memastikan ada yang masih mengingat mereka.\"",
-                "\"The sea keeps the names of those who never came home. I only make sure someone still remembers them.\""), more, Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"))?.let { return it }
-            if (arg == "end") return Reply(ln("\"Terima kasih sudah menemani pengembara ini bicara, ${c.name}. Jalanmu masih panjang. Selamat jalan.\"",
-                "\"Thank you for keeping a wanderer company, ${c.name}. Your road is still long. Safe travels.\""), listOf(bye), hint = "whisper")
+        if (op == "talk" && arg == "end") return if (c.hidden != null) Reply(t.closed, listOf(bye)) else Reply(t.end, listOf(bye), hint = "whisper")
+        if (op == "talk") arg.toIntOrNull()?.let { t.talks.getOrNull(it) }?.let { k ->
+            return Reply(k.answer, t.talks.withIndex().filter { it.value !== k }.map { Opt(it.value.ask, "talk:${it.index}") } + end)
         }
-        if (op == "whisper") return Reply(ln("Zarek menahan langkahmu. Suaranya berubah pelan.\n\"Tunggu. Cahaya yang terlalu terang membuat orang buta. Kalau satu-satunya jalan ke depan adalah kegelapan, apa yang kau lakukan?\"",
-            "Zarek stops you. His voice drops low.\n\"Wait. Light that is too bright blinds people. If the only way forward is darkness, what do you do?\""),
-            listOf(Opt(ln("Mencari obor", "Look for a torch"), "whisper_no"), Opt(ln("Berjalan bersamanya", "Walk with it"), "whisper_yes"), Opt(ln("Berbalik pulang", "Turn back home"), "whisper_no")))
-        if (op == "whisper_no") return Reply(ln("\"Hm. Lupakan saja. Hanya ocehan pengembara.\"", "\"Hm. Never mind. Just a wanderer rambling.\""), listOf(bye))
-        val first = SideQuests.of(SideQuests.DARK_KNIGHT).first()
-        if (op == "whisper_yes") {
-            if (c.level < first.minLevel) return Reply(ln("\"Matamu sudah melihatnya, tapi tubuhmu belum kuat. Kembalilah saat LV ${first.minLevel}.\"",
-                "\"Your eyes have seen it, but your body is not ready. Come back at LV ${first.minLevel}.\""), listOf(bye))
-            return Reply(ln("Bayangannya bergerak sendiri. Untuk sesaat kau melihat zirah hitam di balik jubahnya.\n\"Kalau begitu, buktikan. Jangan ceritakan ini pada siapa pun.\"",
-                "His shadow moves on its own. For a moment you see black armour under his cloak.\n\"Then prove it. Speak of this to no one.\""),
-                listOf(Opt(ln("Dengarkan permintaannya", "Hear his request"), "q:${first.id}", col = VIOLET), bye))
+        if (c.hidden == null) {
+            if (op == "whisper") return Reply(t.riddle.text, t.riddle.options.mapIndexed { i, o -> Opt(o, "answer:$i") })
+            if (op == "answer" && arg.toIntOrNull() != t.riddle.right) return Reply(ln("\"Hm. Lupakan saja pertanyaanku.\"", "\"Hm. Forget I asked.\""), listOf(bye))
+            if (op == "answer") {
+                val first = h.quests.first()
+                if (c.level < first.minLevel) return Reply(ln("\"Jawabanmu benar, tapi tubuhmu belum siap. Kembalilah saat LV ${first.minLevel}.\"",
+                    "\"Your answer is right, but your body is not ready. Come back at LV ${first.minLevel}.\""), listOf(bye))
+                return Reply(t.reveal, listOf(Opt(ln("Dengarkan permintaannya", "Hear the request"), "q:${first.id}", col = h.color), bye))
+            }
         }
-        return Reply(ln("\"Oh, ${c.name}. Angin laut membawa banyak cerita hari ini. Mau duduk sebentar?\"", "\"Oh, ${c.name}. The sea wind carries many stories today. Care to sit a while?\""), listOf(
-            Opt(ln("Siapa para pahlawan zaman dulu?", "Who were the heroes of old?"), "talk:hero"),
-            Opt(ln("Ceritakan legenda para dewa", "Tell me the legends of the gods"), "talk:god"),
-            Opt(ln("Apa yang kau cari di pelabuhan ini?", "What are you looking for in this harbour?"), "talk:sea"),
-            Opt(ln("Cukup untuk hari ini", "Enough for today"), "talk:end"),
-        ))
+        return Reply(t.hello, t.talks.mapIndexed { i, k -> Opt(k.ask, "talk:$i") } + end)
     }
 
-    private suspend fun darkKnight(repo: CharacterRepository, op: String, arg: String): Reply {
+    /** Skill, senjata, zirah, dan syarat sebuah Hidden Class. */
+    private fun hiddenSheet(c: CharacterState, h: HiddenClass): String {
+        val armor = h.armor.joinToString(" / ") { tr(when (it) { ArmorWeight.ROBE -> "Jubah"; ArmorWeight.LIGHT -> "Zirah ringan (kulit)"; ArmorWeight.MEDIUM -> "Zirah sedang (rantai)"; ArmorWeight.HEAVY -> "Zirah berat (pelat)" }) }
+        return "${h.labelFor(c.look.gender)} · ${tr(h.epithetFor(c.look.gender))}\n${tr(h.summary)}\n\n" +
+            ln("Senjata khas: ", "Signature weapon: ") + "${h.weapon}\n" + ln("Zirah: ", "Armour: ") + armor + "\n" +
+            tr(h.traitName) + ": " + tr(h.trait) + "\n\n" +
+            h.skills.joinToString("\n") { "• ${it.label} (LV ${it.level}): ${tr(it.description)}" } + "\n\n" +
+            ln("Skill dan sifat ini hanya aktif selama ${h.weapon} dipegang. Senjata kelas ${c.charClass.label} tetap bisa dipakai, tetapi skill khasnya terkunci.\nEXP naik level 1,5x, poin mahir 1,5x. Cabang Ancient World \"${h.transcend}\" terbuka setelah Floor 7.",
+                "These skills and the trait only work while you hold the ${h.weapon}. ${c.charClass.label} weapons stay usable, but the signature skills are locked.\nLevel-up EXP 1.5x, proficiency points 1.5x. The Ancient World branch \"${h.transcend}\" opens after Floor 7.")
+    }
+
+    private suspend fun hiddenPath(repo: CharacterRepository, h: HiddenClass, op: String, arg: String): Reply {
         var toast = ""
-        when (op) {
-            "dkstart" -> repo.secretBegin(SecretClass.CODE)
-            "dkquiz" -> {
-                val (i, ans) = arg.split(".").map { it.toInt() }
-                val q = SecretClass.quiz[i]
-                if (ans != q.answer) return Reply(ln("\"Salah. Ulangi dari awal.\"", "\"Wrong. Start over.\""), listOf(Opt(ln("Ulangi ujian", "Retry the trial"), "dkask:0"), back()))
-                if (i == SecretClass.quiz.lastIndex) repo.secretPassQuiz() else return ask(i + 1)
+        val t = HiddenTales.of(h)
+        var c = repo.now()
+        val name = h.labelFor(c.look.gender)
+        val done = h.quests.count { it.id in c.sideDone }
+        val ready = c.hidden == null && done == h.quests.size && c.level >= h.level && c.col >= HiddenClass.COST
+        if (op == "hcinfo") return Reply(hiddenSheet(c, h), listOf(back("hc")))
+        if (ready) when (op) {
+            "hcoath" -> return Reply(t.oath.text, t.oath.options.mapIndexed { i, o -> Opt(o, "hcsworn:$i") })
+            "hcsworn" -> {
+                if (arg.toIntOrNull() != t.oath.right) return Reply(ln("\"Belum. Pikirkan lagi, lalu kembalilah.\"", "\"Not yet. Think it over, then return.\""), listOf(back("hc")))
+                val head = ln("Ini pilihan seumur karakter. Setelah menjadi $name, kamu tidak bisa menggantinya, meresetnya, atau mengambil Hidden Class lain.\nBiaya ${g(HiddenClass.COST)} Gold.",
+                    "This is a choice for the life of this character. Once you are a $name you cannot change it, reset it, or take another Hidden Class.\nCosts ${g(HiddenClass.COST)} Gold.")
+                if (h.fits(c.charClass)) return Reply(head, listOf(Opt(ln("Ya, jadilah $name", "Yes, become a $name"), "hcok:keep", col = h.color), back("hc")))
+                val plan = h.plan.entries.joinToString(" · ") { "${it.key.name} ${it.value * 10}%" }
+                return Reply(head + ln("\n\nKelas dasarmu ${c.charClass.label}, jauh berbeda dari jalan ini. Atribut yang sudah dibagi bisa disesuaikan gratis, hanya sekali ini.",
+                    "\n\nYour base class is ${c.charClass.label}, far from this path. Your spent attributes can be realigned for free, only this once."), listOf(
+                    Opt(ln("Lanjut, pertahankan atribut", "Continue, keep my stats"), "hcok:keep", ln("Pembagian poin tetap seperti sekarang", "Your points stay as they are"), col = h.color),
+                    Opt(ln("Reset dan sesuaikan atribut", "Reset and align my stats"), "hcok:align", ln("Semua poin kembali, dibagi ulang: ", "All points refunded, then spread: ") + plan, col = GREEN),
+                    back("hc")))
             }
-            "dkask" -> return ask(arg.toInt())
-            "dkpick" -> CharClass.entries.firstOrNull { it.name == arg }?.let { x ->
-                // pemberitahuan sebelum memilih: untung dan ruginya
-                val c = repo.now()
-                val free = c.hybridRepick
-                return Reply(ln(
-                    "Black Knight - Hybrid ${c.charClass.label} + ${x.label}\n• EXP untuk naik level: 2x kelas biasa, jadi tumbuh lebih lambat\n• Poin mahir skill: 2,5x, juga untuk level yang sudah lewat\n• Skill dan perlengkapan dari kedua kelas\n• Duel satu lawan satu: damage dan tahanan naik mengikuti level (LV 100 +21%, LV 200 +51%)\n" + (if (free) "Pilihan ulang ini gratis dan hanya sekali." else "Biaya ${g(SecretClass.COST)} Gold. Pilihan ini tetap."),
-                    "Black Knight - Hybrid ${c.charClass.label} + ${x.label}\n• EXP to level up: 2x a normal class, so you grow more slowly\n• Skill proficiency points: 2.5x, also for past levels\n• Skills and equipment of both classes\n• One-on-one duels: damage and resistance rise with your level (LV 100 +21%, LV 200 +51%)\n" + (if (free) "This new choice is free and can be made once." else "Costs ${g(SecretClass.COST)} Gold. This choice is permanent."),
-                ), listOf(Opt(ln("Ya, ambil jalan ini", "Yes, take this path"), "dkok:${x.name}", col = VIOLET), Opt(ln("Pilih kelas lain", "Pick another class"), "dk")))
-            }
-            "dkok" -> {
-                val again = repo.now().hybridRepick
-                toast = repo.secretAwaken(CharClass.entries.filter { it.name == arg })?.let { tr(it) }
-                    ?: if (again) ln("Kelas kedua sudah dipilih.", "Second class chosen.") else ln("KELAS RAHASIA BANGKIT! Skill Dark Requiem terbuka, poin mahir x2,5.", "SECRET JOB AWAKENED! Dark Requiem unlocked, proficiency points x2.5.")
-            }
-        }
-        val c = repo.now()
-        val chain = SideQuests.of(SideQuests.DARK_KNIGHT)
-        val done = chain.count { it.id in c.sideDone }
-        return when {
-            c.hybridRepick -> Reply(
-                ln("\"Tiga kelas terlalu berat untuk satu jiwa. Black Knight sekarang menggabungkan 2 kelas. Pilih kelas keduamu.\"", "\"Three classes are too heavy for one soul. A Black Knight now merges 2 classes. Choose your second.\""),
-                CharClass.entries.filter { it != c.charClass }.map { Opt("${c.charClass.label} + ${it.label}", "dkpick:${it.name}", col = VIOLET) } + back(), toast,
-            )
-            c.secretStage >= SecretClass.STAGE_AWAKENED -> Reply(ln("Kegelapan tunduk padamu: ${c.className}.", "Darkness bows to you: ${c.className}."), listOf(back()), toast)
-            c.secretStage == SecretClass.STAGE_NONE && done < chain.size -> Reply(ln("\"Selesaikan ketiga Special Story-ku ($done/${chain.size}). Setelah itu ujian terakhir menunggumu.\"", "\"Finish my three Special Stories ($done/${chain.size}). Then the last trial awaits.\""), listOf(back()), toast)
-            c.secretStage == SecretClass.STAGE_NONE -> Reply(ln("\"Kau telah menaklukkan kegelapan Floor 1. Siap menghadapi ujian terakhir?\"", "\"You have conquered the darkness of Floor 1. Ready for the last trial?\""), listOf(Opt(ln("Terima ujian terakhir", "Accept the last trial"), "dkstart", col = VIOLET), back()))
-            c.secretStage == SecretClass.STAGE_QUIZ -> ask(0)
-            else -> {
-                val ok = c.level >= SecretClass.MIN_LEVEL && c.col >= SecretClass.COST
-                Reply(
-                    ln("\"Kau lulus. Black Knight menggabungkan 2 kelas. Pilih kelas keduamu.\"", "\"You passed. A Black Knight merges 2 classes. Choose your second.\"") + "\nLV ${SecretClass.MIN_LEVEL} · ${g(SecretClass.COST)} Gold",
-                    CharClass.entries.filter { it != c.charClass }.map { Opt("${c.charClass.label} + ${it.label}", "dkpick:${it.name}", on = ok, col = VIOLET) } + back(), toast,
-                )
+            "hcok" -> {
+                val error = repo.awakenHidden(h, arg == "align")
+                c = repo.now()
+                if (error == null) return Reply(
+                    ln("HIDDEN CLASS BANGKIT\nKamu sekarang $name, ${tr(h.epithetFor(c.look.gender))}.\n\n${h.weapon} sudah terpasang, dan skill barumu ada di kelompok skill pertama.",
+                        "HIDDEN CLASS AWAKENED\nYou are now a $name, ${tr(h.epithetFor(c.look.gender))}.\n\nThe ${h.weapon} is equipped and your new skills are in the first skill group."),
+                    listOf(Opt(ln("Lihat kekuatanku", "See my power"), "hcinfo", col = h.color), back()), ln("$name bangkit!", "$name awakened!"))
+                toast = tr(error)
             }
         }
-    }
-
-    private fun ask(i: Int): Reply {
-        val q = SecretClass.quiz[i]
-        return Reply(ln("Ujian Ingatan Aincrad (${i + 1}/${SecretClass.quiz.size})\n", "Trial of Memory (${i + 1}/${SecretClass.quiz.size})\n") + tr(q.text), q.options.mapIndexed { k, o -> Opt(tr(o), "dkquiz:$i.$k") } + back())
+        if (op == "hcevo" && c.hidden == h) {
+            toast = repo.evolveSignature()?.let { tr(it) } ?: ln("${h.weapon} bangkit ke tingkat baru!", "The ${h.weapon} awakens to a new tier!")
+            c = repo.now()
+        }
+        val sheet = Opt(ln("Tentang kelas ini", "About this class"), "hcinfo", col = BLUE)
+        if (c.hidden == h) {
+            val own = c.ownedItems.firstOrNull { HiddenClass.ofItem(it) == h }
+            val tier = own?.substringAfterLast('_')?.toIntOrNull() ?: 0
+            val goal = h.tierFor(c.level)
+            val next = com.aincrad.launcher.domain.model.GearTiers.all.firstOrNull { it.tier == tier + 1 }
+            val opts = ArrayList<Opt>()
+            if (own == null) opts += Opt(ln("Panggil kembali ${h.weapon}", "Call back the ${h.weapon}"), "hcevo", ln("Gratis", "Free"), col = AMBER)
+            else if (next != null) HiddenClass.evolveCost(goal.coerceAtLeast(tier + 1)).let { cost ->
+                opts += Opt(ln("Bangkitkan ${h.weapon}", "Awaken the ${h.weapon}"), "hcevo", if (goal > tier) "LV ${c.level} · ${g(cost)} Gold" else ln("Tingkat berikutnya di LV ${next.level}", "Next tier at LV ${next.level}"), on = goal > tier && c.col >= cost, col = AMBER)
+            }
+            return Reply(ln("\"Senjatamu tumbuh bersamamu, $name. Kembalilah setiap kali kau merasa lebih kuat darinya.\"", "\"Your weapon grows with you, $name. Return whenever you feel stronger than it is.\""), opts + sheet + back(), toast)
+        }
+        val text = if (done < h.quests.size) ln("\"Selesaikan ketiga ujianku ($done/${h.quests.size}). Setelah itu kita bicara tentang sumpah.\"", "\"Finish my three trials ($done/${h.quests.size}). Then we speak of the oath.\"")
+        else ln("\"Kau lulus ketiga ujian. Tinggal satu langkah, dan langkah itu tidak punya jalan kembali.\"", "\"You passed all three trials. One step remains, and it has no way back.\"")
+        return Reply(text + "\nLV ${h.level} · ${g(HiddenClass.COST)} Gold", listOf(Opt(ln("Ucapkan sumpah", "Speak the oath"), "hcoath", if (done < h.quests.size) "" else "LV ${h.level} · ${g(HiddenClass.COST)} Gold", on = ready, col = h.color), sheet, back()), toast)
     }
 
     // ---------------------------------------------------------------- guru kelas

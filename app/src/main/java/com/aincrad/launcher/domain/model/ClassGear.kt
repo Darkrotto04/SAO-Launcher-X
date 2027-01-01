@@ -13,6 +13,7 @@ enum class ArmorWeight { ROBE, LIGHT, MEDIUM, HEAVY }
 private fun ItemDef.key() = (if (tier > 0) id else "$id $name").lowercase()
 
 fun ItemDef.weaponKind(): WeaponKind {
+    HiddenClass.ofItem(id)?.let { return when (it) { HiddenClass.CHRONO -> WeaponKind.BOW; HiddenClass.WEAVER -> WeaponKind.STAFF; HiddenClass.NIGHTFALL -> WeaponKind.DAGGER; else -> WeaponKind.SWORD } }
     val k = key()
     return when {
         listOf("bow", "busur", "crossbow").any { it in k } -> WeaponKind.BOW
@@ -46,11 +47,13 @@ fun ItemDef.armorWeight(): ArmorWeight {
 }
 
 /** Pedang besar: dipegang dua tangan, jadi tangan kiri tidak bisa memegang apa pun. */
-fun ItemDef.twoHanded(): Boolean = slot == EquipSlot.WEAPON && weaponKind() == WeaponKind.SWORD &&
+fun ItemDef.twoHanded(): Boolean = HiddenClass.ofItem(id)?.twoHanded ?: isGreatsword()
+
+private fun ItemDef.isGreatsword(): Boolean = slot == EquipSlot.WEAPON && weaponKind() == WeaponKind.SWORD &&
     listOf("greatsword", "claymore", "pedang besar").any { it in key() }
 
 /** Pedang satu tangan bisa juga dipegang tangan kiri (pedang ganda Swordsman). */
-fun ItemDef.offhandSword(): Boolean = slot == EquipSlot.WEAPON && weaponKind() == WeaponKind.SWORD && !twoHanded()
+fun ItemDef.offhandSword(): Boolean = HiddenClass.ofItem(id) == null && slot == EquipSlot.WEAPON && weaponKind() == WeaponKind.SWORD && !twoHanded()
 
 /** Aturan isi kedua tangan. Tangan kiri = [EquipSlot.SHIELD]; pedang di sana memberi separuh ATK dan bonusnya. */
 object Hands {
@@ -75,6 +78,7 @@ object Hands {
 
 /** Gambar ikon menurut tipe barang; berkasnya `eq_*` dibuat oleh tools/equip_art.py. */
 fun ItemDef.iconKey(): String {
+    HiddenClass.ofItem(id)?.let { return "eq_sig_" + it.name.lowercase() }
     val k = key()
     fun has(vararg w: String) = w.any { it in k }
     return "eq_" + when (slot) {
@@ -177,7 +181,10 @@ fun ItemDef.allowedClasses(): Set<CharClass> = when (slot) {
 }
 
 /** [branch] = cabang job dasar (null = belum memilih). Perisai: Knight cabang Guardian / tanpa cabang saja. */
-fun ItemDef.usableBy(classes: Collection<CharClass>, branch: ClassBranch? = null): Boolean {
+fun ItemDef.usableBy(classes: Collection<CharClass>, branch: ClassBranch? = null, hidden: HiddenClass? = null): Boolean {
+    HiddenClass.ofItem(id)?.let { return it == hidden }
+    // Hidden Class mengunci jenis zirah badan; senjata biasa tetap mengikuti kelas dasar
+    if (hidden != null && slot == EquipSlot.ARMOR) return armorWeight() in hidden.armor
     val a = allowedClasses()
     if (a.isEmpty()) return true
     if (classes.none { it in a }) return false
@@ -188,14 +195,15 @@ fun ItemDef.usableBy(classes: Collection<CharClass>, branch: ClassBranch? = null
 
 /** Teks job pemakai, mis. "Mage, Cleric" atau "Semua job". */
 fun ItemDef.jobLabel(): String {
+    HiddenClass.ofItem(id)?.let { return it.label }
     if (slot == EquipSlot.SHIELD && offhandKind() == OffhandKind.SHIELD) return "Knight (Guardian)"
     return allowedClasses().let { a -> if (a.isEmpty()) "Semua job" else CharClass.entries.filter { it in a }.joinToString(", ") { it.label } }
 }
 
-/** Job yang dihitung untuk equipment: job dasar + job gabungan Black Knight. */
-fun CharacterState.gearClasses(): Set<CharClass> = setOf(charClass) + (if (isSecretClass) hybrid else emptyList())
+/** Job yang dihitung untuk equipment dan pohon skill. */
+fun CharacterState.gearClasses(): Set<CharClass> = setOf(charClass)
 
-fun CharacterState.canUse(item: ItemDef): Boolean = item.usableBy(gearClasses(), branch)
+fun CharacterState.canUse(item: ItemDef): Boolean = item.usableBy(gearClasses(), branch, hidden)
 
 /** Perlengkapan awal per job. */
 object ClassStarter {

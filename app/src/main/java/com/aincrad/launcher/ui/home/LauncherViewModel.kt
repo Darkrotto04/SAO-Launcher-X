@@ -73,7 +73,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -282,6 +284,12 @@ class LauncherViewModel(
         // LV 101+ sebelum aturan kenaikan 2×: tambah stat point yang kurang (sekali per karakter)
         viewModelScope.launch {
             characterRepo.character.collect { c -> if (c.level > CharacterState.DOUBLE_GROWTH_LEVEL) characterRepo.migrateDoubleGrowth() }
+        }
+        // Save lama "Black Knight" menjadi Abyssal Sovereign (sekali per karakter)
+        viewModelScope.launch {
+            characterRepo.character.map { it.name to it.hidden }.distinctUntilChanged().collect { (_, h) ->
+                if (h != null && characterRepo.migrateHidden()) showInfo("Black Knight berevolusi menjadi ABYSSAL SOVEREIGN!\nEclipse Runeblade sudah ada di tanganmu, dan skill barunya ada di kelompok skill pertama. Temui Zarek di Benteng Tumapel untuk membangkitkan senjatanya.")
+            }
         }
         // Party lama (sebelum sistem kontrak) dapat kontrak sewa 24 jam
         viewModelScope.launch {
@@ -1247,31 +1255,6 @@ class LauncherViewModel(
             if (r.kills > 0) {
                 kotlinx.coroutines.delay(600)
                 fieldNotice("Dunia 3D: ${r.kills} monster dikalahkan · +${r.exp} EXP · +${r.gold} Gold")
-            }
-        }
-    }
-
-    override fun worldSecretCode(code: String) {
-        viewModelScope.launch {
-            if (characterRepo.secretBegin(code)) {
-                soundManager.play(SaoSfx.ALERT)
-            } else {
-                showInfo("Tetua menatapmu bingung. \"Aku tidak mengerti maksudmu, Nak.\"")
-            }
-        }
-    }
-
-    override fun worldSecretQuizPassed() {
-        viewModelScope.launch { characterRepo.secretPassQuiz() }
-    }
-
-    override fun worldSecretAwaken(classes: List<com.aincrad.launcher.domain.model.CharClass>) {
-        viewModelScope.launch {
-            val error = characterRepo.secretAwaken(classes)
-            if (error != null) showInfo(error) else {
-                val c = characterRepo.character.first()
-                soundManager.play(SaoSfx.ALERT)
-                showInfo("KELAS RAHASIA BANGKIT!\nKamu sekarang ${c.className}.\nSkill rahasia Dark Requiem terpasang di SKILL 2.")
             }
         }
     }

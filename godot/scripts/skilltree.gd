@@ -87,7 +87,16 @@ func draw(a: Rect2, d: Rect2) -> void:
 	h._pill(rr, Bridge.t("RESET"), false)
 	_hits.append([rr, "reset", 0])
 	var mul := float(Bridge.session.get("pointMul", 1.0))
-	h._txt(Vector2(rr.position.x - 300.0, a.position.y - 16.0), "%s: %d%s" % [Bridge.t("Poin mahir"), pts, "  (Black Knight x%s)" % str(snappedf(mul, 0.1)).trim_suffix(".0") if mul > 1.0 else ""], 18, GREEN if pts > 0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, 286)
+	h._txt(Vector2(rr.position.x - 300.0, a.position.y - 16.0), "%s: %d%s" % [Bridge.t("Poin mahir"), pts, "  (Hidden Class x%s)" % str(snappedf(mul, 0.1)).trim_suffix(".0") if mul > 1.0 else ""], 18, GREEN if pts > 0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, 286)
+	if bool(tabs[tab].get("hc", false)):
+		var hd: Dictionary = h.Hidden.data()
+		var on: bool = h.Hidden.sig_on()
+		var y0 := a.position.y + a.size.y * 0.42
+		h._round(h, Rect2(a.position.x + 4.0, y0, a.size.x - 30.0, 150.0), Color(0.07, 0.08, 0.16, 0.92), Color.html("#" + str(hd.get("col", "b388ff"))), 12, 1)
+		h._txt(Vector2(a.position.x + 22.0, y0 + 32.0), "%s · %s" % [str(hd.get("name", "")), str(hd.get("epithet", ""))], 18, GOLD)
+		h._txt(Vector2(a.position.x + 22.0, y0 + 60.0), str(hd.get("trait", "")), 15, Color.html("#" + str(hd.get("col", "b388ff"))).lightened(0.3))
+		h.draw_multiline_string(ThemeDB.fallback_font, Vector2(a.position.x + 22.0, y0 + 82.0), str(hd.get("traitDesc", "")), HORIZONTAL_ALIGNMENT_LEFT, a.size.x - 70.0, 14, 2, Color(0.85, 0.9, 1.0))
+		h._txt(Vector2(a.position.x + 22.0, y0 + 136.0), (Bridge.t("%s terpasang: semua skill aktif") if on else Bridge.t("Terkunci: pasang %s dulu")) % str(hd.get("weapon", "")), 14, GREEN if on else Color(1.0, 0.55, 0.45))
 	# judul kolom
 	var cw := a.size.x / 4.0
 	var ranks: Array = tabs[tab].get("ranks", [])

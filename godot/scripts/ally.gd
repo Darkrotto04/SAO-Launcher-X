@@ -33,6 +33,8 @@ var atk := 10
 var defense := 0
 var alive := true
 var revive_t := 0.0
+var ward := 0                # perisai Radiant Bastion dari pemain
+var ward_t := 0.0
 var slot := 0
 var yaw := 0.0
 var cd := 0.0
@@ -265,6 +267,12 @@ func hurt(dmg: int, from: Vector3) -> void:
 	if not alive:
 		return
 	dmg = maxi(1, dmg - defense / 4)
+	if ward_t > Time.get_ticks_msec() / 1000.0 and ward > 0:
+		var eat := mini(ward, dmg)
+		ward -= eat
+		dmg -= eat
+		if dmg <= 0:
+			return
 	hp -= dmg
 	fx.call("number", position + Vector3(0, 2.0, 0), str(dmg), 2)
 	if hp <= 0:

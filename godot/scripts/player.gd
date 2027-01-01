@@ -179,6 +179,10 @@ func setup(s: Dictionary, w: Node3D, f: Node3D, m: Node) -> void:
 		cap.position.y = 0.9
 		model.add_child(cap)
 	add_child(model)
+	if hc == null:
+		hc = Hidden.new()
+		get_parent().add_child(hc)
+		hc.call("setup", self, m, f)
 	_make_tag()
 	var hid = s.get("hidden", [])
 	if hid is Array:
@@ -330,14 +334,18 @@ func is_melee() -> bool:
 # Per frame
 # ---------------------------------------------------------------------------
 
-## Black Knight kuat dalam duel: bila hanya satu musuh di dekatnya, serangan dan (separuhnya) tahanan naik mengikuti level.
+## Abyssal Sovereign kuat dalam duel (selama senjata khasnya dipegang): bila hanya satu musuh di dekatnya, serangan dan (separuhnya) tahanan naik mengikuti level.
 var _duel_t := 0.0
+const Hidden = preload("res://scripts/hidden.gd")
+var hc: Node3D = null        # mekanik Hidden Class (hidden.gd)
+var pierce := 0.0            # bagian DEF musuh yang diabaikan pukulan ini
+var _last_crit := false
 func _update_duel(delta: float) -> void:
 	_duel_t -= delta
 	if _duel_t > 0.0:
 		return
 	_duel_t = 0.4
-	var d := float(Bridge.session.get("duel", 0.0))
+	var d := float(Hidden.data().get("duel", 0.0)) if Hidden.sig_on() else 0.0
 	if d <= 0.0 or not alive or combat_t <= 0.0:
 		return
 	if (main.call("monsters_near", position, 14.0) as Array).size() == 1:
@@ -345,6 +353,7 @@ func _update_duel(delta: float) -> void:
 
 func update(delta: float, stick: Vector2, cam_yaw: float) -> void:
 	_update_duel(delta)
+	hc.call("update", delta)
 	attack_cd -= delta
 	skill_cd = maxf(skill_cd - delta, 0.0)
 	_skill_t = maxf(_skill_t - delta, 0.0)
@@ -818,10 +827,11 @@ func attack() -> void:
 	var step := combo
 	combo = (combo + 1) % 3
 	combo_window = 1.1
-	attack_cd = float(cdata["period"]) * (1.15 if step == 2 else 1.0)
-	busy = float(cdata["period"]) * 0.7
+	var quick: float = hc.call("tempo")
+	attack_cd = float(cdata["period"]) * (1.15 if step == 2 else 1.0) * quick
+	busy = float(cdata["period"]) * 0.7 * quick
 	var names: Array = cdata["combo"]
-	Chars.play_any(anim, [names[step], names[0]], 0.06, 1.35, true)
+	Chars.play_any(anim, [names[step], names[0]], 0.06, 1.35 / quick, true)
 	_class_trail(1.0 if step < 2 else 1.6)
 	var who := Snd.player_voice()
 	match str(cdata.get("shot", "")):
@@ -947,6 +957,7 @@ func _cast_fx(id: String, target: Node3D, center: Vector3, r_m: float, mul: floa
 		if st["sum"] > 0.97 and not st["done"]:
 			st["done"] = true
 			_support(eff, ev, nm, col, list, st["dealt"])
+	hc.call("on_cast", target, center)
 	_sfx().call("play", id, {"target": target, "center": center, "r": r_m, "col": col, "hit": hit, "extra": extra, "lv": _cast_lv, "melee": is_melee(), "self": is_self})
 	if _cast_tier >= 3:
 		_sfx().call("tier_glow", _cast_tier, position if is_self or r_m <= 0.0 else center, col)
@@ -1009,6 +1020,7 @@ func set_meal(kind: String, bname: String, col: Color, dur: float, atk_up: float
 	return add_buff(bname, col, dur, atk_up, def_up, "meal_" + kind, {"meal": kind})
 
 func heal(amount: int) -> void:
+	amount = int(amount * float(hc.call("heal_mul"))) if hc else amount
 	if amount <= 0 or not alive:
 		return
 	hp = mini(max_hp, hp + amount)
@@ -1128,7 +1140,10 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 		return
 	if float(slot_cd[i]) > 0.0:
 		return
-	var cost := int(d.get("mp", 10))
+	if Hidden.locked(d):
+		main.call("toast", Hidden.why())
+		return
+	var cost: int = hc.call("mp_cost", int(d.get("mp", 10)))
 	if mp < cost:
 		main.call("toast", Bridge.t("MP tidak cukup"))
 		return
@@ -1145,6 +1160,11 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 		mp -= cost
 		alert()
 		_start_cd(d, 10.0)
+		if str(d.get("hc", "")) != "":
+			fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
+			hc.call("on_cast", null, position)
+			hc.call("cast", d, null, position)
+			return
 		var sfxid := str(d.get("fx", ""))
 		if eff == "SUMMON":
 			_sfx().call("support", "CL_BLESS", eff, col, int(d.get("lvl", 1)))
@@ -1187,6 +1207,10 @@ func cast_slot(i: int, aim := Vector3.INF) -> void:
 	fx.call("number", position + Vector3(0, 2.6, 0), nm, 3)
 	_cast_tier = int(d.get("tier", 0))
 	_cast_lv = clampi(int(d.get("lvl", 1)), 1, 4)
+	if str(d.get("hc", "")) != "" and hc.call("cast", d, target, center):
+		hc.call("on_cast", target, center)
+		_cast_tier = 0
+		return
 	var fxid := str(d.get("fx", ""))
 	_cast_fx(fxid if fxid != "" else str(d.get("id", "")), target, center, r_m, mul, col, is_self, eff, ev, nm, false, maxi(1, int(d.get("n", 1))))
 
@@ -1659,12 +1683,15 @@ func _deal(m: Node3D, mul: float, force_crit := false, parts := 1.0) -> void:
 	if _basic_t > 0.0:
 		mul *= basic_mul
 	var is_crit := force_crit or randf() < crit
-	var mdef: int = int(m.get("defense"))
+	_last_crit = _last_crit or is_crit
+	mul *= float(hc.call("power", m))
+	var mdef: float = float(m.get("defense")) * (1.0 - pierce) * float(hc.call("armor_left", m))
 	var dmg := maxi(1, int((atk * (1.0 + buff_sum("atk")) * mul - mdef * 0.5) * randf_range(0.9, 1.1) * (1.6 if is_crit else 1.0) / parts))
 	var killed: bool = m.call("take_damage", dmg, is_crit, position)
 	var hp_at: Vector3 = m.position + Vector3(0, float(m.get("height")) * 0.6, 0)
 	fx.call("burst", hp_at, cdata["col"], 8, 4.0)
 	hit_spark(hp_at, Color(1.0, 0.85, 0.35) if is_crit else (cdata["col"] as Color).lightened(0.3))
+	hc.call("on_hit", m, is_crit)
 	if killed:
 		main.call("on_kill", m)
 
@@ -1674,7 +1701,7 @@ func _later(t: float, cb: Callable) -> void:
 func hurt(dmg: int, from: Vector3) -> void:
 	if not alive or flying:
 		return
-	if iframe > 0.0 or randf() < evade:
+	if iframe > 0.0 or randf() < evade + float(hc.call("evade")):
 		fx.call("number", position + Vector3(0, 2.0, 0), "MISS", 4)
 		return
 	var broke := false
@@ -1688,6 +1715,10 @@ func hurt(dmg: int, from: Vector3) -> void:
 		broke = true
 	else:
 		dmg = maxi(1, int(dmg / (1.0 + buff_sum("def"))))
+	dmg = hc.call("absorb", dmg, from)
+	if dmg <= 0:
+		alert()
+		return
 	hp -= dmg
 	Snd.play("hurt", null, -3.0)
 	Snd.voice(Snd.player_voice(), "hurt" if hp > 0 else "die", null, 0.6 if hp > 0 else 1.0)

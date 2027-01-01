@@ -1708,15 +1708,12 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
     private fun castScroll(def: ScrollSkill): Boolean {
         val center: Offset
         val targets: List<FieldMonster>
-        // Black Knight: Dark Requiem berubah sesuai gabungan kelas (skill kombo)
-        val dk = def == ScrollSkill.BLACK_ROSE && character.isSecretClass
-        val hyb = if (dk) character.hybrid.toSet() else emptySet()
-        val radius = when {
-            !dk -> def.radius
-            CharClass.ARCHER in hyb -> 400f
-            CharClass.MAGE in hyb -> def.radius * 1.5f
-            else -> def.radius
+        if (def.hidden != null && !character.sigOn) {
+            floats += FloatText("Butuh ${def.hidden.weapon}", px, py - 110f, Color.White, false)
+            return false
         }
+        val dk = def == ScrollSkill.BLACK_ROSE
+        val radius = def.radius
         // Skill job pendukung (buff/heal tanpa damage)
         if (def.isJob && def.multiplier <= 0f) {
             floats += FloatText(def.label, px, py - 130f, Color(def.element.color), false)
@@ -1727,7 +1724,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         if (def.selfCentered) {
             center = Offset(px, py)
             targets = monsters.filter { it.alive && dist(it.x, it.y, px, py) < radius }
-            if (targets.isEmpty() && def != ScrollSkill.BLACK_ROSE) {
+            if (targets.isEmpty() && !dk) {
                 floats += FloatText("Tidak ada musuh dekat", px, py - 110f, Color.White, false)
                 return false
             }
@@ -1750,7 +1747,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
         floats += FloatText(def.label, px, py - 130f, Color(def.element.color), false)
         elementFx(def.element, center.x, center.y - 30f, if (radius > 0f) radius else 80f, atan2(center.y - py, center.x - px))
         val power = character.attack + character.totalOf(StatType.INT) * 2
-        val allCrit = dk && CharClass.ASSASSIN in hyb
+        val allCrit = false
         if ((def.effect == JobEffect.DASH || def.effect == JobEffect.DASH_STUN)) {
             // menerjang ke depan target
             val d = dist(center.x, center.y, px, py).coerceAtLeast(1f)
@@ -1763,24 +1760,12 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             val dmg = (rollDamage(power, m.def.defense) * def.multiplier * skillMul() * (if (allCrit) 2f else 1f)).roundToInt()
             dealt += dmg
             damageMonster(m, dmg, allCrit)
-            if (dk && CharClass.MAGE in hyb) poison(m, 3f, dmg / 8)
             if (def.element == Element.ICE) m.attackCd = max(m.attackCd, 2f)
             if (def.element == Element.EARTH) m.attackCd = max(m.attackCd, 1f)
             aggro(m)
         }
         if (def == ScrollSkill.HOLY_LANCE) healPlayer((maxHp * 0.10f).roundToInt(), big = true)
         if (def.isJob || def.effect != JobEffect.NONE) jobEffect(def, targets, dealt)
-        if (dk) {
-            floats += FloatText("KOMBO: " + character.hybrid.joinToString(" + ") { it.label }, px, py - 170f, Color(0xFFB388FF), true)
-            if (CharClass.SWORDSMAN in hyb) later(0.4f) {
-                effects += Effect(EffectType.SHADOW, px, py - 30f, Color(0xFFB388FF), radius, 0.6f)
-                monsters.filter { it.alive && dist(it.x, it.y, px, py) < radius }.forEach { m ->
-                    damageMonster(m, (rollDamage(power, m.def.defense) * def.multiplier * 0.6f).roundToInt().coerceAtLeast(1), false)
-                }
-            }
-            if (CharClass.KNIGHT in hyb) addBuff(TimedBuff("Zirah Kegelapan", Color(0xFF7E57C2), 6f, def = 0.3f))
-            if (CharClass.CLERIC in hyb) healPlayer((maxHp * 0.2f).roundToInt(), big = true)
-        }
         return true
     }
 
@@ -1867,7 +1852,7 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
                     Element.HOLY -> addBuff(TimedBuff("Perisai Cahaya", Color(0xFFFFF59D), 8f, def = 0.2f))
                     Element.FIRE -> addBuff(TimedBuff("Semangat Api", Color(0xFFFF7043), 8f, atk = 0.15f))
                     Element.LIGHTNING -> addBuff(TimedBuff("Refleks Petir", Color(0xFFFFEB3B), 6f, speed = 0.15f, atk = 0.1f))
-                    Element.SHADOW -> addBuff(TimedBuff("Aura Black Knight", Color(0xFFB388FF), 12f, atk = 0.3f))
+                    Element.SHADOW -> addBuff(TimedBuff("Aura Gerhana", Color(0xFFB388FF), 12f, atk = 0.3f))
                     Element.ICE -> addBuff(TimedBuff("Zirah Es", Color(0xFF81D4FA), 8f, def = 0.15f))
                 }
             }
@@ -2666,8 +2651,8 @@ class FieldEngine(internal val events: FieldEvents, seed: Int = 1406) {
             }
             else -> Unit
         }
-        // Black Knight: Soul Drain 6%
-        if (character.isSecretClass) healPlayer((dmg * 0.06f).roundToInt())
+        // Abyssal Sovereign: Soul Drain 6%
+        if (character.hidden == com.aincrad.launcher.domain.model.HiddenClass.ABYSSAL && character.sigOn) healPlayer((dmg * 0.06f).roundToInt())
     }
 
     private fun castClassSkill(t: FieldMonster?) {

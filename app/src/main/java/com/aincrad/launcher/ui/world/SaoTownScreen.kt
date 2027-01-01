@@ -2203,7 +2203,6 @@ private fun DrawScope.renderTown(
                     // Warna tanda: emas = Main Story (Tetua), biru = Side Story, ungu = Special Story
                     val markColor = when {
                         quest && character.questReady -> Color(0xFF66BB6A)
-                        n.npc.key == com.aincrad.launcher.domain.model.SideQuests.DARK_KNIGHT -> Color(0xFFB388FF)
                         n.npc.key.startsWith("mayor") || isBoard -> Color(0xFFFFB74D)
                         n.npc.role == NpcRole.SIDE -> Color(0xFF4FC3F7)
                         else -> Color(0xFFFFD54F)

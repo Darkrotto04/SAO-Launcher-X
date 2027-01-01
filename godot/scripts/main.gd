@@ -1054,7 +1054,7 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 	var hurt := float(player.get("hp")) < float(player.get("max_hp")) * 0.6
 	for i in 4:
 		var d = sl[i]
-		if not (d is Dictionary) or float(cds[i]) > 0.0 or int(player.get("mp")) < int(d.get("mp", 0)):
+		if not (d is Dictionary) or float(cds[i]) > 0.0 or int(player.get("mp")) < int(d.get("mp", 0)) or player.Hidden.locked(d):
 			continue
 		if float(d.get("mul", 1.0)) <= 0.0 and str(d.get("eff", "")) in ["HEAL", "GUARD"] and not hurt:
 			continue
@@ -1645,7 +1645,7 @@ func _refresh_gear_look() -> void:
 	charview.call("set_hidden", h)
 	player.call("apply_hidden", h)
 
-## Model karakter yang cocok: job (Black Knight: kedua job-nya) dan jenis kelamin yang sama.
+## Model karakter yang cocok: job (Hidden Class: juga job leburannya) dan jenis kelamin yang sama.
 const Costume = preload("res://scripts/costume.gd")
 func _sex() -> String:
 	var lk = Bridge.session.get("look", {})

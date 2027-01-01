@@ -223,8 +223,13 @@ object SideQuests {
         QuestGiver("weaver", "Penenun Ilya", "SYLVARIA", "Penenun", indoor = true),
         QuestGiver("bard", "Penyair Fen", "SYLVARIA", "Penyair", indoor = true),
         QuestGiver("seer", "Peramal Oona", "SYLVARIA", "Peramal"),
-        // Special Story: membuka Secret Job Black Knight
-        QuestGiver("darkknight", "Pengembara Zarek", "PORT", "Pengembara"),
+        // Penjaga Hidden Class: tampil sebagai warga biasa, tanpa tanda quest (lihat HiddenTales)
+        QuestGiver("darkknight", "Pengembara Zarek", "FORTRESS", "Pengembara"),
+        QuestGiver("hc_aegis", "Peziarah Seraphina", "TOWN", "Peziarah"),
+        QuestGiver("hc_chrono", "Pencatat Pasang Vaelen", "PORT", "Pencatat Pasang"),
+        QuestGiver("hc_night", "Pengelana Kuroe", "SYLVARIA", "Pengelana"),
+        QuestGiver("hc_weaver", "Penyalin Naskah Aldric", "DAHA", "Penyalin Naskah"),
+        QuestGiver("hc_valkyrie", "Penjaga Angin Freya", "SARANJANA", "Penjaga Angin"),
         // Walikota tiap kota (rumah walikota) & papan quest di alun-alun
         QuestGiver("mayor_town", "Walikota Aldo", "TOWN", "Walikota"),
         QuestGiver("mayor_port", "Walikota Ilse", "PORT", "Walikota"),
@@ -276,8 +281,8 @@ object SideQuests {
         QuestGiver("camp_lair", "Prajurit Hask", "LAIR", "Pos Prajurit"),
     ) + JobTrials.masters.map { QuestGiver(it.key, it.name, it.city, "${it.title} · LV ${it.level}") }
 
-    /** Kunci NPC pemberi Special Story (Secret Job). */
-    const val DARK_KNIGHT = "darkknight"
+    private fun hc(id: String, giver: String, n: Int, title: String, desc: String, target: String, count: Int, exp: Long, gold: Long, lv: Int) =
+        QuestDef("$id$n", title, desc, QuestType.KILL, target, count, exp, gold, giver = giver, minLevel = lv, category = QuestCategory.SPECIAL, requires = if (n > 1) "$id${n - 1}" else null)
 
     private fun q(id: String, giver: String, title: String, desc: String, type: QuestType, target: String, n: Int, exp: Long, gold: Long, lv: Int = 1, bag: Map<String, Int> = emptyMap(), req: String? = null) =
         QuestDef(id, title, desc, type, target, n, exp, gold, rewardBag = bag, giver = giver, minLevel = lv, requires = req,
@@ -478,13 +483,25 @@ object SideQuests {
         q("c_hv2", "camp_hive", "Jeli Ratu", "Cari jeli ratu tawon di sarang (titik bercahaya).", QuestType.FIND, "find_hive", 1, 460, 500, lv = 4, req = "c_hv1", bag = mapOf(BagItems.MP_POTION to 3)),
         q("c_lr1", "camp_lair", "Panji yang Direbut", "Panji pasukan direbut Kobold. Temukan di dataran Lair.", QuestType.FIND, "find_lair", 1, 520, 560, lv = 6),
         q("c_lr2", "camp_lair", "Kembalikan ke Kapten", "Antar panji kepada Kapten Bram di Tumapel.", QuestType.DELIVER, "captain", 1, 560, 600, lv = 6, req = "c_lr1"),
-        // ---------------- Special Story: Jejak Black Knight (Secret Job) ----------------
-        QuestDef("sp_dk1", "Panggilan Bayangan", "Bayangan memanggilmu. Kalahkan 15 Kobold di Bukit Tembaga untuk membuktikan tekadmu.",
-            QuestType.KILL, "kobold", 15, 1200, 1500, giver = DARK_KNIGHT, minLevel = 15, category = QuestCategory.SPECIAL),
-        QuestDef("sp_dk2", "Taring di Kegelapan", "Serigala Whisper Woods melolong saat bulan hitam. Tumbangkan 12 serigala.",
-            QuestType.KILL, "wolf", 12, 2200, 2500, giver = DARK_KNIGHT, minLevel = 20, category = QuestCategory.SPECIAL, requires = "sp_dk1"),
-        QuestDef("sp_dk3", "Raja Bawah Tanah", "Turun ke Labirin Kobold dan kalahkan Kobold Overlord. Hanya yang menaklukkan kegelapan layak memikulnya.",
-            QuestType.KILL, "chief", 1, 4000, 5000, giver = DARK_KNIGHT, minLevel = 25, category = QuestCategory.SPECIAL, requires = "sp_dk2"),
+        // ---------------- Jalan Hidden Class: tiga ujian tiap kelas ----------------
+        hc("sp_dk", "darkknight", 1, "Panggilan Bayangan", "Bayangan memanggilmu. Kalahkan 15 Kobold di Bukit Tembaga untuk membuktikan tekadmu.", "kobold", 15, 1200, 1500, 15),
+        hc("sp_dk", "darkknight", 2, "Taring di Kegelapan", "Serigala Whisper Woods melolong saat bulan hitam. Tumbangkan 12 serigala.", "wolf", 12, 2200, 2500, 20),
+        hc("sp_dk", "darkknight", 3, "Raja Bawah Tanah", "Turun ke Labirin Kobold dan kalahkan Kobold Overlord. Hanya yang menaklukkan kegelapan layak memikulnya.", "chief", 1, 4000, 5000, 25),
+        hc("sp_ae", "hc_aegis", 1, "Lentera yang Padam", "Roh tawon menutupi jalan para peziarah. Singkirkan 15 Giant Hornet agar lentera bisa dinyalakan lagi.", "hornet", 15, 1200, 1500, 15),
+        hc("sp_ae", "hc_aegis", 2, "Berdiri di Depan", "Treant mengamuk ke arah desa. Tahan dan tumbangkan 12 Little Treant.", "treant", 12, 2200, 2500, 20),
+        hc("sp_ae", "hc_aegis", 3, "Fajar di Labirin", "Bawa cahaya ke tempat tergelap di Floor 1: kalahkan Kobold Overlord di Labirin Kobold.", "chief", 1, 4000, 5000, 25),
+        hc("sp_ch", "hc_chrono", 1, "Gelombang Pertama", "Slime datang setiap air pasang. Kalahkan 15 Blue Slime sebelum air surut.", "slime", 15, 1200, 1500, 15),
+        hc("sp_ch", "hc_chrono", 2, "Detik yang Tepat", "Hornet tidak menunggu siapa pun. Jatuhkan 14 dan hafalkan jeda sayapnya.", "hornet", 14, 2200, 2500, 20),
+        hc("sp_ch", "hc_chrono", 3, "Jam Berhenti Berdetak", "Jam besar Labirin Kobold berhenti saat Overlord berkuasa. Kalahkan dia dan gerakkan jarumnya.", "chief", 1, 4000, 5000, 25),
+        hc("sp_ni", "hc_night", 1, "Tanpa Suara", "Kalahkan 15 Dire Wolf. Kalau mereka sempat melolong, kau terlalu lambat.", "wolf", 15, 1200, 1500, 15),
+        hc("sp_ni", "hc_night", 2, "Nama di Daftar", "Empat belas pengintai Kobold ada di daftarku. Coret semuanya.", "kobold", 14, 2200, 2500, 20),
+        hc("sp_ni", "hc_night", 3, "Vonis", "Nama terakhir: Kobold Overlord. Masuk ke labirinnya dan jatuhkan vonis.", "chief", 1, 4000, 5000, 25),
+        hc("sp_we", "hc_weaver", 1, "Halaman yang Terbang", "Kitab Lontar mencuri naskahku. Kalahkan 15 dan kembalikan hurufnya.", "lontar", 15, 210_000, 60_000, 75),
+        hc("sp_we", "hc_weaver", 2, "Benang Bayangan", "Prajurit Wayang hidup dari benang yang salah tempat. Putuskan 15 di antaranya.", "wayang", 15, 230_000, 70_000, 78),
+        hc("sp_we", "hc_weaver", 3, "Penelan Halaman Terakhir", "Batara Kala menelan halaman terakhir kitabku. Ambil kembali di Labirin Roda Waktu.", "kala", 1, 640_000, 250_000, 85),
+        hc("sp_va", "hc_valkyrie", 1, "Sayap yang Ditolak", "Jatuhkan 15 Garuda Tembaga. Langit hanya menerima yang berani merebutnya.", "garuda", 15, 900_000, 240_000, 150),
+        hc("sp_va", "hc_valkyrie", 2, "Seribu Arca", "Hancurkan 15 Dwarapala tanpa mundur selangkah pun.", "dwarapala", 15, 1_000_000, 280_000, 150),
+        hc("sp_va", "hc_valkyrie", 3, "Raja di Dalam Api", "Kalahkan Malvegar, Raja Abu, sekali lagi. Kali ini langit menonton.", "malvegar", 1, 2_200_000, 900_000, 150),
     ) + JobTrials.quests
 
     fun get(id: String): QuestDef? = all.firstOrNull { it.id == id }

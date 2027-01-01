@@ -27,7 +27,7 @@ enum class ScrollTier(val label: String, val color: Long) {
     EARTH("Bumi", 0xFFC8A070), SKY("Langit", 0xFF64B5F6), STAR("Bintang", 0xFFB388FF), HEAVEN("Surgawi", 0xFFFFD54F), GOD("God Tier", 0xFFFF6E6E)
 }
 
-/** Jalur gulungan: siapa yang bisa mempelajarinya. Black Knight membuka jalur kedua kelasnya, ditambah jalur Iblis. */
+/** Jalur gulungan: siapa yang bisa mempelajarinya. Jalur Iblis khusus Abyssal Sovereign. */
 enum class ScrollPath(val label: String, val who: String, vararg val classes: CharClass) {
     SWORD("Pedang", "Swordsman & Knight", CharClass.SWORDSMAN, CharClass.KNIGHT),
     GUARD("Penjaga", "Knight", CharClass.KNIGHT),
@@ -35,9 +35,9 @@ enum class ScrollPath(val label: String, val who: String, vararg val classes: Ch
     ARCHER("Panah", "Archer", CharClass.ARCHER),
     MAGE("Sihir", "Mage", CharClass.MAGE),
     CLERIC("Suci", "Cleric", CharClass.CLERIC),
-    DEMON("Iblis", "Black Knight");
+    DEMON("Iblis", "Abyssal Sovereign");
 
-    fun open(c: CharacterState): Boolean = if (this == DEMON) c.isSecretClass else c.gearClasses().any { it in classes }
+    fun open(c: CharacterState): Boolean = if (this == DEMON) c.hidden == HiddenClass.ABYSSAL else c.gearClasses().any { it in classes }
 }
 
 /**
@@ -69,6 +69,8 @@ enum class ScrollSkill(
     val fx: String = "",
     /** Skill khas cabang: hanya untuk karakter yang memilih cabang ini. */
     val branch: ClassBranch? = null,
+    /** Skill Hidden Class: hanya aktif selama senjata khasnya dipegang. */
+    val hidden: HiddenClass? = null,
 ) {
     // ---------------- Gulungan skill langka: khusus kelas (path), tingkat Bumi sampai Dewa ----------------
     GALE_BLADE("Gale Blade", Element.WIND, 10, 8_000, 1.9f, 0f, 4f, 10, "Tebasan angin jarak jauh ke satu musuh.", path = ScrollPath.SWORD, tier = ScrollTier.EARTH),
@@ -87,7 +89,7 @@ enum class ScrollSkill(
     SC_TOXIC_RAIN("Toxic Rain", Element.SHADOW, 35, 90_000, 2.6f, 170f, 8f, 20, "Hujan jarum beracun di area target.", effect = JobEffect.POISON, path = ScrollPath.THIEF, tier = ScrollTier.SKY, fx = "AS_DEATHMARK"),
     SC_MIRAGE("Mirage Flurry", Element.SHADOW, 65, 450_000, 4.3f, 0f, 10f, 26, "Bayangan-bayangan menyayat satu musuh; 12% damage menjadi HP.", effect = JobEffect.LIFESTEAL, effectValue = 0.12f, path = ScrollPath.THIEF, tier = ScrollTier.STAR, fx = "AS_THOUSAND"),
     SC_HUNDRED("Hundred Blades", Element.WIND, 110, 3_500_000, 4.9f, 220f, 12f, 34, "Seratus belati terbang ke segala arah.", selfCentered = true, path = ScrollPath.THIEF, tier = ScrollTier.HEAVEN, fx = "AS_FAN"),
-    SC_ECLIPSE("Eclipse Execution", Element.SHADOW, 150, 0, 6.6f, 180f, 18f, 46, "Gerhana menelan area target, lalu semua di dalamnya dieksekusi.", effect = JobEffect.POISON, path = ScrollPath.THIEF, tier = ScrollTier.GOD, diamond = 12_000, fx = "AS_DEATHMARK"),
+    SC_ECLIPSE("Lunar Verdict", Element.SHADOW, 150, 0, 6.6f, 180f, 18f, 46, "Gerhana menelan area target, lalu semua di dalamnya dieksekusi.", effect = JobEffect.POISON, path = ScrollPath.THIEF, tier = ScrollTier.GOD, diamond = 12_000, fx = "AS_DEATHMARK"),
     SC_FALCON("Falcon Arrow", Element.WIND, 10, 9_000, 2.2f, 0f, 4f, 10, "Panah secepat elang ke satu musuh.", path = ScrollPath.ARCHER, tier = ScrollTier.EARTH, fx = "AR_POWER"),
     THUNDER_STRIKE("Thunder Strike", Element.LIGHTNING, 35, 90_000, 3.0f, 130f, 7f, 22, "Petir menyambar target dan musuh di sekitarnya.", path = ScrollPath.ARCHER, tier = ScrollTier.SKY),
     SC_COMET_VOLLEY("Comet Volley", Element.ICE, 65, 450_000, 3.7f, 200f, 9f, 26, "Panah-panah komet membekukan langkah musuh 3 detik.", effect = JobEffect.SLOW, effectValue = 3f, path = ScrollPath.ARCHER, tier = ScrollTier.STAR, fx = "AR_MULTI"),
@@ -108,7 +110,6 @@ enum class ScrollSkill(
     SC_BLOOD_MOON("Blood Moon", Element.FIRE, 65, 500_000, 4.5f, 0f, 10f, 28, "Bulan darah menyayat satu musuh; 20% damage menjadi HP.", effect = JobEffect.LIFESTEAL, effectValue = 0.2f, path = ScrollPath.DEMON, tier = ScrollTier.STAR, fx = "SW_OCTAVE"),
     SC_ABYSS("Abyss Gate", Element.SHADOW, 110, 4_000_000, 5.2f, 250f, 14f, 40, "Gerbang jurang terbuka di sekeliling; musuh melambat 4 detik.", selfCentered = true, effect = JobEffect.SLOW, effectValue = 4f, path = ScrollPath.DEMON, tier = ScrollTier.HEAVEN, fx = "BLACK_ROSE"),
     SC_KALA("Wrath of Batara Kala", Element.SHADOW, 150, 0, 7.0f, 280f, 20f, 56, "Murka penelan waktu melahap semua di sekeliling; 20% damage menjadi HP.", selfCentered = true, effect = JobEffect.LIFESTEAL, effectValue = 0.2f, path = ScrollPath.DEMON, tier = ScrollTier.GOD, diamond = 15_000, fx = "BLACK_ROSE"),
-    BLACK_ROSE("Dark Requiem", Element.SHADOW, 30, 0, 4.0f, 220f, 10f, 30, "Skill rahasia Black Knight: gelombang kegelapan menebas semua musuh di sekitar.", selfCentered = true, secret = true, path = ScrollPath.DEMON, tier = ScrollTier.SKY),
     // ---------------- Skill job per class & rank (rank 1 dasar, rank 2-4 bertambah) ----------------
     SW_VARC("Vertical Arc", Element.WIND, 5, 0, 2.0f, 0.0f, 5.0f, 10, "Tebasan vertikal cepat ke satu musuh.", selfCentered = false, cls = CharClass.SWORDSMAN, rank = 1, effect = JobEffect.NONE, effectValue = 0.0f),
     SW_HSQUARE("Horizontal Square", Element.WIND, 20, 0, 2.4f, 140.0f, 7.0f, 16, "Empat tebasan berputar mengenai musuh di sekeliling.", selfCentered = true, cls = CharClass.SWORDSMAN, rank = 2, effect = JobEffect.NONE, effectValue = 0.0f),
@@ -189,16 +190,42 @@ enum class ScrollSkill(
     BR_MO2("Hundred Palms", Element.HOLY, 20, 0, 2.7f, 0f, 8f, 16, "Pukulan cahaya beruntun, target pingsan 1 detik.", cls = CharClass.CLERIC, rank = 2, effect = JobEffect.STUN, effectValue = 1f, branch = ClassBranch.MONK, fx = "SW_OCTAVE"),
     BR_MO3("Dragon Palm", Element.FIRE, 50, 0, 3.4f, 150f, 10f, 24, "Telapak naga menghantam area target, musuh pingsan 1,2 detik.", cls = CharClass.CLERIC, rank = 3, effect = JobEffect.STUN, effectValue = 1.2f, branch = ClassBranch.MONK, fx = "KN_JUDGE"),
     BR_MO4("Nirvana Fist", Element.HOLY, 80, 0, 5.0f, 0f, 13f, 32, "Tinju nirwana; 15% damage menjadi HP.", cls = CharClass.CLERIC, rank = 4, effect = JobEffect.LIFESTEAL, effectValue = 0.15f, branch = ClassBranch.MONK, fx = "KN_CHARGE"),
+    // ---------------- Hidden Class: empat skill per kelas, mekaniknya di godot/scripts/hidden.gd ----------------
+    HC_AB1("Abyssal Cleave", Element.SHADOW, 30, 0, 3.4f, 170f, 6f, 18, "Tebasan sabit void jarak menengah: menembus 40% DEF dan 15% damage menjadi HP.", effect = JobEffect.LIFESTEAL, effectValue = 0.15f, hidden = HiddenClass.ABYSSAL),
+    BLACK_ROSE("Dark Requiem", Element.SHADOW, 30, 0, 4.0f, 220f, 10f, 30, "Pedang diangkat ke langit, petir hitam turun, lalu hentakan meretakkan tanah di sekeliling.", selfCentered = true, effect = JobEffect.NONE, effectValue = 0f, hidden = HiddenClass.ABYSSAL),
+    HC_AB3("Grasp of Rahu", Element.SHADOW, 60, 0, 2.8f, 260f, 12f, 26, "Mulut gerhana terbuka dan menyeret semua musuh ke kakimu; mereka melambat 3 detik.", selfCentered = true, effect = JobEffect.SLOW, effectValue = 3f, hidden = HiddenClass.ABYSSAL),
+    HC_AB4("Void Domain", Element.SHADOW, 90, 0, 6.0f, 250f, 45f, 55, "ULTIMATE: kubah gerhana 8 detik. Musuh di dalam melambat dan terbakar void tiap detik, kecepatan seranganmu +35%.", selfCentered = true, effect = JobEffect.SLOW, effectValue = 2f, hidden = HiddenClass.ABYSSAL),
+    HC_AE1("Radiant Bastion", Element.HOLY, 30, 0, 0f, 0f, 24f, 26, "Perisai cahaya setebal 30% HP untukmu dan party selama 10 detik; 25% damage dipantulkan ke penyerang.", selfCentered = true, effect = JobEffect.DEF_UP, effectValue = 0.3f, hidden = HiddenClass.AEGIS),
+    HC_AE2("Sunlance Charge", Element.HOLY, 30, 0, 3.1f, 0f, 8f, 18, "Menerjang dengan halberd menyala, target pingsan 1,5 detik.", effect = JobEffect.DASH_STUN, effectValue = 1.5f, hidden = HiddenClass.AEGIS),
+    HC_AE3("Halo of Dawn", Element.HOLY, 60, 0, 3.0f, 220f, 12f, 28, "Roda Surya berputar di sekeliling; kamu dan party pulih 15% HP.", selfCentered = true, effect = JobEffect.HEAL, effectValue = 0.15f, hidden = HiddenClass.AEGIS),
+    HC_AE4("Sanctuary Judgment", Element.HOLY, 90, 0, 5.8f, 300f, 42f, 55, "ULTIMATE: hentakan halberd memanggil hujan sinar emas. Party pulih 40% HP, musuh di area luas pingsan 2,5 detik.", selfCentered = true, effect = JobEffect.STUN, effectValue = 2.5f, hidden = HiddenClass.AEGIS),
+    HC_CH1("Temporal Piercing", Element.LIGHTNING, 30, 0, 3.3f, 0f, 7f, 16, "Panah waktu menembus semua musuh dalam satu garis lurus; bila kritikal, cooldown skill dasar langsung selesai.", effect = JobEffect.NONE, effectValue = 0f, hidden = HiddenClass.CHRONO),
+    HC_CH2("Rewind Step", Element.ICE, 30, 0, 0f, 0f, 20f, 20, "Memutar waktu 4 detik ke belakang: kembali ke tempat semula dengan HP tertinggimu saat itu.", selfCentered = true, effect = JobEffect.HEAL, effectValue = 0.1f, hidden = HiddenClass.CHRONO),
+    HC_CH3("Clockwork Volley", Element.ICE, 60, 0, 3.6f, 210f, 10f, 26, "Dua belas panah jatuh seperti angka jam; musuh melambat 3 detik.", effect = JobEffect.SLOW, effectValue = 3f, hidden = HiddenClass.CHRONO),
+    HC_CH4("Time Stasis Field", Element.ICE, 90, 0, 4.6f, 270f, 45f, 55, "ULTIMATE: waktu berhenti di dalam lingkaran selama 3,5 detik, lalu separuh damage yang masuk selama itu meledak lagi.", effect = JobEffect.STUN, effectValue = 3.5f, hidden = HiddenClass.CHRONO),
+    HC_NI1("Mirage Step", Element.SHADOW, 30, 0, 3.2f, 0f, 6f, 15, "Muncul di belakang target. Dua kembaran bayangan ikut menebas dengan damage murni yang mengabaikan DEF.", effect = JobEffect.DASH, effectValue = 0f, hidden = HiddenClass.NIGHTFALL),
+    HC_NI2("Crimson Orbit", Element.FIRE, 30, 0, 3.2f, 180f, 8f, 20, "Kedua cakra berputar melewati area target lalu kembali ke tanganmu, melukai dua kali.", effect = JobEffect.NONE, effectValue = 0f, hidden = HiddenClass.NIGHTFALL),
+    HC_NI3("Nameless Mist", Element.SHADOW, 60, 0, 0f, 0f, 24f, 20, "Kabut hitam 10 detik: ATK +30% dan peluang menghindar +35%.", selfCentered = true, effect = JobEffect.ATK_UP, effectValue = 0.3f, hidden = HiddenClass.NIGHTFALL),
+    HC_NI4("Eclipse Execution", Element.SHADOW, 90, 0, 8.2f, 150f, 42f, 52, "ULTIMATE: target dikurung badai tebasan bayangan. Selama eksekusi kamu tidak bisa disentuh.", effect = JobEffect.NONE, effectValue = 0f, hidden = HiddenClass.NIGHTFALL),
+    HC_WE1("Rift Armory", Element.LIGHTNING, 30, 0, 0f, 0f, 24f, 28, "Empat portal terbuka di belakangmu selama 15 detik. Setiap skill yang kamu lepas membuat semuanya menembakkan senjata cahaya.", selfCentered = true, effect = JobEffect.ATK_UP, effectValue = 0.1f, hidden = HiddenClass.WEAVER),
+    HC_WE2("Star Lance", Element.LIGHTNING, 30, 0, 3.3f, 120f, 6f, 18, "Tombak bintang keluar dari portal dan meledak di target.", effect = JobEffect.NONE, effectValue = 0f, hidden = HiddenClass.WEAVER),
+    HC_WE3("Gravity Loom", Element.SHADOW, 60, 0, 3.8f, 240f, 12f, 30, "Simpul gravitasi menarik semua musuh ke satu titik lalu runtuh; musuh melambat 3 detik.", effect = JobEffect.SLOW, effectValue = 3f, hidden = HiddenClass.WEAVER),
+    HC_WE4("Sovereign Manifestation", Element.HOLY, 90, 0, 5.0f, 0f, 48f, 60, "ULTIMATE: Penjaga Astral turun selama 15 detik, menarik perhatian musuh dan menembakkan sinar ke area luas.", selfCentered = true, effect = JobEffect.NONE, effectValue = 0f, hidden = HiddenClass.WEAVER),
+    HC_VA1("Tempest Blitz", Element.WIND, 30, 0, 4.0f, 170f, 7f, 20, "Delapan tebasan sambil menembus kerumunan; zirah musuh retak (DEF -30% selama 6 detik).", effect = JobEffect.NONE, effectValue = 0f, hidden = HiddenClass.VALKYRIE),
+    HC_VA2("Thunder Rend", Element.LIGHTNING, 30, 0, 3.3f, 0f, 6f, 17, "Gelombang petir emas membelah garis lurus di depanmu.", effect = JobEffect.NONE, effectValue = 0f, hidden = HiddenClass.VALKYRIE),
+    HC_VA3("Skybreaker Rhythm", Element.WIND, 60, 0, 0f, 0f, 24f, 20, "Angin perak 10 detik: kecepatan serangan +40%, ATK +15%.", selfCentered = true, effect = JobEffect.ATK_UP, effectValue = 0.15f, hidden = HiddenClass.VALKYRIE),
+    HC_VA4("Skyfall Ascension", Element.LIGHTNING, 90, 0, 7.4f, 280f, 42f, 55, "ULTIMATE: kedua bilah menyatu menjadi tombak. Melompat ke langit lalu menghujam, gelombang petir beruntun, musuh pingsan 1,5 detik.", selfCentered = true, effect = JobEffect.STUN, effectValue = 1.5f, hidden = HiddenClass.VALKYRIE),
     ;
 
-    val isJob: Boolean get() = cls != null
+    /** Skill yang didapat dari kelas (bukan gulungan yang dibeli). */
+    val isJob: Boolean get() = cls != null || hidden != null
 
     /** Boleh dipelajari karakter ini? Yang sudah terlanjur dipelajari tetap bisa dipakai. */
     fun scrollFor(c: CharacterState): Boolean = path?.open(c) == true
 
-    /** Skill job bisa dipasang bila class cocok (termasuk hybrid Black Knight) dan rank sudah tercapai. */
-    fun jobUsable(c: CharacterState): Boolean =
-        cls != null && (c.charClass == cls || (c.isSecretClass && cls in c.hybrid)) && c.classRank >= rank && (branch == null || c.branch == branch)
+    /** Skill job bisa dipasang bila class cocok dan rank sudah tercapai; skill Hidden Class menurut level. */
+    fun jobUsable(c: CharacterState): Boolean = if (hidden != null) c.hidden == hidden && c.level >= level else
+        c.charClass == cls && c.classRank >= rank && (branch == null || c.branch == branch)
 
     companion object {
         fun get(id: String?): ScrollSkill? = entries.firstOrNull { it.name == id }
@@ -208,40 +235,3 @@ enum class ScrollSkill(
 /** Efek tambahan skill job. */
 enum class JobEffect { NONE, STUN, POISON, SLOW, HEAL, ATK_UP, DEF_UP, BLESS, GUARD, DASH, DASH_STUN, LIFESTEAL, TAUNT_DEF,
     /** Memanggil roh yang bertarung bersama pemain (dunia 3D). */ SUMMON }
-
-/** Secret Job "Black Knight": gabungan 2 kelas. Dibuka lewat Special Story Ksatria Hitam Zarek (Pelabuhan Hujung Galuh). */
-object SecretClass {
-    /** Kode internal untuk memulai ujian (dipakai dialog Ksatria Hitam). */
-    const val CODE = "dark knight"
-    const val MIN_LEVEL = 30
-    const val COST = 100_000L
-    /** Hanya 2 kelas, supaya kekuatannya tetap seimbang dengan kelas lain. */
-    const val MAX_CLASSES = 2
-    /** EXP naik level dikali ini, imbangan dari poin mahir yang lebih banyak. */
-    const val EXP_MUL = 2
-
-    /** Bonus duel (hanya satu lawan di dekat pemain): tumbuh mengikuti level, LV 100 = 21%, LV 200 = 51%. */
-    fun duel(level: Int): Float = ((level - MIN_LEVEL) * 0.003f).coerceIn(0f, 0.51f)
-
-    /** Tahap: 0 belum, 1 kode diterima (kuis), 2 kuis lulus, 3 bangkit (kelas hybrid aktif). */
-    const val STAGE_NONE = 0
-    const val STAGE_QUIZ = 1
-    const val STAGE_TRIAL = 2
-    const val STAGE_AWAKENED = 3
-
-    data class Question(val text: String, val options: List<String>, val answer: Int)
-
-    val quiz = listOf(
-        Question("Berapa jumlah lantai kastil melayang Aincrad?", listOf("10", "50", "100", "75"), 2),
-        Question("Siapa penguasa lantai 1 yang harus dikalahkan untuk membuka lantai 2?", listOf("Kobold Overlord", "Dire Wolf", "Little Treant", "Giant Hornet"), 0),
-        Question("Desa elf yang dijaga Pohon Dunia bernama…", listOf("Hujung Galuh", "Tumapel", "Tarik", "Sunda Land"), 2),
-        Question("Apa yang tercatat di Monumen Kehidupan Sunda Land?", listOf("Harga barang", "Nama para pemain", "Peta lantai", "Daftar monster"), 1),
-        Question("Apa nama Secret Job yang ditawarkan Ksatria Hitam?", listOf("Paladin", "Black Knight", "Sword Saint", "Nightlord"), 1),
-    )
-
-    fun matches(code: String): Boolean = code.trim().lowercase().replace(Regex("\\s+"), " ").let { it == CODE || it == "mawar hitam" }
-
-    /** Bonus pasif kelas rahasia: semua atribut +3, ATK/DEF +10%. */
-    const val STAT_BONUS = 3
-    const val POWER = 1.10f
-}

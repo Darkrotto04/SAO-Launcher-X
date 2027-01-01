@@ -205,10 +205,7 @@ interface WorldActions {
     fun worldEvolvePet(id: String)
     fun worldBuyScroll(id: String)
     fun worldSetSecondSkill(id: String)
-    fun worldSecretCode(code: String)
     fun worldPlay3D(area: WorldArea)
-    fun worldSecretQuizPassed()
-    fun worldSecretAwaken(classes: List<com.aincrad.launcher.domain.model.CharClass>)
 }
 
 /**
@@ -312,9 +309,6 @@ fun SaoWorldScreen(
                     secret = SecretActions(
                         onBuyScroll = actions::worldBuyScroll,
                         onSetSecond = actions::worldSetSecondSkill,
-                        onCode = actions::worldSecretCode,
-                        onQuizPassed = actions::worldSecretQuizPassed,
-                        onAwaken = actions::worldSecretAwaken,
                         onChooseBranch = actions::worldChooseBranch,
                     ),
                 )

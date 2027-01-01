@@ -90,19 +90,21 @@ internal object EconomyDesk {
     // ---------------------------------------------------------------- barang
 
     private fun kindOf(o: JSONObject) = if (o.optString("k") == "GEAR") Kind.GEAR else Kind.BAG
-    private fun plusText(id: String) = Forge.levelOf(id).let { if (it > 0) "+$it " else "" }
+    internal fun plusText(id: String) = madeText(Forge.codeOf(id))
+    /** "+8 Mahakarya " di depan nama barang. */
+    internal fun madeText(code: Int) = (if (Forge.lv(code) > 0) "+${Forge.lv(code)} " else "") + (if (Forge.craft(code) > 0) tr(Forge.CRAFT_NAMES[Forge.craft(code)]) + " " else "")
     internal fun nameOf(kind: Kind, id: String) = if (kind == Kind.GEAR) plusText(id) + tr(ItemCatalog.get(Forge.baseOf(id))?.name ?: id) else tr(BagItems.names[id] ?: id)
     /** Id barang di tas beserta tingkat enhance-nya. */
-    internal fun held(c: CharacterState, kind: Kind, id: String) = if (kind == Kind.GEAR) Forge.tag(id, c.plusOf(id)) else id
+    internal fun held(c: CharacterState, kind: Kind, id: String) = if (kind == Kind.GEAR) Forge.tag(id, c.codeOf(id)) else id
     internal fun label(kind: Kind, id: String, n: Int) = nameOf(kind, id) + if (n > 1) " ×$n" else ""
 
     /** Keterangan lengkap satu barang untuk jendela 3D. Perlengkapan ber-enhance: "id" tetap id dasarnya (untuk gambar), "key" membawa tingkatnya. */
     internal fun describe(c: CharacterState, kind: Kind, id: String, n: Int): JSONObject {
         val o = JSONObject().put("k", kind.name).put("id", id).put("n", n).put("name", nameOf(kind, id))
         if (kind == Kind.GEAR) ItemCatalog.get(Forge.baseOf(id))?.let { base ->
-            val lv = Forge.levelOf(id)
+            val lv = Forge.codeOf(id)
             val i = base.plus(lv)
-            if (lv > 0) o.put("id", base.id).put("key", id).put("plus", lv)
+            if (lv > 0) o.put("id", base.id).put("key", id).put("plus", Forge.lv(lv)).put("craft", Forge.craft(lv))
             o.put("name", plusText(id) + tr(i.nameFor(c.charClass))).put("tier", i.tier).put("slot", i.slot.name).put("icon", i.iconFor(c.charClass)).put("rarity", i.rarity.name).put("lv", i.requiredLevel).put("atk", i.attack).put("def", i.defense)
                 .put("bonus", i.bonus.entries.joinToString(" · ") { "${it.key.name} +${it.value}" }).put("desc", tr(i.description))
                 .put("job", if (c.canUse(i)) "" else tr(i.jobLabel())).put("usable", c.canUse(i) && c.level >= i.requiredLevel)
@@ -194,7 +196,7 @@ internal object EconomyDesk {
             val kind = kindOf(o)
             val id = o.optString("id")
             val n = o.optInt("n", 1).coerceAtLeast(1)
-            val unit = if (kind == Kind.GEAR) ItemCatalog.get(id)?.let { Forge.sell(it, c.plusOf(id)) } ?: 0L else BagItems.get(id)?.sellPrice ?: 0L
+            val unit = if (kind == Kind.GEAR) ItemCatalog.get(id)?.let { Forge.sell(it, c.codeOf(id)) } ?: 0L else BagItems.get(id)?.sellPrice ?: 0L
             if (unit <= 0L) continue
             val got = remove(repo, kind, id, n) ?: continue
             val gain = (unit * n * rate / 100).coerceAtLeast(1L)

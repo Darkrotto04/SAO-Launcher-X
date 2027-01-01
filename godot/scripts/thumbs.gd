@@ -6,7 +6,8 @@ const Weapons = preload("res://scripts/weapons.gd")
 const Armor = preload("res://scripts/armor.gd")
 const SIZE := 176
 const NODE := {"eq_sword": "1H_Sword", "eq_rapier": "1H_Sword", "eq_greatsword": "2H_Sword", "eq_axe": "2H_Axe", "eq_hammer": "2H_Hammer", "eq_dagger": "Knife", "eq_mace": "Mace", "eq_whip": "Whip",
-	"eq_staff": "2H_Staff", "eq_wand": "1H_Wand", "eq_bow": "2H_Crossbow", "eq_shield": "Round_Shield", "eq_buckler": "Round_Shield", "eq_orb": "Orb", "eq_tome": "Tome_book", "eq_quiver": "Quiver"}
+	"eq_staff": "2H_Staff", "eq_wand": "1H_Wand", "eq_bow": "2H_Crossbow", "eq_shield": "Round_Shield", "eq_buckler": "Round_Shield", "eq_orb": "Orb", "eq_tome": "Tome_book", "eq_quiver": "Quiver",
+	"eq_sig_abyssal": "2H_Sword", "eq_sig_aegis": "2H_Axe", "eq_sig_valkyrie": "2H_Axe", "eq_sig_nightfall": "Knife", "eq_sig_chrono": "2H_Crossbow", "eq_sig_weaver": "Tome_book"}
 const WORN := {"eq_helm": "HEAD", "eq_crown": "HEAD", "eq_hood": "HEAD", "eq_circlet": "HEAD", "eq_bandana": "HEAD", "eq_pauldron": "PAULDRON", "eq_mantle": "PAULDRON",
 	"eq_plate": "ARMOR", "eq_chain": "ARMOR", "eq_coat": "ARMOR", "eq_leather": "ARMOR", "eq_robe": "ARMOR", "eq_gauntlet": "GLOVES", "eq_gloves": "GLOVES", "eq_boots": "BOOTS", "eq_greaves": "BOOTS"}
 
@@ -99,7 +100,7 @@ func _place(id: String, icon: String, rarity: String) -> bool:
 			mi.free()
 			return false
 		_hold.add_child(mi)
-		var flat: bool = nd in ["Round_Shield", "Orb", "Tome_book"]
+		var flat: bool = nd in ["Round_Shield", "Orb", "Tome_book"] or icon == "eq_sig_nightfall"
 		mi.rotation = Vector3(0, 0.55 if flat else 0.35, 0)
 		_hold.rotation.z = -0.12 if flat else -PI * 0.25
 		if not flat:
