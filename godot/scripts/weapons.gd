@@ -14,7 +14,8 @@ const DEF := {
 }
 ## Model nyata (tools/make_weapons.py): panjang 1 searah +Y, genggaman di titik asal. nama → kali panjang bentuk.
 const REAL := {"R_Arming": 1.0, "R_Estoc": 1.08, "R_Katana": 1.08, "R_Zwei": 1.0, "R_Dagger": 1.0, "R_Mace": 1.0, "R_Hammer": 1.0, "R_Axe": 1.0, "R_Axe_Nordic": 1.0,
-	"R_Axe_War": 1.0, "R_Staff": 1.0, "R_Bow": 1.0, "R_Kite": 1.0, "R_Round": 1.0}
+	"R_Axe_War": 1.0, "R_Staff": 1.0, "R_Bow": 1.0, "R_Kite": 1.0, "R_Round": 1.0,
+	"R_Silver": 1.0, "R_Skull": 1.0, "R_Harvester": 1.06, "R_Demon": 1.0, "R_Scythe": 1.15, "R_ElfBow": 1.0, "R_ElfDagger": 1.15, "R_Snake": 0.75, "R_Phoenix": 1.0, "R_Shock": 1.0, "R_Poleaxe": 1.08}
 ## Logam diwarnai menurut tema; kayu, kulit, dan lilitan gagang memakai warna aslinya. Pantulan langit dibuat di shader,
 ## karena pantulan lingkungan dimatikan di dunia luar.
 const REAL_SHADER := """
@@ -490,11 +491,11 @@ static func _gem(theme: String) -> StandardMaterial3D:
 
 ## Bentuk senjata per jenis node rig KayKit: nama node → [varian, panjang (m)]
 const FORMS := {
-	"1H_Sword": [["R_Arming", "Sword_3", "R_Katana", "Sword_Golden", "R_Arming", "Keris0", "Keris1"], 1.02], "1H_Sword_Offhand": [["R_Arming", "Sword_3", "R_Katana", "Sword_Golden", "R_Arming", "Keris0", "Keris1"], 1.0],
-	"2H_Sword": [["R_Zwei", "Claymore", "Sword_Big", "R_Zwei", "Keris2"], 1.62], "1H_Axe": [["R_Axe", "R_Axe_Nordic", "R_Axe_War", "Axe_Double"], 0.88], "1H_Axe_Offhand": [["R_Axe", "R_Axe_Nordic"], 0.8],
-	"2H_Axe": [["R_Axe", "R_Axe_Nordic", "R_Axe_War", "Axe_Double"], 1.42], "1H_Hammer": [["Hammer_Double", "R_Hammer"], 0.86], "2H_Hammer": [["Hammer_Double", "R_Hammer"], 1.42], "Mace": [["R_Mace", "Mace1"], 0.82], "Whip": [["Whip0"], 1.25],
-	"Orb": [["Orb0"], 0.34], "Tome_book": [["Tome0"], 0.30], "Quiver": [["Quiver0"], 0.62], "Knife": [["R_Dagger", "Keris1", "Dagger", "Keris0", "Dagger_2"], 0.52], "Knife_Offhand": [["R_Dagger", "Keris1", "Dagger", "Keris0", "Dagger_2"], 0.52],
-	"2H_Staff": [["R_Staff", "Staff0", "Staff1", "Staff2"], 1.80], "1H_Wand": [["Scepter0", "Scepter2", "Scepter1"], 0.92], "2H_Crossbow": [["R_Bow", "Bow_Golden", "R_Bow", "Bow_Evil"], 1.45],
+	"1H_Sword": [["R_Arming", "R_Skull", "R_Katana", "R_Silver", "R_Demon", "Keris0", "Keris1"], 1.02], "1H_Sword_Offhand": [["R_Arming", "R_Skull", "R_Katana", "R_Silver", "R_Demon", "Keris0", "Keris1"], 1.0],
+	"2H_Sword": [["R_Zwei", "R_Harvester", "Keris2", "R_Skull", "R_Silver"], 1.62], "1H_Axe": [["R_Axe", "R_Axe_Nordic", "R_Axe_War", "R_Poleaxe", "R_Scythe"], 0.88], "1H_Axe_Offhand": [["R_Axe", "R_Axe_Nordic"], 0.8],
+	"2H_Axe": [["R_Axe", "R_Axe_Nordic", "R_Axe_War", "R_Poleaxe", "R_Scythe"], 1.42], "1H_Hammer": [["Hammer_Double", "R_Hammer"], 0.86], "2H_Hammer": [["Hammer_Double", "R_Hammer"], 1.42], "Mace": [["R_Mace", "Mace1"], 0.82], "Whip": [["Whip0"], 1.25],
+	"Orb": [["Orb0"], 0.34], "Tome_book": [["Tome0"], 0.30], "Quiver": [["Quiver0"], 0.62], "Knife": [["R_Dagger", "R_ElfDagger", "Keris1", "R_Demon", "Keris0"], 0.52], "Knife_Offhand": [["R_Dagger", "R_ElfDagger", "Keris1", "R_Demon", "Keris0"], 0.52],
+	"2H_Staff": [["R_Staff", "R_Phoenix", "R_Shock", "Staff0"], 1.80], "1H_Wand": [["R_Phoenix", "R_Snake", "R_Shock", "Scepter2"], 0.92], "2H_Crossbow": [["R_Bow", "R_ElfBow"], 1.45],
 	"Round_Shield": [["R_Kite", "R_Round", "Shield_Heater", "Shield_Celtic_Golden"], 0.86],
 	"Barbarian_Round_Shield": [["R_Round", "Shield_Round"], 0.78], "Badge_Shield": [["Shield_Heater"], 0.8], "Rectangle_Shield": [["R_Kite"], 0.9], "Spike_Shield": [["R_Round"], 0.8],
 }
@@ -520,7 +521,7 @@ static func form_of(node: String, id: String, icon := "") -> String:
 	var ni := name_index(id)
 	if ni >= 0:
 		return l[ni % l.size()]
-	for w in [["katana", "R_Katana"], ["claymore", "Claymore"], ["great", "R_Zwei"], ["scythe", "Scythe"], ["double", "Axe_Double"]]:
+	for w in [["katana", "R_Katana"], ["claymore", "R_Harvester"], ["great", "R_Zwei"], ["scythe", "R_Scythe"], ["cleaver", "R_Axe_War"]]:
 		if id.contains(w[0]) and (w[1] in l or w[1] == "R_Katana" and node.begins_with("1H_Sword")):
 			return w[1]
 	return l[absi(id.hash()) % l.size()] if id != "" else l[0]

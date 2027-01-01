@@ -8,8 +8,9 @@ along +Y, flat side to +Z, the grip at the origin. Per material there are two te
   _a = colour, metal in the alpha channel (metal is brought to one brightness, so themes can tint it)
   _n = normal x/y, roughness in the blue channel
 
-Usage: python3 tools/make_weapons.py <folder with the clones>
-  abossard/quarter-life, meemknight/gl3d, Chakapif/mon-jeu
+Usage: python3 tools/make_weapons.py <folder with the clones> [names]
+  abossard/quarter-life, meemknight/gl3d, Chakapif/mon-jeu, and "drive": the unpacked Sketchfab downloads
+  of the owner (FBX needs the bpy package, DAE needs pycollada)
 """
 import io
 import json
@@ -40,6 +41,23 @@ SET = {
     "R_Kite": (Q + "kite_shield/kite_shield.gltf", 0.50, 512, 0),
     "R_Round": (M + "armes_heros/bouclier_rond.glb", 0.50, 512, 0),
 }
+# Sketchfab downloads from the owner's Drive: (model, grip, texture size, turn, options)
+# options: tex = texture folder, pre = texture name prefix, obj = object names, one = first blade only, without the chain,
+# flip = tip is at the bottom (number of the long axis), pca = not axis aligned, max = face limit
+D = "drive/"
+SET.update({
+    "R_Silver": (D + "silver-great-sword/source/SilverGreatSword.fbx", 0.14, 512, 0, {"tex": D + "silver-great-sword/textures", "obj": ["SM_GreatSword_1.001"]}),
+    "R_Skull": (D + "gold-skull-glory-sword/source/o/resault/GlorySword.fbx", 0.15, 512, 0, {"tex": D + "gold-skull-glory-sword/textures", "flip": 2}),
+    "R_Harvester": (D + "sword-skull-harvester/source/o/Sword.fbx", 0.16, 512, 0, {"tex": D + "sword-skull-harvester/textures", "max": 9000}),
+    "R_Demon": (D + "demonic-twinblades/source/o/resault/2BladesChain.fbx", 0.20, 512, 0, {"tex": D + "demonic-twinblades/textures", "one": True, "flip": 2}),
+    "R_Scythe": (D + "devil-scythe/source/o/resault/Desolator.fbx", 0.38, 512, 0, {"tex": D + "devil-scythe/textures"}),
+    "R_ElfBow": (D + "elven-assassin-set/source/o/resault/KatanaBow.fbx", 0.50, 512, 0, {"tex": D + "elven-assassin-set/textures", "pre": "Bow_", "obj": ["BowLP.002"], "pca": True}),
+    "R_ElfDagger": (D + "elven-assassin-set/source/o/resault/KatanaBow.fbx", 0.25, 512, 0, {"tex": D + "elven-assassin-set/textures", "pre": "DefaultMaterial_", "obj": ["KnifeLP.001"], "pca": True}),
+    "R_Snake": (D + "snake-wand/source/o/Wand.fbx", 0.22, 512, 0, {"tex": D + "snake-wand/textures", "max": 7000}),
+    "R_Phoenix": (D + "wand-pheonixflare/source/o/model/model.dae", 0.30, 512, 0, {"tex": D + "wand-pheonixflare/textures"}),
+    "R_Shock": (D + "castingstaff-shockrod/source/o/model/model.dae", 0.42, 512, 0, {"tex": D + "castingstaff-shockrod/textures"}),
+    "R_Poleaxe": (D + "poleaxe-frenchflayer/source/o/model/model.dae", 0.30, 512, 0, {"tex": D + "poleaxe-frenchflayer/textures"}),
+})
 CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
@@ -147,6 +165,88 @@ def load(path):
     return g, parts
 
 
+class Folder:
+    """Loose texture files next to an FBX or DAE, with the same interface as Gltf for textures()."""
+
+    def __init__(self, root, opt):
+        self.tex = {}
+        d = os.path.join(root, opt["tex"])
+        for k, words in {"baseColorTexture": ("base_color", "basecolor", "albedo"), "m": ("metallic",), "r": ("roughness",), "n": ("normal",)}.items():
+            for f in sorted(os.listdir(d)):
+                if f.startswith(opt.get("pre", "")) and any(w in f.lower() for w in words):
+                    self.tex[k] = os.path.join(d, f)
+        pb = {"baseColorTexture": {"index": "baseColorTexture"}, "metallicRoughnessTexture": {"index": "mr"}}
+        self.j = {"materials": [{"pbrMetallicRoughness": pb, "normalTexture": {"index": "n"}}]}
+
+    def image(self, key):
+        Image.MAX_IMAGE_PIXELS = None
+        if key == "mr":
+            m, r = (Image.open(self.tex[k]).convert("L").resize((1024, 1024), Image.LANCZOS) for k in "mr")
+            return Image.merge("RGB", (r, r, m))
+        return Image.open(self.tex[key])
+
+
+def load_other(path, opt):
+    """Triangles of an FBX (through bpy, decimated there so the UVs survive) or a DAE."""
+    if path.endswith(".dae"):
+        import collada
+        P, U, n = [], [], 0
+        for geo in collada.Collada(path, ignore=[collada.common.DaeError]).scene.objects("geometry"):
+            for pr in geo.primitives():
+                t = pr.triangleset() if hasattr(pr, "triangleset") else pr
+                P.append(t.vertex[t.vertex_index].reshape(-1, 3))
+                U.append(t.texcoordset[0][t.texcoord_indexset[0]].reshape(-1, 2))
+        p, u = np.vstack(P).astype(float), np.vstack(U).astype(float)
+    else:
+        import bpy
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.wm.fbx_import(filepath=path)
+        obs = [o for o in bpy.data.objects if o.type == "MESH" and o.name in opt.get("obj", [o.name])]
+        tot = sum(len(f.vertices) - 2 for o in obs for f in o.data.polygons)
+        for o in obs:
+            if tot > opt.get("max", 9000):
+                md = o.modifiers.new("d", "DECIMATE")
+                md.ratio = opt.get("max", 9000) / tot
+        dg = bpy.context.evaluated_depsgraph_get()
+        P, U = [], []
+        for o in obs:
+            me = o.evaluated_get(dg).to_mesh()
+            me.calc_loop_triangles()
+            uv = me.uv_layers[0].data
+            w = np.array(o.matrix_world)
+            co = np.array([tuple(v.co) + (1.0,) for v in me.vertices]) @ w.T
+            tri = [t for t in me.loop_triangles]
+            ix = np.array([t.vertices[:] for t in tri])
+            lp = np.array([t.loops[:] for t in tri])
+            if np.linalg.det(w[:3, :3]) < 0:
+                ix, lp = ix[:, ::-1], lp[:, ::-1]
+            P.append(co[ix.reshape(-1), :3])
+            U.append(np.array([tuple(uv[i].uv) for i in lp.reshape(-1)]))
+        p, u = np.vstack(P), np.vstack(U)
+    if "one" in opt:                            # two blades on a chain: keep the loose parts of one side
+        import scipy.sparse as sp
+        from scipy.sparse.csgraph import connected_components
+        _, inv = np.unique(np.round(p, 4), axis=0, return_inverse=True)
+        t = inv.reshape(-1, 3)
+        g = sp.coo_matrix((np.ones(len(t) * 2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), shape=(inv.max() + 1,) * 2)
+        lab = connected_components(g, False)[1][t[:, 0]]
+        tr = p.reshape(-1, 3, 3)
+        keep = np.array([(lab == k).sum() > 150 and abs(tr[lab == k][..., 1].mean()) < 0.1 for k in range(lab.max() + 1)])[lab]
+        sel = np.repeat(keep, 3)
+        p, u = p[sel], u[sel]
+    if opt.get("pca"):
+        ax = np.linalg.svd(p - p.mean(0), full_matrices=False)[2][[1, 0, 2]]
+        if np.linalg.det(ax) < 0:
+            ax[2] *= -1
+        p = (p - p.mean(0)) @ ax.T
+    if "flip" in opt:
+        f = np.array([-1.0, 1.0, 1.0])          # half a turn around the thin axis
+        f[opt["flip"]] = -1
+        p = p * f
+    u[:, 1] = 1 - u[:, 1]
+    return [[0, p, u, np.arange(len(p)).reshape(-1, 3)]]
+
+
 def orient(name, parts, grip, turn):
     allp = np.vstack([p[1] for p in parts])
     ext = np.ptp(allp, axis=0)
@@ -239,10 +339,13 @@ def write(name, g, parts, size):
 
 
 def main():
-    for name, (path, grip, size, turn) in SET.items():
+    for name, (path, grip, size, turn, *opt) in SET.items():
         if sys.argv[2:] and name not in sys.argv[2:]:
             continue
-        g, parts = load(os.path.join(sys.argv[1], path))
+        if opt:
+            g, parts = Folder(sys.argv[1], opt[0]), load_other(os.path.join(sys.argv[1], path), opt[0])
+        else:
+            g, parts = load(os.path.join(sys.argv[1], path))
         orient(name, parts, grip, turn)
         write(name, g, parts, size)
         ext = np.ptp(np.vstack([p[1] for p in parts]), axis=0)

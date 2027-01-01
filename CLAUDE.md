@@ -319,12 +319,15 @@ This section overrides the floor numbers of Tambora and Daha in the older sectio
   `godot/maps/` (committed: area pictures, `f1..f6.webp` islands, `world.webp`, `maps.json` with building polygons and points).
 - **Rebuild an area's shot and rerun `make_maps.py` whenever its layout changes**, otherwise the map no longer matches the field. `make_maps.py` needs the raw shots of all areas. Point `SAO_MAPS` at the folder with the full set; the tool stops when an area would be lost.
 
-## 3D assets from the owner (requested 2026-12-30, not started)
+## 3D assets from the owner (requested 2026-12-30, weapons done in v1.0.188)
 
 - Owner's Google Drive folder "3D" (60 zips, about 3 GB, mostly Sketchfab): weapons, helmets, shields, bosses, dragons, realistic warriors, animation packs. The Drive connector only downloads files under 10 MB;
   larger ones need `drive.usercontent.google.com` in the owner's allowed domains.
 - Check the licence of every model before use (Sketchfab API `api.sketchfab.com/v3/search`). CC Attribution is fine with a line in a `CREDITS.txt`. Do not use NonCommercial/NoDerivs models or models taken from other games (Lineage II, Dark Souls, Warcraft, ...).
   PolyMate (Alstra Infinite) forbids redistribution, so it must not be committed to this public repo.
+- Weapons used from the folder (all CC Attribution, checked with the Sketchfab API on 2027-01-01): see `godot/weapons/CREDITS.txt`. `tools/make_weapons.py` reads FBX (package `bpy`), DAE (`pycollada`) and glTF; options per model are in `SET`.
+  Not usable: Lion Dagger (NonCommercial, NoDerivs), Lineage II swords, Dark Souls claws. Not confirmed, so not used: Reforged Sword, Scrap Metal Katana, procedural sword, axe generator, soward, the two helmets;
+  "Fnatasy stylized shield" is CC Attribution but says it is based on another work, so it is not used.
 - Most of these models are single static meshes with 0.5-2.4 million faces and no rig: they need decimation, smaller textures and a rig before they can be used as monsters.
 
 ## Laut Selatan (owner request 2026-12-30, next after Floor 5)
@@ -470,6 +473,8 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - Portrait `VERSION` is 6.
 
 ## Last released
+
+- v1.0.188 (2027-01-01): **Own names and models for all tiered items, realistic weapons (also from the owner's Drive), 3D item pictures, item card with comparison, OPTIMIZE in the bag, radar chart, selectable clothes, 2x EXP text for Black Knight.** See the section above.
 
 - v1.0.187 (2027-01-01): **Models hold the worn weapon, dual swords and greatswords, Black Knight with 2 classes, dungeon-style labyrinths with keys and a boss door, tiered class scrolls, branch skills with summons, automatic gathering, trade window fixed and reworked, twelve equipment slots with eye toggles, character beside the bag, NPC button on the area map.** See the section above.
 

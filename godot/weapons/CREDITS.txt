@@ -15,3 +15,16 @@ Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/),
   R_Staff      "sorcerer's staff" by captanpro111 - https://sketchfab.com/3d-models/6d308c44ee6e48b6bcd77c0382108387
   R_Bow        "Wooden Bow Free" by Red_Ilya - https://sketchfab.com/3d-models/a762abcffc27478caf19dfaac086485d
   R_Round      "Viking Shield" by tboiston - https://sketchfab.com/3d-models/40eb4b81abe94ec7a207ddaa23885731
+
+From Sketchfab, CC Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/), modified: reoriented, scaled, some parts removed or
+simplified, textures reduced and repacked
+  R_Silver      "Silver Great Sword" by brandon_grey - https://sketchfab.com/3d-models/ddaa881d53444ec4ac3b190a50483509
+  R_Skull       "FREE | Gold Skull Glory Sword" by nodgerty - https://sketchfab.com/3d-models/80732e7f0e404f82bb22b5ce43ff749f
+  R_Demon       "Demonic Twinblades" by nodgerty (one blade, without the chain) - https://sketchfab.com/3d-models/e6d39e2c2e6d4024b82fe1d62aae3836
+  R_Scythe      "FREE - Desolate Devil Scythe" by nodgerty - https://sketchfab.com/3d-models/476cab8e624a4875a8d722b8578ffc93
+  R_ElfBow, R_ElfDagger  "FREE - Elven Assassin Weapon Set Bow & Dagger" by nodgerty - https://sketchfab.com/3d-models/b8e64cc0c7df472c9f0cb5d6e1acdd3f
+  R_Harvester   "Sword - Skull Harvester" by Normal Map Enjoyer - https://sketchfab.com/3d-models/a55e04b58dfa4606acfa29375c0e811f
+  R_Snake       "Snake Wand" by Normal Map Enjoyer - https://sketchfab.com/3d-models/0b6a270a722b4d57adf9314cce57b84a
+  R_Phoenix     "Wand_PheonixFlare" by collinsweeney - https://sketchfab.com/3d-models/a9d711e9299a4893972815f65646dcbe
+  R_Shock       "CastingStaff_ShockRod_v001Standard" by collinsweeney - https://sketchfab.com/3d-models/83d7a4cc83744e82a923a2ec63f1d03f
+  R_Poleaxe     "Poleaxe_FrenchFlayer_v002GildedGold" by collinsweeney - https://sketchfab.com/3d-models/28f45511fcb1415a8cdf5f86df557fce

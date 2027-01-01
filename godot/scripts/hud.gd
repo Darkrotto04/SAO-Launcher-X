@@ -3173,7 +3173,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		_txt(Vector2(r.position.x + 24, r.end.y - 38), Bridge.t("Target manual: ketuk monster untuk mengunci, atau tahan-geser tombol skill untuk membidik."), 13, Color(1, 1, 1, 0.6))
 		# kredit aset (wajib untuk CC BY)
 		_txt(Vector2(r.position.x + 24, r.end.y - 24), "Credits: VFX by Rigmatik (rigmatik.com, CC BY 4.0) · Characters & props: KayKit (CC0) · Animals: Quaternius (CC0) · Creatures: Grab3D (CC0) · Characters: VRoid samples (CC0)", 11, Color(1, 1, 1, 0.45))
-		_txt(Vector2(r.position.x + 24, r.end.y - 9), "Weapons (CC BY 4.0, modified): The Oakeshott Institute, Lisov1k, Artem Goyko, For Everall, Zeyad Hamed, captanpro111, Red_Ilya, tboiston · Poly Haven, Quaternius (CC0)", 11, Color(1, 1, 1, 0.45))
+		_txt(Vector2(r.position.x + 24, r.end.y - 9), "Weapons (CC BY 4.0, modified): The Oakeshott Institute, Lisov1k, Artem Goyko, For Everall, Zeyad Hamed, captanpro111, Red_Ilya, tboiston, nodgerty, Normal Map Enjoyer, collinsweeney, brandon_grey · Poly Haven, Quaternius (CC0)", 11, Color(1, 1, 1, 0.45))
 	elif panel == "event":
 		_txt(r.position + Vector2(20, 34), Bridge.t("EVENT · Hadiah Login Harian"), 22, GOLD)
 		var ev: Dictionary = main.call("event_state")
