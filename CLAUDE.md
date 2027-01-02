@@ -580,6 +580,22 @@ Overrides all older notes on "Dark Knight" / "Black Knight", `SecretClass`, `hyb
   Arena `gelanggang.gd`; war map `warland.gd` (3 lanes, towers with a faint range ring, core opens after one lane is cleared); all opponents and allies are `fighter.gd` (extends `monster.gd`). Opponents are NPCs until an online server exists. Leaving a cup match counts as a loss.
 - Rock shader in `surf.gd` has no `pow()` any more (suspected remaining cause of black patches on rocks on Adreno; confirm on the phone).
 
+## Exchangeable heads, races, 3D session per slot (since v1.0.194)
+
+Overrides the v1.0.192 notes "Look editor settings only show on the anime model" and "one complete model ... with own head".
+
+- `godot/scripts/heads.gd` + `godot/costumes/heads/`: faces (`face_*`), hair (`hair_*`), ear and beard cut from our own sculptures and refitted to one head shape (tools in `tools/heads/`, run order: `mkbase`, `mkhair`, `export`, `trim`; they read the decimated sources).
+  Choices live in `AvatarLook.real` (pref `real_look`, look key `real`): `h=<hair>;f=<face>;e=<ELF|HUMAN>;c=<letters>` with h hair colour, s skin, e eye colour, w face shape, y eye shape, x expression. Empty = the model's own head and colours.
+- A `.cos` file has the parts `body`, `head`, `collar` (stays when the head is replaced) and `locks` (strands on the body, hidden when it is replaced). Vertex colours: sway, skin, hair, ear. The body skin colour always follows the face.
+- Colours go to shaders only as `source_color` uniforms: the test renderer (GL compatibility) works in sRGB, the phone (Vulkan) in linear. A shadow-casting light or glow washes models out in test pictures.
+- Races (owner rule): ELF and DEMON pointed ears (mage also human ears), DEMON greyish skin, one fang and face marks, BEASTKIN tiger ears, eyes and stripes, DWARF only for Knights (`durn`, `dwarfm`, `dwarff`), ANGEL no longer selectable (`Race.allowedFor`; old saves may change once for free).
+- `Costume.LIST`: `rose` is the default female Swordsman (the older `swordf` was too stiff).
+- 3D editor (`creator.gd`): tabs RAMBUT, WAJAH, WARNA, RAS for realistic models; the anime tabs stay for the anime model. `SAO_TAB` opens a tab for test pictures.
+- The 3D world belongs to one slot: the session carries `slot`, results are written to `world3d_pending_<slot>.jsonl`, switching the character stops a running 3D process, and a session of another slot is refused. Never read "the active slot" when 3D results arrive.
+- Display pose (`vroid.show_arms`): heavy swords, hammers and axes rest on the right shoulder (`_carry`), polearms stand upright. A weapon form whose origin is at the guard needs an entry in `SIG_LOW`.
+- Baked account pictures also exist per race (`<class>_<m|f>_<race>_<even angle>.webp`). `VERSION` is 11.
+- Stored for the South Sea Palace (owner's Drive, both by Yuta1122, CC Attribution): Nyi Roro Kidul and a chariot.
+
 ## Next stages (owner request 2027-01-02)
 
 1. Mystic city Saranjana (`kota_saranjana.gd`), then the mystic South Sea Palace (Istana Laut Selatan, Nyi Roro Kidul).
@@ -587,6 +603,8 @@ Overrides all older notes on "Dark Knight" / "Black Knight", `SecretClass`, `hyb
    Group = normal drops; solo = very abundant drops and bonus stats for God Tier.
 
 ## Last released
+
+- v1.0.194 (2027-01-02): **Hair, face and colour choices on realistic models, visible races with dwarves, new female Swordsman, heavy swords carried on the shoulder, each character opens its own 3D world.** See the section above.
 
 - v1.0.193 (2027-01-02): **Shorter realistic horse heads, world map on the old Nusantara coastline, Roman Colosseum with duels, tournaments and a 10 vs 10 war, new account and character creation screens, realistic face on the home HUD.** See the section above.
 

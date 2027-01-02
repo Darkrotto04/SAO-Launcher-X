@@ -443,6 +443,9 @@ def build(name, folder, out):
             print("paladin locks", ((part == 0) & blond).sum(), ((extra == 1) & blond).sum(), np.percentile(cc[own & (part == 1)], [10, 50, 90], axis=0).round(1).tolist())
             extra[blond & (extra == 1) & (np.abs(cn[:, 0]) > .6)] = 0
             extra[blond & (part == 0) & (cn[:, 1] > -5.5) & (np.abs(cn[:, 0]) < 4)] = 2
+        if src == "assassin":                             # side strands between the ears and the scarf
+            k_ = (cn[:, 1] > -1.0) & (cn[:, 1] < .4) & (np.abs(cn[:, 0]) > .45) & (cn[:, 2] > -1.25); print("assassin strands", ((part == 0) & k_).sum(), ((extra == 1) & k_).sum())
+            extra[(part == 0) & k_] = 2; extra[(part == 1) & k_] = 0
         for _ in range(8):
             vote = np.stack([ad @ (extra == k).astype(float) for k in range(3)], 1); vote[np.arange(n), extra] += 1.5
             extra = vote.argmax(1)
@@ -548,6 +551,13 @@ def build(name, folder, out):
     hairw, earw = np.zeros(n), np.zeros(n)
     if fr and src in OWN:
         hw = (OWN[src](cn, cc) & (part == 1)).astype(float)
+        hw[(extra == 2) & (part == 0)] = 1
+        if src == "paladin":                          # the crown and the flower keep their own colours, every blonde strand takes the new one
+            from scipy.spatial import cKDTree as _kd
+            hw[blond & (part == 1) & (cn[:, 1] < .2) & ((cn[:, 1] > -.9) | (np.abs(cn[:, 0]) > .7))] = 1
+            zn = (cn[:, 1] > .45) & (cn[:, 2] > -1.2) & (cn[:, 1] < 1.9) | (cn[:, 0] > .85) & (cn[:, 1] > -.35) & (cn[:, 2] > -1.7)
+            sd_ = zn & (part == 1) & (cc[:, 2] < 14)
+            hw[zn & (_kd(cn[sd_]).query(cn)[0] < .11)] = 0
         fs = (part == 1) & (hw < .5) & skinlike(cc, REF[src], 2.6) & (np.abs(cn[:, 0]) < 1.1) & (cn[:, 1] > -1.5) & (cn[:, 1] < .95) & ~(eyes(cn) & ~skinlike(cc, REF[src], 1.3))
         fs = fs.astype(float)
         if src == "durn": fs = (part == 1) * np.clip((cc[:, 1] - 12) / 7, 0, 1) * ((cn[:, 1] > -.75) & (cn[:, 1] < .4) & (cn[:, 2] > -1.5) & ~((cc[:, 2] > 36) & (cc[:, 0] > 40)))
