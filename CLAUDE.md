@@ -588,6 +588,8 @@ Overrides all older notes on "Dark Knight" / "Black Knight", `SecretClass`, `hyb
 
 ## Last released
 
+- v1.0.193 (2027-01-02): **Shorter realistic horse heads, world map on the old Nusantara coastline, Roman Colosseum with duels, tournaments and a 10 vs 10 war, new account and character creation screens, realistic face on the home HUD.** See the section above.
+
 - v1.0.192 (2027-01-02): **15 realistic character models for both sexes, six Hidden Classes with signature weapons (Black Knight becomes Abyssal Sovereign), crafted quality, enhanced and crafted gear sells above the shop price.** See the sections above.
 
 - v1.0.191 (2027-01-02): **Enhancement to +10 with glowing blades, forging and cooking, private shop, music, effects, voices and roars, three dimension rifts per day, enhanced gear can be sold, Epic gear in silver, HALL and FRAGMENT open.** See the section above.
