@@ -83,7 +83,7 @@ def ball(m, at, r, c, bone, kind="plain", mat=1, step=0.5, both=False, sq=(1, 1,
         m.parts.append([v, f, n, cc, mat, b, {"kind": kind, "keep": True}])
 
 
-def eyeball(m, at, r, iris, bone, look=(1, 0.1, 0.6)):
+def eyeball(m, at, r, iris, bone, look=(1, 0.1, 0.6), wide=False):
     """Bola mata basah dengan pupil gelap, iris, dan kilau."""
     L = V3(look, float)
     L /= np.linalg.norm(L)
@@ -93,6 +93,14 @@ def eyeball(m, at, r, iris, bone, look=(1, 0.1, 0.6)):
 
         def col(d):
             a = (d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)) @ k
+            if wide:                     # mata kuda: hampir seluruhnya gelap, pupil lonjong mendatar
+                u = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+                y = u[:, 1] - k[1]
+                z = np.linalg.norm(u - k, axis=1)
+                c = np.tile([0.030, 0.018, 0.015], (len(d), 1))
+                c = lerp(c, iris, sm(0.80, 0.62, z))
+                c = lerp(c, [0.003, 0.003, 0.004], sm(0.05, -0.02, np.sqrt((y / 0.24) ** 2 + np.maximum(z * z - y * y, 0) / 0.46 ** 2) - 1.0))
+                return lerp(c, [0.85, 0.88, 0.95], sm(0.15, 0.09, np.linalg.norm(u - (k + V3([0, 0.34, 0.20])) / np.linalg.norm(k + V3([0, 0.34, 0.20])), axis=1)))
             c = np.tile([0.05, 0.03, 0.025], (len(d), 1))
             c = lerp(c, iris, sm(0.55, 0.66, a))
             return lerp(c, [0.004, 0.004, 0.005], sm(0.86, 0.92, a))
@@ -879,13 +887,64 @@ def _locks(m, roots, tips, count, r, c1, c2, seed, bone=None, sag=0.10, wave=0.0
         m.parts.append([v, f, normals(v, f), np.array(c1) * (1 - k) + np.array(c2) * k * rng.uniform(0.75, 1.2), 1, bone, {"kind": ("fur", 0.45), "keep": True}])
 
 
+HEAD_O, HEAD_A, HEAD_U = V3([0, 1.985, 1.00], float), V3([0, -0.72, 0.694], float), V3([0, 0.694, 0.72], float)
+EYE = (0.185, 0.030, 0.0835)          # sepanjang muka, ke arah dahi, ke samping
+
+
+def _face(P):
+    """Koordinat muka: jarak dari tengkuk ke moncong, tinggi ke arah dahi, jarak ke samping."""
+    q = P - HEAD_O
+    return q @ HEAD_A, q @ HEAD_U, np.abs(P[..., 0])
+
+
+def _horse_head(P):
+    """Kepala kuda: dahi lebar, rahang bulat dalam, batang hidung lurus, lubang hidung dan bibir jelas, kelopak mata."""
+    from scipy.interpolate import PchipInterpolator as PI
+    t, u, x = _face(P)
+    F = np.stack([x, u, t], -1)
+    k = (-0.08, 0.00, 0.08, 0.16, 0.24, 0.32, 0.40, 0.48, 0.55, 0.60, 0.635)
+    tc = np.clip(t, k[0], k[-1])
+    up = PI(k, (0.045, 0.070, 0.088, 0.090, 0.080, 0.068, 0.056, 0.047, 0.040, 0.024, 0.004))(tc)
+    dn = PI(k, (-0.060, -0.105, -0.155, -0.186, -0.184, -0.146, -0.100, -0.077, -0.072, -0.064, -0.045))(tc)
+    hw = PI(k, (0.055, 0.074, 0.090, 0.093, 0.080, 0.064, 0.054, 0.050, 0.054, 0.049, 0.026))(tc)
+    mid, h = (up + dn) / 2 + 0.012, (up - dn) / 2
+    v = (u - mid) / h
+    w = hw * (1 - 0.30 * np.clip(-v, 0, 1.2) ** 1.3 - 0.10 * np.clip(v, 0, 1.2) ** 2)
+    r = (np.abs(x / w) ** 2.35 + np.abs(v) ** 2.35 + 1e-9) ** (1 / 2.35)
+    d = (r - 1) * np.minimum(w, h) * 0.80
+    d = np.maximum(d, np.maximum(-0.085 - t, t - 0.640) * 0.9)
+    d = smin(d, ell(F, (0.050, -0.078, 0.185), (0.038, 0.094, 0.098)), 0.022)                 # otot rahang
+    d = smin(d, cap(F, (0.074, 0.000, 0.215), (0.056, -0.006, 0.375), 0.012, 0.007), 0.016)   # rusuk pipi
+    d = smin(d, cap(F, (0.020, 0.064, 0.30), (0.016, 0.046, 0.47), 0.020, 0.018), 0.020)      # tulang hidung
+    d = smin(d, ell(F, (0.031, 0.012, 0.560), (0.029, 0.035, 0.046)), 0.016)                  # cuping hidung
+    d = smin(d, ell(F, (0.000, -0.020, 0.606), (0.040, 0.034, 0.030)), 0.018)                 # bibir atas
+    d = smin(d, ell(F, (0.000, -0.066, 0.566), (0.032, 0.021, 0.042)), 0.012)                 # bibir bawah
+    d = smin(d, ell(F, (0.000, -0.073, 0.518), (0.026, 0.018, 0.036)), 0.022)                 # dagu
+    line = np.abs(u + 0.040 + 0.10 * (0.60 - t))
+    d = cut(d, np.maximum(np.maximum(line - 0.0026, 0.480 - t), -0.0075 - d), 0.004)                                 # belahan mulut
+    n = ell(F, (0.060, 0.013, 0.556), (0.026, 0.0185, 0.0235))
+    d = cut(d, n, 0.007)                                                                      # lubang hidung
+    d = cut(d, cap(F, (0.061, 0.022, 0.548), (0.056, 0.032, 0.520), 0.006, 0.002), 0.006)
+    e = F - V3([EYE[2], EYE[1], EYE[0]])
+    d = smin(d, cap(F, (0.070, 0.062, 0.140), (0.080, 0.052, 0.208), 0.019, 0.013), 0.018)    # tulang alis
+    d = smin(d, ell(e, (-0.006, 0, 0), (0.027, 0.032, 0.039)), 0.012)                         # kelopak
+    a = np.sqrt((e[..., 2] / 0.0275) ** 2 + ((e[..., 1] + 0.10 * e[..., 2]) / 0.0165) ** 2) - 1
+    d = cut(d, np.maximum(a * 0.0165, -0.004 - e[..., 0]), 0.004)                            # celah mata
+    d = cut(d, ell(F, (0.088, 0.070, 0.092), (0.020, 0.020, 0.030)), 0.020)                   # cekung di atas mata
+    q = turn(ax(P), (0.056, 2.120, 1.000), 0.18, -0.20, -0.14)                                # telinga
+    ear = ell(q, (0, 0, 0), (0.034 , 0.098, 0.028))
+    ear = np.maximum(ear, q[..., 1] * 0.55 + np.abs(q[..., 0]) * 0.83 - 0.052)
+    ear = cut(ear, ell(q, (0, 0.006, 0.026), (0.021, 0.074, 0.021)), 0.006)
+    return smin(d, ear, 0.016)
+
+
 def _equine(kind):
     """Kuda: dada dalam, leher berotot, kepala kering, kaki bersendi jelas, surai dan ekor berhelai. Ukuran asli (m)."""
     m = Mob(0.044)
-    m.tris, m.flow = 13000, BACK
-    m.kind = lambda P, n: [(w := np.clip(sm(1.50, 1.44, P[:, 2]) * sm(0.08, 0.13, P[:, 1]), 0, 1), "fur", 0.38), (1 - w, "skin", 0.5)]
+    m.tris, m.flow, m.size = 27000, BACK, 2048
+    m.kind = lambda P, n: [(w := np.clip(sm(0.46, 0.38, _face(P)[0]) * sm(0.08, 0.13, P[:, 1]), 0, 1), "fur", 0.38), (1 - w, "skin", 0.5)]
     if kind in ("unicorn", "pegasus"):        # bulu putih: gurat halus saja supaya tidak tampak berbintik
-        m.kind = lambda P, n: [(0.30, "fur", 0.38), (0.70, "plain", 1.0)]
+        m.kind = lambda P, n: [(0.30, "fur", 0.38), (0.30 * sm(0.40, 0.50, _face(P)[0]), "skin", 0.5), (0.70 - 0.30 * sm(0.40, 0.50, _face(P)[0]), "plain", 1.0)]
     pal = {"horse": ([0.075, 0.030, 0.013], [0.175, 0.078, 0.034], [0.014, 0.010, 0.009], [0.016, 0.011, 0.010], [0.060, 0.040, 0.030]),
            "pony": ([0.33, 0.175, 0.060], [0.54, 0.32, 0.130], [0.52, 0.42, 0.28], [0.72, 0.62, 0.44], [0.90, 0.82, 0.66]),
            "unicorn": ([0.66, 0.66, 0.72], [0.86, 0.86, 0.90], [0.50, 0.46, 0.56], [0.48, 0.40, 0.72], [0.82, 0.74, 0.95]),
@@ -927,45 +986,50 @@ def _equine(kind):
         for z in (0.545, -0.670):                                                             # kuku
             k = cap(Q, (0.145, 0.085, z - 0.012), (0.145, 0.012, z + 0.018), 0.050, 0.066)
             d = smin(d, np.maximum(k, -P[..., 1]), 0.010)
-        H = P * V3([1.12, 1, 1])
-        k = union(cap(H, (0, 1.975, 1.045), (0, 1.77, 1.275), 0.110, 0.080), cap(H, (0, 1.77, 1.275), (0, 1.63, 1.415), 0.078, 0.066), k=0.05)
-        k = smin(k, ell(Q, (0.048, 1.855, 1.085), (0.048, 0.115, 0.100)), 0.04)
-        k = smin(k, ell(Q, (0, 1.600, 1.440), (0.062, 0.066, 0.058)), 0.035)
-        k = smin(k, ell(Q, (0, 1.560, 1.400), (0.044, 0.036, 0.045)), 0.03)                   # bibir bawah
-        k = smin(k, ell(Q, (0.072, 1.965, 1.155), (0.030, 0.024, 0.045), 0.8), 0.020)         # tulang alis
-        k = smin(k, ell(Q, (0.040, 1.630, 1.470), (0.028, 0.032, 0.026)), 0.018)
-        k = cut(k, ell(Q, (0.050, 1.632, 1.492), (0.014, 0.019, 0.020)), 0.010)
-        k = cut(k, ell(Q, (0.089, 1.940, 1.160), (0.022, 0.018, 0.022)), 0.012)
-        k = cut(k, np.maximum(np.abs(P[..., 1] - 1.578 - 0.9 * (1.44 - P[..., 2])) - 0.004, 1.34 - P[..., 2]), 0.008)
-        d = smin(d, k, 0.06)
-        e = turn(Q, (0.062, 2.125, 1.010), 0.25, -0.20, -0.16)
-        d = smin(d, cut(ell(e, (0, 0, 0), (0.030, 0.092, 0.026)), ell(e, (0, 0.012, 0.022), (0.018, 0.070, 0.018)), 0.008), 0.020)
+        d = smin(d, _horse_head(P), 0.05)
         d = smin(d, cap(P, (0, 1.42, -0.80), (0, 1.20, -0.96), 0.045, 0.028), 0.04)
         return d + 0.004 * fbm(P, 7, 3, 2)
 
     def col(v, n):
         g = fbm(v, 4, 3, 3)
         c = lerp(np.tile(pal[0], (len(v), 1)), pal[1], 0.55 + 0.8 * g + 0.2 * n[:, 1])
-        pts = np.maximum(sm(0.66, 0.44, v[:, 1]), sm(1.34, 1.46, v[:, 2]) * (v[:, 1] > 1.4))
+        t, u, x = _face(v)
+        on = (v[:, 1] > 1.42) * (v[:, 2] > 0.95)                                               # hanya kepala
+        pts = np.maximum(sm(0.66, 0.44, v[:, 1]), sm(0.40, 0.54, t + 0.03 * g) * on)
         c = lerp(c, pal[2], pts * (0.95 if kind != "pony" else 0.6))
-        if kind == "horse":                                                                   # bintang putih di dahi
-            c = lerp(c, [0.72, 0.70, 0.66], sm(0.034, 0.022, np.abs(v[:, 0]) + 0.10 * np.abs(v[:, 1] - 1.93)) * (v[:, 2] > 1.10) * (n[:, 2] > 0.2) * (v[:, 1] > 1.80))
+        if kind == "horse":                                                                   # bintang putih di dahi, garis tipis ke hidung
+            w = sm(0.030, 0.020, x + 0.16 * np.abs(t - 0.19)) + sm(0.011, 0.006, x + 0.004 * np.sin(t * 40)) * (t > 0.18) * sm(0.47, 0.42, t)
+            c = lerp(c, [0.72, 0.70, 0.66], np.clip(w, 0, 1) * (u > 0.02) * on)
         if kind in ("unicorn", "pegasus"):
-            c = lerp(c, [0.55, 0.36, 0.38], sm(1.42, 1.50, v[:, 2]) * 0.55)
+            c = lerp(c, [0.40, 0.30, 0.33], sm(0.47, 0.60, t + 0.05 * g) * on * 0.75)
+        dark = [0.020, 0.014, 0.013] if kind in ("horse", "pony") else [0.16, 0.12, 0.14]
+        rim = np.linalg.norm((np.stack([t - EYE[0], (u - EYE[1]) * 1.25], 1)), axis=1)
+        c = lerp(c, dark, sm(0.044, 0.030, rim) * (x > 0.055) * on * 0.90)                       # kulit kelopak
+        c = lerp(c, [0.060, 0.018, 0.018], sm(0.024, 0.012, np.linalg.norm(np.stack([t - 0.553, (u - 0.012) * 0.8], 1), axis=1)) * (x > 0.030) * on)
+        lip = np.abs(u + 0.040 + 0.10 * (0.60 - t))
+        c = lerp(c, dark, sm(0.007, 0.003, lip) * sm(0.455, 0.48, t) * on * 0.9)
+        ear = sm(2.05, 2.08, v[:, 1]) * sm(0.35, 0.75, n[:, 2]) * (v[:, 2] > 0.97)
+        c = lerp(c, np.array(pal[2]) * 0.8, ear * 0.7)
         hoofc = {"horse": [0.035, 0.028, 0.024], "pony": [0.20, 0.14, 0.09]}.get(kind, [0.60, 0.46, 0.20])
         return lerp(c, hoofc, sm(0.100, 0.085, v[:, 1]))
-    m.skin(body, (-0.36, -0.01, -1.06), (0.36, 2.28, 1.56), col)
-    # surai jatuh ke sisi kiri, jambul dahi, ekor
+    # kepala memakai kisi halus sendiri dari medan yang sama; keduanya bertumpang tipis di leher
+    m.skin(body, (-0.36, -0.01, -1.06), (0.36, 2.06, 0.965), col, step=0.030)
+    m.skin(body, (-0.17, 1.44, 0.925), (0.17, 2.30, 1.58), col, step=0.0085, share=0.26)
+    # surai: lapis dalam yang rapat, lalu helai panjang; jambul di dahi; ekor
     NK, TL = ("chest", "neck1", "neck2", "head"), ("hips", "tail1", "tail2", "tail3")
-    _locks(m, [(0.012, 1.58, 0.40), (0.012, 1.74, 0.66), (0.012, 1.97, 0.88), (0.0, 2.10, 1.00)], [(0.20, 1.32, 0.40), (0.24, 1.38, 0.72), (0.20, 1.62, 0.95), (0.13, 1.80, 1.02)], 54, 0.018, pal[3], pal[4], 3, NK, 0.10, 0.022, 6)
-    _locks(m, [(-0.012, 1.74, 0.64), (-0.012, 1.97, 0.88), (0.0, 2.10, 1.00)], [(-0.12, 1.60, 0.66), (-0.12, 1.78, 0.88), (-0.10, 1.92, 1.00)], 18, 0.016, pal[3], pal[4], 5, NK, 0.07, 0.015, 5)
-    _locks(m, [(-0.02, 2.11, 1.04), (0.02, 2.11, 1.04)], [(-0.045, 1.88, 1.20), (0.045, 1.86, 1.20)], 10, 0.014, pal[3], pal[4], 6, "head", 0.05, 0.010, 5)
-    _locks(m, [(-0.035, 1.43, -0.83), (0, 1.45, -0.84), (0.035, 1.43, -0.83)], [(-0.085, 0.42, -1.06), (0, 0.36, -1.12), (0.085, 0.42, -1.06)], 46, 0.021, pal[3], pal[4], 8, TL, 0.0, 0.040, 9)
-    _locks(m, [(-0.02, 1.38, -0.86), (0.02, 1.38, -0.86)], [(-0.07, 0.72, -1.14), (0.07, 0.72, -1.14)], 18, 0.018, pal[3], pal[4], 9, TL, 0.0, 0.030, 8)
-    eyeball(m, (0.087, 1.941, 1.158), 0.0225, {"horse": (0.10, 0.04, 0.015), "pony": (0.14, 0.07, 0.02)}.get(kind, (0.16, 0.30, 0.62)), "head", (1, 0.0, 0.45))
+    crest = [(0.0, 1.545, 0.36), (0.0, 1.76, 0.64), (0.0, 1.99, 0.86), (0.0, 2.105, 0.985)]
+    _locks(m, crest, [(0.135, 1.42, 0.40), (0.165, 1.52, 0.70), (0.145, 1.74, 0.94), (0.105, 1.93, 1.02)], 70, 0.0135, np.array(pal[3]) * 0.7, pal[3], 2, NK, 0.060, 0.008, 5)
+    _locks(m, crest, [(0.185, 1.25, 0.42), (0.225, 1.32, 0.74), (0.190, 1.56, 0.98), (0.130, 1.80, 1.04)], 96, 0.0095, pal[3], pal[4], 3, NK, 0.085, 0.016, 6)
+    _locks(m, crest[1:], [(-0.120, 1.62, 0.68), (-0.120, 1.82, 0.88), (-0.095, 1.97, 0.99)], 44, 0.0095, pal[3], pal[4], 5, NK, 0.060, 0.010, 5)
+    _locks(m, [(-0.030, 2.105, 1.015), (0.030, 2.105, 1.015)], [(-0.050, 1.900, 1.205), (0.055, 1.880, 1.215)], 26, 0.0075, pal[3], pal[4], 6, "head", 0.045, 0.008, 5)
+    _locks(m, [(-0.035, 1.43, -0.83), (0, 1.45, -0.84), (0.035, 1.43, -0.83)], [(-0.085, 0.42, -1.06), (0, 0.36, -1.12), (0.085, 0.42, -1.06)], 74, 0.0150, pal[3], pal[4], 8, TL, 0.0, 0.034, 8)
+    _locks(m, [(-0.02, 1.38, -0.86), (0.02, 1.38, -0.86)], [(-0.07, 0.72, -1.14), (0.07, 0.72, -1.14)], 26, 0.0140, pal[3], pal[4], 9, TL, 0.0, 0.026, 7)
+    eye = HEAD_O + HEAD_A * EYE[0] + HEAD_U * EYE[1] + V3([EYE[2], 0, 0])
+    eyeball(m, eye, 0.0235, {"horse": (0.085, 0.035, 0.012), "pony": (0.11, 0.055, 0.018), "unicorn": (0.12, 0.09, 0.30)}.get(kind, (0.05, 0.09, 0.22)), "head", (1, -0.02, 0.30), wide=True)
     if kind == "unicorn":
         q = np.linspace(0, 1, 26)
-        a, e = V3([0, 2.065, 1.10]), V3([0, 2.52, 1.46])
+        a = HEAD_O + HEAD_A * 0.135 + HEAD_U * 0.080
+        e = a + V3([0, 0.47, 0.36])
         v, f = tube(a + (e - a) * q[:, None], 0.030 * (1 - q) ** 0.8 * (1 + 0.16 * np.sin(q * 60)) + 0.001, 10)
         m.parts.append([v, f, normals(v, f), np.tile([0.95, 0.80, 0.42], (len(v), 1)) * (0.75 + 0.35 * (np.sin((v[:, 1:2] - 2.0) * 106) > 0)), 2, "head", {"kind": "plain", "keep": True}])
     return m
