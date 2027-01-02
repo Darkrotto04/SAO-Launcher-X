@@ -1,0 +1,50 @@
+PASANG Performing Streamed Install
+ adb: failed to install app/build/outputs/apk/debug/app-debug.apk: Failure [INSTALL_FAILED_NO_MATCHING_ABIS: INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113]
+
+ 4s
+SHOT 1 sambutan
+TIDAK ADA: Ketik nama | terlihat: ['Sat, Jan 2', 'Gmail', 'Photos', 'YouTube', 'Home', 'Phone', 'Messages', 'Chrome', 'Gmail', 'Search', 'Google app', 'Voice search', 'Google Lens']
+SHOT 2 nama
+TIDAK ADA: Masuk SAO World | terlihat: ['Sat, Jan 2', 'Gmail', 'Photos', 'YouTube', 'Home', 'Phone', 'Messages', 'Chrome', 'Gmail', 'Search', 'Google app', 'Voice search', 'Google Lens']
+TIDAK ADA: Masuk SAO World | terlihat: ['Calendar', 'Camera', 'Chrome', 'Clock', 'Contacts', 'Drive', 'Files', 'Gmail', 'Google', 'Maps', 'Messages', 'Phone', 'Photos', 'Settings', 'TMoble', 'YouTube', 'YT Music', 'YouTube', 'Settings', 'Photos', 'Clock', 'Search', 'Google app', 'Search apps, web and more', 'Voice search', 'Google Lens', 'Home']
+SHOT 3 unduh
+
+SHOT 4 layar_utama
+SHOT 5 login
+LOGIN: ['Calendar', 'Camera', 'Chrome', 'Clock', 'Contacts', 'Drive', 'Files', 'Gmail', 'Google', 'Maps', 'Messages', 'Phone', 'Photos', 'Settings', 'TMoble', 'YouTube', 'YT Music', 'YouTube', 'Settings', 'Photos', 'Clock', 'Search', 'Google app', 'Search apps, web and more', 'Voice search', 'Google Lens', 'Home']
+SHOT 6 slot
+SHOT 7 buat
+BUAT: ['Calendar', 'Camera', 'Chrome', 'Clock', 'Contacts', 'Drive', 'Files', 'Gmail', 'Google', 'Maps', 'Messages', 'Phone', 'Photos', 'Settings', 'TMoble', 'YouTube', 'YT Music', 'YouTube', 'Settings', 'Photos', 'Clock', 'Search', 'Google app', 'Search apps, web and more', 'Voice search', 'Google Lens', 'Home']
+TIDAK ADA: Archer | terlihat: ['Calendar', 'Camera', 'Chrome', 'Clock', 'Contacts', 'Drive', 'Files', 'Gmail', 'Google', 'Maps', 'Messages', 'Phone', 'Photos', 'Settings', 'TMoble', 'YouTube', 'YT Music', 'YouTube', 'Settings', 'Photos', 'Clock', 'Search', 'Google app', 'Search apps, web and more', 'Voice search', 'Google Lens', 'Home']
+SHOT 8 buat_archer
+TIDAK ADA: BUAT KARAKTER | terlihat: ['Calendar', 'Camera', 'Chrome', 'Clock', 'Contacts', 'Drive', 'Files', 'Gmail', 'Google', 'Maps', 'Messages', 'Phone', 'Photos', 'Settings', 'TMoble', 'YouTube', 'YT Music', 'YouTube', 'Settings', 'Photos', 'Clock', 'Search', 'Google app', 'Search apps, web and more', 'Voice search', 'Google Lens', 'Home']
+SHOT 9 dunia0
+DUNIA3D hidup: False
+SHOT 10 dunia1
+DUNIA3D hidup: False
+SHOT 11 dunia2
+DUNIA3D hidup: False
+SHOT 12 dunia3
+DUNIA3D hidup: False
+SHOT 13 dunia4
+DUNIA3D hidup: False
+SHOT 14 dunia5
+DUNIA3D hidup: False
+SHOT 15 dunia6
+DUNIA3D hidup: False
+SHOT 16 dunia7
+DUNIA3D hidup: False
+
+No process found for: com.aincrad.saolauncherx:world3d
+
+ERROR:
+9
+01-02 10:39:55.899 W/UnsafeUtil( 1011): platform method missing - proto runtime falling back to safer methods: java.lang.NoSuchMethodException: sun.misc.Unsafe.copyMemory [class java.lang.Object, long, class java.lang.Object, long, long]
+01-02 10:39:56.611 W/ProviderInstaller( 1880): Failed to report request stats: java.lang.NoSuchMethodException: com.google.android.gms.common.security.ProviderInstallerImpl.reportRequestStats2 [class android.content.Context, long, long]
+01-02 10:39:57.332 W/UnsafeUtil( 1037): platform method missing - proto runtime falling back to safer methods: java.lang.NoSuchMethodException: sun.misc.Unsafe.copyMemory [class java.lang.Object, long, class java.lang.Object, long, long]
+01-02 10:40:01.739 W/UnsafeUtil(  512): platform method missing - proto runtime falling back to safer methods: java.lang.NoSuchMethodException: sun.misc.Unsafe.copyMemory [class java.lang.Object, long, class java.lang.Object, long, long]
+01-02 10:40:05.319 W/UnsafeUtil( 1190): platform method missing - proto runtime falling back to safer methods: java.lang.NoSuchMethodException: sun.misc.Unsafe.copyMemory [class java.lang.Object, long, class java.lang.Object, long, long]
+01-02 10:40:07.897 E/VS.BluetoothShim( 1736): java.lang.NoSuchMethodException: android.bluetooth.BluetoothHeadset.startScoUsingVirtualVoiceCall [class android.bluetooth.BluetoothDevice]
+01-02 10:40:25.429 W/SliceDataConverter( 1190): Caused by: java.lang.NoSuchMethodException: com.android.settings.network.NetworkProviderSimsCategoryController.<init> [class android.content.Context, class java.lang.String]
+01-02 10:40:25.524 W/SliceDataConverter( 1190): Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController
+01-02 10:40:25.524 W/SliceDataConverter( 1190): Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController
