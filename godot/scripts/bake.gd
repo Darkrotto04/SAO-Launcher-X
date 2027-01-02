@@ -81,6 +81,10 @@ func _run() -> void:
 				var hy := float(vr.call("head_height"))
 				# bingkai sama dengan head.webp di portrait.gd, jadi launcher bisa memakai keduanya bergantian
 				pivot.rotation.y = 0.22
+				vr.set("show_arms", false)
+				vr.set("vanish", true)
+				vr.set("sheath", 1.0)
+				vr.set("sheath_goal", 1.0)
 				var mid := hy + Portrait.HEAD_SPAN * 0.5 - Portrait.HEAD_BELOW
 				vp.size = Portrait.HEAD_SIZE
 				cam.projection = Camera3D.PROJECTION_ORTHOGONAL

@@ -105,6 +105,11 @@ func run(s: Dictionary, dir: String) -> void:
 	if v:
 		var cd: Dictionary = PlayerScript.CLASSES[d["cls"]]
 		CharView.apply_gear(d["root"], cd["hide"], CharView.gear_look(s), ["HEAD", "PAULDRON"])
+		# tanpa senjata: pedang yang dipanggul menutupi dagu
+		v.set("show_arms", false)
+		v.set("vanish", true)
+		v.set("sheath", 1.0)
+		v.set("sheath_goal", 1.0)
 		pivot.rotation.y = 0.22
 		vp.size = HEAD_SIZE
 		var hy := float(v.call("head_height"))
