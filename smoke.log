@@ -1,0 +1,530 @@
+Godot Engine v4.5.1.stable.official.f62fdbde1 - https://godotengine.org
+
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+SMOKE npcs TOWN: 19
+SMOKE dialog open=true rows=8
+SMOKE arena foe=1
+SMOKE inn stay room=14
+SMOKE inn checkout stay=true stored=5
+SMOKE interior ok in TOWN
+SMOKE villa=4
+SMOKE city TOWN: interacts=61 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area TOWN: monsters=0 gates=1 kills=0 fps=21
+SMOKE npcs PORT: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=11
+SMOKE inn checkout stay=true stored=10
+SMOKE interior ok in PORT
+SMOKE villa=-
+SMOKE city PORT: interacts=54 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area PORT: monsters=0 gates=2 kills=0 fps=38
+SMOKE npcs SYLVARIA: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=17
+SMOKE inn checkout stay=true stored=10
+SMOKE interior ok in SYLVARIA
+SMOKE villa=9
+SMOKE city SYLVARIA: interacts=45 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area SYLVARIA: monsters=0 gates=2 kills=0 fps=34
+SMOKE npcs FORTRESS: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=16
+SMOKE inn checkout stay=true stored=10
+SMOKE interior ok in FORTRESS
+SMOKE villa=7
+SMOKE city FORTRESS: interacts=52 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area FORTRESS: monsters=0 gates=1 kills=0 fps=38
+SMOKE hud2 ok lock=true
+SMOKE pinch 38.0 -> 15.5 move=(0.0, 0.0)
+SMOKE window ok slot4=true
+SMOKE gear atk=95 def=70 allies=3/3
+SMOKE player models=1
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+SMOKE ui3 ok ride=pony pet=pixie goal=LAKE air=true
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+SMOKE double jump=2
+SMOKE area PLAINS: monsters=66 gates=5 kills=3 fps=46
+SMOKE groups=1 moved=false
+SMOKE quick mount= after=griffin out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=1 nodes=12 pillars=1
+SMOKE fly=false h=0.0
+SMOKE landing top=0.0 flying=true walk=true
+SMOKE roll tilt=1.98 end=1.00
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:106)
+   GDScript backtrace (most recent call first):
+       [0] _make_thumb (res://scripts/hud.gd:2828)
+SMOKE pet atk=34 slots=["demo_trick", "demo_spirit"] fly=false
+SMOKE area LAKE: monsters=66 gates=3 kills=9 fps=18
+SMOKE groups=1 moved=false
+SMOKE quick mount=wolf after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=10 pillars=0
+SMOKE area MINES: monsters=78 gates=2 kills=11 fps=60
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area RUINS: monsters=78 gates=2 kills=15 fps=36
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE area WOODS: monsters=66 gates=4 kills=18 fps=26
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=10 pillars=0
+SMOKE area HIVE: monsters=66 gates=1 kills=21 fps=25
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE area LAIR: monsters=66 gates=4 kills=23 fps=16
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=8 pillars=0
+SMOKE area DUNGEON: monsters=73 gates=1 kills=27 fps=25
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE npcs URBUS: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=19
+SMOKE inn checkout stay=true stored=15
+SMOKE interior ok in URBUS
+SMOKE villa=8
+SMOKE city URBUS: interacts=100 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area URBUS: monsters=0 gates=2 kills=27 fps=46
+SMOKE area PASTURE: monsters=66 gates=5 kills=28 fps=17
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area MESA: monsters=78 gates=3 kills=29 fps=50
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area CANYON: monsters=66 gates=4 kills=30 fps=56
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE area MARSH: monsters=66 gates=4 kills=31 fps=36
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=10 pillars=0
+SMOKE area VALLEY: monsters=66 gates=3 kills=32 fps=33
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area GORGE: monsters=78 gates=4 kills=33 fps=25
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area LABYRINTH2: monsters=76 gates=1 kills=34 fps=33
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE npcs ARCHOS: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=18
+SMOKE inn checkout stay=true stored=15
+SMOKE interior ok in ARCHOS
+SMOKE villa=4
+SMOKE city ARCHOS: interacts=79 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area ARCHOS: monsters=0 gates=3 kills=34 fps=34
+SMOKE area GLADE: monsters=66 gates=4 kills=35 fps=18
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area FALLS: monsters=66 gates=4 kills=36 fps=56
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=10 pillars=0
+SMOKE area MOOR: monsters=78 gates=4 kills=37 fps=35
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE area FROST: monsters=66 gates=3 kills=38 fps=33
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area HOLLOW: monsters=66 gates=3 kills=39 fps=29
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE area ELFWOOD: monsters=78 gates=4 kills=40 fps=47
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=10 pillars=0
+SMOKE area LABYRINTH3: monsters=76 gates=1 kills=41 fps=41
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE gondola paid=50 landed=true walkable=true
+SMOKE npcs TIDEWATER: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=8
+SMOKE inn checkout stay=true stored=20
+SMOKE interior ok in TIDEWATER
+SMOKE villa=-
+SMOKE city TIDEWATER: interacts=117 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area TIDEWATER: monsters=0 gates=3 kills=41 fps=23
+SMOKE area REEF: monsters=66 gates=4 kills=42 fps=59
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=10 pillars=0
+SMOKE area LAGOON: monsters=66 gates=4 kills=43 fps=53
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=14 pillars=0
+SMOKE area MANGROVE: monsters=66 gates=2 kills=44 fps=50
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area WRECK: monsters=78 gates=4 kills=45 fps=39
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area PEARL: monsters=66 gates=3 kills=46 fps=36
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area STORM: monsters=78 gates=4 kills=47 fps=28
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=14 pillars=0
+ERROR: Invalid polygon data, triangulation failed.
+   at: canvas_item_add_polygon (servers/rendering/renderer_canvas_cull.cpp:1713)
+   GDScript backtrace (most recent call first):
+       [0] _draw_glass (res://scripts/hud.gd:1355)
+       [1] _draw (res://scripts/hud.gd:1232)
+SMOKE area LABYRINTH4: monsters=76 gates=1 kills=48 fps=32
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE npcs TAMBORA: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=14
+SMOKE inn checkout stay=true stored=20
+SMOKE interior ok in TAMBORA
+SMOKE villa=5
+SMOKE city TAMBORA: interacts=124 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area TAMBORA: monsters=0 gates=3 kills=48 fps=30
+SMOKE area ASHLAND: monsters=66 gates=4 kills=49 fps=25
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=10 pillars=0
+SMOKE area SULFUR: monsters=66 gates=4 kills=50 fps=16
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=14 pillars=0
+SMOKE area BURIED: monsters=65 gates=2 kills=51 fps=28
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area LAVA: monsters=78 gates=4 kills=52 fps=60
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=14 pillars=0
+SMOKE area TEMPLES: monsters=66 gates=3 kills=53 fps=58
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area CALDERA: monsters=78 gates=4 kills=54 fps=47
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=14 pillars=0
+SMOKE area LABYRINTH5: monsters=76 gates=1 kills=55 fps=37
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE npcs POHPITU: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=5
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in POHPITU
+SMOKE villa=8
+SMOKE city POHPITU: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area POHPITU: monsters=0 gates=1 kills=55 fps=39
+SMOKE npcs WATUGALUH: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=18
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in WATUGALUH
+SMOKE villa=-
+SMOKE city WATUGALUH: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area WATUGALUH: monsters=0 gates=1 kills=55 fps=42
+SMOKE npcs TAMWLANG: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=2
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in TAMWLANG
+SMOKE villa=-
+SMOKE city TAMWLANG: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area TAMWLANG: monsters=0 gates=1 kills=55 fps=47
+SMOKE npcs CANGGU: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=3
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in CANGGU
+SMOKE villa=8
+SMOKE city CANGGU: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area CANGGU: monsters=0 gates=1 kills=55 fps=46
+SMOKE npcs SIMPING: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=3
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in SIMPING
+SMOKE villa=7
+SMOKE city SIMPING: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area SIMPING: monsters=0 gates=1 kills=55 fps=30
+SMOKE npcs KUDADU: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=16
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in KUDADU
+SMOKE villa=10
+SMOKE city KUDADU: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area KUDADU: monsters=0 gates=1 kills=55 fps=46
+SMOKE npcs MINANGA: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=7
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in MINANGA
+SMOKE villa=1
+SMOKE city MINANGA: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area MINANGA: monsters=0 gates=1 kills=55 fps=37
+SMOKE npcs KOTAKAPUR: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=11
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in KOTAKAPUR
+SMOKE villa=7
+SMOKE city KOTAKAPUR: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area KOTAKAPUR: monsters=0 gates=1 kills=55 fps=45
+SMOKE npcs MUARAJAMBI: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=17
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in MUARAJAMBI
+SMOKE villa=2
+SMOKE city MUARAJAMBI: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area MUARAJAMBI: monsters=0 gates=1 kills=55 fps=35
+SMOKE npcs PEKAT: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=10
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in PEKAT
+SMOKE villa=-
+SMOKE city PEKAT: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area PEKAT: monsters=0 gates=1 kills=55 fps=43
+SMOKE npcs SANGGAR: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=8
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in SANGGAR
+SMOKE villa=7
+SMOKE city SANGGAR: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area SANGGAR: monsters=0 gates=1 kills=55 fps=49
+SMOKE npcs DOMPU: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=3
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in DOMPU
+SMOKE villa=1
+SMOKE city DOMPU: interacts=36 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area DOMPU: monsters=0 gates=1 kills=55 fps=44
+SMOKE npcs SARANJANA: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=20
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in SARANJANA
+SMOKE villa=10
+SMOKE city SARANJANA: interacts=98 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area SARANJANA: monsters=0 gates=1 kills=55 fps=45
+SMOKE npcs DAHA: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=2
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in DAHA
+SMOKE villa=8
+SMOKE city DAHA: interacts=70 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area DAHA: monsters=0 gates=3 kills=55 fps=40
+SMOKE npcs MAMENANG: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=17
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in MAMENANG
+SMOKE villa=10
+SMOKE city MAMENANG: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area MAMENANG: monsters=0 gates=1 kills=55 fps=39
+SMOKE npcs HANTANG: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=14
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in HANTANG
+SMOKE villa=6
+SMOKE city HANTANG: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area HANTANG: monsters=0 gates=1 kills=55 fps=45
+SMOKE npcs JARING: 19
+SMOKE dialog open=true rows=8
+SMOKE inn stay room=14
+SMOKE inn checkout stay=true stored=25
+SMOKE interior ok in JARING
+SMOKE villa=1
+SMOKE city JARING: interacts=35 villagers=10
+SMOKE interact: Pelataran Teleport
+SMOKE area JARING: monsters=0 gates=1 kills=55 fps=49
+SMOKE area SUNDIAL: monsters=66 gates=4 kills=56 fps=26
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area GEARWOOD: monsters=66 gates=4 kills=57 fps=11
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=14 pillars=0
+SMOKE area KAMANDANU: monsters=66 gates=2 kills=58 fps=60
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=14 pillars=0
+SMOKE area SANDS: monsters=77 gates=4 kills=59 fps=59
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=14 pillars=0
+SMOKE area LIBRARY: monsters=66 gates=4 kills=60 fps=29
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=12 pillars=0
+SMOKE area CLOCKS: monsters=78 gates=3 kills=61 fps=12
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=14 pillars=0
+SMOKE area LABYRINTH6: monsters=76 gates=1 kills=62 fps=24
+SMOKE groups=1 moved=false
+SMOKE quick mount=griffin after= out= pet=kit
+SMOKE mount out=griffin
+SMOKE field npcs=0 nodes=0 pillars=0
+SMOKE menu ok
+SMOKE OK kills=62
+ERROR: Pages in use exist at exit in PagedAllocator: N20RasterizerSceneDummy21GeometryInstanceDummyE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:169)
+ERROR: 1 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N13RendererDummy11MeshStorage14DummyMultiMeshE' were leaked at exit.
+ERROR: 165 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 3076 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 6 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N17RendererSceneCull8InstanceE' were leaked at exit.
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2514)
+ERROR: 6 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:795)
