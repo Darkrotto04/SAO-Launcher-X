@@ -3948,6 +3948,15 @@ object L {
         m["Hancurkan 15 Dwarapala tanpa mundur selangkah pun."] = "Destroy 15 Dwarapalas without taking a step back."
         m["Raja di Dalam Api"] = "The King in the Fire"
         m["Kalahkan Malvegar, Raja Abu, sekali lagi. Kali ini langit menonton."] = "Defeat Malvegar, the Ash King, once more. This time the sky is watching."
+        m["Pilih karakter"] = "Choose a character"
+        m["Buat karakter baru"] = "Create a new character"
+        m["Kembali ke launcher"] = "Back to the launcher"
+        m["Karakter pertama"] = "Your first character"
+        m["Pilih jenis kelamin, ras, dan class. Ras tidak bisa diganti setelahnya."] = "Choose gender, race and class. Race can't be changed later."
+        m["Pilih class"] = "Choose a class"
+        m["Jangkauan"] = "Range"
+        m["Kesulitan"] = "Difficulty"
+        m["Jenis kelamin"] = "Gender"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

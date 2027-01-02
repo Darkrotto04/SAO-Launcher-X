@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import com.aincrad.launcher.domain.model.CharClass
+import com.aincrad.launcher.domain.model.Gender
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -74,8 +75,8 @@ import kotlinx.coroutines.withContext
 object Char3dFrames {
     const val ANGLES = 16
     /** Versi model/bingkai potret; naikkan bersama VERSION di godot/scripts/portrait.gd agar potret lama dibuat ulang. */
-    private const val VERSION = "9"
-    private val cache = LruCache<String, ImageBitmap>(20)
+    private const val VERSION = "10"
+    private val cache = LruCache<String, ImageBitmap>(8)
 
     /** Folder potret karakter aktif ("slot0"..), untuk HUD dan jendela status. */
     var active by mutableStateOf<String?>(null)
@@ -100,8 +101,13 @@ object Char3dFrames {
         (ctx.assets.list("char3d")?.isNotEmpty() == true)
     }.getOrDefault(false).also { known = it }
 
-    fun frame(ctx: Context, cls: CharClass, i: Int): ImageBitmap? {
-        val key = "${cls.name.lowercase()}_${Math.floorMod(i, ANGLES)}"
+    fun frame(ctx: Context, cls: CharClass, i: Int, sex: Gender = Gender.MALE): ImageBitmap? =
+        asset(ctx, "${cls.name.lowercase()}_${if (sex == Gender.FEMALE) "f" else "m"}_${Math.floorMod(i, ANGLES)}")
+
+    /** Wajah model kelas dari dekat, untuk tombol pilihan kelas. */
+    fun face(ctx: Context, cls: CharClass, sex: Gender): ImageBitmap? = asset(ctx, "${cls.name.lowercase()}_${if (sex == Gender.FEMALE) "f" else "m"}_head")
+
+    private fun asset(ctx: Context, key: String): ImageBitmap? {
         cache.get(key)?.let { return it }
         return runCatching {
             ctx.assets.open("char3d/$key.webp").use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
@@ -126,6 +132,16 @@ object Char3dFrames {
     private fun decode(f: java.io.File): ImageBitmap? = runCatching {
         BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap()
     }.getOrNull()
+}
+
+/** Muat 16 sudut: sudut depan dulu supaya model langsung tampil, sisanya menyusul. */
+private suspend fun loadFrames(ctx: Context, ownDir: java.io.File?, cls: CharClass, sex: Gender, emit: (List<ImageBitmap?>) -> Unit) {
+    val out = arrayOfNulls<ImageBitmap>(Char3dFrames.ANGLES)
+    for (k in 0 until Char3dFrames.ANGLES) {
+        val i = Math.floorMod(1 + if (k % 2 == 0) k / 2 else -(k + 1) / 2, Char3dFrames.ANGLES)
+        out[i] = withContext(Dispatchers.IO) { if (ownDir != null) Char3dFrames.ownFrame(ownDir, i) else Char3dFrames.frame(ctx, cls, i, sex) }
+        if (k == 0 || k == Char3dFrames.ANGLES - 1) emit(out.toList())
+    }
 }
 
 // Bingkai head.webp dalam meter (HEAD_SPAN & HEAD_BELOW di godot/scripts/portrait.gd)
@@ -214,6 +230,7 @@ fun Char3dStage(
     fill: Float = 1.06f,
     autoRotate: Boolean = false,
     glow: Color = Color(0xFF7FD8FF),
+    sex: Gender = Gender.MALE,
     fallback: @Composable () -> Unit = {},
 ) {
     val ctx = LocalContext.current
@@ -223,11 +240,7 @@ fun Char3dStage(
         Box(modifier, contentAlignment = Alignment.Center) { fallback() }
         return
     }
-    val small by produceState<List<ImageBitmap?>?>(null, cls, own, stamp) {
-        value = withContext(Dispatchers.IO) {
-            (0 until Char3dFrames.ANGLES).map { if (ownDir != null) Char3dFrames.ownFrame(ownDir, it) else Char3dFrames.frame(ctx, cls, it) }
-        }
-    }
+    val small by produceState<List<ImageBitmap?>?>(null, cls, sex, own, stamp) { loadFrames(ctx, ownDir, cls, sex) { value = it } }
     var angle by remember { mutableFloatStateOf(1f) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var shift by remember { mutableStateOf(Offset.Zero) }
@@ -329,6 +342,7 @@ fun Char3dModel(
     glow: Color = Color(0xFF7FD8FF),
     /** Subfolder potret karakter sendiri (mis. "slot0"); bila ada dipakai, bukan model kelas. */
     own: String? = null,
+    sex: Gender = Gender.MALE,
     fallback: @Composable () -> Unit = {},
 ) {
     val ctx = LocalContext.current
@@ -338,11 +352,7 @@ fun Char3dModel(
         Box(modifier, contentAlignment = Alignment.Center) { fallback() }
         return
     }
-    val frames by produceState<List<ImageBitmap?>?>(null, cls, own, stamp) {
-        value = withContext(Dispatchers.IO) {
-            (0 until Char3dFrames.ANGLES).map { if (ownDir != null) Char3dFrames.ownFrame(ownDir, it) else Char3dFrames.frame(ctx, cls, it) }
-        }
-    }
+    val frames by produceState<List<ImageBitmap?>?>(null, cls, sex, own, stamp) { loadFrames(ctx, ownDir, cls, sex) { value = it } }
     var angle by remember(cls) { mutableFloatStateOf(startAngle.toFloat()) }
     var dragging by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(autoRotate, cls) {

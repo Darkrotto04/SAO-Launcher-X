@@ -9,9 +9,9 @@ const CharView = preload("res://scripts/charview.gd")
 const Vroid = preload("res://scripts/vroid.gd")
 const ANGLES := 16
 ## Naikkan bersama Char3dFrames.VERSION (SaoChar3d.kt) bila model/bingkai berubah: potret lama dibuat ulang.
-const VERSION := "9"
-const SIZE := Vector2i(1400, 1600)   # hd_<i>.webp: jendela status setinggi layar, bisa di-zoom
-const SMALL := Vector2i(560, 640)    # <i>.webp: kartu akun dan jendela kecil
+const VERSION := "10"
+const SIZE := Vector2i(1760, 1600)   # hd_<i>.webp: jendela status setinggi layar, bisa di-zoom
+const SMALL := Vector2i(704, 640)    # <i>.webp: kartu akun dan jendela kecil
 ## head.webp: kepala + leher. Tinggi gambar (m) dan letak dagu dipakai OwnHead (SaoChar3d.kt) untuk
 ## menaruh wajah di lingkaran dengan rambut keluar di atasnya; ubah keduanya bersama.
 const HEAD_SIZE := Vector2i(640, 640)

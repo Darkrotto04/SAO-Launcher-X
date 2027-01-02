@@ -329,7 +329,7 @@ fun CharacterContent(
         val wide = maxWidth > maxHeight
         // ----- Karakter setinggi layar di kiri: geser = putar, cubit = zoom -----
         com.aincrad.launcher.ui.world.Char3dStage(
-            character.charClass, Modifier.fillMaxSize(), centerX = if (wide) 0.23f else 0.245f, glow = Color.White,
+            character.charClass, Modifier.fillMaxSize(), centerX = if (wide) 0.23f else 0.245f, glow = Color.White, sex = character.look.gender,
             fallback = { SaoAvatar(character.displayLook, Modifier.fillMaxHeight(0.6f), accent = colors.accent) },
         )
         Column(

@@ -245,7 +245,7 @@ private fun CharacterInfo(character: CharacterState, playerName: String, onAlloc
                 .clickable(onClick = onEditAvatar),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            Char3dModel(character.charClass, Modifier.fillMaxSize(), own = Char3dFrames.active) {
+            Char3dModel(character.charClass, Modifier.fillMaxSize(), own = Char3dFrames.active, sex = character.look.gender) {
                 SaoAvatar(character.displayLook, Modifier.width(112.dp * AVATAR_ASPECT).height(112.dp))
             }
             Icon(Icons.Filled.Edit, contentDescription = "Ubah avatar", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(14.dp))
