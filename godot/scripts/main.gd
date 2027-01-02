@@ -341,6 +341,7 @@ func load_area(id: String, from: String) -> void:
 		hud.banner(Areas.display_name(id), "Lv %d–%d" % [a["lv"][0], a["lv"][1]] + ("" if Bridge.lang == "en" else " · " + str(a["mood"])))
 	hud.loading = false
 	_loading = false
+	_spot_t = 0.0      # titik terakhir langsung dicatat: launcher tahu dunianya sudah tampil
 	if not _portrait_done:
 		_portrait_done = true
 		_bake_portrait()
@@ -2277,6 +2278,7 @@ func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> voi
 	npcs.refresh()
 	hud.loading = false
 	_loading = false
+	_spot_t = 0.0      # titik terakhir langsung dicatat: launcher tahu dunianya sudah tampil
 
 func _exit_interior() -> void:
 	if _stack.is_empty():

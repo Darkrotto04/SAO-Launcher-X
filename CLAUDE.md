@@ -20,7 +20,7 @@ build and release, and the rules the owner has set.
 
 - Repo: `Darkrotto04/SAO-Launcher-X`, branch `main`. Pushing to `main` is the release.
 - `.github/workflows/build-apk.yml` on every push to `main`:
-  1. builds `assembleDebug` (JDK 17, Gradle 8.9), fonts from `tools/fetch_fonts.py`, SFX from `tools/generate_sao_sfx.py`;
+  1. builds the world packs and `assembleDebug` (JDK 17, Gradle 8.9), fonts from `tools/fetch_fonts.py`, SFX from `tools/generate_sao_sfx.py`;
   2. signs with the committed debug keystore `sao-debug.keystore`, so every build installs over the last one;
   3. builds delta patches against the last 3 releases with `tools/make_patches.py` (bsdiff4, `.saop` format);
   4. publishes GitHub Release `v1.0.<run_number>` with `SAO-Launcher-X.apk`, `patch-<sha16>.saop` and `update.json`.
@@ -596,6 +596,19 @@ Overrides the v1.0.192 notes "Look editor settings only show on the anime model"
 - Baked account pictures also exist per race (`<class>_<m|f>_<race>_<even angle>.webp`). `VERSION` is 11.
 - Stored for the South Sea Palace (owner's Drive, both by Yuta1122, CC Attribution): Nyi Roro Kidul and a chariot.
 
+## Small base app, downloaded world, first run (since v1.0.195)
+
+- The APK holds only the launcher, the Godot engine, `world.json` and the class faces (about 77 MB instead of 501 MB). The 3D world (about 300 MB) is downloaded by the app (`update/WorldPack.kt`, screen `ui/world/SaoWorldPackScreen.kt`, shown before the account screen while packs are missing).
+- Packs: `tools/stage_godot.py` -> `world-stage/`, then `tools/make_world_packs.py <godot> world-out <char3d>` writes `<group>-<sha16>.pck.gz` (and `char3d.zip.gz`) plus `app/godot-assets/world.json`. A pack is named after its content, so after an update only changed packs are downloaded.
+  They live in the fixed release `world-data` (never "latest"); `build-apk.yml` uploads new packs before the app release. Never delete packs of versions that are still in use.
+- Godot import is deterministic. New textures need their `.import` file committed (`git add -f`), otherwise they are imported without VRAM compression.
+- Start: `Sao3DActivity.getCommandLine` = `--main-pack core.pck -- --packs=<list>`; `godot/scripts/packs.gd` (first autoload, no preloads) mounts the rest. Packs must be inside `filesDir` (Godot refuses other folders). CI runs the smoke test from the packs.
+- `World3dLink.bootStart/bootOk`: two starts in a row that never show the world switch to OpenGL (compatibility mode) until the next app update.
+- Debug build runs R8 (`app/proguard-slim.pro`) only to drop unused Compose classes; native libraries are compressed. Keep both: they make the first download small and do not change between versions.
+- New installs start from zero: `allowBackup=false`, welcome screen (`ui/home/SaoWelcome.kt`: language, name, gestures), SAO apps as home icons, no gesture reminder. GM power needs `GmGate.owner`, set once on phones that had the character "Darkrotto" before v1.0.195.
+- System -> Laporan Masalah (`core/system/ProblemReport.kt`): phone, version, exit reasons, last error, 3D log; shared by the user.
+- Emulator test like a new user: push to `emu/test` (`emu.yml`, `tools/emu_test.py`) after a green `check.yml` run; it uses that run's artifact `base-app`. Pictures arrive in the branches `ci-emu-a30` / `ci-emu-a31`. Needs API 31 with `-gpu host` and software Mesa; Vulkan does not work there.
+
 ## Next stages (owner request 2027-01-02)
 
 1. Mystic city Saranjana (`kota_saranjana.gd`), then the mystic South Sea Palace (Istana Laut Selatan, Nyi Roro Kidul).
@@ -603,6 +616,8 @@ Overrides the v1.0.192 notes "Look editor settings only show on the anime model"
    Group = normal drops; solo = very abundant drops and bonus stats for God Tier.
 
 ## Last released
+
+- v1.0.195 (2027-01-02): **Small base app, 3D world downloaded in packs, welcome screen, problem report, OpenGL fallback, account list fixed after a crash.** See the section above.
 
 - v1.0.194 (2027-01-02): **Hair, face and colour choices on realistic models, visible races with dwarves, new female Swordsman, heavy swords carried on the shoulder, each character opens its own 3D world.** See the section above.
 
