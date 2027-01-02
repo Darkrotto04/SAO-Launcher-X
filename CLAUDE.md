@@ -537,7 +537,7 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 
 - Every HUD menu tile needs its id in `main.on_button`; the smoke test (`_smoke_menu`) presses them all (HALL and FRAGMENT were not connected in v1.0.190).
 
-## Realistic character models (on dev since 2027-01-02)
+## Realistic character models (since v1.0.192)
 
 - Owner rules (2027-01-02): one complete model per class and sex (own head, hair and body); never a male head on a female body or the other way round; face and body have the same skin colour;
   male and female models must be equally detailed (sculptures of about 1 million faces, no simple or stiff ones).
@@ -551,7 +551,7 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - `feet` = shoes below a closed robe (`cloth` radius 0), `sleeve` = wide sleeves hang from the upper arm, `tone` = skin colour factor, `blue` = repaints grey and blue patches on a white cape. Thin cloth gets the same weights on both sides, and the shader culls back faces, otherwise the lining shows through.
 - Not usable although tagged CC Attribution, because they show characters of other games or series: anime-swordswoman and anime-dark-lady (Honkai), cyberpunk-gunslinger (Devil May Cry), scarlet-armored-knight (Fairy Tail), Blue-Haired Qilin Archer (Genshin), black-ponytail-priestess (unclear).
 
-## Hidden Classes, crafted quality, prices (on dev since 2027-01-02)
+## Hidden Classes, crafted quality, prices (since v1.0.192)
 
 Overrides all older notes on "Dark Knight" / "Black Knight", `SecretClass`, `hybrid`, and the older price formulas.
 
@@ -570,6 +570,8 @@ Overrides all older notes on "Dark Knight" / "Black Knight", `SecretClass`, `hyb
   Players may ask up to `Forge.ceiling` (95% of that cost). Keep both below shop price + cost, and keep gear lots of NPC sellers in the auction near the shop price, otherwise buy-enhance-sell prints Gold.
 
 ## Last released
+
+- v1.0.192 (2027-01-02): **15 realistic character models for both sexes, six Hidden Classes with signature weapons (Black Knight becomes Abyssal Sovereign), crafted quality, enhanced and crafted gear sells above the shop price.** See the sections above.
 
 - v1.0.191 (2027-01-02): **Enhancement to +10 with glowing blades, forging and cooking, private shop, music, effects, voices and roars, three dimension rifts per day, enhanced gear can be sold, Epic gear in silver, HALL and FRAGMENT open.** See the section above.
 
