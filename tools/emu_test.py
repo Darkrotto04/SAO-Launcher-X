@@ -147,6 +147,7 @@ def main():
                 sh("shell", f"input tap {x} {y} & sleep 0.09; input tap {x} {y}; wait")
                 time.sleep(6)
                 tap("LINK START", 6)
+    print("STATUS", text("shell", f"run-as {PKG} cat files/world3d_boot.json files/world3d_spot.json"), flush=True)
     print(text("shell", f"run-as {PKG} tail -n 60 files/logs/godot.log"), flush=True)
     print(text("shell", "dumpsys", "meminfo", PKG + ":world3d")[:1500], flush=True)
     log = text("logcat", "-d", "-v", "time")
