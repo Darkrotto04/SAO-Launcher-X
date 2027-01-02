@@ -228,6 +228,6 @@ object UniqueItems {
         u("u_century_ring", "Cincin Abad", EquipSlot.ACCESSORY, Rarity.MYTH, 120, mapOf(StatType.STR to 13, StatType.VIT to 10), "Seratus tahun dalam satu lingkaran."),
         u("u_kala_greatsword", "Pedang Besar Batara Kala", EquipSlot.WEAPON, Rarity.GOD, 122, mapOf(StatType.STR to 30, StatType.VIT to 14), "Bilah yang pernah menelan matahari. Boss lantai Floor 5."),
         // ---------------- Colosseum ----------------
-        u("u_champion_belt", "Sabuk Juara Colosseum", EquipSlot.ACCESSORY, Rarity.LEGENDARY, -73, mapOf(StatType.STR to 3, StatType.AGI to 3, StatType.VIT to 3), "Hadiah juara arena."),
+        u("u_champion_belt", "Sabuk Juara Colosseum", EquipSlot.ACCESSORY, Rarity.LEGENDARY, 15, mapOf(StatType.STR to 4, StatType.AGI to 4, StatType.VIT to 4), "Hadiah juara arena."),
     )
 }
