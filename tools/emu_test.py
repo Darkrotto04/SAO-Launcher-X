@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Coba APK seperti pemakai baru di emulator: sambutan, unduh dunia, buat karakter, masuk dunia 3D.
+
+Tangkapan layar dan logcat masuk ke folder emu/. Paket dunia disalin langsung ke HP (belum tentu sudah dirilis).
+"""
+import glob, gzip, os, re, shutil, subprocess, sys, time
+
+PKG = "com.aincrad.saolauncherx"
+OUT = "emu"
+n = 0
+
+
+def sh(*a, **k):
+    return subprocess.run(["adb", *a], capture_output=True, timeout=k.pop("timeout", 180), **k)
+
+
+def text(*a):
+    return sh(*a).stdout.decode(errors="replace")
+
+
+def shot(name):
+    global n
+    n += 1
+    open(f"{OUT}/{n:02d}_{name}.png", "wb").write(sh("exec-out", "screencap", "-p").stdout)
+    print("SHOT", n, name, flush=True)
+
+
+def nodes():
+    for _ in range(3):
+        sh("shell", "uiautomator", "dump", "/sdcard/u.xml")
+        x = text("shell", "cat", "/sdcard/u.xml")
+        r = [(m[0] or m[1], [int(v) for v in re.findall(r"\d+", m[2])]) for m in re.findall(r'text="([^"]*)".*?content-desc="([^"]*)".*?bounds="([^"]*)"', x)]
+        if r:
+            return r
+        time.sleep(2)
+    return []
+
+
+def tap(label, wait=3):
+    for _ in range(4):
+        for t, b in nodes():
+            if label.lower() in t.lower():
+                sh("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+                time.sleep(wait)
+                print("TAP", t, flush=True)
+                return True
+        time.sleep(3)
+    print("TIDAK ADA:", label, "| terlihat:", [t for t, _ in nodes() if t][:40], flush=True)
+    return False
+
+
+def alive(proc=""):
+    return bool(text("shell", "pidof", PKG + proc).strip())
+
+
+def start():
+    sh("shell", "am", "start", "-n", f"{PKG}/com.aincrad.launcher.MainActivity")
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    apk = glob.glob("app/build/outputs/apk/debug/*.apk")[0]
+    sh("logcat", "-c")
+    t = time.time()
+    r = sh("install", apk, timeout=900)
+    print("PASANG", r.stdout.decode()[-200:], r.stderr.decode()[-300:], f"{time.time() - t:.0f}s", flush=True)
+    start()
+    time.sleep(25)
+    shot("sambutan")
+    tap("Ketik nama")
+    sh("shell", "input", "text", "Tester")
+    sh("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    shot("nama")
+    if not tap("Masuk SAO World", 8):
+        sh("shell", "input", "swipe", "500", "1500", "500", "400")
+        tap("Masuk SAO World", 8)
+    shot("unduh")
+    for p in glob.glob("world-out/*.gz"):
+        q = os.path.basename(p)[:-3]
+        with gzip.open(p) as a, open("/tmp/p.bin", "wb") as b:
+            shutil.copyfileobj(a, b)
+        sh("push", "/tmp/p.bin", "/data/local/tmp/p.bin", timeout=300)
+        sh("shell", f"cat /data/local/tmp/p.bin | run-as {PKG} sh -c 'mkdir -p files/world; cat > files/world/{q}'", timeout=300)
+    print(text("shell", f"run-as {PKG} du -sh files/world"), flush=True)
+    sh("shell", "am", "force-stop", PKG)
+    start()
+    time.sleep(12)
+    shot("layar_utama")
+    size = [int(v) for v in re.findall(r"\d+", text("shell", "wm", "size"))[-2:]]
+    sh("shell", f"input tap {size[0] // 2} {size[1] * 3 // 4}; input tap {size[0] // 2} {size[1] * 3 // 4}")
+    time.sleep(12)
+    shot("login")
+    print("LOGIN:", [t for t, _ in nodes() if t][:60], flush=True)
+    for label in ("Buat karakter", "Karakter baru", "Slot kosong", "Kosong"):
+        if any(label.lower() in t.lower() for t, _ in nodes()):
+            tap(label, 10)
+            break
+    shot("slot")
+    time.sleep(6)
+    shot("buat")
+    print("BUAT:", [t for t, _ in nodes() if t][:60], flush=True)
+    tap("Archer", 5)
+    shot("buat_archer")
+    tap("BUAT KARAKTER", 10)
+    for i in range(8):
+        time.sleep(20)
+        shot(f"dunia{i}")
+        print("DUNIA3D hidup:", alive(":world3d"), flush=True)
+    print(text("shell", f"run-as {PKG} tail -n 60 files/logs/godot.log"), flush=True)
+    print(text("shell", "dumpsys", "meminfo", PKG + ":world3d")[:1500], flush=True)
+    log = text("logcat", "-d", "-v", "time")
+    open(f"{OUT}/logcat.txt", "w").write(log[-3_000_000:])
+    bad = [l for l in log.splitlines() if re.search(r"FATAL EXCEPTION|AndroidRuntime: |Fatal signal|ClassNotFound|NoSuchMethod|NoClassDef", l) and "D/AndroidRuntime" not in l]
+    print("ERROR:", len(bad), *bad[:60], sep="\n", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
