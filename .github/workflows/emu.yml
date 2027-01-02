@@ -12,6 +12,9 @@ permissions:
 jobs:
   emu:
     runs-on: ubuntu-latest
+    env:
+      # emu/real: APK rilis terakhir, dunia diunduh oleh aplikasinya sendiri
+      SAO_REAL: ${{ github.ref_name == 'emu/real' && '1' || '0' }}
     strategy:
       fail-fast: false
       matrix:
@@ -24,6 +27,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$SAO_REAL" = 1 ]; then
+            mkdir -p app/build/outputs/apk/debug
+            gh release download -p SAO-Launcher-X.apk -D app/build/outputs/apk/debug
+            exit 0
+          fi
           for id in $(gh run list --workflow check.yml --limit 20 --json databaseId -q '.[].databaseId'); do
             if gh run download "$id" -n base-app -D got; then echo "dari run $id"; break; fi
           done

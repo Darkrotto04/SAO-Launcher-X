@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Coba APK seperti pemakai baru di emulator: sambutan, unduh dunia, buat karakter, masuk dunia 3D.
 
-Tangkapan layar dan logcat masuk ke folder emu/. Paket dunia disalin langsung ke HP (belum tentu sudah dirilis).
+Tangkapan layar dan logcat masuk ke folder emu/. Paket dunia disalin langsung ke HP (belum tentu sudah dirilis),
+kecuali SAO_REAL=1: APK rilis terakhir dipakai dan dunianya diunduh oleh aplikasinya sendiri.
 """
 import glob, gzip, os, re, shutil, subprocess, sys, time
 
@@ -26,10 +27,16 @@ def shot(name):
 
 
 def nodes():
-    for _ in range(3):
+    for _ in range(6):
         sh("shell", "uiautomator", "dump", "/sdcard/u.xml")
         x = text("shell", "cat", "/sdcard/u.xml")
         r = [(m[0] or m[1], [int(v) for v in re.findall(r"\d+", m[2])]) for m in re.findall(r'text="([^"]*)".*?content-desc="([^"]*)".*?bounds="([^"]*)"', x)]
+        wait = [b for t, b in r if t == "Wait"]
+        if wait:                  # aplikasi bawaan emulator macet: tutup pesannya
+            b = wait[0]
+            sh("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+            time.sleep(4)
+            continue
         if r:
             return r
         time.sleep(2)
@@ -77,6 +84,7 @@ def main():
     start()
     time.sleep(25)
     guard()
+    nodes()
     shot("sambutan")
     for t, b in nodes():          # kolom nama ada tepat di bawah judulnya
         if t == "Nama kamu":
@@ -92,7 +100,19 @@ def main():
         sh("shell", "input", "swipe", "500", "1500", "500", "400")
         tap("Masuk SAO World", 8)
     shot("unduh")
-    for p in glob.glob("world-out/*.gz"):
+    real = os.environ.get("SAO_REAL") == "1"
+    if real:
+        tap("UNDUH ", 20)
+        for i in range(60):
+            if i % 4 == 0:
+                shot(f"unduh{i}")
+            seen = [t for t, _ in nodes() if t]
+            print("UNDUH", [t for t in seen if "%" in t or "MB" in t or "LANJUT" in t], flush=True)
+            if not any("dunia 3D" in t for t in seen):
+                break
+            time.sleep(10)
+        shot("unduh_selesai")
+    for p in [] if real else glob.glob("world-out/*.gz"):
         q = os.path.basename(p)[:-3]
         with gzip.open(p) as a, open("/tmp/p.bin", "wb") as b:
             shutil.copyfileobj(a, b)
