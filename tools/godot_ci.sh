@@ -46,7 +46,7 @@ fi
 # Potret 3D kelas (16 sudut, WebP) untuk layar akun/pembuatan karakter di launcher.
 # Butuh layar virtual (xvfb); tanpa itu launcher memakai avatar 2D.
 if command -v xvfb-run > /dev/null; then
-  BAKE_DIR="$PWD/app/src/main/assets/char3d"
+  BAKE_DIR="$PWD/world-char3d"
   rm -rf "$BAKE_DIR"; mkdir -p "$BAKE_DIR"
   set +e
   SAO_BAKE="$BAKE_DIR" xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
@@ -76,3 +76,16 @@ if command -v xvfb-run > /dev/null; then
   fi
 fi
 python3 tools/stage_godot.py
+python3 tools/make_world_packs.py "$G" world-out "$PWD/world-char3d"
+# uji dari paket, persis seperti di HP (--main-pack + --packs)
+T="$(mktemp -d)"
+for f in world-out/*.pck.gz; do gunzip -c "$f" > "$T/$(basename "$f" .gz)"; done
+ls "$T"/*.pck | grep -v "/core-" > "$T/list.txt"
+set +e
+(cd "$T" && timeout 600 "$G" --headless --main-pack "$T"/core-*.pck --quit-after 6000 -- "--packs=$T/list.txt" --smoke --areas=TOWN,PLAINS) > packs.log 2>&1
+set -e
+grep -E "PACKS|SMOKE OK" packs.log || true
+if ! grep -q "PACKS OK" packs.log || ! grep -q "SMOKE OK" packs.log || grep -qE "PACKS gagal|SCRIPT ERROR|Parse Error|Failed to load" packs.log; then
+  echo "::error::dunia 3D gagal berjalan dari paket"; grep -vE "^$" packs.log | tail -40; exit 1
+fi
+rm -rf "$T"

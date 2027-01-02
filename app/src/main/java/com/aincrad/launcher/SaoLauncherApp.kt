@@ -32,6 +32,25 @@ class SaoLauncherApp : Application() {
         // Proses dunia 3D (Godot) tidak butuh repositori launcher: jangan buka DataStore dua kali.
         if (isWorld3dProcess()) return
         container = AppContainer(this)
+        initGmGate()
+    }
+
+    /**
+     * Nama GM hanya berlaku di HP yang sudah punya karakter itu sebelum versi 1.0.195 (HP pemilik).
+     * Pemasangan baru selalu mulai sebagai pemain biasa.
+     */
+    private fun initGmGate() {
+        val sp = getSharedPreferences("sao_gm", MODE_PRIVATE)
+        if (!sp.contains("owner")) {
+            val fresh = runCatching { packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime } }.getOrDefault(true)
+            val owner = !fresh && runCatching {
+                kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                    container.characterRepository.slotSummaries().any { it != null && it.name.trim().equals(com.aincrad.launcher.domain.model.CharacterState.GM_NAME, ignoreCase = true) }
+                }
+            }.getOrDefault(false)
+            sp.edit().putBoolean("owner", owner).apply()
+        }
+        com.aincrad.launcher.domain.model.GmGate.owner = sp.getBoolean("owner", false)
     }
 
     private fun isWorld3dProcess(): Boolean {

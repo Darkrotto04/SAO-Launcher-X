@@ -206,6 +206,7 @@ interface WorldActions {
     fun worldBuyScroll(id: String)
     fun worldSetSecondSkill(id: String)
     fun worldPlay3D(area: WorldArea)
+    fun worldPackReady()
 }
 
 /**
@@ -231,6 +232,12 @@ fun SaoWorldScreen(
             // Tangkap semua sentuhan agar tidak tembus ke layar utama.
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        var packOk by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.aincrad.launcher.update.WorldPack.ready(ctx)) }
+        if (!packOk) {
+            SaoWorldPackScreen(onReady = { packOk = true; actions.worldPackReady() }, onClose = actions::closeWorld)
+            return@Box
+        }
         AnimatedContent(
             targetState = state.stage,
             transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },

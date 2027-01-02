@@ -170,6 +170,9 @@ internal fun HomeScreenSettings(d: DisplayActions, onPlaySound: (SaoSfx) -> Unit
     FoldSection("Pembaruan Aplikasi") {
         UpdateSection(onPlaySound)
     }
+    FoldSection("Laporan Masalah") {
+        ReportSection(onPlaySound)
+    }
 }
 
 @Composable
@@ -291,7 +294,8 @@ private fun UpdateSection(onPlaySound: (SaoSfx) -> Unit) {
         SaoUpdater.State.Checking -> Text("Memeriksa…", style = SaoTypography.itemCaption, color = colors.textSecondary)
         is SaoUpdater.State.UpToDate -> Text("Sudah versi terbaru (${s.version}).", style = SaoTypography.itemCaption, color = Color(0xFF66BB6A))
         is SaoUpdater.State.Available -> Text(
-            "Versi ${s.version} tersedia · unduh ${mb(s.downloadBytes)}" + (if (s.delta) " (patch, APK penuh ${mb(s.fullBytes)})" else " (APK penuh)"),
+            "Versi ${s.version} tersedia · unduh ${mb(s.downloadBytes)}" + (if (s.delta) " (patch, APK penuh ${mb(s.fullBytes)})" else " (APK penuh)") +
+                (if (s.worldBytes > 0) com.aincrad.launcher.ui.i18n.ln(" · lalu data dunia 3D ${mb(s.worldBytes)}", " · then 3D world data ${mb(s.worldBytes)}") else ""),
             style = SaoTypography.itemCaption, color = colors.accent,
         )
         is SaoUpdater.State.Working -> {
@@ -307,6 +311,17 @@ private fun UpdateSection(onPlaySound: (SaoSfx) -> Unit) {
         if (st is SaoUpdater.State.Available || st is SaoUpdater.State.Error || st is SaoUpdater.State.Installing) ActionChip("PERBARUI", Modifier.weight(1f)) {
             if (!busy) { onPlaySound(SaoSfx.CLICK); scope.launch { SaoUpdater.update(ctx) } }
         }
+    }
+}
+
+/** Laporan untuk pengembang: dikirim pemakai sendiri lewat aplikasi pilihannya. */
+@Composable
+private fun ReportSection(onPlaySound: (SaoSfx) -> Unit) {
+    val colors = SaoTheme.colors
+    val ctx = LocalContext.current
+    Text("Ada error atau aplikasi tertutup sendiri? Kirim laporan ini ke pengembang. Isinya jenis HP, versi, dan catatan error, tanpa kontak atau pesan.", style = SaoTypography.itemCaption, color = colors.textSecondary)
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        ActionChip("KIRIM LAPORAN", Modifier.weight(1f)) { onPlaySound(SaoSfx.CLICK); com.aincrad.launcher.core.system.ProblemReport.share(ctx) }
     }
 }
 

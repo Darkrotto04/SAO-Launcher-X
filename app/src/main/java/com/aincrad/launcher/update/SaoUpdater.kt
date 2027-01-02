@@ -34,7 +34,7 @@ object SaoUpdater {
         data object Idle : State
         data object Checking : State
         data class UpToDate(val version: String) : State
-        data class Available(val version: String, val downloadBytes: Long, val fullBytes: Long, val delta: Boolean) : State
+        data class Available(val version: String, val downloadBytes: Long, val fullBytes: Long, val delta: Boolean, val worldBytes: Long = 0L) : State
         data class Working(val label: String, val progress: Float) : State
         data object Installing : State
         data class Error(val message: String) : State
@@ -81,8 +81,10 @@ object SaoUpdater {
             }
             val mySha = sha256(installedApk(ctx))
             val p = j.optJSONObject("patches")?.optJSONObject(mySha)
-            _state.value = if (p != null) State.Available(ver, p.getLong("size"), j.getLong("size"), true)
-            else State.Available(ver, j.getLong("size"), j.getLong("size"), false)
+            // paket dunia 3D yang berubah diunduh setelah aplikasi terpasang (WorldPack)
+            val world = j.optJSONObject("world")?.takeIf { WorldPack.known(ctx) }?.let { WorldPack.missingBytes(ctx, WorldPack.parse(it)) } ?: 0L
+            _state.value = if (p != null) State.Available(ver, p.getLong("size"), j.getLong("size"), true, world)
+            else State.Available(ver, j.getLong("size"), j.getLong("size"), false, world)
         }.onFailure { _state.value = State.Error("Gagal cek: " + (it.message ?: it.javaClass.simpleName)) }
     }
 

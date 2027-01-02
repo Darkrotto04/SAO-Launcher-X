@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Salin proyek Godot yang sudah diimpor (godot/) ke app/godot-assets/ untuk dikemas di APK.
+"""Salin proyek Godot yang sudah diimpor (godot/) ke world-stage/ untuk dikemas menjadi paket dunia
+(tools/make_world_packs.py). Dunia 3D tidak ikut di APK: aplikasi mengunduhnya sendiri (WorldPack.kt).
 
 Yang dibuang: cache editor, file sumber aset yang sudah punya hasil impor (.glb/.gltf/.png
 dengan file .import di sebelahnya) dan .bin glTF. Runtime Godot memuat hasil impor di
-.godot/imported lewat file .import, jadi APK cukup memuat itu saja.
+.godot/imported lewat file .import, jadi paket cukup memuat itu saja.
 """
 import os
 import shutil
@@ -11,7 +12,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "godot")
-DST = os.path.join(ROOT, "app", "godot-assets")
+DST = os.path.join(ROOT, "world-stage")
 SKIP_DIRS = {os.path.join(".godot", d) for d in ("editor", "shader_cache", "exported")}
 
 
@@ -34,6 +35,8 @@ def main() -> int:
                 continue  # sumber aset: diganti hasil impor
             out = os.path.join(DST, rel)
             os.makedirs(os.path.dirname(out), exist_ok=True)
+            if rel.startswith(os.path.join(".godot", "imported")) and f.endswith(".md5"):
+                continue  # hanya dipakai editor
             if f.endswith(".s3tc.ctex"):
                 continue  # format GPU desktop; ponsel memakai .etc2.ctex
             if f.endswith(".import"):

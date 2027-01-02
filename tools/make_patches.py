@@ -20,6 +20,8 @@ def main():
     os.makedirs(outdir, exist_ok=True)
     nb = open(new, "rb").read()
     info = {"version": version, "versionCode": code, "sha256": sha(new), "size": len(nb), "apk": "SAO-Launcher-X.apk", "patches": {}}
+    wj = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "godot-assets", "world.json")
+    if os.path.exists(wj): info["world"] = json.load(open(wj))
     for old in olds:
         if not os.path.exists(old): continue
         osha = sha(old)

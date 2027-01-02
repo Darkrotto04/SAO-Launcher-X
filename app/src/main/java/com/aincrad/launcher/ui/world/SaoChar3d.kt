@@ -70,7 +70,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
- * Potret model 3D kelas (dunia 3D Godot) yang dirender di CI ke assets/char3d
+ * Potret model 3D kelas (dunia 3D Godot) yang dirender di CI ke paket char3d (WorldPack; hanya `_head` yang ikut di APK)
  * (`<kelas>_<sudut>.webp`, 16 sudut, latar transparan). Geser = putar model.
  * Bila aset belum ada (build tanpa layar virtual), [fallback] dipakai.
  */
@@ -89,6 +89,9 @@ object Char3dFrames {
 
     fun refresh() { tick++ }
 
+    /** Data dunia baru selesai diunduh: potret kelas sekarang tersedia. */
+    fun reset() { known = null; cache.evictAll(); tick++ }
+
     fun isCurrent(dir: java.io.File): Boolean = runCatching { java.io.File(dir, "ver.txt").readText().trim() == VERSION }.getOrDefault(false)
 
     fun isDirty(dir: java.io.File): Boolean = java.io.File(dir, "dirty").exists()
@@ -100,7 +103,7 @@ object Char3dFrames {
     @Volatile private var known: Boolean? = null
 
     fun available(ctx: Context): Boolean = known ?: runCatching {
-        (ctx.assets.list("char3d")?.isNotEmpty() == true)
+        com.aincrad.launcher.update.WorldPack.picture(ctx, "swordsman_m_0.webp") != null
     }.getOrDefault(false).also { known = it }
 
     /** Ras selain Human punya gambar sendiri, hanya sudut genap. */
@@ -117,7 +120,9 @@ object Char3dFrames {
     private fun asset(ctx: Context, key: String): ImageBitmap? {
         cache.get(key)?.let { return it }
         return runCatching {
-            ctx.assets.open("char3d/$key.webp").use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
+            val b = com.aincrad.launcher.update.WorldPack.picture(ctx, "$key.webp")
+            // sebelum dunia diunduh hanya wajah kelas yang ada di APK
+            (if (b != null) BitmapFactory.decodeByteArray(b, 0, b.size) else ctx.assets.open("char3d/$key.webp").use { BitmapFactory.decodeStream(it) })?.asImageBitmap()
         }.getOrNull()?.also { cache.put(key, it) }
     }
 

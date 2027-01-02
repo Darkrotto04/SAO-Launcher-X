@@ -357,11 +357,12 @@ class LauncherViewModel(
             }
         }
         refreshSystemState()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { systemActions.refreshWorldPack() }
         systemActions.consumeCrashLog()?.let { log ->
             showDialog(
                 SaoDialogType.ALERT,
                 "Laporan error",
-                "Aplikasi sempat berhenti. Screenshot pesan ini lalu kirim ke pengembang:\n\n" + log.lineSequence().take(14).joinToString("\n"),
+                "Aplikasi sempat berhenti. Kirim laporannya lewat System → Laporan Masalah.\n\n" + log.lineSequence().take(14).joinToString("\n"),
                 DialogAction.Dismiss,
                 showCancel = false,
             )
@@ -914,7 +915,8 @@ class LauncherViewModel(
 
     fun openWorld() {
         closeMenu()
-        val spot = systemActions.takeLive3D()
+        // data dunia belum lengkap: layar SAO World menampilkan unduhannya dulu
+        val spot = if (systemActions.worldReady()) systemActions.takeLive3D() else null
         if (spot != null && spot.optInt("slot", -1) == characterRepo.currentSlot) {
             resumeWorld(spot)
             return
@@ -929,6 +931,11 @@ class LauncherViewModel(
             val area = WorldArea.entries.firstOrNull { it.name == spot.optString("area") && it != WorldArea.ARENA }
             if (area == null || !c.hasCreatedCharacter || !systemActions.launch3D(session3D(area, c).put("resume", spot))) openLogin()
         }
+    }
+
+    override fun worldPackReady() {
+        com.aincrad.launcher.ui.world.Char3dFrames.reset()
+        openLogin()
     }
 
     private fun openLogin() {

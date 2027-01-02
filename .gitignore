@@ -13,3 +13,6 @@ app/godot-assets/
 godot/.godot/
 godot/assets/
 app/src/main/assets/char3d/
+world-stage/
+world-out/
+world-char3d/

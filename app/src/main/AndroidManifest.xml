@@ -98,7 +98,7 @@
 
     <application
         android:name=".SaoLauncherApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:largeHeap="true"
         android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"

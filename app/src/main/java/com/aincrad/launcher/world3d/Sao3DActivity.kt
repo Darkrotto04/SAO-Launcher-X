@@ -47,6 +47,12 @@ open class Sao3DActivity : FragmentActivity(), GodotHost {
             }
             session = own.put("area", spot.optString("area")).put("resume", spot).toString()
         }
+        if (!com.aincrad.launcher.update.WorldPack.ready(this)) {
+            // dibuka dari daftar aplikasi terkini setelah pembaruan: datanya diunduh dulu lewat launcher
+            startActivity(android.content.Intent(this, com.aincrad.launcher.MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            finishAndRemoveTask()
+            return
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -83,6 +89,9 @@ open class Sao3DActivity : FragmentActivity(), GodotHost {
 
     private fun bridgeFor(godot: Godot): SaoBridgePlugin =
         bridge ?: SaoBridgePlugin(godot, this, session).also { bridge = it }
+
+    /** Isi dunia tidak ada di APK: mesin dijalankan dari paket yang sudah diunduh. */
+    override fun getCommandLine(): List<String> = com.aincrad.launcher.update.WorldPack.commandLine(this)
 
     override fun getActivity() = this
 

@@ -69,11 +69,26 @@ jobs:
           pip install bsdiff4
           mkdir -p old upd
           i=0
-          for t in $(gh release list --limit 3 --exclude-drafts --json tagName -q '.[].tagName'); do
+          for t in $(gh release list --limit 10 --exclude-drafts --json tagName -q '.[].tagName' | grep '^v' | head -3); do
             gh release download "$t" -p SAO-Launcher-X.apk -O "old/$t.apk" || true
           done
           python3 tools/make_patches.py SAO-Launcher-X.apk "1.0.${{ github.run_number }}" ${{ github.run_number }} upd old/*.apk
           ls -la upd
+
+      # Paket dunia 3D: satu rilis tetap, isinya dialamatkan dengan hash, jadi hanya paket baru yang diunggah.
+      # Diunggah sebelum rilis aplikasi supaya versi baru tidak pernah menunjuk paket yang belum ada.
+      - name: Publish world packs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view world-data > /dev/null 2>&1 || gh release create world-data --latest=false --title "Data dunia 3D" --notes "Dipakai aplikasi secara otomatis. Untuk memasang aplikasi, unduh SAO-Launcher-X.apk dari rilis terbaru."
+          RID=$(gh api "repos/${{ github.repository }}/releases/tags/world-data" -q .id)
+          gh api --paginate "repos/${{ github.repository }}/releases/$RID/assets?per_page=100" -q '.[] | select(.state=="uploaded") | .name' | sort > have.txt
+          ls world-out | sort > want.txt
+          comm -13 have.txt want.txt | while read -r f; do echo "unggah $f"; gh release upload world-data "world-out/$f" --clobber; done
+          gh api --paginate "repos/${{ github.repository }}/releases/$RID/assets?per_page=100" -q '.[] | select(.state=="uploaded") | "\(.name) \(.size)"' | sort > have.txt
+          (cd world-out && stat -c '%n %s' *) | sort > want.txt
+          [ -z "$(comm -13 have.txt want.txt)" ] || { echo "::error::paket dunia belum lengkap"; comm -13 have.txt want.txt; exit 1; }
 
       - name: Publish release
         uses: softprops/action-gh-release@v2

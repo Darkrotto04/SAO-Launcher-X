@@ -668,7 +668,7 @@ data class CharacterState(
     }
 
     /** Akun Game Master: semua statistik ×[GM_POWER]. */
-    val isGm: Boolean get() = name.trim().equals(GM_NAME, ignoreCase = true)
+    val isGm: Boolean get() = GmGate.owner && name.trim().equals(GM_NAME, ignoreCase = true)
     val gmMul: Int get() = if (isGm) GM_POWER else 1
 
     /** Bonus dari equipment + ras + class (bisa negatif); untuk akun GM termasuk tambahan GM. */
@@ -830,4 +830,9 @@ fun CharacterState.bestLoadout(): Map<EquipSlot, ItemDef> {
         Triple(w, l, w.scoreFor(this) + (l?.let { if (it.slot == EquipSlot.WEAPON) it.scoreFor(this) / 2 else it.scoreFor(this) } ?: 0))
     }.maxByOrNull { it.third } ?: return best + ringSet
     return best - EquipSlot.SHIELD + (EquipSlot.WEAPON to pair.first) + listOfNotNull(pair.second?.let { EquipSlot.SHIELD to it }) + ringSet
+}
+
+/** Kekuatan GM hanya berlaku di HP pemilik (diisi SaoLauncherApp), bukan untuk siapa pun yang memakai nama itu. */
+object GmGate {
+    @Volatile var owner = false
 }

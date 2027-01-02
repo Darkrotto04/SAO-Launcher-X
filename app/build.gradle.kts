@@ -34,6 +34,9 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
+            // hanya membuang kelas Compose yang tidak dipakai (ikon bawaan saja puluhan MB); kode lain utuh
+            isMinifyEnabled = true
+            proguardFiles("proguard-slim.pro")
         }
         release {
             isMinifyEnabled = true
@@ -69,13 +72,15 @@ android {
     }
 
     sourceSets {
-        // Proyek Godot hasil impor CI (tools/stage_godot.py) ditaruh di akar assets APK.
+        // world.json (daftar paket dunia 3D) dan wajah kelas dari tools/make_world_packs.py
         getByName("main").assets.srcDirs("godot-assets")
     }
 
     packaging {
         // Dex tidak dikompres: patch delta (update dalam aplikasi) jadi jauh lebih kecil
         dex { useLegacyPackaging = false }
+        // Pustaka native jarang berubah: dikompres supaya unduhan pertama kecil
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }

@@ -109,7 +109,7 @@ class SystemActions(context: Context) {
     /** Laporan crash terakhir (sekali baca lalu dihapus). */
     fun consumeCrashLog(): String? = runCatching {
         val f = java.io.File(appContext.filesDir, "last_crash.txt")
-        if (!f.exists()) null else f.readText().also { f.delete() }
+        if (!f.exists()) null else f.readText().also { f.copyTo(java.io.File(appContext.filesDir, "report_crash.txt"), overwrite = true); f.delete() }
     }.getOrNull()
 
     fun openDefaultApps(): Boolean = start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
@@ -310,8 +310,18 @@ class SystemActions(context: Context) {
         )
     }
 
+    /** Data dunia 3D sudah diunduh lengkap (lihat WorldPack)? */
+    fun worldReady(): Boolean = com.aincrad.launcher.update.WorldPack.ready(appContext)
+
+    /** Dunia 3D yang sudah pernah diunduh diperbarui sendiri lewat Wi-Fi setelah aplikasi diperbarui. */
+    fun refreshWorldPack() {
+        val w = com.aincrad.launcher.update.WorldPack
+        if (!w.ready(appContext) && w.known(appContext) && !w.metered(appContext)) w.start(appContext)
+    }
+
     /** Buka dunia 3D (Godot) dengan sesi karakter. */
     fun launch3D(session: org.json.JSONObject) = runCatching {
+        check(worldReady())
         com.aincrad.launcher.world3d.World3dLink.launch(appContext, session)
     }.isSuccess
 
@@ -324,6 +334,7 @@ class SystemActions(context: Context) {
 
     /** Potret ulang model 3D akun di atas launcher. */
     fun bake3D(session: org.json.JSONObject) = runCatching {
+        check(worldReady())
         com.aincrad.launcher.world3d.World3dLink.launchBake(appContext, session)
     }.isSuccess
 

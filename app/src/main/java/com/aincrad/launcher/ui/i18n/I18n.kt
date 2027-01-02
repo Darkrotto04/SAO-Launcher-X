@@ -3958,6 +3958,21 @@ object L {
         m["Kesulitan"] = "Difficulty"
         m["Jenis kelamin"] = "Gender"
         m["Atur rambut, wajah, warna"] = "Edit hair, face, colours"
+        m["Perbarui dunia 3D"] = "Update the 3D world"
+        m["Unduh dunia 3D"] = "Download the 3D world"
+        m["Memori HP ini kecil. Dunia 3D bisa berjalan lambat atau tertutup sendiri."] = "This phone has little memory. The 3D world may run slowly or close by itself."
+        m["Biarkan layar ini terbuka. Kalau terputus, unduhan dilanjutkan dari titik terakhir."] = "Keep this screen open. If the connection drops, the download continues where it stopped."
+        m["Kamu memakai data seluler. Sebaiknya pakai Wi-Fi."] = "You are on mobile data. Wi-Fi is recommended."
+        m["LANJUTKAN"] = "CONTINUE"
+        m["Koneksi terputus. Tekan LANJUTKAN, unduhan diteruskan dari titik terakhir."] = "Connection lost. Press CONTINUE to resume the download where it stopped."
+        m["Daftar data dunia 3D tidak ada di aplikasi ini."] = "This app has no list of 3D world data."
+        m["Ruang penyimpanan kurang. Kosongkan sekitar"] = "Not enough storage. Free up about"
+        m["Koneksi lemah, mencoba lagi…"] = "Weak connection, trying again…"
+        m["Data dunia 3D belum lengkap. Tekan LANJUTKAN."] = "The 3D world data is incomplete. Press CONTINUE."
+        m["Data dunia 3D untuk versi ini tidak ditemukan. Perbarui aplikasi dulu."] = "The 3D world data for this version was not found. Update the app first."
+        m["Laporan Masalah"] = "Report a Problem"
+        m["KIRIM LAPORAN"] = "SEND REPORT"
+        m["Ada error atau aplikasi tertutup sendiri? Kirim laporan ini ke pengembang. Isinya jenis HP, versi, dan catatan error, tanpa kontak atau pesan."] = "Did an error occur, or did the app close by itself? Send this report to the developer. It contains the phone model, version and error log, no contacts or messages."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {
