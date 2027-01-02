@@ -80,6 +80,17 @@ class SystemActions(context: Context) {
         on.contains(appContext.packageName + "/") && on.contains("SaoGestureService")
     }.getOrDefault(false)
 
+    /** Layanan gesture pernah menyala di HP ini (pemakai lama dianggap pernah). */
+    fun gestureSeen(): Boolean {
+        val sp = appContext.getSharedPreferences("sao_gesture_seen", Context.MODE_PRIVATE)
+        if (isGestureServiceOn()) sp.edit().putBoolean("seen", true).apply()
+        else if (!sp.contains("seen")) {
+            val old = runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).let { it.firstInstallTime != it.lastUpdateTime } }.getOrDefault(false)
+            sp.edit().putBoolean("seen", old).apply()
+        }
+        return sp.getBoolean("seen", false)
+    }
+
     fun openAccessibilitySettings(): Boolean = runCatching {
         appContext.startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         true

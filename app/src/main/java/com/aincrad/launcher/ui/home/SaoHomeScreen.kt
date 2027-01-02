@@ -297,7 +297,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
 
             // Bola melayang dinyalakan tapi layanannya mati (mis. setelah update APK) → ajak aktifkan lagi.
             // Di bawah HUD agar tidak menutupi nama dan LV.
-            if (state.gesture.ball && !state.gestureServiceOn && !state.isMenuOpen) {
+            if (state.gesture.ball && !state.gestureServiceOn && state.gestureSeen && !state.isMenuOpen) {
                 Text(
                     "● Bola melayang nonaktif · ketuk untuk aktifkan",
                     style = SaoTypography.itemCaption.copy(fontSize = 9.sp, lineHeight = 11.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -697,7 +697,7 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
         // Pemakai baru: bahasa, nama, dan petunjuk gesture (sekali)
         val welcomeCtx = androidx.compose.ui.platform.LocalContext.current
         var welcome by remember { mutableStateOf(WelcomeGate.needed(welcomeCtx)) }
-        if (welcome && state.world == null) SaoWelcome(onName = viewModel::setPlayerName, onWorld = viewModel::openWorld, onDone = { welcome = false })
+        if (welcome && state.world == null) SaoWelcome(onName = viewModel::setPlayerName, onWorld = viewModel::openWorld, onDone = { welcome = false; viewModel.seedHomeShortcuts() })
 
         // Berita SAO World (swipe kiri)
         AnimatedVisibility(
@@ -1243,7 +1243,11 @@ private fun EditableWidget(
         if (editing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { save() } }.background(Color.Black.copy(alpha = 0.25f)))
         Box(
             Modifier
-                .offset { androidx.compose.ui.unit.IntOffset(pos.x.toInt(), pos.y.toInt()) }
+                .offset {
+                    // letak bawaan: di layar sempit digeser masuk supaya teksnya tidak terpotong
+                    val x = if (fx < 0f && !editing && w > 0f) minOf(pos.x, wPx - w - edgePx).coerceAtLeast(0f) else pos.x
+                    androidx.compose.ui.unit.IntOffset(x.toInt(), pos.y.toInt())
+                }
                 .onSizeChanged { w = it.width.toFloat() }
                 .graphicsLayer { this.alpha = alpha }
                 .pointerInput(Unit) {

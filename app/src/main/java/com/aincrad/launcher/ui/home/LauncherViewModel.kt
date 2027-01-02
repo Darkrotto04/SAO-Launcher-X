@@ -167,6 +167,8 @@ data class LauncherUiState(
     val homeStyle: com.aincrad.launcher.data.settings.HomeStyle = com.aincrad.launcher.data.settings.HomeStyle(),
     val gesture: com.aincrad.launcher.data.settings.GestureCfg = com.aincrad.launcher.data.settings.GestureCfg(),
     val gestureServiceOn: Boolean = false,
+    /** Layanan gesture pernah dinyalakan di HP ini; pemakai baru tidak perlu diingatkan. */
+    val gestureSeen: Boolean = false,
     val isNewsOpen: Boolean = false,
     val newsFromLeft: Boolean = false,
     val world: WorldState? = null,
@@ -203,6 +205,7 @@ private data class LocalState(
     val pendingHomeAdd: Boolean = false,
     val globalGestureNav: Boolean = false,
     val gestureServiceOn: Boolean = false,
+    val gestureSeen: Boolean = false,
     val isNewsOpen: Boolean = false,
     val newsFromLeft: Boolean = false,
 )
@@ -564,6 +567,15 @@ class LauncherViewModel(
 
     fun onHomeShortcutLongClick(app: AppInfo) = local.update { it.copy(sheet = SheetState.HomeShortcutActions(app)) }
 
+    /** Pemakai baru: layar utama tidak dibiarkan kosong, diisi aplikasi SAO. Bisa dihapus atau ditambah sendiri. */
+    fun seedHomeShortcuts() {
+        viewModelScope.launch {
+            if (settings.settings.first().homeShortcuts.isNotEmpty()) return@launch
+            val order = listOf("SaoDialer", "SaoMessages", "SaoCamera", "SaoGallery", "SaoBrowser", "SaoMusic")
+            uiState.value.allApps.filter { a -> order.any { it in a.key } }.sortedBy { a -> order.indexOfFirst { it in a.key } }.forEach { settings.addHomeShortcut(it.key) }
+        }
+    }
+
     /** Tombol + di dock: buka Inventory untuk memilih aplikasi. */
     fun startAddHomeShortcut() {
         local.update {
@@ -760,7 +772,7 @@ class LauncherViewModel(
     fun assignContactFolder(id: Long, folder: String?) = updateOrganizer { o -> o.copy(contactFolderOf = if (folder == null) o.contactFolderOf - id else o.contactFolderOf + (id to folder)) }
 
     fun refreshGestureService() {
-        local.update { it.copy(gestureServiceOn = systemActions.isGestureServiceOn()) }
+        local.update { it.copy(gestureServiceOn = systemActions.isGestureServiceOn(), gestureSeen = systemActions.gestureSeen()) }
     }
 
     /** Buka Setelan Aksesibilitas untuk menyalakan layanan SAO Gesture. */
@@ -2250,6 +2262,7 @@ class LauncherViewModel(
             homeStyle = s.homeStyle,
             gesture = s.gesture,
             gestureServiceOn = l.gestureServiceOn,
+            gestureSeen = l.gestureSeen,
             isNewsOpen = l.isNewsOpen,
             newsFromLeft = l.newsFromLeft,
             world = l.world,
