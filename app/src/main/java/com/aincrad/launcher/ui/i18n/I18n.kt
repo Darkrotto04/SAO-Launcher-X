@@ -121,6 +121,7 @@ object L {
             en22(this)
             en23(this)
             en24(this)
+            en25(this)
         }
     }
 
@@ -3973,6 +3974,24 @@ object L {
         m["Laporan Masalah"] = "Report a Problem"
         m["KIRIM LAPORAN"] = "SEND REPORT"
         m["Ada error atau aplikasi tertutup sendiri? Kirim laporan ini ke pengembang. Isinya jenis HP, versi, dan catatan error, tanpa kontak atau pesan."] = "Did an error occur, or did the app close by itself? Send this report to the developer. It contains the phone model, version and error log, no contacts or messages."
+        m["Selamat datang di SAO Launcher X"] = "Welcome to SAO Launcher X"
+        m["Nama kamu"] = "Your name"
+        m["Ketik nama"] = "Type a name"
+        m["Cara memakai layar utama"] = "How to use the home screen"
+    }
+
+    private fun en25(m: HashMap<String, String>) {
+        m["Geser ke bawah"] = "Swipe down"
+        m["buka menu: aplikasi, kontak, skill, dan System"] = "open the menu: apps, contacts, skills and System"
+        m["Geser ke atas"] = "Swipe up"
+        m["cari aplikasi"] = "search apps"
+        m["Ketuk 2x di tempat kosong"] = "Double tap an empty spot"
+        m["masuk SAO World (game 3D)"] = "enter SAO World (3D game)"
+        m["Tahan ikon atau widget"] = "Hold an icon or widget"
+        m["pindahkan dan atur"] = "move and adjust it"
+        m["Ingin tetap memakai layar utama bawaan HP? Tidak masalah, aplikasi ini bisa dibuka seperti aplikasi biasa."] = "Want to keep your phone's own home screen? That is fine, this app also opens like any other app."
+        m["Jadikan layar utama HP (opsional)"] = "Set as home screen (optional)"
+        m["Masuk SAO World"] = "Enter SAO World"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

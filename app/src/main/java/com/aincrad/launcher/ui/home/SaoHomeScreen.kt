@@ -694,6 +694,11 @@ fun SaoHomeScreen(state: LauncherUiState, viewModel: LauncherViewModel) {
             )
         }
 
+        // Pemakai baru: bahasa, nama, dan petunjuk gesture (sekali)
+        val welcomeCtx = androidx.compose.ui.platform.LocalContext.current
+        var welcome by remember { mutableStateOf(WelcomeGate.needed(welcomeCtx)) }
+        if (welcome && state.world == null) SaoWelcome(onName = viewModel::setPlayerName, onWorld = viewModel::openWorld, onDone = { welcome = false })
+
         // Berita SAO World (swipe kiri)
         AnimatedVisibility(
             visible = state.isNewsOpen,
