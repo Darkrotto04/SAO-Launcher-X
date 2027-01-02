@@ -17,6 +17,7 @@ var bag: Dictionary = {}
 var names: Dictionary = {}
 
 const EN := {
+	"PAPARAN SUNDA": "SUNDA SHELF",
 	"Skill ini butuh %s. Pasang senjata khasmu.": "This skill needs the %s. Equip your signature weapon.",
 	"%s terpasang: semua skill aktif": "%s equipped: all skills active",
 	"Terkunci: pasang %s dulu": "Locked: equip the %s first",

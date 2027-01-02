@@ -14,7 +14,7 @@ const KIND := {
 	"villa": [Color(0.62, 0.88, 0.56), 4], "lore": [Color(0.92, 0.84, 0.66), 3], "home": [Color(1, 1, 1, 0.0), 6], "": [Color(1, 1, 1, 0.0), 9]}
 const STAND := {"ROLE:BANK": "bank", "ROLE:AUCTION": "auction", "ROLE:MERCHANT": "shop", "ROLE:STABLE": "stable", "ROLE:PET": "stable", "ROLE:ALCHEMIST": "shop", "ROLE:SMITH": "smith"}
 const STAND_NAME := {"ROLE:BANK": "Gudang Kota", "ROLE:AUCTION": "Balai Lelang", "ROLE:MERCHANT": "Saudagar", "ROLE:STABLE": "Kandang · Tunggangan & Pet", "ROLE:PET": "Toko Pet", "ROLE:ALCHEMIST": "Alkemis · Potion", "ROLE:SMITH": "Pandai Besi"}
-const ZMAX := {"mini": 6.0, "lmap": 8.0, "fmap": 5.0, "wmap": 4.0}
+const ZMAX := {"mini": 6.0, "lmap": 8.0, "fmap": 5.0, "wmap": 6.0}
 
 var hud: Control
 var main: Node
@@ -671,6 +671,46 @@ func _sky_isle(c: Vector2, u: float) -> void:
 		var x := sin(i * 2.4 + t * 0.15) * u * 1.15
 		ctl.draw_circle(c + Vector2(x, u * (0.34 + 0.06 * sin(i * 1.7))), u * (0.16 + 0.05 * (i % 3)), Color(1, 1, 1, 0.55))
 
+static var _puff: GradientTexture2D = null
+
+## Gumpalan kabut lembut yang bergeser pelan.
+func _mist(c: Vector2, r: Vector2, u: float, n: int, al: float, seed: int) -> void:
+	if _puff == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.45, Color(1, 1, 1, 0.52))
+		_puff = GradientTexture2D.new()
+		_puff.gradient = g
+		_puff.fill = GradientTexture2D.FILL_RADIAL
+		_puff.fill_from = Vector2(0.5, 0.5)
+		_puff.fill_to = Vector2(1.0, 0.5)
+		_puff.width = 128
+		_puff.height = 128
+	var t := Time.get_ticks_msec() / 1000.0
+	for i in n:
+		var a := i * 2.399 + seed
+		var d := sqrt(i / float(n)) * 0.85
+		var s := Vector2(u * 0.062, u * 0.040) * (0.85 + 0.35 * fmod(i * 0.37, 1.0))
+		var p := c + Vector2(cos(a) * r.x, sin(a) * r.y) * d + Vector2(sin(t * 0.25 + i) * 6.0, 0)
+		ctl.draw_texture_rect(_puff, Rect2(p - s, s * 2.0), false, Color(0.90, 0.93, 0.97, al))
+
+## Nama kuno: huruf renggang, samar, mengikuti arah pulau.
+func _old_name(p: Vector2, s: String, rot: float, u: float) -> void:
+	var fo: Font = hud.get("_font")
+	var size := int(clampf(u * 0.0085, 13.0, 30.0))
+	var gap := size * 0.55
+	var w := 0.0
+	for ch in s:
+		w += fo.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + gap
+	ctl.draw_set_transform(p, rot)
+	var x := -w * 0.5
+	for ch in s:
+		ctl.draw_string(fo, Vector2(x + 1, size * 0.35 + 1), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.35))
+		ctl.draw_string(fo, Vector2(x, size * 0.35), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1.0, 0.95, 0.80, 0.42))
+		x += fo.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + gap
+	ctl.draw_set_transform(Vector2.ZERO)
+
 func _world(f: Rect2, clip: Rect2, z: float) -> void:
 	var tex := texture("world")
 	var wm: Dictionary = meta.get("world", {})
@@ -688,7 +728,7 @@ func _world(f: Rect2, clip: Rect2, z: float) -> void:
 	for e in [[1, 2], [2, 3], [3, 5], [3, 4], [4, 6]]:
 		var a: Vector2 = at.call(fr[str(e[0])])
 		var b: Vector2 = at.call(fr[str(e[1])])
-		var bend := Vector2(b.y - a.y, a.x - b.x) * (0.14 if e[1] in [4, 6] else 0.05)
+		var bend := Vector2(b.y - a.y, a.x - b.x) * (-0.16 if e[1] == 4 else 0.10 if e[1] == 6 else 0.05)
 		var prev := a
 		for q in range(1, 31):
 			var s := q / 30.0
@@ -697,15 +737,14 @@ func _world(f: Rect2, clip: Rect2, z: float) -> void:
 				ctl.draw_line(prev, c, Color(0, 0, 0, 0.45), 5.0, true)
 				ctl.draw_line(prev, c, GOLD if int(e[1]) <= open else Color(1, 1, 1, 0.55), 2.6, true)
 			prev = c
+	# nama kuno pulau-pulau, samar di atas daratan
+	for q in wm.get("names", []):
+		if str(q[0]) != "SUNDA" or z < 2.0:
+			_old_name(at.call([q[1], q[2]]), str(q[0]) if str(q[0]) != "SUNDA" else Bridge.t("PAPARAN SUNDA"), deg_to_rad(float(q[3])), u)
 	# kabut di lantai yang masih terkunci
 	for k in fr:
 		if int(k) > open:
-			var c: Vector2 = at.call(fr[k])
-			var r := Vector2(float(fr[k][2]) * f.size.x, float(fr[k][3]) * f.size.y)
-			for i in 16:
-				var a := i * 2.399 + float(int(k))
-				var d := sqrt(i / 16.0) * 0.9
-				ctl.draw_circle(c + Vector2(cos(a) * r.x, sin(a) * r.y) * d + Vector2(sin(t * 0.3 + i) * 5.0, 0), u * 0.030, Color(0.86, 0.90, 0.96, 0.20))
+			_mist(at.call(fr[k]), Vector2(float(fr[k][2]) * f.size.x, float(fr[k][3]) * f.size.y) * 0.95, u, 14, 0.34, int(k))
 	var frag: Array = main.call("fragments")
 	for k in fr:
 		var n := int(k)
@@ -714,47 +753,41 @@ func _world(f: Rect2, clip: Rect2, z: float) -> void:
 		if n <= open:
 			for id in (meta["floors"] as Dictionary).get(k, {}):
 				if Areas.is_city(id) and z > 1.4:
-					var q: Array = meta["floors"][k][id]
-					var p := c + (Vector2(q[0], q[1]) - Vector2(0.5, 0.5)) * 2.0 * Vector2(float(fr[k][2]), float(fr[k][3])) * f.size
+					var p: Vector2 = at.call(wm["pts"][id])
 					_castle(p, 5.0 + z, GOLD, Areas.is_village(id))
 					if z > 2.2:
 						_label(ctl, p + Vector2(0, 21 + z), Areas.display_name(id), 14, Color(1, 1, 1))
-		var ty := c.y + float(fr[k][3]) * f.size.y * 0.62
+		var ty := c.y + float(fr[k][3]) * f.size.y * (1.06 if n in [1, 3, 4] else 0.92)
+		if n == 6:
+			ty = c.y - float(fr[k][3]) * f.size.y * 1.02      # pojok bawah dipakai tombol zoom
 		if frag.size() >= n:
-			hud.call("_gem", c + Vector2(0, -float(fr[k][3]) * f.size.y * 0.62), 12.0, Color.html("#" + str(frag[n - 1].get("col", "ffffff"))), bool(frag[n - 1].get("have", false)), ctl)
+			hud.call("_gem", c + Vector2(0, -float(fr[k][3]) * f.size.y * (0.80 if n != 6 else 1.62)), 12.0, Color.html("#" + str(frag[n - 1].get("col", "ffffff"))), bool(frag[n - 1].get("have", false)), ctl)
 		var lk := n > open
 		_label(ctl, Vector2(c.x, ty), "F%d · %s" % [n, Bridge.t(str(fl["name"]))], 19, GOLD if n == cf else Color(1, 1, 1), true)
 		_label(ctl, Vector2(c.x, ty + 17), str(fl["lv"]) + ((" · " + Bridge.t("terkunci")) if lk else ""), 14, Color(1.0, 0.78, 0.72) if lk else Color(1, 1, 1, 0.95), true)
 		if n == cf:
-			var me := _me((meta["floors"] as Dictionary).get(k, {}))
-			if me != Vector2.INF:
-				_pin(c + (me - Vector2(0.5, 0.5)) * 2.0 * Vector2(float(fr[k][2]), float(fr[k][3])) * f.size, GOLD)
+			var here := str(main.get("area_id"))
+			if (wm["pts"] as Dictionary).has(here):
+				_pin(at.call(wm["pts"][here]), GOLD)
+			elif here == "SARANJANA":
+				_pin(at.call(wm["saranjana"]), GOLD)
 	# Laut Selatan
 	var sp: Vector2 = at.call(wm["sea"])
 	var so := _done(5)
-	for i in 5:
-		var pts := PackedVector2Array()
-		for q in 41:
-			var a := q * TAU / 40.0
-			pts.append(sp + Vector2(cos(a) * u * 0.050, sin(a) * u * 0.0145) * (1.0 - i * 0.18) * (1.0 + 0.05 * sin(a * 6.0 + t * 1.5 + i)))
-		ctl.draw_polyline(pts, Color(0.5, 1.0, 0.9, 0.25 + i * 0.12), 1.8, true)
-	_label(ctl, sp + Vector2(0, -u * 0.018), Bridge.t(str(Floors.SEA["name"])), 16, Color(0.72, 1.0, 0.94), true)
-	_label(ctl, sp + Vector2(0, u * 0.026), Bridge.t("Segera hadir") if so else Bridge.t("Terbuka setelah Daha selesai"), 12, Color(1.0, 0.86, 0.72), true)
+	_label(ctl, sp + Vector2(0, u * 0.022), Bridge.t(str(Floors.SEA["name"])), 16, Color(0.72, 1.0, 0.94), true)
+	_label(ctl, sp + Vector2(0, u * 0.022 + 15), Bridge.t("Segera hadir") if so else Bridge.t("Terbuka setelah Daha selesai"), 12, Color(1.0, 0.86, 0.72), true)
 	# Saranjana: hanya cahaya samar sebelum terbuka
 	var gp: Vector2 = at.call(wm["saranjana"])
 	var go := _done(6)
-	for i in 5:
-		ctl.draw_circle(gp, u * 0.030 * (1.0 - i * 0.18), Color(1.0, 0.86, 0.45, (0.10 if go else 0.05) + 0.03 * sin(t * 1.6 + i)))
 	if go:
-		_castle(gp, 12.0, GOLD, false)
-		_label(ctl, gp + Vector2(0, 30), "Saranjana", 16, GOLD, true)
+		_label(ctl, gp + Vector2(0, u * 0.030), "Saranjana", 16, GOLD, true)
 	else:
-		_label(ctl, gp + Vector2(0, 7), "? ? ?", 18, Color(1.0, 0.92, 0.7, 0.85), true)
+		_mist(gp + Vector2(0, -u * 0.012), Vector2(u * 0.040, u * 0.030), u, 14, 0.30, 9)
+		_label(ctl, gp + Vector2(0, -u * 0.006), "? ? ?", 18, Color(1.0, 0.93, 0.72), true)
 	# Kahyangan
 	var kp: Vector2 = at.call(wm["sky"])
-	_sky_isle(kp, u * 0.052)
-	_label(ctl, kp + Vector2(0, u * 0.062), "F7 · " + Bridge.t(str(Floors.FLOORS[6]["name"])), 17, GOLD if open >= 7 else Color(1, 1, 1), true)
-	_label(ctl, kp + Vector2(0, u * 0.062 + 16), "%s · %s %d/6" % [str(Floors.FLOORS[6]["lv"]), Bridge.t("Kunci"), _keys()], 12, Color(1.0, 0.88, 0.7), true)
+	_label(ctl, kp + Vector2(0, u * 0.058), "F7 · " + Bridge.t(str(Floors.FLOORS[6]["name"])), 17, GOLD if open >= 7 else Color(1, 1, 1), true)
+	_label(ctl, kp + Vector2(0, u * 0.058 + 16), "%s · %s %d/6" % [str(Floors.FLOORS[6]["lv"]), Bridge.t("Kunci"), _keys()], 12, Color(1.0, 0.88, 0.7), true)
 
 func _tap_world(n: Vector2) -> void:
 	var wm: Dictionary = meta.get("world", {})
@@ -771,7 +804,7 @@ func _tap_world(n: Vector2) -> void:
 			hud.call("toast", Bridge.t("Orang bilang ada kota bercahaya di sana. Belum ada jalan untuk mencapainya."))
 		return
 	var pick := 0
-	if n.distance_to(Vector2(wm["sky"][0], wm["sky"][1])) < 0.08:
+	if absf(n.x - float(wm["sky"][0])) < 0.05 and absf(n.y - float(wm["sky"][1])) < 0.16:
 		pick = 7
 	for k in wm["floors"]:
 		var a: Array = wm["floors"][k]

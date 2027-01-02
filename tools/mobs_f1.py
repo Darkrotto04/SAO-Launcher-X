@@ -888,13 +888,14 @@ def _locks(m, roots, tips, count, r, c1, c2, seed, bone=None, sag=0.10, wave=0.0
 
 
 HEAD_O, HEAD_A, HEAD_U = V3([0, 1.985, 1.00], float), V3([0, -0.72, 0.694], float), V3([0, 0.694, 0.72], float)
+HEAD_K = (0.87, 1.11, 1.10)           # panjang, tebal, lebar: muka pendek dengan rahang dalam
 EYE = (0.185, 0.030, 0.0835)          # sepanjang muka, ke arah dahi, ke samping
 
 
 def _face(P):
     """Koordinat muka: jarak dari tengkuk ke moncong, tinggi ke arah dahi, jarak ke samping."""
     q = P - HEAD_O
-    return q @ HEAD_A, q @ HEAD_U, np.abs(P[..., 0])
+    return q @ HEAD_A / HEAD_K[0], q @ HEAD_U / HEAD_K[1], np.abs(P[..., 0]) / HEAD_K[2]
 
 
 def _horse_head(P):
@@ -904,9 +905,9 @@ def _horse_head(P):
     F = np.stack([x, u, t], -1)
     k = (-0.08, 0.00, 0.08, 0.16, 0.24, 0.32, 0.40, 0.48, 0.55, 0.60, 0.635)
     tc = np.clip(t, k[0], k[-1])
-    up = PI(k, (0.045, 0.070, 0.088, 0.090, 0.080, 0.068, 0.056, 0.047, 0.040, 0.024, 0.004))(tc)
-    dn = PI(k, (-0.060, -0.105, -0.155, -0.186, -0.184, -0.146, -0.100, -0.077, -0.072, -0.064, -0.045))(tc)
-    hw = PI(k, (0.055, 0.074, 0.090, 0.093, 0.080, 0.064, 0.054, 0.050, 0.054, 0.049, 0.026))(tc)
+    up = PI(k, (0.045, 0.070, 0.088, 0.090, 0.080, 0.069, 0.058, 0.050, 0.043, 0.027, 0.005))(tc)
+    dn = PI(k, (-0.060, -0.105, -0.155, -0.186, -0.184, -0.148, -0.105, -0.083, -0.079, -0.070, -0.048))(tc)
+    hw = PI(k, (0.055, 0.074, 0.090, 0.093, 0.080, 0.064, 0.053, 0.049, 0.053, 0.048, 0.026))(tc)
     mid, h = (up + dn) / 2 + 0.012, (up - dn) / 2
     v = (u - mid) / h
     w = hw * (1 - 0.30 * np.clip(-v, 0, 1.2) ** 1.3 - 0.10 * np.clip(v, 0, 1.2) ** 2)
@@ -918,9 +919,9 @@ def _horse_head(P):
     d = smin(d, cap(F, (0.020, 0.064, 0.30), (0.016, 0.046, 0.47), 0.020, 0.018), 0.020)      # tulang hidung
     d = smin(d, ell(F, (0.031, 0.012, 0.560), (0.029, 0.035, 0.046)), 0.016)                  # cuping hidung
     d = smin(d, ell(F, (0.000, -0.020, 0.606), (0.040, 0.034, 0.030)), 0.018)                 # bibir atas
-    d = smin(d, ell(F, (0.000, -0.066, 0.566), (0.032, 0.021, 0.042)), 0.012)                 # bibir bawah
-    d = smin(d, ell(F, (0.000, -0.073, 0.518), (0.026, 0.018, 0.036)), 0.022)                 # dagu
-    line = np.abs(u + 0.040 + 0.10 * (0.60 - t))
+    d = smin(d, ell(F, (0.000, -0.069, 0.566), (0.031, 0.018, 0.040)), 0.012)                 # bibir bawah
+    d = smin(d, ell(F, (0.000, -0.078, 0.518), (0.025, 0.015, 0.038)), 0.022)                 # dagu
+    line = np.abs(u + 0.044 + 0.10 * (0.60 - t))
     d = cut(d, np.maximum(np.maximum(line - 0.0026, 0.480 - t), -0.0075 - d), 0.004)                                 # belahan mulut
     n = ell(F, (0.060, 0.013, 0.556), (0.026, 0.0185, 0.0235))
     d = cut(d, n, 0.007)                                                                      # lubang hidung
@@ -1006,7 +1007,7 @@ def _equine(kind):
         rim = np.linalg.norm((np.stack([t - EYE[0], (u - EYE[1]) * 1.25], 1)), axis=1)
         c = lerp(c, dark, sm(0.044, 0.030, rim) * (x > 0.055) * on * 0.90)                       # kulit kelopak
         c = lerp(c, [0.060, 0.018, 0.018], sm(0.024, 0.012, np.linalg.norm(np.stack([t - 0.553, (u - 0.012) * 0.8], 1), axis=1)) * (x > 0.030) * on)
-        lip = np.abs(u + 0.040 + 0.10 * (0.60 - t))
+        lip = np.abs(u + 0.044 + 0.10 * (0.60 - t))
         c = lerp(c, dark, sm(0.007, 0.003, lip) * sm(0.455, 0.48, t) * on * 0.9)
         ear = sm(2.05, 2.08, v[:, 1]) * sm(0.35, 0.75, n[:, 2]) * (v[:, 2] > 0.97)
         c = lerp(c, np.array(pal[2]) * 0.8, ear * 0.7)
@@ -1024,11 +1025,11 @@ def _equine(kind):
     _locks(m, [(-0.030, 2.105, 1.015), (0.030, 2.105, 1.015)], [(-0.050, 1.900, 1.205), (0.055, 1.880, 1.215)], 26, 0.0075, pal[3], pal[4], 6, "head", 0.045, 0.008, 5)
     _locks(m, [(-0.035, 1.43, -0.83), (0, 1.45, -0.84), (0.035, 1.43, -0.83)], [(-0.085, 0.42, -1.06), (0, 0.36, -1.12), (0.085, 0.42, -1.06)], 74, 0.0150, pal[3], pal[4], 8, TL, 0.0, 0.034, 8)
     _locks(m, [(-0.02, 1.38, -0.86), (0.02, 1.38, -0.86)], [(-0.07, 0.72, -1.14), (0.07, 0.72, -1.14)], 26, 0.0140, pal[3], pal[4], 9, TL, 0.0, 0.026, 7)
-    eye = HEAD_O + HEAD_A * EYE[0] + HEAD_U * EYE[1] + V3([EYE[2], 0, 0])
+    eye = HEAD_O + HEAD_A * EYE[0] * HEAD_K[0] + HEAD_U * EYE[1] * HEAD_K[1] + V3([EYE[2] * HEAD_K[2], 0, 0])
     eyeball(m, eye, 0.0235, {"horse": (0.085, 0.035, 0.012), "pony": (0.11, 0.055, 0.018), "unicorn": (0.12, 0.09, 0.30)}.get(kind, (0.05, 0.09, 0.22)), "head", (1, -0.02, 0.30), wide=True)
     if kind == "unicorn":
         q = np.linspace(0, 1, 26)
-        a = HEAD_O + HEAD_A * 0.135 + HEAD_U * 0.080
+        a = HEAD_O + HEAD_A * 0.115 + HEAD_U * 0.090
         e = a + V3([0, 0.47, 0.36])
         v, f = tube(a + (e - a) * q[:, None], 0.030 * (1 - q) ** 0.8 * (1 + 0.16 * np.sin(q * 60)) + 0.001, 10)
         m.parts.append([v, f, normals(v, f), np.tile([0.95, 0.80, 0.42], (len(v), 1)) * (0.75 + 0.35 * (np.sin((v[:, 1:2] - 2.0) * 106) > 0)), 2, "head", {"kind": "plain", "keep": True}])
