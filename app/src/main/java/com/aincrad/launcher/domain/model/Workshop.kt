@@ -52,7 +52,7 @@ object Forge {
 
     /** Poin Tempa untuk naik ke [to]. */
     fun points(i: ItemDef, to: Int): Long = ((3 * rank(i) * rank(i) + 6) * RARE[i.rarity.ordinal] * to.toDouble().pow(1.5)).toLong()
-    fun gold(i: ItemDef, to: Int): Long = 40L * (i.requiredLevel + 5) * to * (i.rarity.ordinal + 1)
+    fun gold(i: ItemDef, to: Int): Long = 40L * (i.requiredLevel.coerceAtLeast(1) + 5) * to * (i.rarity.ordinal + 1)
 
     private fun perStone(stone: String) = if (stone == RUBY) 14 else if (stone == OPAL) 9 else 0
 
@@ -106,7 +106,7 @@ object Forge {
     fun worth(i: ItemDef): Long = when {
         i.price > 0 -> i.price
         i.diamondPrice > 0 -> i.diamondPrice * ItemCatalog.DIAMOND_TO_GOLD
-        else -> i.sellPrice * 3 * (40 + i.requiredLevel) / 40
+        else -> i.sellPrice * 3 * (40 + i.requiredLevel.coerceAtLeast(1)) / 40
     }
 
     /**

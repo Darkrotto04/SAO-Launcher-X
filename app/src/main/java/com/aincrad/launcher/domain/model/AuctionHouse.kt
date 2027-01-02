@@ -57,7 +57,7 @@ object AuctionHouse {
                 Forge.codeOf(id) > 0 -> Forge.market(i, Forge.codeOf(id))
                 i.bound || id in ItemCatalog.starterItems || i.diamondPrice > 0 -> 0L
                 i.price > 0 -> i.price * 6 / 10
-                else -> i.sellPrice * 3 * (40 + i.requiredLevel) / 40
+                else -> i.sellPrice * 3 * (40 + i.requiredLevel.coerceAtLeast(1)) / 40
             }
         } ?: 0L
     }
