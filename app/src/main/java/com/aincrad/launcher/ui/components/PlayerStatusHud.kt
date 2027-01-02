@@ -141,7 +141,7 @@ fun PlayerStatusHud(
             ) {
                 if (avatarPx > 0) {
                     val d = with(density) { avatarPx.toDp() }
-                    com.aincrad.launcher.ui.world.OwnHeadBadge(d, ring = hpColor, track = colors.hudBarTrack) {
+                    com.aincrad.launcher.ui.world.OwnHeadBadge(d, ring = hpColor, track = colors.hudBarTrack, look = state.avatar) {
                         SaoAvatarPortrait(state.avatar, d - 4.dp, accent = colors.accent)
                     }
                 }

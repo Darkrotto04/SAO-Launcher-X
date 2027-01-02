@@ -291,10 +291,10 @@ func _place() -> Array:
 	var w = main.get("world")
 	if w == null or not is_instance_valid(w):
 		return ["", ""]
+	if str(w.get("kind")) in ["arena", "war"]:
+		return ["boss", ""]
 	if w.get("is_interior") == true:
 		return ["desa", ""]
-	if w.get("kind") == "arena":
-		return ["boss", ""]
 	if main.call("in_dungeon"):
 		return ["labirin", "gua"]
 	if w.get("town") != null:

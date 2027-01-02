@@ -74,12 +74,19 @@ func _run() -> void:
 				count += _save(vp, "%s_%d.webp" % [key, i], SIZE)
 			var v := Vroid.of(m)
 			if v:
-				pivot.rotation.y = 0.35
 				var hy := float(v.call("head_height"))
-				cam.look_at_from_position(Vector3(0, hy + 0.04, 1.25), Vector3(0, hy + 0.02, 0))
+				# bingkai sama dengan head.webp di portrait.gd, jadi launcher bisa memakai keduanya bergantian
+				pivot.rotation.y = 0.22
+				var mid := hy + Portrait.HEAD_SPAN * 0.5 - Portrait.HEAD_BELOW
+				vp.size = Portrait.HEAD_SIZE
+				cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+				cam.size = Portrait.HEAD_SPAN
+				cam.look_at_from_position(Vector3(0, mid, 2.0), Vector3(0, mid, 0))
 				for i in 3:
 					await RenderingServer.frame_post_draw
-				_save(vp, key + "_head.webp", Vector2i(210, 240))
+				_save(vp, key + "_head.webp", Vector2i(360, 360))
+				vp.size = SIZE * 2
+				cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 			m.queue_free()
 			await get_tree().process_frame
 	print("BAKE OK %d" % count)

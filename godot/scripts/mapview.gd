@@ -431,6 +431,10 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 			if big:
 				var tx := Vector2(clampf(c.x, clip.position.x + 70, clip.end.x - 70), c.y - 12 if c.y > clip.position.y + 30 else c.y + 24)
 				_label(ci, tx, Areas.display_name(str(g["id"])), 14, gc.lightened(0.4), true)
+	for a in main.get("duel").mates:
+		var ac: Vector2 = at.call(a.position)
+		if a.get("alive") and area_clip.has_point(ac):
+			ci.draw_circle(ac, (3.6 if big else 2.6) if not (a.get("role") in ["TOWER", "CORE"]) else (6.0 if big else 4.2), Color(0.35, 0.72, 1.0))
 	for m in main.get("monsters"):
 		var mn: Node3D = m
 		if not mn.get("alive"):
@@ -438,7 +442,7 @@ func _area(ci: CanvasItem, wd: Node3D, f: Rect2, clip: Rect2, big: bool, z: floa
 		var c: Vector2 = at.call(mn.position)
 		if not area_clip.has_point(c):
 			continue
-		var rk: int = mn.get("rank")
+		var rk: int = mn.get("rank") if not (mn.get("role") in ["TOWER", "CORE"]) else 1
 		ci.draw_circle(c, (2.4 if big else 1.8) if rk == 0 else (6.0 if big else 4.0), Color(1.0, 0.3, 0.25) if rk == 0 else Color(1.0, 0.6, 0.1))
 		if rk > 0 and big and z >= 1.5:
 			_label(ci, c + Vector2(0, -9), Bridge.t(str((mn.get("stats") as Dictionary).get("name", ""))), 13, Color(1.0, 0.78, 0.5))

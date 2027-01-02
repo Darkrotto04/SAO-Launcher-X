@@ -436,7 +436,7 @@ fun SaoWorldMapScreen(
                     Box(
                         modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF0B1220)).border(2.dp, Color(0xFFFFD54F), CircleShape),
                         contentAlignment = Alignment.Center,
-                    ) { com.aincrad.launcher.ui.world.OwnHead(40.dp) { SaoAvatarPortrait(character.look, 40.dp, accent = colors.accent) } }
+                    ) { com.aincrad.launcher.ui.world.OwnHead(40.dp, look = character.look) { SaoAvatarPortrait(character.look, 40.dp, accent = colors.accent) } }
                     Canvas(Modifier.size(12.dp, 8.dp)) {
                         drawPath(Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2f, size.height); close() }, Color(0xFFFFD54F))
                     }
@@ -478,7 +478,7 @@ fun SaoWorldMapScreen(
                 .padding(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                com.aincrad.launcher.ui.world.OwnHead(40.dp) { SaoAvatarPortrait(character.look, 40.dp, accent = colors.accent) }
+                com.aincrad.launcher.ui.world.OwnHead(40.dp, look = character.look) { SaoAvatarPortrait(character.look, 40.dp, accent = colors.accent) }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(playerName.uppercase(), style = SaoTypography.chip, color = Color.White, maxLines = 1)

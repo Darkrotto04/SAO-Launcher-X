@@ -81,6 +81,16 @@ func _place(world: Node3D) -> void:
 	if world:
 		# jangan masuk ke dalam rumah: berhenti di depan dinding
 		p = look.lerp(p, _wall_t(world, look, p))
+		if world.has_method("cam_free") and not world.call("cam_free", p):
+			var lo := 0.0
+			var hi := 1.0
+			for i in 9:
+				var md := (lo + hi) * 0.5
+				if world.call("cam_free", look.lerp(p, md)):
+					lo = md
+				else:
+					hi = md
+			p = look.lerp(p, lo)
 		# jangan masuk ke dalam bukit: periksa beberapa titik di sepanjang garis pandang
 		for k in 4:
 			var t := 0.25 + k * 0.25

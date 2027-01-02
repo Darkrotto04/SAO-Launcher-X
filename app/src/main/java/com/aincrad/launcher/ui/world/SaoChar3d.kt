@@ -61,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.Gender
 import kotlinx.coroutines.Dispatchers
@@ -149,12 +150,13 @@ private const val HEAD_SPAN = 0.50f
 private const val HEAD_BELOW = 0.19f
 
 @Composable
-private fun rememberOwnHead(own: String?): ImageBitmap? {
+private fun rememberOwnHead(own: String?, look: AvatarLook?): ImageBitmap? {
     val ctx = LocalContext.current
     val dir = remember(own, Char3dFrames.tick) { Char3dFrames.ownDir(ctx, own) }
     val stamp = remember(dir, Char3dFrames.tick) { Char3dFrames.stamp(dir) }
-    val head by produceState<ImageBitmap?>(null, dir, stamp) {
-        value = dir?.let { withContext(Dispatchers.IO) { Char3dFrames.ownHead(it) } }
+    val head by produceState<ImageBitmap?>(null, dir, stamp, look?.charClass, look?.gender) {
+        // potret sendiri bila ada, selain itu wajah model realistis class-nya
+        value = withContext(Dispatchers.IO) { dir?.let { Char3dFrames.ownHead(it) } ?: look?.let { Char3dFrames.face(ctx, it.charClass, it.gender) } }
     }
     return head
 }
@@ -175,8 +177,8 @@ private fun DrawScope.drawHead(head: ImageBitmap, circleM: Float, belowM: Float)
 
 /** Potret bulat wajah karakter sendiri dari model 3D; [fallback] dipakai selama potretnya belum ada. */
 @Composable
-fun OwnHead(size: Dp, modifier: Modifier = Modifier, own: String? = Char3dFrames.active, fallback: @Composable () -> Unit) {
-    val h = rememberOwnHead(own)
+fun OwnHead(size: Dp, modifier: Modifier = Modifier, own: String? = Char3dFrames.active, look: AvatarLook? = null, fallback: @Composable () -> Unit) {
+    val h = rememberOwnHead(own, look)
     if (h != null) Canvas(modifier.size(size).clip(CircleShape)) { drawHead(h, circleM = 0.33f, belowM = 0.155f) }
     else fallback()
 }
@@ -186,8 +188,8 @@ fun OwnHead(size: Dp, modifier: Modifier = Modifier, own: String? = Char3dFrames
  * sedangkan leher tetap terpotong tepi bawah lingkaran.
  */
 @Composable
-fun OwnHeadBadge(size: Dp, ring: Color, track: Color, own: String? = Char3dFrames.active, fallback: @Composable () -> Unit) {
-    val head = rememberOwnHead(own)
+fun OwnHeadBadge(size: Dp, ring: Color, track: Color, own: String? = Char3dFrames.active, look: AvatarLook? = null, fallback: @Composable () -> Unit) {
+    val head = rememberOwnHead(own, look)
     if (head == null) {
         Box(Modifier.size(size).clip(CircleShape).background(track).border(2.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) { fallback() }
         return

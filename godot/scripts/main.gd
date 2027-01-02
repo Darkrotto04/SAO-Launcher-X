@@ -11,6 +11,8 @@ const MonsterScript = preload("res://scripts/monster.gd")
 const CamScript = preload("res://scripts/cam.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const InteriorScript = preload("res://scripts/interior.gd")
+const GelanggangScript = preload("res://scripts/gelanggang.gd")
+const WarlandScript = preload("res://scripts/warland.gd")
 const Floors = preload("res://scripts/floors.gd")
 
 const GATE_R := 3.4
@@ -142,6 +144,7 @@ func _ready() -> void:
 	inn = InnScript.new(self)
 	rift = Rift.new()
 	rift.main = self
+	duel.main = self
 	snd = Snd.new()
 	snd.name = "Sound"
 	add_child(snd)
@@ -607,6 +610,9 @@ func _check_checkpoint() -> void:
 
 ## Bangkit di titik simpan terakhir, walau itu di area lain.
 func _revive() -> void:
+	if duel.on():
+		duel.player_back()
+		return
 	if revive_ask:
 		_pay_death(1.0)
 	revive_ask = false
@@ -952,7 +958,7 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 	if player.get("flying") or not (player.get("nav_path") as Array).is_empty() and travel_goal != "":
 		return
 	var q := _auto_quest() if not in_dungeon() and area_id != "RIFT" else {}      # labirin dibersihkan dulu, tidak keluar demi quest lain
-	var in_field: bool = world.get("town") == null and (world.get("is_interior") != true or str(world.get("kind")) == "arena")
+	var in_field: bool = world.get("town") == null and (world.get("is_interior") != true or str(world.get("kind")) in ["arena", "war"])
 	if not in_field:
 		if world.get("is_interior") == true or not (player.get("nav_path") as Array).is_empty():
 			return
@@ -1010,7 +1016,7 @@ func _auto_step(delta: float, stick: Vector2) -> void:
 	if best == null and gathering:
 		_auto_t = 0.3
 		return
-	if best == null and want == "" and str(world.get("kind")) != "arena":
+	if best == null and want == "" and not (str(world.get("kind")) in ["arena", "war"]):
 		# tidak ada monster di sekitar titik mulai: pindah berburu ke kawanan terdekat
 		for m in monsters:
 			var mn: Node3D = m
@@ -1090,6 +1096,9 @@ func _collect_bodies() -> void:
 	for m in monsters:
 		if m.get("alive"):
 			add.call(m, float(m.get("radius")) * 0.75)
+	for a in duel.mates:
+		if a.get("alive"):
+			add.call(a, 0.35 if a.get("role") in ["HERO", "MINION"] else 1.4)
 	if _stack.is_empty():
 		for a in allies:
 			if a.get("alive"):
@@ -1292,7 +1301,7 @@ func in_safe_zone(p: Vector3) -> bool:
 		return false
 	if world.get("town") != null:
 		return true
-	if world.get("kind") == "arena":
+	if str(world.get("kind")) in ["arena", "war"]:
 		return false
 	var hub: Vector3 = world.get("hub")
 	var cp = world.get("checkpoint")
@@ -2000,6 +2009,12 @@ func monsters_near(p: Vector3, r: float) -> Array:
 func on_button(b: String) -> void:
 	if _loading:
 		return
+	if duel.on():
+		if duel.phase != "fight" and b in ["attack", "skill", "s1", "s2", "s3", "s4", "dodge", "jump"]:
+			return
+		if b in ["hp", "mp", "mount_q", "pet_q", "sit_q", "fly", "cook_q", "stall_q"]:
+			hud.toast(Bridge.t("Tidak bisa dipakai selama pertandingan"))
+			return
 	match b:
 		"attack":
 			player.call("attack")
@@ -2014,7 +2029,7 @@ func on_button(b: String) -> void:
 				player.call("jump")
 		"fly":
 			player.call("toggle_fly")
-		"status", "bag", "map", "quest", "questm", "skills", "left_x", "settings", "mall", "trade", "social", "event", "ride", "team", "hall", "frag":
+		"status", "bag", "map", "quest", "questm", "skills", "left_x", "settings", "mall", "trade", "social", "event", "ride", "team", "hall", "frag", "duel":
 			hud.call("toggle_panel", b)
 		"dodge":
 			player.call("dodge", hud.move, cam.get("yaw"))
@@ -2236,7 +2251,7 @@ func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> voi
 		_city_world = world
 	world.visible = false
 	world.process_mode = Node.PROCESS_MODE_DISABLED
-	var it: Node3D = InteriorScript.new()
+	var it: Node3D = {"arena": GelanggangScript, "war": WarlandScript}.get(kind, InteriorScript).new()
 	it.name = "Interior%d" % _stack.size()
 	add_child(it)
 	it.call("build", kind, area_id, seed_v, quality, room)
@@ -2249,8 +2264,8 @@ func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> voi
 	player.set("world", it)
 	player.call("place_at", it.get("spawn"), PI)
 	cam.call("snap", player.position, PI)
-	cam.set("dist", 6.0 if kind == "inn_room" else (12.0 if kind == "arena" else 7.5))
-	cam.set("pitch", 0.8)
+	cam.set("dist", 6.0 if kind == "inn_room" else (9.0 if kind in ["arena", "war"] else 7.5))
+	cam.set("pitch", 0.42 if kind in ["arena", "war"] else 0.8)
 	var title := Bridge.t(label) if kind in ["inn", "bar", "bar_small", "villa", "hall", "palace"] else Bridge.t(str(it.get("area")["name"]))
 	if kind == "inn_room":
 		title = Bridge.t("Kamar") + " %d" % room
@@ -2262,7 +2277,7 @@ func _enter_interior(kind: String, seed_v: int, label: String, room := 0) -> voi
 func _exit_interior() -> void:
 	if _stack.is_empty():
 		return
-	_end_arena()
+	duel.clear()
 	var top: Dictionary = _stack.pop_back()
 	var it := world
 	world = top["world"]
@@ -2547,8 +2562,8 @@ func _run_cmd(c: Dictionary) -> void:
 	if c.has("warp"):
 		_leave_buildings()
 		load_area(str(c["warp"]), "")
-	if c.has("arena"):
-		start_arena(int(c["arena"]))
+	if c.has("duel"):
+		hud.set("panel", "duel")
 	if c.has("go"):
 		var qid := str(c.get("q", ""))
 		for q in quests:
@@ -2725,32 +2740,8 @@ func quest_progress(type: String, target_id: String) -> void:
 				hud.feed("✔ " + Bridge.t("Quest selesai") + ": " + str(q.get("title", "")) + " · " + str(q.get("giverName", "")))
 	npcs.refresh()
 
-# --- Colosseum: satu boss setara level (atau lebih kuat) di arena
-const ARENA_FOES := [["boar", "Raja Babi Hutan"], ["wolf", "Alpha Serigala"], ["treant", "Eldroot, Treant Purba"], ["hornet", "Ratu Tawon"], ["chief", "Bronzefang, Raja Tambang"], ["chief", "Kobold Overlord"]]
-var _arena_foe: Node3D = null
-
-func start_arena(plus: int) -> void:
-	_leave_buildings()
-	await _enter_interior("arena", 77, "Colosseum")
-	var f: Array = ARENA_FOES[randi() % ARENA_FOES.size()]
-	var lv := int(player.get("level")) + plus
-	var st: Dictionary = Areas.boss_stats(f[0], f[1], lv, 1, "")
-	st["exp"] = int(int(st["exp"]) * 0.4)
-	st["col"] = int(int(st["col"]) * 0.4)
-	_spawn(st, Vector3(0, 0, -8.0))
-	_arena_foe = monsters.back()
-	_arena_foe.set("aggro_r", 60.0)
-	hud.banner("Colosseum", "%s · Lv %d" % [Bridge.t(str(f[1])), lv])
-
-func _end_arena() -> void:
-	if _arena_foe != null:
-		monsters.erase(_arena_foe)
-		if is_instance_valid(_arena_foe):
-			_arena_foe.queue_free()
-		_arena_foe = null
-		if target == null or not is_instance_valid(target) or target.is_queued_for_deletion():
-			target = null
-		target_lock = null
+# --- Colosseum (duel.gd): duel, tim, turnamen, perang guild
+var duel = load("res://scripts/duel.gd").new()
 
 ## Pemandu Dunia langsung di dunia 3D: topik sebagai tombol, isi di kanan potret.
 func open_guide(topic: int) -> void:
@@ -2813,6 +2804,9 @@ func hit_stop(t: float) -> void:
 	_hitstop = maxf(_hitstop, t)
 
 func on_kill(m: Node3D) -> void:
+	if duel.on():
+		duel.down(m, player)
+		return
 	var st: Dictionary = m.get("stats")
 	var drop := ""
 	var chance: float = float(st.get("dropChance", 0.0))
@@ -3016,6 +3010,9 @@ func _flush_summons() -> void:
 
 
 func on_player_dead() -> void:
+	if duel.on():
+		duel.player_down()
+		return
 	Snd.play("down", null, -2.0, 0.0)
 	revive_t = REVIVE_TIME
 	revive_ask = _stack.is_empty() and not Bridge.smoke
@@ -3122,7 +3119,7 @@ func _process(delta: float) -> void:
 		delta *= 0.15
 	if Bridge.smoke:
 		_smoke_step()
-	var stick: Vector2 = hud.move
+	var stick: Vector2 = hud.move if not (duel.on() and duel.frozen()) else Vector2.ZERO
 	_collect_bodies()
 	rift.tick(delta)
 	if in_dungeon() and not bool(dungeon_state().get("done", false)):
@@ -3141,7 +3138,9 @@ func _process(delta: float) -> void:
 			else:
 				_svc_quiet = true
 				Bridge.service({"npc": "SYNC", "pick": "", "input": "", "area": area_id})
-	if hud.attack_held:
+	if duel.on() and duel.phase != "fight":
+		pass
+	elif hud.attack_held:
 		player.call("attack")
 	elif auto_on:
 		_auto_step(delta, stick)
@@ -3157,7 +3156,9 @@ func _process(delta: float) -> void:
 	# monster jauh disembunyikan dan dihitung bergiliran supaya lapangan ramai tetap lancar
 	_tick += 1
 	var ppos := player.position
-	for i in monsters.size():
+	if duel.on():
+		duel.step(delta)
+	for i in (monsters.size() if not duel.on() else 0):
 		var mn: Node3D = monsters[i]
 		var far := mn.position.distance_squared_to(ppos)
 		if far > 4900.0 and not mn.get("engaged"):
@@ -3386,11 +3387,11 @@ func _smoke_npc() -> void:
 			40:
 				_shot("%s_plaza" % area_id)
 				if area_id == "TOWN":
-					start_arena(3)
+					duel.start("solo")
 			47:
 				if area_id == "TOWN":
 					_shot("ARENA")
-					print("SMOKE arena foe=%s" % str(_arena_foe != null))
+					print("SMOKE arena foe=%s" % str(duel.reds.size()))
 					_leave_buildings()
 	elif _smoke_f == 71:
 		for it in npcs.interacts:

@@ -1163,6 +1163,8 @@ func _draw() -> void:
 			st += Bridge.t("RACUN")
 		if st != "":
 			_txt(Vector2(x, 42 + bars * 14 + 16), st, 15, Color(0.75, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, w)
+	if main.get("duel").on():
+		main.get("duel").draw_top(self, s)
 	# --- minimap + dua baris menu ikon
 	var mr := _map_rect()
 	_draw_minimap(mr)
@@ -1189,7 +1191,7 @@ func _draw() -> void:
 	if not p.get("alive"):
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.3, 0.0, 0.0, 0.35))
 		_txt(Vector2(0, s.y * 0.28), Bridge.t("TUMBANG"), 54, Color(1, 0.4, 0.35), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		_txt(Vector2(0, s.y * 0.28 + 46), "%s %d" % [Bridge.t("Ke titik simpan dalam" if main.get("revive_ask") else "Bangkit dalam"), int(ceil(float(main.get("revive_t"))))], 24, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_txt(Vector2(0, s.y * 0.28 + 46), ("%s %d" % [Bridge.t("Ke titik simpan dalam" if main.get("revive_ask") else "Bangkit dalam"), int(ceil(float(main.get("revive_t"))))]) if float(main.get("revive_t")) < 600.0 else Bridge.t("Timmu masih bertarung"), 24, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# --- joystick
 	var jo := _joy_origin if _has_role("joy") else Vector2(170, s.y - 150)
 	var jk := _joy_knob if _has_role("joy") else jo
@@ -2048,7 +2050,7 @@ func _bag_area(s: Vector2) -> Rect2:
 func _panel_rect(s: Vector2) -> Rect2:
 	if panel == "bag":
 		return Rect2(24, 16, s.x - 48, s.y - 32)
-	var big := panel in ["ride", "frag", "hall", "settings", "event"]
+	var big := panel in ["ride", "frag", "hall", "settings", "event", "duel"]
 	var w := minf(1230.0 if big else 900.0, s.x - (60.0 if big else 120.0))
 	var h := minf(672.0 if big else 560.0, s.y - (36.0 if big else 80.0))
 	return Rect2((s.x - w) * 0.5, (s.y - h) * 0.5, w, h)
@@ -3208,6 +3210,8 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 		_draw_fragments(r)
 	elif panel == "hall":
 		_draw_hall(r)
+	elif panel == "duel":
+		main.get("duel").draw(self, r)
 	elif panel == "settings":
 		_txt(r.position + Vector2(20, 34), Bridge.t("SETELAN"), 22, GOLD)
 		for row in SETTING_ROWS.size():
@@ -3241,6 +3245,7 @@ func _draw_panel(s: Vector2, p: Node3D) -> void:
 				_txt(cell3.position + Vector2(0, 74), "✔", 30, Color(0.5, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, cell3.size.x)
 		var cb := _claim_rect(s)
 		_pill(cb, Bridge.t("KLAIM HADIAH") if bool(ev["can"]) else Bridge.t("Sudah diklaim hari ini"), bool(ev["can"]))
+		_pill(_duel_rect(s), "COLOSSEUM", true)
 		_draw_rifts(s)
 	elif panel == "social":
 		_txt(r.position + Vector2(20, 34), Bridge.t("SOSIAL"), 22, GOLD)
@@ -3370,6 +3375,10 @@ func _claim_rect(s: Vector2) -> Rect2:
 	return Rect2(r.position.x + r.size.x * 0.5 - 140, r.position.y + 186, 280, 44)
 
 ## Kartu kaca: latar gelap transparan bergradasi + garis tipis.
+func _duel_rect(s: Vector2) -> Rect2:
+	var c := _claim_rect(s)
+	return Rect2(c.end.x + 16, c.position.y, 200, c.size.y)
+
 func _card(r: Rect2, glow := false) -> void:
 	draw_rect(r, Color(0.06, 0.1, 0.18, 0.75))
 	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.45)), Color(1, 1, 1, 0.04))
@@ -3411,7 +3420,13 @@ func _panel_press(p: Vector2) -> bool:
 	if panel == "hall":
 		_hall_press(p)
 		return true
+	if panel == "duel":
+		main.get("duel").press(p)
+		return true
 	if panel == "event":
+		if _duel_rect(s).has_point(p):
+			panel = "duel"
+			return true
 		if _claim_rect(s).has_point(p):
 			main.call("event_claim")
 		var rl: Array = main.get("rift").list()

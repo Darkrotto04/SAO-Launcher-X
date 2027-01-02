@@ -1444,8 +1444,22 @@ static func tag_label(t: String, size: int, col: Color) -> Label3D:
 	return l
 
 func set_guild(g: String) -> void:
+	_guild_name = g
+	refresh_title()
+
+var _guild_name := ""
+## Gelar juara turnamen (selama masih berlaku) di atas nama guild.
+func refresh_title() -> void:
 	if _guild_tag:
-		_guild_tag.text = "‹ %s ›" % g if g != "" else ""
+		var l := []
+		var ti: String = main.get("duel").title() if main and main.get("duel") else ""
+		if ti != "":
+			l.append("♛ " + Bridge.t(ti))
+		if _guild_name != "":
+			l.append("‹ %s ›" % _guild_name)
+		_guild_tag.text = "\n".join(l)
+		_guild_tag.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		_guild_tag.modulate = Color(1.7, 1.25, 0.45) if ti != "" else Color(0.55, 1.5, 1.05)
 
 ## Letak nama: di atas kepala (atau topi), ikut naik saat menunggang; hilang saat kamera sangat dekat ke wajah.
 func _update_tag() -> void:

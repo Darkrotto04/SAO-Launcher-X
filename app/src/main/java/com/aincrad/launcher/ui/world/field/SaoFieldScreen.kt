@@ -234,7 +234,7 @@ fun SaoFieldScreen(
                         .padding(horizontal = 8.dp, vertical = 5.dp),
                 ) {
                     Box(contentAlignment = Alignment.BottomCenter) {
-                        com.aincrad.launcher.ui.world.OwnHead(38.dp) { SaoAvatarPortrait(character.displayLook, 38.dp, accent = colors.accent) }
+                        com.aincrad.launcher.ui.world.OwnHead(38.dp, look = character.look) { SaoAvatarPortrait(character.displayLook, 38.dp, accent = colors.accent) }
                         Text(
                             "${character.level}",
                             style = SaoTypography.chip,

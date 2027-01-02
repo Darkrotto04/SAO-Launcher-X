@@ -181,7 +181,7 @@ internal fun SaoAccountScreen(
                             Text("Buat karakter baru", style = SaoTypography.field, color = HallDim, maxLines = 1)
                         } else {
                             Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF20263A)).border(1.dp, if (sel) HallGold else HallLine, CircleShape), contentAlignment = Alignment.Center) {
-                                OwnHead(46.dp, own = "slot$i") { SaoAvatarPortrait(slot.look, 44.dp, accent = HallGold) }
+                                OwnHead(46.dp, own = "slot$i", look = slot.look) { SaoAvatarPortrait(slot.look, 44.dp, accent = HallGold) }
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {

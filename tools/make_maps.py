@@ -4,7 +4,6 @@
 Masukan : $SAO_MAPS/<id>.png, <id>_m.png (topeng bangunan), <id>.json
 Keluaran: godot/maps/<id>.webp   gambar area dari atas dengan garis tepi bangunan
           godot/maps/f<n>.webp   pulau tiap lantai, gabungan gambar semua areanya
-          godot/maps/world.webp  peta dunia: daratan Sunda Land, Sriwijaya, Tambora
           godot/maps/maps.json   ukuran, poligon bangunan bernama, dan letak area di pulau
 """
 import glob
@@ -207,7 +206,7 @@ def compose_floor(n, nd, links, db):
         D.append(dist_field(cx, cy, hw, hh, X + n1 * 34, Y + n2 * 34))
     D = np.stack(D)
     dm = D.min(0)
-    wts = np.exp(-(D - dm) * 15)
+    wts = np.exp(-(D - dm) * 6.5)          # batas area melebur halus
     wts /= wts.sum(0)
     out = np.zeros((H, W, 3), np.float32)
     for c, i in enumerate(ks):
@@ -252,7 +251,7 @@ def compose_floor(n, nd, links, db):
     edge = np.exp(-((srt[1] - srt[0]) / 0.035) ** 2) * (srt[0] > 0.86)
     rid = noise(H, W, 26, n + 90)
     gy, gx = np.gradient(cv2.GaussianBlur((edge * (0.6 + 0.6 * rid)).astype(np.float32), (0, 0), 1.6))
-    out += ((-gx - gy) * 330)[..., None] * 1.0
+    out += ((-gx - gy) * 90)[..., None]
     # jalan antar area dari gerbang ke gerbang
     road = np.zeros((H * 2, W * 2), np.uint8)
     for a, b in links:
@@ -291,66 +290,6 @@ def compose_floor(n, nd, links, db):
     return img, mask, nd2
 
 
-def compose_world(fl):
-    W, H = 1900, 1150
-    # pusat (0..1) dan lebar relatif tiap lantai; Floor 1, 2, 3, dan 5 menyatu di daratan selatan
-    place = {1: (0.150, 0.665, 0.235), 2: (0.345, 0.70, 0.235), 3: (0.555, 0.655, 0.30), 5: (0.795, 0.69, 0.25), 4: (0.20, 0.235, 0.215), 6: (0.745, 0.245, 0.205)}
-    base = np.zeros((H, W, 3), np.float32)
-    mask = np.zeros((H, W), np.float32)
-    core = np.zeros((H, W), np.float32)
-    reg = {}
-    for n in (1, 2, 5, 3, 4, 6):
-        img, m, _ = fl[n]
-        cx, cy, wr = place[n]
-        w = int(W * wr)
-        h = int(w * img.shape[0] / img.shape[1])
-        im = cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32)
-        mm = cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA)
-        # buang garis pantai masing-masing lantai supaya menyatu dengan daratan
-        inner = cv2.distanceTransform((mm > 0.5).astype(np.uint8), cv2.DIST_L2, 5)
-        a = np.clip((inner - 7 + 9 * noise(h, w, 24, n + 50)) / 16, 0, 1) if n in (1, 2, 3, 5) else np.clip(mm * 1.2, 0, 1)
-        x0, y0 = int(cx * W - w / 2), int(cy * H - h / 2)
-        sl = (slice(max(y0, 0), min(y0 + h, H)), slice(max(x0, 0), min(x0 + w, W)))
-        cs = (slice(sl[0].start - y0, sl[0].stop - y0), slice(sl[1].start - x0, sl[1].stop - x0))
-        base[sl] = base[sl] * (1 - a[cs][..., None]) + im[cs] * a[cs][..., None]
-        core[sl] = np.maximum(core[sl], a[cs])
-        mask[sl] = np.maximum(mask[sl], mm[cs])
-        reg[n] = [cx, round((y0 + h / 2) / H, 4), round(w / W / 2, 4), round(h / H / 2, 4)]
-    # daratan penghubung: gabungan lantai selatan yang diperlebar lalu dihaluskan
-    south = mask.copy()
-    south[: int(H * 0.44)] = 0
-    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (151, 151))
-    hull = cv2.erode(cv2.dilate((south > 0.5).astype(np.uint8), k), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (125, 125))).astype(np.float32)
-    hull = cv2.GaussianBlur(hull, (0, 0), 9)
-    wob = noise(H, W, 90, 5)
-    hull = np.clip((hull + wob * 0.22 - 0.5) * 9 + 0.5, 0, 1)
-    land = np.maximum(hull, mask)
-    # tanah penghubung: bukit dan hutan
-    e = noise(H, W, 70, 21) * 0.7 + noise(H, W, 18, 22) * 0.45
-    gy, gx = np.gradient(cv2.GaussianBlur(e, (0, 0), 1.4))
-    ground = np.zeros((H, W, 3), np.float32) + np.array([58, 128, 98], np.float32)
-    ground += (noise(H, W, 40, 23) * 22)[..., None] * np.array([0.6, 1, 0.8])
-    rock = np.clip((e - 0.12) * 5, 0, 1)[..., None]
-    ground = ground * (1 - rock) + np.array([112, 126, 134], np.float32) * rock
-    snow = np.clip((e - 0.40) * 9, 0, 1)[..., None]
-    ground = ground * (1 - snow) + np.array([238, 240, 242], np.float32) * snow
-    ground += ((-gx - gy) * 620)[..., None]
-    out = ground * (1 - core[..., None]) + base * core[..., None]
-    di = cv2.distanceTransform((land > 0.5).astype(np.uint8), cv2.DIST_L2, 5)
-    bs = (np.clip(1 - (di + wob * 5) / 11, 0, 1) * (core < 0.6))[..., None]
-    out = out * (1 - bs) + np.array([150, 206, 232], np.float32) * bs
-    s = sea(H, W, land, 77)
-    # Laut Selatan lebih dalam dan hijau
-    Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
-    deep = np.clip((Y / H - 0.86) / 0.12, 0, 1)[..., None] * (1 - land[..., None])
-    s = s * (1 - 0.45 * deep) + np.array([86, 84, 10], np.float32) * 0.45 * deep
-    sh = cv2.GaussianBlur(np.roll(np.roll(land, 11, 0), 6, 1), (0, 0), 9)
-    s = s * (1 - 0.40 * sh[..., None])
-    img = np.clip(out * land[..., None] + s * (1 - land[..., None]), 0, 255).astype(np.uint8)
-    cv2.imwrite(f"{OUT}/world.webp", img, [cv2.IMWRITE_WEBP_QUALITY, 84])
-    return {"floors": {str(k): v for k, v in reg.items()}, "sea": [0.50, 0.945], "sky": [0.47, 0.20], "saranjana": [0.90, 0.105]}
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     open(f"{OUT}/.gdignore", "w").close()
@@ -362,7 +301,8 @@ def main():
             continue
         done[n] = compose_floor(n, nd, links, db)
         meta[str(n)] = done[n][2]
-    world = compose_world(done) if len(done) == 6 else {}
+    # peta dunia dibuat terpisah (make_world_map.py); datanya dipertahankan
+    world = json.load(open(f"{OUT}/maps.json", encoding="utf-8")).get("world", {}) if os.path.exists(f"{OUT}/maps.json") else {}
     js = {"areas": {i: {"w": a["w"], "h": a["h"], "b": a["b"], "s": a["s"]} for i, a in db.items()}, "floors": meta, "world": world}
     # Foto mentah harus lengkap: tanpa ini area yang tidak difoto ulang hilang dari peta.
     if os.path.exists(f"{OUT}/maps.json"):

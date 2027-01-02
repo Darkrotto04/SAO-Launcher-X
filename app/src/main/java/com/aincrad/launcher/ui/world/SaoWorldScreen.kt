@@ -480,7 +480,7 @@ private fun HubStage(
                 .padding(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                com.aincrad.launcher.ui.world.OwnHead(48.dp) { SaoAvatarPortrait(character.look, 48.dp, accent = colors.accent) }
+                com.aincrad.launcher.ui.world.OwnHead(48.dp, look = character.look) { SaoAvatarPortrait(character.look, 48.dp, accent = colors.accent) }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(playerName.uppercase(), style = SaoTypography.itemTitle, color = Color.White)

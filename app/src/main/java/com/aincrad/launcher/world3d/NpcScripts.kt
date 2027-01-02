@@ -653,15 +653,11 @@ internal object NpcScripts {
     }
 
     private fun guard(op: String, arg: String, c: CharacterState, city: WorldArea): Reply = when (op) {
-        "fight" -> Reply(close = true, cmd = JSONObject().put("arena", arg))
-        "arena" -> Reply(ln("Pilih lawan di Colosseum. Kalah tidak mengurangi apa pun.", "Pick a Colosseum opponent. Losing costs nothing."), listOf(
-            Opt(ln("Setara levelmu", "Your level"), "fight:0", "LV ${c.level}", col = GREEN), Opt(ln("Lebih kuat", "Stronger"), "fight:5", "LV ${c.level + 5}", col = AMBER),
-            Opt(ln("Mimpi buruk", "Nightmare"), "fight:15", "LV ${c.level + 15}", col = RED), back(),
-        ))
+        "arena" -> Reply(close = true, cmd = JSONObject().put("duel", true))
         "boss" -> Reply(close = true, cmd = go(bossArea(city)))
         "map" -> Reply(close = true, cmd = JSONObject().put("map", true))
         else -> Reply(ln("Salam, ${c.name}. Gerbang siap dibuka kapan pun.", "Greetings, ${c.name}. The gate opens whenever you wish."), listOf(
-            Opt("Colosseum", "arena", ln("Lawan satu boss di arena", "Fight one boss in the arena"), col = RED), Opt(ln("Penguasa lantai · ", "Floor boss · ") + tr(bossArea(city).label), "boss", col = AMBER), Opt(ln("Buka peta dunia", "Open the world map"), "map", col = BLUE),
+            Opt("Colosseum", "arena", ln("Duel, tim, turnamen, perang guild", "Duels, teams, tournaments, guild war"), col = RED), Opt(ln("Penguasa lantai · ", "Floor boss · ") + tr(bossArea(city).label), "boss", col = AMBER), Opt(ln("Buka peta dunia", "Open the world map"), "map", col = BLUE),
         ))
     }
 
