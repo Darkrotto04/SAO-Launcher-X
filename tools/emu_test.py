@@ -168,6 +168,17 @@ def main():
                 time.sleep(6)
                 tap("LINK START", 6)
     print("STATUS", text("shell", f"run-as {PKG} cat files/world3d_boot.json files/world3d_spot.json"), flush=True)
+    # Aplikasi ditutup paksa tanpa KELUAR: harus langsung lanjut di titik terakhir, tanpa layar login
+    sh("shell", "am", "force-stop", PKG)
+    start()
+    time.sleep(12)
+    sh("shell", f"input tap {x} {y} & sleep 0.09; input tap {x} {y}; wait")
+    time.sleep(15)
+    print("LANJUT hidup:", alive(":world3d"), flush=True)
+    for i in range(5):
+        shot(f"lanjut{i}")
+        time.sleep(40)
+    print("STATUS2", text("shell", f"run-as {PKG} cat files/world3d_boot.json files/world3d_spot.json"), flush=True)
     print(text("shell", f"run-as {PKG} tail -n 60 files/logs/godot.log"), flush=True)
     print(text("shell", "dumpsys", "meminfo", PKG + ":world3d")[:1500], flush=True)
     log = text("logcat", "-d", "-v", "time")

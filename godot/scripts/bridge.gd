@@ -2039,7 +2039,8 @@ func report_kill(d: Dictionary) -> void:
 
 ## Catat titik terakhir; dipakai saat dunia dibuka lagi setelah diminimalkan.
 func save_spot(d: Dictionary) -> void:
-	if plugin and not smoke and plugin.has_method("saveSpot"):
+	# has_method() selalu false untuk plugin Android (JNISingleton), jadi jangan dipakai di sini
+	if plugin and not smoke:
 		plugin.call("saveSpot", JSON.stringify(d))
 
 ## Keluar dari dunia 3D. goto = area/kota tujuan di launcher ("" = kembali ke tempat semula).

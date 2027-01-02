@@ -604,6 +604,8 @@ Overrides the v1.0.192 notes "Look editor settings only show on the anime model"
 - Godot import is deterministic. New textures need their `.import` file committed (`git add -f`), otherwise they are imported without VRAM compression.
 - Start: `Sao3DActivity.getCommandLine` = `--main-pack core.pck -- --packs=<list>`; `godot/scripts/packs.gd` (first autoload, no preloads) mounts the rest. Packs must be inside `filesDir` (Godot refuses other folders). CI runs the smoke test from the packs.
 - `World3dLink.bootStart/bootOk`: two starts in a row that never show the world switch to OpenGL (compatibility mode) until the next app update.
+- Never test an Android plugin with `plugin.has_method(...)`: it is always false for `JNISingleton`. Until v1.0.195 this silently disabled `saveSpot`, so the last position was never stored, resume without login did not work, and the failed-start counter never went back to 0.
+- `emu/real` branch: emulator test with the latest released APK and the real in-app download (`SAO_REAL=1`).
 - Debug build runs R8 (`app/proguard-slim.pro`) only to drop unused Compose classes; native libraries are compressed. Keep both: they make the first download small and do not change between versions.
 - New installs start from zero: `allowBackup=false`, welcome screen (`ui/home/SaoWelcome.kt`: language, name, gestures), SAO apps as home icons, no gesture reminder. GM power needs `GmGate.owner`, set once on phones that had the character "Darkrotto" before v1.0.195.
 - System -> Laporan Masalah (`core/system/ProblemReport.kt`): phone, version, exit reasons, last error, 3D log; shared by the user.
