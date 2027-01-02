@@ -80,6 +80,7 @@ class SaoBridgePlugin(
 
     @UsedByGodot
     fun exitWorld(json: String) {
+        World3dLink.bootOk(host.applicationContext)
         left = true
         World3dLink.clearLive(host.applicationContext)
         World3dLink.writeExit(host.applicationContext, json)
