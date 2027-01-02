@@ -75,9 +75,14 @@ def main():
     time.sleep(25)
     guard()
     shot("sambutan")
-    tap("Ketik nama")
-    sh("shell", "input", "text", "Tester")
-    sh("shell", "input", "keyevent", "4")
+    for t, b in nodes():          # kolom nama ada tepat di bawah judulnya
+        if t == "Nama kamu":
+            sh("shell", "input", "tap", str(b[0] + 300), str(b[3] + 80))
+            time.sleep(3)
+            sh("shell", "input", "text", "Tester")
+            if "mInputShown=true" in text("shell", "dumpsys", "input_method"):
+                sh("shell", "input", "keyevent", "4")
+            break
     time.sleep(2)
     shot("nama")
     if not tap("Masuk SAO World", 8):
@@ -96,8 +101,12 @@ def main():
     time.sleep(12)
     shot("layar_utama")
     size = [int(v) for v in re.findall(r"\d+", text("shell", "wm", "size"))[-2:]]
-    sh("shell", f"input tap {size[0] // 2} {size[1] * 3 // 4}; input tap {size[0] // 2} {size[1] * 3 // 4}")
+    x, y = size[0] // 2, size[1] // 2
+    sh("shell", f"input tap {x} {y} & sleep 0.09; input tap {x} {y}; wait")
     time.sleep(12)
+    if not any("SAO World" in t or "akun" in t.lower() for t, _ in nodes()):
+        sh("shell", f"input tap {x} {y} & sleep 0.15; input tap {x} {y}; wait")
+        time.sleep(12)
     shot("login")
     print("LOGIN:", [t for t, _ in nodes() if t][:60], flush=True)
     for label in ("Buat karakter", "Karakter baru", "Slot kosong", "Kosong"):

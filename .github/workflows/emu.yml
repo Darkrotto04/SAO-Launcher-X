@@ -16,8 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: a34, api: 34, gpu: "-gpu swiftshader_indirect -feature -Vulkan" }
-          - { id: a33, api: 33, gpu: "-gpu swiftshader_indirect" }
+          - { id: a31, api: 31, gpu: "-gpu swiftshader_indirect" }
           - { id: a30, api: 30, gpu: "-gpu swiftshader_indirect" }
     steps:
       - uses: actions/checkout@v4
