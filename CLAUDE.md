@@ -569,6 +569,23 @@ Overrides all older notes on "Dark Knight" / "Black Knight", `SecretClass`, `hyb
 - Prices (owner rule): plain gear sells below the shop price (a quarter); enhanced or crafted gear always sells above it, to vendors too: `Forge.market` = shop price x quality (125/160/220%) + 60% of the average enhancing cost.
   Players may ask up to `Forge.ceiling` (95% of that cost). Keep both below shop price + cost, and keep gear lots of NPC sellers in the auction near the shop price, otherwise buy-enhance-sell prints Gold.
 
+## Colosseum duels, world map, account screens (since v1.0.193)
+
+- Horse heads: `tools/mobs_f1.py` `_horse_head` is its own fine-grid skin; `HEAD_K` holds the proportions. Owner rule: short, realistic heads (the long ones were rejected). Rebuild with `make_mobs.py godot/creatures horse pony unicorn pegasus`.
+- World map: `tools/make_world_map.py <land-10m.json>` (npm `world-atlas`, Natural Earth, public domain) draws `godot/maps/world.webp` and the key `world` in `maps.json` on the old coastline of Sundaland.
+  Floors 1, 2, 3 and 5 are in Java, Floor 4 in Sumatra, the South Sea below Java, the Floor 7 tower in Borneo with Saranjana to its south-east. `make_maps.py` no longer draws the world map; it only keeps that key.
+- Account and creation screens: `SaoAccountScreen.kt`, `SaoCharacterCreator.kt` (class list left, realistic 3D model centre, data right; background `login_hall.webp`). Frames from `bake.gd`: `<class>_<m|f>_<i>.webp` and `_head.webp`.
+  `OwnHead` / `OwnHeadBadge` use the player's own portrait, otherwise the class face; there is no 2D chibi face any more. Portrait `VERSION` is 10 (Kotlin and `portrait.gd`).
+- `colosseum.gd` = Roman Colosseum mesh in the cities. Duels (`duel.gd`, panel `duel`, opened by the Colosseum guard or the EVENT panel): solo, 4 vs 4, daily cup (32), monthly cup (64, champion title), 10 vs 10 war.
+  Arena `gelanggang.gd`; war map `warland.gd` (3 lanes, towers with a faint range ring, core opens after one lane is cleared); all opponents and allies are `fighter.gd` (extends `monster.gd`). Opponents are NPCs until an online server exists. Leaving a cup match counts as a loss.
+- Rock shader in `surf.gd` has no `pow()` any more (suspected remaining cause of black patches on rocks on Adreno; confirm on the phone).
+
+## Next stages (owner request 2027-01-02)
+
+1. Mystic city Saranjana (`kota_saranjana.gd`), then the mystic South Sea Palace (Istana Laut Selatan, Nyi Roro Kidul).
+2. Last of all Floor 7: a wide Borneo mainland with several cities and open world. A mountain in the centre gives access to the floating city Nirwana. From there a tower of 100 levels (mix of Aincrad, pagoda and Borobudur) is the God Tier trial: 100 boss monsters, solo or group.
+   Group = normal drops; solo = very abundant drops and bonus stats for God Tier.
+
 ## Last released
 
 - v1.0.192 (2027-01-02): **15 realistic character models for both sexes, six Hidden Classes with signature weapons (Black Knight becomes Abyssal Sovereign), crafted quality, enhanced and crafted gear sells above the shop price.** See the sections above.
