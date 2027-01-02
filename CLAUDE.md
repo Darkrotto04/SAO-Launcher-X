@@ -551,6 +551,24 @@ Overrides older notes on "Dark Knight" (shown name is now **Black Knight**), 3 h
 - `feet` = shoes below a closed robe (`cloth` radius 0), `sleeve` = wide sleeves hang from the upper arm, `tone` = skin colour factor, `blue` = repaints grey and blue patches on a white cape. Thin cloth gets the same weights on both sides, and the shader culls back faces, otherwise the lining shows through.
 - Not usable although tagged CC Attribution, because they show characters of other games or series: anime-swordswoman and anime-dark-lady (Honkai), cyberpunk-gunslinger (Devil May Cry), scarlet-armored-knight (Fairy Tail), Blue-Haired Qilin Archer (Genshin), black-ponytail-priestess (unclear).
 
+## Hidden Classes, crafted quality, prices (on dev since 2027-01-02)
+
+Overrides all older notes on "Dark Knight" / "Black Knight", `SecretClass`, `hybrid`, and the older price formulas.
+
+- Owner spec (his file "Hidden Class.md"): one Hidden Class per character for life (Floors 1-7); further branches only in the Ancient World (God Tier, `HiddenClass.transcend`, not built).
+  Source of truth: `domain/model/HiddenClass.kt` (six classes: ABYSSAL, AEGIS, CHRONO, NIGHTFALL, WEAVER, VALKYRIE; Valkyrie is shown as "Einherjar Ascendant" for men). Session key `hc`; there is no separate JSON database on purpose.
+- Keepers (ordinary townspeople without marks, texts in `world3d/HiddenTales.kt`): Zarek FORTRESS, Seraphina TOWN, Vaelen PORT, Kuroe SYLVARIA (LV 30), Aldric DAHA (LV 75), Freya SARANJANA (LV 150); fixed places in `npcs.gd` `FIXED`.
+  Flow: small talk, faint arrow, riddle, three quests (`sp_dk/ae/ch/ni/we/va` 1-3), oath, confirmation. If the base class is not in `pair`: keep stats or "reset and align" (free, once). After the choice the other keepers only tell stories.
+- The base class stays. Hidden Class adds 4 skills (`ScrollSkill.hidden`, LV 30/30/60/90), one trait, +3 to all attributes, ATK/DEF x1.1, level-up EXP x1.5, proficiency points x1.5, and limits body armour (`HiddenClass.armor`).
+  Skills and trait work ONLY while the signature weapon is held: `Hidden.sig_on/locked` in `hidden.gd`, dimmed icon with a lock in the HUD; base-class weapons stay usable.
+- Signature weapons: ids `sig_<class>_<tier 3..9>`, bound (`ItemDef.bound`: no sale, auction, warehouse, discard, melt), enhanceable, raised to the next tier by the keeper (`repo.evolveSignature`). Meshes are built in `sigarms.gd`; styles `SIG_*` in `arms.gd`.
+  The game has no sky reflections, so `sigarms.METAL` computes its own metal shine.
+- `hidden.gd`: mechanics and choreography of all skills (shield with reflection, time stasis, rewind, gravity wells, portals, Astral Guardian, armour break, piercing). A new hidden skill = entry in `Skills.kt` + `cast()` there + `HIDDEN` in `tools/make_skill_art.py`.
+- Old saves (`secret_stage` 3) become Abyssal Sovereign once (`repo.migrateHidden`).
+- Crafted gear (owner rule 2027-01-02): every forged item has a quality (1 Tempaan +12%, 2 Tempaan Halus +20%, 3 Mahakarya +32%), stored with the enhance level in one code (`Forge.code` = level + 20 x quality; `c.codeOf(id)`, while `c.plusOf(id)` is only the level). Ids outside the bag carry the code ("id+48").
+- Prices (owner rule): plain gear sells below the shop price (a quarter); enhanced or crafted gear always sells above it, to vendors too: `Forge.market` = shop price x quality (125/160/220%) + 60% of the average enhancing cost.
+  Players may ask up to `Forge.ceiling` (95% of that cost). Keep both below shop price + cost, and keep gear lots of NPC sellers in the auction near the shop price, otherwise buy-enhance-sell prints Gold.
+
 ## Last released
 
 - v1.0.191 (2027-01-02): **Enhancement to +10 with glowing blades, forging and cooking, private shop, music, effects, voices and roars, three dimension rifts per day, enhanced gear can be sold, Epic gear in silver, HALL and FRAGMENT open.** See the section above.

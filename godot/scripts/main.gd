@@ -634,6 +634,8 @@ func _visit_city(id: String) -> void:
 
 ## Buat ulang anggota party di samping pemain (dipanggil saat memuat area / data party berubah).
 func _spawn_allies() -> void:
+	if player.get("hc"):
+		(player.get("hc") as Node).call("clear")
 	for a in allies:
 		if is_instance_valid(a):
 			(a as Node).queue_free()

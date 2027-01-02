@@ -36,6 +36,11 @@ func _nodes() -> Array:
 	tab = clampi(tab, 0, tabs.size() - 1)
 	return tabs[tab]["nodes"]
 
+## Tab yang terbuka adalah tab Hidden Class.
+func _hid() -> bool:
+	var tabs: Array = data().get("tabs", [])
+	return tab < tabs.size() and bool(tabs[tab].get("hc", false))
+
 func node(id: String) -> Dictionary:
 	for n in _nodes():
 		if str(n["id"]) == id:
@@ -145,7 +150,7 @@ func _draw_node(r: Rect2, n: Dictionary) -> void:
 		h.draw_rect(b, Color(1, 1, 1, 0.35), false, 1.0)
 	h._txt(Vector2(tx + int(n["max"]) * 21.0 + 4.0, y + 10.0), "%d/%d" % [lv, int(n["max"])], 12, Color(1, 1, 1, 0.8))
 	if not open:
-		h._txt(Vector2(tx, r.end.y - 6.0), Bridge.t("Terbuka di") + " Class %d" % int(n["c"]), 11, Color(1, 0.8, 0.6, 0.8), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 4.0)
+		h._txt(Vector2(tx, r.end.y - 6.0), Bridge.t("Terbuka di") + ((" LV %d" % int(n["need"])) if _hid() else (" Class %d" % int(n["c"]))), 11, Color(1, 0.8, 0.6, 0.8), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 4.0)
 	elif passive:
 		h._txt(Vector2(tx, r.end.y - 6.0), Bridge.t("Pasif") + " · " + _passive(n, maxi(lv, 1)), 11, Color(col.lightened(0.35), 0.95 if lv > 0 else 0.6), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 4.0)
 	else:
@@ -205,12 +210,12 @@ func _draw_info(d: Rect2, n: Dictionary) -> void:
 		h.draw_texture_rect(ic, Rect2(d.position + Vector2(14, 14), Vector2(78, 78)), false)
 	h._txt(d.position + Vector2(104, 42), str(n["name"]), 21, col.lightened(0.35), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
 	var kd: String = {"PASSIVE": "Skill pasif", "BASIC": "Skill dasar", "ACTIVE": "Skill aktif"}[str(n["kind"])]
-	h._txt(d.position + Vector2(104, 68), "%s · Class %d · Lv %d/%d" % [Bridge.t(kd), int(n["c"]), lv, int(n["max"])], 14, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
+	h._txt(d.position + Vector2(104, 68), "%s · %s · Lv %d/%d" % [Bridge.t(kd), "Hidden Class" if _hid() else "Class %d" % int(n["c"]), lv, int(n["max"])], 14, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 116)
 	var desc := str(n.get("desc", ""))
 	if str(n["kind"]) == "PASSIVE":
 		desc = Bridge.t("Menambah status bawaan karakter selamanya. Selalu aktif, tidak perlu dipasang.")
 	h.draw_multiline_string(h._font, d.position + Vector2(16, 116), desc, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 32, h._fs(13), 3, Color(1, 1, 1, 0.85))
-	if str(n["block"]) == "RANK" and _draw_advance(d, n):
+	if str(n["block"]) == "RANK" and not _hid() and _draw_advance(d, n):
 		return
 	# tabel level
 	var rows := _rows(n)
@@ -233,7 +238,7 @@ func _draw_info(d: Rect2, n: Dictionary) -> void:
 	var msg := ""
 	match blk:
 		"MAX": msg = Bridge.t("Level maksimal")
-		"RANK": msg = Bridge.t("Naik kelas dulu di Guru Kelas") + " (Class %d)" % int(n["c"])
+		"RANK": msg = (Bridge.t("Terbuka di") + " LV %d" % int(n["need"])) if _hid() else Bridge.t("Naik kelas dulu di Guru Kelas") + " (Class %d)" % int(n["c"])
 		"LEVEL": msg = Bridge.t("Butuh karakter") + " LV %d" % int(n["need"])
 		"PARENT": msg = Bridge.t("Butuh") + " %s Lv 2" % str(n["parent"])
 		"POINTS": msg = Bridge.t("Poin mahir kurang") + " (%d)" % int(n["cost"])

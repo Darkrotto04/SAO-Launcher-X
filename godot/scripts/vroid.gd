@@ -279,7 +279,7 @@ func _forge(mi: MeshInstance3D, id: String, rarity: String, icon := "") -> void:
 	if mi.get_meta("forge", "") == key:
 		return
 	var form := Weapons.form_of(nm, id, icon)
-	var length: float = Weapons.SigArms.LEN[form] if form.begins_with("Sig_") else float(Weapons.FORMS[nm][1])
+	var length: float = Weapons.SigArms.LEN[form] * (1.25 if form in ["Sig_Weaver", "Sig_Nightfall"] else 1.0) if form.begins_with("Sig_") else float(Weapons.FORMS[nm][1])
 	var mesh := Weapons.baked(form, Weapons.theme_of(id, rarity) if id != "" else "STEEL", length / ARM_UNIT)
 	if mesh == null:
 		_slim_handle(mi)
