@@ -1,0 +1,19 @@
+PASANG Performing Streamed Install
+Success
+  7s
+SHOT 1 sambutan
+TIDAK ADA: Ketik nama | terlihat: []
+SHOT 2 nama
+TIDAK ADA: Masuk SAO World | terlihat: []
+TIDAK ADA: Masuk SAO World | terlihat: []
+SHOT 3 unduh
+
+SHOT 4 layar_utama
+Traceback (most recent call last):
+  File "/home/runner/work/SAO-Launcher-X/SAO-Launcher-X/tools/emu_test.py", line 120, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/runner/work/SAO-Launcher-X/SAO-Launcher-X/tools/emu_test.py", line 91, in main
+    sh("shell", f"input tap {size[0] // 2} {size[1] * 3 // 4}; input tap {size[0] // 2} {size[1] * 3 // 4}")
+                             ~~~~^^^
+IndexError: list index out of range
