@@ -49,8 +49,10 @@ func _run() -> void:
 	vp.add_child(pivot)
 	var count := 0
 	for cls in PlayerScript.CLASSES.keys():
-		for g in ["MALE", "FEMALE"]:
-			var d: Dictionary = Portrait.build_model({"cls": cls, "look": {"gender": g}})
+		for v in _variants(str(cls)):
+			var g: String = v[0]
+			var race: String = v[1]
+			var d: Dictionary = Portrait.build_model({"cls": cls, "look": {"gender": g, "race": race}})
 			if d["root"] == null:
 				print("BAKE skip %s (model tidak ada)" % cls)
 				continue
@@ -66,15 +68,17 @@ func _run() -> void:
 			for i in 14:
 				await RenderingServer.frame_post_draw
 			var key := "%s/%s_%s" % [out, str(cls).to_lower(), "f" if g == "FEMALE" else "m"]
-			for i in ANGLES:
+			if race != "HUMAN":
+				key += "_" + race.to_lower()
+			for i in range(0, ANGLES, 1 if race == "HUMAN" else 2):
 				pivot.rotation.y = TAU * float(i) / float(ANGLES)
 				await RenderingServer.frame_post_draw
 				if i == 0:
 					await RenderingServer.frame_post_draw
 				count += _save(vp, "%s_%d.webp" % [key, i], SIZE)
-			var v := Vroid.of(m)
-			if v:
-				var hy := float(v.call("head_height"))
+			var vr := Vroid.of(m)
+			if vr and race == "HUMAN":
+				var hy := float(vr.call("head_height"))
 				# bingkai sama dengan head.webp di portrait.gd, jadi launcher bisa memakai keduanya bergantian
 				pivot.rotation.y = 0.22
 				var mid := hy + Portrait.HEAD_SPAN * 0.5 - Portrait.HEAD_BELOW
@@ -91,6 +95,14 @@ func _run() -> void:
 			await get_tree().process_frame
 	print("BAKE OK %d" % count)
 	get_tree().quit()
+
+## Ras lain hanya 8 sudut (Char3dFrames.frame di launcher). Dwarf hanya Knight.
+func _variants(cls: String) -> Array:
+	var out := []
+	for g in ["MALE", "FEMALE"]:
+		for r in ["HUMAN", "ELF", "DEMON", "BEASTKIN"] + (["DWARF"] if cls == "KNIGHT" else []):
+			out.append([g, r])
+	return out
 
 func _save(vp: SubViewport, path: String, to: Vector2i) -> int:
 	var im := vp.get_texture().get_image()

@@ -1662,14 +1662,18 @@ func _sex() -> String:
 	var lk = Bridge.session.get("look", {})
 	return "FEMALE" if lk is Dictionary and str(lk.get("gender", "MALE")) == "FEMALE" else "MALE"
 
+func _race() -> String:
+	var lk = Bridge.session.get("look", {})
+	return str(lk.get("race", "")) if lk is Dictionary else ""
+
 func costumes() -> Array:
 	var more = Bridge.session.get("hybrid", [])
-	return Costume.ids_for(str(player.get("cls")), _sex(), more if more is Array else [])
+	return Costume.ids_for(str(player.get("cls")), _sex(), more if more is Array else [], _race())
 
 ## "" = model anime yang bisa diubah di editor tampilan.
 func costume() -> String:
 	var more = Bridge.session.get("hybrid", [])
-	return Costume.pick(Bridge.state.get("model"), str(player.get("cls")), _sex(), more if more is Array else [])
+	return Costume.pick(Bridge.state.get("model"), str(player.get("cls")), _sex(), more if more is Array else [], _race())
 
 ## Model berikutnya dalam daftar, lalu model anime. Hanya tampilan, angka tidak berubah.
 func next_costume() -> void:

@@ -20,6 +20,7 @@ import com.aincrad.launcher.data.repository.DeviceStatusRepository
 import com.aincrad.launcher.data.repository.ExpResult
 import com.aincrad.launcher.data.settings.LauncherSettings
 import com.aincrad.launcher.data.settings.SettingsSnapshot
+import com.aincrad.launcher.domain.model.allowedFor
 import com.aincrad.launcher.domain.model.AppCategoryDef
 import com.aincrad.launcher.domain.model.AppInfo
 import com.aincrad.launcher.domain.model.AvatarLook
@@ -80,6 +81,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Aksi yang dijalankan saat tombol O pada dialog ditekan. */
@@ -942,9 +944,18 @@ class LauncherViewModel(
         }
     }
 
+    /** Ganti karakter: dunia 3D karakter lama ditutup dan laporannya diterapkan dulu ke karakter itu. */
+    private suspend fun switchSlot(slot: Int) {
+        if (slot == characterRepo.currentSlot) return
+        systemActions.stop3D()
+        systemActions.drain3D(characterRepo)
+        com.aincrad.launcher.world3d.World3dSync.mutex.withLock { characterRepo.selectSlot(slot) }
+        systemActions.drain3D(characterRepo)
+    }
+
     override fun worldSelectSlot(slot: Int) {
         viewModelScope.launch {
-            characterRepo.selectSlot(slot)
+            switchSlot(slot)
             updateWorld { it.copy(activeSlot = slot, stage = WorldStage.LINKING, location = WorldArea.TOWN, city = WorldArea.TOWN) }
         }
     }
@@ -952,7 +963,7 @@ class LauncherViewModel(
     /** Layar akun: buka status karakter slot ini (tanpa masuk dunia). */
     override fun worldSlotStatus(slot: Int) {
         viewModelScope.launch {
-            characterRepo.selectSlot(slot)
+            switchSlot(slot)
             updateWorld { it.copy(activeSlot = slot) }
             openCharacter()
         }
@@ -1150,12 +1161,13 @@ class LauncherViewModel(
     /** Layar akun → TAMPILAN: editor tampilan 3D langsung untuk slot ini, disimpan dari dunia 3D. */
     override fun worldSlotEditLook3d(slot: Int) {
         viewModelScope.launch {
-            characterRepo.selectSlot(slot)
+            switchSlot(slot)
             closeCharacter()
             updateWorld { it.copy(activeSlot = slot, draftLook = null, draftName = null) }
             val c = characterRepo.character.first()
             look3dSlot = slot
-            launchCreator3d(c, c.look, c.name, systemActions.char3dDir("slot$slot"), raceFree = false)
+            // ras yang tidak ada lagi (Angel, atau Dwarf selain Knight) boleh diganti sekali tanpa biaya
+            launchCreator3d(c, c.look, c.name, systemActions.char3dDir("slot$slot"), raceFree = !c.look.race.allowedFor(c.look.charClass))
         }
     }
 
@@ -1169,7 +1181,7 @@ class LauncherViewModel(
             .put("hair", hexes(P.hair)).put("skin", hexes(P.skin)).put("eye", hexes(P.eyes)).put("outfit", hexes(P.outfit))
             .put("styles", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.HairStyle.entries.forEach { h -> a.put(org.json.JSONObject().put("id", h.name).put("label", com.aincrad.launcher.ui.i18n.tr(h.label))) } })
             .put("genders", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Gender.entries.forEach { g -> a.put(org.json.JSONObject().put("id", g.name).put("label", com.aincrad.launcher.ui.i18n.tr(g.label))) } })
-            .put("races", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Race.entries.forEach { r -> a.put(org.json.JSONObject().put("id", r.name).put("label", com.aincrad.launcher.ui.i18n.tr(r.label))) } })
+            .put("races", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.racesFor(look.charClass).forEach { r -> a.put(org.json.JSONObject().put("id", r.name).put("label", com.aincrad.launcher.ui.i18n.tr(r.label))) } })
             .put("eyeStyles", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.EyeStyle.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
             .put("expressions", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Expression.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
             .put("faces", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.FaceShape.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
@@ -1178,13 +1190,13 @@ class LauncherViewModel(
             .put("beards", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.Beard.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
             .put("tops", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.TopStyle.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
             .put("bottoms", org.json.JSONArray().also { a -> com.aincrad.launcher.domain.model.BottomStyle.entries.forEach { e -> a.put(org.json.JSONObject().put("id", e.name).put("label", com.aincrad.launcher.ui.i18n.tr(e.label))) } })
-            .put("raceFree", raceFree)
+            .put("raceFree", raceFree).put("created", c.hasCreatedCharacter)
         val idx = org.json.JSONObject()
             .put("hair", look.hairColor).put("skin", look.skinTone).put("eye", look.eyeColor).put("outfit", look.outfitColor)
             .put("style", look.hairStyle.name).put("gender", look.gender.name).put("race", look.race.name).put("hood", look.mageHood)
             .put("eyeStyle", look.eyeStyle.name).put("expression", look.expression.name).put("face", look.faceShape.name)
             .put("body", look.body.name).put("tallness", look.bodyHeight.name).put("beard", look.beard.name)
-            .put("top", look.top.name).put("bottom", look.bottom.name).put("bottomCol", look.bottomColor)
+            .put("top", look.top.name).put("bottom", look.bottom.name).put("bottomCol", look.bottomColor).put("real", look.real)
         val s = session3D(WorldArea.PLAINS, c)
             .put("preview", true)
             .put("creator", true)
@@ -1199,9 +1211,9 @@ class LauncherViewModel(
     }
 
     /** Hasil editor tampilan 3D: {hair, skin, eye, outfit (indeks), style, gender, race, hood, eyeStyle, expression, face}. */
-    private fun applyLook3d(o: org.json.JSONObject) {
+    private fun applyLook3d(o: org.json.JSONObject, own: CharacterState) {
         val world = local.value.world
-        val base = world?.draftLook ?: uiState.value.character.look
+        val base = world?.draftLook ?: own.look
         fun <E : Enum<E>> en(v: String, all: Array<E>, def: E) = all.firstOrNull { it.name == v } ?: def
         val look = base.copy(
             hairColor = o.optInt("hair", base.hairColor), skinTone = o.optInt("skin", base.skinTone),
@@ -1219,6 +1231,7 @@ class LauncherViewModel(
             top = en(o.optString("top", base.top.name), com.aincrad.launcher.domain.model.TopStyle.entries.toTypedArray(), base.top),
             bottom = en(o.optString("bottom", base.bottom.name), com.aincrad.launcher.domain.model.BottomStyle.entries.toTypedArray(), base.bottom),
             bottomColor = o.optInt("bottomCol", base.bottomColor),
+            real = o.optString("real", base.real),
         )
         if (world?.stage == WorldStage.CREATE && look3dSlot < 0) {
             updateWorld { it.copy(draftLook = look) }
@@ -1228,7 +1241,7 @@ class LauncherViewModel(
         look3dSlot = -1
         viewModelScope.launch {
             // ras hanya boleh berubah saat karakter baru dibuat
-            characterRepo.saveAvatar(look.copy(race = uiState.value.character.look.race.takeIf { uiState.value.character.hasCreatedCharacter } ?: look.race))
+            characterRepo.saveAvatar(look.copy(race = own.look.race.takeIf { own.hasCreatedCharacter && it.allowedFor(own.look.charClass) } ?: look.race))
             if (slot >= 0) refreshSlots()
             showInfo("Tampilan karakter disimpan.")
         }
@@ -1238,7 +1251,7 @@ class LauncherViewModel(
     private fun session3D(area: WorldArea, cOverride: CharacterState? = null): org.json.JSONObject =
         com.aincrad.launcher.world3d.World3dSession.build(
             cOverride ?: uiState.value.character, area, uiState.value.organizer.gfxQuality,
-            systemActions.char3dDir("slot${characterRepo.currentSlot}").absolutePath, characterRepo.hall(),
+            systemActions.char3dDir("slot${characterRepo.currentSlot}").absolutePath, characterRepo.hall(), characterRepo.currentSlot,
         )
 
     /** Terapkan hasil dunia 3D (EXP, Gold, drop, quest, perlengkapan), lalu tujuan saat keluar (kota). */
@@ -1246,7 +1259,7 @@ class LauncherViewModel(
         val goto = systemActions.consume3DExit()?.let { g -> WorldArea.entries.firstOrNull { it.name == g } }
         viewModelScope.launch {
             val r = systemActions.drain3D(characterRepo)
-            r.look?.let { applyLook3d(it) }
+            r.look?.let { applyLook3d(it, characterRepo.character.first()) }
             r.notices.forEach { fieldNotice(it) }
             fieldLevelUp(r.level)
             if (goto != null && local.value.world != null) {

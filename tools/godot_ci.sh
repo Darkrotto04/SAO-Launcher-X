@@ -50,7 +50,7 @@ if command -v xvfb-run > /dev/null; then
   rm -rf "$BAKE_DIR"; mkdir -p "$BAKE_DIR"
   set +e
   SAO_BAKE="$BAKE_DIR" xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path godot --rendering-driver opengl3 --rendering-method gl_compatibility \
-    --resolution 640x480 --quit-after 6000 -- --bake > bake.log 2>&1
+    --resolution 640x480 --quit-after 20000 -- --bake > bake.log 2>&1
   set -e
   grep -E "BAKE|SCRIPT ERROR|Parse Error" bake.log | head -20 || true
   ls "$BAKE_DIR" | wc -l

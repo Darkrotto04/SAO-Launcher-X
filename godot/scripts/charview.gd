@@ -119,7 +119,7 @@ static func gear_look(s: Dictionary) -> Dictionary:
 	var lk = s.get("look", {})
 	var more = s.get("hybrid", [])
 	var id: String = preload("res://scripts/costume.gd").pick(st.get("model") if st is Dictionary else null, str(s.get("cls", "KNIGHT")).to_upper(),
-		"FEMALE" if lk is Dictionary and str(lk.get("gender", "MALE")) == "FEMALE" else "MALE", more if more is Array else [])
+		"FEMALE" if lk is Dictionary and str(lk.get("gender", "MALE")) == "FEMALE" else "MALE", more if more is Array else [], str(lk.get("race", "")) if lk is Dictionary else "")
 	if id != "":
 		out["costume"] = {"id": id}
 	return out

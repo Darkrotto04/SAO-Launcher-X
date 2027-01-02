@@ -1422,6 +1422,38 @@ const EN := {
 	"PAKAIAN": "OUTFIT",
 	"Gender": "Gender",
 	"Ras": "Race",
+	"RAS": "RACE",
+	"WARNA": "COLOURS",
+	"Model rambut": "Hair model",
+	"Asli": "Original",
+	"Wajah": "Face",
+	"Ekspresi dan mulut": "Expression and mouth",
+	"Telinga": "Ears",
+	"Ikut ras": "By race",
+	"Manusia": "Human",
+	"Runcing": "Pointed",
+	"Helm dan janggut model ini menyatu. Ganti MODEL di tab RAS untuk memilih rambut.": "The helmet and beard are part of this model. Change MODEL in the RACE tab to choose hair.",
+	"Wajah model ini tertutup helm.": "The helmet covers the face of this model.",
+	"Kulit wajah dan badan selalu satu warna.": "Face and body always share one skin colour.",
+	"Beastkin memakai telinga harimau.": "Beastkin have tiger ears.",
+	"Pendek jabrik": "Short spiky",
+	"Pendek acak": "Short messy",
+	"Kuncir samurai": "Samurai tail",
+	"Bob pendek": "Short bob",
+	"Panjang belah tengah": "Long, parted",
+	"Kepang panjang": "Long braid",
+	"Kuncir tinggi": "High ponytail",
+	"Panjang mahkota": "Long with crown",
+	"Anggun": "Graceful",
+	"Manis": "Sweet",
+	"Ceria": "Cheerful",
+	"Tegas": "Firm",
+	"Tampan": "Handsome",
+	"Ramah": "Friendly",
+	"Ksatria Mawar Perak": "Silver Rose Knight",
+	"Penjaga Lentera": "Lantern Keeper",
+	"Penempa Gunung": "Mountain Smith",
+	"Perisai Gunung": "Mountain Shield",
 	"Ras terkunci setelah karakter dibuat": "Race is locked after the character is created",
 	"Warna kulit": "Skin colour",
 	"Warna mata": "Eye colour",
@@ -1621,7 +1653,7 @@ func _ready() -> void:
 		session = {"portraits": [b1, b2]}
 	if _creator_test:
 		session["creator"] = true
-		session["lookIdx"] = {"hair": 4, "skin": 1, "eye": 1, "outfit": 2, "style": "TWIN_TAILS", "gender": "FEMALE", "race": "ELF", "eyeStyle": "CAT", "expression": "SMILE", "face": "SLIM"}
+		session["lookIdx"] = {"hair": 4, "skin": 1, "eye": 1, "outfit": 2, "style": "TWIN_TAILS", "gender": "FEMALE", "race": "ELF", "eyeStyle": "CAT", "expression": "SMILE", "face": "SLIM", "real": "h=rose;c=hx"}
 		session["creatorOpts"] = {
 			"eyeStyles": [{"id": "ROUND", "label": "Bulat"}, {"id": "SHARP", "label": "Tajam"}, {"id": "SLEEPY", "label": "Sayu"}, {"id": "CAT", "label": "Kucing"}],
 			"expressions": [{"id": "SMILE", "label": "Senyum"}, {"id": "NEUTRAL", "label": "Datar"}, {"id": "GRIN", "label": "Ceria"}, {"id": "ANGRY", "label": "Garang"}, {"id": "SAD", "label": "Sedih"}],
@@ -1630,7 +1662,7 @@ func _ready() -> void:
 			"skin": ["FFE3CF", "F1C27D", "C68642", "8D5524"], "eye": ["2E7BE0", "2BB3A0", "8D5524", "C2185B", "7E57C2", "F9A825"],
 			"outfit": ["22262E", "1E3A6B", "8E1B1B", "2E5E3A", "E8E8EC", "5B2A86", "B8860B", "00838F"],
 			"styles": [{"id": "SHORT", "label": "Pendek"}, {"id": "SPIKY", "label": "Jabrik"}, {"id": "SHOULDER", "label": "Sebahu"}, {"id": "MEDIUM", "label": "Sedang"}, {"id": "LONG", "label": "Panjang"}, {"id": "TWIN_TAILS", "label": "Twin-tail"}, {"id": "PONYTAIL", "label": "Kuncir"}],
-			"genders": [{"id": "MALE", "label": "Pria"}, {"id": "FEMALE", "label": "Wanita"}], "races": [], "raceFree": false,
+			"genders": [{"id": "MALE", "label": "Pria"}, {"id": "FEMALE", "label": "Wanita"}], "races": [{"id": "HUMAN", "label": "Human"}, {"id": "ELF", "label": "Elf"}, {"id": "BEASTKIN", "label": "Beastkin"}, {"id": "DEMON", "label": "Demon"}], "raceFree": true, "created": true,
 			"bodies": [{"id": "SLIM", "label": "Langsing"}, {"id": "IDEAL", "label": "Ideal"}, {"id": "MUSCULAR", "label": "Kekar"}, {"id": "CHUBBY", "label": "Agak gemuk"}, {"id": "FAT", "label": "Gemuk"}],
 			"heights": [{"id": "SHORT", "label": "Pendek"}, {"id": "MEDIUM", "label": "Sedang"}, {"id": "TALL", "label": "Tinggi"}],
 			"tops": [{"id": "DEFAULT", "label": "Bawaan"}, {"id": "TANK", "label": "Tanktop"}, {"id": "SLEEVELESS", "label": "Tanpa lengan"}, {"id": "SHORT", "label": "Lengan pendek"}, {"id": "LONG", "label": "Lengan panjang"}],
@@ -1801,6 +1833,8 @@ func refresh_session() -> bool:
 	if typeof(s) != TYPE_DICTIONARY:
 		return false
 	_session_raw = raw
+	if int(s.get("slot", 0)) != int(session.get("slot", 0)):
+		return false      # milik karakter lain: dunia ini tetap memakai datanya sendiri
 	session = s
 	bag.clear()
 	for g in session.get("goods", []):

@@ -39,7 +39,7 @@ object World3dSync {
         var level: ExpResult? = null
         var look: JSONObject? = null
         val notices = ArrayList<String>()
-        for (k in World3dLink.consumeEvents(context)) {
+        for (k in World3dLink.consumeEvents(context, repo.currentSlot)) {
             runCatching {
                 when {
                     k.optString("save").isNotBlank() -> repo.setSavePoint(k.getString("save"))

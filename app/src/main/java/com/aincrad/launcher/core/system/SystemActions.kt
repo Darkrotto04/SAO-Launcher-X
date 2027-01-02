@@ -319,6 +319,9 @@ class SystemActions(context: Context) {
     fun live3D(): org.json.JSONObject? = com.aincrad.launcher.world3d.World3dLink.live(appContext)
     fun takeLive3D(): org.json.JSONObject? = com.aincrad.launcher.world3d.World3dLink.takeLive(appContext)
 
+    /** Tutup dunia 3D yang masih hidup di latar (ganti karakter). */
+    fun stop3D() { runCatching { com.aincrad.launcher.world3d.World3dLink.stop(appContext) } }
+
     /** Potret ulang model 3D akun di atas launcher. */
     fun bake3D(session: org.json.JSONObject) = runCatching {
         com.aincrad.launcher.world3d.World3dLink.launchBake(appContext, session)

@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.Dp
 import com.aincrad.launcher.domain.model.AvatarLook
 import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.Gender
+import com.aincrad.launcher.domain.model.Race
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -76,7 +77,7 @@ import kotlinx.coroutines.withContext
 object Char3dFrames {
     const val ANGLES = 16
     /** Versi model/bingkai potret; naikkan bersama VERSION di godot/scripts/portrait.gd agar potret lama dibuat ulang. */
-    private const val VERSION = "10"
+    private const val VERSION = "11"
     private val cache = LruCache<String, ImageBitmap>(8)
 
     /** Folder potret karakter aktif ("slot0"..), untuk HUD dan jendela status. */
@@ -102,8 +103,13 @@ object Char3dFrames {
         (ctx.assets.list("char3d")?.isNotEmpty() == true)
     }.getOrDefault(false).also { known = it }
 
-    fun frame(ctx: Context, cls: CharClass, i: Int, sex: Gender = Gender.MALE): ImageBitmap? =
-        asset(ctx, "${cls.name.lowercase()}_${if (sex == Gender.FEMALE) "f" else "m"}_${Math.floorMod(i, ANGLES)}")
+    /** Ras selain Human punya gambar sendiri, hanya sudut genap. */
+    fun frame(ctx: Context, cls: CharClass, i: Int, sex: Gender = Gender.MALE, race: Race = Race.HUMAN): ImageBitmap? {
+        val n = Math.floorMod(i, ANGLES)
+        val base = "${cls.name.lowercase()}_${if (sex == Gender.FEMALE) "f" else "m"}"
+        if (race != Race.HUMAN) asset(ctx, "${base}_${race.name.lowercase()}_${n - n % 2}")?.let { return it }
+        return asset(ctx, "${base}_$n")
+    }
 
     /** Wajah model kelas dari dekat, untuk tombol pilihan kelas. */
     fun face(ctx: Context, cls: CharClass, sex: Gender): ImageBitmap? = asset(ctx, "${cls.name.lowercase()}_${if (sex == Gender.FEMALE) "f" else "m"}_head")
@@ -136,11 +142,11 @@ object Char3dFrames {
 }
 
 /** Muat 16 sudut: sudut depan dulu supaya model langsung tampil, sisanya menyusul. */
-private suspend fun loadFrames(ctx: Context, ownDir: java.io.File?, cls: CharClass, sex: Gender, emit: (List<ImageBitmap?>) -> Unit) {
+private suspend fun loadFrames(ctx: Context, ownDir: java.io.File?, cls: CharClass, sex: Gender, race: Race = Race.HUMAN, emit: (List<ImageBitmap?>) -> Unit) {
     val out = arrayOfNulls<ImageBitmap>(Char3dFrames.ANGLES)
     for (k in 0 until Char3dFrames.ANGLES) {
         val i = Math.floorMod(1 + if (k % 2 == 0) k / 2 else -(k + 1) / 2, Char3dFrames.ANGLES)
-        out[i] = withContext(Dispatchers.IO) { if (ownDir != null) Char3dFrames.ownFrame(ownDir, i) else Char3dFrames.frame(ctx, cls, i, sex) }
+        out[i] = withContext(Dispatchers.IO) { if (ownDir != null) Char3dFrames.ownFrame(ownDir, i) else Char3dFrames.frame(ctx, cls, i, sex, race) }
         if (k == 0 || k == Char3dFrames.ANGLES - 1) emit(out.toList())
     }
 }
@@ -233,6 +239,9 @@ fun Char3dStage(
     autoRotate: Boolean = false,
     glow: Color = Color(0xFF7FD8FF),
     sex: Gender = Gender.MALE,
+    race: Race = Race.HUMAN,
+    /** Perbesaran terbesar; panel di kiri dan kanan tetap terbaca bila model tidak menutupinya. */
+    maxZoom: Float = 4f,
     fallback: @Composable () -> Unit = {},
 ) {
     val ctx = LocalContext.current
@@ -242,7 +251,7 @@ fun Char3dStage(
         Box(modifier, contentAlignment = Alignment.Center) { fallback() }
         return
     }
-    val small by produceState<List<ImageBitmap?>?>(null, cls, sex, own, stamp) { loadFrames(ctx, ownDir, cls, sex) { value = it } }
+    val small by produceState<List<ImageBitmap?>?>(null, cls, sex, race, own, stamp) { loadFrames(ctx, ownDir, cls, sex, race) { value = it } }
     var angle by remember { mutableFloatStateOf(1f) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var shift by remember { mutableStateOf(Offset.Zero) }
@@ -272,7 +281,7 @@ fun Char3dStage(
     fun toggleFace(h: Float) {
         val z0 = zoom
         val s0 = shift
-        val z1 = if (zoom > 1.4f) 1f else 2.5f
+        val z1 = if (zoom > 1.4f) 1f else minOf(2.5f, maxZoom)
         val s1 = if (z1 == 1f) Offset.Zero else {
             // kepala (30% di atas pusat gambar) dibawa ke sepertiga atas layar
             clampShift(Offset(0f, h * 0.36f - anchor(0f, h).y + 0.30f * baseHeight(h) * z1), z1, h)
@@ -301,7 +310,7 @@ fun Char3dStage(
                         val h = size.height.toFloat()
                         if (kotlin.math.abs(pan.x) > kotlin.math.abs(pan.y) || e.changes.size >= 2) mine = true
                         if (e.changes.count { it.pressed } >= 2) {
-                            val z = (zoom * e.calculateZoom()).coerceIn(1f, 4f)
+                            val z = (zoom * e.calculateZoom()).coerceIn(1f, maxZoom)
                             val c = e.calculateCentroid(useCurrent = false) - anchor(size.width.toFloat(), h)
                             shift = clampShift(c - (c - shift) * (z / zoom) + pan, z, h)
                             zoom = z

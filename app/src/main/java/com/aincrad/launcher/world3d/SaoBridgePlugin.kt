@@ -31,6 +31,9 @@ class SaoBridgePlugin(
     @UsedByGodot
     fun getSession(): String = session
 
+    /** Slot karakter yang dimainkan di proses ini (tetap sampai dunia ditutup). */
+    private val slot: Int = runCatching { org.json.JSONObject(initialSession).optInt("slot", 0) }.getOrDefault(0)
+
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     @Volatile private var reply: String = ""
 
@@ -43,8 +46,10 @@ class SaoBridgePlugin(
                 val uri = android.net.Uri.parse("content://com.aincrad.saolauncherx.world3d")
                 val b = host.applicationContext.contentResolver.call(uri, "npc", json, null)
                 val f = World3dLink.sessionFile(host.applicationContext)
-                if (f.exists()) session = f.readText()
-                b?.getString("reply")
+                // layanan gagal = berkasnya masih milik panggilan (atau karakter) sebelumnya
+                val text = b?.getString("reply")
+                if (f.exists() && text != null && !org.json.JSONObject(text).has("error")) session = f.readText()
+                text
             }.getOrNull() ?: "{\"error\":\"launcher\"}"
         }
     }
@@ -59,7 +64,7 @@ class SaoBridgePlugin(
 
     @UsedByGodot
     fun reportKill(json: String) {
-        World3dLink.appendKill(host.applicationContext, json)
+        World3dLink.appendKill(host.applicationContext, slot, json)
     }
 
     /** Catat titik terakhir pemain (lihat [World3dLink.writeLive]). */

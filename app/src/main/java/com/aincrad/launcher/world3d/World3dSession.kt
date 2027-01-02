@@ -42,6 +42,7 @@ object World3dSession {
             .put("style", l.hairStyle.name).put("gender", l.gender.name).put("race", l.race.name).put("hood", l.mageHood)
             .put("eyeStyle", l.eyeStyle.name).put("expression", l.expression.name).put("face", l.faceShape.name)
             .put("body", l.body.name).put("tallness", l.bodyHeight.name).put("beard", l.beard.name)
+            .put("real", l.real)
             .put("top", l.top.name).put("bottom", l.bottom.name)
             .put("bottomCol", com.aincrad.launcher.domain.model.AvatarPalette.outfit.getOrNull(l.bottomColor)?.let { String.format("%06X", it and 0xFFFFFF) } ?: "")
     }
@@ -125,7 +126,7 @@ object World3dSession {
             .put("npc", m.key)
     }
 
-    fun build(c: CharacterState, area: WorldArea, gfx: Int, portraitDir: String, hall: org.json.JSONObject): org.json.JSONObject {
+    fun build(c: CharacterState, area: WorldArea, gfx: Int, portraitDir: String, hall: org.json.JSONObject, slot: Int): org.json.JSONObject {
         val locked = org.json.JSONArray()
         WorldArea.entries.forEach { a ->
             val lock = !com.aincrad.launcher.ui.world.floorOpen(c, a.floor) ||
@@ -133,6 +134,7 @@ object World3dSession {
             if (lock) locked.put(a.name)
         }
         val s = org.json.JSONObject()
+            .put("slot", slot)
             .put("name", c.name)
             .put("gm", c.isGm)
             .put("cls", c.charClass.name)

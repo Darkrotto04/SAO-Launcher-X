@@ -16,3 +16,8 @@ bard      "Wandering Bard Swordsman - PNG to STL" by gjansen1     https://sketch
 demon     "Demon King - PNG to STL - Snapshapy" by alinatan55     https://sketchfab.com/3d-models/e7d1170f21f24abaafe4bb14277031bb
 light     "Lightbringer Cleric" by rebusitwendell.pdm             https://sketchfab.com/3d-models/6981d41dddf94f5fa54cadc5a94e36eb
 ronin     "Ronin Samurai - PNG to STL - Snapshapy" by diegokelly96 https://sketchfab.com/3d-models/4894a0433a5446898f9b4bb1cbff9ee1
+rose      "Silver Rose Knight" by Luca Kimura (lkimura9)          https://sketchfab.com/lkimura9
+durn      "DURNHELM // The Gravefire Lanternkeeper" by Atahan3D   https://sketchfab.com/Atahan3D
+
+dwarfm and dwarff are own changes of knight and swordf. The exchangeable heads, hair pieces, ears and beard in heads/ are cut from the
+models above (archer, assassin, swordf, mage, paladin, bard, lancer, white, ronin, rose) and refitted (tools/heads).

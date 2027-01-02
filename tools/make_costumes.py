@@ -11,13 +11,21 @@ The sculptures have no skeleton, so the joints are given by hand (JOINTS). Each 
 The whole figure is used, head and hair included, and only for characters of the same sex. The face takes the skin colour of the body.
 The joint positions go into <name>.json; vroid.gd moves the bones of the VRoid skeleton there while the costume is worn.
 
-Vertex colour: r = loose cloth or hair (sways), g = skin (takes the player's skin colour), b = 1 - ambient weight (unused).
+Vertex colour: r = loose cloth or hair (sways), g = skin, b = hair (both take the player's colours), a = pointed ears (can be hidden).
+<name>.json also holds "face" (frame between the eyes, see tools/heads) and "skin" / "hair" (mean colours, sRGB).
+"shape" in CFG changes the proportions of a sculpture: {bone: (length, girth)}; "from" = make a second figure from the same sculpture.
 """
 import io, json, math, os, subprocess, sys
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "heads"))
+from labels import OWN, REF, skinlike, eyes, mouth, nose
+FRAMES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "heads", "frames.json")))
 
 B = "J_Bip_"
 AXIS = {"UpperArm": (1, 0, 0), "LowerArm": (1, 0, 0), "Hand": (1, 0, 0), "UpperLeg": (0, -1, 0), "LowerLeg": (0, -1, 0), "Foot": None}
+
+
+EAR_AXIS = np.array([.80, -.02, -.78]), np.array([1.75, .45, -1.24])        # pointed ears of the mage in the frame of her face
 
 
 def sym(c, **k):
@@ -99,6 +107,28 @@ CFG = {
         "body": [(-.115, .76, -.03, .03), (-.115, .68, -.03, .05), (-.115, .8, -.05, .018), (-.22, .8, -.11, .045), (0, .82, -.1, .06), (.05, .79, -.1, .06), (.08, .75, -.1, .04), (-.26, .65, -.12, .05), (.05, .65, -.1, .05), (-.115, .6, -.08, .09)], "prop": [], "colour": 1.5,
         "cut": lambda p, c: blade(p, (.008, .58, -.19), (.34, .172, .205), (.125, .026), (.185, .07)),
         "cloth": (.52, .052), "hair_loose": .6},
+    "rose": {
+        "sex": "f", "j": {
+            "Hips": (-.045, .575, .045), "Spine": (-.042, .63, .05), "Chest": (-.036, .69, .05), "UpperChest": (-.032, .755, .05), "Neck": (-.028, .838, .042), "Head": (-.03, .868, .045),
+            "L_Shoulder": (.0, .815, .04), "L_UpperArm": (.045, .79, .04), "L_LowerArm": (.09, .665, .035), "L_Hand": (.132, .553, .07), "L_Tip": (.142, .475, .082),
+            "R_Shoulder": (-.062, .815, .04), "R_UpperArm": (-.12, .79, .04), "R_LowerArm": (-.178, .68, .035), "R_Hand": (-.25, .585, .08), "R_Tip": (-.285, .53, .105),
+            "L_UpperLeg": (.005, .53, .035), "L_LowerLeg": (.008, .30, .015), "L_Foot": (.028, .085, .0), "L_ToeBase": (.047, .02, .055),
+            "R_UpperLeg": (-.09, .53, .055), "R_LowerLeg": (-.145, .30, .06), "R_Foot": (-.185, .085, .06), "R_ToeBase": (-.2, .02, .115)},
+        "head": [(-.045, .93, .05, .055), (-.03, .96, .03, .05), (.02, .92, .03, .02), (-.09, .92, .04, .02), (-.03, .88, .05, .015)],
+        "body": [(-.035, .80, .08, .05), (-.03, .845, .04, .03), (.03, .84, .0, .035), (.03, .82, .08, .03), (-.13, .80, .04, .05), (.1, .6, -.05, .08)], "prop": [], "colour": 1.0,
+        "cut": lambda p, c: (p[:, 1] < .522) & (np.abs(p[:, 0] + .258) < .020) & (p[:, 2] > .05) | (p[:, 0] < -.19) & (p[:, 1] < .485) & (p[:, 1] > .36) | (p[:, 1] < .38) & (p[:, 0] < -.234),
+        "cape": lambda p, c: (c[:, 1] > 24) & (p[:, 0] > -.06), "cloth": (.56, .052), "hair_loose": .15, "own_face": 1},
+    "durn": {
+        "sex": "m", "j": {
+            "Hips": (0, .47, .01), "Spine": (0, .53, .01), "Chest": (0, .605, .0), "UpperChest": (0, .69, -.01), "Neck": (0, .79, .0), "Head": (0, .825, .02),
+            "L_Shoulder": (.05, .76, -.02), "L_UpperArm": (.14, .75, -.02), "L_LowerArm": (.225, .61, .0), "L_Hand": (.235, .45, .08), "L_Tip": (.22, .38, .095),
+            "R_Shoulder": (-.05, .76, -.02), "R_UpperArm": (-.14, .75, -.02), "R_LowerArm": (-.23, .615, .0), "R_Hand": (-.22, .675, .13), "R_Tip": (-.21, .705, .165),
+            "L_UpperLeg": (.085, .43, .02), "L_LowerLeg": (.15, .245, .08), "L_Foot": (.185, .07, .05), "L_ToeBase": (.2, .02, .11),
+            "R_UpperLeg": (-.075, .43, .0), "R_LowerLeg": (-.115, .245, -.03), "R_Foot": (-.14, .07, -.07), "R_ToeBase": (-.15, .02, -.01)},
+        "head": [(0, .90, .04, .07), (0, .84, .09, .04), (0, .77, .09, .035), (-.06, .74, .1, .02), (.055, .74, .1, .02)], "body": [(0, .66, .12, .03), (0, .55, .13, .05), (.15, .77, -.02, .07), (-.15, .77, -.02, .07), (0, .8, -.12, .05), (0, .6, -.16, .08)], "prop": [], "colour": 1.0,
+        "cut": lambda p, c: (np.linalg.norm(np.column_stack([p[:, 0] - np.interp(p[:, 1], [0, .7, 1], [-.14, -.215, -.24]), p[:, 2] - np.interp(p[:, 1], [0, .4, .7, 1], [.11, .13, .15, .155])]), axis=1) < np.where(p[:, 1] > .78, .07, np.where(p[:, 1] > .66, 0, .026))) | (p[:, 1] > .735) & (p[:, 0] < -.16) & (p[:, 2] > .1),
+        "cape": lambda p, c: (p[:, 2] < np.interp(p[:, 1], [0, .3, .5, .7, .85], [-.1, -.1, -.09, -.1, -.09])) & (p[:, 1] < .80) & (np.abs(p[:, 0]) < np.where(p[:, 1] < .2, .07, .19)),
+        "cloth": (.44, .075), "hair_loose": .5, "torso": 1.9, "own_face": 1},
     "protector": {
         "sex": "m", "j": {
             "Hips": (.092, .615, .07), "Spine": (.094, .66, .07), "Chest": (.095, .71, .068), "UpperChest": (.095, .77, .055), "Neck": (.095, .845, .04), "Head": (.096, .88, .055),
@@ -197,6 +227,12 @@ CFG = {
         "pin": [(lambda p: (seg_dist(p, np.array((.105, .575, .12)), np.array((.225, .23, -.032)))[0] < .024) & (p[:, 1] < .59), "Hips", "")],
         "not_arm": lambda p: (p[:, 1] < .60) & (p[:, 0] > -.115) & (p[:, 0] < .15) | (p[:, 2] < -.05) & (np.abs(p[:, 0]) < .12), "cloth": (.58, .0), "feet": .06, "sleeve": .85, "hair_loose": .6},
 }
+CFG["swordf"]["shape"] = {"Hips": (1, .90), "Spine": (1.10, .86), "Chest": (1.08, .88), "UpperChest": (1.04, .90), "Neck": (1.12, .80), "Head": (.87, .87), "Shoulder": (.90, .88), "UpperArm": (1.0, .74), "LowerArm": (1.0, .80),
+                          "Hand": (.86, .86), "UpperLeg": (1.16, .84), "LowerLeg": (1.18, .86), "Foot": (.95, .90), "ToeBase": (.92, .92)}
+CFG["dwarff"] = {"from": "swordf", "shape": {"Hips": (1, 1.06), "Spine": (.92, 1.06), "Chest": (.92, 1.06), "UpperChest": (.94, 1.06), "Neck": (.8, 1.05), "Head": (1.14, 1.14), "Shoulder": (1.0, 1.05), "UpperArm": (.84, 1.05), "LowerArm": (.86, 1.06),
+                                           "Hand": (1.08, 1.08), "UpperLeg": (.70, 1.02), "LowerLeg": (.72, 1.06), "Foot": (1.05, 1.08), "ToeBase": (1.05, 1.05)}}
+CFG["dwarfm"] = {"from": "knight", "shape": {"Hips": (1, 1.16), "Spine": (.88, 1.16), "Chest": (.90, 1.16), "UpperChest": (.94, 1.14), "Neck": (.7, 1.2), "Head": (1.22, 1.22), "Shoulder": (1.06, 1.12), "UpperArm": (.84, 1.18), "LowerArm": (.86, 1.18),
+                                           "Hand": (1.16, 1.16), "UpperLeg": (.66, 1.14), "LowerLeg": (.68, 1.18), "Foot": (1.1, 1.14), "ToeBase": (1.1, 1.12)}}
 PARENT = {"Spine": "Hips", "Chest": "Spine", "UpperChest": "Chest", "Neck": "UpperChest", "Head": "Neck"}
 for s in "LR":
     PARENT.update({s + "_Shoulder": "UpperChest", s + "_UpperArm": s + "_Shoulder", s + "_LowerArm": s + "_UpperArm", s + "_Hand": s + "_LowerArm",
@@ -220,6 +256,23 @@ def seg_dist(p, a, b):
     d = b - a
     t = np.clip((p - a) @ d / max(d @ d, 1e-9), 0, 1)
     return np.linalg.norm(p - a - t[:, None] * d, axis=1), t
+
+
+def reshape(p, W, bones, J, shape):
+    """New proportions: every bone stretches along itself (length) and around itself (girth); the joints follow."""
+    A, J2 = {}, {}
+    for bn in bones:
+        k = bn.split("_")[-1]; key = k if k in shape else ("Hand" if k.startswith("Middle") else k); ln, gi = shape.get(key, (1, 1))
+        d = J[NEXT[bn]] - J[bn] if bn in NEXT else (np.array([0, 1., 0]) if bn == "Head" else np.array([0, 0, 1.]))
+        d = d / np.linalg.norm(d); A[bn] = gi * np.eye(3) + (ln - gi) * np.outer(d, d)
+    def place(bn):
+        if bn in J2: return J2[bn]
+        par = PARENT.get(bn) or (bn[0] + "_Hand" if bn.endswith("_Tip") else None)
+        J2[bn] = J[bn].copy() if par is None else place(par) + A[par] @ (J[bn] - J[par])
+        return J2[bn]
+    for bn in J: place(bn)
+    out = sum(W[:, [i]] * ((p - J[bn]) @ A[bn].T + J2[bn]) for i, bn in enumerate(bones))
+    return out, J2
 
 
 def spread(n, e, cost, seeds):
@@ -325,8 +378,9 @@ def match_skin(tex, uv, v, f, fp, head, name, tone=(1, 1, 1)):
 def build(name, folder, out):
     import trimesh
     from PIL import Image
-    cfg = CFG[name]
-    m = list(trimesh.load(f"{folder}/{name}_d.glb", process=False).geometry.values())[0]
+    cfg = CFG[name]; src = cfg.get("from", name)
+    if src != name: cfg = {**CFG[src], **cfg}
+    m = list(trimesh.load(f"{folder}/{src}_d.glb", process=False).geometry.values())[0]
     v, f, uv = np.array(m.vertices), np.array(m.faces), np.array(m.visual.uv)
     nrm = np.array(m.vertex_normals)
     tex = m.visual.material.baseColorTexture.convert("RGB")
@@ -370,6 +424,34 @@ def build(name, folder, out):
     x = part[e[:, 0]] != part[e[:, 1]]
     for a_, b_ in ((0, 1), (1, 0)): by[comp[e[x][part[e[x, a_]] == 2][:, b_]]] = True
     part[(part == 0) & by[comp] & (size[comp] < 450)] = 2
+
+    # the head is exchangeable. extra: 1 = collar, scarf, neck and wings that stay when it is replaced, 2 = locks on the body that go
+    fr = FRAMES.get(src); extra = np.zeros(n, int)
+    if fr:
+        cn = (p - np.array(fr["o"])) @ np.array(fr["r"]).reshape(3, 3).T / fr["s"]
+        own = OWN[src](cn, cc) if src in OWN else np.zeros(n, bool)
+        if src == "mage": own &= (cn[:, 1] > -1.05) | (cc[:, 2] > 3)                    # lilac dress, cream hair
+        off = (part == 1) & ~own & (cn[:, 1] < np.where(skinlike(cc, REF.get(src, (80, 11, 15)), 2.6), -1.3, -1.05))
+        if src == "nun": off &= (cc[:, 0] > 50) & (np.abs(cn[:, 0]) < 1.3)            # the veil goes with the head
+        if src in ("light", "wraith", "knight", "protector"): off[:] = False          # and so does a hood or a helmet
+        if src == "paladin": off |= (part == 1) & ~own & (np.abs(cn[:, 0]) > 1.5)
+        extra[off] = 1
+        if src == "swordf": extra[(part == 0) & (own | (cc[:, 1] > 12) & (cc[:, 2] > 8) & (cc[:, 0] < 46)) & (cn[:, 1] > -5) & (np.abs(cn[:, 0]) < 1.9)] = 2
+        if src == "nun": extra[(part == 0) & (cc[:, 2] > 19) & (cc[:, 1] < 13) & (cc[:, 0] > 45) & (cn[:, 1] > -4) & (cn[:, 1] < -1) & (np.abs(cn[:, 0]) > .5) & (np.abs(cn[:, 0]) < 3)] = 2
+        if src == "paladin":                              # blonde strands over the shoulders and wings, not skin, feathers or gold
+            blond = (cc[:, 0] > 62) & (cc[:, 2] > 15) & (cc[:, 1] < 14) & (cc[:, 2] > 1.25 * cc[:, 1] + 3) & (mm < .45)
+            print("paladin locks", ((part == 0) & blond).sum(), ((extra == 1) & blond).sum(), np.percentile(cc[own & (part == 1)], [10, 50, 90], axis=0).round(1).tolist())
+            extra[blond & (extra == 1) & (np.abs(cn[:, 0]) > .6)] = 0
+            extra[blond & (part == 0) & (cn[:, 1] > -5.5) & (np.abs(cn[:, 0]) < 4)] = 2
+        for _ in range(8):
+            vote = np.stack([ad @ (extra == k).astype(float) for k in range(3)], 1); vote[np.arange(n), extra] += 1.5
+            extra = vote.argmax(1)
+        extra[(extra == 1) & (part != 1) | (extra == 2) & (part != 0)] = 0
+        for a_ in (1, 2):                                 # small scraps follow what surrounds them
+            o = (extra[e[:, 0]] == a_) & (extra[e[:, 1]] == a_) & (part[e[:, 0]] == part[e[:, 1]])
+            _, comp = connected_components(_coo((np.ones(o.sum()), (e[o, 0], e[o, 1])), shape=(n, n)), directed=False)
+            k_ = (extra == a_) & (np.bincount(comp)[comp] < 40) & (part < 2)
+            extra[k_] = 0
 
     # ---- skin weights
     names = [b for b in list(NEXT) if b != "Head"] + ["L_ToeBase", "R_ToeBase"]
@@ -415,6 +497,11 @@ def build(name, folder, out):
         arm = np.minimum.reduce([seg_dist(p, J["L_" + a], J["L_" + b])[0] for a, b in (("UpperArm", "LowerArm"), ("LowerArm", "Hand"), ("Hand", "Tip"))])
         rib = np.clip(cfg["ribbon"](p), 0, 1) * (arm > .045) * (part == 0)
         W[rib > 0] = 0; W[rib > 0, I("UpperChest")] = 1
+    if "cape" in cfg:                                # a cape hangs from the chest, with its light border
+        red = cfg["cape"](p, cc) & (part == 0)
+        for _ in range(7): red |= (ad @ red.astype(float) > 0) & (part == 0) & (cc[:, 2] > 7)
+        k_ = np.clip((.80 - p[:, 1]) / .5, .02, 1); rib = np.where(red, np.maximum(rib, k_), rib); W[red] = 0; W[red, I("UpperChest")] = 1
+        pin_cape = red
     pinned = np.full(n, -1)
     for where, bone, kind in cfg.get("pin", []):      # stiff things: wings, a scabbard
         pinned[where(p) & (part != 2) & ((cc[:, 0] > 70) & (np.abs(cc[:, 2]) < 16) if kind == "white" else True)] = I(bone)
@@ -455,6 +542,28 @@ def build(name, folder, out):
     L, a, b = cc.T
     skin = np.clip((L - 52) / 10, 0, 1) * np.clip((a - 1) / 4, 0, 1) * np.clip((24 - a) / 4, 0, 1) * np.clip((b - 3) / 4, 0, 1) * np.clip((34 - b) / 6, 0, 1)
 
+    if src == "mage": skin = skin * ((cn[:, 1] > -1.8) & (np.abs(cn[:, 0]) < .5) | (seg_dist(p, J["L_Hand"], J["L_Tip"])[0] < .05) | (seg_dist(p, J["R_Hand"], J["R_Tip"])[0] < .05))      # the pale dress looks like skin
+    if src == "durn": skin = np.maximum(skin, np.clip((a - 17) / 5, 0, 1) * np.clip((L - 18) / 8, 0, 1) * np.clip((b - 2) / 4, 0, 1))     # red arms
+    # ---- hair, skin and ears of its own head
+    hairw, earw = np.zeros(n), np.zeros(n)
+    if fr and src in OWN:
+        hw = (OWN[src](cn, cc) & (part == 1)).astype(float)
+        fs = (part == 1) & (hw < .5) & skinlike(cc, REF[src], 2.6) & (np.abs(cn[:, 0]) < 1.1) & (cn[:, 1] > -1.5) & (cn[:, 1] < .95) & ~(eyes(cn) & ~skinlike(cc, REF[src], 1.3))
+        fs = fs.astype(float)
+        if src == "durn": fs = (part == 1) * np.clip((cc[:, 1] - 12) / 7, 0, 1) * ((cn[:, 1] > -.75) & (cn[:, 1] < .4) & (cn[:, 2] > -1.5) & ~((cc[:, 2] > 36) & (cc[:, 0] > 40)))
+        if src == "mage":
+            # pointed ears lie along a line from the temple to the tip under the hat
+            x_ = np.abs(cn[:, 0]); c_ = np.column_stack([x_, cn[:, 1:]]); a_, b_ = EAR_AXIS; ax_ = b_ - a_; len_ = np.linalg.norm(ax_); ax_ = ax_ / len_
+            t_ = (c_ - a_) @ ax_ / len_; d_ = np.linalg.norm(c_ - a_ - np.clip(t_, 0, 1.15)[:, None] * ax_ * len_, axis=1)
+            earw = ((part == 1) & (t_ > 0) & (t_ < 1.3) & (d_ < .34 - .20 * t_) & (cc[:, 1] < 21) & (cc[:, 2] > -1)).astype(float)
+            # human ears: the same ear pushed back to a short stub between the hair
+            new_ = a_ + (t_ * .10)[:, None] * ax_ * len_ + (c_ - a_ - t_[:, None] * ax_ * len_) * .75; new_[:, 0] *= np.sign(cn[:, 0])
+            rnd = [np.where(earw[:, None] > .5, np.array(fr["o"]) + (new_ @ np.array(fr["r"]).reshape(3, 3)) * fr["s"], p)]
+            hw *= earw < .5; fs = np.maximum(fs, earw)
+        if src == "mage": hw = np.maximum(hw, (cc[:, 2] > 2.5) & (cc[:, 1] < 13) & (cc[:, 0] > 15) & (cn[:, 1] < -1) & (np.abs(cn[:, 0]) < 4) & (cn[:, 1] > -11) & ((np.abs(cn[:, 0]) > .75) | (cn[:, 2] < -1.3)))       # her hair hangs down to the waist
+        for _ in range(2): hw, fs = .5 * hw + .5 * (D @ hw), .5 * fs + .5 * (D @ fs)
+        hairw = hw; skin = np.where(part == 1, fs, skin)
+
     bones = names + ["Head"]
     if cfg.get("fingers"):
         for s in "LR":
@@ -472,10 +581,24 @@ def build(name, folder, out):
     # ---- write: four weights per vertex, parts as separate surfaces
     W = W[inv]; top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
     fp = np.array([np.bincount(part[t], minlength=3).argmax() for t in q])
+    fx = np.array([(extra[t] > 0).sum() > 1 and extra[t].max() for t in q], int)
     f, fp, more = patch(v, uv, col, W, inv, q, f, fp)
     if more:
         v, nrm, uv = np.vstack([v, more["v"]]), np.vstack([nrm, more["n"]]), np.vstack([uv, more["uv"]])
         W = np.vstack([W, more["w"]]); top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
+    rest = v.copy()
+    if "shape" in cfg:
+        v, J = reshape(v, W, bones, J, cfg["shape"])
+        _, iv = np.unique(np.round(rest * 20000).astype(int), axis=0, return_inverse=True); iv = iv.ravel()
+        for X in (rest, v):
+            g = np.cross(X[f[:, 1]] - X[f[:, 0]], X[f[:, 2]] - X[f[:, 0]]); N_ = np.zeros((iv.max() + 1, 3))
+            for c_ in range(3):
+                for j_ in range(3): np.add.at(N_[:, j_], iv[f[:, c_]], g[:, j_])
+            N_ = (N_ / np.maximum(np.linalg.norm(N_, axis=1, keepdims=True), 1e-12))[iv]
+            if X is rest: N0 = N_
+        nrm = nrm + (N_ - N0); nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)      # only the change, the sculpted detail stays
+        low_ = min(v[:, 1].min(), 0); v[:, 1] -= low_
+        for b_ in J: J[b_] = J[b_] - np.array([0, low_, 0])
     rot = {}
     for bn in bones:
         k = bn.split("_")[-1]; sd = -1 if bn[0] == "R" else 1
@@ -484,29 +607,36 @@ def build(name, folder, out):
         elif k.startswith("Middle"): rot[bn] = rot[bn[0] + "_Hand"]
         else: rot[bn] = np.eye(3)
     info = {"sex": cfg["sex"], "bones": [], "parts": []}
+    if fr:                                           # the frame of the face follows the head
+        hk = cfg.get("shape", {}).get("Head", (1, 1))[0]; J0 = np.array(CFG[src]["j"]["Head"], float)
+        info["face"] = {"o": [round(float(x), 5) for x in J["Head"] + hk * (np.array(fr["o"]) - J0)], "r": fr["r"], "s": round(fr["s"] * hk, 5), "eye": fr.get("eye"), "mouth": fr.get("mouth")}
     for bn in bones:
         o = J[bn]
         par = PARENT.get(bn)
         loc = rot[par].T @ (o - J[par]) if par else o
         info["bones"].append({"n": B + (bn if "_" in bn else "C_" + bn), "at": [round(float(x), 5) for x in loc], "p": [round(float(x), 5) for x in o],
                               "r": [round(float(x), 6) for x in rot[bn].T.ravel()]})     # columns of the basis
-    raw = bytearray()
-    sw = sway[inv]; sk = skin[inv] * (part[inv] == 0)
-    if more: sw, sk = np.r_[sw, np.zeros(len(more["v"]))], np.r_[sk, more["skin"] * 0]
-    for k, nm in ((0, "body"), (1, "head")):
-        fk = f[fp == k]
+    raw = bytearray(); CFG.setdefault(name, cfg)
+    sw = sway[inv]; sk = skin[inv] * ((part[inv] == 0) | (fr is not None)); hr, er = hairw[inv], earw[inv]
+    if more: sw, sk = np.r_[sw, np.zeros(len(more["v"]))], np.r_[sk, more["skin"] * 0]; hr, er = [np.r_[x, np.zeros(len(more["v"]))] for x in (hr, er)]
+    fx = np.r_[fx, np.zeros(len(f) - len(fx), int)]
+    for k, x_, nm in ((0, 0, "body"), (1, 0, "head"), (1, 1, "collar"), (0, 2, "locks")):
+        fk = f[(fp == k) & (fx == x_)]
         if not len(fk): continue
         us, ni = np.unique(fk, return_inverse=True)
         info["parts"].append({"n": nm, "v": len(us), "i": int(ni.size), "at": len(raw)})
+        if nm == "head" and er[us].any():
+            w_ = np.where(er[us] > .5)[0]
+            info["round"] = {"i": w_.tolist(), "p": [round(float(x), 5) for x in rnd[0][inv[us[w_]]].ravel()]}
         raw += v[us].astype("<f4").tobytes() + nrm[us].astype("<f4").tobytes() + np.column_stack([uv[us, 0], 1 - uv[us, 1]]).astype("<f4").tobytes()
-        raw += (np.column_stack([sw[us], sk[us]]) * 255).astype("u1").tobytes() + top[us].astype("u1").tobytes() + np.round(tw[us] * 255).astype("u1").tobytes()
+        raw += (np.column_stack([sw[us], sk[us], hr[us], er[us]]) * 255).astype("u1").tobytes() + top[us].astype("u1").tobytes() + np.round(tw[us] * 255).astype("u1").tobytes()
         raw += ni.reshape(-1, 3)[:, [0, 2, 1]].astype("<u4").tobytes()        # Godot: clockwise = front
     import gzip
     os.makedirs(out, exist_ok=True)
     open(f"{out}/{name}.cos", "wb").write(gzip.compress(bytes(raw), 9, mtime=0)); info["size"] = len(raw)
     json.dump(info, open(f"{out}/{name}.json", "w"), separators=(",", ":"))
     mt = m.visual.material
-    tex = match_skin(tex, uv[:len(inv)], v, f[(f < len(inv)).all(1)], fp[(f < len(inv)).all(1)], J["Head"], name, cfg.get("tone", (1, 1, 1)))
+    if not cfg.get("own_face"): tex = match_skin(tex, uv[:len(inv)], v, f[(f < len(inv)).all(1)], fp[(f < len(inv)).all(1)], J["Head"], name, cfg.get("tone", (1, 1, 1)))
     if cfg.get("blue"):                              # a white cape: the generator left grey and blue paint on its back
         from PIL import ImageDraw
         im = Image.new("L", tex.size, 0); dr = ImageDraw.Draw(im); P_ = np.column_stack([uv[:, 0] * tex.width, (1 - uv[:, 1]) * tex.height])
@@ -518,6 +648,21 @@ def build(name, folder, out):
         white = np.clip(172 + (q_[..., :1] - 50) * .5, 158, 200) * np.array([1, .985, .96])
         tex = Image.fromarray(np.where(((np.asarray(im) > 0) & plain)[..., None], white, t_).astype("u1"))
     if "lift" in cfg: tex = Image.fromarray(((np.asarray(tex, float) / 255) ** (1 / cfg["lift"]) * 255).astype("u1"))      # very dark textures
+    T_ = np.asarray(tex, float); at = (np.clip(((1 - uv[:, 1]) * T_.shape[0]).astype(int) % T_.shape[0], 0, None), np.clip((uv[:, 0] * T_.shape[1]).astype(int) % T_.shape[1], 0, None))
+    for key, w_ in (("skin", sk), ("hair", hr)):
+        k_ = w_ > .8
+        if key == "skin" and (k_[:len(inv)] & (part[inv] == 0)).sum() > 300: k_[:len(inv)] &= part[inv] == 0
+        if key == "skin" and (src in OWN or src == "light") and src != "durn":          # brown leather on the body also looks like skin: look at the face
+            c_ = cn[inv]; ck = (c_[:, 2] > -1.0) & (np.abs(c_[:, 0]) < .6) & (c_[:, 1] < (.6 if src in OWN else -.15)) & (c_[:, 1] > -.8)
+            k_ = np.zeros(len(uv), bool); k_[:len(inv)] = ck & (hr[:len(inv)] < .2) & (part[inv] == 1) & ((sk[:len(inv)] > .8) | (src == "light"))
+        if k_.sum() > 30: info[key] = [round(float(x) / 255, 4) for x in np.percentile(T_[at][k_], 75 if src == "light" else 50, axis=0)]
+    if fr:                                           # skin of the body next to the face: the face takes this colour
+        k_ = np.zeros(len(uv), bool); c_ = cn[inv]; k_[:len(inv)] = (part[inv] == 0) & (sk[:len(inv)] > .8) & (c_[:, 1] > -4.5) & (np.abs(c_[:, 0]) < 1.6) & skinlike(col, REF.get(src, (80, 11, 15)), 3.)
+        if k_.sum() > 40 and src in OWN and not cfg.get("own_face"): info["body"] = [round(float(x) / 255, 4) for x in np.median(T_[at][k_], 0)]
+        print(name, "skin", info.get("skin"), info.get("body"))
+    json.dump(info, open(f"{out}/{name}.json", "w"), separators=(",", ":"))
+    if src != name:                                  # shares the pictures of the first figure
+        print(name, "from", src, [(fp == i).sum() for i in range(3)]); return
     tex.resize((2048, 2048), Image.LANCZOS).save(f"{out}/{name}_a.webp", quality=88)
     nt, orm = mt.normalTexture.convert("RGB").resize((1024, 1024), Image.LANCZOS), mt.metallicRoughnessTexture.convert("RGB").resize((1024, 1024), Image.LANCZOS)
     N, O = np.asarray(nt), np.asarray(orm)

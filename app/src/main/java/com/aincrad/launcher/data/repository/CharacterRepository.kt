@@ -220,17 +220,15 @@ class CharacterRepository(context: Context) {
         }
         return ok
     }
-    private val activeSlot = MutableStateFlow(0)
     private val slotKey = intPreferencesKey("active_slot")
+
+    /** Slot aktif dibaca sebelum repositori dipakai: bila proses baru hidup, slot 0 tidak boleh terpakai sesaat. */
+    private val activeSlot = MutableStateFlow(
+        runCatching { kotlinx.coroutines.runBlocking(Dispatchers.IO) { ctx.slotStore.data.first()[slotKey] } }.getOrNull()?.coerceIn(0, SLOT_COUNT - 1) ?: 0,
+    )
 
     /** DataStore milik slot karakter yang sedang aktif. */
     private val store: DataStore<Preferences> get() = stores[activeSlot.value]
-
-    init {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            activeSlot.value = (ctx.slotStore.data.first()[slotKey] ?: 0).coerceIn(0, SLOT_COUNT - 1)
-        }
-    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val character: Flow<CharacterState> = activeSlot.flatMapLatest { slot ->
@@ -1604,6 +1602,7 @@ class CharacterRepository(context: Context) {
             prefs[KEY_BODY] = look.body.name
             prefs[KEY_BODY_HEIGHT] = look.bodyHeight.name
             prefs[KEY_BEARD] = look.beard.name
+            prefs[KEY_REAL] = look.real
             prefs[KEY_CLOTHES] = "${look.top.name},${look.bottom.name},${look.bottomColor}"
             prefs[KEY_CREATED] = true
         }
@@ -1701,6 +1700,7 @@ class CharacterRepository(context: Context) {
                 beard = com.aincrad.launcher.domain.model.Beard.entries.firstOrNull { it.name == prefs[KEY_BEARD] } ?: com.aincrad.launcher.domain.model.Beard.NONE,
                 top = com.aincrad.launcher.domain.model.TopStyle.entries.firstOrNull { it.name == prefs[KEY_CLOTHES]?.split(",")?.getOrNull(0) } ?: com.aincrad.launcher.domain.model.TopStyle.DEFAULT,
                 bottom = com.aincrad.launcher.domain.model.BottomStyle.entries.firstOrNull { it.name == prefs[KEY_CLOTHES]?.split(",")?.getOrNull(1) } ?: com.aincrad.launcher.domain.model.BottomStyle.DEFAULT,
+                real = prefs[KEY_REAL].orEmpty(),
                 bottomColor = prefs[KEY_CLOTHES]?.split(",")?.getOrNull(2)?.toIntOrNull() ?: -1,
             ),
             hasCreatedCharacter = prefs[KEY_CREATED] ?: false,
@@ -1874,6 +1874,7 @@ class CharacterRepository(context: Context) {
         val KEY_BODY = stringPreferencesKey("body_type")
         val KEY_BODY_HEIGHT = stringPreferencesKey("body_height")
         val KEY_BEARD = stringPreferencesKey("beard")
+        val KEY_REAL = stringPreferencesKey("real_look")
         val KEY_CLOTHES = stringPreferencesKey("clothes")
         val KEY_MOUNT = stringPreferencesKey("active_mount")
         val KEY_CLASS_RANK = intPreferencesKey("class_rank")

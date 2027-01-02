@@ -48,6 +48,8 @@ import com.aincrad.launcher.domain.model.CharClass
 import com.aincrad.launcher.domain.model.Gender
 import com.aincrad.launcher.domain.model.Race
 import com.aincrad.launcher.domain.model.StatType
+import com.aincrad.launcher.domain.model.allowedFor
+import com.aincrad.launcher.domain.model.racesFor
 import com.aincrad.launcher.ui.components.SaoAvatarPortrait
 import com.aincrad.launcher.ui.components.displayName
 import com.aincrad.launcher.ui.i18n.Text
@@ -77,6 +79,8 @@ fun SaoCharacterCreator(
     initial: AvatarLook,
     playerName: String,
     onConfirm: (AvatarLook, String) -> Unit,
+    onEdit3d: (AvatarLook, String) -> Unit,
+    edited: Boolean,
     onCancel: () -> Unit,
     onPlaySound: (SaoSfx) -> Unit,
 ) {
@@ -84,19 +88,22 @@ fun SaoCharacterCreator(
     var name by remember { mutableStateOf(playerName) }
     fun update(f: (AvatarLook) -> AvatarLook) {
         onPlaySound(SaoSfx.CLICK)
-        look = f(look)
+        // ras yang tidak cocok dengan class barunya kembali ke Human
+        look = f(look).let { if (it.race.allowedFor(it.charClass)) it else it.copy(race = Race.HUMAN) }
     }
     HallBackdrop {
         Char3dStage(
             look.charClass,
             Modifier.fillMaxSize(),
-            own = null,
+            own = if (edited && look == initial) "preview" else null,
             centerX = 0.47f,
             fill = 1.02f,
             glow = HallGold,
             sex = look.gender,
+            race = look.race,
             fallback = { SaoAvatarPortrait(look, 160.dp, accent = HallGold) },
         )
+        HallVeil()
         // ---- kiri: class
         Column(
             Modifier.align(Alignment.CenterStart).fillMaxHeight().width(226.dp).statusBarsPadding().navigationBarsPadding().padding(start = 22.dp, top = 12.dp, bottom = 10.dp),
@@ -115,8 +122,11 @@ fun SaoCharacterCreator(
         Column(
             Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(296.dp).statusBarsPadding().navigationBarsPadding().imePadding().padding(end = 22.dp, top = 12.dp, bottom = 12.dp),
         ) {
+            // baris atas sejajar tombol tutup; isi yang digulung tidak pernah lewat di bawahnya
+            Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.CenterStart) {
+                Text(look.charClass.label, style = SaoTypography.hudClock.copy(fontSize = 30.sp, letterSpacing = 0.5.sp), color = HallGold, modifier = Modifier.padding(end = 48.dp), maxLines = 1)
+            }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Text(look.charClass.label, style = SaoTypography.hudClock.copy(fontSize = 30.sp, letterSpacing = 0.5.sp), color = HallGold, modifier = Modifier.padding(end = 48.dp))
                 Text(look.charClass.description, style = SaoTypography.dialogBody.copy(fontSize = 14.sp, lineHeight = 18.sp), color = HallText)
                 Spacer(Modifier.height(8.dp))
                 look.charClass.rating().chunked(2).forEach { pair ->
@@ -137,7 +147,7 @@ fun SaoCharacterCreator(
                     Gender.entries.forEach { g -> Pick(g.label, g == look.gender, Modifier.weight(1f)) { update { it.copy(gender = g) } } }
                 }
                 Head("Ras")
-                Race.entries.chunked(3).forEach { row ->
+                racesFor(look.charClass).chunked(3).forEach { row ->
                     Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { r -> Pick(r.label, r == look.race, Modifier.weight(1f)) { update { it.copy(race = r) } } }
                     }
@@ -152,6 +162,8 @@ fun SaoCharacterCreator(
                 Spacer(Modifier.height(8.dp))
             }
             Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth()) { HallGhost("Atur rambut, wajah, warna") { onPlaySound(SaoSfx.CLICK); onEdit3d(look, name.trim().ifBlank { playerName }) } }
+            Spacer(Modifier.height(6.dp))
             HallButton("BUAT KARAKTER", Modifier.fillMaxWidth()) { onPlaySound(SaoSfx.ALERT); onConfirm(look, name.trim().ifBlank { playerName }) }
         }
     }

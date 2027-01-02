@@ -36,10 +36,16 @@ open class Sao3DActivity : FragmentActivity(), GodotHost {
         super.onCreate(savedInstanceState)
         session = intent?.getStringExtra(World3dLink.EXTRA_SESSION) ?: "{}"
         // dibuka lagi dari daftar aplikasi terkini setelah prosesnya diakhiri sistem: lanjut di titik terakhir
-        if (lockLandscape && savedInstanceState != null) World3dLink.live(this)?.let { spot ->
-            session = runCatching {
-                org.json.JSONObject(session).put("area", spot.optString("area")).put("resume", spot).toString()
-            }.getOrDefault(session)
+        if (lockLandscape && savedInstanceState != null) {
+            val own = runCatching { org.json.JSONObject(session) }.getOrDefault(org.json.JSONObject())
+            val spot = World3dLink.live(this)
+            if (spot == null || spot.optInt("slot", -1) != own.optInt("slot", 0)) {
+                // dunia itu sudah ditutup (misalnya karakter lain dipilih): masuk lagi lewat launcher
+                startActivity(android.content.Intent(this, com.aincrad.launcher.MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                finishAndRemoveTask()
+                return
+            }
+            session = own.put("area", spot.optString("area")).put("resume", spot).toString()
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)

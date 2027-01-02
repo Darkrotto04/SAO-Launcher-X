@@ -31,13 +31,11 @@ func _ready() -> void:
 	e.ambient_light_color = Color(0.75, 0.8, 0.95)
 	e.ambient_light_energy = 0.9
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.glow_enabled = true
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-40), deg_to_rad(30), 0)
-	sun.light_energy = 1.3
-	sun.shadow_enabled = true
+	sun.light_energy = 1.2
 	add_child(sun)
 	var rim := DirectionalLight3D.new()
 	rim.rotation = Vector3(deg_to_rad(-10), deg_to_rad(200), 0)

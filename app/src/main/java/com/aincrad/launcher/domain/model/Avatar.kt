@@ -41,6 +41,15 @@ enum class Race(
     ),
 }
 
+/** Ras yang bisa dipilih: Dwarf hanya untuk Knight. Angel tidak lagi dipilih (data lama tetap terbaca). */
+fun Race.allowedFor(cls: CharClass): Boolean = when (this) {
+    Race.ANGEL -> false
+    Race.DWARF -> cls == CharClass.KNIGHT
+    else -> true
+}
+
+fun racesFor(cls: CharClass): List<Race> = Race.entries.filter { it.allowedFor(cls) }
+
 /** Class karakter: bonus stat + Sword Skill unik. */
 enum class CharClass(
     val label: String,
@@ -119,13 +128,14 @@ object AvatarPalette {
     val hair = listOf(
         0xFF1C1C22, 0xFF5D3A1A, 0xFFE8C66A, 0xFFC9CED6,
         0xFFB3261E, 0xFF2F6FD6, 0xFFF48FB1, 0xFF2E7D32,
+        0xFFF2F0EE, 0xFF9A6B3C, 0xFF6A3FA0, 0xFF12807A, 0xFF5B1020, 0xFF3C4A63,
     )
     val outfit = listOf(
         0xFF22262E, 0xFF1E3A6B, 0xFF8E1B1B, 0xFF2E5E3A,
         0xFFE8E8EC, 0xFF5B2A86, 0xFFB8860B, 0xFF00838F,
     )
-    val skin = listOf(0xFFFFE3CF, 0xFFF1C27D, 0xFFC68642, 0xFF8D5524)
-    val eyes = listOf(0xFF2E7BE0, 0xFF2BB3A0, 0xFF8D5524, 0xFFC2185B, 0xFF7E57C2, 0xFFF9A825)
+    val skin = listOf(0xFFFFE3CF, 0xFFF1C27D, 0xFFC68642, 0xFF8D5524, 0xFFF6D3B8, 0xFFDDA27A, 0xFF5C3A24)
+    val eyes = listOf(0xFF2E7BE0, 0xFF2BB3A0, 0xFF8D5524, 0xFFC2185B, 0xFF7E57C2, 0xFFF9A825, 0xFFC62828, 0xFF43A047, 0xFF546E7A)
 }
 
 @Immutable
@@ -148,6 +158,11 @@ data class AvatarLook(
     val bottom: BottomStyle = BottomStyle.DEFAULT,
     /** Warna bawahan (indeks [AvatarPalette.outfit]); -1 = menyesuaikan warna atasan. */
     val bottomColor: Int = -1,
+    /**
+     * Pilihan untuk model realistis 3D: "h=<rambut>;f=<wajah>;e=<telinga>;c=<huruf pilihan>"
+     * (lihat `choices` di godot/scripts/costume.gd). Kosong = kepala dan warna bawaan model.
+     */
+    val real: String = "",
     /** Khusus Mage: false = topi penyihir, true = jubah bertudung. */
     val mageHood: Boolean = false,
     /**

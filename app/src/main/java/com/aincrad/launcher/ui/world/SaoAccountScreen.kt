@@ -80,6 +80,16 @@ internal fun HallBackdrop(content: @Composable BoxScope.() -> Unit) {
     }
 }
 
+/** Tirai gelap di atas model 3D pada kedua panel: tulisan tetap terbaca walau model diperbesar. */
+@Composable
+internal fun HallVeil() {
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.horizontalGradient(0f to Color(0xE60C0F1A), 0.22f to Color(0xD90C0F1A), 0.33f to Color(0x000C0F1A), 0.62f to Color(0x000C0F1A), 0.72f to Color(0xD90C0F1A), 1f to Color(0xE60C0F1A)),
+        ),
+    )
+}
+
 /** Tombol utama berwarna emas. */
 @Composable
 internal fun HallButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -151,6 +161,7 @@ internal fun SaoAccountScreen(
                 fallback = { SaoAvatarPortrait(chosen.look, 160.dp, accent = HallGold) },
             )
         }
+        if (chosen != null) HallVeil()
         // ---- kiri: daftar karakter
         Column(
             Modifier.align(Alignment.CenterStart).fillMaxHeight().width(250.dp).statusBarsPadding().navigationBarsPadding().padding(start = 22.dp, top = 14.dp, bottom = 14.dp),

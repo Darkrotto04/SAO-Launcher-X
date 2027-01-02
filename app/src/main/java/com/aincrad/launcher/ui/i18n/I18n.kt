@@ -3957,6 +3957,7 @@ object L {
         m["Jangkauan"] = "Range"
         m["Kesulitan"] = "Difficulty"
         m["Jenis kelamin"] = "Gender"
+        m["Atur rambut, wajah, warna"] = "Edit hair, face, colours"
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

@@ -246,6 +246,8 @@ fun SaoWorldScreen(
                     initial = state.draftLook ?: character.look,
                     playerName = state.draftName ?: playerName,
                     onConfirm = actions::saveAvatar,
+                    onEdit3d = actions::worldPreview3D,
+                    edited = state.draftLook != null,
                     onCancel = actions::cancelCreate,
                     onPlaySound = sound,
                 )

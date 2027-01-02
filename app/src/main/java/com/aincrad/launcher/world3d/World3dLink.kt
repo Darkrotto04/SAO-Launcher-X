@@ -11,21 +11,35 @@ import java.io.File
  * - Sesi (karakter, area, grafis, bahasa, gerbang terkunci) dikirim lewat extra Intent sebagai JSON.
  * - Hasil kembali lewat file di filesDir, karena kedua proses tidak berbagi memori:
  *   [PENDING] = satu baris JSON per monster yang dikalahkan, [EXIT] = tujuan saat keluar.
+ * - Laporan dipisah per slot karakter, jadi laporan satu karakter tidak pernah masuk ke karakter lain.
  * - Proses utama mengganti nama [PENDING] dulu sebelum membaca, jadi baris yang ditulis
  *   proses 3D sesudahnya masuk ke file baru dan tidak hilang.
  */
 object World3dLink {
     const val EXTRA_SESSION = "sao3d_session"
-    private const val PENDING = "world3d_pending.jsonl"
+    private const val PENDING = "world3d_pending"
     private const val EXIT = "world3d_exit.json"
 
     fun launch(context: Context, session: JSONObject) {
         // SINGLE_TOP: bila dunia 3D masih hidup (kembali dari layanan NPC), Activity yang sama
         // menerima sesi baru lewat onNewIntent dan tidak memuat ulang dunia.
+        // Selain itu (login, ganti karakter, editor tampilan) dunia lama ditutup dulu: dunia yang masih hidup
+        // memegang model dan data karakter sebelumnya.
+        val resume = session.has("resume")
+        if (!resume) stop(context)
         val intent = Intent(context, Sao3DActivity::class.java)
             .putExtra(EXTRA_SESSION, session.toString())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (resume) Intent.FLAG_ACTIVITY_SINGLE_TOP else Intent.FLAG_ACTIVITY_CLEAR_TASK)
         context.startActivity(intent)
+    }
+
+    /** Akhiri dunia 3D yang masih hidup di latar; progresnya sudah tercatat lewat [appendKill]. */
+    fun stop(context: Context) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        am.appTasks.filter { it.taskInfo?.baseIntent?.component?.className == Sao3DActivity::class.java.name }.forEach { it.finishAndRemoveTask() }
+        am.runningAppProcesses.orEmpty().filter { it.processName == context.packageName + ":world3d" }
+            .forEach { android.os.Process.killProcess(it.pid) }
+        clearLive(context)
     }
 
     /** Potret ulang model akun di proses terpisah (lihat [Sao3DBakeActivity]). */
@@ -39,11 +53,13 @@ object World3dLink {
 
     /** Dipanggil dari proses 3D (thread Godot): tambahkan satu laporan kill. */
     @Synchronized
-    fun appendKill(context: Context, json: String) {
+    fun appendKill(context: Context, slot: Int, json: String) {
         runCatching {
-            File(context.filesDir, PENDING).appendText(JSONObject(json).toString() + "\n")
+            File(context.filesDir, pendingName(slot)).appendText(JSONObject(json).toString() + "\n")
         }
     }
+
+    private fun pendingName(slot: Int) = "${PENDING}_$slot.jsonl"
 
     /** Dipanggil dari proses 3D saat pemain keluar. */
     fun writeExit(context: Context, json: String) {
@@ -54,13 +70,15 @@ object World3dLink {
         }
     }
 
-    /** Ambil (dan hapus) laporan dunia 3D yang belum diproses, urut sesuai kejadiannya. */
-    fun consumeEvents(context: Context): List<JSONObject> {
+    /** Ambil (dan hapus) laporan dunia 3D karakter [slot] yang belum diproses, urut sesuai kejadiannya. */
+    fun consumeEvents(context: Context, slot: Int): List<JSONObject> {
         val dir = context.filesDir
         val out = mutableListOf<JSONObject>()
-        val work = File(dir, "$PENDING.work")
+        // berkas bersama dari versi sampai 1.0.193
+        File(dir, "$PENDING.jsonl").let { old -> if (old.exists() && !File(dir, pendingName(slot)).exists()) old.renameTo(File(dir, pendingName(slot))) }
+        val work = File(dir, pendingName(slot) + ".work")
         // sisa proses yang terhenti di tengah jalan ikut dibaca lebih dulu
-        if (!work.exists() && !File(dir, PENDING).renameTo(work)) return out
+        if (!work.exists() && !File(dir, pendingName(slot)).renameTo(work)) return out
         runCatching {
             work.readLines().forEach { line -> if (line.isNotBlank()) runCatching { out += JSONObject(line) } }
         }
@@ -81,7 +99,7 @@ object World3dLink {
      * Titik terakhir pemain di dunia 3D ({"slot", "area", "x", "y", "z", "yaw", "hp", "mp"}), ditulis berkala dan saat diminimalkan.
      * Berkas ini hanya ada selama pemain belum KELUAR, jadi membuka dunia lagi langsung melanjutkan tanpa layar login.
      */
-    private fun liveFile(context: Context) = File(context.filesDir, "world3d_live.json")
+    private fun liveFile(context: Context) = File(context.filesDir, "world3d_spot.json")
     private const val LIVE_HOURS = 24
 
     fun writeLive(context: Context, json: String) {

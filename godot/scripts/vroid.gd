@@ -300,6 +300,10 @@ func _forge(mi: MeshInstance3D, id: String, rarity: String, icon := "") -> void:
 		mi.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.10 / ARM_UNIT))
 	else:
 		mi.transform = Transform3D.IDENTITY
+	mi.set_meta("low", float(SIG_LOW.get(form, 0.0)))
+
+## Pedang khas: titik asalnya di pelindung, bukan di ujung bawah gagang seperti pedang besar lain.
+const SIG_LOW := {"Sig_Abyssal": 0.27 / ARM_UNIT}
 
 ## Dipanggil saat perlengkapan berubah: {"WEAPON": [id, kelangkaan], "SHIELD": [...]}.
 func set_arms(eq: Dictionary) -> void:
@@ -533,8 +537,8 @@ func apply_look(lk: Dictionary) -> void:
 	_make_beard(str(lk.get("beard", "NONE")) if not female else "NONE", hair)
 	_push_shapes(0.0)
 	_retarget()
-	if not _gear_args.is_empty() and not _armor_sig.ends_with("|" + body_type):
-		callv("set_gear", _gear_args)      # zirah dipotong ulang mengikuti badan baru
+	if not _gear_args.is_empty() and (not _armor_sig.ends_with("|" + body_type) or not _costume.is_empty()):
+		callv("set_gear", _gear_args)      # zirah dan model realistis mengikuti tampilan baru
 
 const Outfit = preload("res://scripts/outfit.gd")
 var _clothes: Array = []
@@ -868,7 +872,7 @@ func _wear(c: Dictionary) -> void:
 	# tidak pernah silang jenis kelamin, apa pun yang tersimpan
 	if id != "" and (not Costume.has(id) or Costume.LIST[id]["sex"] != ("FEMALE" if str(look.get("gender", "MALE")) == "FEMALE" else "MALE")):
 		id = ""
-	var sig := "" if id == "" else "%s|%s" % [id, _built]
+	var sig := "" if id == "" else "%s|%s|%s" % [id, _built, [look.get("race"), look.get("real"), look.get("hair"), look.get("skin"), look.get("eye"), look.get("face"), look.get("eyeStyle"), look.get("expression")]]
 	if sig != _costume_sig:
 		_costume_sig = sig
 		for n in _costume.get("nodes", []):
@@ -880,7 +884,7 @@ func _wear(c: Dictionary) -> void:
 			sk.set_bone_pose_position(i, sk.get_bone_rest(i).origin)
 		_set_shoulders()
 		if id != "":
-			_costume = Costume.put(sk, id)
+			_costume = Costume.put(sk, id, look)
 			if not _costume.is_empty():
 				_costume["id"] = id
 	_feet_rest()
@@ -978,8 +982,8 @@ func _process(delta: float) -> void:
 		(m as ShaderMaterial).set_shader_parameter("lean", _lean)
 	if cape:
 		(cape.get_meta("look_mat") as ShaderMaterial).set_shader_parameter("lean", _lean)
-	if _costume.has("mat"):
-		(_costume["mat"] as ShaderMaterial).set_shader_parameter("lean", _lean)
+	for cm in _costume.get("mats", []):
+		(cm as ShaderMaterial).set_shader_parameter("lean", _lean)
 	_push_shapes(delta)
 
 ## Senjata di punggung: 0 = di tangan, 1 = di punggung. [stowed] = selalu disimpan (duduk di gondola).
@@ -1147,6 +1151,7 @@ func _retarget() -> void:
 	_ride_act = move_toward(_ride_act, 1.0 if astride > 0.5 and (now.contains("Attack") or now.contains("Block") or now.contains("Spell") or now.contains("Shoot") or now.contains("Hit")) else 0.0, 0.14)
 	var grip_r := _holding(slot_r) and sheath < 0.5
 	var grip_l := _holding(slot_l) and sheath < 0.5
+	_carry = show_arms and grip_r and astride < 0.1 and _heavy(_item(slot_r))
 	for i in _pairs.size():
 		var pr: Array = _pairs[i]
 		var q: Quaternion = src.get_bone_global_pose(pr[1]).basis.get_rotation_quaternion() * (pr[2] as Quaternion)
@@ -1154,6 +1159,8 @@ func _retarget() -> void:
 			q = q.slerp(src.get_bone_global_pose(pr[3]).basis.get_rotation_quaternion() * (pr[4] as Quaternion), float(pr[5]))
 		if i in ARMS:
 			q = _relax(i, q, calm)
+		if _carry and i >= 11 and i <= 13:
+			q = _carry_goal(i)
 		if astride > 0.0:
 			# tulang 0-1 pinggul, 2-5 dada dan kepala, 6-13 lengan, 14+ kaki
 			var hold := 1.0 if i < 2 or i > 13 else 1.0 - _ride_act * (0.55 if i < 6 else 1.0)
@@ -1210,7 +1217,7 @@ func _retarget() -> void:
 	# pedang besar: saat tidak diayunkan dua tangan, tangan kanan menggenggam tepat di bawah pelindung
 	for c in slot_r.get_children():
 		if c.name == "2H_Sword":
-			(c as Node3D).position = Vector3(0, -float(LEFT_GRIP["2H_Sword"]) * 1.25 * (1.0 - _two), 0)
+			(c as Node3D).position = Vector3(0, float(c.get_meta("low", 0.0)) - float(LEFT_GRIP["2H_Sword"]) * 1.25 * (1.0 - _two) * (0.45 if _carry else 1.0), 0)
 	if show_arms:
 		# pajangan: bilah miring ke bawah-luar, tongkat tegak, supaya bentuk senjata terlihat penuh
 		for i in 2:
@@ -1218,9 +1225,14 @@ func _retarget() -> void:
 			var it := _item(sl)
 			if it == null or it == _bow or str(it.name).contains("Shield"):
 				continue
+			if i == 0 and _carry:
+				var t := CARRY.normalized()
+				var fl := (Vector3(0, 1, 0.25) - t * Vector3(0, 1, 0.25).dot(t)).normalized()
+				sl.basis = Basis(t.cross(fl), t, fl).scaled(Vector3.ONE * sl.scale.x)
+				continue
 			var nm := str(it.name)
 			var sd := -1.0 if i == 0 else 1.0
-			var tip := Vector3(0, 1, 0.06) if nm.contains("Staff") or nm.contains("Orb") or nm.contains("book") else Vector3(sd * 0.62, -0.78, 0.10)
+			var tip := Vector3(0, 1, 0.06) if nm.contains("Staff") or nm.contains("Orb") or nm.contains("book") or (nm == "2H_Axe" and not _heavy(it)) else Vector3(sd * 0.62, -0.78, 0.10)
 			tip = tip.normalized()
 			var fwd := (Vector3(0, 0, 1) - tip * tip.z).normalized()
 			sl.basis = Basis(tip.cross(fwd), tip, fwd).scaled(Vector3.ONE * sl.scale.x)
@@ -1261,7 +1273,7 @@ func _two_hands(now: String) -> void:
 	if w == null or _two <= 0.01:
 		return
 	var xf := slot_r.transform * w.transform
-	var goal: Vector3 = xf * Vector3(0, float(LEFT_GRIP[str(w.name)]), 0) / _scale
+	var goal: Vector3 = xf * Vector3(0, float(LEFT_GRIP[str(w.name)]) - float(w.get_meta("low", 0.0)), 0) / _scale
 	var up := xf.basis.y.normalized()
 	var ua := sk.get_bone_global_pose(_pairs[7][0])
 	var la := sk.get_bone_global_pose(_pairs[8][0])
@@ -1324,6 +1336,25 @@ func _relax(i: int, q: Quaternion, calm: float) -> Quaternion:
 	var dir := q * Vector3(d, 0, 0)
 	var hang := clampf((-dir.y - 0.25) / 0.5, 0.0, 1.0) * calm
 	return Quaternion(Vector3(0, 0, 1), -d * hang * ((0.26 if i == 7 or i == 11 else 0.34) - _girth)) * q
+
+## Pajangan senjata berat: dipanggul di bahu kanan, tangan di gagang di depan dada.
+var _carry := false
+const CARRY := Vector3(-0.44, 0.42, -0.79)
+
+func _heavy(it: Node3D) -> bool:
+	return it != null and str(it.name) in ["2H_Sword", "2H_Hammer", "2H_Axe"] and not str(it.get_meta("forge", "")).contains("sig_aegis") and not str(it.get_meta("forge", "")).contains("sig_valkyrie")
+
+func _carry_goal(i: int) -> Quaternion:
+	if i == 11:
+		return Quaternion(Vector3(-1, 0, 0), Vector3(-0.10 - _arm_out, -0.85, 0.48).normalized())
+	# lengan bawah menuju gagang; putaran telapak mengikuti arah bilah (ibu jari ke bilah)
+	var x := -Vector3(0.25, 0.65, 0.70).normalized()
+	var z := CARRY.normalized()
+	if i == 12:
+		z = (z - x * z.dot(x)).normalized()
+	else:
+		x = (x - z * x.dot(z)).normalized()
+	return Basis(x, z.cross(x), z).get_rotation_quaternion()
 
 func _shielded() -> bool:
 	for c in slot_l.get_children():
