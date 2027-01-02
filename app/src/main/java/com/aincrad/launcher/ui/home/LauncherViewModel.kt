@@ -1155,7 +1155,7 @@ class LauncherViewModel(
         look3dSlot = -1
         val dir = systemActions.char3dDir("preview")
         dir.deleteRecursively()
-        launchCreator3d(uiState.value.character, look, name, dir, raceFree = !uiState.value.character.hasCreatedCharacter && local.value.world?.fromLogin != true)
+        launchCreator3d(uiState.value.character, look, name, dir, raceFree = !uiState.value.character.hasCreatedCharacter)
     }
 
     /** Layar akun → TAMPILAN: editor tampilan 3D langsung untuk slot ini, disimpan dari dunia 3D. */
