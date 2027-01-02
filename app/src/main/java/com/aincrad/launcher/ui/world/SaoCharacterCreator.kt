@@ -119,11 +119,9 @@ fun SaoCharacterCreator(
                 Text(look.charClass.label, style = SaoTypography.hudClock.copy(fontSize = 30.sp, letterSpacing = 0.5.sp), color = HallGold, modifier = Modifier.padding(end = 48.dp))
                 Text(look.charClass.description, style = SaoTypography.dialogBody.copy(fontSize = 14.sp, lineHeight = 18.sp), color = HallText)
                 Spacer(Modifier.height(8.dp))
-                look.charClass.rating().forEach { (label, v) -> Rating(label, v) }
-                Text(
-                    look.charClass.skillName + ": " + tr(look.charClass.skillDescription),
-                    style = SaoTypography.dialogBody.copy(fontSize = 13.sp, lineHeight = 17.sp), color = HallDim, modifier = Modifier.padding(top = 6.dp),
-                )
+                look.charClass.rating().chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { pair.forEach { (label, v) -> Rating(label, v, Modifier.weight(1f)) } }
+                }
                 Head("Nama")
                 Box(
                     Modifier.fillMaxWidth().height(42.dp).clip(TileShape).background(Color(0x80121726)).border(1.dp, HallLine, TileShape).padding(horizontal = 12.dp),
@@ -144,6 +142,10 @@ fun SaoCharacterCreator(
                         row.forEach { r -> Pick(r.label, r == look.race, Modifier.weight(1f)) { update { it.copy(race = r) } } }
                     }
                 }
+                Text(
+                    look.charClass.skillName + ": " + tr(look.charClass.skillDescription),
+                    style = SaoTypography.dialogBody.copy(fontSize = 13.sp, lineHeight = 17.sp), color = HallDim, modifier = Modifier.padding(top = 6.dp),
+                )
                 Text(look.race.description, style = SaoTypography.dialogBody.copy(fontSize = 13.sp, lineHeight = 17.sp), color = HallText)
                 Text(look.race.passive, style = SaoTypography.dialogBody.copy(fontSize = 13.sp, lineHeight = 17.sp), color = HallGold)
                 Text(bonusText(look.race.bonus, look.charClass.bonus), style = SaoTypography.dialogBody.copy(fontSize = 13.sp, lineHeight = 17.sp), color = HallDim)
@@ -163,7 +165,7 @@ private fun bonusText(a: Map<StatType, Int>, b: Map<StatType, Int>): String = St
 
 @Composable
 private fun Head(title: String) {
-    Text(title, style = SaoTypography.field.copy(fontSize = 13.sp), color = HallDim, modifier = Modifier.padding(top = 12.dp, bottom = 5.dp))
+    Text(title, style = SaoTypography.field.copy(fontSize = 13.sp), color = HallDim, modifier = Modifier.padding(top = 9.dp, bottom = 4.dp))
 }
 
 @Composable
@@ -186,10 +188,10 @@ private fun ClassRow(c: CharClass, sex: Gender, sel: Boolean, onClick: () -> Uni
 }
 
 @Composable
-private fun Rating(label: String, v: Int) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = SaoTypography.field.copy(fontSize = 13.sp), color = HallDim, modifier = Modifier.width(92.dp))
-        for (i in 1..5) Box(Modifier.weight(1f).padding(end = 4.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(if (i <= v) HallGold else Color(0x33FFFFFF)))
+private fun Rating(label: String, v: Int, modifier: Modifier) {
+    Row(modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = SaoTypography.field.copy(fontSize = 12.sp, letterSpacing = 0.sp), color = HallDim, modifier = Modifier.width(66.dp), maxLines = 1)
+        for (i in 1..5) Box(Modifier.weight(1f).padding(end = 3.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(if (i <= v) HallGold else Color(0x33FFFFFF)))
     }
 }
 
