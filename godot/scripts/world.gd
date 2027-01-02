@@ -1252,7 +1252,8 @@ void fragment() {
 	float nz = texture(noise_tex, uv1 + vec2(0.0, e)).r * 0.5 + texture(noise_tex, uv2 + vec2(0.0, e)).r * 0.5;
 	vec3 nrm = normalize(vec3((n - nx) * 5.0, 1.0, (n - nz) * 5.0));
 	NORMAL = (VIEW_MATRIX * vec4(nrm, 0.0)).xyz;
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float fb = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float fres = fb * fb * fb;
 	ALBEDO = mix(deep, shallow, n * 0.6);
 	ALPHA = mix(0.72, 0.95, fres);
 	METALLIC = 0.0;

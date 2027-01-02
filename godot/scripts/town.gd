@@ -1166,49 +1166,27 @@ func water_wheel(x: float, z: float, rot: float, r := 4.0) -> void:
 		wheel.add_child(pad)
 	spinners.append([wheel, -0.6, "z"])
 
-func colosseum(x: float, z: float, rx: float, rz: float, c: Color) -> void:
+## Colosseum (colosseum.gd). gate = sudut pintu utama; dinding luar di sisi kanan pintu sebagian runtuh.
+func colosseum(x: float, z: float, rx: float, rz: float, c: Color, gate := PI * 0.5) -> void:
 	var y := gy(x, z)
-	var n := 40
-	for tier in 2:
-		for i in n:
-			var a := i * TAU / n
-			var p := Vector2(x + cos(a) * rx, z + sin(a) * rz)
-			var yy := y + tier * 6.0 - 1.0
-			box(Vector3(p.x, yy, p.y), Vector3(1.4, 4.6, 1.6), c, -a)
-		# lengkungan atas tiap tingkat (balok antar pilar)
-		for i in n:
-			var a := (i + 0.5) * TAU / n
-			var p := Vector2(x + cos(a) * rx, z + sin(a) * rz)
-			box(Vector3(p.x, y + tier * 6.0 + 3.6, p.y), Vector3(1.0, 1.4, TAU * maxf(rx, rz) / n + 0.6), c.darkened(0.06), -a)
-	# bangku penonton bertingkat
-	for k in 5:
-		var s := 1.0 - k * 0.11
-		var mi := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.82
-		tm.outer_radius = 1.0
-		tm.rings = 40
-		tm.ring_segments = 4
-		tm.material = _mat(c.darkened(0.12 + k * 0.03))
-		mi.mesh = tm
-		mi.position = Vector3(x, y + 9.0 - k * 1.6, z)
-		mi.scale = Vector3(rx * s, 1.6, rz * s)
-		w.add_child(mi)
-	cyl(Vector3(x, y - 0.4, z), 1.0, 0.5, Color(0.85, 0.75, 0.55))
+	var b = load("res://scripts/colosseum.gd").new()
+	var n: Node3D = b.make(c, rx, rz, rx * 0.64, [gate - 1.75, gate - 0.42], gate)
+	n.position = Vector3(x, y - 0.25, z)
+	w.add_child(n)
 	var floor_mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 1.0
 	cm.bottom_radius = 1.0
 	cm.height = 0.3
-	cm.radial_segments = 32
-	cm.material = _mat(Color(0.86, 0.76, 0.56))
+	cm.radial_segments = 40
+	cm.material = _mat(Color(0.80, 0.69, 0.48))
 	floor_mi.mesh = cm
-	floor_mi.position = Vector3(x, y, z)
-	floor_mi.scale = Vector3(rx * 0.5, 1.0, rz * 0.5)
+	floor_mi.position = Vector3(x, y + 0.05, z)
+	floor_mi.scale = Vector3(rx * 0.56, 1.0, rz * 0.5)
 	w.add_child(floor_mi)
-	for k in 6:
-		var a := k * TAU / 6.0
-		banner(x + cos(a) * rx, z + sin(a) * rz, _banner_color(), 15.0)
+	for s in [-1.0, 1.0]:
+		var a: float = gate + s * 0.30
+		banner(x + cos(a) * (rx + 2.0), z + sin(a) * (rz + 2.0), _banner_color(), 9.0)
 	solid(x, z, maxf(rx, rz) + 1.0)
 
 ## Tali/batang di antara dua titik (silinder tipis).
@@ -1302,8 +1280,9 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform vec3 col : source_color;
 void vertex() {
-	float bx = 1.0 - pow(UV.x * 2.0 - 1.0, 2.0);
-	float by = 1.0 - pow(UV.y * 2.0 - 1.0, 2.0);
+	vec2 uq = UV * 2.0 - 1.0;
+	float bx = 1.0 - uq.x * uq.x;
+	float by = 1.0 - uq.y * uq.y;
 	VERTEX.z += bx * by * 0.9 + sin(TIME * 2.0 + UV.y * 5.0) * 0.06 * bx;
 }
 void fragment() {

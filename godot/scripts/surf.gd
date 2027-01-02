@@ -140,7 +140,8 @@ void vertex() {
 }
 void fragment() {
 	vec3 n = normalize(wn + vec3(0.0, 0.0001, 0.0));
-	vec3 w = pow(abs(n), vec3(4.0));
+	vec3 w = n * n;          // tanpa pow(): pow(0) memberi NaN (bercak hitam) di sebagian GPU Adreno
+	w = w * w + 0.00001;
 	w /= w.x + w.y + w.z;
 	vec3 p = wp / 3.2;
 	vec3 c = (texture(tex_c, p.zy).rgb * w.x + texture(tex_c, p.xz).rgb * w.y + texture(tex_c, p.xy).rgb * w.z) / 0.6;

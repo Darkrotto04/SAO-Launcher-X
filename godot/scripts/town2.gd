@@ -274,7 +274,7 @@ func _build_urbus() -> void:
 	_fire(Vector3(-96, gy(-96, -22) + 0.9, -22), 0.6)
 	box(Vector3(-96, gy(-96, -22), -22), Vector3(2.4, 0.9, 1.8), Color(1.0, 0.45, 0.1), 0.0, 2.6)
 	# arena kecil & kandang banteng
-	colosseum(112, 40, 21.0, 17.0, stone)
+	colosseum(112, 40, 21.0, 17.0, stone, -PI * 0.5)
 	paddock(112, -42, 13.0, 10.0)
 	# menara jam matahari dan oase
 	var oy := gy(-30, -78)
