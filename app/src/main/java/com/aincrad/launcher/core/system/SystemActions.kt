@@ -336,6 +336,9 @@ class SystemActions(context: Context) {
         com.aincrad.launcher.world3d.World3dLink.launch(appContext, session)
     }.isSuccess
 
+    /** Dunia 3D mati sebelum sempat tampil? */
+    fun died3D(): Boolean = com.aincrad.launcher.world3d.World3dLink.bootFailed(appContext)
+
     /** Dunia 3D belum ditutup (hanya diminimalkan)? */
     fun live3D(): org.json.JSONObject? = com.aincrad.launcher.world3d.World3dLink.live(appContext)
     fun takeLive3D(): org.json.JSONObject? = com.aincrad.launcher.world3d.World3dLink.takeLive(appContext)

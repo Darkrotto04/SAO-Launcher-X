@@ -110,6 +110,37 @@ object World3dLink {
         }
     }
 
+    /**
+     * Catatan pembukaan dunia 3D: "fails" naik saat mesin dibuka dan kembali 0 begitu dunianya tampil.
+     * Dua kali berturut-turut tidak sampai tampil (driver Vulkan bermasalah) = selanjutnya memakai mode kompatibel (OpenGL).
+     * Dicoba lagi dengan Vulkan setelah aplikasi diperbarui.
+     */
+    private fun bootFile(context: Context) = File(context.filesDir, "world3d_boot.json")
+
+    private fun boot(context: Context): JSONObject {
+        val code = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        val o = runCatching { JSONObject(bootFile(context).readText()) }.getOrNull()
+        return if (o != null && o.optLong("v") == code) o else JSONObject().put("v", code)
+    }
+
+    /** Dipanggil saat mesin 3D dibuka. [count] = sesi dunia (bukan editor atau potret). true = pakai mode kompatibel. */
+    fun bootStart(context: Context, count: Boolean): Boolean = runCatching {
+        val o = boot(context)
+        if (o.optInt("fails") >= 2) o.put("gl", true)
+        if (count) bootFile(context).writeText(o.put("fails", o.optInt("fails") + 1).toString())
+        o.optBoolean("gl")
+    }.getOrDefault(false)
+
+    fun bootOk(context: Context) {
+        runCatching { val o = boot(context); if (o.optInt("fails") > 0) bootFile(context).writeText(o.put("fails", 0).toString()) }
+    }
+
+    /** Dunia 3D terakhir mati sebelum sempat tampil. */
+    fun bootFailed(context: Context): Boolean = runCatching {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        boot(context).optInt("fails") > 0 && am.runningAppProcesses.orEmpty().none { it.processName == context.packageName + ":world3d" }
+    }.getOrDefault(false)
+
     fun clearLive(context: Context) { liveFile(context).delete() }
 
     fun live(context: Context): JSONObject? {

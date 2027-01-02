@@ -132,16 +132,6 @@ fun SaoCharacterCreator(
                 look.charClass.rating().chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { pair.forEach { (label, v) -> Rating(label, v, Modifier.weight(1f)) } }
                 }
-                Head("Nama")
-                Box(
-                    Modifier.fillMaxWidth().height(42.dp).clip(TileShape).background(Color(0x80121726)).border(1.dp, HallLine, TileShape).padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    BasicTextField(
-                        value = name, onValueChange = { name = it.take(16) }, singleLine = true,
-                        textStyle = SaoTypography.itemTitle.copy(color = HallText), cursorBrush = SolidColor(HallGold), modifier = Modifier.fillMaxWidth(),
-                    )
-                }
                 Head("Jenis kelamin")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Gender.entries.forEach { g -> Pick(g.label, g == look.gender, Modifier.weight(1f)) { update { it.copy(gender = g) } } }
@@ -151,6 +141,16 @@ fun SaoCharacterCreator(
                     Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { r -> Pick(r.label, r == look.race, Modifier.weight(1f)) { update { it.copy(race = r) } } }
                     }
+                }
+                Head("Nama")
+                Box(
+                    Modifier.fillMaxWidth().height(42.dp).clip(TileShape).background(Color(0x80121726)).border(1.dp, HallLine, TileShape).padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    BasicTextField(
+                        value = name, onValueChange = { name = it.take(16) }, singleLine = true,
+                        textStyle = SaoTypography.itemTitle.copy(color = HallText), cursorBrush = SolidColor(HallGold), modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 Text(
                     look.charClass.skillName + ": " + tr(look.charClass.skillDescription),

@@ -3992,6 +3992,7 @@ object L {
         m["Ingin tetap memakai layar utama bawaan HP? Tidak masalah, aplikasi ini bisa dibuka seperti aplikasi biasa."] = "Want to keep your phone's own home screen? That is fine, this app also opens like any other app."
         m["Jadikan layar utama HP (opsional)"] = "Set as home screen (optional)"
         m["Masuk SAO World"] = "Enter SAO World"
+        m["Dunia 3D tertutup sendiri sebelum tampil. Coba masuk lagi. Kalau terulang, mode kompatibel dipakai otomatis, dan laporannya bisa dikirim lewat System → Laporan Masalah."] = "The 3D world closed before it appeared. Try entering again. If it happens again, compatibility mode is used automatically, and you can send a report from System → Report a Problem."
     }
 
     private fun pat0(m: LinkedHashMap<String, String>) {

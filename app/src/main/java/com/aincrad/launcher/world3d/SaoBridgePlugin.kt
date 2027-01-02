@@ -70,7 +70,10 @@ class SaoBridgePlugin(
     /** Catat titik terakhir pemain (lihat [World3dLink.writeLive]). */
     @UsedByGodot
     fun saveSpot(json: String) {
-        if (!left) World3dLink.writeLive(host.applicationContext, json)
+        if (!left) {
+            World3dLink.writeLive(host.applicationContext, json)
+            World3dLink.bootOk(host.applicationContext)
+        }
     }
 
     @Volatile private var left = false

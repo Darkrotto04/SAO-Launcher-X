@@ -1281,6 +1281,9 @@ class LauncherViewModel(
             r.look?.let { applyLook3d(it, characterRepo.character.first()) }
             r.notices.forEach { fieldNotice(it) }
             fieldLevelUp(r.level)
+            // karakter baru atau nama baru langsung terlihat di layar akun
+            if (local.value.world?.stage == WorldStage.LOGIN) refreshSlots()
+            if (local.value.world != null && systemActions.died3D()) showInfo("Dunia 3D tertutup sendiri sebelum tampil. Coba masuk lagi. Kalau terulang, mode kompatibel dipakai otomatis, dan laporannya bisa dikirim lewat System → Laporan Masalah.")
             if (goto != null && local.value.world != null) {
                 if (goto.city) enterCity(goto) else worldGo(goto)
             }

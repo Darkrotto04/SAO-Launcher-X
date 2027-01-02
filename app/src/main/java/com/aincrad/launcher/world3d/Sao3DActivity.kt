@@ -91,7 +91,11 @@ open class Sao3DActivity : FragmentActivity(), GodotHost {
         bridge ?: SaoBridgePlugin(godot, this, session).also { bridge = it }
 
     /** Isi dunia tidak ada di APK: mesin dijalankan dari paket yang sudah diunduh. */
-    override fun getCommandLine(): List<String> = com.aincrad.launcher.update.WorldPack.commandLine(this)
+    override fun getCommandLine(): List<String> {
+        val gl = World3dLink.bootStart(this, count = lockLandscape && !session.contains("\"preview\":true"))
+        return (if (gl) listOf("--rendering-driver", "opengl3", "--rendering-method", "gl_compatibility") else emptyList()) +
+            com.aincrad.launcher.update.WorldPack.commandLine(this)
+    }
 
     override fun getActivity() = this
 
