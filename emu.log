@@ -1,0 +1,104 @@
+PASANG Performing Streamed Install
+Success
+  6s
+SHOT 1 sambutan
+SHOT 2 nama
+TAP Masuk SAO World
+SHOT 3 unduh
+342M	files/world
+
+SHOT 4 layar_utama
+SHOT 5 login
+LOGIN: ['SAO WORLD', 'Pilih karakter', 'Buat karakter baru', 'Buat karakter baru', 'Buat karakter baru', 'Kembali ke launcher', 'Karakter pertama', 'Pilih jenis kelamin, ras, dan class. Ras tidak bisa diganti setelahnya.', 'BUAT KARAKTER', 'OTHER WORLDS']
+TAP BUAT KARAKTER
+SHOT 6 slot
+SHOT 7 buat
+BUAT: ['Tester, level 1, HP 100 persen', 'TESTER', 'LV 1', 'HP 100 / 100', 'RAM 26%', 'WI-FI', 'DULLES', '4°', 'BERAWAN SEBAGIAN · &#128167;74%', 'Home', 'Pilih class', 'Swordsman', 'Knight', 'Assassin', 'Mage', 'Archer', 'Cleric', 'Batal', 'Swordsman', 'Petarung pedang seimbang.', 'Serangan', 'Pertahanan', 'Jangkauan', 'Kesulitan', 'Jenis kelamin', 'Pria', 'Wanita', 'Ras', 'Human', 'Elf', 'Beastkin', 'Demon', 'Atur rambut, wajah, warna', 'BUAT KARAKTER']
+TAP Archer
+SHOT 8 buat_archer
+TAP BUAT KARAKTER
+SHOT 9 dunia0
+DUNIA3D hidup: False mode kompatibel: False
+TAP LINK START
+SHOT 10 dunia1
+DUNIA3D hidup: False mode kompatibel: False
+TAP LINK START
+SHOT 11 dunia2
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 12 dunia3
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 13 dunia4
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 14 dunia5
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 15 dunia6
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 16 dunia7
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 17 dunia8
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 18 dunia9
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 19 dunia10
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 20 dunia11
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 21 dunia12
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 22 dunia13
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 23 dunia14
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 24 dunia15
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 25 dunia16
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 26 dunia17
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 27 dunia18
+DUNIA3D hidup: True mode kompatibel: True
+SHOT 28 dunia19
+DUNIA3D hidup: True mode kompatibel: True
+STATUS {"v":1798899602629,"fails":0,"gl":true}{"area":"TOWN","hp":1,"mp":1,"slot":0,"x":-25.7412528991699,"y":0.599181294441223,"yaw":1.91177528666002,"z":23.1339931488037}
+LANJUT hidup: True
+SHOT 29 lanjut0
+SHOT 30 lanjut1
+SHOT 31 lanjut2
+SHOT 32 lanjut3
+SHOT 33 lanjut4
+STATUS2 {"v":1798899602629,"fails":0,"gl":true}{"area":"TOWN","hp":1,"mp":1,"slot":0,"x":-25.7412528991699,"y":0.599181294441223,"yaw":1.91177528666002,"z":23.1339931488037}
+Godot Engine v4.5.1.stable.official.f62fdbde1 - https://godotengine.org
+WARNING: Failed to load cached shader, recompiling.
+   at: _load_from_cache (drivers/gles3/shader_gles3.cpp:612)
+
+Applications Memory Usage (in Kilobytes):
+Uptime: 870513 Realtime: 870513
+
+** MEMINFO in pid 8282 [com.aincrad.saolauncherx:world3d] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   313084   313004        0        0   315836   477292   277614   168693
+  Dalvik Heap     2658     2384        0        0    10852     6719     3376     3343
+ Dalvik Other     2746     2352        0        0     4516                           
+        Stack      696      696        0        0      708                           
+       Ashmem       26        0        0        0      548                           
+    Other dev      381        0      380        0      720                           
+     .so mmap    71833    17140    50944        0   118828                           
+    .jar mmap     2195        0       12        0    30828                           
+    .apk mmap    18908        0        0        0    39820                           
+    .ttf mmap       53        0        0        0      244                           
+    .dex mmap       10        0        0        0      472                           
+    .oat mmap      122        0        0        0     3096                           
+    .art mmap     6492     6048        0        0    19792                
+ERROR:
+9
+01-02 14:19:58.365 I/NearbyShared( 1163): java.lang.NoSuchMethodException: android.bluetooth.BluetoothAdapter.registerBluetoothConnectionCallback [interface java.util.concurrent.Executor, class android.bluetooth.BluetoothAdapter$BluetoothConnectionCallback]
+01-02 14:20:00.552 W/UnsafeUtil(  809): platform method missing - proto runtime falling back to safer methods: java.lang.NoSuchMethodException: sun.misc.Unsafe.copyMemory [class java.lang.Object, long, class java.lang.Object, long, long]
+01-02 14:20:01.805 W/UnsafeUtil( 1186): platform method missing - proto runtime falling back to safer methods: java.lang.NoSuchMethodException: sun.misc.Unsafe.copyMemory [class java.lang.Object, long, class java.lang.Object, long, long]
+01-02 14:20:36.346 W/UnsafeUtil(  549): platform method missing - proto runtime falling back to safer methods: java.lang.NoSuchMethodException: sun.misc.Unsafe.copyMemory [class java.lang.Object, long, class java.lang.Object, long, long]
+01-02 14:20:37.450 W/UnsafeUtil( 5043): platform method missing - proto runtime falling back to safer methods: java.lang.NoSuchMethodException: sun.misc.Unsafe.copyMemory [class java.lang.Object, long, class java.lang.Object, long, long]
+01-02 14:20:52.622 I/NearbyShared( 6000): java.lang.NoSuchMethodException: android.bluetooth.BluetoothAdapter.registerBluetoothConnectionCallback [interface java.util.concurrent.Executor, class android.bluetooth.BluetoothAdapter$BluetoothConnectionCallback]
+01-02 14:21:30.863 W/UnsafeUtil( 7171): platform method missing - proto runtime falling back to safer methods: java.lang.NoSuchMethodException: sun.misc.Unsafe.copyMemory [class java.lang.Object, long, class java.lang.Object, long, long]
+01-02 14:22:46.565 F/libc    ( 7470): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 7502 (VkThread), pid 7470 (uncherx:world3d)
+01-02 14:23:27.496 F/libc    ( 7620): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 7650 (VkThread), pid 7620 (uncherx:world3d)
