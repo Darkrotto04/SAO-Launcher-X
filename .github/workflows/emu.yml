@@ -1,0 +1,58 @@
+name: First run on an emulator
+
+# Pemakai baru di HP lain: pasang APK hasil check.yml terakhir di emulator dan telusuri langkah pertamanya.
+on:
+  push:
+    branches: [ "emu/**" ]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: a34, api: 34, gpu: "-gpu swiftshader_indirect -feature -Vulkan" }
+          - { id: a33, api: 33, gpu: "-gpu swiftshader_indirect" }
+          - { id: a30, api: 30, gpu: "-gpu swiftshader_indirect" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh run list --workflow check.yml --limit 20 --json databaseId -q '.[].databaseId'); do
+            if gh run download "$id" -n base-app -D got; then echo "dari run $id"; break; fi
+          done
+          if [ -d got ]; then cp -r got/* .; else echo "::notice::belum ada base-app"; exit 1; fi
+          find app/build/outputs -name '*.apk'; ls world-out | wc -l; df -h / | tail -1
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 5120M
+          disk-size: 6144M
+          emulator-options: -no-window -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none ${{ matrix.gpu }}
+          script: python3 tools/emu_test.py 2>&1 | tee emu.log
+      - name: Push pictures
+        if: always()
+        run: |
+          [ -d emu ] || exit 0
+          cp emu.log emu/ 2>/dev/null || true
+          cd emu
+          git init -q && git checkout -q -b ci-emu-${{ matrix.id }}
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "emu ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-emu-${{ matrix.id }}

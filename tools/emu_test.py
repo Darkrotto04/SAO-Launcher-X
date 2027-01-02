@@ -57,6 +57,13 @@ def start():
     sh("shell", "am", "start", "-n", f"{PKG}/com.aincrad.launcher.MainActivity")
 
 
+def guard():
+    """Emulatornya sendiri mati? Hentikan, hasilnya tidak berarti."""
+    if "device" not in text("get-state"):
+        print("EMULATOR MATI", flush=True)
+        sys.exit(1)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     apk = glob.glob("app/build/outputs/apk/debug/*.apk")[0]
@@ -66,6 +73,7 @@ def main():
     print("PASANG", r.stdout.decode()[-200:], r.stderr.decode()[-300:], f"{time.time() - t:.0f}s", flush=True)
     start()
     time.sleep(25)
+    guard()
     shot("sambutan")
     tap("Ketik nama")
     sh("shell", "input", "text", "Tester")
