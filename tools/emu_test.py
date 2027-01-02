@@ -38,8 +38,10 @@ def nodes():
 
 def tap(label, wait=3):
     for _ in range(4):
-        for t, b in nodes():
-            if label.lower() in t.lower():
+        l = [x for x in nodes() if label.lower() in x[0].lower()]
+        # teks yang persis sama didahulukan, lalu yang digambar paling atas
+        for t, b in ([x for x in l if x[0].lower() == label.lower()] or l)[-1:]:
+            if True:
                 sh("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
                 time.sleep(wait)
                 print("TAP", t, flush=True)
@@ -109,7 +111,7 @@ def main():
         time.sleep(12)
     shot("login")
     print("LOGIN:", [t for t, _ in nodes() if t][:60], flush=True)
-    for label in ("Buat karakter", "Karakter baru", "Slot kosong", "Kosong"):
+    for label in ("Buat karakter", "Karakter baru", "Slot kosong", "Kosong", "+"):
         if any(label.lower() in t.lower() for t, _ in nodes()):
             tap(label, 10)
             break
