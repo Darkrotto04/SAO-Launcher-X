@@ -61,6 +61,7 @@ open class Sao3DActivity : FragmentActivity(), GodotHost {
         }
         val container = FrameLayout(this).apply { id = R.id.godot_container }
         setContentView(container)
+        if (lockLandscape) showLoading()
         val current = supportFragmentManager.findFragmentById(R.id.godot_container)
         if (current is GodotFragment) {
             godotFragment = current
@@ -71,6 +72,31 @@ open class Sao3DActivity : FragmentActivity(), GodotHost {
                 .replace(R.id.godot_container, f)
                 .commitNowAllowingStateLoss()
         }
+    }
+
+    private var loading: View? = null
+
+    /** Mesin 3D perlu beberapa detik sebelum bisa menggambar: jangan biarkan layarnya hitam kosong. */
+    private fun showLoading() {
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(android.graphics.Color.rgb(5, 8, 18))
+            addView(android.widget.ProgressBar(context))
+            addView(android.widget.TextView(context).apply {
+                text = com.aincrad.launcher.ui.i18n.tr("Memuat dunia 3D… Pertama kali bisa lebih lama.")
+                setTextColor(android.graphics.Color.rgb(231, 204, 150))
+                textSize = 16f
+                gravity = android.view.Gravity.CENTER
+                setPadding(0, 32, 0, 0)
+            })
+        }
+        addContentView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        loading = box
+    }
+
+    override fun onGodotMainLoopStarted() {
+        runOnUiThread { loading?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }; loading = null }
     }
 
     override fun onResume() {

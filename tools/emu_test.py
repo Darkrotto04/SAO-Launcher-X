@@ -123,20 +123,30 @@ def main():
     tap("Archer", 5)
     shot("buat_archer")
     tap("BUAT KARAKTER", 10)
-    for i in range(14):
-        time.sleep(20)
+    w, h = max(size), min(size)
+    killed = 0
+    for i in range(20):
+        time.sleep(15)
         shot(f"dunia{i}")
-        up = alive(":world3d")
-        print("DUNIA3D hidup:", up, flush=True)
-        if not up:
-            for label in ("OK", "MASUK", "LOGIN"):
-                l = [b for t, b in nodes() if t.upper().startswith(label)]
-                if l:
-                    b = l[-1]
-                    sh("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
-                    print("MASUK LAGI lewat", label, flush=True)
-                    time.sleep(5)
-            print("TERLIHAT", [t for t, _ in nodes() if t][:25], flush=True)
+        pid = text("shell", "pidof", PKG + ":world3d").strip()
+        gl = "opengl3" in text("logcat", "-d", "-s", "Godot:V")
+        print("DUNIA3D hidup:", bool(pid), "mode kompatibel:", gl, flush=True)
+        if pid and not gl and killed < 2:
+            # Vulkan emulator tidak bisa menampilkan gambar: anggap gagal, sampai mode kompatibel dipakai
+            time.sleep(10)
+            sh("shell", f"run-as {PKG} kill -9 {pid}")
+            killed += 1
+            time.sleep(8)
+            pid = ""
+        if not pid:
+            start()
+            time.sleep(6)
+            sh("shell", "input", "tap", str(int(w * .473)), str(int(h * .717)))      # tombol hijau pesan
+            time.sleep(3)
+            if not tap("LINK START", 6):
+                sh("shell", f"input tap {x} {y} & sleep 0.09; input tap {x} {y}; wait")
+                time.sleep(6)
+                tap("LINK START", 6)
     print(text("shell", f"run-as {PKG} tail -n 60 files/logs/godot.log"), flush=True)
     print(text("shell", "dumpsys", "meminfo", PKG + ":world3d")[:1500], flush=True)
     log = text("logcat", "-d", "-v", "time")
