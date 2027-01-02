@@ -23,7 +23,10 @@ jobs:
       - run: python3 tools/generate_sao_sfx.py
       # Kotlin dulu: galat kompilasi terlihat dalam beberapa menit
       - run: mkdir -p app/godot-assets && gradle compileDebugKotlin --no-daemon
-      - run: gradle testDebugUnitTest --no-daemon -i | grep -E "HARGA|^ *HC |RulesTest|Assertion|BUILD|e: "; test ${PIPESTATUS[0]} -eq 0
+      - name: Rules (prices, hidden classes)
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon -i | tee tests.log | grep -E "HARGA|HC |RulesTest|Assertion|BUILD|^e: "
       - name: Install xvfb + mesa (screenshots)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglu1-mesa > /dev/null
       - name: Godot 3D world (import, smoke test, screenshots, stage)
